@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>宏发路桥 · OA 统一设计样板</title>
+  <meta name="description" content="宏发路桥 OA 工作台、请假表单与手机自适应静态设计样板。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23176be5'/%3E%3Cpath d='M5 7v10m14-10v10M5 12h14' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H7V10m3 10v-7h4v7"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="15" y="15" width="6" height="6" rx="1.5"/><path d="M9 6h6a3 3 0 0 1 3 3v6M6 9v6a3 3 0 0 0 3 3h6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h1m6 0h1m-8 3h1"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v6h6M8 13h8m-8 4h6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-9 12a3 3 0 0 0 6 0"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l3 4h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14Zm0 0h17"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M8 4H5v16h14V4h-3M9 2h6v5H9ZM8 11h8m-8 4h6"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H3V3Zm3 0v6h10V3M7 21v-8h10v8"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 5h4m-3 14h2"/></symbol>
+  </svg>
+
+  <div class="preview-bar" aria-label="设计样板预览">
+    <span class="preview-label"><span class="preview-dot"></span>统一设计样板</span>
+    <div class="preview-tabs"><button type="button" data-page="home" class="selected">工作台</button><button type="button" data-page="form">请假表单</button></div>
+    <div class="preview-meta"><span>静态演示 · 不连接业务</span><button type="button" id="mobileDemoToggle" class="phone-demo-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="phoneDemoDialog"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>手机端演示</button><button type="button" id="readonlyToggle" hidden aria-pressed="false">切换只读</button></div>
+  </div>
+
+  <button type="button" class="nav-backdrop" id="navBackdrop" aria-label="关闭导航" hidden></button>
+  <aside class="sidebar" id="sidebar" aria-label="主导航">
+    <a href="#home" class="brand"><span class="brand-letter" aria-hidden="true">HF</span><span><strong>宏发路桥</strong><small>协同办公平台</small></span></a>
+    <div class="profile"><span class="avatar">宏</span><div><strong>内部系统管理员</strong><small><span class="online-dot"></span>工作账号</small></div></div>
+    <div class="nav-caption">工作空间</div>
+    <nav>
+      <a href="#home" class="nav-link active" data-nav="home"><svg class="icon"><use href="#i-home"/></svg><span>工作台首页</span></a>
+      <button class="nav-link" id="flowNavToggle" type="button" aria-expanded="false" aria-controls="flowNav"><svg class="icon"><use href="#i-flow"/></svg><span>流程中心</span><svg class="icon nav-caret"><use href="#i-down"/></svg></button>
+      <div class="nav-sub" id="flowNav" hidden>
+        <a href="#home" data-focus-flow="todo">待办事宜</a><a href="#form" data-nav="form">新建流程</a><a href="#home" data-focus-flow="done">已办事宜</a>
+        <button type="button" data-list="我的请求">我的请求</button><button type="button" data-list="查询流程">查询流程</button><button type="button" data-list="流程类型">流程类型</button>
+      </div>
+      <button class="nav-link" type="button" data-list="流程信息"><svg class="icon"><use href="#i-file"/></svg><span>流程信息</span></button>
+      <button class="nav-link" type="button" data-list="流程监控"><svg class="icon"><use href="#i-grid"/></svg><span>流程监控</span></button>
+      <button class="nav-link" type="button" data-list="流程委托"><svg class="icon"><use href="#i-folder"/></svg><span>流程委托</span></button>
+    </nav>
+    <div class="nav-caption nav-secondary">流程管理</div>
+    <nav class="secondary-nav"><button class="nav-link" type="button" data-list="流程类型【模板】"><svg class="icon"><use href="#i-grid"/></svg><span>流程类型【模板】</span></button><button class="nav-link" type="button" data-list="流程信息【模板】"><svg class="icon"><use href="#i-file"/></svg><span>流程信息【模板】</span></button></nav>
+    <div class="sidebar-footer"><span>HONGFA ROAD & BRIDGE</span><span class="sidebar-footer-line"></span><small>笃行实干 · 铺就通途</small></div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><button type="button" class="icon-button mobile-menu" id="mobileMenu" aria-label="展开导航" aria-expanded="false"><svg class="icon"><use href="#i-menu"/></svg></button><a href="#home">工作台</a><svg class="icon"><use href="#i-chevron"/></svg><span id="breadcrumbCurrent">首页</span></div>
+      <div class="topbar-actions"><button type="button" class="icon-button" data-list="通知" aria-label="通知"><svg class="icon"><use href="#i-bell"/></svg><span class="notice-dot"></span></button><span class="topbar-divider"></span><span class="user-avatar">宏</span><span class="topbar-user">内部系统管理员</span></div>
+    </header>
+
+    <main class="content home-page" id="homePage">
+      <div class="page-heading"><div><p class="eyebrow">WORKSPACE</p><h1>工作台</h1></div><div class="today"><svg class="icon"><use href="#i-calendar"/></svg><span>2026 年 10 月 13 日<span class="today-week">星期二</span></span></div></div>
+      <section class="engineering-hero" aria-label="企业工程形象"><div class="hero-copy"><h2>笃行实干 · 铺就通途</h2><p>宏发路桥协同办公平台</p></div></section>
+      <nav class="quick-access" aria-label="常用办公入口">
+        <button type="button" class="quick-card" data-focus-flow="todo"><span class="quick-icon blue"><svg class="icon"><use href="#i-clock"/></svg></span><span><strong>待办事宜</strong><small>需要我处理的流程</small></span><svg class="icon quick-arrow"><use href="#i-chevron"/></svg></button>
+        <button type="button" class="quick-card" data-focus-flow="done"><span class="quick-icon green"><svg class="icon"><use href="#i-check-circle"/></svg></span><span><strong>已办事宜</strong><small>查看已处理的流程</small></span><svg class="icon quick-arrow"><use href="#i-chevron"/></svg></button>
+        <button type="button" class="quick-card" data-list="我的请求"><span class="quick-icon indigo"><svg class="icon"><use href="#i-file"/></svg></span><span><strong>我的请求</strong><small>跟进申请进度</small></span><svg class="icon quick-arrow"><use href="#i-chevron"/></svg></button>
+        <a href="#form" class="quick-card"><span class="quick-icon amber"><svg class="icon"><use href="#i-plus"/></svg></span><span><strong>新建流程</strong><small>发起一项业务申请</small></span><svg class="icon quick-arrow"><use href="#i-chevron"/></svg></a>
+      </nav>
+      <div class="dashboard-grid">
+        <div class="dashboard-main">
+          <section class="card flow-card" id="flowCenter"><header class="card-header"><h2><svg class="icon"><use href="#i-flow"/></svg>流程中心</h2><div class="segmented" role="tablist" aria-label="流程状态"><button type="button" role="tab" id="todoTab" aria-selected="true" class="selected" data-flow-tab="todo" aria-controls="flowEmpty">待办事宜</button><button type="button" role="tab" id="doneTab" aria-selected="false" data-flow-tab="done" aria-controls="flowEmpty">已办事宜</button></div></header><div class="flow-empty" id="flowEmpty" role="tabpanel" aria-labelledby="todoTab"><span class="empty-check"><svg class="icon"><use href="#i-check"/></svg></span><div><strong id="flowEmptyTitle">当前暂无待办事宜</strong><p id="flowEmptyCopy">有新的待办时，会在这里集中显示。</p></div><a href="#form" class="text-link">新建流程<svg class="icon"><use href="#i-arrow"/></svg></a></div></section>
+          <div class="information-grid" id="informationGrid"></div>
+        </div>
+        <aside class="dashboard-rail" aria-label="日程与通知">
+          <section class="card schedule-card"><header class="card-header"><h2><svg class="icon"><use href="#i-calendar"/></svg>工作日程</h2><button type="button" class="icon-button" data-calendar-today aria-label="回到今天"><svg class="icon"><use href="#i-clock"/></svg></button></header><div class="schedule-search"><input type="date" id="scheduleDate" aria-label="日程日期" value="2026-10-13"><button type="button" id="querySchedule" class="button button-primary">查询</button></div><div class="schedule-empty"><span id="selectedCalendarDate">10 月 13 日</span><span>暂无日程</span></div><button type="button" class="schedule-add" id="addSchedule"><svg class="icon"><use href="#i-plus"/></svg>新增日程</button></section>
+          <section class="card rail-list" data-rail-list="通知"></section>
+          <section class="card rail-list" data-rail-list="公告"></section>
+        </aside>
+      </div>
+      <footer class="page-footer">江西省宏发路桥建设工程有限公司<span>协同办公平台</span></footer>
+    </main>
+
+    <main class="content form-page" id="formPage" hidden>
+      <div class="page-heading form-heading"><div><p class="eyebrow">WORKFLOW / 休假流程申请</p><h1>请假申请<span class="status-badge" id="formStatus">草稿</span></h1></div><button type="button" class="button button-danger-quiet" id="cancelDraft"><svg class="icon"><use href="#i-close"/></svg>撤销</button></div>
+      <div class="form-tabbar" role="tablist" aria-label="流程内容"><button type="button" role="tab" aria-selected="true" data-form-tab="fields" aria-controls="fieldsPanel" id="fieldsTab"><svg class="icon"><use href="#i-edit"/></svg>流程表单</button><button type="button" role="tab" aria-selected="false" data-form-tab="diagram" aria-controls="diagramPanel" id="diagramTab"><svg class="icon"><use href="#i-flow"/></svg>流程图</button><button type="button" role="tab" aria-selected="false" data-form-tab="logs" aria-controls="logsPanel" id="logsTab"><svg class="icon"><use href="#i-log"/></svg>流程日志</button></div>
+      <div id="fieldsPanel" role="tabpanel" aria-labelledby="fieldsTab">
+        <div class="form-layout">
+          <form id="leaveForm" class="card leave-form" novalidate>
+            <section class="form-section" id="section-info"><header class="section-heading"><span class="section-number">01</span><div><h2>申请信息</h2><p>确认申请人信息，选择本次请假类型。</p></div></header><div class="field-grid">
+              <div class="field field-wide field-readonly"><label for="flowTitle">流程标题<span class="readonly-label">系统生成</span></label><input id="flowTitle" name="flowTitle" value="内部系统管理员_天_请假申请" readonly></div>
+              <div class="field field-readonly"><label for="applicant">申请人</label><input id="applicant" name="applicant" value="内部系统管理员" readonly></div>
+              <div class="field field-readonly"><label for="applyDate">申请日期</label><input id="applyDate" name="applyDate" value="2026-10-13" readonly></div>
+              <div class="field field-readonly"><label for="department">申请部门</label><input id="department" name="department" value="" placeholder="—" readonly></div>
+              <div class="field"><label for="leaveType">请假类型<span class="required">*</span></label><select id="leaveType" name="leaveType" required aria-describedby="leaveTypeError"><option value="">请选择请假类型</option><option value="personal">事假</option><option value="sick">病假</option><option value="marriage">婚假</option><option value="winter">冬休假</option></select><p class="field-error" id="leaveTypeError" hidden></p></div>
+            </div></section>
+            <section class="form-section" id="section-time"><header class="section-heading"><span class="section-number">02</span><div><h2>请假安排</h2><p>填写开始与结束时间，确认员工所属范围。</p></div></header><div class="field-grid">
+              <div class="field field-wide"><label for="startDate">申请请假时间<span class="required">*</span></label><div class="date-range"><div class="date-endpoint"><span class="endpoint-label">开始</span><div class="date-controls"><input type="date" id="startDate" name="startDate" required aria-label="请假开始日期" aria-describedby="dateError"><select id="startHour" name="startHour" aria-label="开始时段"><option value="">时段</option><option>08:00</option><option>13:30</option><option>17:30</option></select></div></div><span class="range-separator">至</span><div class="date-endpoint"><span class="endpoint-label">结束</span><div class="date-controls"><input type="date" id="endDate" name="endDate" required aria-label="请假结束日期" aria-describedby="dateError"><select id="endHour" name="endHour" aria-label="结束时段"><option value="">时段</option><option>08:00</option><option>13:30</option><option>17:30</option></select></div></div></div><p class="field-error" id="dateError" hidden></p></div>
+              <div class="field"><label for="headquarters">是否为总部员工<span class="required">*</span></label><select id="headquarters" name="headquarters" required aria-describedby="headquartersError"><option value="">请选择</option><option value="1">是</option><option value="0">否</option></select><p class="field-error" id="headquartersError" hidden></p></div>
+              <div class="field"><label for="totalDays">总共<span class="readonly-label">系统计算</span></label><div class="unit-control"><input id="totalDays" name="totalDays" placeholder="—" readonly><span>天</span></div></div>
+            </div></section>
+            <section class="form-section" id="section-reason"><header class="section-heading"><span class="section-number">03</span><div><h2>事由与附件</h2><p>简要说明请假事由，并按要求提供相关附件。</p></div></header><div class="field-grid">
+              <div class="field field-wide"><label for="reason">请假事由<span class="required">*</span><span class="character-count"><span id="reasonCount">0</span>/256</span></label><textarea id="reason" name="reason" rows="3" maxlength="256" required placeholder="请填写本次请假的具体事由" aria-describedby="reasonError"></textarea><p class="field-error" id="reasonError" hidden></p></div>
+              <div class="field field-wide"><label for="attachments">附件区域<span class="optional-label">按请假类型提供</span></label><div class="attachment-area"><span class="attachment-icon"><svg class="icon"><use href="#i-upload"/></svg></span><div class="attachment-copy"><strong>添加相关证明材料</strong><p>病假、产假、婚假、冬休假、丧假、路程假须提供附件。</p></div><label for="attachments" class="button button-secondary file-button"><svg class="icon"><use href="#i-plus"/></svg>上传附件</label><input type="file" id="attachments" name="attachments" class="visually-hidden" multiple></div><ul class="attachment-list" id="attachmentList"></ul></div>
+            </div></section>
+            <section class="form-section" id="section-opinion"><header class="section-heading"><span class="section-number">04</span><div><h2>您的意见</h2><p>补充本次流程操作的相关说明。</p></div></header><div class="field"><label for="opinion" class="visually-hidden">您的意见</label><textarea id="opinion" name="opinion" rows="2" maxlength="256" placeholder="请输入您的意见"></textarea></div></section>
+            <section class="form-instructions"><svg class="icon"><use href="#i-info"/></svg><div><strong>填写说明</strong><p>冬休假：15天内按全额工资核发，15–30天按基本工资核发；超过30天，超过的天数不核发当日日薪。</p><p>病假、产假、婚假、冬休假、丧假、路程假必须提供附件。</p></div></section>
+          </form>
+          <aside class="form-rail" aria-label="填写导航"><div class="card form-index"><span class="form-index-title">填写导航</span><nav><a href="#section-info" class="active"><span>01</span>申请信息</a><a href="#section-time"><span>02</span>请假安排</a><a href="#section-reason"><span>03</span>事由与附件</a><a href="#section-opinion"><span>04</span>您的意见</a></nav><div class="form-index-note"><svg class="icon"><use href="#i-info"/></svg><p>标记 <span class="required">*</span> 的项目为必填项。<br>提交前请确认信息完整。</p></div></div></aside>
+        </div>
+        <footer class="form-actionbar" id="formActions"><div class="action-hint"><svg class="icon"><use href="#i-save"/></svg><span id="saveHint">填写完成后，可保存或提交申请。</span></div><div class="form-actions"><button type="button" class="button button-secondary" id="saveDraft"><svg class="icon"><use href="#i-save"/></svg>保存</button><button type="submit" class="button button-primary" id="submitForm" form="leaveForm">提交申请<svg class="icon"><use href="#i-arrow"/></svg></button></div></footer>
+      </div>
+      <section class="card process-panel" id="diagramPanel" role="tabpanel" aria-labelledby="diagramTab" hidden><h2>请假申请流程</h2><div class="process-outline"><span><svg class="icon"><use href="#i-edit"/></svg>发起申请</span><svg class="icon"><use href="#i-arrow"/></svg><span><svg class="icon"><use href="#i-flow"/></svg>审批处理</span><svg class="icon"><use href="#i-arrow"/></svg><span><svg class="icon"><use href="#i-check-circle"/></svg>流程结束</span></div><p>流程图样式示意</p></section>
+      <section class="card process-panel" id="logsPanel" role="tabpanel" aria-labelledby="logsTab" hidden><h2>流程日志</h2><div class="panel-empty"><svg class="icon"><use href="#i-log"/></svg><strong>暂无流程日志</strong></div></section>
+    </main>
+  </div>
+  <div class="toast-region" id="toastRegion" role="status" aria-live="polite"></div>
+  <dialog class="dialog" id="previewDialog" aria-labelledby="dialogTitle"><div class="dialog-heading"><h2 id="dialogTitle"></h2><button type="button" class="icon-button" id="closeDialog" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button></div><div id="dialogContent"></div></dialog>
+  <dialog class="phone-demo-dialog" id="phoneDemoDialog" aria-labelledby="phoneDemoTitle">
+    <header class="phone-demo-header"><h2 id="phoneDemoTitle">手机端演示</h2><button type="button" id="closePhoneDemo" class="phone-demo-close">返回电脑<svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <nav class="phone-demo-tabs" aria-label="手机演示页面"><button type="button" data-phone-page="home" aria-pressed="false">工作台</button><button type="button" data-phone-page="form" aria-pressed="false">请假表单</button></nav>
+    <div class="phone-demo-stage"><div class="phone-demo-frame"><iframe id="phonePreviewFrame" title="手机端页面预览"></iframe></div></div>
+  </dialog>
+</body>
+</html>
