@@ -1,6 +1,6 @@
 # OA 网页前端重写：总体规划指导书（权威总纲）
 
-版本：v2.0（2026-10-28）。决策人：Owner。执行环境：Antigravity。
+版本：v2.1（2026-10-29，纳入阶段 0 实测事实修正与 Owner 定型结论）。决策人：Owner。执行环境：Antigravity。
 
 本文是 OA 网页前端重写的**唯一权威总纲**。重写工程在独立仓库 `D:\hf-project\oa\oa-web` 中推进，与当前 OA 的日常维护（控制仓库、`oa-front`、`oa-backend`）完全隔离。后续所有参与重写的 Agent，均在 `oa-web` 工作区中按本文推进。
 
@@ -49,25 +49,25 @@
   - 旧前端：`D:\hf-project\oa\frontend`（`funzza/oa-front`，主分支 `master`）
   - 后端：`D:\hf-project\oa\backend`（Spring Boot，接口前缀 `/oa`，已引入 `springfox-swagger2`）
   - 视觉基准与静态样板：`D:\hf-project\oa-worktrees\control-main-20260807\docs\development\ui-upgrade\OA-UI-VISUAL-BASELINE-20261013.md` 及同目录 `prototypes/controller-prototype/`（建仓时拷入新仓 `docs/visual-baseline/`）
-- **旧技术栈与规模**：Vue 2（`index.html` 注入 2.5.3，依赖声明 2.6.14）、vue-router 3（hash 模式）、Vuex 3、webpack 3、axios 0.17；BootstrapVue 1.0.2 与 Element UI 2.15 混用；`vue-datepicker-local`（97 个文件，新前端统一用 `el-date-picker` 替代）。共 37 个路由文件、约 331 条路由、423 个 `.vue` 文件、33 个业务目录（`src/views/` 下）。
+- **旧技术栈与规模**：Vue 2（`index.html` 注入 2.5.3，依赖声明 2.6.14）、vue-router 3（hash 模式）、Vuex 3、webpack 3、axios 0.17；BootstrapVue 1.0.2 与 Element UI 2.15 混用；`vue-datepicker-local`（实测 118 个文件使用，其中 10 个未注册组件，见 `LI-024`；新前端统一用 `el-date-picker` 替代）。共 36 个 `.js` 路由文件（另 1 个 `AGENTS.md`）、329 条路由（293 条挂组件、31 条重定向、5 条占位）、`src/views/` 下 423 个 `.vue` 文件（全 `src/` 共 460 个）、33 个业务目录。
 - **流程表单与流程图**：
-  - `views/flow/form/` 下 64 个硬编码表单（18 个超 1000 行），旧代码每个表单写编辑/只读两套模板（`isFormEdit`），含“表单 / 流程图 / 流程日志”三个页签；`query.isH=1` 表示已归档只读。
+  - `views/flow/form/` 下实测 83 个硬编码流程表单（其中合同子系统暂缓 6 个，非暂缓迁移范围 77 个；18 个超 1000 行），旧代码每个表单写编辑/只读两套模板（`isFormEdit`），含“表单 / 流程图 / 流程日志”三个页签；`query.isH=1` 表示已归档只读。
   - 审批公共件在 `views/flow/base/`：`WfInstShow` / `WfModShow`（流程图查看）、`FlowLog`（日志）、`BackDirect`（退回）、`SelDealMan`（选办理人）、`RelaProc`（关联流程）。
-  - 流程图底层为 `static/js/workflow/go.js`（GoJS）+ `flow-display.js`（审批页只读查看）+ `flow-desinger.js`（仅用于 `views/flow/manage/mod/Index.vue` 流程模板管理页的流程设计器）。
-  - 组件化拆分较好的参考范本：`views/fin_reimbursement/reimburseApply/`（报销，9 个子组件）。
-- **绩效动态表单**：绩效 V1/V2 共用 `lib/vform/VFormDesigner.umd.js`，表单结构 JSON 存于 `/performance/formBuilder/*`。绩效 V2 在旧前端已有较完整的单测，迁移时可作行为对照。
+  - 流程图底层为 `static/js/workflow/go.js`（GoJS 商业库）+ `flow-instshow.js`（审批页自绘 SVG 只读查看）+ `flow-desinger.js`（仅用于 `views/flow/manage/mod/Index.vue` 流程模板管理页的流程设计器）。新前端只读图与设计器统一使用 `@logicflow/core@2.2.5`（Apache-2.0）。
+  - 组件化拆分较好的参考范本：`views/flow/form/fin_reimbursement/ReimburseApply.vue`（报销，2103 行，15 个子组件）。
+- **绩效动态表单**：绩效 V1/V2 旧代码共用 `lib/vform/VFormDesigner.umd.js`（3.05MB 定制包，无法打包进 Vite，且 `vform3-builds` 在 Vue 3 下不可用），表单结构 JSON 存于 `/performance/formBuilder/*`。新前端采用自研轻量 `formJson` 渲染层（`src/flow/dynamic-form/`）+ 绩效轻量结构化设计器；绩效 V2 在旧前端已有较完整的单测，迁移时作行为对照。
 - **登录、存储与权限**：
   - 登录 `POST /sm/login`（返回 `token`、`jwtToken`、`isTemporary`、`days`）；会话校验 `GET /sm/checkLogin`；退出 `POST /sm/logout`；当前用户 `GET /sm/user/getCurrUser`。
-  - 请求头：`Authorization: token <token>`（`src/common/js/http/axios.js`）。
-  - 响应约定：`code == 0` 成功；`code == 1` 登录失效；`code == 2` 无权限；其他为业务错误。
-  - 本地存储：`localStorage`，键名前缀 `_SW_` + 构建环境名大写 + `_`（生产为 `_SW_PRODUCTION_`），值格式为 `{value, expires, time}`（`src/common/js/utils/storage.js`），存有 `token`、`isLogend`、`userInfo`、`authMenuList`、`authMenus`（含按钮权限 `permissions`）。
-  - 菜单与路由权限：`GET /sm/menu/nav` 返回角色菜单，`menuUrl` 即 hash 路由（如 `#/flow/holiday`）。页面可访问条件 = 菜单中含该路由，或命中 `Constant.js` 的 `ignoreAuthPage` 白名单（前缀匹配）。
+  - **请求头（关键）**：`token: <token>`（后端 `OAuth2Filter.getRequestToken` **只读取 `token` 请求头或查询参数**；旧 `axios.js` 的 `Authorization: token <token>` 为无效代码，实际由 `httpAdapter.js` 注入 `headers.token` 生效，见 `LI-001`）。
+  - 响应约定：`code == 0` 成功；`code == 1` 登录失效；`code == 2` 无权限（保留 `/auth/noauth`）；其他为业务错误。
+  - 本地存储：`localStorage`，键名前缀 `_SW_` + 构建环境名大写 + `_`（生产为 `_SW_PRODUCTION_`），值格式为 `{value, expires, time}`（`src/common/js/utils/storage.js`），存有 `token`、`isLogend`、`userInfo`、`authMenuList`、`authMenus`（含按钮权限 `permissions`）；新前端登出只清本前缀，不调用 `localStorage.clear()`（`LI-009`）。
+  - 菜单与路由权限：`GET /sm/menu/nav` 返回角色菜单，`menuUrl` 即 hash 路由（如 `#/flow/holiday`）。旧代码 `ignoreAuthPage`（46 条）为子串包含匹配且路由拦截被注释（`LI-042`）；新前端实施“菜单树 + 46 条白名单按 `/` 分段前缀匹配”软拦截。
 - **硬编码回调路由（需保持路由路径兼容）**：
-  - 电子签章回调：后端 `EsignServiceImpl.java` 硬编码跳回 `/#/index/mfindex`（相关视图约 33 个文件提及签章/印章）。
-  - 免登录文件预览：`/#/notLoginOnlineFilePreview/Index`。
+  - 电子签章回调：后端 `EsignServiceImpl.java` 硬编码跳回 `/#/index/mfindex`（新前端首页/门户固定承接该路由）。
+  - 免登录文件预览：`/#/notLoginOnlineFilePreview/Index`（保持大小写不敏感匹配，仅提供授权下载，与旧现状一致）。
 - **打印与专项能力**：
-  - 打印：Lodop/C-Lodop 集中封装在 `src/task/PrintCore.js`、`src/common/js/lodop/LodopFuncs.js`、`src/store/actions.js`，约 66 个流程表单文件引用。
-  - 其他：全站水印（`router.afterEach`）、全局 Loading、定时任务（`TASK_TIMER_SWITCH`）、quill 富文本（6 页）、ag-grid（1 页）、Excel 导入导出（xlsx）。
+  - 打印：阶段 0 实测确认旧仓 `PrintCore.js` 与 `LodopFuncs.js` 均为 0 引用死代码（`LI-032`），61 个表单实际均走 `winprint.doWinPrint` → 浏览器 `window.print()` + `@media print`。新前端在 `src/flow/` 框架动作栏统一封装 `window.print()` + `@media print` 为主通道，保留轻量 C-Lodop 探测封装（`printWithFallback`）做可选双轨，不迁移 `PrintCore.js` 死代码。
+  - 其他：全站水印（重写为单例幂等，仅已登录区域挂载）、全局 Loading（150ms 防抖计数整页遮罩）、消息轮询（`App.vue` 6 秒 `/msg/getNewestMsg` composable 化，不迁死代码 `Job.js`）、quill 富文本（5 个编辑页 + 只读展示，新前端换 `wangEditor 5` + Quill 适配层）、`ag-grid`（仅 1 页，新前端用 `el-table` 替代，不装 `ag-grid`）、Excel 导入导出（全走后端接口，旧仓 `xlsx` 0 引用，新前端**不引入** SheetJS）。
 
 ---
 
@@ -81,12 +81,12 @@
 | 路由与状态 | Vue Router 4（hash 模式）+ Pinia | 保持 `#/xxx` 路径与后端 `menuUrl` 及回调地址完全兼容 |
 | 组件库 | Element Plus | 统一替代 BootstrapVue、Element UI 2 和 `vue-datepicker-local` |
 | 样式体系 | SCSS + CSS 变量（设计令牌） | 集中定义颜色、字号、圆角、阴影、间距，覆盖 Element Plus 主题变量 |
-| 网络请求 | axios 1.x 统一封装 | 统一处理 `Authorization: token <token>`、`code` 拦截、上传下载 |
-| 图表与 Excel | ECharts 5 + SheetJS（xlsx） | 移除 chart.js 与 jQuery |
-| 富文本 | wangEditor 5 或 Tiptap（阶段 0 定） | 替代 quill 1，兼容旧 HTML 内容渲染与编辑 |
-| 流程图 | 阶段 0 小样定型 | 审批页“流程图查看”优先用轻量 SVG/Canvas 或 LogicFlow 只读；模板管理页“流程设计器”用 LogicFlow / AntV X6 |
-| 动态表单 | 阶段 0 小样定型 | 必须兼容旧 VForm 的 `formJson`；优先验证 VForm3，备选自研渲染层 |
-| 打印 | 保留 C-Lodop 封装 + 浏览器打印兜底 | 阶段 0 验证封装方式，兼容现有打印模板 |
+| 网络请求 | axios 1.x 统一封装 | 统一发送 `token` 请求头（非 `Authorization`）、`code` 0/1/2 拦截、三开关（`showError`/`skipInterceptor`/`preserveResultError`）、上传下载与双编码文件名解析；接口类型以读源码+手工补齐为主、`pnpm api:gen` 快照为辅 |
+| 图表与 Excel | ECharts 5（Excel 仅走后端接口） | 移除 chart.js 与 jQuery；**不引入** SheetJS（`xlsx`）与 `ag-grid` |
+| 富文本 | wangEditor 5 + Quill HTML 双向适配层 | `@wangeditor/editor@5.1.23` + `@wangeditor/editor-for-vue@5.1.12`；只读页纯 HTML + Quill 兼容 CSS |
+| 流程图 | `@logicflow/core@2.2.5`（Apache-2.0） | 只读实例图/模板图与阶段 3 流程模板设计器统一同栈，移除商业库 GoJS；实例图接受 5 项非语义视觉微差，设计器能力与旧版等价 |
+| 动态表单 | 自研轻量 `formJson` 渲染层 + 结构化设计器 | 下沉 `src/flow/dynamic-form/`，API 同构兼容旧 VForm `formJson`；绩效模板管理采用自研轻量结构化设计器（不使用 VForm3） |
+| 打印 | `src/flow/` 框架统一 `window.print()` + C-Lodop 可选兜底 | 主通道为浏览器 `@media print` 令牌化打印，保留轻量 C-Lodop `printWithFallback` 探测；不迁移 `PrintCore.js` 死代码，H5 默认隐藏打印入口 |
 | 质量与测试 | ESLint + Prettier + `vue-tsc` + Vitest + Playwright | 单条命令 `pnpm verify` 跑完类型、lint、单测、构建 |
 | 浏览器范围 | Chrome / Edge 新版 + 360 极速模式 | 不支持 IE 及双核浏览器兼容模式 |
 
@@ -156,10 +156,10 @@ D:\hf-project\oa\oa-web\
 
 ### 6.3 流程表单公共框架（阶段 2 重中之重）
 
-64 个流程表单严禁再写“编辑/只读两套模板”，统一由 `src/flow/` 框架驱动：
+77 个非暂缓流程表单（全仓 83 个减去合同暂缓 6 个）严禁再写“编辑/只读两套模板”，统一由 `src/flow/` 框架驱动：
 
 - **统一外壳**：封装“表单 / 流程图 / 流程日志”三页签，内置桌面端与手机 H5 两种自适应布局。
-- **单份定义驱动多态**：通过同一份字段配置 + 定制插槽，根据状态（新建、草稿、审批中、节点可编辑字段、`isH=1` 归档只读）自动切换控件的编辑/只读展现。
+- **单份定义驱动多态**：通过同一份字段配置 + 定制插槽，根据状态（`useFlowState` 六状态量：新建/发起节点编辑 `isFormEdit`、审批办理 `isOprate`、撤销 `isCancel`、撤回 `isRecall`、`isH=1` 归档只读等）自动切换控件的编辑/只读展现。
 - **统一审批动作栏**：内置保存、提交、撤销、退回（`BackDirect`）、选办理人（`SelDealMan`）、关联流程（`RelaProc`）、打印、意见填写及其按钮显隐逻辑。
 
 ---
@@ -223,12 +223,12 @@ D:\hf-project\oa\oa-web\
 | D3 | 旧前端维护与对齐策略 | 旧前端不冻结、不做重度前期清点；开发时即时对齐最新源码，阶段 4 用 `git diff` 集中补齐增量改动 | 已定 |
 | D4 | 测试环境预览版 | 阶段 2 试点验收后部署一次测试预览版 | 已定 |
 | D5 | 语言规范 | 代码注释、提交信息、PR 与文档统一使用中文 | 已定 |
-| D6 | 富文本/流程图/动态表单/打印/接口类型 | 在阶段 0 做最小验证后定型（动态表单优先验证 VForm3，打印保留 C-Lodop 封装） | 阶段 0 验证确认 |
+| D6 | 富文本/流程图/动态表单/打印/接口类型 | 富文本 `wangEditor 5` + Quill 适配层；流程图只读与设计器统一 `@logicflow/core@2.2.5`；动态表单自研轻量渲染层 + 绩效结构化设计器；打印由 `src/flow/` 统一 `window.print()` + C-Lodop 可选兜底（不迁 `PrintCore.js`）；接口类型手工补齐为主 + Swagger 快照为辅（走 `token` 头，不装 `xlsx`/`ag-grid`） | 已定（2026-10-29） |
 | D7 | 浏览器支持范围 | Chrome / Edge 新版 + 360 极速模式，放弃 IE 与兼容模式 | 已定 |
-| D8 | 灰度期登录态 | 同域共享 `localStorage`（若验证有碍则退回各自登录） | 已定 |
+| D8 | 灰度期登录态 | 同域共享 `localStorage`（登出仅清 `_SW_<ENV>_` 本前缀；若验证有碍则退回各自登录） | 已定 |
 | D9 | 合同管理子系统 | 本项目暂缓处理，台账标“暂缓” | 已定 |
-| D10 | 废弃页面范围 | 无路由引用的历史孤立文件与演示页不迁移；存疑页面在台账标出由 Owner 拍板 | 已定 |
-| D11 | 阶段 2 试点范围 | 请假流程（含 H5）+ 1 个超 1000 行复杂流程表单 + 1 个标准列表模块 | 已定 |
+| D10 | 废弃页面范围 | 无路由引用的 22 个孤立文件与 `/test` 演示页全部标“废弃”不迁移 | 已定（2026-10-29） |
+| D11 | 阶段 2 试点范围 | ① 请假流程 `HolidayApply`（含 H5）+ ② 报销流程 `ReimburseApply`（2103 行）+ ③ 用户管理 `/system/user` | 已定（2026-10-29） |
 | D12 | 灰度路径与回退期 | 部署路径 `/next/`；先 5～10 人试用再切默认入口；旧版保留至少 1 个完整月度业务周期 | 已定 |
 
 ---

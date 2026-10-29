@@ -17,14 +17,14 @@
 ## 1. 状态取值与补记规则
 
 - **状态取值**：`未开始` / `开发中` / `待验收` / `已验收` / `暂缓` / `废弃`。
-- **本稿状态**：除合同管理子系统标 `暂缓`、开发测试页（`/test`）与孤立废弃候选标 `废弃` 外，全部路由级页面初始状态为 `未开始`。
+- **本稿状态**：除合同管理子系统标 `暂缓`、开发测试页（`/test`）与 22 个无路由无引用孤立文件标 `废弃`（D10/D16，2026-10-29 Owner 确认）外，全部路由级页面初始状态为 `未开始`。
 - **开工补记（总纲 5.2/8.1）**：阶段 3 每个模块开工时，执行 Agent 必须在本台账对应行补记三项：
   1. **起始 commit**：当时读取的旧前端 `master` commit 哈希（阶段 4 收口用 `git diff <起始commit>..master` 兜底增量）；
   2. **任务号**：`docs/tasks/<任务号>.md` 的任务卡编号；
   3. **新页面路径**：`src/modules/<模块>/` 下的新前端文件路径。
   状态随进度推进为 `开发中 → 待验收 → 已验收`；验收门禁见总纲第 7 节阶段 3。
 - **暂缓**：合同管理子系统（`localhost:5173` 对接与页面）改造中，本项目不处理（总纲 D9）。
-- **废弃**：无路由孤立的历史/演示文件与开发测试页不迁移（总纲 2.2/D10）；**存疑项一律不擅自定论**，列入"待 Owner 拍板"。
+- **废弃**：无路由孤立的历史/演示文件与开发测试页不迁移（总纲 2.2/D10；2026-10-29 经 D16 全部裁定完毕）。
 
 ## 2. 路由与菜单的对应关系（后端链路，只读调查）
 
@@ -648,35 +648,35 @@
 判定方法（脚本自动，全量）：
 - **routed**：被 `src/router/` 任一路由的 `component` 直接引用；
 - **子组件**：未被路由引用，但被 `src/` 下其他 `.js`/`.vue` 以 `import`/`require`（相对路径或 `@/` 别名）引用；
-- **真正孤立**：以上皆非。孤立文件中路径/文件名带 `test`/`bak`/`Dashboard`/`Index20200331`/`副本` 等演示或历史版本特征的标"废弃候选"，其余**不擅自定论**，列入"待 Owner 拍板"。
-- 已知边界：`views/Dashboard.vue` 被 `src/router/index.js:9` import 但从未作为任何路由的 component 使用；`views/auth/Page500.vue` 被 `src/router/error/index.js:2` import 但 errorRouter 只用了 Page404（`:4-6`）。二者均按"被 import 但从未作为路由 component 使用"处理，结论（不迁移）不受影响。
+- **真正孤立**：以上皆非。经阶段 0 扫描复核与 2026-10-29 Owner 拍板（`docs/decisions.md` D16），全部 22 个无路由无引用孤立文件统一裁定为**废弃（不单独建路由、不迁移）**；若后续模块即时对齐时发现新提交引用了其中某个子组件，则随模块自然带入。
+- 已知边界：`views/Dashboard.vue` 被 `src/router/index.js:9` import 但从未作为任何路由的 component 使用；`views/auth/Page500.vue` 被 `src/router/error/index.js:2` import 但 errorRouter 只用了 Page404（`:4-6`）。二者均按"被 import 但从未作为路由 component 使用"处理，结论（废弃不迁移）一致。
 
-**（a）真正孤立（无任何路由、无任何 import 引用）——22 个**
+**（a）真正孤立（无任何路由、无任何 import 引用）——22 个（已全部裁定废弃，D16）**
 
 | 旧文件路径 | 代码行数 | 判定 | 说明 |
 |---|---|---|---|
-| `src/views/Dashboard.vue` | 170 | 废弃候选 | 演示/历史版本文件，总纲 2.2/D10 明确不迁移 |
-| `src/views/index/Index20200331.vue` | 347 | 废弃候选 | 演示/历史版本文件，总纲 2.2/D10 明确不迁移 |
-| `src/views/auth/Login-frame.vue` | 154 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/auth/Page500.vue` | 28 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/drp/Goodsbase.vue` | 84 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/flow/base/show/InstIndex.vue` | 36 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/flow/form/admin_office/FinancialInvitationApply20200317.vue` | 997 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/flow/form/contract_generate/dynamicFormModules/LaborSubcontract-lwjjqd.vue` | 0 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/flow/manage/ruleGroup/VirtualOrgGrid.vue` | 228 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/info/detail/Detail.vue` | 45 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/licenceManage/tree/Tree.vue` | 94 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/management/test.vue` | 37 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/managementinfo/Index1.vue` | 609 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/performance/resultManagement/Index.vue` | 11 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/performance/resultManagement/MonthlyEvaluation.vue` | 430 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/performance/resultManagement/QuarterlyEvaluation.vue` | 177 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/performance/shared/PerformanceEmptyState.vue` | 69 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/performance/shared/PerformanceStatusTag.vue` | 36 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/system/area/AreaTree.vue` | 18 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/system/file/view/FileView.vue` | 27 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/system/role_user/AuthTree.vue` | 261 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
-| `src/views/system/role_user/RoleGrid.vue` | 217 | 待 Owner 拍板 | 无路由且无引用；是否废弃由 Owner 裁定，未擅自定论 |
+| `src/views/Dashboard.vue` | 170 | 废弃 | 演示/历史版本文件，总纲 2.2/D10 明确不迁移 |
+| `src/views/index/Index20200331.vue` | 347 | 废弃 | 演示/历史版本文件，总纲 2.2/D10 明确不迁移 |
+| `src/views/auth/Login-frame.vue` | 154 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/auth/Page500.vue` | 28 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/drp/Goodsbase.vue` | 84 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/flow/base/show/InstIndex.vue` | 36 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/flow/form/admin_office/FinancialInvitationApply20200317.vue` | 997 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/flow/form/contract_generate/dynamicFormModules/LaborSubcontract-lwjjqd.vue` | 0 | 废弃 | 0 字节空文件，无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/flow/manage/ruleGroup/VirtualOrgGrid.vue` | 228 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/info/detail/Detail.vue` | 45 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/licenceManage/tree/Tree.vue` | 94 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/management/test.vue` | 37 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/managementinfo/Index1.vue` | 609 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/performance/resultManagement/Index.vue` | 11 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/performance/resultManagement/MonthlyEvaluation.vue` | 430 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/performance/resultManagement/QuarterlyEvaluation.vue` | 177 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/performance/shared/PerformanceEmptyState.vue` | 69 | 废弃 | 当前 master 无引用；Owner 已裁定废弃（D16，若后续即时对齐有引用则随模块带入） |
+| `src/views/performance/shared/PerformanceStatusTag.vue` | 36 | 废弃 | 当前 master 无引用；Owner 已裁定废弃（D16，若后续即时对齐有引用则随模块带入） |
+| `src/views/system/area/AreaTree.vue` | 18 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/system/file/view/FileView.vue` | 27 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/system/role_user/AuthTree.vue` | 261 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
+| `src/views/system/role_user/RoleGrid.vue` | 217 | 废弃 | 无路由且无引用；Owner 已裁定废弃（2026-10-29，D16） |
 
 
 **（b）被其他页面引用的子组件（无独立路由）——116 个，按目录聚合**
@@ -916,7 +916,7 @@
 | views 业务目录数 | 33 个 | 33 个 | 一致 |
 | 被路由直接引用的页面 | 285 个 | — | — |
 | 被其他页面引用的子组件 | 116 个 | — | — |
-| 无路由孤立文件 | 22 个（废弃候选 2、待拍板 20） | Dashboard/Index20200331/test 不迁移 | Dashboard、Index20200331 均检出为孤立；test 目录有路由但属开发测试页，按 D10 标废弃 |
+| 无路由孤立文件 | 22 个（已全部裁定废弃，D16） | Dashboard/Index20200331/test 不迁移 | 22 个孤立文件与 `/test` 开发测试路由均标废弃不迁移 |
 | 流程表单（views/flow/form/，排除 fm_config） | 83 个（含合同 6 个，非合同 77 个） | 64 个硬编码表单 | **有出入**：实测 83 个。差异构成见下方说明 |
 | 超 1000 行流程表单 | 18 个 | 18 个 | 一致 |
 | ignoreAuthPage 白名单条目 | 46 条 | — | — |
