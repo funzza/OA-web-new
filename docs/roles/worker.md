@@ -44,7 +44,7 @@
 2. 在任务 worktree 内逐条运行任务卡「验证命令」（至少包含 `pnpm verify`），确保退出码全部为 `0`。
 3. 逐项勾对 `docs/checklists/` 核对表；若任务卡要求更新 `docs/migration-ledger.md`，同步补记起始 commit、任务号、新路径与状态（`待验收`）。
 4. 在任务 worktree 内执行 `git status` 确认无遗漏临时文件，提交本地任务分支 commit（中文提交信息；**不合并 `main`、不 push**）。
-5. 按以下模板向 Owner 输出**审查汇报**：
+5. 按以下模板向 Owner 输出**审查汇报**（结尾统一写“提交独立审查”，勿写“请主控审查”）：
    - **任务与分支**：任务号、分支名、worktree 路径、40 位完整 `HEAD` commit 哈希
    - **参照基线**：开工时读取的旧前端 `master` commit 哈希
    - **改动说明**：核心实现与文件清单摘要
