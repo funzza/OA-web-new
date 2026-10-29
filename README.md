@@ -12,14 +12,14 @@ OA 网页前端重写仓库。
 
 ## 当前阶段
 
-**阶段 0：建仓与技术定型**（路线图与各阶段验收门禁见
+**阶段 1：工程基座与外壳**（阶段 0 已于 2026-10-29 封版；路线图与各阶段验收门禁见
 `docs/MASTER-PLAN.md` 第 7 节）。
 
 ## 阅读顺序
 
 1. [`AGENTS.md`](./AGENTS.md) —— 本仓库 Agent 工作规则
 2. [`docs/MASTER-PLAN.md`](./docs/MASTER-PLAN.md) —— 权威总纲（唯一需求与决策来源）
-3. [`docs/phase0-summary.md`](./docs/phase0-summary.md) —— 阶段 0 总结与待 Owner 拍板事项
+3. [`docs/phase0-summary.md`](./docs/phase0-summary.md) —— 阶段 0 总结（已封版，结论见 `docs/decisions.md`）
 4. [`docs/migration-ledger.md`](./docs/migration-ledger.md) —— 页面迁移台账（含基准 commit 与状态）
 
 ## 其他文档

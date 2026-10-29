@@ -104,14 +104,31 @@ D:\hf-project\oa\oa-web\
 - **接口契约零改动**：调用路径、请求参数、字段名与旧页面保持严格一致
   （即使旧参数看似冗余也原样保留）。
 
+### 机器门禁（D18，常驻约束）
+
+上述硬性规范中可机器判定的部分，由 `pnpm verify` 自动执行，对所有阶段、所有任务长期有效：
+
+| 规范 | 机器检查 |
+|---|---|
+| 严禁页面直调 axios | ESLint `no-restricted-imports`：`axios` 仅允许在 `src/core/http/` 内导入；`@/core/http` 仅允许在 `src/api/`、`src/core/` 内导入 |
+| 单文件不超过 400 行 | ESLint `max-lines`（400，跳过空行与注释；自动生成的 `src/types/api/oa-api.ts` 除外） |
+| 严禁硬编码颜色 | `pnpm check:colors`：`src/styles/tokens.scss` 之外出现十六进制色值或 `rgb()/rgba()/hsl()` 即失败 |
+| 格式统一 | `pnpm format:check`（Prettier） |
+
+- 严禁通过 `eslint-disable`、修改规则配置、扩大排除清单等方式绕过上述检查；确有必要的
+  例外须在任务汇报中逐条列明理由，经主控审查同意后方可保留。
+- 门禁规则本身的增删改属于公共层修改，须单独成卡并经 Owner 确认。
+- 检查脚本与配置的具体实现由工程任务卡交付（首次落地为 `T-0001`）。
+
 ### 流程表单公共框架（`src/flow/`，阶段 2 重中之重）
 
 77 个非暂缓流程表单严禁再写"编辑/只读两套模板"，统一由 `src/flow/` 框架驱动：
 
 - **统一外壳**：封装"表单 / 流程图 / 流程日志"三页签，内置桌面端与手机 H5
   两种自适应布局。
-- **单份定义驱动多态**：通过同一份字段配置 + 定制插槽，根据状态（新建、草稿、
-  审批中、节点可编辑字段、`isH=1` 归档只读）自动切换控件的编辑/只读展现。
+- **单份定义驱动多态**：通过同一份字段配置 + 定制插槽，根据状态（`useFlowState`
+  原样承接旧 6 状态量：`isH`、`isFormEdit`、`isOprate`、`isCancel`、`isRecall`、
+  `isAdmin`；不设旧代码无依据的独立"草稿"态，见 D15）自动切换控件的编辑/只读展现。
 - **统一审批动作栏**：内置保存、提交、撤销、退回（`BackDirect`）、选办理人
   （`SelDealMan`）、关联流程（`RelaProc`）、打印、意见填写及其按钮显隐逻辑。
 
@@ -141,7 +158,18 @@ D:\hf-project\oa\oa-web\
 - 严禁修改 `D:\hf-project\oa\frontend`、`D:\hf-project\oa\backend`、
   `D:\hf-project\oa-worktrees\control-main-20260807` 的任何受管代码和配置
   （包括在其中生成临时文件、执行 git 写操作、npm/pnpm install、mvn 构建）。
-- 严禁修改数据库结构或使用生产数据；不连接数据库、不访问生产环境、不使用凭据。
+- 严禁修改数据库结构或使用生产数据；Agent 不直连数据库、不访问生产环境。
+
+### 本机联调底线（D19）
+
+- 联调后端由 **Owner 在本机自行启动**（`http://127.0.0.1:4890`，context-path `/oa`），
+  必须使用指向非生产库的 profile；后端 `application.yml` 默认 `active: pro`，
+  **严禁以默认 profile 启动用于联调**。Agent 不启动、不构建后端。
+- Agent 仅允许经 Vite 代理（`/oa` → `VITE_API_PROXY_TARGET`）访问该本机后端的 HTTP 接口；
+  不读取、不复制后端配置中的数据库/Redis 等连接凭据。
+- 测试账号由 Owner 提供，只存放于 `.env.local` 或会话环境变量（git 忽略）；
+  严禁写入代码、文档、核对表、提交信息、截图与日志。
+- 后端未启动时，单元测试一律使用 mock/fixture，`pnpm verify` 不得依赖后端。
 
 ### Git 底线
 

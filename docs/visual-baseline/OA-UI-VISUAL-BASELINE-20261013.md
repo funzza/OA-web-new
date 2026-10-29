@@ -35,3 +35,11 @@ H5 流程表单沿用已确认的手机布局方向。小程序沿用同一套�
 未展示的登录、列表、复杂表单、审批详情等页面沿用该视觉标准；其结构与端上适配由对应代表页面任务具体化，不把首页布局照搬到所有页面。
 
 样板中的静态数据、本地演示按钮、流程节点和模拟提交不成为业务需求。正式实现沿用既有字段、校验、权限、请求、只读语义和路由路径；正式 Logo 使用已有或 Owner 确认的资产。手机演示窗口属于设计预览工具。
+
+## 新仓使用注记（oa-web 主控追加，2026-10-29）
+
+> 以上为 2026-10-13 Owner 确认原文，未做改动；以下注记仅说明在 `oa-web` 仓库中的使用口径。
+
+1. **路径**：建仓拷入时样板目录位于本文同级的 `controller-prototype/`，上文链接中的 `prototypes/controller-prototype/` 在本仓库应读作 `controller-prototype/`（例：[完整静态样板](controller-prototype/index.html)、[共用样式](controller-prototype/styles.css)、[电脑首页截图](controller-prototype/screenshots/home-desktop-1440x900.jpg)）。
+2. **令牌取值口径**：设计令牌以样板 `controller-prototype/styles.css` **最终生效值**为准。该文件第 24–28 行"阅读度修订"覆盖了第 2 行早期值：正文色 `#26364c` → `#233246`、次要文字 `#7b899c` → `#697b90`、边框 `#e7edf4` → `#e1e7ef`、字体栈改为 `"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif`、基础字号 15px。上表"正文 `#26364c`"按此口径理解。
+3. 样板中不存在、由新前端按裁定新设的令牌（如水印层级）为**派生令牌**，由任务卡与核对表注明来源。
