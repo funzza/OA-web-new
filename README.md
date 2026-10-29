@@ -26,5 +26,6 @@ OA 网页前端重写仓库。
 
 - `docs/decisions.md` —— Owner 决策记录
 - `docs/legacy-issues.md` —— 旧代码疑似问题登记表（只登记，Owner 裁定）
+- `docs/roles/` —— 主控 / 执行 / 审查三角色操作细则卡
 - `docs/tasks/` —— 任务卡；`docs/checklists/` —— 迁移核对表
 - `docs/visual-baseline/` —— 视觉基准文档与静态样板副本
