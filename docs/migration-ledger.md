@@ -607,8 +607,8 @@
 |---|---|---|---|---|---|---|---|---|---|
 | /auth | auth / 认证授权 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /auth/login |
 | /auth/login | login / 登录 | `src/views/auth/Login.vue` | 428 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /auth/register | register / 注册 | `src/views/auth/Register.vue` | 53 | 其他 | 无 | — |  | 未开始 |  |
-| /auth/forget | forget / 忘记密码 | `src/views/auth/ForgetPwd.vue` | 53 | 其他 | 无 | — |  | 未开始 |  |
+| /auth/register | register / 注册 | `src/views/auth/Register.vue` | 53 | 其他 | 无 | — | CoreUI 英文静态模板残骸 | 废弃 | 无数据绑定与后端接口（LI-050，2026-10-29 Owner 确认废弃，新路由重定向回 /auth/login） |
+| /auth/forget | forget / 忘记密码 | `src/views/auth/ForgetPwd.vue` | 53 | 其他 | 无 | — | CoreUI 英文静态模板残骸 | 废弃 | 无数据绑定与后端接口（LI-050，2026-10-29 Owner 确认废弃，新路由重定向回 /auth/login） |
 | /auth/noauth | noauth / 没有权限 | `src/views/auth/PageNonAuth.vue` | 43 | 其他 | 无 | — |  | 未开始 |  |
 
 ### 模块：error（错误页）
