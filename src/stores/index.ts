@@ -1,5 +1,6 @@
 /**
- * Pinia 状态管理集中目录
- * 负责用户状态、菜单权限、流程表单草稿等应用全局状态
+ * Pinia 状态管理统一导出
  */
-export {}
+
+export * from './auth'
+export * from './setting'

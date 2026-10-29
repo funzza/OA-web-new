@@ -61,8 +61,9 @@
   /* 阴影（阅读优先设定为 none） */
   --shadow-base: none;
 
-  /* 派生令牌：水印层级（LI-007 裁定：高于 Element Plus 弹层默认起始层级 2000，必须配合 pointer-events: none） */
+  /* 派生令牌：水印层级（LI-007 裁定：高于 Element Plus 弹层默认起始层级 2000，必须配合 pointer-events: none）与绘制色值 */
   --z-watermark: 9000;
+  --watermark-color: rgba(200, 200, 200, 0.15);
 
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;

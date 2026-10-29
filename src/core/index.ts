@@ -1,5 +1,13 @@
 /**
- * 核心机制层：HTTP 封装、存储兼容、权限控制、水印、打印封装等
- * 后续由 T-0002 交付具体实现
+ * 基础设施核心模块聚合导出
+ * 依据 AGENTS.md 规范与 D18 机器门禁
  */
-export {}
+
+export * from './storage'
+export * from './crypto/md5'
+export * from './loading'
+export * from './http'
+export * from './permission'
+export * from './watermark'
+export * from './polling/useMessagePolling'
+export * from './lodop'

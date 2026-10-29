@@ -1,5 +1,8 @@
 /**
- * 按业务模块划分的接口函数与请求/响应类型
- * 严禁页面直调 axios，所有接口函数必须在此目录下声明
+ * API 接口统一聚合导出
+ * 依据 D18 机器门禁：业务页面仅允许从 src/api/ 引入接口函数与 TS 类型
  */
-export {}
+
+export * from './sys/types'
+export * from './sys/auth'
+export * from './msg'
