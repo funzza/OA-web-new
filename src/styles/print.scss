@@ -1,0 +1,48 @@
+/**
+ * 打印样式令牌与重置
+ * 参考样板 styles.css:21 及 D14 规范
+ */
+
+@media print {
+  .no-print,
+  .preview-bar,
+  .sidebar,
+  .topbar,
+  .form-tabbar,
+  .form-rail,
+  .form-actionbar,
+  .toast-region,
+  .file-button,
+  .phone-demo-dialog {
+    display: none !important;
+  }
+
+  body {
+    background: var(--card) !important;
+    color: var(--text) !important;
+  }
+
+  .workspace {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .content {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .form-layout {
+    display: block !important;
+  }
+
+  .leave-form {
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .form-section {
+    padding: 15px 0 !important;
+    break-inside: avoid;
+  }
+}

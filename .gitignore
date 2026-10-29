@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+dist-ssr/
+
+# 测试与覆盖率报告
+coverage/
+playwright-report/
+test-results/
+
+# 本地环境变量与凭据（D19 联调凭据严禁入库）
+.env.local
+.env.*.local
+*.local
+
+# 编辑器与系统文件
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.log

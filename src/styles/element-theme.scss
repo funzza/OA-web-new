@@ -1,0 +1,76 @@
+/**
+ * Element Plus 主题变量映射与覆盖
+ * 所有色值统一映射自 tokens.scss，严禁出现硬编码色值。
+ * 使用 :root:root 加固特异度，避免按需引入组件动态注入 base.css 时被同级 :root 回退覆盖。
+ */
+
+:root:root {
+  /* 主色映射 */
+  --el-color-primary: var(--blue);
+  --el-color-primary-light-3: var(--blue-light-3);
+  --el-color-primary-light-5: var(--blue-light-5);
+  --el-color-primary-light-7: var(--blue-light-7);
+  --el-color-primary-light-8: var(--blue-light-8);
+  --el-color-primary-light-9: var(--blue-light-9);
+  --el-color-primary-dark-2: var(--blue-dark-2);
+
+  /* 语义色：成功 */
+  --el-color-success: var(--green);
+  --el-color-success-light-3: var(--green-light-3);
+  --el-color-success-light-5: var(--green-light-5);
+  --el-color-success-light-7: var(--green-light-7);
+  --el-color-success-light-8: var(--green-light-8);
+  --el-color-success-light-9: var(--green-light-9);
+  --el-color-success-dark-2: var(--green-dark-2);
+
+  /* 语义色：危险与表单校验错误（对齐 base.css 的 --el-color-error*） */
+  --el-color-danger: var(--red);
+  --el-color-danger-light-3: var(--red-light-3);
+  --el-color-danger-light-5: var(--red-light-5);
+  --el-color-danger-light-7: var(--red-light-7);
+  --el-color-danger-light-8: var(--red-light-8);
+  --el-color-danger-light-9: var(--red-light-9);
+  --el-color-danger-dark-2: var(--red-dark-2);
+
+  --el-color-error: var(--red);
+  --el-color-error-light-3: var(--red-light-3);
+  --el-color-error-light-5: var(--red-light-5);
+  --el-color-error-light-7: var(--red-light-7);
+  --el-color-error-light-8: var(--red-light-8);
+  --el-color-error-light-9: var(--red-light-9);
+  --el-color-error-dark-2: var(--red-dark-2);
+
+  /* 背景色与边框色 */
+  --el-bg-color: var(--card);
+  --el-bg-color-page: var(--bg);
+  --el-border-color: var(--line);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line);
+
+  /* 文字颜色 */
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text);
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: var(--muted);
+
+  /* 圆角与字体 */
+  --el-border-radius-base: var(--radius-card);
+  --el-border-radius-small: var(--radius-button);
+  --el-border-radius-round: 20px;
+  --el-font-family: var(--font-family-base);
+  --el-font-size-base: var(--font-size-base);
+
+  /* 弹层基础圆角 */
+  --el-dialog-border-radius: var(--radius-dialog);
+}
+
+/* 覆盖组件局部变量与样式，避免组件私有 CSS 重新声明破坏弹窗 12px 圆角 */
+.el-dialog {
+  --el-dialog-border-radius: var(--radius-dialog) !important;
+  border-radius: var(--radius-dialog) !important;
+}
+
+.el-message-box {
+  --el-messagebox-border-radius: var(--radius-dialog) !important;
+  border-radius: var(--radius-dialog) !important;
+}

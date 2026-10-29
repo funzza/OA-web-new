@@ -1,0 +1,80 @@
+/**
+ * 宏发路桥 OA 网页前端设计令牌（Tokens）
+ * 依据：docs/visual-baseline/OA-UI-VISUAL-BASELINE-20261013.md
+ * 以及 docs/visual-baseline/controller-prototype/styles.css 最终生效值（第 24-28 行阅读优先覆盖）
+ */
+
+:root {
+  /* 品牌与主操作色 */
+  --blue: #176be5;
+  --blue-hover: #0e59cb;
+  --blue-pale: #edf4ff;
+  --pale: #edf4ff;
+
+  /* 主操作蓝色阶（供 Element Plus 组件交互状态使用） */
+  --blue-light-3: #5d97ed;
+  --blue-light-5: #8bb5f2;
+  --blue-light-7: #b9d3f7;
+  --blue-light-8: #d1e2fa;
+  --blue-light-9: #edf4ff;
+  --blue-dark-2: #0e59cb;
+
+  /* 导航背景与中性背景色 */
+  --nav: #19283d;
+  --bg: #f4f7fb;
+  --card: #ffffff;
+  --line: #e1e7ef;
+
+  /* 文本颜色（以样板 styles.css:25 最终生效值为准） */
+  --text: #233246;
+  --muted: #697b90;
+
+  /* 语义色：成功与危险 */
+  --green: #168a71;
+  --green-light-3: #5cb9a3;
+  --green-light-5: #8bcbbd;
+  --green-light-7: #badfd7;
+  --green-light-8: #d1ece5;
+  --green-light-9: #eaf6f1;
+  --green-dark-2: #116e5a;
+
+  --red: #c04b4b;
+  --red-light-3: #d38181;
+  --red-light-5: #e0a5a5;
+  --red-light-7: #eccaca;
+  --red-light-8: #f2dcdc;
+  --red-light-9: #fceeee;
+  --red-dark-2: #9a3c3c;
+
+  /* 布局尺寸与间距 */
+  --sidebar-width: 216px;
+  --sidebar-width-tablet: 194px;
+  --topbar-height: 60px;
+  --preview-height: 34px;
+
+  /* 容器圆角 */
+  --radius-card: 8px;
+  --radius-dialog: 12px;
+  --radius-button: 6px;
+  --radius-input: 6px;
+
+  /* 阴影（阅读优先设定为 none） */
+  --shadow-base: none;
+
+  /* 派生令牌：水印层级（LI-007 裁定：高于 Element Plus 弹层默认起始层级 2000，必须配合 pointer-events: none） */
+  --z-watermark: 9000;
+
+  /* 字体栈与字体排印 */
+  --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
+  --font-size-base: 15px;
+  --font-size-small: 14px;
+  --font-size-mini: 12px;
+  --line-height-base: 1.65;
+}
+
+@media (max-width: 540px) {
+  :root {
+    --font-size-base: 16px;
+    --font-size-input: 16px;
+  }
+}
