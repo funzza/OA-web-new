@@ -65,6 +65,54 @@
   --z-watermark: 9000;
   --watermark-color: rgba(200, 200, 200, 0.15);
 
+  /* 派生令牌：公路横幅遮罩与质感（对齐样板 styles.css:63） */
+  --hero-overlay-gradient: linear-gradient(
+    90deg,
+    rgba(17, 43, 72, 0.85) 0%,
+    rgba(23, 46, 72, 0.44) 48%,
+    rgba(14, 34, 48, 0.06) 100%
+  );
+  --hero-lines-color: rgba(255, 255, 255, 0.17);
+
+  /* 派生令牌：深蓝侧栏导航（对齐样板 styles.css:8） */
+  --nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --nav-active-shadow: 0 4px 14px rgba(11, 85, 194, 0.18);
+  --nav-sub-border: #455469;
+  --nav-sub-border-active: #65a6ff;
+  --nav-sub-text: #9eafc5;
+  --nav-sub-text-hover: #ffffff;
+  --nav-caption-text: #8fa2bc;
+  --nav-text: #b1bfd1;
+  --nav-brand-border: rgba(255, 255, 255, 0.08);
+  --nav-brand-red: #ef6661;
+  --nav-drawer-backdrop: rgba(16, 32, 54, 0.5);
+
+  /* 派生令牌：顶栏、下拉浮层与对话框 */
+  --topbar-backdrop: rgba(255, 255, 255, 0.96);
+  --topbar-border: #edf1f7;
+  --topbar-badge-red: #ed7775;
+  --dialog-backdrop: rgba(17, 34, 55, 0.4);
+  --dialog-border: #dce6f3;
+  --divider-color: #f1f4f8;
+  --segmented-active-shadow: 0 1px 3px rgba(35, 50, 70, 0.08);
+
+  /* 派生令牌：登录页视觉质感 */
+  --login-bg: linear-gradient(135deg, #19283d 0%, #0d1724 100%);
+  --login-card-border: #dce5f0;
+  --login-shadow: 0 24px 70px rgba(21, 44, 72, 0.2);
+
+  /* 派生令牌：快捷入口与卡片标识色（对齐样板 styles.css:11） */
+  --badge-hot-bg: #ed7775;
+  --icon-blue-bg: #eaf2ff;
+  --icon-green-bg: #eaf6f1;
+  --icon-green-text: #379c7a;
+  --icon-indigo-bg: #f0edfa;
+  --icon-indigo-text: #8b7ac5;
+  --icon-amber-bg: #fff5e8;
+  --icon-amber-text: #c39758;
+  --empty-icon-bg: #eff7f4;
+  --empty-icon-color: #7eae9f;
+
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
   --font-size-base: 15px;

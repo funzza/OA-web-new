@@ -8,6 +8,8 @@ import { http } from '@/core/http'
 import type { ApiResult } from '@/types/api'
 import type { MsgItem } from '@/core/polling/useMessagePolling'
 
+export type { MsgItem }
+
 /**
  * 获取最新一条站内消息
  * 默认静默轮询：跳过统一业务拦截器且不触发整页 Loading
@@ -26,11 +28,12 @@ export async function getNewestMsgApi(): Promise<MsgItem | null> {
 
 /**
  * 获取未读消息列表
+ * 与旧 store/modules/info/comm/index.js:47-52 一致：msgType 缺省时传空串，不省略参数
  */
-export async function listUnreadMsgApi(msgType?: number): Promise<MsgItem[]> {
+export async function listUnreadMsgApi(msgType: number | '' = ''): Promise<MsgItem[]> {
   const list = await http.get<MsgItem[]>(
     '/msg/listUnreadMsg',
-    msgType !== undefined ? { msgType } : undefined,
+    { msgType },
     {
       showLoading: false
     }

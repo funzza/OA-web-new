@@ -11,6 +11,7 @@ import type {
   LoginTokenData,
   NavData,
   SelectJobLoginParams,
+  StaffPartTimeJob,
   SwitchJobParams,
   UserInfo
 } from './types'
@@ -79,4 +80,13 @@ export function getCurrUserApi(): Promise<UserInfo> {
  */
 export function getNavMenuApi(): Promise<NavData> {
   return http.get<NavData>('/sm/menu/nav')
+}
+
+/**
+ * 获取当前登录用户可选兼职岗位列表
+ * 后端：SysUserController.java:607-608 (@GetMapping("/availablePartTimeJobs"))
+ * 旧前端：src/components/Sidebar/Sidebar.vue:265
+ */
+export function getAvailablePartTimeJobsApi(): Promise<StaffPartTimeJob[]> {
+  return http.get<StaffPartTimeJob[]>('/sm/user/availablePartTimeJobs')
 }

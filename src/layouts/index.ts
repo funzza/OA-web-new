@@ -1,5 +1,6 @@
 /**
  * 响应式外壳布局层（电脑端 / 平板端 / 手机 H5）
- * 后续由 T-0003 交付整体外壳结构
  */
-export {}
+
+export { default as AppShell } from './AppShell.vue'
+export * from './composables/useNavTree'

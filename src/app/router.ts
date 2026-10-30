@@ -1,34 +1,93 @@
+/**
+ * 路由总表与实例定义
+ * 依据：docs/tasks/T-0003.md §3.6 及 docs/decisions.md (D15)
+ */
+
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import AppShell from '@/layouts/AppShell.vue'
+import LoginView from '@/modules/auth/views/LoginView.vue'
+import NoAuthView from '@/modules/auth/views/NoAuthView.vue'
+import PortalHomeView from '@/modules/home/views/PortalHomeView.vue'
 import UnderConstructionView from './views/UnderConstructionView.vue'
+import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
 
 export const routes: RouteRecordRaw[] = [
+  // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
   {
-    path: '/',
-    redirect: '/under-construction'
+    path: '/auth',
+    redirect: '/auth/login'
   },
   {
-    path: '/under-construction',
-    name: 'UnderConstruction',
-    component: UnderConstructionView,
-    meta: { title: '模块建设中' }
+    path: '/auth/login',
+    name: 'Login',
+    component: LoginView,
+    meta: { title: '登录', requiresAuth: false }
+  },
+  {
+    path: '/auth/noauth',
+    name: 'NoAuth',
+    component: NoAuthView,
+    meta: { title: '暂无权限', requiresAuth: false }
+  },
+  {
+    path: '/auth/register',
+    redirect: '/auth/login' // LI-050: 废弃英文假注册，重定向至登录页
+  },
+  {
+    path: '/auth/forget',
+    redirect: '/auth/login' // LI-050: 废弃英文假找回，重定向至登录页
+  },
+  {
+    path: '/notLoginOnlineFilePreview',
+    redirect: '/notLoginOnlineFilePreview/Index'
   },
   {
     path: '/notLoginOnlineFilePreview/Index',
     name: 'NotLoginOnlineFilePreview',
-    component: UnderConstructionView,
-    meta: { title: '免登录文件预览' }
+    component: NotLoginPreviewView,
+    meta: { title: '免登录文件预览', requiresAuth: false }
   },
+
+  // 2. 嵌套在 AppShell 响应式外壳内的已鉴权路由
   {
-    path: '/index/mfindex',
-    name: 'WorkBenchMfIndex',
-    component: UnderConstructionView,
-    meta: { title: '协同办公工作台' }
-  },
-  {
-    path: '/:pathMatch(.*)*',
-    name: 'NotFoundFallback',
-    component: UnderConstructionView,
-    meta: { title: '模块建设中' }
+    path: '/',
+    component: AppShell,
+    children: [
+      {
+        path: '',
+        redirect: '/index/mfindex'
+      },
+      {
+        path: 'index',
+        redirect: '/index/mfindex'
+      },
+      {
+        path: 'index/mfindex',
+        name: 'WorkBenchMfIndex',
+        component: PortalHomeView,
+        meta: { title: '首页', skipMenuAuth: true }
+      },
+      {
+        path: 'dashboard',
+        name: 'DashboardAlias',
+        component: PortalHomeView,
+        meta: { title: '首页', skipMenuAuth: true } // LI-021: 兼容旧白名单与历史书签
+      },
+      {
+        path: 'under-construction',
+        name: 'UnderConstruction',
+        component: UnderConstructionView,
+        meta: { title: '模块建设中', skipMenuAuth: true }
+      },
+      // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
+      {
+        path: ':pathMatch(.*)*',
+        name: 'NotFoundFallback',
+        component: UnderConstructionView,
+        meta: { title: '模块建设中' }
+      }
+    ]
   }
 ]
 
@@ -42,9 +101,24 @@ export const router = createRouter({
 })
 
 router.afterEach((to) => {
-  const baseTitle = '宏发路桥 · 协同办公平台'
+  let entName = '宏发路桥'
+  try {
+    const authStore = useAuthStore()
+    if (authStore.userInfo?.entShortName) {
+      entName = authStore.userInfo.entShortName
+    }
+  } catch {
+    // 忽略未初始化状态
+  }
+
+  const baseTitle = `${entName} · 协同办公平台`
   const pageTitle = to.meta.title as string | undefined
-  document.title = pageTitle ? `${pageTitle} | ${baseTitle}` : baseTitle
+
+  if (to.path === '/index/mfindex' || to.path === '/dashboard') {
+    document.title = `${entName}OA协同平台`
+  } else {
+    document.title = pageTitle ? `${pageTitle} | ${baseTitle}` : baseTitle
+  }
 })
 
 export default router

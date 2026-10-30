@@ -7,6 +7,7 @@ import type { Directive, DirectiveBinding } from 'vue'
 import { IGNORE_AUTH_PAGES, IGNORE_LOGIN_PAGES } from './whitelist'
 
 export * from './whitelist'
+export * from './session'
 
 /**
  * 规范化路由路径（纯函数）：
