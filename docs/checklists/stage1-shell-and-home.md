@@ -62,3 +62,30 @@
 - [x] `pnpm verify` 退出码 0（typecheck、lint、format:check、check:colors、test:unit 128 项、build）
 - [x] `pnpm test:e2e` 退出码 0（2 通过，1 跳过）
 - [x] 真机联调用例 `stage1-real-backend.spec.ts` 因无 `.env.local` 中的 `E2E_LOGIN_CODE` / `E2E_LOGIN_PWD`，按 D19 标记为 skipped
+
+## 七、真机联调（T-0004）
+
+> 上文第六节最后一项（真机用例 skipped）为 T-0003 交付时的状态，已由本节结果取代。
+
+- 执行时间：2026-10-30 16:06 前后
+- 后端地址：`http://127.0.0.1:4890/oa`（Owner 本机以非生产 profile 启动，经 Vite 代理 `/oa` 访问；Agent 未启动、未构建后端）
+- 账号来源：工程根目录 `.env.local`（由 Owner 授权复制到任务 worktree，已被 `.gitignore` 忽略）；未读取、未打印、未写入任何受管文件
+- 结果：`pnpm test:e2e` 退出码 0，3 项全部 `passed`（`smoke`、`stage1-smoke`、`stage1-real-backend`）
+- 未配置账号对照：临时移走 `.env.local` 且无 `E2E_LOGIN_*` 环境变量时，`pnpm test:e2e` 退出码 0，真机用例 `skipped`（2 通过，1 跳过），随后已还原文件
+
+通过的断言项（`tests/e2e/stage1-real-backend.spec.ts`）：
+
+- [x] 真实登录后跳转 `#/index/mfindex`，`.home-hero-banner`、`.app-sidebar` 可见
+- [x] `GET /sm/menu/nav` HTTP 200 且 `code = 0`，启用菜单（`state = 1`）数量大于 0，侧栏渲染出该响应首个启用菜单的名称
+- [x] `GET /sm/dict/getDictValByKeyCode?keyCode=infoBigCate` HTTP 200 且 `code = 0`
+- [x] `POST /busi/index/listInfoByBigCates` HTTP 200 且 `code = 0`
+- [x] `GET /process/inst/pageWaitDealTask` HTTP 200 且 `code = 0`
+- [x] 点击真实未迁移菜单 `/flow/waitdeal`（逐级展开祖先子菜单后点击），外壳内展示“功能模块建设中”
+- [x] 三档视口（`1440x900`、`820x1180`、`390x844`）关键容器可见，全程 `pageerror` 为空
+- [x] 退出登录回到 `#/auth/login`
+
+联调中遵守的边界：只做读取类请求与导航，未提交日程表单，未切换兼职岗位；断言失败信息只含接口名与数字，不输出响应体。
+
+发现的问题：
+
+- `/sm/menu/nav` 真实响应中，叶子菜单的 `subMenus` 是空字符串 `""`，不是 `null` 或 `[]`（实测 165 个节点中 142 个为 `""`、23 个为数组）。新版运行时代码不受影响（`src/layouts/composables/useNavTree.ts:74` 用真值判断，`src/core/permission/index.ts:85` 用 `Array.isArray`），旧前端用 `item.subMenus = item.subMenus || []` 兜底（`Full.vue:29`）。但 `src/api/sys/types.ts:102` 将其声明为 `subMenus?: MenuNode[]`，与真实响应不符。本卡不改，写进审查汇报由主控登记。
