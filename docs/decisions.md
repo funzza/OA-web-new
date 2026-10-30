@@ -211,7 +211,7 @@
 - 决策结论：
   1. **`LI-052` 裁定“修复”**：首页流程卡 `jumpFlowDetail` 改用 `?? ''` 空值保护（旧 `src/views/index/Index.vue:347` 直拼会产出 `undefined`/`null`）；有值时（含 `isH=0`）参数与旧版一致。顶栏 `HeaderDropdownTasks.vue:71` 保持旧 `|| ''`，两处不强行统一。
   2. **`listInfoByBigCates` 对齐旧行为**：字典为空时仍发送 `POST /busi/index/listInfoByBigCates`（旧 `Index.vue:225-231`），遵守接口契约零改动。
-  3. **文件地址 token 为空不拼 `token=`，接受新版**：后端 `ShiroConfig.java:86` 将 `/dlfile/**` 设为 `anon`，不校验 token；`/dlid` 经 `OAuth2Filter.java:130-136` 读取 token，旧版字符串 `null` 与新版缺省均判未授权，结果等价。
+  3. **文件地址 token 为空不拼 `token=`，接受新版**：后端 `ShiroConfig.java:86` 将 `/dlfile/**` 设为 `anon`，不校验 token；`/dlid` 由 `OAuth2Filter.java:130-136` 读取 token、`:76-97`（`onAccessDenied`）判定：新版缺省 token 直接返回未授权，旧版字符串 `null` 进入 `executeLogin` 查无此 token 同样未授权，结果等价。
   4. **核对表打勾口径**：核对表用于对照旧源码，测试覆盖由任务卡单测清单另行约束。已对照旧源码、且差异来自任务卡授权或 Owner 裁定的条目可以打勾，并在备注写明依据；未完成的源码核对不得打勾。
 - 状态：已定（Owner 授权主控把关，2026-10-30）
 
