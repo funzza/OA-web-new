@@ -53,8 +53,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| / | 工作台 | `src/containers/Full.vue` | — | 重定向 | — | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/app/router.ts`（重定向至 /index/mfindex，外壳 AppShell 子路由） |
-| /dashboard | 首页 | `src/views/index/Index.vue` | 433 | 列表 | BootstrapVue | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/home/views/PortalHomeView.vue`（与 /index/mfindex 共用）；组件与其余 1 条路由共用；命中 ignoreAuthPage 白名单（登录即可访问） |
+| / | 工作台 | `src/containers/Full.vue` | — | 重定向 | — | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/app/router.ts`（重定向至 /index/mfindex，外壳 AppShell 子路由） |
+| /dashboard | 首页 | `src/views/index/Index.vue` | 433 | 列表 | BootstrapVue | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/home/views/PortalHomeView.vue`（与 /index/mfindex 共用）；组件与其余 1 条路由共用；命中 ignoreAuthPage 白名单（登录即可访问） |
 
 ### 模块：index（门户 mfindex）
 
@@ -62,8 +62,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /index | index / 首页 | — | — | 重定向 | — | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/app/router.ts`；重定向至 /index/mfindex |
-| /index/mfindex | mfindex / 门户 | `src/views/index/Index.vue` | 433 | 列表 | BootstrapVue | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/home/views/PortalHomeView.vue`；电子签章回调硬编码路由（后端 EsignServiceImpl.java:386 跳回 https://oa.jxhflq.com:8888/#/index/mfindex），路径必须保持兼容；组件与其余 1 条路由共用 |
+| /index | index / 首页 | — | — | 重定向 | — | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/app/router.ts`；重定向至 /index/mfindex |
+| /index/mfindex | mfindex / 门户 | `src/views/index/Index.vue` | 433 | 列表 | BootstrapVue | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/home/views/PortalHomeView.vue`；电子签章回调硬编码路由（后端 EsignServiceImpl.java:386 跳回 https://oa.jxhflq.com:8888/#/index/mfindex），路径必须保持兼容；组件与其余 1 条路由共用 |
 
 ### 模块：achieve
 
@@ -605,11 +605,11 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /auth | auth / 认证授权 | — | — | 重定向 | — | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/app/router.ts`；重定向至 /auth/login |
-| /auth/login | login / 登录 | `src/views/auth/Login.vue` | 428 | 其他 | BootstrapVue | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/auth/views/LoginView.vue` |
+| /auth | auth / 认证授权 | — | — | 重定向 | — | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/app/router.ts`；重定向至 /auth/login |
+| /auth/login | login / 登录 | `src/views/auth/Login.vue` | 428 | 其他 | BootstrapVue | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/auth/views/LoginView.vue` |
 | /auth/register | register / 注册 | `src/views/auth/Register.vue` | 53 | 其他 | 无 | — | CoreUI 英文静态模板残骸 | 废弃 | 无数据绑定与后端接口（LI-050，2026-10-29 Owner 确认废弃，新路由重定向回 /auth/login） |
 | /auth/forget | forget / 忘记密码 | `src/views/auth/ForgetPwd.vue` | 53 | 其他 | 无 | — | CoreUI 英文静态模板残骸 | 废弃 | 无数据绑定与后端接口（LI-050，2026-10-29 Owner 确认废弃，新路由重定向回 /auth/login） |
-| /auth/noauth | noauth / 没有权限 | `src/views/auth/PageNonAuth.vue` | 43 | 其他 | 无 | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/auth/views/NoAuthView.vue` |
+| /auth/noauth | noauth / 没有权限 | `src/views/auth/PageNonAuth.vue` | 43 | 其他 | 无 | — |  | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0003；新路径 `src/modules/auth/views/NoAuthView.vue` |
 
 ### 模块：error（错误页）
 
