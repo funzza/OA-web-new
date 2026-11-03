@@ -2,7 +2,7 @@
   <el-card class="schedule-card" shadow="never">
     <template #header>
       <div class="card-header-row">
-        <span class="card-title">工作日程</span>
+        <HomeCardTitle :icon="Calendar">工作日程</HomeCardTitle>
         <el-button link type="primary" class="more-link" @click="handleMore"> 更多 &gt; </el-button>
       </div>
     </template>
@@ -68,6 +68,8 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { ScheduleItem } from '@/api'
+import { Calendar } from '@element-plus/icons-vue'
+import HomeCardTitle from './HomeCardTitle.vue'
 import ScheduleCreateDialog from './ScheduleCreateDialog.vue'
 
 withDefaults(
@@ -126,12 +128,6 @@ function handleScheduleCreated(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.card-title {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  color: var(--text);
 }
 
 .more-link {

@@ -69,6 +69,8 @@ export interface UserInfo {
   entName?: string
   entCode?: string
   entShortName?: string
+  /** 企业 Logo 文件 ID（SmUserExtend.java:67，旧前端 Header.vue:69） */
+  logoId?: number | string
   orgId?: number | string
   orgName?: string
   orgCode?: string

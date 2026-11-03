@@ -1,0 +1,90 @@
+/**
+ * 侧栏菜单（Element Plus el-menu）样式覆盖
+ * 对齐样板 styles.css:8,33-34：行高 min-height 44px、圆角 6px 选中块、左右留 12px、子菜单左侧细线缩进。
+ * el-menu 的子节点不带本组件的 scoped 标记，因此用 .app-sidebar 前缀限定作用域，不影响其他菜单。
+ */
+
+.app-sidebar {
+  .sidebar-nav-menu {
+    --el-menu-item-height: var(--nav-item-min-height);
+    --el-menu-sub-item-height: 36px;
+    --el-menu-base-level-padding: var(--nav-item-pad-x);
+    --el-menu-level-padding: 0px;
+    --el-menu-icon-width: 17px;
+
+    border-right: none;
+    padding: 0 12px 16px;
+  }
+
+  /* 一、二级菜单行：圆角块，行距 2px */
+  .el-menu-item,
+  .el-sub-menu__title {
+    min-height: var(--nav-item-min-height);
+    height: auto;
+    margin: 2px 0;
+    padding-top: 11px;
+    padding-bottom: 11px;
+    border-radius: var(--nav-item-radius);
+    color: var(--nav-text);
+    transition:
+      background-color 0.16s,
+      color 0.16s;
+
+    &:hover {
+      background-color: var(--nav-hover-bg);
+      color: var(--card);
+    }
+  }
+
+  .el-menu-item.is-active {
+    background-color: var(--blue);
+    color: var(--card);
+    box-shadow: var(--nav-active-shadow);
+
+    .menu-icon {
+      color: var(--card);
+    }
+  }
+
+  .el-sub-menu__icon-arrow {
+    right: var(--nav-item-pad-x);
+  }
+
+  /* 子菜单：左侧细线缩进，不再整条色块 */
+  .el-sub-menu .el-menu {
+    background: transparent;
+    margin-left: 29px;
+    padding: 3px 0 5px;
+  }
+
+  .el-sub-menu .el-menu .el-menu-item {
+    min-height: 36px;
+    height: auto;
+    margin: 0;
+    padding: 0 0 0 9px !important;
+    line-height: 36px;
+    border-radius: 0;
+    border-left: 1px solid var(--nav-sub-border);
+    color: var(--nav-sub-text);
+    font-size: 13px;
+
+    &:hover,
+    &.is-active {
+      background: transparent;
+      box-shadow: none;
+      color: var(--nav-sub-text-hover);
+      border-left-color: var(--nav-sub-border-active);
+    }
+  }
+
+  /* 三级及更深的子菜单标题沿用细线缩进 */
+  .el-sub-menu .el-sub-menu .el-sub-menu__title {
+    min-height: 36px;
+    padding: 0 0 0 9px !important;
+    line-height: 36px;
+    border-radius: 0;
+    border-left: 1px solid var(--nav-sub-border);
+    color: var(--nav-sub-text);
+    font-size: 13px;
+  }
+}

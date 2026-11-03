@@ -2,7 +2,7 @@
   <el-card class="file-card" shadow="never">
     <template #header>
       <div class="card-header-row">
-        <span class="card-title">文件资料</span>
+        <HomeCardTitle :icon="Folder">文件资料</HomeCardTitle>
         <el-button link type="primary" class="more-link" @click="handleMore"> 更多 &gt; </el-button>
       </div>
     </template>
@@ -17,10 +17,9 @@
           @click="handleFileClick(item.datumId)"
         >
           <div class="file-title-box">
-            <span class="file-idx">{{ idx + 1 }}.</span>
             <span class="file-name">{{ item.datumName || '未命名文件' }}</span>
           </div>
-          <time class="file-date">{{ formatDate(item.modifyTime) }}</time>
+          <time class="file-date">{{ formatMonthDay(item.modifyTime) }}</time>
         </li>
       </ul>
     </div>
@@ -29,7 +28,10 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { Folder } from '@element-plus/icons-vue'
 import type { FileDocItem } from '@/api'
+import { formatMonthDay } from '../composables/formatDate'
+import HomeCardTitle from './HomeCardTitle.vue'
 
 withDefaults(
   defineProps<{
@@ -41,11 +43,6 @@ withDefaults(
 )
 
 const router = useRouter()
-
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return ''
-  return dateStr.slice(0, 10)
-}
 
 function handleMore(): void {
   void router.push('/myProfile/list')
@@ -72,12 +69,6 @@ function handleFileClick(datumId?: number | string): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.card-title {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  color: var(--text);
 }
 
 .more-link {
@@ -123,14 +114,22 @@ function handleFileClick(datumId?: number | string): void {
 .file-title-box {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
+
+  &::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--dot-color);
+    flex: none;
+  }
 }
 
-.file-idx {
-  color: var(--muted);
-  font-size: var(--font-size-mini);
+.file-item:hover .file-title-box::before {
+  background: var(--blue);
 }
 
 .file-name {

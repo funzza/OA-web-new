@@ -2,9 +2,8 @@
   <div class="home-hero-banner">
     <div class="hero-overlay" />
     <div class="hero-content">
-      <span class="hero-kicker">HONGFA ROAD &amp; BRIDGE</span>
-      <h2 class="hero-title">宏发路桥 · 协同办公平台</h2>
-      <p class="hero-slogan">笃行实干 · 铺就通途</p>
+      <h2 class="hero-title">笃行实干 · 铺就通途</h2>
+      <p class="hero-slogan">宏发路桥协同办公平台</p>
     </div>
     <div class="hero-date-box">
       <span class="today-date">{{ currentDateStr }}</span>
@@ -60,13 +59,6 @@ const currentWeekDay = computed(() => {
   z-index: 2;
 }
 
-.hero-kicker {
-  font-size: var(--font-size-mini);
-  letter-spacing: 2px;
-  color: var(--nav-caption-text);
-  display: block;
-}
-
 .hero-title {
   font-size: 24px;
   font-weight: 600;
@@ -100,7 +92,8 @@ const currentWeekDay = computed(() => {
 
 .today-week {
   font-size: var(--font-size-mini);
-  color: var(--nav-caption-text);
+  color: var(--card);
+  opacity: 0.85;
 }
 
 @media (max-width: 760px) {

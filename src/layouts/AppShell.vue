@@ -8,10 +8,12 @@
       <!-- 60px 顶栏 -->
       <AppTopbar @toggle-drawer="toggleDrawer" />
 
-      <!-- 主业务视图容器 -->
-      <main class="content">
-        <router-view />
-      </main>
+      <!-- 主内容区：水印只挂在此处，侧栏与顶栏不铺（D23） -->
+      <div ref="contentAreaRef" class="content-area">
+        <main class="content">
+          <router-view />
+        </main>
+      </div>
     </div>
   </div>
 </template>
@@ -33,6 +35,15 @@ const authStore = useAuthStore()
 const settingStore = useSettingStore()
 
 const drawerOpen = ref<boolean>(false)
+const contentAreaRef = ref<HTMLElement | null>(null)
+
+/** 水印挂载到主内容区，sticky 顶部避开顶栏（D23） */
+function applyWatermark(name: string | null | undefined): void {
+  mountWatermark(name, {
+    container: contentAreaRef.value,
+    stickyTop: 'var(--topbar-height)'
+  })
+}
 
 function toggleDrawer(): void {
   drawerOpen.value = !drawerOpen.value
@@ -50,7 +61,7 @@ const poller = createMessagePoller({
 
 onMounted(() => {
   // 1. 水印挂载与用户名变化响应 (LI-006 ~ LI-008)
-  mountWatermark(authStore.userInfo?.userName)
+  applyWatermark(authStore.userInfo?.userName)
 
   // 2. 跨标签页会话同步接线
   authStore.initCrossTabSync()
@@ -62,7 +73,7 @@ onMounted(() => {
 watch(
   () => authStore.userInfo?.userName,
   (name) => {
-    mountWatermark(name)
+    applyWatermark(name)
   }
 )
 
@@ -86,6 +97,14 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   transition: margin-left 0.2s ease;
+}
+
+.content-area {
+  flex: 1;
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
 }
 
 .content {

@@ -63,7 +63,8 @@
 
   /* 派生令牌：水印层级（LI-007 裁定：高于 Element Plus 弹层默认起始层级 2000，必须配合 pointer-events: none）与绘制色值 */
   --z-watermark: 9000;
-  --watermark-color: rgba(200, 200, 200, 0.15);
+  /* D23：调淡（旧版为 rgba(200,200,200,1) 叠 opacity 0.15，此处等效更淡的单层颜色） */
+  --watermark-color: rgba(150, 160, 175, 0.1);
 
   /* 派生令牌：公路横幅遮罩与质感（对齐样板 styles.css:63） */
   --hero-overlay-gradient: linear-gradient(
@@ -79,13 +80,20 @@
   --nav-active-shadow: 0 4px 14px rgba(11, 85, 194, 0.18);
   --nav-sub-border: #455469;
   --nav-sub-border-active: #65a6ff;
-  --nav-sub-text: #9eafc5;
+  --nav-sub-text: #b1c1d6;
   --nav-sub-text-hover: #ffffff;
   --nav-caption-text: #8fa2bc;
-  --nav-text: #b1bfd1;
+  --nav-text: #c3cede;
   --nav-brand-border: rgba(255, 255, 255, 0.08);
   --nav-brand-red: #ef6661;
   --nav-drawer-backdrop: rgba(16, 32, 54, 0.5);
+  /* T-0005：侧栏菜单行、子菜单细线缩进、品牌区（对齐样板 styles.css:8,30-34 最终生效值） */
+  --nav-item-min-height: 44px;
+  --nav-item-radius: 6px;
+  --nav-item-pad-x: 13px;
+  --nav-icon: #a8b8cd;
+  --nav-brand-sub: #adbbcf;
+  --nav-brand-height: 77px;
 
   /* 派生令牌：顶栏、下拉浮层与对话框 */
   --topbar-backdrop: rgba(255, 255, 255, 0.96);
@@ -100,6 +108,13 @@
   --login-bg: linear-gradient(135deg, #19283d 0%, #0d1724 100%);
   --login-card-border: #dce5f0;
   --login-shadow: 0 24px 70px rgba(21, 44, 72, 0.2);
+  --login-visual-overlay: linear-gradient(
+    90deg,
+    rgba(17, 43, 72, 0.88) 0%,
+    rgba(23, 46, 72, 0.5) 55%,
+    rgba(14, 34, 48, 0.12) 100%
+  );
+  --login-subtitle-text: #dce6f2;
 
   /* 派生令牌：快捷入口与卡片标识色（对齐样板 styles.css:11） */
   --badge-hot-bg: #ed7775;
@@ -112,6 +127,7 @@
   --icon-amber-text: #c39758;
   --empty-icon-bg: #eff7f4;
   --empty-icon-color: #7eae9f;
+  --dot-color: #acbfda;
 
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
@@ -119,6 +135,13 @@
   --font-size-small: 14px;
   --font-size-mini: 12px;
   --line-height-base: 1.65;
+}
+
+/* 平板与手机顶栏高度 56px（对齐样板 styles.css:17） */
+@media (max-width: 960px) {
+  :root {
+    --topbar-height: 56px;
+  }
 }
 
 @media (max-width: 540px) {

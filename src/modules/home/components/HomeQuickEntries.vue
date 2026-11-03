@@ -203,6 +203,13 @@ function navigate(path: string): void {
   font-weight: 600;
 }
 
+/* 四列并排的卡片在 1180px 以下装不下副标题，会被截成“审批流程与个...”，隐藏后只保留主标题 */
+@media (max-width: 1180px) {
+  .quick-meta small {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .quick-access-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

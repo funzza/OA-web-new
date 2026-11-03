@@ -6,7 +6,29 @@
 
 export const WATERMARK_CONTAINER_ID = 'oa-watermark-container'
 
+/**
+ * 水印单元格尺寸（D23：旧版为 230×100，此处加大以降低密度）
+ * 文字仍为用户名，单元格越大重复越稀疏
+ */
+export const WATERMARK_CELL_WIDTH = 380
+export const WATERMARK_CELL_HEIGHT = 210
+
+/** 挂载选项（D23：水印只铺内容区，侧栏与顶栏不铺） */
+export interface WatermarkMountOptions {
+  /**
+   * 指定挂载容器；不传则铺满整个视口（挂到 document.body，与旧行为一致）。
+   * 传入后水印层在容器内以 sticky 方式贴住视口，随滚动始终覆盖可视的内容区，且不会越出容器。
+   */
+  container?: HTMLElement | null
+  /**
+   * 容器模式下水印层距视口顶部的偏移，用于避开 sticky 顶栏（例如 var(--topbar-height)）
+   * 默认 0px
+   */
+  stickyTop?: string
+}
+
 let currentWatermarkText: string | null = null
+let currentOptions: WatermarkMountOptions = {}
 let mutationObserver: MutationObserver | null = null
 let resizeListener: (() => void) | null = null
 
@@ -28,14 +50,14 @@ export function getWatermarkStyleColor(): string {
 function createWatermarkPattern(text: string): string {
   if (typeof document === 'undefined') return ''
   const canvas = document.createElement('canvas')
-  canvas.width = 240
-  canvas.height = 120
+  canvas.width = WATERMARK_CELL_WIDTH
+  canvas.height = WATERMARK_CELL_HEIGHT
 
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
 
   ctx.rotate((12 * Math.PI) / 180)
-  ctx.font = '15px Vedana, sans-serif'
+  ctx.font = '16px Vedana, sans-serif'
   const color = getWatermarkStyleColor()
   if (color) {
     ctx.fillStyle = color
@@ -47,35 +69,67 @@ function createWatermarkPattern(text: string): string {
   return canvas.toDataURL('image/png')
 }
 
+/** 当前水印应当挂载的父节点（容器模式为指定容器，否则为 body） */
+function getHostElement(): HTMLElement {
+  return currentOptions.container ?? document.body
+}
+
 /** 渲染或更新水印 DOM 容器 */
 function renderWatermarkDom(text: string): void {
   if (typeof document === 'undefined') return
 
+  const host = getHostElement()
+  const inContainer = Boolean(currentOptions.container)
+
   let div = document.getElementById(WATERMARK_CONTAINER_ID)
+  if (div && div.parentNode !== host) {
+    // 挂载位置变化（例如由整屏改为内容区）时先摘除旧节点，避免出现两层水印
+    div.parentNode?.removeChild(div)
+    div = null
+  }
   if (!div) {
     div = document.createElement('div')
     div.id = WATERMARK_CONTAINER_ID
-    document.body.appendChild(div)
+    if (inContainer) {
+      // sticky 层必须排在容器最前，才能从容器顶部开始随滚动贴住视口
+      host.insertBefore(div, host.firstChild)
+    } else {
+      host.appendChild(div)
+    }
   }
 
   const bgUrl = createWatermarkPattern(text)
 
   div.className = 'oa-watermark no-print'
-  div.style.position = 'fixed'
-  div.style.left = '0px'
-  div.style.top = '0px'
-  div.style.width = '100%'
-  div.style.height = '100%'
   div.style.pointerEvents = 'none'
   div.style.zIndex = 'var(--z-watermark, 9000)'
   div.style.overflow = 'hidden'
   div.style.background = bgUrl ? `url(${bgUrl}) left top repeat` : ''
+
+  if (inContainer) {
+    // 容器模式：高度取视口剩余高度，并用负下边距抵消占位，不挤压内容布局
+    const top = currentOptions.stickyTop || '0px'
+    const height = `calc(100dvh - ${top})`
+    div.style.position = 'sticky'
+    div.style.left = '0px'
+    div.style.top = top
+    div.style.width = '100%'
+    div.style.height = height
+    div.style.marginBottom = `calc(-1 * ${height})`
+  } else {
+    div.style.position = 'fixed'
+    div.style.left = '0px'
+    div.style.top = '0px'
+    div.style.width = '100%'
+    div.style.height = '100%'
+    div.style.marginBottom = ''
+  }
 }
 
 /** 设置防篡改观察器（当外部脚本误删或修改水印节点时自动恢复） */
 function setupAntiTamperObserver(): void {
   if (typeof MutationObserver === 'undefined' || !document.body) return
-  if (mutationObserver) return
+  disconnectObserver()
 
   mutationObserver = new MutationObserver((mutations) => {
     if (!currentWatermarkText) return
@@ -93,10 +147,17 @@ function setupAntiTamperObserver(): void {
     }
   })
 
-  mutationObserver.observe(document.body, {
+  mutationObserver.observe(getHostElement(), {
     childList: true,
     subtree: false
   })
+}
+
+function disconnectObserver(): void {
+  if (mutationObserver) {
+    mutationObserver.disconnect()
+    mutationObserver = null
+  }
 }
 
 /**
@@ -105,20 +166,31 @@ function setupAntiTamperObserver(): void {
  * 2. 匿名或空文本自动静默卸载，不抛异常（LI-008）
  * 3. 采用 addEventListener('resize') 代替粗暴覆写 window.onresize（LI-006）
  * 4. 层级绑定 var(--z-watermark, 9000) 且 pointer-events: none（LI-007）
+ * 5. 可指定挂载容器，只铺内容区（D23）；不传则整屏铺满
  */
-export function mountWatermark(text: string | null | undefined): void {
+export function mountWatermark(
+  text: string | null | undefined,
+  options: WatermarkMountOptions = {}
+): void {
   const trimmedText = text ? text.trim() : ''
   if (!trimmedText) {
     unmountWatermark()
     return
   }
 
-  // 若文本未变更且 DOM 完好，幂等跳过
-  if (currentWatermarkText === trimmedText && document.getElementById(WATERMARK_CONTAINER_ID)) {
+  const existing = document.getElementById(WATERMARK_CONTAINER_ID)
+  const sameHost = (options.container ?? document.body) === existing?.parentNode
+  const sameOptions =
+    (options.container ?? null) === (currentOptions.container ?? null) &&
+    (options.stickyTop ?? '') === (currentOptions.stickyTop ?? '')
+
+  // 若文本与挂载位置均未变更且 DOM 完好，幂等跳过
+  if (currentWatermarkText === trimmedText && existing && sameHost && sameOptions) {
     return
   }
 
   currentWatermarkText = trimmedText
+  currentOptions = { ...options }
   renderWatermarkDom(trimmedText)
   setupAntiTamperObserver()
 
@@ -135,11 +207,9 @@ export function mountWatermark(text: string | null | undefined): void {
 /** 彻底卸载水印并清理监听器与 DOM 节点 */
 export function unmountWatermark(): void {
   currentWatermarkText = null
+  currentOptions = {}
 
-  if (mutationObserver) {
-    mutationObserver.disconnect()
-    mutationObserver = null
-  }
+  disconnectObserver()
 
   if (typeof window !== 'undefined' && resizeListener) {
     window.removeEventListener('resize', resizeListener)

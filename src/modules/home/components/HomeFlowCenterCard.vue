@@ -2,6 +2,9 @@
   <el-card class="flow-center-card" shadow="never">
     <template #header>
       <div class="card-header-row">
+        <div class="card-title-group">
+          <HomeCardTitle :icon="Connection">流程中心</HomeCardTitle>
+        </div>
         <div class="segmented-tabs">
           <button
             type="button"
@@ -27,19 +30,14 @@
 
     <div v-loading="loading" class="flow-list-container">
       <div v-if="tasks.length === 0" class="flow-empty-state">
-        <div class="empty-icon-wrap">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            class="check-svg"
-          >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        </div>
-        <strong>{{ activeType === 1 ? '暂无待办事宜' : '暂无已办事宜' }}</strong>
+        <span class="empty-icon-wrap">
+          <el-icon><Check /></el-icon>
+        </span>
+        <strong>{{ activeType === 1 ? '当前暂无待办事宜' : '当前暂无已办事宜' }}</strong>
+        <button type="button" class="empty-link" @click="handleCreate">
+          新建流程
+          <el-icon><Right /></el-icon>
+        </button>
       </div>
 
       <ul v-else class="flow-task-list">
@@ -50,11 +48,10 @@
           @click="emit('select', task)"
         >
           <span class="task-title">
-            <span class="task-idx">{{ idx + 1 }}.</span>
             {{ task.wfTitle || '无标题流程' }}
           </span>
           <span class="task-creator">{{ task.createMan || '' }}</span>
-          <time class="task-date">{{ formatDate(task.createTime) }}</time>
+          <time class="task-date">{{ formatMonthDay(task.createTime) }}</time>
         </li>
       </ul>
     </div>
@@ -63,7 +60,10 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { Check, Connection, Right } from '@element-plus/icons-vue'
 import type { FlowTaskItem } from '@/api'
+import { formatMonthDay } from '../composables/formatDate'
+import HomeCardTitle from './HomeCardTitle.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -85,15 +85,14 @@ const emit = defineEmits<{
 
 const router = useRouter()
 
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return ''
-  return dateStr.slice(0, 10)
-}
-
 function handleSwitch(type: number): void {
   if (type !== props.activeType) {
     emit('switch', type)
   }
+}
+
+function handleCreate(): void {
+  void router.push('/flow/new')
 }
 
 function handleMore(): void {
@@ -113,6 +112,12 @@ function handleMore(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.card-title-group {
+  flex: 1;
+  min-width: 0;
 }
 
 .segmented-tabs {
@@ -150,10 +155,6 @@ function handleMore(): void {
   }
 }
 
-.flow-list-container {
-  min-height: 220px;
-}
-
 .flow-task-list {
   list-style: none;
   padding: 0;
@@ -186,15 +187,26 @@ function handleMore(): void {
 .task-title {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text);
+
+  &::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--dot-color);
+    flex: none;
+  }
 }
 
-.task-idx {
-  margin-right: 4px;
-  color: var(--muted);
+.flow-task-item:hover .task-title::before {
+  background: var(--blue);
 }
 
 .task-creator {
@@ -215,30 +227,52 @@ function handleMore(): void {
 .flow-empty-state {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 48px 0;
+  gap: 14px;
+  padding: 4px 3px;
   color: var(--muted);
 
   strong {
     font-size: var(--font-size-small);
     font-weight: 500;
+    color: var(--muted);
   }
 }
 
 .empty-icon-wrap {
-  width: 36px;
-  height: 36px;
+  width: 41px;
+  height: 41px;
   border-radius: 50%;
   background-color: var(--empty-icon-bg);
   color: var(--empty-icon-color);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: none;
+  font-size: 21px;
 }
 
-.check-svg {
-  width: 18px;
-  height: 18px;
+.empty-link {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-small);
+  color: var(--blue);
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+
+  &:hover {
+    color: var(--blue-hover);
+  }
+}
+
+@media (max-width: 540px) {
+  .flow-empty-state {
+    flex-wrap: wrap;
+    gap: 11px;
+  }
 }
 </style>

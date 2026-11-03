@@ -8,7 +8,7 @@
     >
       <template #header>
         <div class="card-header-row">
-          <span class="group-title">{{ group.bigCateName || '通知公告' }}</span>
+          <HomeCardTitle :icon="Bell">{{ group.bigCateName || '通知公告' }}</HomeCardTitle>
           <el-button link type="primary" class="more-link" @click="handleMore(group.bigCate)">
             更多 &gt;
           </el-button>
@@ -28,7 +28,7 @@
               <span class="notice-text">{{ info.infoTitle || '无标题' }}</span>
               <span v-if="Number(info.important) === 3" class="badge-hot">HOT</span>
             </div>
-            <time class="notice-date">{{ formatDate(info.issueDate) }}</time>
+            <time class="notice-date">{{ formatMonthDay(info.issueDate) }}</time>
           </li>
         </ul>
       </div>
@@ -38,7 +38,10 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { Bell } from '@element-plus/icons-vue'
 import type { InfoCategoryGroup } from '@/api'
+import { formatMonthDay } from '../composables/formatDate'
+import HomeCardTitle from './HomeCardTitle.vue'
 
 withDefaults(
   defineProps<{
@@ -50,11 +53,6 @@ withDefaults(
 )
 
 const router = useRouter()
-
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return ''
-  return dateStr.slice(0, 10)
-}
 
 function handleMore(bigCate?: number | string): void {
   void router.push(`/info/index?bigCate=${bigCate ?? ''}`)
@@ -84,12 +82,6 @@ function handleItemClick(wfInstId?: number | string): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.group-title {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  color: var(--text);
 }
 
 .more-link {
@@ -135,9 +127,22 @@ function handleItemClick(wfInstId?: number | string): void {
 .notice-title-box {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
+
+  &::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--dot-color);
+    flex: none;
+  }
+}
+
+.notice-item:hover .notice-title-box::before {
+  background: var(--blue);
 }
 
 .notice-text {

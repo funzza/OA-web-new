@@ -6,10 +6,10 @@
     <aside class="app-sidebar no-print" :class="{ 'drawer-open': drawerOpen }">
       <!-- 品牌 Logo 区域 -->
       <div class="sidebar-brand">
-        <div class="brand-badge">HF</div>
+        <BrandMark :logo-url="logoUrl" />
         <div class="brand-info">
           <strong class="brand-name">{{ entName }}</strong>
-          <small class="brand-slogan">笃行实干 · 铺就通途</small>
+          <small class="brand-slogan">协同办公平台</small>
         </div>
       </div>
 
@@ -58,6 +58,7 @@
       <!-- 动态菜单滚动区域 -->
       <div class="sidebar-menu-wrapper">
         <el-scrollbar>
+          <div class="nav-caption">工作空间</div>
           <el-menu
             :default-active="activeMenuPath"
             class="sidebar-nav-menu"
@@ -83,7 +84,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { getAvailablePartTimeJobsApi, type StaffPartTimeJob } from '@/api'
+import { buildFileUrlById, getAvailablePartTimeJobsApi, type StaffPartTimeJob } from '@/api'
+import BrandMark from '@/components/BrandMark.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNavTree } from '../composables/useNavTree'
 import SidebarMenuNode from './SidebarMenuNode.vue'
@@ -115,6 +117,11 @@ const entName = computed(() => {
 
 const userName = computed(() => {
   return authStore.userInfo?.userName || '办公人员'
+})
+
+// 企业 Logo（旧 Header.vue:69 userInfo.logoId）；无 logoId 时为空串，由 BrandMark 显示字标
+const logoUrl = computed(() => {
+  return buildFileUrlById(authStore.userInfo?.logoId, authStore.token)
 })
 
 const orgName = computed(() => {
@@ -211,26 +218,12 @@ async function handleJobChange(jobId: number | string): Promise<void> {
 }
 
 .sidebar-brand {
-  height: 72px;
+  height: var(--nav-brand-height);
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 18px;
+  padding: 0 23px;
   border-bottom: 1px solid var(--nav-brand-border);
-  flex-shrink: 0;
-}
-
-.brand-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-button);
-  background: var(--nav-brand-red);
-  color: var(--card);
-  font-weight: 800;
-  font-size: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -240,8 +233,9 @@ async function handleJobChange(jobId: number | string): Promise<void> {
 
 .brand-name {
   display: block;
-  font-size: 16px;
+  font-size: 21px;
   font-weight: 600;
+  letter-spacing: 1px;
   color: var(--card);
   white-space: nowrap;
   overflow: hidden;
@@ -251,14 +245,14 @@ async function handleJobChange(jobId: number | string): Promise<void> {
 .brand-slogan {
   display: block;
   font-size: var(--font-size-mini);
-  color: var(--nav-caption-text);
+  letter-spacing: 0.5px;
+  color: var(--nav-brand-sub);
   margin-top: 2px;
   white-space: nowrap;
 }
 
 .sidebar-user-section {
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--nav-brand-border);
+  padding: 18px 22px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -268,12 +262,12 @@ async function handleJobChange(jobId: number | string): Promise<void> {
 .user-brief {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
 }
 
 .user-avatar {
-  width: 36px;
-  height: 36px;
+  width: 39px;
+  height: 39px;
   border-radius: 50%;
   background: var(--nav-hover-bg);
   color: var(--card);
@@ -294,7 +288,7 @@ async function handleJobChange(jobId: number | string): Promise<void> {
 
 .user-name {
   display: block;
-  font-size: var(--font-size-small);
+  font-size: 13px;
   color: var(--card);
   font-weight: 500;
   white-space: nowrap;
@@ -325,33 +319,26 @@ async function handleJobChange(jobId: number | string): Promise<void> {
   min-height: 0;
 }
 
-.sidebar-nav-menu {
-  border-right: none;
-}
-
-:deep(.el-menu-item.is-active) {
-  background-color: var(--blue) !important;
-  color: var(--card) !important;
-  box-shadow: var(--nav-active-shadow);
-}
-
-:deep(.el-menu-item:hover) {
-  background-color: var(--nav-hover-bg) !important;
-  color: var(--card) !important;
-}
-
-:deep(.el-sub-menu__title:hover) {
-  background-color: var(--nav-hover-bg) !important;
-  color: var(--card) !important;
+/* 分组小标题（样板 styles.css:32 .nav-caption） */
+.nav-caption {
+  font-size: var(--font-size-mini);
+  color: var(--nav-caption-text);
+  padding: 8px 23px 8px;
 }
 
 @media (max-width: 960px) {
   .app-sidebar {
     transform: translateX(-100%);
+    visibility: hidden;
   }
 
   .app-sidebar.drawer-open {
     transform: translateX(0);
+    visibility: visible;
   }
 }
+</style>
+
+<style lang="scss">
+@use './sidebar-menu';
 </style>

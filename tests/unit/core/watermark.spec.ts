@@ -4,13 +4,15 @@ import {
   getWatermarkStyleColor,
   mountWatermark,
   unmountWatermark,
+  WATERMARK_CELL_HEIGHT,
+  WATERMARK_CELL_WIDTH,
   WATERMARK_CONTAINER_ID
 } from '@/core/watermark'
 
 describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
   beforeEach(() => {
     unmountWatermark()
-    document.documentElement.style.setProperty('--watermark-color', 'rgba(200, 200, 200, 0.15)')
+    document.documentElement.style.setProperty('--watermark-color', 'rgba(150, 160, 175, 0.1)')
     HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
       rotate: vi.fn(),
       fillText: vi.fn()
@@ -81,7 +83,7 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
 
   it('Canvas 绘制颜色从 CSS 设计令牌动态读取，保持 .ts 零硬编码色值', () => {
     const color = getWatermarkStyleColor()
-    expect(color).toBe('rgba(200, 200, 200, 0.15)')
+    expect(color).toBe('rgba(150, 160, 175, 0.1)')
   })
 
   it('防篡改：DOM 节点被外部误删时能自动恢复', async () => {
@@ -99,5 +101,82 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
     const recovered = document.getElementById(WATERMARK_CONTAINER_ID)
     expect(recovered).not.toBeNull()
     expect(getCurrentWatermarkText()).toBe('防篡改用户')
+  })
+  describe('D23 水印只铺内容区并降低密度', () => {
+    it('单元格尺寸大于旧版 230×100，密度更低', () => {
+      expect(WATERMARK_CELL_WIDTH).toBeGreaterThan(230)
+      expect(WATERMARK_CELL_HEIGHT).toBeGreaterThan(100)
+    })
+
+    it('指定容器时水印挂在容器内（而非 body），位于容器首位且 sticky 贴住视口', () => {
+      const area = document.createElement('div')
+      area.innerHTML = '<main id="content">业务内容</main>'
+      document.body.appendChild(area)
+
+      mountWatermark('张三', { container: area, stickyTop: 'var(--topbar-height)' })
+
+      const container = document.getElementById(WATERMARK_CONTAINER_ID)
+      expect(container?.parentNode).toBe(area)
+      expect(area.firstChild).toBe(container)
+      expect(container?.style.position).toBe('sticky')
+      expect(container?.style.top).toBe('var(--topbar-height)')
+      expect(container?.style.pointerEvents).toBe('none')
+      expect(container?.style.zIndex).toContain('var(--z-watermark, 9000)')
+      // 侧栏、顶栏等 body 直属节点下不应有水印
+      expect(Array.from(document.body.children)).not.toContain(container)
+
+      area.remove()
+    })
+
+    it('不传容器时保持整屏 fixed 铺满并挂在 body（兼容旧行为）', () => {
+      mountWatermark('李四')
+      const container = document.getElementById(WATERMARK_CONTAINER_ID)
+      expect(container?.parentNode).toBe(document.body)
+      expect(container?.style.position).toBe('fixed')
+    })
+
+    it('从整屏切换到容器模式时只保留一个水印节点，不出现两层', () => {
+      const area = document.createElement('div')
+      document.body.appendChild(area)
+
+      mountWatermark('王五')
+      mountWatermark('王五', { container: area })
+
+      expect(document.querySelectorAll(`#${WATERMARK_CONTAINER_ID}`)).toHaveLength(1)
+      expect(document.getElementById(WATERMARK_CONTAINER_ID)?.parentNode).toBe(area)
+
+      area.remove()
+    })
+
+    it('相同文字与相同容器重复挂载保持幂等，不重建节点', () => {
+      const area = document.createElement('div')
+      document.body.appendChild(area)
+
+      mountWatermark('赵六', { container: area })
+      const first = document.getElementById(WATERMARK_CONTAINER_ID)
+      mountWatermark('赵六', { container: area })
+
+      expect(document.getElementById(WATERMARK_CONTAINER_ID)).toBe(first)
+
+      area.remove()
+    })
+
+    it('容器模式下节点被误删仍能自动恢复到容器内（防篡改不回退）', async () => {
+      const area = document.createElement('div')
+      document.body.appendChild(area)
+
+      mountWatermark('钱七', { container: area })
+      const container = document.getElementById(WATERMARK_CONTAINER_ID)
+      area.removeChild(container as HTMLElement)
+      expect(document.getElementById(WATERMARK_CONTAINER_ID)).toBeNull()
+
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      const recovered = document.getElementById(WATERMARK_CONTAINER_ID)
+      expect(recovered).not.toBeNull()
+      expect(recovered?.parentNode).toBe(area)
+
+      area.remove()
+    })
   })
 })

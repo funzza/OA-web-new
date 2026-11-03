@@ -2,7 +2,7 @@
   <el-card class="contact-card" shadow="never">
     <template #header>
       <div class="card-header-row">
-        <span class="card-title">通讯录速查</span>
+        <HomeCardTitle :icon="User">通讯录速查</HomeCardTitle>
       </div>
     </template>
 
@@ -66,6 +66,8 @@
 </template>
 
 <script setup lang="ts">
+import { User } from '@element-plus/icons-vue'
+import HomeCardTitle from './HomeCardTitle.vue'
 import type { ContactItem } from '@/api'
 
 withDefaults(
@@ -101,12 +103,6 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.card-title {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  color: var(--text);
 }
 
 .contact-filter-box {

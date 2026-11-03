@@ -3,7 +3,9 @@
     <el-card v-for="group in groups" :key="String(group.bigCate)" class="info-card" shadow="never">
       <template #header>
         <div class="card-header-row">
-          <span class="group-title">{{ group.bigCateName || '信息栏目' }}</span>
+          <HomeCardTitle :icon="groupIcon(group.bigCateName)">
+            {{ group.bigCateName || '信息栏目' }}
+          </HomeCardTitle>
           <el-button link type="primary" class="more-link" @click="handleMore(group.bigCate)">
             更多 &gt;
           </el-button>
@@ -20,11 +22,10 @@
             @click="handleItemClick(info.wfInstId)"
           >
             <div class="info-title-box">
-              <span class="info-idx">{{ idx + 1 }}.</span>
               <span class="info-text">{{ info.infoTitle || '无标题' }}</span>
               <span v-if="Number(info.important) === 3" class="badge-hot">HOT</span>
             </div>
-            <time class="info-date">{{ formatDate(info.issueDate) }}</time>
+            <time class="info-date">{{ formatMonthDay(info.issueDate) }}</time>
           </li>
         </ul>
       </div>
@@ -34,7 +35,10 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
+import { Collection, Document, Folder, Reading, Trophy } from '@element-plus/icons-vue'
 import type { InfoCategoryGroup } from '@/api'
+import { formatMonthDay } from '../composables/formatDate'
+import HomeCardTitle from './HomeCardTitle.vue'
 
 withDefaults(
   defineProps<{
@@ -47,9 +51,14 @@ withDefaults(
 
 const router = useRouter()
 
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return ''
-  return dateStr.slice(0, 10)
+/** 按栏目名称关键字选图标，未命中用文档图标（栏目名称由后端字典配置，不写死栏目） */
+function groupIcon(name?: string) {
+  const text = name ?? ''
+  if (text.includes('文件')) return Folder
+  if (text.includes('制度') || text.includes('规章')) return Collection
+  if (text.includes('文化')) return Trophy
+  if (text.includes('学习') || text.includes('培训')) return Reading
+  return Document
 }
 
 function handleMore(bigCate?: number | string): void {
@@ -81,12 +90,6 @@ function handleItemClick(wfInstId?: number | string): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.group-title {
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  color: var(--text);
 }
 
 .more-link {
@@ -132,14 +135,23 @@ function handleItemClick(wfInstId?: number | string): void {
 .info-title-box {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
+
+  /* 圆点标记（样板 styles.css:11 .information-item:before） */
+  &::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--dot-color);
+    flex: none;
+  }
 }
 
-.info-idx {
-  color: var(--muted);
-  font-size: var(--font-size-mini);
+.info-item:hover .info-title-box::before {
+  background: var(--blue);
 }
 
 .info-text {

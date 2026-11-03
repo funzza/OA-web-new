@@ -9,6 +9,7 @@ import type {
   LoginParams,
   LoginResult,
   LoginTokenData,
+  MenuNode,
   NavData,
   SelectJobLoginParams,
   StaffPartTimeJob,
@@ -74,12 +75,31 @@ export function getCurrUserApi(): Promise<UserInfo> {
 }
 
 /**
+ * 递归把非数组的 subMenus（真机实测叶子节点为空字符串 ""，也可能为 null）归一为 []
+ * 对齐旧前端 src/containers/Full.vue:29 的 `item.subMenus || []`（LI-053）
+ */
+export function normalizeMenuNodes(nodes: unknown): MenuNode[] {
+  if (!Array.isArray(nodes)) {
+    return []
+  }
+  return nodes.map((node: MenuNode) => ({
+    ...node,
+    subMenus: normalizeMenuNodes(node.subMenus)
+  }))
+}
+
+/**
  * 获取当前用户菜单树与权限码列表
  * 后端：SysMenuController.java:43-69 (@GetMapping("/nav"))
  * 旧前端：src/store/modules/frame/auth/index.js:83
+ * LI-053：返回前归一 subMenus，调用方可放心按数组使用
  */
-export function getNavMenuApi(): Promise<NavData> {
-  return http.get<NavData>('/sm/menu/nav')
+export async function getNavMenuApi(): Promise<NavData> {
+  const nav = await http.get<NavData>('/sm/menu/nav')
+  if (!nav || typeof nav !== 'object') {
+    return nav
+  }
+  return { ...nav, menus: normalizeMenuNodes(nav.menus) }
 }
 
 /**

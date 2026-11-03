@@ -319,8 +319,10 @@ test.describe('阶段 1 离线冒烟端到端测试 (stage1-smoke.spec.ts)', () 
 
     // 6. 返回工作台首页，核验公路主题与各卡片
     await page.goto('/#/index/mfindex')
-    await expect(page.locator('.hero-title')).toContainText('宏发路桥 · 协同办公平台')
-    await expect(page.locator('.hero-slogan')).toContainText('笃行实干 · 铺就通途')
+    // T-0005：横幅文案对齐样板“笃行实干 · 铺就通途 / 宏发路桥协同办公平台”，不再有英文行
+    await expect(page.locator('.hero-title')).toContainText('笃行实干 · 铺就通途')
+    await expect(page.locator('.hero-slogan')).toContainText('宏发路桥协同办公平台')
+    await expect(page.locator('.home-hero-banner')).not.toContainText('HONGFA ROAD')
 
     // 核验四个常用流程快捷入口
     await expect(page.locator('.quick-access-grid')).toContainText('待办事宜')
