@@ -66,6 +66,7 @@ export function parseContentDispositionFilename(
  */
 export function saveBlobAsFile(blob: Blob, filename: string): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
+  if (typeof URL.createObjectURL !== 'function') return
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -73,7 +74,9 @@ export function saveBlobAsFile(blob: Blob, filename: string): void {
   document.body.appendChild(anchor)
   anchor.click()
   document.body.removeChild(anchor)
-  URL.revokeObjectURL(url)
+  if (typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url)
+  }
 }
 
 /**
@@ -139,18 +142,30 @@ async function readBlobAsText(blob: Blob): Promise<string> {
 }
 
 /**
+ * Blob 下载配置项
+ */
+export interface DownloadBlobOptions {
+  method?: 'GET' | 'POST'
+  data?: unknown
+}
+
+/**
  * Blob 下载与 Excel 导出
  * 自动识别 application/json 错误响应并转换为 BusinessError 抛出
+ * 支持 GET 与 POST JSON 请求体导出（兼容旧 util.js:488 postDownload）
  */
 export async function downloadBlob(
   url: string,
   params?: unknown,
-  fallbackFilename?: string
+  fallbackFilename?: string,
+  options?: DownloadBlobOptions
 ): Promise<{ blob: Blob; filename: string }> {
+  const method = options?.method ?? 'GET'
   const response = await httpClient.request({
-    method: 'GET',
+    method,
     url,
     params,
+    data: options?.data,
     responseType: 'blob',
     showLoading: false,
     skipInterceptor: true
@@ -177,4 +192,18 @@ export async function downloadBlob(
   const filename = parseContentDispositionFilename(disposition, fallbackFilename)
 
   return { blob, filename }
+}
+
+/**
+ * 下载 Blob 文件并自动触发浏览器另存为
+ */
+export async function downloadAndSaveBlob(
+  url: string,
+  params?: unknown,
+  fallbackFilename?: string,
+  options?: DownloadBlobOptions
+): Promise<{ blob: Blob; filename: string }> {
+  const result = await downloadBlob(url, params, fallbackFilename, options)
+  saveBlobAsFile(result.blob, result.filename)
+  return result
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
   downloadBlob,
+  downloadAndSaveBlob,
   httpClient,
   parseContentDispositionFilename,
   uploadFiles,
@@ -145,6 +146,67 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
         expect(bErr.code).toBe(500)
         expect(bErr.message).toBe('数据量超过单次导出上限（5000条），请增加筛选条件')
       }
+    })
+
+    it('支持 POST 方法与 JSON 请求体导出（兼容旧 util.js:488 postDownload）', async () => {
+      let capturedConfig: InternalAxiosRequestConfig | undefined
+
+      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+        capturedConfig = config
+        return {
+          data: new Blob(['contract-binary']),
+          status: 200,
+          statusText: 'OK',
+          headers: {
+            'content-disposition':
+              "attachment; filename*=UTF-8''%E5%8B%A4%E5%8A%A1%E5%90%88%E5%90%8C.pdf",
+            'content-type': 'application/pdf'
+          },
+          config
+        } as AxiosResponse
+      }
+
+      const postData = { contractId: 1001, scope: 'all' }
+      const result = await downloadBlob('/contract/export', undefined, 'default.pdf', {
+        method: 'POST',
+        data: postData
+      })
+
+      expect(capturedConfig).toBeDefined()
+      expect(capturedConfig!.method?.toUpperCase()).toBe('POST')
+      const parsedData =
+        typeof capturedConfig!.data === 'string'
+          ? JSON.parse(capturedConfig!.data)
+          : capturedConfig!.data
+      expect(parsedData).toEqual(postData)
+      expect(result.filename).toBe('勤务合同.pdf')
+      expect(result.blob.size).toBeGreaterThan(0)
+    })
+
+    it('downloadAndSaveBlob 成功下载并触发浏览器另存为 saveBlobAsFile', async () => {
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-uuid')
+      const revokeObjectURLMock = vi.fn()
+      window.URL.createObjectURL = createObjectURLMock
+      window.URL.revokeObjectURL = revokeObjectURLMock
+
+      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+        return {
+          data: new Blob(['auto-save-content']),
+          status: 200,
+          statusText: 'OK',
+          headers: {
+            'content-disposition': 'attachment; filename="autosave.txt"',
+            'content-type': 'text/plain'
+          },
+          config
+        } as AxiosResponse
+      }
+
+      const result = await downloadAndSaveBlob('/file/download-save')
+      expect(result.filename).toBe('autosave.txt')
+      expect(createObjectURLMock).toHaveBeenCalledTimes(1)
+      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:http://localhost/mock-uuid')
     })
   })
 })

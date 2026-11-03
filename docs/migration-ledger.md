@@ -625,8 +625,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /notLoginOnlineFilePreview | notLoginOnlineFilePreview / 查看文件 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /notLoginOnlineFilePreview/Index |
-| /notLoginOnlineFilePreview/index | notLoginOnlineFilePreviewIndex / 查看文件 | `src/views/notLoginOnlineFilePreview/Index.vue` | 341 | 列表 | BootstrapVue | — |  | 未开始 | 免登录文件预览回调路由（util.js:19-21 buildFilePreviewUrl 生成 /#/notLoginOnlineFilePreview/Index?fileId=…，Login.vue:345 同路径跳转），路径必须保持兼容 |
+| /notLoginOnlineFilePreview | notLoginOnlineFilePreview / 查看文件 | — | — | 重定向 | — | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0006；新路径 `src/app/router.ts`；重定向至 /notLoginOnlineFilePreview/Index |
+| /notLoginOnlineFilePreview/index | notLoginOnlineFilePreviewIndex / 查看文件 | `src/views/notLoginOnlineFilePreview/Index.vue` | 341 | 列表 | BootstrapVue | — |  | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0006；新路径 `src/app/views/NotLoginPreviewView.vue`；免登授权下载页正式实现（落实 D15、LI-013、LI-027、LI-043） |
 
 ## 4. 合同管理子系统（暂缓）
 

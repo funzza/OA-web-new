@@ -129,6 +129,32 @@
   --empty-icon-color: #7eae9f;
   --dot-color: #acbfda;
 
+  /* 派生令牌：通用组件与附件上传区域（对齐样板 styles.css:12,13,51,53,56） */
+  --attachment-border: #d4e1f0;
+  --attachment-bg: #fbfcfe;
+  --attachment-icon: #86a0c0;
+  --attachment-title: #607590;
+  --attachment-item-icon: #7798bf;
+  --attachment-del-color: #aa7e7e;
+  --attachment-del-hover-bg: #fceeee;
+
+  /* 派生令牌：只读字段、输入框与表单 */
+  --input-readonly-bg: #f6f8fb;
+  --input-readonly-text: #62738b;
+  --input-readonly-border: #e6ecf3;
+  --input-border: #dce5f0;
+  --input-border-hover: #b8d3f7;
+  --input-focus-border: #79a9eb;
+  --input-placeholder: #a2aec0;
+
+  /* 派生令牌：表格与树形控件 */
+  --table-header-bg: #f8fafc;
+  --table-border: #edf1f7;
+  --table-hover-bg: #f4f8fc;
+  --tree-hover-bg: #f4f8fc;
+  --tree-selected-bg: #f0f6ff;
+  --tree-selected-text: #176be5;
+
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
   --font-size-base: 15px;

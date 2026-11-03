@@ -15,7 +15,7 @@ export const DEFAULT_AVATAR_SVG =
 export const DEFAULT_LOGO_SVG =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 24L16 6l12 18H4z"/><path d="M12 24l4-7 4 7"/></svg>'
 
-function getApiBaseUrl(): string {
+export function getApiBaseUrl(): string {
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/oa'
   return base.endsWith('/') ? base.slice(0, -1) : base
 }
