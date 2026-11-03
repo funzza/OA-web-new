@@ -155,6 +155,53 @@
   --tree-selected-bg: #f0f6ff;
   --tree-selected-text: #176be5;
 
+  /* 派生令牌：流程表单公共框架（对齐样板 styles.css:12,47-59,69-75） */
+  --status-badge-text: #6c7f97;
+  --status-badge-bg: #e9eff7;
+  --status-badge-border: #dfe8f2;
+
+  --tabbar-border: #e1e8f1;
+  --tabbar-text: #6f829a;
+  --tabbar-active: #176be5;
+
+  --section-number: #7894b8;
+
+  --readonly-text: #344a64;
+  --readonly-label: #8193aa;
+  --readonly-focus-outline: #d9e5f4;
+
+  --form-actionbar-bg: rgba(255, 255, 255, 0.96);
+  --form-actionbar-border: #dfe8f2;
+  --form-actionbar-shadow: 0 -4px 16px rgba(17, 34, 55, 0.05);
+  --action-hint-text: #7b8fa8;
+  --action-hint-icon: #aab7c8;
+
+  --form-index-title: #667b96;
+  --form-index-text: #71849e;
+  --form-index-hover-bg: #f4f8fc;
+  --form-index-active-bg: #f0f6ff;
+  --form-index-active-text: #176be5;
+  --form-index-active-sub: #729bdb;
+  --form-index-note: #7a8ea9;
+
+  --form-instructions-bg: #fafcfe;
+  --form-instructions-text: #7689a1;
+  --form-instructions-icon: #87a0bd;
+  --form-instructions-title: #5f7590;
+
+  --process-panel-bg: #f2f7ff;
+  --process-panel-border: #dbe8fa;
+  --process-panel-text: #537db4;
+  --process-panel-arrow: #afc3db;
+  --process-empty-text: #adb8c5;
+
+  --field-error-border: #d98582;
+  --field-error-bg: #fffafa;
+  --field-error-text: #c04b4b;
+
+  --date-range-sep: #a1afbf;
+  --date-endpoint-label: #768aa4;
+
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
   --font-size-base: 15px;
