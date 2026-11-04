@@ -4,7 +4,7 @@
  * 契约严格对齐 src/types/api.ts 的 PageResult<T> 规范 (list, total, pageNo, pageSize)
  */
 import { computed, ref } from 'vue'
-import type { TableInstance } from 'element-plus'
+import type { TableInstance, TableProps } from 'element-plus'
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +17,7 @@ const props = withDefaults(
     pageSizes?: number[]
     showPagination?: boolean
     emptyText?: string
-    rowKey?: string | ((row: unknown) => string | number)
+    rowKey?: string | ((row: Record<string, unknown>) => string | number)
     stripe?: boolean
     border?: boolean
     height?: string | number
@@ -51,9 +51,17 @@ const emit = defineEmits<{
 
 const elTableRef = ref<TableInstance | null>(null)
 
-const tableData = computed(() => {
-  if (Array.isArray(props.data)) return props.data
-  return Array.isArray(props.list) ? props.list : []
+const tableData = computed<NonNullable<TableProps['data']>>(() => {
+  if (Array.isArray(props.data)) return props.data as NonNullable<TableProps['data']>
+  return Array.isArray(props.list) ? (props.list as NonNullable<TableProps['data']>) : []
+})
+
+const resolvedRowKey = computed<TableProps['rowKey']>(() => {
+  if (typeof props.rowKey === 'function') {
+    const fn = props.rowKey
+    return ((row: Record<string, unknown>) => String(fn(row))) as NonNullable<TableProps['rowKey']>
+  }
+  return props.rowKey
 })
 
 function onCurrentPageChange(val: number) {
@@ -102,7 +110,7 @@ defineExpose({
         ref="elTableRef"
         v-loading="props.loading"
         :data="tableData"
-        :row-key="props.rowKey"
+        :row-key="resolvedRowKey"
         :stripe="props.stripe"
         :border="props.border"
         :height="props.height"

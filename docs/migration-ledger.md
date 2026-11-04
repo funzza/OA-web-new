@@ -336,7 +336,7 @@
 | /system/smdict | smdict / 系统字典 | `src/views/system/dict/sm/SmDict.vue` | 223 | 配置 | BootstrapVue | — |  | 未开始 |  |
 | /system/userdict | userdict / 自定义字典 | `src/views/system/dict/user/UserDict.vue` | 224 | 配置 | BootstrapVue | — |  | 未开始 |  |
 | /system/menu | menu / 系统菜单 | `src/views/system/menu/MenuTree.vue` | 301 | 配置 | BootstrapVue | — |  | 未开始 |  |
-| /system/user | user / 系统用户 | `src/views/system/user/Index.vue` | 113 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0009`（试点 ③，`D11.2`）：新路径 `src/modules/system/user/views/SystemUserView.vue` |
+| /system/user | user / 系统用户 | `src/views/system/user/Index.vue` | 113 | 列表 | BootstrapVue | — | `87d191f7` | 待验收 | `T-0009`（试点 ③，`D11.2`）：新路径 `src/modules/system/user/views/SystemUserView.vue` |
 | /system/role | role / 系统角色 | `src/views/system/role/Role.vue` | 127 | 配置 | 无 | — |  | 未开始 |  |
 | /system/authmanage | authmanage / 权限管理 | `src/views/system/auth_manage/Index.vue` | 86 | 列表 | 无 | — |  | 未开始 |  |
 | /system/sms | sms / 短信配置 | `src/views/system/sms_setting/Sms.vue` | 429 | 配置 | BootstrapVue | — |  | 未开始 |  |

@@ -134,20 +134,26 @@ function onRowClick(row: StaffItem) {
   }
 }
 
-function toggleMultiSelect(row: StaffItem) {
-  const index = multiSelectedList.value.findIndex((it) => it.staffId === row.staffId)
+function toggleMultiSelect(row: StaffItem | Record<string, unknown>) {
+  const staff = row as StaffItem
+  const index = multiSelectedList.value.findIndex((it) => it.staffId === staff.staffId)
   if (index >= 0) {
     multiSelectedList.value.splice(index, 1)
   } else {
-    multiSelectedList.value.push(row)
+    multiSelectedList.value.push(staff)
   }
 }
 
-function isStaffChecked(row: StaffItem): boolean {
+function isStaffChecked(row: StaffItem | Record<string, unknown>): boolean {
+  const staff = row as StaffItem
   if (props.multiple) {
-    return multiSelectedList.value.some((it) => it.staffId === row.staffId)
+    return multiSelectedList.value.some((it) => it.staffId === staff.staffId)
   }
-  return singleSelected.value?.staffId === row.staffId
+  return singleSelected.value?.staffId === staff.staffId
+}
+
+function selectSingleStaff(row: StaffItem | Record<string, unknown>) {
+  singleSelected.value = row as StaffItem
 }
 
 const isAllCurrentPageChecked = computed(() => {
@@ -299,7 +305,7 @@ watch(
                   v-else
                   :model-value="singleSelected?.staffId === row.staffId ? true : false"
                   :label="true"
-                  @click.stop="singleSelected = row"
+                  @click.stop="selectSingleStaff(row)"
                 >
                   <span />
                 </el-radio>

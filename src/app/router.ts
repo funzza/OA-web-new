@@ -80,6 +80,12 @@ export const routes: RouteRecordRaw[] = [
         component: UnderConstructionView,
         meta: { title: '模块建设中', skipMenuAuth: true }
       },
+      {
+        path: 'system/user',
+        name: 'SystemUser',
+        component: () => import('@/modules/system/user/views/SystemUserView.vue'),
+        meta: { title: '系统用户' }
+      },
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
