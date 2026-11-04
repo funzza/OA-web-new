@@ -55,3 +55,22 @@ export function pageStaffApi(params?: StaffQueryParams): Promise<PageResult<Staf
 export function pageValidStaffApi(params?: StaffQueryParams): Promise<PageResult<StaffItem>> {
   return http.get<PageResult<StaffItem>>('/staff/base/valid/page', params)
 }
+
+/** 员工详情查询契约 */
+export interface StaffDetailInfo extends StaffItem {
+  haveAnnualVacation?: number | string
+  partTimeList?: unknown[]
+  [key: string]: unknown
+}
+
+/**
+ * 获取员工详细信息
+ * 路径：GET /staff/base/infoDetail
+ * 对照旧前端：HolidayApply.vue:675
+ * 后端对照：StaffHandler.java:255-265
+ */
+export function getStaffInfoDetailApi(params: {
+  staffId: number | string
+}): Promise<StaffDetailInfo> {
+  return http.get<StaffDetailInfo>('/staff/base/infoDetail', params)
+}

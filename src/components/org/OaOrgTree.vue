@@ -77,10 +77,11 @@ watch(
   }
 )
 
-function filterNode(value: string, data: OrgTreeNode): boolean {
+function filterNode(value: string, data: Record<string, unknown>): boolean {
   if (!value) return true
+  const node = data as OrgTreeNode
   const query = value.trim().toLowerCase()
-  const name = String(data.displayName || data.shortName || data.fullName || '').toLowerCase()
+  const name = String(node.displayName || node.shortName || node.fullName || '').toLowerCase()
   return name.includes(query)
 }
 

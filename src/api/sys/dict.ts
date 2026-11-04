@@ -26,6 +26,14 @@ export function getSmDictValByKeyCodeApi(keyCode: string): Promise<DictValueItem
 }
 
 /**
+ * 别名：按字典键编码获取系统字典值
+ * 对照旧前端：HolidayApply.vue:579 (getDictValByKeyCode('holidayType'))
+ */
+export function getDictValuesApi(keyCode: string): Promise<DictValueItem[]> {
+  return getSmDictValByKeyCodeApi(keyCode)
+}
+
+/**
  * 获取自定义数据字典值（用于日程类型 schType 等，注意前缀为 /custom/dict 而非 /sm/dict）
  * 路径：GET /custom/dict/getDictValByKeyCode
  */

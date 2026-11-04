@@ -86,6 +86,12 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/modules/system/user/views/SystemUserView.vue'),
         meta: { title: '系统用户' }
       },
+      {
+        path: 'flow/holiday',
+        name: 'FlowHolidayApply',
+        component: () => import('@/modules/flow/holiday/views/HolidayApplyView.vue'),
+        meta: { title: '休假流程申请', skipMenuAuth: true }
+      },
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

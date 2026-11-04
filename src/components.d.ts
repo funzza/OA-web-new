@@ -40,6 +40,7 @@ declare module 'vue' {
     ElTabPane: typeof import('element-plus/es')['ElTabPane']
     ElTabs: typeof import('element-plus/es')['ElTabs']
     ElTag: typeof import('element-plus/es')['ElTag']
+    ElTree: typeof import('element-plus/es')['ElTree']
     OaAttachmentUpload: typeof import('./components/attachment/OaAttachmentUpload.vue')['default']
     OaDialog: typeof import('./components/dialog/OaDialog.vue')['default']
     OaDictSelect: typeof import('./components/dict/OaDictSelect.vue')['default']

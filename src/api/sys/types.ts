@@ -65,6 +65,7 @@ export interface UserInfo {
   staffId?: number | string
   staffName?: string
   isAdmin?: number
+  userType?: number | string
   entId?: number | string
   entName?: string
   entCode?: string
