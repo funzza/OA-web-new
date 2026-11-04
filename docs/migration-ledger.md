@@ -162,7 +162,7 @@
 | /flow/worktravel | worktravel / 出差流程申请 | `src/views/flow/form/human_resource/WorkTravelApply.vue` | 1381 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、Quill |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
 | /flow/outapply | outapply / 外出申请 | `src/views/flow/form/human_resource/OutApply.vue` | 990 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
 | /flow/overtime | overtime / 加班申请 | `src/views/flow/form/human_resource/WorkOvertime.vue` | 652 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
-| /flow/holiday | holiday / 休假流程申请 | `src/views/flow/form/human_resource/HolidayApply.vue` | 1519 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
+| /flow/holiday | holiday / 休假流程申请 | `src/views/flow/form/human_resource/HolidayApply.vue` | 1519 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 命中 ignoreAuthPage 白名单（登录即可访问）；T-0010 阶段 2 试点 ①（D11） |
 | /flow/bailpayapply | flowBailPayApply / 保证金支付申请 | `src/views/flow/form/project_manage/BailPayApply.vue` | 907 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
 | /flow/bailbackapply | flowBailBackApply / 保证金返还申请 | `src/views/flow/form/project_manage/BailBackApply.vue` | 636 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
 | /flow/licencebackapply | flowLicenceBackApply / 证照归还申请 | `src/views/flow/form/admin_office/LicenceBackApply.vue` | 752 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
