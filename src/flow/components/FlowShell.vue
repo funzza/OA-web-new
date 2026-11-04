@@ -14,6 +14,8 @@ import FlowInstructions from './FlowInstructions.vue'
 import BackDirectDialog from './BackDirectDialog.vue'
 import SelDealManDialog from './SelDealManDialog.vue'
 import RelaProcDialog from './RelaProcDialog.vue'
+import WfInstShow from './WfInstShow.vue'
+import WfModShow from './WfModShow.vue'
 import type { FlowState, FlowActionVisibility, FlowSectionItem } from '../types'
 import type { StaffItem } from '@/api/staff'
 
@@ -24,6 +26,9 @@ const props = withDefaults(
     state?: FlowState
     actions?: FlowActionVisibility
     procInstId?: number | string | null
+    wfInstId?: number | string | null
+    wfId?: number | string | null
+    modId?: number | string | null
     taskId?: number | string | null
     bidId?: number | string | null
     projectId?: number | string | null
@@ -43,6 +48,9 @@ const props = withDefaults(
     state: undefined,
     actions: undefined,
     procInstId: undefined,
+    wfInstId: undefined,
+    wfId: undefined,
+    modId: undefined,
     taskId: undefined,
     bidId: undefined,
     projectId: undefined,
@@ -241,16 +249,29 @@ function scrollToSection(id: string) {
     <div v-show="innerSwitchType === 2" class="card process-panel">
       <h2>{{ props.title }} 流程图</h2>
       <slot name="diagram">
-        <div class="panel-empty">
-          <el-icon class="empty-icon"
-            ><svg viewBox="0 0 1024 1024">
-              <path
-                fill="currentColor"
-                d="M128 128h256v256H128zm0 512h256v256H128zm512-512h256v256H640z"
-              /></svg
-          ></el-icon>
-          <strong>流程图展示区（将在 T-0008 接入 LogicFlow）</strong>
-        </div>
+        <template v-if="innerSwitchType === 2">
+          <WfInstShow
+            v-if="Number(props.wfInstId) > 0"
+            :wf-inst-id="props.wfInstId!"
+            :wf-name="props.title"
+          />
+          <WfModShow
+            v-else-if="Number(props.modId) > 0 || Number(props.wfId) > 0"
+            :mod-id="props.modId ?? undefined"
+            :wf-id="props.wfId ?? undefined"
+            :wf-name="props.title"
+          />
+          <div v-else class="panel-empty">
+            <el-icon class="empty-icon"
+              ><svg viewBox="0 0 1024 1024">
+                <path
+                  fill="currentColor"
+                  d="M128 128h256v256H128zm0 512h256v256H128zm512-512h256v256H640z"
+                /></svg
+            ></el-icon>
+            <strong>未配置流程图关联 ID</strong>
+          </div>
+        </template>
       </slot>
     </div>
 

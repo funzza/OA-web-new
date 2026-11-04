@@ -1,6 +1,6 @@
 /**
  * 流程公共框架核心导出
- * 包含 6 状态机、多态表单外壳、动作栏、单份定义渲染器、流程日志及审批公共弹窗
+ * 包含 6 状态机、多态表单外壳、动作栏、单份定义渲染器、流程日志、审批公共弹窗及只读流程图
  */
 
 // 类型定义导出
@@ -10,6 +10,10 @@ export * from './types'
 export * from './composables/useFlowState'
 export * from './composables/resolveFlowActions'
 export * from './composables/useFlowActionController'
+
+// 流程图模型、纯函数转换与画布导出（T-0008）
+export * from './diagram/types'
+export * from './diagram/convert'
 
 // 公共组件导出
 export { default as FlowShell } from './components/FlowShell.vue'
@@ -23,3 +27,6 @@ export { default as TaskLogDialog } from './components/TaskLogDialog.vue'
 export { default as BackDirectDialog } from './components/BackDirectDialog.vue'
 export { default as SelDealManDialog } from './components/SelDealManDialog.vue'
 export { default as RelaProcDialog } from './components/RelaProcDialog.vue'
+export { default as FlowDiagramCanvas } from './components/FlowDiagramCanvas.vue'
+export { default as WfInstShow } from './components/WfInstShow.vue'
+export { default as WfModShow } from './components/WfModShow.vue'

@@ -6,6 +6,7 @@
 
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
+import type { InstFlowData } from '@/flow/diagram/types'
 
 /** 流程任务日志明细项 */
 export interface FlowTaskLogItem {
@@ -203,4 +204,12 @@ export function listProjectProcApi(params: {
   projectId: number | string
 }): Promise<RelaProcItem[]> {
   return http.get<RelaProcItem[]>('/project/build/listBidProc', params)
+}
+
+/**
+ * 获取流程实例明细与节点连线数据
+ * 路径：GET /process/inst/getProcess
+ */
+export function getProcInstDetailApi(params: { wfInstId: number | string }): Promise<InstFlowData> {
+  return http.get<InstFlowData>('/process/inst/getProcess', params)
 }

@@ -202,6 +202,23 @@
   --date-range-sep: #a1afbf;
   --date-endpoint-label: #768aa4;
 
+  /* 派生令牌：流程图节点与模板图专用色彩令牌（T-0008，对齐 LI-028 真实渲染注释与 flowdraw.css） */
+  --flow-node-passed: #4fba4f;
+  --flow-node-current: #ff9001;
+  --flow-node-wait: #7e7e7f;
+  --flow-node-skipped: #a4aab0;
+  --flow-node-canceled: #777777;
+  --flow-node-freewait: #ffcc66;
+  --flow-node-freeed-bg: #ffffff;
+  --flow-node-freeed-stroke: #ff0000;
+  --flow-node-text: #ffffff;
+  --flow-node-stroke: #d0d0d0;
+  --flow-mod-start: #4fba4f;
+  --flow-mod-end: #ce0620;
+  --flow-mod-branch: #d8d8d8;
+  --flow-edge-stroke: #8a8a8a;
+  --flow-edge-text: #555555;
+
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
   --font-size-base: 15px;
