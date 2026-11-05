@@ -88,6 +88,9 @@ export interface UserInfo {
   lastLoginPartTimeJob?: number | string
   chgPwdTime?: string
   createTime?: string
+  lastTime?: string
+  loginTimes?: number
+  [key: string]: unknown
 }
 
 export interface MenuNode {

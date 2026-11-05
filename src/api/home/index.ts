@@ -32,6 +32,7 @@ export interface ScheduleItem {
   endTime?: number | string
   schType?: number | string
   schTypeName?: string
+  createUserName?: string
   schToUser?: number | string
   schToUserName?: string
   importance?: number
@@ -95,6 +96,22 @@ export function listScheduleApi(params: { someDay: string }): Promise<ScheduleIt
  */
 export function saveScheduleApi(payload: SchedulePayload): Promise<unknown> {
   return http.post<unknown>('/busi/index/saveSchedule', payload)
+}
+
+/**
+ * 修改工作日程
+ * 路径：POST /busi/index/updateSchedule
+ */
+export function updateScheduleApi(payload: SchedulePayload): Promise<unknown> {
+  return http.post<unknown>('/busi/index/updateSchedule', payload)
+}
+
+/**
+ * 删除工作日程
+ * 路径：GET /busi/index/removeSchedule
+ */
+export function removeScheduleApi(params: { schId: number | string }): Promise<unknown> {
+  return http.get<unknown>('/busi/index/removeSchedule', params)
 }
 
 /**

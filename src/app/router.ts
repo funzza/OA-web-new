@@ -144,6 +144,28 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/modules/flow/center/views/FlowCenterListView.vue'),
         meta: { title: '流程监控' }
       },
+      {
+        path: 'system/change',
+        name: 'SystemChangePwd',
+        component: () => import('@/modules/personal/views/ChangePwdView.vue'),
+        meta: { title: '修改密码' }
+      },
+      {
+        path: 'personal',
+        redirect: '/personal/index'
+      },
+      {
+        path: 'personal/index',
+        name: 'PersonalSchedule',
+        component: () => import('@/modules/personal/views/PersonalScheduleView.vue'),
+        meta: { title: '个人日程' }
+      },
+      {
+        path: 'personal/curruser',
+        name: 'PersonalCurrUser',
+        component: () => import('@/modules/personal/views/CurrUserView.vue'),
+        meta: { title: '用户信息' }
+      },
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

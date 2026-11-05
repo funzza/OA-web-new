@@ -167,3 +167,21 @@ export function lockUserBatchApi(userIds: Array<number | string>): Promise<unkno
 export function unlockUserBatchApi(userIds: Array<number | string>): Promise<unknown> {
   return http.post('/sm/user/unlockUserBatch', userIds)
 }
+
+/**
+ * 修改当前用户登录密码
+ * 路径：POST /sm/user/modPasswd
+ * @param params oldPwd 与 newPwd（均为 32 位小写 MD5 摘要）
+ */
+export function modPasswdApi(params: { oldPwd: string; newPwd: string }): Promise<unknown> {
+  return http.post('/sm/user/modPasswd', params)
+}
+
+/**
+ * 上传并更新当前用户头像
+ * 路径：GET /sm/user/uploadAvatar
+ * @param avatarId 附件文件 ID
+ */
+export function uploadUserAvatarApi(avatarId: number | string): Promise<unknown> {
+  return http.get('/sm/user/uploadAvatar', { avatarId })
+}
