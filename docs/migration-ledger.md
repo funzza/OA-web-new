@@ -210,7 +210,7 @@
 | /flow/StaffEntryApply | StaffEntryApply / 员工入职流程 | `src/views/flow/form/human_resource/StaffEntryApply.vue` | 1414 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、电子签章 |  | 未开始 |  |
 | /flow/StaffContractSignApply | StaffContractSignApply / 员工合同签署 | `src/views/flow/form/human_resource/StaffContractSignApply.vue` | 995 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、电子签章 |  | 未开始 |  |
 | /flow/ReturnToWorkEarlyApply | ReturnToWorkEarlyApply / 【外出/出差】提前返岗 | `src/views/flow/form/human_resource/ReturnToWorkEarlyApply.vue` | 942 | 流程表单 | BootstrapVue | 浏览器打印(winprint) |  | 未开始 |  |
-| /flow/ReimburseApply | ReimburseApply / 报销流程 | `src/views/flow/form/fin_reimbursement/ReimburseApply.vue` | 2103 | 流程表单 | 混用 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | T-0011 阶段 2 试点 ②（D11.1，含 `reimburseApply/` 下 9 个子组件与 5 个纯函数模块） |
+| /flow/ReimburseApply | ReimburseApply / 报销流程 | `src/views/flow/form/fin_reimbursement/ReimburseApply.vue` | 2103 | 流程表单 | 混用 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | T-0011 阶段 2 试点 ②（D11.1，含 `reimburseApply/` 下 9 个子组件与 5 个纯函数模块）；新路径 `src/modules/flow/reimburse/views/ReimburseApplyView.vue` |
 | /flow/LetterOfGuaranteeApply | LetterOfGuaranteeApply / 项目保函开具申请 | `src/views/flow/form/project_manage/LetterOfGuaranteeApply.vue` | 1382 | 流程表单 | 混用 | 浏览器打印(winprint) |  | 未开始 |  |
 | /flow/ContractApproval | ContractApproval / 合同审批 | `src/views/flow/form/contract_manage/ContractApproval.vue` | 583 | 流程表单 | BootstrapVue | — | 合同子系统暂缓 | 暂缓 | 合同管理子系统，改造中，本项目暂缓（总纲 D9） |
 | /flow/manage/ruleGroup | flowRuleGroup / 流程规则组 | `src/views/flow/manage/ruleGroup/Index.vue` | 95 | 配置 | BootstrapVue | — |  | 未开始 |  |
