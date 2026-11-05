@@ -98,6 +98,52 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('@/modules/flow/reimburse/views/ReimburseApplyView.vue'),
         meta: { title: '报销流程', skipMenuAuth: true }
       },
+      {
+        path: 'flow',
+        redirect: '/flow/index'
+      },
+      {
+        path: 'flow/new',
+        name: 'FlowNew',
+        component: () => import('@/modules/flow/center/views/FlowNewView.vue'),
+        meta: { title: '新建流程' }
+      },
+      {
+        path: 'flow/newmod',
+        name: 'FlowNewMod',
+        component: () => import('@/modules/flow/center/views/FlowNewModView.vue'),
+        meta: { title: '新建流程' }
+      },
+      {
+        path: 'flow/index',
+        name: 'FlowIndex',
+        component: () => import('@/modules/flow/center/views/FlowCenterListView.vue'),
+        meta: { title: '我的请求' }
+      },
+      {
+        path: 'flow/waitdeal',
+        name: 'FlowWaitDeal',
+        component: () => import('@/modules/flow/center/views/FlowCenterListView.vue'),
+        meta: { title: '待办事项' }
+      },
+      {
+        path: 'flow/dealed',
+        name: 'FlowDealed',
+        component: () => import('@/modules/flow/center/views/FlowCenterListView.vue'),
+        meta: { title: '已办事项' }
+      },
+      {
+        path: 'flow/search',
+        name: 'FlowSearch',
+        component: () => import('@/modules/flow/center/views/FlowCenterListView.vue'),
+        meta: { title: '流程查询' }
+      },
+      {
+        path: 'flow/control',
+        name: 'FlowControl',
+        component: () => import('@/modules/flow/center/views/FlowCenterListView.vue'),
+        meta: { title: '流程监控' }
+      },
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

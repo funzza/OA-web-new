@@ -132,10 +132,10 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /flow | flow / 流程 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/app/router.ts`（重定向至 /flow/index） |
-| /flow/index | flowindex / 我的请求 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
-| /flow/waitdeal | flowiWaitDeal / 待办事项 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
-| /flow/dealed | flowDealed / 已办事项 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
+| /flow | flow / 流程 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/app/router.ts`（重定向至 /flow/index） |
+| /flow/index | flowindex / 我的请求 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
+| /flow/waitdeal | flowiWaitDeal / 待办事项 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
+| /flow/dealed | flowDealed / 已办事项 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
 | /flow/tache | tache / 环节配置 | `src/views/flow/manage/tache/Index.vue` | 369 | 配置 | BootstrapVue | — |  | 未开始 |  |
 | /flow/procmod | flowProcMod / 流程模板 | `src/views/flow/manage/mod/Index.vue` | 389 | 列表 | BootstrapVue | — |  | 未开始 |  |
 | /flow/apply | flowApply / 流程应用 | `src/views/flow/manage/apply/Index.vue` | 159 | 列表 | BootstrapVue | — |  | 未开始 |  |
@@ -143,10 +143,10 @@
 | /flow/flowCateMod | flowCate / 流程类型模板 | `src/views/flow/form/fm_config/fm_cate_mod/Index.vue` | 266 | 配置 | BootstrapVue | — |  | 未开始 |  |
 | /flow/flowInfo | flowInfo / 流程信息 | `src/views/flow/form/fm_config/fm_info/Index.vue` | 421 | 配置 | BootstrapVue | — |  | 未开始 |  |
 | /flow/flowInfoMod | flowInfo / 流程信息模板 | `src/views/flow/form/fm_config/fm_info_mod/Index.vue` | 293 | 配置 | BootstrapVue | — |  | 未开始 |  |
-| /flow/new | newflow / 新建流程 | `src/views/flow/new/New.vue` | 150 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowNewView.vue` |
-| /flow/newmod | newflowMod / 新建流程 | `src/views/flow/new/NewMod.vue` | 146 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowNewModView.vue` |
-| /flow/search | flowsearch / 流程查询 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
-| /flow/control | flowcontrol / 流程监控 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
+| /flow/new | newflow / 新建流程 | `src/views/flow/new/New.vue` | 150 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowNewView.vue` |
+| /flow/newmod | newflowMod / 新建流程 | `src/views/flow/new/NewMod.vue` | 146 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowNewModView.vue` |
+| /flow/search | flowsearch / 流程查询 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
+| /flow/control | flowcontrol / 流程监控 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 待验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
 | /flow/news | news / 公司新闻 | `src/views/flow/form/publish_info/News.vue` | 31 | 流程表单 | 无 | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
 | /flow/incom | incom / 收文流程 | `src/views/flow/form/publish_info/Incom.vue` | 31 | 流程表单 | 无 | — |  | 未开始 |  |
 | /flow/announce | announce / 公告 | `src/views/flow/form/publish_info/Announce.vue` | 31 | 流程表单 | 无 | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
