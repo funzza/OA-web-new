@@ -268,9 +268,9 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /personal | personal / 个人事务 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /personal/index |
-| /personal/index | personalindex / 个人日程 | `src/views/personal/Index.vue` | 190 | 列表 | BootstrapVue | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
-| /personal/curruser | curruser / 用户信息 | `src/views/system/user/CurrUserView.vue` | 247 | 其他 | BootstrapVue | Quill |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
+| /personal | personal / 个人事务 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0013；新路径 `src/app/router.ts`（重定向至 /personal/index） |
+| /personal/index | personalindex / 个人日程 | `src/views/personal/Index.vue` | 190 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0013；新路径 `src/modules/personal/views/PersonalScheduleView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /personal/curruser | curruser / 用户信息 | `src/views/system/user/CurrUserView.vue` | 247 | 其他 | BootstrapVue | Quill | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0013；新路径 `src/modules/personal/views/CurrUserView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
 
 ### 模块：project（工程项目）
 
@@ -351,7 +351,7 @@
 | /system/entmenu | entmenu / 企业菜单分配 | `src/views/system/open/EntMenuConfig.vue` | 373 | 配置 | BootstrapVue | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
 | /system/area | area / 地域管理 | `src/views/system/area/Area.vue` | 267 | 其他 | BootstrapVue | — |  | 未开始 |  |
 | /system/log | log / 系统日志 | `src/views/system/log/Log.vue` | 246 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /system/change | change / 修改密码 | `src/views/system/user/ChangePwd.vue` | 188 | 其他 | BootstrapVue | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
+| /system/change | change / 修改密码 | `src/views/system/user/ChangePwd.vue` | 188 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 开发中 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0013；新路径 `src/modules/personal/views/ChangePwdView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
 | /system/sysCalendar | sysCalendar / 系统日历 | `src/views/system/calendar/SysCalendar.vue` | 632 | 其他 | 混用 | — |  | 未开始 |  |
 | /system/FileOperationRecord | FileOperationRecord / 文件操作记录 | `src/views/system/fileOperationRecord/FileOperationRecord.vue` | 257 | 列表 | BootstrapVue | — |  | 未开始 |  |
 | /system/FileAccessReqRecord | FileAccessReqRecord / 文件权限申请记录 | `src/views/system/fileAccessReqRecord/FileAccessReqRecord.vue` | 319 | 列表 | BootstrapVue | — |  | 未开始 |  |
