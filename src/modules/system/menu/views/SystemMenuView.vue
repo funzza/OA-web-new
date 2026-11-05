@@ -1,0 +1,287 @@
+<script setup lang="ts">
+/**
+ * 系统菜单管理主视图（T-0014，/system/menu）
+ * 对照旧前端：src/views/system/menu/MenuTree.vue:1-301
+ * - 工具栏：添加顶级 / 添加子级 / 编辑 / 删除 / 全部展开 / 全部折叠 / 刷新 + 菜单名称搜索
+ * - 虚拟根「系统菜单」：无数据时标题为「系统菜单【尚未配置】」（旧 MenuTree.vue:136-138）
+ * - 节点点击仅真实菜单节点（有 menuId）参与选中（旧 MenuTree.vue:219-225）
+ * - 状态圆点：有效绿色 / 无效红色，虚拟根不渲染（旧 MenuTree.vue:283-290）
+ */
+import { computed, onMounted, ref, watch } from 'vue'
+import { Delete, Edit, Expand, Fold, Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import type { TreeInstance } from 'element-plus'
+import { deleteSmMenuApi, listSmMenuApi, type SmMenuItem } from '@/api/sys/menu'
+import {
+  filterMenuTree,
+  formatMenuTree,
+  isRealMenuNode,
+  stripMenuTreeProps
+} from '../composables/menuPure'
+import type { MenuTreeNodeView } from '../types'
+import MenuEditDialog from '../components/MenuEditDialog.vue'
+
+/** 全量菜单树（含虚拟根，formatMenuTree 结果） */
+const treeData = ref<MenuTreeNodeView[]>([])
+/** 当前选中的真实菜单节点（虚拟根点击后置空） */
+const selectedMenu = ref<SmMenuItem | null>(null)
+
+/** 编辑弹窗状态 */
+const editorModalShow = ref(false)
+const editorTitle = ref('菜单编辑')
+const addType = ref<'top' | 'sub' | 'edit'>('top')
+const parentMenu = ref<SmMenuItem | null>(null)
+const editingRow = ref<SmMenuItem | null>(null)
+
+/** 搜索：searchword 为输入值，filterKeyword 为已应用值（回车或点「搜索」后生效） */
+const searchword = ref('')
+const filterKeyword = ref('')
+
+const loading = ref(false)
+const treeRef = ref<TreeInstance | null>(null)
+
+/** 树渲染数据：无关键字用全量，否则按名称过滤（保留命中节点及其祖先链） */
+const displayTree = computed<MenuTreeNodeView[]>(() =>
+  filterKeyword.value ? filterMenuTree(treeData.value, filterKeyword.value) : treeData.value
+)
+
+/** 加载菜单树（旧 MenuTree.vue:126-144 loadData） */
+async function loadData() {
+  loading.value = true
+  try {
+    const list = await listSmMenuApi()
+    treeData.value = formatMenuTree(list ?? [])
+  } catch {
+    treeData.value = formatMenuTree([])
+  } finally {
+    loading.value = false
+    // 加载后清空选中（旧 MenuTree.vue:128）
+    selectedMenu.value = null
+  }
+}
+
+/**
+ * 全部展开 / 全部折叠
+ * el-tree 未提供 expandAll/collapseAll 公开方法，此处经其内部 store 节点集合实现
+ * （Element Plus 2.x 稳定内部结构，手法同 role-auth/components/MenuAuthTreePanel.vue）
+ */
+function setAllNodesExpanded(expanded: boolean) {
+  const store = (
+    treeRef.value as unknown as {
+      store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
+    } | null
+  )?.store
+  const nodes = store?._getAllNodes?.() ?? []
+  nodes.forEach((node) => (expanded ? node.expand() : node.collapse()))
+}
+
+/** 搜索：应用关键字 */
+function handleSearch() {
+  filterKeyword.value = searchword.value.trim()
+}
+
+/** 清空关键字即时恢复全量，无需再按回车（旧 MenuTree.vue:212-214 searchNodes 语义） */
+watch(searchword, (val) => {
+  if (!val.trim()) {
+    filterKeyword.value = ''
+  }
+})
+
+/** 节点点击：仅真实菜单节点参与选中（旧 MenuTree.vue:219-225） */
+function handleNodeClick(node: MenuTreeNodeView) {
+  selectedMenu.value = isRealMenuNode(node) ? (node as unknown as SmMenuItem) : null
+}
+
+/**
+ * 状态圆点颜色：有效 → 绿色、无效 → 红色、其他值不渲染（旧 MenuTree.vue:283-290）
+ * 颜色一律取自设计令牌，零硬编码
+ */
+function nodeStateColor(node: MenuTreeNodeView): string {
+  if (Number(node.state) === 1) return 'var(--green)'
+  if (Number(node.state) === 0) return 'var(--red)'
+  return ''
+}
+
+/** 添加顶级菜单 */
+function handleAddTop() {
+  addType.value = 'top'
+  parentMenu.value = null
+  editingRow.value = null
+  editorTitle.value = '菜单编辑【顶级菜单】'
+  editorModalShow.value = true
+}
+
+/** 添加子级菜单 */
+function handleAddSub() {
+  if (!selectedMenu.value) return
+  addType.value = 'sub'
+  parentMenu.value = selectedMenu.value
+  editingRow.value = null
+  editorTitle.value = `菜单编辑【上级菜单：${selectedMenu.value.menuName}】`
+  editorModalShow.value = true
+}
+
+/** 编辑菜单：回填前剥离树结构临时属性（旧 MenuTree.vue:175-184） */
+function handleEdit() {
+  if (!selectedMenu.value) return
+  addType.value = 'edit'
+  parentMenu.value = null
+  editingRow.value = stripMenuTreeProps(selectedMenu.value)
+  editorTitle.value = '菜单编辑'
+  editorModalShow.value = true
+}
+
+/** 删除菜单（旧 MenuTree.vue:160-172） */
+async function handleDelete() {
+  const row = selectedMenu.value
+  if (!row) return
+  try {
+    await ElMessageBox.confirm('您确认删除菜单【' + row.menuName + '】吗？', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  try {
+    await deleteSmMenuApi(row.menuId)
+    ElMessage.success('删除成功！')
+  } catch {
+    ElMessage.error('删除失败！')
+    return
+  }
+  loadData()
+}
+
+/** 保存成功后重新加载并清空选中（旧 MenuTree.vue:239-245） */
+function handleSaved() {
+  loadData()
+}
+
+onMounted(() => {
+  loadData()
+})
+</script>
+
+<template>
+  <div v-loading="loading" class="system-menu-view">
+    <div class="menu-toolbar">
+      <el-button type="primary" :icon="Plus" @click="handleAddTop">添加顶级</el-button>
+      <el-button type="primary" :icon="Plus" :disabled="!selectedMenu" @click="handleAddSub">
+        添加子级
+      </el-button>
+      <el-button :icon="Edit" :disabled="!selectedMenu" @click="handleEdit">编辑</el-button>
+      <el-button type="danger" :icon="Delete" :disabled="!selectedMenu" @click="handleDelete">
+        删除
+      </el-button>
+      <el-button :icon="Expand" @click="setAllNodesExpanded(true)">全部展开</el-button>
+      <el-button :icon="Fold" @click="setAllNodesExpanded(false)">全部折叠</el-button>
+      <el-button :icon="Refresh" @click="loadData">刷新</el-button>
+      <div class="menu-search">
+        <el-input
+          v-model="searchword"
+          class="menu-search-input"
+          placeholder="菜单名称"
+          clearable
+          @keyup.enter="handleSearch"
+        />
+        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
+      </div>
+    </div>
+
+    <el-tree
+      v-if="displayTree.length"
+      ref="treeRef"
+      :data="displayTree"
+      node-key="menuId"
+      :props="{ children: 'children', label: 'title' }"
+      default-expand-all
+      @node-click="handleNodeClick"
+    >
+      <template #default="{ data }">
+        <span class="menu-node">
+          <i
+            v-if="nodeStateColor(data)"
+            class="menu-node-dot"
+            :style="{ backgroundColor: nodeStateColor(data) }"
+          />
+          <i :class="Number(data.menuType) === 2 ? 'icon-shield' : data.menuIcon" />
+          <span class="menu-node-title" :class="{ 'menu-node-hit': data.searched }">
+            {{ data.title }}
+          </span>
+        </span>
+      </template>
+    </el-tree>
+    <div v-else class="menu-tree-empty">
+      {{ filterKeyword ? '暂无符合条件的菜单' : '暂无菜单数据' }}
+    </div>
+
+    <MenuEditDialog
+      v-model="editorModalShow"
+      :title="editorTitle"
+      :menu-row="editingRow"
+      :add-type="addType"
+      :selected-menu="parentMenu"
+      @saved="handleSaved"
+    />
+  </div>
+</template>
+
+<style scoped lang="scss">
+.system-menu-view {
+  height: 100%;
+  padding: 16px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.menu-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.menu-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.menu-search-input {
+  width: 180px;
+}
+
+.menu-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-node-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.menu-node-title {
+  color: var(--text);
+}
+
+/* 搜索命中高亮：背景用设计令牌，零硬编码色值 */
+.menu-node-hit {
+  background-color: var(--blue-pale);
+}
+
+.menu-tree-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+</style>

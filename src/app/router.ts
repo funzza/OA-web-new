@@ -14,6 +14,7 @@ import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
 import { flowFmConfigRoutes } from '@/modules/flow/fm-config/routes'
 import { flowEngineManageRoutes } from '@/modules/flow/engine-manage/routes'
 import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
+import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -175,6 +176,8 @@ export const routes: RouteRecordRaw[] = [
       ...systemRoleAuthRoutes,
       // 流程引擎配置管理（T-0019：环节/流程模板/流程应用/规则组/流程图绘制与展示）
       ...flowEngineManageRoutes,
+      // 系统字典、菜单与机构部门管理（T-0014，5 条路由经模块 routes.ts 导出后在此展开）
+      ...systemDictMenuOrgRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

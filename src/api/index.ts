@@ -6,6 +6,7 @@
 export * from './sys/types'
 export * from './sys/auth'
 export * from './sys/dict'
+export * from './sys/menu'
 export * from './sys/org'
 export * from './sys/user'
 export * from './staff'

@@ -5,6 +5,7 @@
  */
 
 import { http } from '@/core/http'
+import type { PageResult } from '@/types/api'
 
 /** 组织机构节点数据契约 */
 export interface OrgTreeNode {
@@ -102,4 +103,102 @@ export async function getOrgTreeApi(params?: GetOrgTreeParams): Promise<OrgTreeN
  */
 export function getOrgInfoApi(orgId: number | string): Promise<Record<string, unknown>> {
   return http.get<Record<string, unknown>>('/sm/org/info', { orgId })
+}
+
+/* ------------------------------------------------------------------ */
+/* 以下为 T-0014 机构部门管理页（/system/org）新增契约                  */
+/* 对照旧前端 src/views/system/org/OrgGrid.vue:75-83,243 与 OrgEdit.vue */
+/* 后端对照：SysOrgController.java:143-209,247-276                     */
+/* ------------------------------------------------------------------ */
+
+/** 机构类型：1 企业 / 2 分部 / 3 部门 */
+export type OrgType = 1 | 2 | 3
+
+/** 机构分页行契约（GET /sm/org/page 列表行） */
+export interface OrgPageItem {
+  orgId: number | string
+  upOrgId?: number | string | null
+  entId?: number | string | null
+  fullName?: string
+  shortName?: string
+  orgType?: number | string
+  orgMan?: number | string
+  orgManName?: string
+  orgLeader?: number | string
+  orgLeaderName?: string
+  jobStaffNum?: number | string
+  orgDesc?: string
+  sort?: number | string
+  state?: number | string
+  type?: number | string
+  [key: string]: unknown
+}
+
+/**
+ * 机构分页查询参数
+ * 对齐旧 OrgGrid.vue:75-83 的 paramData 初值：deleteMark:0、orgName:''、state:'1'
+ */
+export interface OrgPageQueryParams {
+  pageNo?: number
+  pageSize?: number
+  upOrgId?: number | string
+  deleteMark?: number
+  orgName?: string
+  orgType?: number | string
+  state?: string | number
+  [key: string]: unknown
+}
+
+/** 机构新增/修改请求体（对齐旧 OrgEdit.vue:106-168 formData 全字段） */
+export interface SaveOrgPayload {
+  orgId?: number | string
+  upOrgId?: number | string
+  shortName?: string
+  fullName?: string
+  orgType?: number | string
+  orgDesc?: string
+  orgMan?: number | string
+  orgManName?: string
+  orgLeader?: number | string
+  orgLeaderName?: string
+  sort?: number
+  state?: number
+  type?: number | string
+  [key: string]: unknown
+}
+
+/**
+ * 分页查询下属机构
+ * 路径：GET /sm/org/page
+ */
+export function pageOrgApi(params?: OrgPageQueryParams): Promise<PageResult<OrgPageItem>> {
+  return http.get<PageResult<OrgPageItem>>('/sm/org/page', {
+    pageNo: 1,
+    pageSize: 10,
+    ...params
+  })
+}
+
+/**
+ * 新增机构
+ * 路径：POST /sm/org/add
+ */
+export function addOrgApi(data: SaveOrgPayload): Promise<unknown> {
+  return http.post('/sm/org/add', data)
+}
+
+/**
+ * 修改机构（机构停用/启用亦经此路径，对齐旧 OrgInfo.vue:326-335）
+ * 路径：POST /sm/org/update
+ */
+export function updateOrgApi(data: SaveOrgPayload): Promise<unknown> {
+  return http.post('/sm/org/update', data)
+}
+
+/**
+ * 删除机构
+ * 路径：GET /sm/org/delete
+ */
+export function deleteOrgApi(orgId: number | string): Promise<unknown> {
+  return http.get('/sm/org/delete', { orgId })
 }
