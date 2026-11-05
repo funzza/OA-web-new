@@ -1,0 +1,182 @@
+<script setup lang="ts">
+/**
+ * 角色选择列表面板（T-0015）
+ * 供 /system/rolemenu 与 /system/roleauth 复用：角色名称搜索、分页、单行点击选中
+ * 对照旧前端：src/views/system/role_menu/RoleGrid.vue:1-231、src/views/system/role_auth/RoleGrid.vue:1-250
+ * onlyEnabled 切换两套查询参数：rolemenu 页 state 传空串；roleauth 页只列启用角色（state=1, deleteMark=0）
+ */
+import { onMounted, reactive, ref } from 'vue'
+import { Refresh, Search } from '@element-plus/icons-vue'
+import OaTable from '@/components/table/OaTable.vue'
+import { pageRoleApi, type RoleItem } from '@/api/system/roleAuth'
+
+const props = withDefaults(
+  defineProps<{
+    /** 面板标题 */
+    caption?: string
+    /** 是否只列启用角色（roleauth 页为 true） */
+    onlyEnabled?: boolean
+  }>(),
+  {
+    caption: '角色列表',
+    onlyEnabled: false
+  }
+)
+
+const emit = defineEmits<{
+  (e: 'select', row: RoleItem): void
+  (e: 'refresh'): void
+}>()
+
+const loading = ref(false)
+const roleList = ref<RoleItem[]>([])
+const total = ref(0)
+/** 当前选中行（仅用于装饰性勾选列） */
+const currRow = ref<RoleItem | null>(null)
+
+const query = reactive({
+  pageNo: 1,
+  pageSize: 10,
+  roleName: ''
+})
+
+/** 组装查询参数：entId 始终传空串（对齐旧代码看似冗余的参数） */
+function buildQuery() {
+  const base = {
+    pageNo: query.pageNo,
+    pageSize: query.pageSize,
+    entId: '',
+    roleName: query.roleName,
+    state: props.onlyEnabled ? 1 : ''
+  }
+  return props.onlyEnabled ? { ...base, deleteMark: 0 } : base
+}
+
+async function loadData() {
+  loading.value = true
+  try {
+    const res = await pageRoleApi(buildQuery())
+    roleList.value = res.list || []
+    total.value = res.total || 0
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 搜索：重置回第 1 页 */
+function handleSearch() {
+  query.pageNo = 1
+  loadData()
+}
+
+/** 刷新：重置查询条件并回第 1 页 */
+function handleRefresh() {
+  query.pageNo = 1
+  query.roleName = ''
+  loadData()
+  emit('refresh')
+}
+
+function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
+  query.pageNo = params.pageNo
+  query.pageSize = params.pageSize
+  loadData()
+}
+
+function handleRowClick(row: unknown) {
+  currRow.value = row as RoleItem
+  emit('select', currRow.value)
+}
+
+/** 装饰性勾选：仅当前选中行显示勾选且禁用（对齐旧 role_menu/RoleGrid.vue:26-31） */
+function isCurrent(row: { roleId?: number | string }) {
+  if (!currRow.value) return false
+  return String(currRow.value.roleId) === String(row.roleId)
+}
+
+defineExpose({ reload: loadData })
+
+onMounted(() => {
+  loadData()
+})
+</script>
+
+<template>
+  <div class="role-select-grid">
+    <div class="panel-heading">
+      <span class="panel-caption">{{ caption }}</span>
+      <div class="panel-actions">
+        <el-input
+          v-model="query.roleName"
+          class="role-search-input"
+          placeholder="角色名称"
+          clearable
+          @keyup.enter="handleSearch"
+          @clear="handleSearch"
+        />
+        <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
+        <el-button :icon="Refresh" @click="handleRefresh">刷新</el-button>
+      </div>
+    </div>
+
+    <OaTable
+      :list="roleList"
+      :total="total"
+      :loading="loading"
+      :page-no="query.pageNo"
+      :page-size="query.pageSize"
+      row-key="roleId"
+      @pagination-change="handlePaginationChange"
+      @row-click="handleRowClick"
+    >
+      <el-table-column label="勾选" width="60" align="center">
+        <template #default="{ row }">
+          <el-checkbox :model-value="isCurrent(row)" disabled />
+        </template>
+      </el-table-column>
+      <el-table-column prop="roleName" label="角色名称" min-width="120" show-overflow-tooltip />
+      <el-table-column label="状态" min-width="90">
+        <template #default="{ row }">
+          <el-tag v-if="Number(row.state) === 0" type="danger">已停用</el-tag>
+          <span v-else-if="Number(row.state) === 1">已启用</span>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+    </OaTable>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.role-select-grid {
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+
+.panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.panel-caption {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-search-input {
+  width: 150px;
+}
+</style>

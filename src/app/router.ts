@@ -12,6 +12,7 @@ import PortalHomeView from '@/modules/home/views/PortalHomeView.vue'
 import UnderConstructionView from './views/UnderConstructionView.vue'
 import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
 import { flowFmConfigRoutes } from '@/modules/flow/fm-config/routes'
+import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -169,6 +170,8 @@ export const routes: RouteRecordRaw[] = [
       },
       // 流程引擎配置（一）：流程类型 / 流程类型模板 / 流程信息 / 流程信息模板（T-0018）
       ...flowFmConfigRoutes,
+      // 系统角色与权限矩阵管理（T-0015，8 条路由经模块 routes.ts 导出后在此展开）
+      ...systemRoleAuthRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
