@@ -20,6 +20,7 @@ import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
 import { systemAuditBidRoutes } from '@/modules/system/audit-bid/routes'
 import { profileEntrustRoutes } from '@/modules/profile-entrust/routes'
 import { crmAttendanceRoutes } from '@/modules/crm-attendance/routes'
+import { financialManagementRoutes } from '@/modules/financial/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -193,6 +194,8 @@ export const routes: RouteRecordRaw[] = [
       ...profileEntrustRoutes,
       // 考勤与假期管理（T-0023：/crm/* 考勤假期 6 条 + /vacation 家族 4 条 + /attendance 家族 2 条，共 12 条路由；/vacation 重定向修正落实 LI-096）
       ...crmAttendanceRoutes,
+      // 财务管理台账（T-0024：发票查验/公司税号/费用类别/报销付款/银行账户 + 根重定向，共 6 条路由）
+      ...financialManagementRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
