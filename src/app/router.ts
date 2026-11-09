@@ -22,6 +22,7 @@ import { profileEntrustRoutes } from '@/modules/profile-entrust/routes'
 import { crmAttendanceRoutes } from '@/modules/crm-attendance/routes'
 import { financialManagementRoutes } from '@/modules/financial/routes'
 import { crmHrRoutes } from '@/modules/crm-hr/routes'
+import { signatureRoutes } from '@/modules/signature/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -199,6 +200,8 @@ export const routes: RouteRecordRaw[] = [
       ...financialManagementRoutes,
       // 人事档案、组织职务与员工合同管理（T-0022，/crm 根路由 redirect /crm/staff + 8 条子路由）
       ...crmHrRoutes,
+      // 电子签章管理（T-0029：签章记录/签章设置/印章设置/签章主体设置/签章流程管理 + 根重定向，共 6 条路由；根重定向修正落实 LI-104）
+      ...signatureRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

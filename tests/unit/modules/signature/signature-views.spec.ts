@@ -1,0 +1,964 @@
+/**
+ * 电子签章管理模块视图单元测试（任务卡 T-0029）
+ * 覆盖 5 个视图全链路：签章记录查询与关联流程归一化跳转（LI-104-②）、
+ * 签章设置开关与基础配置保存（LI-104-③）、印章设置增删改与启停用及关联主体、
+ * 签章主体增删与启停用、签章流程管理（列表/详情弹窗/催办/撤销/发起解约，LI-104-②/③）
+ * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）
+ */
+
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createRouter, createWebHashHistory } from 'vue-router'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import * as signatureApi from '@/api/signature'
+import * as fileApi from '@/api/file'
+import SignRecordView from '@/modules/signature/views/SignRecordView.vue'
+import SignSettingView from '@/modules/signature/views/SignSettingView.vue'
+import SealSettingView from '@/modules/signature/views/SealSettingView.vue'
+import EntitySettingView from '@/modules/signature/views/EntitySettingView.vue'
+import SignFlowManageView from '@/modules/signature/views/SignFlowManageView.vue'
+
+/** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
+function page<T>(list: T[], total = list.length) {
+  return { list, total, pageNo: 1, pageSize: 10, pages: 1 }
+}
+
+/** 标准挂载选项 */
+function mountOptions(extra: Record<string, unknown> = {}) {
+  return { global: { plugins: [ElementPlus] }, ...extra }
+}
+
+/** 按文案查找视图内按钮 */
+function findButtonByText(wrapper: ReturnType<typeof mount>, text: string) {
+  return wrapper.findAll('button').find((item) => item.text() === text)
+}
+
+/** 点击查询栏「查询」 */
+async function clickSearch(wrapper: ReturnType<typeof mount>) {
+  await wrapper.find('.search-actions button.el-button--primary').trigger('click')
+  await flushPromises()
+}
+
+/** 点击查询栏「重置」 */
+async function clickReset(wrapper: ReturnType<typeof mount>) {
+  const btn = wrapper.findAll('.search-actions button').find((item) => item.text() === '重置')
+  if (!btn) throw new Error('未找到重置按钮')
+  await btn.trigger('click')
+  await flushPromises()
+}
+
+/** 设置内联弹窗输入框值 */
+async function setDialogInput(
+  wrapper: ReturnType<typeof mount>,
+  placeholder: string,
+  value: string
+) {
+  const input = wrapper.find(`.el-dialog input[placeholder="${placeholder}"]`)
+  await input.setValue(value)
+}
+
+/** 点击内联弹窗 footer 按钮 */
+async function clickDialogButton(wrapper: ReturnType<typeof mount>, text: string) {
+  const btn = wrapper.findAll('.el-dialog__footer button').find((item) => item.text() === text)
+  if (!btn) throw new Error(`未找到弹窗按钮: ${text}`)
+  await btn.trigger('click')
+}
+
+/** 消息与窗口打开 mock（对齐 profile-entrust-views.spec.ts 模式） */
+function stubMessages() {
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+  vi.spyOn(window, 'open').mockImplementation(() => null)
+}
+
+/** 文件预览/下载链路 mock（对齐 profile-entrust-views.spec.ts:186-188） */
+function stubFileApis() {
+  vi.spyOn(fileApi, 'getFileNameApi').mockResolvedValue('原件A.pdf')
+  vi.spyOn(fileApi, 'buildOnlinePreviewUrl').mockReturnValue('/mock/preview/9001')
+  vi.spyOn(fileApi, 'buildNotLoginFilePreviewHashUrl').mockReturnValue('/mock/download/9001')
+}
+
+/* ------------------------------------------------------------------ */
+/* 一、签章记录（LI-104-②/③）                                           */
+/* ------------------------------------------------------------------ */
+
+describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
+  const signRecordRow = {
+    wfInstId: 1001,
+    wfId: 820116725460992,
+    wfInstName: '工程分包合同流程一',
+    createManName: '张三',
+    createOrgName: '工程部',
+    wfType: '工程分包合同(自营项目)',
+    projectName: '某大道项目',
+    contractCategoryName: '分包类合同',
+    contractName: '分包合同A',
+    createTime: '2026-11-01 10:00:00',
+    signFileNum: 2,
+    originalAttachList: [{ fileId: 501, fileName: '原件A.pdf' }],
+    signedAttachList: [{ fileId: 502, fileName: '已签A.pdf' }]
+  }
+
+  const routerPushMock = vi.fn()
+
+  /** 挂载（注入真实 router 以便断言 push） */
+  function mountView() {
+    const router = createRouter({
+      history: createWebHashHistory(),
+      routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
+    })
+    routerPushMock.mockClear()
+    vi.spyOn(router, 'push').mockImplementation((target) => {
+      routerPushMock(target as never)
+      return Promise.resolve() as never
+    })
+    const wrapper = mount(SignRecordView, {
+      global: { plugins: [ElementPlus, router] }
+    })
+    return { wrapper, router }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    vi.spyOn(signatureApi, 'pageSignRecordApi').mockResolvedValue(page([signRecordRow]))
+    vi.spyOn(signatureApi, 'listOrgApi').mockResolvedValue([{ orgId: 88, orgName: '工程部' }])
+    stubFileApis()
+    stubMessages()
+  })
+
+  it('初始加载按旧契约传参（六个字符串键恒传 + createOrgId/wfId 为 null）', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    expect(signatureApi.pageSignRecordApi).toHaveBeenCalledWith({
+      pageNo: 1,
+      pageSize: 10,
+      createName: '',
+      createOrgId: null,
+      wfId: null,
+      wfInstName: '',
+      projectName: '',
+      contractCategory: '',
+      contractNum: '',
+      contractName: '',
+      startTime: null,
+      endTime: null
+    })
+    // 机构下拉经 GET /sm/org/listOrg 加载
+    expect(signatureApi.listOrgApi).toHaveBeenCalled()
+    expect(wrapper.text()).toContain('张三')
+    expect(wrapper.text()).toContain('签章文件数量')
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：翻页后点击查询 pageNo 重置为 1', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    wrapper
+      .findComponent({ name: 'OaTable' })
+      .vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
+    await flushPromises()
+    expect(signatureApi.pageSignRecordApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 2 })
+    )
+
+    await clickSearch(wrapper)
+    expect(signatureApi.pageSignRecordApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 1 })
+    )
+    wrapper.unmount()
+  })
+
+  it('重置：恢复默认查询参数并回第 1 页', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    await wrapper.find('input[placeholder="签章申请人"]').setValue('张三')
+    await clickSearch(wrapper)
+    expect(signatureApi.pageSignRecordApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ createName: '张三' })
+    )
+
+    await clickReset(wrapper)
+    expect(signatureApi.pageSignRecordApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ createName: '', pageNo: 1, startTime: null, endTime: null })
+    )
+    wrapper.unmount()
+  })
+
+  it('LI-104-②：点击关联流程名称按归一化路径 push（无 # 前缀）', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    await wrapper.findAll('tbody .el-link')[0].trigger('click')
+    await flushPromises()
+
+    expect(routerPushMock).toHaveBeenCalledWith('/flow/contractCachetApplyNew?wfInstId=1001')
+    wrapper.unmount()
+  })
+
+  it('LI-104-②：wfId 无匹配映射时不跳转（旧代码会 push 数字路径落入 404）', async () => {
+    vi.spyOn(signatureApi, 'pageSignRecordApi').mockResolvedValue(
+      page([{ ...signRecordRow, wfId: 999, wfInstId: 1002 }])
+    )
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    await wrapper.findAll('tbody .el-link')[0].trigger('click')
+    await flushPromises()
+
+    expect(routerPushMock).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('查看原件列表：弹窗渲染文件名，预览走在线预览通道', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    // 表格内 el-link 顺序：关联流程名称、原件查看、已签章文件查看
+    await wrapper.findAll('tbody .el-link')[1].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('原件A.pdf')
+
+    await wrapper.find('.el-dialog__body .el-button').trigger('click')
+    await flushPromises()
+    expect(fileApi.buildOnlinePreviewUrl).toHaveBeenCalledTimes(1)
+    expect(window.open).toHaveBeenCalledWith('/mock/preview/9001', '_blank')
+    wrapper.unmount()
+  })
+
+  it('查看已签署文件列表：下载先取真实文件名再走免登下载页', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    await wrapper.findAll('tbody .el-link')[2].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已签A.pdf')
+
+    const buttons = wrapper.findAll('.el-dialog__body .el-button')
+    await buttons[1].trigger('click')
+    await flushPromises()
+    expect(fileApi.getFileNameApi).toHaveBeenCalledWith(502)
+    expect(fileApi.buildNotLoginFilePreviewHashUrl).toHaveBeenCalledWith(502, '原件A.pdf')
+    expect(window.open).toHaveBeenCalledWith('/mock/download/9001', '_blank')
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 二、签章设置（LI-104-③）                                             */
+/* ------------------------------------------------------------------ */
+
+describe('T-0029 视图单测：签章设置（SignSettingView，LI-104-③）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    vi.spyOn(signatureApi, 'getEsignEnableStatusApi').mockResolvedValue(true)
+    vi.spyOn(signatureApi, 'getEsignSettingInfoApi').mockResolvedValue({ signingEntity: '甲公司' })
+    vi.spyOn(signatureApi, 'switchEsignEnableStatusApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'updateEsignBaseSettingApi').mockResolvedValue({})
+    stubMessages()
+  })
+
+  it('初始化并行拉取启用状态与设置信息，启用态展示基础设置表单', async () => {
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    expect(signatureApi.getEsignEnableStatusApi).toHaveBeenCalled()
+    expect(signatureApi.getEsignSettingInfoApi).toHaveBeenCalled()
+    expect(wrapper.find('.el-switch').classes()).toContain('is-checked')
+    expect(wrapper.text()).toContain('停用线上签章')
+    expect(wrapper.text()).toContain('易签宝应用ID：')
+    expect(wrapper.text()).toContain('易签宝企业ID：')
+    wrapper.unmount()
+  })
+
+  it('停用态不展示基础设置表单主体', async () => {
+    vi.spyOn(signatureApi, 'getEsignEnableStatusApi').mockResolvedValue(false)
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    expect(wrapper.find('.el-switch').classes()).not.toContain('is-checked')
+    expect(wrapper.text()).toContain('启用线上签章')
+    expect(wrapper.text()).not.toContain('易签宝应用ID：')
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：开关切换仅在后端返回成功后才更新状态', async () => {
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    await wrapper.find('.el-switch').trigger('click')
+    await flushPromises()
+
+    expect(signatureApi.switchEsignEnableStatusApi).toHaveBeenCalled()
+    expect(wrapper.find('.el-switch').classes()).not.toContain('is-checked')
+    expect(wrapper.text()).toContain('启用线上签章')
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：开关切换失败时保持原状态（旧版 v-model 即时翻转不同步）', async () => {
+    vi.spyOn(signatureApi, 'switchEsignEnableStatusApi').mockRejectedValue(new Error('网络异常'))
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    await wrapper.find('.el-switch').trigger('click')
+    await flushPromises()
+
+    expect(signatureApi.switchEsignEnableStatusApi).toHaveBeenCalled()
+    expect(wrapper.find('.el-switch').classes()).toContain('is-checked')
+    expect(wrapper.text()).toContain('停用线上签章')
+    wrapper.unmount()
+  })
+
+  it('基础设置 修改→保存：按旧契约单键提交并清空字段退出编辑', async () => {
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    // 第一个字段（易签宝应用ID）进入编辑态
+    await wrapper.findAll('.setting-row button')[0].trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.setting-row button')[0].text()).toBe('保存')
+
+    await wrapper.find('.setting-input input').setValue('app-123')
+    await wrapper.findAll('.setting-row button')[0].trigger('click')
+    await flushPromises()
+
+    expect(signatureApi.updateEsignBaseSettingApi).toHaveBeenCalledWith({ eSignAppId: 'app-123' })
+    // 保存后清空字段并退出编辑（复刻旧 eSignAppIdEditFinish）
+    expect((wrapper.find('.setting-input input').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.findAll('.setting-row button')[0].text()).toBe('修改')
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 三、印章设置（LI-104-③）                                             */
+/* ------------------------------------------------------------------ */
+
+describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）', () => {
+  const sealRow = {
+    seqId: 7001,
+    sealCode: 'SEAL-001',
+    sealName: '甲公司公章',
+    sealType: 101,
+    ownershipOfSeal: '甲公司',
+    relevanceEntity: 9001,
+    relevanceEntityName: '甲公司',
+    remark: '备案章',
+    createManName: '管理员',
+    state: 1
+  }
+  const disabledSealRow = {
+    ...sealRow,
+    seqId: 7002,
+    sealName: '乙公司法人章',
+    state: 0,
+    sealType: 201
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    vi.spyOn(signatureApi, 'pageSealSettingApi').mockResolvedValue(page([sealRow, disabledSealRow]))
+    vi.spyOn(signatureApi, 'saveSealApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'updateSealApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'disableSealApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'enableSealApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'deleteSealApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'pageEntitySettingApi').mockResolvedValue(
+      page([{ seqId: 9001, orgName: '甲公司', transactorName: '张三', state: 1 }])
+    )
+    stubMessages()
+  })
+
+  it('初始加载按旧契约传参（pageNo/pageSize/sealCode/sealName/sealType/ownershipOfSeal/state）', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledWith({
+      pageNo: 1,
+      pageSize: 10,
+      sealCode: '',
+      sealName: '',
+      sealType: '',
+      ownershipOfSeal: '',
+      state: ''
+    })
+    // 印章类别经纯函数映射展示
+    expect(wrapper.text()).toContain('企业-公章')
+    expect(wrapper.text()).toContain('法人章')
+    expect(wrapper.text()).toContain('已启用')
+    expect(wrapper.text()).toContain('已停用')
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：翻页后点击查询 pageNo 重置为 1', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    wrapper
+      .findComponent({ name: 'OaTable' })
+      .vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
+    await flushPromises()
+    expect(signatureApi.pageSealSettingApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 2 })
+    )
+
+    await clickSearch(wrapper)
+    expect(signatureApi.pageSealSettingApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 1 })
+    )
+    wrapper.unmount()
+  })
+
+  it('新增印章：编号为空被纯函数校验拦截，不提交不关窗', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    await findButtonByText(wrapper, '添加')!.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent({ name: 'SealSettingDialog' })
+    expect(dialog.props('modelValue')).toBe(true)
+
+    await setDialogInput(wrapper, '请填入印章名称', '甲公司公章')
+    await clickDialogButton(wrapper, '确定')
+
+    expect(signatureApi.saveSealApi).not.toHaveBeenCalled()
+    expect(ElMessage.warning).toHaveBeenCalledWith('请填入印章编号')
+    expect(dialog.props('modelValue')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('新增印章：必填齐备按六字段提交，成功后关窗并刷新', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    await findButtonByText(wrapper, '添加')!.trigger('click')
+    await flushPromises()
+    await setDialogInput(wrapper, '请填入印章编号', 'SEAL-002')
+    await setDialogInput(wrapper, '请填入印章名称', '测试章')
+    await setDialogInput(wrapper, '请填入印章所属公司/项目', '甲公司')
+    await clickDialogButton(wrapper, '确定')
+    await flushPromises()
+
+    expect(signatureApi.saveSealApi).toHaveBeenCalledWith({
+      sealCode: 'SEAL-002',
+      sealName: '测试章',
+      sealType: '',
+      ownershipOfSeal: '甲公司',
+      relevanceEntity: null,
+      remark: ''
+    })
+    expect(ElMessage.success).toHaveBeenCalledWith('新建印章信息成功!')
+    expect(wrapper.findComponent({ name: 'SealSettingDialog' }).props('modelValue')).toBe(false)
+    // 保存成功后刷新列表
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('编辑印章：整行回填并按 seqId 走 save 分流更新', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    await rowButtons[0].trigger('click') // 编辑
+    await flushPromises()
+
+    const dialog = wrapper.findComponent({ name: 'SealSettingDialog' })
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('seal')).toEqual(sealRow)
+    expect(
+      (wrapper.find('.el-dialog input[placeholder="请填入印章编号"]').element as HTMLInputElement)
+        .value
+    ).toBe('SEAL-001')
+
+    await clickDialogButton(wrapper, '确定')
+    await flushPromises()
+    expect(signatureApi.saveSealApi).toHaveBeenCalledWith(
+      expect.objectContaining({ seqId: 7001, sealCode: 'SEAL-001', sealName: '甲公司公章' })
+    )
+    expect(ElMessage.success).toHaveBeenCalledWith('印章信息修改成功!')
+    wrapper.unmount()
+  })
+
+  it('停用：确认后按旧契约调裸 id 接口并刷新（LI-104-③ 失败不翻转）', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    // 第一行（state=1）操作按钮：编辑/关联签章主体/停用/删除
+    await rowButtons[2].trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要停用该印章嘛?',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.disableSealApi).toHaveBeenCalledWith(7001)
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('启用：确认后调裸 id 接口并刷新', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    // 第二行（state=0）操作按钮：编辑/关联签章主体/启用/删除
+    const secondRowButtons = wrapper.findAll('.el-table__row')[1].findAll('.row-actions button')
+    await secondRowButtons[2].trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要启用该印章嘛?',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.enableSealApi).toHaveBeenCalledWith(7002)
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('删除：确认后调裸 id 接口并刷新', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    await rowButtons[3].trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要删除该印章信息嘛？',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.deleteSealApi).toHaveBeenCalledWith(7001)
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：停用接口失败时保持原状态（不刷新、无成功提示）', async () => {
+    vi.spyOn(signatureApi, 'disableSealApi').mockRejectedValue(new Error('网络异常'))
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    await rowButtons[2].trigger('click')
+    await flushPromises()
+
+    expect(signatureApi.disableSealApi).toHaveBeenCalledWith(7001)
+    // 失败不刷新列表（行状态保持原样）
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('关联签章主体：选择弹窗选中行后按主键+变更字段更新并提示', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    await rowButtons[1].trigger('click') // 关联签章主体
+    await flushPromises()
+
+    // 弹窗加载主体列表（对齐旧内嵌 EntitySetting 的 pageList 参数）
+    expect(signatureApi.pageEntitySettingApi).toHaveBeenCalledWith({ pageNo: 1, pageSize: 10 })
+
+    await wrapper.find('.el-radio').trigger('click')
+    await flushPromises()
+    await clickDialogButton(wrapper, '确定')
+    await flushPromises()
+
+    expect(signatureApi.updateSealApi).toHaveBeenCalledWith({ seqId: 7001, relevanceEntity: 9001 })
+    expect(ElMessage.success).toHaveBeenCalledWith('添加关联主体成功!')
+    expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 四、签章主体设置                                                     */
+/* ------------------------------------------------------------------ */
+
+describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () => {
+  const entityRow = {
+    seqId: 8001,
+    orgId: 'org-1',
+    orgName: '甲公司',
+    transactorName: '张三',
+    transactorPhone: '13800138000',
+    remark: '备注',
+    entryManName: '管理员',
+    state: 1
+  }
+  const disabledEntityRow = { ...entityRow, seqId: 8002, orgName: '乙公司', state: 0 }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    vi.spyOn(signatureApi, 'pageEntitySettingApi').mockResolvedValue(
+      page([entityRow, disabledEntityRow])
+    )
+    vi.spyOn(signatureApi, 'saveEntityApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'disableEntityApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'enableEntityApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'deleteEntityApi').mockResolvedValue({})
+    stubMessages()
+  })
+
+  it('初始加载按旧契约传参（仅 pageNo/pageSize）', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    expect(signatureApi.pageEntitySettingApi).toHaveBeenCalledWith({ pageNo: 1, pageSize: 10 })
+    expect(wrapper.text()).toContain('甲公司')
+    expect(wrapper.text()).toContain('13800138000')
+    wrapper.unmount()
+  })
+
+  it('新增主体：主体名称为空被校验拦截', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    await findButtonByText(wrapper, '添加')!.trigger('click')
+    await flushPromises()
+    await clickDialogButton(wrapper, '确定')
+
+    expect(signatureApi.saveEntityApi).not.toHaveBeenCalled()
+    expect(ElMessage.warning).toHaveBeenCalledWith('请输入主体名称')
+    wrapper.unmount()
+  })
+
+  it('新增主体：必填齐备按五字段提交并刷新', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    await findButtonByText(wrapper, '添加')!.trigger('click')
+    await flushPromises()
+    await setDialogInput(wrapper, '请输入账号ID 选填', 'org-2')
+    await setDialogInput(wrapper, '请输入主体名称 必填', '丙公司')
+    await setDialogInput(wrapper, '请输入经办人姓名 必填', '李四')
+    await setDialogInput(wrapper, '请输入经办人电话 必填', '13900139000')
+    await clickDialogButton(wrapper, '确定')
+    await flushPromises()
+
+    expect(signatureApi.saveEntityApi).toHaveBeenCalledWith({
+      orgId: 'org-2',
+      orgName: '丙公司',
+      transactorName: '李四',
+      transactorPhone: '13900139000',
+      remark: ''
+    })
+    expect(ElMessage.success).toHaveBeenCalledWith('新建签章主体信息成功!')
+    expect(signatureApi.pageEntitySettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('编辑主体：整行回填并按 seqId 提交', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    await rowButtons[0].trigger('click') // 编辑
+    await flushPromises()
+
+    const dialog = wrapper.findComponent({ name: 'EntitySettingDialog' })
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('entity')).toEqual(entityRow)
+
+    await clickDialogButton(wrapper, '确定')
+    await flushPromises()
+    expect(signatureApi.saveEntityApi).toHaveBeenCalledWith(
+      expect.objectContaining({ seqId: 8001, orgName: '甲公司' })
+    )
+    expect(ElMessage.success).toHaveBeenCalledWith('签章主体信息修改成功!')
+    wrapper.unmount()
+  })
+
+  it('停用/启用/删除：确认后按旧契约调裸 id 接口并刷新', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    // 每行操作按钮共 3 个：编辑、停用/启用、删除
+    // 第一行（state=1）：停用
+    await wrapper.findAll('.row-actions button')[1].trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要停用该签章主体嘛?',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.disableEntityApi).toHaveBeenCalledWith(8001)
+
+    // 第二行（state=0）：启用
+    const secondRowButtons = wrapper.findAll('.el-table__row')[1].findAll('.row-actions button')
+    await secondRowButtons[1].trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要启用该签章主体嘛?',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.enableEntityApi).toHaveBeenCalledWith(8002)
+
+    // 第一行：删除
+    await wrapper.findAll('.row-actions button')[2].trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要删除该签章主体嘛？',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.deleteEntityApi).toHaveBeenCalledWith(8001)
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：停用接口失败时保持原状态（不刷新）', async () => {
+    vi.spyOn(signatureApi, 'disableEntityApi').mockRejectedValue(new Error('网络异常'))
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    await wrapper.findAll('.row-actions button')[1].trigger('click')
+    await flushPromises()
+
+    expect(signatureApi.disableEntityApi).toHaveBeenCalledWith(8001)
+    expect(signatureApi.pageEntitySettingApi).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 五、签章流程管理（LI-104-②/③）                                       */
+/* ------------------------------------------------------------------ */
+
+describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () => {
+  const signingFlow = {
+    flowId: 'flow-1',
+    flowTitle: '工程分包合同签署',
+    flowType: '工程分包合同',
+    flowStatus: 1,
+    flowStatusStr: '签署中',
+    orgInitiatorName: '宏发路桥集团有限公司名称非常长需要截断',
+    flowStartTime: '2026-11-01 09:00:00',
+    flowEndTime: '/',
+    wfId: 820116725460992,
+    wfInstId: 1001,
+    wfInstName: '工程分包合同流程一'
+  }
+  const finishedFlow = {
+    ...signingFlow,
+    flowId: 'flow-2',
+    flowTitle: '采购合同签署',
+    flowStatus: 2,
+    flowStatusStr: '已完成'
+  }
+  const signFlowDetail = {
+    signFlowTitle: '工程分包合同签署',
+    initiatorOrgName: '宏发路桥',
+    flowCreateManName: '张三',
+    rescissionStatus: '未解约',
+    signFlowStatus: 1,
+    signFlowDescription: '签署中',
+    signFlowExpireTimeStr: '2026-11-30 23:59:59',
+    signFlowStartTimeStr: '2026-11-01 09:00:00',
+    signFlowFinishTimeStr: '/',
+    projectName: '某大道项目',
+    wfId: 820116725460992,
+    wfInstId: 1001,
+    wfInstName: '工程分包合同流程一',
+    signers: [
+      {
+        signOrder: 1,
+        psnName: '张三',
+        accountMobile: '13800138000',
+        orgName: '宏发路桥',
+        signStatusDesc: '已签署',
+        statusUpdateTimeStr: '2026-11-02 10:00:00'
+      }
+    ],
+    originalAttachList: [{ fileId: 601, fileName: '合同原件.pdf' }],
+    signedAttachList: [{ fileId: 602, fileName: '合同已签.pdf' }]
+  }
+
+  /** 构造默认查询的毫秒期望值（与 buildSignFlowListParams 同一时钟口径） */
+  function expectedDefaultParams() {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    const to = new Date(`${year}-${month}-${day}`)
+    to.setHours(23, 59, 0, 0)
+    return {
+      pageNo: 1,
+      pageSize: 10,
+      signFlowStatus: [1, 2, 3, 5, 7],
+      signFlowStartTimeFrom: new Date(`${year}-${month}-01`).getTime(),
+      signFlowStartTimeTo: to.getTime(),
+      signFlowFinishTimeFrom: '',
+      signFlowFinishTimeTo: '',
+      initiatorOrgId: ''
+    }
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    vi.spyOn(signatureApi, 'pageSignFlowApi').mockResolvedValue(page([signingFlow, finishedFlow]))
+    vi.spyOn(signatureApi, 'getSignFlowDetailApi').mockResolvedValue(signFlowDetail)
+    vi.spyOn(signatureApi, 'urgeSignFlowApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'revokeSignFlowApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'initiateSignRescissionApi').mockResolvedValue({
+      code: 0,
+      data: { rescissionUrl: 'https://e-sign.example/rescission/flow-2' }
+    })
+    stubFileApis()
+    stubMessages()
+  })
+
+  it('初始加载按旧契约传参（默认五状态 + 当月 1 日至当天毫秒时间戳）', async () => {
+    const wrapper = mount(SignFlowManageView, mountOptions())
+    await flushPromises()
+
+    expect(signatureApi.pageSignFlowApi).toHaveBeenCalledWith(expectedDefaultParams())
+    expect(wrapper.text()).toContain('签署中')
+    expect(wrapper.text()).toContain('已完成')
+    wrapper.unmount()
+  })
+
+  it('LI-104-③：点击搜索 pageNo 重置为 1', async () => {
+    const wrapper = mount(SignFlowManageView, mountOptions())
+    await flushPromises()
+
+    wrapper
+      .findComponent({ name: 'OaTable' })
+      .vm.$emit('pagination-change', { pageNo: 3, pageSize: 10 })
+    await flushPromises()
+    expect(signatureApi.pageSignFlowApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 3 })
+    )
+
+    await clickSearch(wrapper)
+    expect(signatureApi.pageSignFlowApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 1 })
+    )
+    wrapper.unmount()
+  })
+
+  it('查看详情：弹窗渲染流程信息、签署人与附件', async () => {
+    const wrapper = mount(SignFlowManageView, mountOptions())
+    await flushPromises()
+
+    await wrapper.findAll('tbody .el-link')[0].trigger('click') // 查看
+    await flushPromises()
+
+    expect(signatureApi.getSignFlowDetailApi).toHaveBeenCalledWith('flow-1')
+    const dialog = wrapper.findComponent({ name: 'SignFlowDetailDialog' })
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(wrapper.text()).toContain('工程分包合同签署')
+    expect(wrapper.text()).toContain('签署方')
+    expect(wrapper.text()).toContain('13800138000')
+    expect(wrapper.text()).toContain('原件：合同原件.pdf')
+    expect(wrapper.text()).toContain('已签章附件：合同已签.pdf')
+    wrapper.unmount()
+  })
+
+  it('催办：确认后调接口、提示成功并延迟 1s 刷新', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(SignFlowManageView, mountOptions())
+      await flushPromises()
+
+      // 第一行（签署中）操作链接：查看/催签/撤销
+      await wrapper.findAll('tbody .el-link')[1].trigger('click')
+      await flushPromises()
+
+      expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+        '您确认要向该条流程签署方发送催签短信么？',
+        '提示',
+        expect.anything()
+      )
+      expect(signatureApi.urgeSignFlowApi).toHaveBeenCalledWith('flow-1')
+      expect(ElMessage.success).toHaveBeenCalledWith('催签成功')
+
+      await vi.advanceTimersByTimeAsync(1000)
+      await flushPromises()
+      expect(signatureApi.pageSignFlowApi).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('撤销：确认后调接口、提示成功并延迟 1s 刷新', async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = mount(SignFlowManageView, mountOptions())
+      await flushPromises()
+
+      await wrapper.findAll('tbody .el-link')[2].trigger('click') // 撤销
+      await flushPromises()
+
+      expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+        '您确认要撤销该条签署流程么？',
+        '提示',
+        expect.anything()
+      )
+      expect(signatureApi.revokeSignFlowApi).toHaveBeenCalledWith('flow-1')
+      expect(ElMessage.success).toHaveBeenCalledWith('撤销成功')
+
+      await vi.advanceTimersByTimeAsync(1000)
+      await flushPromises()
+      expect(signatureApi.pageSignFlowApi).toHaveBeenCalledTimes(2)
+      wrapper.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('发起解约：确认后调接口并打开 e签宝解约签署地址', async () => {
+    const wrapper = mount(SignFlowManageView, mountOptions())
+    await flushPromises()
+
+    // 第二行（已完成）操作链接：查看/解约
+    const secondRowLinks = wrapper.findAll('.el-table__row')[1].findAll('.el-link')
+    await secondRowLinks[1].trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+      '您确认要解约该条合同么？ 确认后将为您跳转至e签宝平台签署解约协议。',
+      '提示',
+      expect.anything()
+    )
+    expect(signatureApi.initiateSignRescissionApi).toHaveBeenCalledWith('flow-2')
+    expect(window.open).toHaveBeenCalledWith('https://e-sign.example/rescission/flow-2')
+    wrapper.unmount()
+  })
+
+  it('LI-104-②：详情弹窗关联 OA 流程链接走 router.resolve 归一化 href 新窗口', async () => {
+    const router = createRouter({
+      history: createWebHashHistory(),
+      routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
+    })
+    const wrapper = mount(SignFlowManageView, {
+      global: { plugins: [ElementPlus, router] }
+    })
+    await flushPromises()
+
+    await wrapper.findAll('tbody .el-link')[0].trigger('click') // 查看
+    await flushPromises()
+    // 详情弹窗内「关联OA流程」链接
+    const flowLink = wrapper.findAll('.el-dialog .el-link')[0]
+    await flowLink.trigger('click')
+    await flushPromises()
+
+    expect(window.open).toHaveBeenCalledWith(
+      router.resolve('/flow/contractCachetApplyNew?wfInstId=1001').href,
+      '流程详情'
+    )
+    wrapper.unmount()
+  })
+})
