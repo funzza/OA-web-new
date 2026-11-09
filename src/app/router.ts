@@ -18,6 +18,7 @@ import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
 import { systemEntConfigRoutes } from '@/modules/system/ent-config/routes'
 import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
 import { systemAuditBidRoutes } from '@/modules/system/audit-bid/routes'
+import { profileEntrustRoutes } from '@/modules/profile-entrust/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -187,6 +188,8 @@ export const routes: RouteRecordRaw[] = [
       ...infoRoutes,
       // 系统字典、菜单与机构部门管理（T-0014，5 条路由经模块 routes.ts 导出后在此展开）
       ...systemDictMenuOrgRoutes,
+      // 我的资料 / 上传资料 / 流程委托（T-0021，7 条路由经模块 routes.ts 导出后在此展开）
+      ...profileEntrustRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
