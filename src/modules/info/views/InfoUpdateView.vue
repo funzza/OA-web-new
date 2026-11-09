@@ -1,0 +1,241 @@
+<script setup lang="ts">
+/**
+ * 信息修改视图（任务卡 T-0020，/info/update）
+ * 对照旧前端：src/views/info/update/Index.vue:1-101（表单结构）、:289-463（加载/保存）、
+ * :376-415（详情回填）、:416-494（载荷/保存/附件上传）
+ * LI-087 落实：
+ * - 提交时 wfBaseMsg.wfTitle 以 info.infoTitle 回填（旧 :424 引用未定义的 this.defWfTitle，
+ *   导致 wfTitle: undefined 流程标题丢失）
+ * - 补齐标题 / 信息类别 / 查看部门三项必填校验（旧 :446-455 校验被整段注释）
+ * 说明：
+ * - 旧代码 isFormEdit 恒为 true（:273-277，真实条件被注释），其 !isFormEdit 分支不可达，
+ *   按 D17 死代码规则不迁移，本页按编辑态实现；
+ * - 旧代码 import 的 WfModShow/WfInstShow/FlowLog/winprint 均未使用，不迁移；
+ * - 打印走 src/core/lodop 的 printWithFallback（window.print 主通道，D6.5）
+ */
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Printer } from '@element-plus/icons-vue'
+import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import { printWithFallback } from '@/core/lodop'
+import { getSmDictValByKeyCodeApi } from '@/api/sys/dict'
+import { getInfoDetailApi, updateInfoApi } from '@/api/info'
+import {
+  buildInfoUpdatePayload,
+  formatBigCateTitle,
+  formatSelectedOrgs,
+  toDictOptions,
+  validateInfoUpdateForm
+} from '../composables/infoPure'
+import type { InfoDictOption, InfoUpdateFormModel } from '../types'
+import InfoOrgMultiSelectDialog from '../components/InfoOrgMultiSelectDialog.vue'
+import OaRichText from '../components/OaRichText.vue'
+
+const route = useRoute()
+const router = useRouter()
+
+const loading = ref(false)
+const saving = ref(false)
+const orgDialogVisible = ref(false)
+/** 信息类别字典（GET /sm/dict/getDictValByKeyCode?keyCode=infoBigCate，旧 :285-287） */
+const bigCateDict = ref<InfoDictOption[]>([])
+
+const wfInstId = computed(() => Number(route.query.wfInstId) || 0)
+
+const form = reactive<InfoUpdateFormModel>({
+  applyManName: '',
+  applyDate: '',
+  infoTitle: '',
+  showSelOrgs: '',
+  importance: '1',
+  bigCate: '',
+  bigCateName: '',
+  infoDetail: '',
+  fileInfos: [],
+  orgs: [],
+  infoId: '',
+  wfInstId: '',
+  entId: '',
+  wfId: '',
+  wfTitle: '',
+  nextStaffId: '',
+  finishState: ''
+})
+
+/** 页面大标题：信息类别名（旧 :16 渲染 form.bigCateName.value） */
+const formTitle = computed(() => {
+  if (form.bigCateName) return form.bigCateName
+  return formatBigCateTitle(form.bigCate, bigCateDict.value)
+})
+
+/** 详情回填（旧 :376-415 getNew） */
+function fillForm(detail: Awaited<ReturnType<typeof getInfoDetailApi>>) {
+  const info = detail?.info ?? {}
+  const wfBaseMsg = detail?.wfBaseMsg ?? {}
+  form.wfId = wfBaseMsg.wfId ?? ''
+  form.wfTitle = wfBaseMsg.wfTitle ?? ''
+  form.importance = wfBaseMsg.importance ?? '1'
+  form.wfInstId = wfBaseMsg.wfInstId ?? ''
+  form.nextStaffId = wfBaseMsg.nextStaffId ?? ''
+
+  form.infoId = info.infoId ?? ''
+  form.entId = info.entId ?? ''
+  form.bigCate = info.bigCate ?? ''
+  form.infoTitle = info.infoTitle ?? ''
+  form.infoDetail = info.infoDetail ?? ''
+  form.importance = info.importance ?? form.importance
+  form.finishState = info.finishState ?? ''
+  form.bigCateName = info.bigCateName ?? ''
+
+  form.orgs = (detail?.orgs ?? []).map((item) => ({
+    orgId: item?.orgId,
+    orgName: item?.orgName
+  }))
+  form.showSelOrgs = formatSelectedOrgs(form.orgs)
+  form.fileInfos = detail?.fileInfos ?? []
+  form.applyManName = info.issueManName ?? ''
+  form.applyDate = info.issueDate ?? ''
+}
+
+async function loadDetail() {
+  if (!wfInstId.value) return
+  loading.value = true
+  try {
+    const res = await getInfoDetailApi({ wfInstId: wfInstId.value })
+    fillForm(res)
+  } catch {
+    // 失败提示由 http 拦截器统一处理
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 拉取信息类别字典（旧 :285-287 getDictValByKeyCode('infoBigCate')，用于标题兜底展示） */
+async function loadBigCateDict() {
+  try {
+    const res = await getSmDictValByKeyCodeApi('infoBigCate')
+    bigCateDict.value = toDictOptions(res)
+  } catch {
+    bigCateDict.value = []
+  }
+}
+
+function selectOrg() {
+  orgDialogVisible.value = true
+}
+
+function handleOrgsConfirm(orgs: Array<{ orgId: number | string; orgName: string }>) {
+  form.orgs = orgs
+  form.showSelOrgs = formatSelectedOrgs(orgs)
+}
+
+/** 保存（旧 :446-463 onSave） */
+async function onSave() {
+  // LI-087：完整必填校验，未通过严格拦截
+  const check = validateInfoUpdateForm(form)
+  if (!check.isOk) {
+    ElMessage.warning(check.message)
+    return
+  }
+  saving.value = true
+  try {
+    await updateInfoApi(buildInfoUpdatePayload(form, form.wfTitle))
+    ElMessage.success('保存成功！')
+    router.push({ path: '/info/manage' })
+  } catch {
+    ElMessage.error('保存失败！')
+  } finally {
+    saving.value = false
+  }
+}
+
+function handlePrint() {
+  void printWithFallback()
+}
+
+onMounted(() => {
+  void loadBigCateDict()
+  void loadDetail()
+})
+</script>
+
+<template>
+  <div v-loading="loading" class="info-update-view">
+    <div class="form-card card">
+      <div class="form-toolbar">
+        <el-button type="success" :loading="saving" @click="onSave">保存</el-button>
+        <el-button :icon="Printer" @click="handlePrint">打印</el-button>
+      </div>
+
+      <h3 class="news-title">{{ formTitle }}</h3>
+
+      <el-form label-width="90px" class="update-form">
+        <el-form-item label="发布人：">
+          <el-input :model-value="form.applyManName" readonly />
+        </el-form-item>
+
+        <el-form-item label="时间：">
+          <el-input :model-value="form.applyDate" readonly />
+        </el-form-item>
+
+        <el-form-item label="标题：" required>
+          <el-input v-model="form.infoTitle" placeholder="" maxlength="200" />
+        </el-form-item>
+
+        <el-form-item label="选择部门：">
+          <div class="org-select-row">
+            <el-input :model-value="form.showSelOrgs" readonly placeholder="请选择部门" />
+            <el-button type="primary" @click="selectOrg">点击选择部门</el-button>
+          </div>
+        </el-form-item>
+
+        <el-form-item label="附件区域：">
+          <OaAttachmentUpload v-model="form.fileInfos" title="附件列表" />
+        </el-form-item>
+
+        <el-form-item label="信息内容：">
+          <OaRichText v-model="form.infoDetail" :height="460" />
+        </el-form-item>
+      </el-form>
+    </div>
+
+    <InfoOrgMultiSelectDialog
+      v-model="orgDialogVisible"
+      :selected-orgs="form.orgs"
+      @confirm="handleOrgsConfirm"
+    />
+  </div>
+</template>
+
+<style scoped lang="scss">
+.form-card {
+  padding: 20px 24px;
+}
+
+.form-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.news-title {
+  margin: 4px 0 16px;
+  text-align: center;
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--text);
+}
+
+.update-form {
+  max-width: 960px;
+}
+
+.org-select-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+</style>

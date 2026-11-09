@@ -13,6 +13,7 @@ import UnderConstructionView from './views/UnderConstructionView.vue'
 import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
 import { flowFmConfigRoutes } from '@/modules/flow/fm-config/routes'
 import { flowEngineManageRoutes } from '@/modules/flow/engine-manage/routes'
+import { infoRoutes } from '@/modules/info/routes'
 import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
 import { systemEntConfigRoutes } from '@/modules/system/ent-config/routes'
 import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
@@ -182,6 +183,8 @@ export const routes: RouteRecordRaw[] = [
       ...systemAuditBidRoutes,
       // 流程引擎配置管理（T-0019：环节/流程模板/流程应用/规则组/流程图绘制与展示）
       ...flowEngineManageRoutes,
+      // 信息管理与寻呼消息中心（T-0020：信息列表/管理/详情/修改/模板/消息/寻呼发布/未读消息/发文字号，共 10 条路由）
+      ...infoRoutes,
       // 系统字典、菜单与机构部门管理（T-0014，5 条路由经模块 routes.ts 导出后在此展开）
       ...systemDictMenuOrgRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"

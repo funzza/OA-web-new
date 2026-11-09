@@ -1,0 +1,188 @@
+/**
+ * Quill HTML 只读渲染兼容样式（D6.1 / LI-034，任务卡 T-0020）
+ *
+ * 用途：/info/detail 三合一详情页的正文只读展示（v-html + 本样式），
+ * 以及任何需要按 Quill 语义渲染历史正文的场景。
+ * 规则与 quill.core.css 的 .ql-editor 内容区保持一致（对齐 / 缩进 / 字号 / 字体 / 方向），
+ * 并补充引用块、代码块、图片与列表的只读可读性样式。
+ *
+ * 说明：
+ * 1. Quill 1.x 的颜色/背景以内联 style 写入（style="color:#e60000"），
+ *    由 quillCompat 原样保留，无需在此定义 ql-color-* / ql-bg-* 类规则；
+ * 2. 全部颜色走设计令牌（src/styles/tokens.scss），严禁硬编码色值（D18 门禁）；
+ * 3. 本文件为全局样式（非 scoped），所有规则均以 .oa-rich-text-readonly 命名空间限定，
+ *    避免影响页面其他区域。
+ */
+
+.oa-rich-text-readonly {
+  line-height: 1.65;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+
+  /* 对齐（quill.core.css .ql-align-*） */
+  .ql-align-center {
+    text-align: center;
+  }
+
+  .ql-align-justify {
+    text-align: justify;
+  }
+
+  .ql-align-right {
+    text-align: right;
+  }
+
+  /* 文本方向（quill.core.css .ql-direction-rtl） */
+  .ql-direction-rtl {
+    direction: rtl;
+    text-align: inherit;
+  }
+
+  /* 缩进（quill.core.css：每级 3em，RTL 用右内边距） */
+  .ql-indent-1:not(.ql-direction-rtl) {
+    padding-left: 3em;
+  }
+
+  .ql-indent-2:not(.ql-direction-rtl) {
+    padding-left: 6em;
+  }
+
+  .ql-indent-3:not(.ql-direction-rtl) {
+    padding-left: 9em;
+  }
+
+  .ql-indent-4:not(.ql-direction-rtl) {
+    padding-left: 12em;
+  }
+
+  .ql-indent-5:not(.ql-direction-rtl) {
+    padding-left: 15em;
+  }
+
+  .ql-indent-6:not(.ql-direction-rtl) {
+    padding-left: 18em;
+  }
+
+  .ql-indent-7:not(.ql-direction-rtl) {
+    padding-left: 21em;
+  }
+
+  .ql-indent-8:not(.ql-direction-rtl) {
+    padding-left: 24em;
+  }
+
+  .ql-indent-1.ql-direction-rtl {
+    padding-right: 3em;
+  }
+
+  .ql-indent-2.ql-direction-rtl {
+    padding-right: 6em;
+  }
+
+  .ql-indent-3.ql-direction-rtl {
+    padding-right: 9em;
+  }
+
+  .ql-indent-4.ql-direction-rtl {
+    padding-right: 12em;
+  }
+
+  .ql-indent-5.ql-direction-rtl {
+    padding-right: 15em;
+  }
+
+  .ql-indent-6.ql-direction-rtl {
+    padding-right: 18em;
+  }
+
+  .ql-indent-7.ql-direction-rtl {
+    padding-right: 21em;
+  }
+
+  .ql-indent-8.ql-direction-rtl {
+    padding-right: 24em;
+  }
+
+  /* 字号（quill.core.css .ql-size-*） */
+  .ql-size-small {
+    font-size: 0.75em;
+  }
+
+  .ql-size-large {
+    font-size: 1.5em;
+  }
+
+  .ql-size-huge {
+    font-size: 2.5em;
+  }
+
+  /* 字体（quill.core.css .ql-font-*） */
+  .ql-font-serif {
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  .ql-font-monospace {
+    font-family: Monaco, 'Courier New', monospace;
+  }
+
+  /* 列表（quill.core.css：列表左内边距与去项目符号由 ::before 承担，
+     只读态无 ::before 内容，按可读性保留缩进并恢复默认项目符号） */
+  ol,
+  ul {
+    padding-left: 1.5em;
+  }
+
+  ol > li,
+  ul > li {
+    list-style-position: outside;
+  }
+
+  /* 引用块（quill.core.css：左边框 + 左内边距） */
+  blockquote {
+    margin: 8px 0;
+    padding: 4px 0 4px 12px;
+    border-left: 4px solid var(--line);
+    color: var(--muted);
+  }
+
+  /* 代码块（quill.core.css .ql-syntax） */
+  pre {
+    margin: 8px 0;
+    padding: 10px 12px;
+    background-color: var(--table-header-bg);
+    border-radius: var(--radius-button);
+    overflow-x: auto;
+    white-space: pre-wrap;
+  }
+
+  code {
+    padding: 1px 4px;
+    background-color: var(--table-header-bg);
+    border-radius: var(--radius-button);
+  }
+
+  /* 图片自适应，避免窄屏溢出 */
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* 段落间距（quill 编辑区内 margin 归零，只读展示按可读性补间距） */
+  p {
+    margin: 0 0 8px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 12px 0 8px;
+    font-weight: 600;
+  }
+
+  a {
+    color: var(--blue);
+  }
+}
