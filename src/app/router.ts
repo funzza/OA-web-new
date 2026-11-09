@@ -23,6 +23,7 @@ import { crmAttendanceRoutes } from '@/modules/crm-attendance/routes'
 import { financialManagementRoutes } from '@/modules/financial/routes'
 import { crmHrRoutes } from '@/modules/crm-hr/routes'
 import { signatureRoutes } from '@/modules/signature/routes'
+import { carQualRoutes } from '@/modules/car-qual/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -202,6 +203,8 @@ export const routes: RouteRecordRaw[] = [
       ...crmHrRoutes,
       // 电子签章管理（T-0029：签章记录/签章设置/印章设置/签章主体设置/签章流程管理 + 根重定向，共 6 条路由；根重定向修正落实 LI-104）
       ...signatureRoutes,
+      // 车辆管理与企业资质管理（T-0025：/car 家族 8 条 + /qualInfo 家族 2 条，共 10 条路由；/car 重定向修正落实 LI-100）
+      ...carQualRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
