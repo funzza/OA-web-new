@@ -1,0 +1,380 @@
+/**
+ * 行政后勤与快递收发管理模块纯函数单元测试（任务卡 T-0026）
+ * 覆盖：菜系表单校验与日期双向转换、查询/导出参数组装（含旧冗余键保留）、
+ * 快递录入·代签·核实·签收·寄件载荷构造与校验、状态与空值映射、行操作可用性、序号赋值
+ */
+
+import { describe, it, expect } from 'vitest'
+import {
+  assignSerialNumbers,
+  buildAdminSignPayload,
+  buildClientPostPayload,
+  buildClientSignPayload,
+  buildDownloadParams,
+  buildMyExpressQuery,
+  buildMyParcelQuery,
+  buildMyReceiveQuery,
+  buildParcelEnteringPayload,
+  buildParcelPageQuery,
+  buildParcelPostPayload,
+  buildVegetablesPayload,
+  buildVegetablesQuery,
+  buildVerifyPayload,
+  canOperateParcelRow,
+  formatCellText,
+  formatExpressStateText,
+  formatParcelTypeText,
+  formatPayTypeText,
+  formatReceiveStateText,
+  formatVegetablesDate,
+  toVegetablesDatePayload,
+  validateAdminSignForm,
+  validateParcelEntryForm,
+  validateVegetableForm
+} from '@/modules/administrator/composables/administratorPure'
+
+/* ------------------------------------------------------------------ */
+/* 一、食堂菜系                                                        */
+/* ------------------------------------------------------------------ */
+
+describe('T-0026 纯函数：食堂菜系校验与日期转换', () => {
+  it('validateVegetableForm：菜系1 为空报错，非空通过', () => {
+    expect(validateVegetableForm({ vegetablesName1: '' })).toEqual({
+      valid: false,
+      message: '菜系1不能为空'
+    })
+    expect(validateVegetableForm({ vegetablesName1: '   ' })).toEqual({
+      valid: false,
+      message: '菜系1不能为空'
+    })
+    expect(validateVegetableForm({ vegetablesName1: '红烧肉' })).toEqual({
+      valid: true,
+      message: ''
+    })
+  })
+
+  it('buildVegetablesQuery：默认值兜底且可被覆盖', () => {
+    expect(buildVegetablesQuery({})).toEqual({
+      pageNo: 1,
+      pageSize: 10,
+      vageTableName: '',
+      startTime: '',
+      endTime: ''
+    })
+    expect(
+      buildVegetablesQuery({ pageNo: 3, vageTableName: '红烧', startTime: '2026-01-01' })
+    ).toEqual({
+      pageNo: 3,
+      pageSize: 10,
+      vageTableName: '红烧',
+      startTime: '2026-01-01',
+      endTime: ''
+    })
+  })
+
+  it('buildVegetablesQuery：保留旧前端原始拼写 vageTableName（接口契约零改动）', () => {
+    expect(Object.keys(buildVegetablesQuery({}))).toContain('vageTableName')
+  })
+
+  it('toVegetablesDatePayload：YYYY-MM-DD 转本地零点毫秒时间戳', () => {
+    expect(toVegetablesDatePayload('2026-01-05')).toBe(new Date(2026, 0, 5).getTime())
+    expect(toVegetablesDatePayload('2026-12-31')).toBe(new Date(2026, 11, 31).getTime())
+  })
+
+  it('toVegetablesDatePayload：空值与非法值均回退空串', () => {
+    expect(toVegetablesDatePayload('')).toBe('')
+    expect(toVegetablesDatePayload(null)).toBe('')
+    expect(toVegetablesDatePayload(undefined)).toBe('')
+    expect(toVegetablesDatePayload('   ')).toBe('')
+    expect(toVegetablesDatePayload('不是日期')).toBe('')
+  })
+
+  it('formatVegetablesDate：日期时间串与时间戳均格式化为 yyyy-MM-dd', () => {
+    expect(formatVegetablesDate('2026-01-05 00:00:00')).toBe('2026-01-05')
+    expect(formatVegetablesDate('2026-01-05')).toBe('2026-01-05')
+    expect(formatVegetablesDate(new Date(2026, 0, 5).getTime())).toBe('2026-01-05')
+    expect(formatVegetablesDate('')).toBe('')
+    expect(formatVegetablesDate(null)).toBe('')
+  })
+
+  it('buildVegetablesPayload：日期字段经时间戳转换，新增态主键为 null', () => {
+    expect(
+      buildVegetablesPayload({
+        vegetablesName1: '红烧肉',
+        vegetablesName2: '小炒肉',
+        vegetablesName3: '',
+        vegetablesDate: '2026-01-05',
+        remark: '备注'
+      })
+    ).toEqual({
+      vegetablesId: null,
+      vegetablesName1: '红烧肉',
+      vegetablesName2: '小炒肉',
+      vegetablesName3: '',
+      vegetablesDate: new Date(2026, 0, 5).getTime(),
+      remark: '备注'
+    })
+    expect(
+      buildVegetablesPayload({
+        vegetablesId: 99,
+        vegetablesName1: '红烧肉',
+        vegetablesDate: '',
+        remark: ''
+      }).vegetablesDate
+    ).toBe('')
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 二、查询与导出参数组装                                              */
+/* ------------------------------------------------------------------ */
+
+describe('T-0026 纯函数：查询与导出参数组装', () => {
+  it('buildMyParcelQuery：保留我的快递初始参数全集', () => {
+    expect(buildMyParcelQuery({})).toEqual({
+      pageNo: 1,
+      pageSize: 10,
+      expressNumber: '',
+      type: '',
+      inOrOut: '',
+      inDateStart: '',
+      inDateEnd: '',
+      outDateStart: '',
+      outDateEnd: ''
+    })
+  })
+
+  it('buildParcelPageQuery：保留旧冗余键 ownerName/departmentName（接口契约零改动）', () => {
+    const query = buildParcelPageQuery({ pageNo: 2, owner: '张三', department: '工程部' })
+    expect(query).toEqual({
+      pageNo: 2,
+      pageSize: 10,
+      expressNumber: '',
+      ownerName: '',
+      departmentName: '',
+      owner: '张三',
+      department: '工程部',
+      type: '',
+      state: '',
+      inDateStart: '',
+      inDateEnd: '',
+      outDateStart: '',
+      outDateEnd: ''
+    })
+  })
+
+  it('buildMyReceiveQuery / buildMyExpressQuery：分别保留个人页初始参数', () => {
+    expect(buildMyReceiveQuery({})).toEqual({
+      pageNo: 1,
+      pageSize: 10,
+      expressNumber: '',
+      type: '',
+      inDateStart: '',
+      inDateEnd: '',
+      outDateStart: '',
+      outDateEnd: ''
+    })
+    const expressQuery = buildMyExpressQuery({ remark: '急件' })
+    expect(expressQuery.remark).toBe('急件')
+    expect(Object.keys(buildMyExpressQuery({}))).toContain('remark')
+  })
+
+  it('buildDownloadParams：透传全量查询参数（含 pageNo/pageSize，等价旧 obj2String）', () => {
+    const source = { pageNo: 2, pageSize: 10, expressNumber: 'SF123', state: '0' }
+    const params = buildDownloadParams(source)
+    expect(params).toEqual(source)
+    expect(params).not.toBe(source)
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 三、快递录入 / 代签 / 核实 / 签收 / 寄件载荷                        */
+/* ------------------------------------------------------------------ */
+
+describe('T-0026 纯函数：快递业务载荷构造', () => {
+  it('buildParcelEnteringPayload：展平表单为录入请求体', () => {
+    expect(
+      buildParcelEnteringPayload({
+        expressNumber: 'SF123',
+        owner: 7,
+        ownerName: '张三',
+        department: 10,
+        departmentName: '工程部',
+        type: 0,
+        payer: '甲公司',
+        payType: 1,
+        remark: '某地址'
+      })
+    ).toEqual({
+      seqId: '',
+      expressNumber: 'SF123',
+      owner: 7,
+      ownerName: '张三',
+      department: 10,
+      departmentName: '工程部',
+      type: 0,
+      payer: '甲公司',
+      payType: 1,
+      remark: '某地址'
+    })
+  })
+
+  it('buildParcelPostPayload：与录入载荷同构（行政寄件录入共用）', () => {
+    expect(
+      buildParcelPostPayload({ expressNumber: 'YT1', owner: 1, department: 2, type: 1 })
+    ).toEqual(
+      buildParcelEnteringPayload({ expressNumber: 'YT1', owner: 1, department: 2, type: 1 })
+    )
+  })
+
+  it('buildClientPostPayload：仅个人寄件 7 个字段（不含 payer/payType/remark）', () => {
+    expect(
+      buildClientPostPayload({
+        expressNumber: 'ZT9',
+        owner: 3,
+        ownerName: '李四',
+        department: 4,
+        departmentName: '财务部',
+        type: 0
+      })
+    ).toEqual({
+      seqId: '',
+      expressNumber: 'ZT9',
+      owner: 3,
+      ownerName: '李四',
+      department: 4,
+      departmentName: '财务部',
+      type: 0
+    })
+  })
+
+  it('buildAdminSignPayload：outMan 映射为 userId（对齐旧 Receive.vue:641-646）', () => {
+    expect(
+      buildAdminSignPayload({
+        seqId: 88,
+        outMan: 7,
+        payer: '甲公司',
+        payType: 1,
+        remark: '代取'
+      })
+    ).toEqual({ seqId: 88, userId: 7, payer: '甲公司', payType: 1, remark: '代取' })
+  })
+
+  it('buildVerifyPayload：仅 seqId 与 payer 两项', () => {
+    expect(buildVerifyPayload({ seqId: 5, payer: '乙公司' })).toEqual({ seqId: 5, payer: '乙公司' })
+    expect(buildVerifyPayload({ seqId: 5 })).toEqual({ seqId: 5, payer: '' })
+  })
+
+  it('buildClientSignPayload：四项齐备（对齐旧 MyReceive.vue:366-371）', () => {
+    expect(
+      buildClientSignPayload({ seqId: 12, payer: '丙公司', payType: 1, remark: '已取' })
+    ).toEqual({ seqId: 12, payer: '丙公司', payType: 1, remark: '已取' })
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 四、表单校验                                                        */
+/* ------------------------------------------------------------------ */
+
+describe('T-0026 纯函数：快递录入与代签校验（文案对齐后端 @NotNull）', () => {
+  const validForm = { expressNumber: 'SF123', owner: 7, department: 10, type: 0 }
+
+  it('四项齐备时通过', () => {
+    expect(validateParcelEntryForm(validForm)).toEqual({ valid: true, message: '' })
+  })
+
+  it('快递单号为空报「单号不能为空」', () => {
+    expect(validateParcelEntryForm({ ...validForm, expressNumber: '' })).toEqual({
+      valid: false,
+      message: '单号不能为空'
+    })
+  })
+
+  it('未选员工报「用户ID不能为空」', () => {
+    expect(validateParcelEntryForm({ ...validForm, owner: '' })).toEqual({
+      valid: false,
+      message: '用户ID不能为空'
+    })
+  })
+
+  it('未选部门报「部门ID不能为空」', () => {
+    expect(validateParcelEntryForm({ ...validForm, department: '' })).toEqual({
+      valid: false,
+      message: '部门ID不能为空'
+    })
+  })
+
+  it('未选包裹类型报「包裹类型不能为空」', () => {
+    expect(validateParcelEntryForm({ ...validForm, type: '' })).toEqual({
+      valid: false,
+      message: '包裹类型不能为空'
+    })
+  })
+
+  it('数字 0 的 type 不视为空（包裹类型 0 = 文件可提交）', () => {
+    expect(validateParcelEntryForm({ ...validForm, type: 0 }).valid).toBe(true)
+  })
+
+  it('validateAdminSignForm：未选取件人时报错', () => {
+    expect(validateAdminSignForm({ outMan: '' })).toEqual({
+      valid: false,
+      message: '请选择取件人'
+    })
+    expect(validateAdminSignForm({ outMan: 7 })).toEqual({ valid: true, message: '' })
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 五、状态与空值映射                                                  */
+/* ------------------------------------------------------------------ */
+
+describe('T-0026 纯函数：状态映射与空值兜底', () => {
+  it('formatParcelTypeText：0 文件 / 1 物品 / 其余空串', () => {
+    expect(formatParcelTypeText(0)).toBe('文件')
+    expect(formatParcelTypeText('0')).toBe('文件')
+    expect(formatParcelTypeText(1)).toBe('物品')
+    expect(formatParcelTypeText('1')).toBe('物品')
+    expect(formatParcelTypeText('')).toBe('')
+    expect(formatParcelTypeText(null)).toBe('')
+  })
+
+  it('formatReceiveStateText / formatExpressStateText：收寄状态文案分别对齐旧页', () => {
+    expect(formatReceiveStateText(0)).toBe('未取件')
+    expect(formatReceiveStateText(1)).toBe('已取件')
+    expect(formatReceiveStateText('')).toBe('')
+    expect(formatExpressStateText(0)).toBe('未确认')
+    expect(formatExpressStateText(1)).toBe('已确认')
+    expect(formatExpressStateText('')).toBe('')
+  })
+
+  it('formatPayTypeText：0 寄付 / 1 到付 / 其余 /', () => {
+    expect(formatPayTypeText(0)).toBe('寄付')
+    expect(formatPayTypeText('1')).toBe('到付')
+    expect(formatPayTypeText('')).toBe('/')
+    expect(formatPayTypeText(null)).toBe('/')
+  })
+
+  it('formatCellText：空值统一显示 /（后端 null 序列化为空串）', () => {
+    expect(formatCellText('')).toBe('/')
+    expect(formatCellText(null)).toBe('/')
+    expect(formatCellText(undefined)).toBe('/')
+    expect(formatCellText('张三')).toBe('张三')
+    expect(formatCellText(0)).toBe('0')
+  })
+
+  it('canOperateParcelRow：state === 1 时禁用代取件/删除/确认/取消', () => {
+    expect(canOperateParcelRow({ state: 0 })).toBe(true)
+    expect(canOperateParcelRow({ state: 1 })).toBe(false)
+    expect(canOperateParcelRow({ state: '1' })).toBe(false)
+    expect(canOperateParcelRow({})).toBe(true)
+    expect(canOperateParcelRow(null)).toBe(false)
+  })
+
+  it('assignSerialNumbers：页内序号从 1 递增且不修改入参', () => {
+    const rows = [{ parcelId: 1 }, { parcelId: 2 }]
+    const result = assignSerialNumbers(rows)
+    expect(result.map((item) => item.serialNumber)).toEqual([1, 2])
+    expect(rows[0]).not.toHaveProperty('serialNumber')
+    expect(assignSerialNumbers(null)).toEqual([])
+  })
+})
