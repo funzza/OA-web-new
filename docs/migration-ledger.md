@@ -80,8 +80,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /attendance | attendance / 考勤管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /attendance/index |
-| /attendance/index | attendanceindex / 考勤 | `src/views/attendance/Index.vue` | 18 | 列表 | 无 | — |  | 未开始 |  |
+| /attendance | attendance / 考勤管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0023`：重定向至 /attendance/index（`src/modules/crm-attendance/routes.ts`） |
+| /attendance/index | attendanceindex / 考勤 | `src/views/attendance/Index.vue` | 18 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/AttendanceIndexView.vue` |
 
 ### 模块：bid
 
@@ -136,13 +136,13 @@
 | /flow/index | flowindex / 我的请求 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
 | /flow/waitdeal | flowiWaitDeal / 待办事项 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
 | /flow/dealed | flowDealed / 已办事项 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
-| /flow/tache | tache / 环节配置 | `src/views/flow/manage/tache/Index.vue` | 369 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/views/FlowTacheView.vue` |
-| /flow/procmod | flowProcMod / 流程模板 | `src/views/flow/manage/mod/Index.vue` | 389 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/views/FlowProcModView.vue` |
-| /flow/apply | flowApply / 流程应用 | `src/views/flow/manage/apply/Index.vue` | 159 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/views/FlowApplyView.vue` |
-| /flow/flowCate | flowCate / 流程类型 | `src/views/flow/form/fm_config/fm_cate/Index.vue` | 377 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0018`：新路径 `src/modules/flow/fm-config/views/FlowCateView.vue` |
-| /flow/flowCateMod | flowCate / 流程类型模板 | `src/views/flow/form/fm_config/fm_cate_mod/Index.vue` | 266 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0018`：新路径 `src/modules/flow/fm-config/views/FlowCateModView.vue` |
-| /flow/flowInfo | flowInfo / 流程信息 | `src/views/flow/form/fm_config/fm_info/Index.vue` | 421 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0018`：新路径 `src/modules/flow/fm-config/views/FlowInfoView.vue` |
-| /flow/flowInfoMod | flowInfo / 流程信息模板 | `src/views/flow/form/fm_config/fm_info_mod/Index.vue` | 293 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0018`：新路径 `src/modules/flow/fm-config/views/FlowInfoModView.vue` |
+| /flow/tache | tache / 环节配置 | `src/views/flow/manage/tache/Index.vue` | 369 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/views/FlowTacheView.vue` |
+| /flow/procmod | flowProcMod / 流程模板 | `src/views/flow/manage/mod/Index.vue` | 389 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/views/FlowProcModView.vue` |
+| /flow/apply | flowApply / 流程应用 | `src/views/flow/manage/apply/Index.vue` | 159 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/views/FlowApplyView.vue` |
+| /flow/flowCate | flowCate / 流程类型 | `src/views/flow/form/fm_config/fm_cate/Index.vue` | 377 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0018；新路径 `src/modules/flow/fm-config/views/FlowCateView.vue` |
+| /flow/flowCateMod | flowCate / 流程类型模板 | `src/views/flow/form/fm_config/fm_cate_mod/Index.vue` | 266 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0018；新路径 `src/modules/flow/fm-config/views/FlowCateModView.vue` |
+| /flow/flowInfo | flowInfo / 流程信息 | `src/views/flow/form/fm_config/fm_info/Index.vue` | 421 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0018；新路径 `src/modules/flow/fm-config/views/FlowInfoView.vue` |
+| /flow/flowInfoMod | flowInfo / 流程信息模板 | `src/views/flow/form/fm_config/fm_info_mod/Index.vue` | 293 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0018；新路径 `src/modules/flow/fm-config/views/FlowInfoModView.vue` |
 | /flow/new | newflow / 新建流程 | `src/views/flow/new/New.vue` | 150 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowNewView.vue` |
 | /flow/newmod | newflowMod / 新建流程 | `src/views/flow/new/NewMod.vue` | 146 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowNewModView.vue` |
 | /flow/search | flowsearch / 流程查询 | `src/views/flow/Index.vue` | 729 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0012；新路径 `src/modules/flow/center/views/FlowCenterListView.vue`（组件与其余 4 条路由共用） |
@@ -213,7 +213,7 @@
 | /flow/ReimburseApply | ReimburseApply / 报销流程 | `src/views/flow/form/fin_reimbursement/ReimburseApply.vue` | 2103 | 流程表单 | 混用 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | T-0011 阶段 2 试点 ②（D11.1，含 `reimburseApply/` 下 9 个子组件与 5 个纯函数模块）；新路径 `src/modules/flow/reimburse/views/ReimburseApplyView.vue` |
 | /flow/LetterOfGuaranteeApply | LetterOfGuaranteeApply / 项目保函开具申请 | `src/views/flow/form/project_manage/LetterOfGuaranteeApply.vue` | 1382 | 流程表单 | 混用 | 浏览器打印(winprint) |  | 未开始 |  |
 | /flow/ContractApproval | ContractApproval / 合同审批 | `src/views/flow/form/contract_manage/ContractApproval.vue` | 583 | 流程表单 | BootstrapVue | — | 合同子系统暂缓 | 暂缓 | 合同管理子系统，改造中，本项目暂缓（总纲 D9） |
-| /flow/manage/ruleGroup | flowRuleGroup / 流程规则组 | `src/views/flow/manage/ruleGroup/Index.vue` | 95 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/views/FlowRuleGroupView.vue` |
+| /flow/manage/ruleGroup | flowRuleGroup / 流程规则组 | `src/views/flow/manage/ruleGroup/Index.vue` | 95 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/views/FlowRuleGroupView.vue` |
 
 ### 模块：info
 
@@ -221,16 +221,16 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /info |  / 信息管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /info/index |
-| /info/index | infoindex / 信息列表 | `src/views/info/Index.vue` | 281 | 列表 | BootstrapVue | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
-| /info/manage | infoManage / 信息管理 | `src/views/info/manage/Index.vue` | 308 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /info/detail | infoDetail / 信息详情 | `src/views/info/detail/Index.vue` | 164 | 列表 | BootstrapVue | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
-| /info/update | infoUpdate / 信息修改 | `src/views/info/update/Index.vue` | 557 | 列表 | BootstrapVue | 浏览器打印(winprint)、Quill |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
-| /info/mod | infoMod / 模板管理 | `src/views/info/mod/Index.vue` | 377 | 列表 | BootstrapVue | Quill |  | 未开始 |  |
-| /info/commmanage | infoCommManage / 消息管理 | `src/views/info/comm/publish/Commmanage.vue` | 373 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /info/commpublish | infoCommPublish / 寻呼发布 | `src/views/info/comm/publish/index.vue` | 381 | 其他 | BootstrapVue | Quill |  | 未开始 |  |
-| /info/unreadmsg | infoUnReadMsg / 未读消息 | `src/views/info/comm/publish/UnReadMsg.vue` | 235 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /info/officialDocument | officialDocument / 发文字号管理 | `src/views/info/officialDocument/officialDocument.vue` | 327 | 列表 | BootstrapVue | — |  | 未开始 |  |
+| /info |  / 信息管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0020`：重定向至 /info/index（`src/modules/info/routes.ts`） |
+| /info/index | infoindex / 信息列表 | `src/views/info/Index.vue` | 281 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/InfoListView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /info/manage | infoManage / 信息管理 | `src/views/info/manage/Index.vue` | 308 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/InfoManageView.vue` |
+| /info/detail | infoDetail / 信息详情 | `src/views/info/detail/Index.vue` | 164 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/InfoDetailView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /info/update | infoUpdate / 信息修改 | `src/views/info/update/Index.vue` | 557 | 列表 | BootstrapVue | 浏览器打印(winprint)、Quill | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/InfoUpdateView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /info/mod | infoMod / 模板管理 | `src/views/info/mod/Index.vue` | 377 | 列表 | BootstrapVue | Quill | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/InfoModView.vue` |
+| /info/commmanage | infoCommManage / 消息管理 | `src/views/info/comm/publish/Commmanage.vue` | 373 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/CommManageView.vue` |
+| /info/commpublish | infoCommPublish / 寻呼发布 | `src/views/info/comm/publish/index.vue` | 381 | 其他 | BootstrapVue | Quill | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/CommPublishView.vue` |
+| /info/unreadmsg | infoUnReadMsg / 未读消息 | `src/views/info/comm/publish/UnReadMsg.vue` | 235 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/UnreadMsgView.vue` |
+| /info/officialDocument | officialDocument / 发文字号管理 | `src/views/info/officialDocument/officialDocument.vue` | 327 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0020`：`src/modules/info/views/OfficialDocumentView.vue` |
 
 ### 模块：licence
 
@@ -332,30 +332,30 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /system | system / 系统管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0014`：重定向至 /system/smdict |
-| /system/smdict | smdict / 系统字典 | `src/views/system/dict/sm/SmDict.vue` | 223 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0014`：新路径 `src/modules/system/dict/views/SystemDictView.vue` |
-| /system/userdict | userdict / 自定义字典 | `src/views/system/dict/user/UserDict.vue` | 224 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0014`：新路径 `src/modules/system/dict/views/CustomDictView.vue` |
-| /system/menu | menu / 系统菜单 | `src/views/system/menu/MenuTree.vue` | 301 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0014`：新路径 `src/modules/system/menu/views/SystemMenuView.vue` |
-| /system/user | user / 系统用户 | `src/views/system/user/Index.vue` | 113 | 列表 | BootstrapVue | — | `87d191f7` | 已验收 | `T-0009`（试点 ③，`D11.2`）：新路径 `src/modules/system/user/views/SystemUserView.vue` |
-| /system/role | role / 系统角色 | `src/views/system/role/Role.vue` | 127 | 配置 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/SystemRoleView.vue` |
-| /system/authmanage | authmanage / 权限管理 | `src/views/system/auth_manage/Index.vue` | 86 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/UserMenuAuthView.vue` |
-| /system/sms | sms / 短信配置 | `src/views/system/sms_setting/Sms.vue` | 429 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0016`：新路径 `src/modules/system/ent-config/views/SystemSmsView.vue` |
-| /system/bidopen | bidopen / 开标人员管理 | `src/views/system/bid_open_user/BidOpen.vue` | 429 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0017`：新路径 `src/modules/system/audit-bid/views/BidOpenUserView.vue` |
-| /system/roleauth | roleauth / 角色流程权限 | `src/views/system/role_auth/Index.vue` | 54 | 配置 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/RoleFlowAuthView.vue` |
-| /system/userauth | userauth / 用户流程发起权限 | `src/views/system/user_auth/Index.vue` | 55 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/UserFlowAuthView.vue` |
-| /system/usersearchauth | usersearchauth / 用户流程查询权限 | `src/views/system/user_search_auth/Index.vue` | 55 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/UserSearchAuthView.vue` |
-| /system/rolemenu | rolemenu / 角色菜单 | `src/views/system/role_menu/Index.vue` | 50 | 配置 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/RoleMenuAuthView.vue` |
-| /system/roleuser | roleuser / 角色用户 | `src/views/system/role_user/Index.vue` | 540 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/views/RoleUserConfigView.vue` |
-| /system/org | org / 机构部门 | `src/views/system/org/Index.vue` | 141 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0014`：新路径 `src/modules/system/org/views/SystemOrgView.vue` |
-| /system/open | open / 企业开通 | `src/views/system/open/EntGrid.vue` | 446 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0016`：新路径 `src/modules/system/ent-config/views/EntOpenView.vue` |
-| /system/entmenu | entmenu / 企业菜单分配 | `src/views/system/open/EntMenuConfig.vue` | 373 | 配置 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0016`：新路径 `src/modules/system/ent-config/views/EntMenuConfigView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
-| /system/area | area / 地域管理 | `src/views/system/area/Area.vue` | 267 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0016`：新路径 `src/modules/system/ent-config/views/SystemAreaView.vue` |
-| /system/log | log / 系统日志 | `src/views/system/log/Log.vue` | 246 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0017`：新路径 `src/modules/system/audit-bid/views/SystemLogView.vue` |
+| /system | system / 系统管理 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0014；新路径 `src/modules/system/dict/routes.ts`（重定向至 /system/smdict） |
+| /system/smdict | smdict / 系统字典 | `src/views/system/dict/sm/SmDict.vue` | 223 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0014；新路径 `src/modules/system/dict/views/SystemDictView.vue` |
+| /system/userdict | userdict / 自定义字典 | `src/views/system/dict/user/UserDict.vue` | 224 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0014；新路径 `src/modules/system/dict/views/CustomDictView.vue` |
+| /system/menu | menu / 系统菜单 | `src/views/system/menu/MenuTree.vue` | 301 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0014；新路径 `src/modules/system/menu/views/SystemMenuView.vue` |
+| /system/user | user / 系统用户 | `src/views/system/user/Index.vue` | 113 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | `T-0009`（试点 ③，`D11.2`）：新路径 `src/modules/system/user/views/SystemUserView.vue` |
+| /system/role | role / 系统角色 | `src/views/system/role/Role.vue` | 127 | 配置 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/SystemRoleView.vue` |
+| /system/authmanage | authmanage / 权限管理 | `src/views/system/auth_manage/Index.vue` | 86 | 列表 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/UserMenuAuthView.vue` |
+| /system/sms | sms / 短信配置 | `src/views/system/sms_setting/Sms.vue` | 429 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0016；新路径 `src/modules/system/ent-config/views/SystemSmsView.vue` |
+| /system/bidopen | bidopen / 开标人员管理 | `src/views/system/bid_open_user/BidOpen.vue` | 429 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0017；新路径 `src/modules/system/audit-bid/views/BidOpenUserView.vue` |
+| /system/roleauth | roleauth / 角色流程权限 | `src/views/system/role_auth/Index.vue` | 54 | 配置 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/RoleFlowAuthView.vue` |
+| /system/userauth | userauth / 用户流程发起权限 | `src/views/system/user_auth/Index.vue` | 55 | 列表 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/UserFlowAuthView.vue` |
+| /system/usersearchauth | usersearchauth / 用户流程查询权限 | `src/views/system/user_search_auth/Index.vue` | 55 | 列表 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/UserSearchAuthView.vue` |
+| /system/rolemenu | rolemenu / 角色菜单 | `src/views/system/role_menu/Index.vue` | 50 | 配置 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/RoleMenuAuthView.vue` |
+| /system/roleuser | roleuser / 角色用户 | `src/views/system/role_user/Index.vue` | 540 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/views/RoleUserConfigView.vue` |
+| /system/org | org / 机构部门 | `src/views/system/org/Index.vue` | 141 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0014；新路径 `src/modules/system/org/views/SystemOrgView.vue` |
+| /system/open | open / 企业开通 | `src/views/system/open/EntGrid.vue` | 446 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0016；新路径 `src/modules/system/ent-config/views/EntOpenView.vue` |
+| /system/entmenu | entmenu / 企业菜单分配 | `src/views/system/open/EntMenuConfig.vue` | 373 | 配置 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0016；新路径 `src/modules/system/ent-config/views/EntMenuConfigView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /system/area | area / 地域管理 | `src/views/system/area/Area.vue` | 267 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0016；新路径 `src/modules/system/ent-config/views/SystemAreaView.vue` |
+| /system/log | log / 系统日志 | `src/views/system/log/Log.vue` | 246 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0017；新路径 `src/modules/system/audit-bid/views/SystemLogView.vue` |
 | /system/change | change / 修改密码 | `src/views/system/user/ChangePwd.vue` | 188 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0013；新路径 `src/modules/personal/views/ChangePwdView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
-| /system/sysCalendar | sysCalendar / 系统日历 | `src/views/system/calendar/SysCalendar.vue` | 632 | 其他 | 混用 | — | `87d191f7` | 开发中 | `T-0016`：新路径 `src/modules/system/ent-config/views/SystemCalendarView.vue` |
-| /system/FileOperationRecord | FileOperationRecord / 文件操作记录 | `src/views/system/fileOperationRecord/FileOperationRecord.vue` | 257 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0017`：新路径 `src/modules/system/audit-bid/views/FileOperationRecordView.vue` |
-| /system/FileAccessReqRecord | FileAccessReqRecord / 文件权限申请记录 | `src/views/system/fileAccessReqRecord/FileAccessReqRecord.vue` | 319 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0017`：新路径 `src/modules/system/audit-bid/views/FileAccessReqRecordView.vue` |
-| /system/RoleAuthOrg | RoleAuthOrg / 角色流程权限范围划分 | `src/views/system/role_auth/AuthOrg.vue` | 16 | 配置 | 无 | — | `87d191f7` | 开发中 | `T-0015`：新路径 `src/modules/system/role-auth/routes.ts`（重定向至 /system/roleauth，落实 LI-074） |
+| /system/sysCalendar | sysCalendar / 系统日历 | `src/views/system/calendar/SysCalendar.vue` | 632 | 其他 | 混用 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0016；新路径 `src/modules/system/ent-config/views/SystemCalendarView.vue`（含别名 /system/calendar） |
+| /system/FileOperationRecord | FileOperationRecord / 文件操作记录 | `src/views/system/fileOperationRecord/FileOperationRecord.vue` | 257 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0017；新路径 `src/modules/system/audit-bid/views/FileOperationRecordView.vue`（含别名 /system/fileOperationRecord） |
+| /system/FileAccessReqRecord | FileAccessReqRecord / 文件权限申请记录 | `src/views/system/fileAccessReqRecord/FileAccessReqRecord.vue` | 319 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0017；新路径 `src/modules/system/audit-bid/views/FileAccessReqRecordView.vue`（含别名 /system/fileAccessReqRecord） |
+| /system/RoleAuthOrg | RoleAuthOrg / 角色流程权限范围划分 | `src/views/system/role_auth/AuthOrg.vue` | 16 | 配置 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0015；新路径 `src/modules/system/role-auth/routes.ts`（重定向至 /system/roleauth，落实 LI-074） |
 
 ### 模块：workflow
 
@@ -363,9 +363,9 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /workflow | workflow / 流程模板 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/routes.ts`（重定向至 /workflow/wfdraw） |
-| /workflow/wfdraw | wfdraw / 绘制模板 | `src/views/flow/base/draw/Index.vue` | 41 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/views/WfDrawView.vue` |
-| /workflow/wfshow | wfshow / 模板展示 | `src/views/flow/base/show/Index.vue` | 36 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0019`：新路径 `src/modules/flow/engine-manage/views/WfShowView.vue` |
+| /workflow | workflow / 流程模板 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/routes.ts`（重定向至 /workflow/wfdraw） |
+| /workflow/wfdraw | wfdraw / 绘制模板 | `src/views/flow/base/draw/Index.vue` | 41 | 列表 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/views/WfDrawView.vue` |
+| /workflow/wfshow | wfshow / 模板展示 | `src/views/flow/base/show/Index.vue` | 36 | 列表 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0019；新路径 `src/modules/flow/engine-manage/views/WfShowView.vue` |
 
 ### 模块：crm
 
@@ -373,21 +373,21 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /crm | crm / 人事管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /crm/staff |
-| /crm/staff | staff / 员工管理 | `src/views/crm/staff/Staff.vue` | 1481 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/staffstate | staffstate / 员工状态管理 | `src/views/crm/state/StaffState.vue` | 480 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/duty | duty / 职务管理 | `src/views/crm/duty_manage/Duty.vue` | 729 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/post | post / 岗位管理 | `src/views/crm/post_manage/Post.vue` | 503 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/training | training / 培训管理 | `src/views/crm/training/Training.vue` | 607 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/contract | contract / 合同管理 | `src/views/crm/contract_manage/Contract.vue` | 745 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /crm/staffContract | staffContract / 员工合同 | `src/views/crm/contract_manage/StaffContract.vue` | 600 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /crm/vacation | vacation / 假期查询 | `src/views/crm/staff/Vacation.vue` | 751 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/vacationedit | vacationedit / 加班评优假录入 | `src/views/crm/staff/VacationEdit.vue` | 538 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /crm/attenRecord | attenRecord / 未打卡记录 | `src/views/crm/staff/AttenRecord.vue` | 276 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /crm/rosterManage | rosterManage / 花名册管理 | `src/views/crm/staff/RosterManage.vue` | 455 | 列表 | BootstrapVue | xlsx |  | 未开始 |  |
-| /crm/expatriateVacationEdit | expatriateVacationEdit / 外派调休假录入 | `src/views/crm/staff/ExpatriateVacationEdit.vue` | 424 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /crm/usedVacationEdit | usedVacationEdit / 已休假期录入 | `src/views/crm/staff/usedVacationEdit.vue` | 416 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /crm/AttendanceMange | AttendanceMange / 考勤记录管理 | `src/views/crm/attendanceManage/index.vue` | 477 | 列表 | 混用 | — |  | 未开始 |  |
+| /crm | crm / 人事管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0022`：重定向至 /crm/staff（`src/modules/crm-hr/routes.ts`） |
+| /crm/staff | staff / 员工管理 | `src/views/crm/staff/Staff.vue` | 1481 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmStaffView.vue` |
+| /crm/staffstate | staffstate / 员工状态管理 | `src/views/crm/state/StaffState.vue` | 480 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmStaffStateView.vue` |
+| /crm/duty | duty / 职务管理 | `src/views/crm/duty_manage/Duty.vue` | 729 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmDutyView.vue` |
+| /crm/post | post / 岗位管理 | `src/views/crm/post_manage/Post.vue` | 503 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmPostView.vue` |
+| /crm/training | training / 培训管理 | `src/views/crm/training/Training.vue` | 607 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmTrainingView.vue` |
+| /crm/contract | contract / 合同管理 | `src/views/crm/contract_manage/Contract.vue` | 745 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmContractTemplateView.vue` |
+| /crm/staffContract | staffContract / 员工合同 | `src/views/crm/contract_manage/StaffContract.vue` | 600 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmStaffContractView.vue` |
+| /crm/vacation | vacation / 假期查询 | `src/views/crm/staff/Vacation.vue` | 751 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/CrmVacationQueryView.vue` |
+| /crm/vacationedit | vacationedit / 加班评优假录入 | `src/views/crm/staff/VacationEdit.vue` | 538 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/CrmVacationEditView.vue` |
+| /crm/attenRecord | attenRecord / 未打卡记录 | `src/views/crm/staff/AttenRecord.vue` | 276 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/CrmAttenRecordView.vue` |
+| /crm/rosterManage | rosterManage / 花名册管理 | `src/views/crm/staff/RosterManage.vue` | 455 | 列表 | BootstrapVue | xlsx | `87d191f7` | 开发中 | `T-0022`：`src/modules/crm-hr/views/CrmRosterManageView.vue`（按 LI-018 移除客户端 xlsx 依赖） |
+| /crm/expatriateVacationEdit | expatriateVacationEdit / 外派调休假录入 | `src/views/crm/staff/ExpatriateVacationEdit.vue` | 424 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/CrmExpatriateVacationEditView.vue` |
+| /crm/usedVacationEdit | usedVacationEdit / 已休假期录入 | `src/views/crm/staff/usedVacationEdit.vue` | 416 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/CrmUsedVacationEditView.vue` |
+| /crm/AttendanceMange | AttendanceMange / 考勤记录管理 | `src/views/crm/attendanceManage/index.vue` | 477 | 列表 | 混用 | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/CrmAttendanceManageView.vue`（含别名 /crm/attendanceManage） |
 
 ### 模块：qualInfo
 
@@ -404,8 +404,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /processEntrust | processEntrust / 流程委托 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /processEntrust/index |
-| /processEntrust/index | entrustindex / 流程委托 | `src/views/processEntrust/Index.vue` | 649 | 列表 | BootstrapVue | — |  | 未开始 |  |
+| /processEntrust | processEntrust / 流程委托 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0021`：重定向至 /processEntrust/index（`src/modules/profile-entrust/routes.ts`） |
+| /processEntrust/index | entrustindex / 流程委托 | `src/views/processEntrust/Index.vue` | 649 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0021`：`src/modules/profile-entrust/views/ProcessEntrustView.vue` |
 
 ### 模块：profile
 
@@ -413,9 +413,9 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /myProfile | myProfile / 我的资料 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /myProfile/list |
-| /myProfile/list | profileIndex / 我的资料 | `src/views/myProfile/Index.vue` | 438 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /myProfile/detail | profileDetail / 详情列表 | `src/views/myProfile/Detail.vue` | 389 | 详情 | BootstrapVue | — |  | 未开始 |  |
+| /myProfile | myProfile / 我的资料 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0021`：重定向至 /myProfile/list（`src/modules/profile-entrust/routes.ts`） |
+| /myProfile/list | profileIndex / 我的资料 | `src/views/myProfile/Index.vue` | 438 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0021`：`src/modules/profile-entrust/views/MyProfileListView.vue` |
+| /myProfile/detail | profileDetail / 详情列表 | `src/views/myProfile/Detail.vue` | 389 | 详情 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0021`：`src/modules/profile-entrust/views/MyProfileDetailView.vue` |
 
 ### 模块：filedown
 
@@ -423,8 +423,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /filedown | filedown / 上传资料 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /filedown/index |
-| /filedown/index | filedownIndex / 资料详细 | `src/views/filedown/Index.vue` | 447 | 列表 | BootstrapVue | — |  | 未开始 | 命中 ignoreAuthPage 白名单（登录即可访问） |
+| /filedown | filedown / 上传资料 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0021`：重定向至 /filedown/index（`src/modules/profile-entrust/routes.ts`） |
+| /filedown/index | filedownIndex / 资料详细 | `src/views/filedown/Index.vue` | 447 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0021`：`src/modules/profile-entrust/views/FiledownListView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
 
 ### 模块：administrator
 
@@ -446,10 +446,10 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /vacation | vacation / 考勤管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /vacation/index |
-| /vacation/MyVacation | MyVacation / 我的假期 | `src/views/vacation/MyVacation.vue` | 554 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /vacation/LeaveRecord | LeaveRecord / 我的休假记录 | `src/views/vacation/LeaveRecord.vue` | 353 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /vacation/MyAttendance | MyAttendance / 我的考勤打卡记录 | `src/views/vacation/MyAttendance.vue` | 282 | 列表 | 混用 | — |  | 未开始 |  |
+| /vacation | vacation / 考勤管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0023`：重定向至 /vacation/MyVacation（修复旧 /vacation/index 死重定向，落实 LI-096） |
+| /vacation/MyVacation | MyVacation / 我的假期 | `src/views/vacation/MyVacation.vue` | 554 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/MyVacationView.vue` |
+| /vacation/LeaveRecord | LeaveRecord / 我的休假记录 | `src/views/vacation/LeaveRecord.vue` | 353 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/LeaveRecordView.vue` |
+| /vacation/MyAttendance | MyAttendance / 我的考勤打卡记录 | `src/views/vacation/MyAttendance.vue` | 282 | 列表 | 混用 | — | `87d191f7` | 开发中 | `T-0023`：`src/modules/crm-attendance/views/MyAttendanceView.vue` |
 
 ### 模块：documentManage
 
@@ -583,12 +583,12 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /financialManagement | financialManagement / 财务管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /filedown/index |
-| /financialManagement/InvoiceVerification | InvoiceVerification / 发票查验 | `src/views/financialManagement/InvoiceVerification.vue` | 700 | 其他 | ElementUI | — |  | 未开始 |  |
-| /financialManagement/EnterpriseTaxNumber | EnterpriseTaxNumber / 公司税号管理 | `src/views/financialManagement/EnterpriseTaxNumber.vue` | 279 | 列表 | ElementUI | — |  | 未开始 |  |
-| /financialManagement/ExpenseCategories | ExpenseCategories / 费用类别管理 | `src/views/financialManagement/ExpenseCategories.vue` | 371 | 配置 | ElementUI | — |  | 未开始 |  |
-| /financialManagement/ReimbursementPayment | ReimbursementPayment / 报销费用付款 | `src/views/financialManagement/ReimbursementPayment.vue` | 410 | 列表 | ElementUI | — |  | 未开始 |  |
-| /financialManagement/BankAccounts | BankAccounts / 银行账户信息管理 | `src/views/financialManagement/BankAccounts.vue` | 462 | 其他 | 混用 | — |  | 未开始 |  |
+| /financialManagement | financialManagement / 财务管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0024`：重定向至 /financialManagement/InvoiceVerification（修复旧误跳 /filedown/index，落实 LI-091） |
+| /financialManagement/InvoiceVerification | InvoiceVerification / 发票查验 | `src/views/financialManagement/InvoiceVerification.vue` | 700 | 其他 | ElementUI | — | `87d191f7` | 开发中 | `T-0024`：`src/modules/financial/views/InvoiceVerificationView.vue` |
+| /financialManagement/EnterpriseTaxNumber | EnterpriseTaxNumber / 公司税号管理 | `src/views/financialManagement/EnterpriseTaxNumber.vue` | 279 | 列表 | ElementUI | — | `87d191f7` | 开发中 | `T-0024`：`src/modules/financial/views/EnterpriseTaxNumberView.vue` |
+| /financialManagement/ExpenseCategories | ExpenseCategories / 费用类别管理 | `src/views/financialManagement/ExpenseCategories.vue` | 371 | 配置 | ElementUI | — | `87d191f7` | 开发中 | `T-0024`：`src/modules/financial/views/ExpenseCategoriesView.vue` |
+| /financialManagement/ReimbursementPayment | ReimbursementPayment / 报销费用付款 | `src/views/financialManagement/ReimbursementPayment.vue` | 410 | 列表 | ElementUI | — | `87d191f7` | 开发中 | `T-0024`：`src/modules/financial/views/ReimbursementPaymentView.vue` |
+| /financialManagement/BankAccounts | BankAccounts / 银行账户信息管理 | `src/views/financialManagement/BankAccounts.vue` | 462 | 其他 | 混用 | — | `87d191f7` | 开发中 | `T-0024`：`src/modules/financial/views/BankAccountsView.vue` |
 
 ### 模块：contractManage（合同管理子系统·暂缓）
 
