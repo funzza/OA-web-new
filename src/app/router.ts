@@ -14,6 +14,7 @@ import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
 import { flowFmConfigRoutes } from '@/modules/flow/fm-config/routes'
 import { flowEngineManageRoutes } from '@/modules/flow/engine-manage/routes'
 import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
+import { systemEntConfigRoutes } from '@/modules/system/ent-config/routes'
 import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
 
 export const routes: RouteRecordRaw[] = [
@@ -174,6 +175,8 @@ export const routes: RouteRecordRaw[] = [
       ...flowFmConfigRoutes,
       // 系统角色与权限矩阵管理（T-0015，8 条路由经模块 routes.ts 导出后在此展开）
       ...systemRoleAuthRoutes,
+      // 企业开通/企业菜单分配/地域管理/系统日历/短信配置（T-0016，5 条路由经模块 routes.ts 导出后在此展开）
+      ...systemEntConfigRoutes,
       // 流程引擎配置管理（T-0019：环节/流程模板/流程应用/规则组/流程图绘制与展示）
       ...flowEngineManageRoutes,
       // 系统字典、菜单与机构部门管理（T-0014，5 条路由经模块 routes.ts 导出后在此展开）

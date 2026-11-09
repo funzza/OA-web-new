@@ -1,0 +1,46 @@
+/**
+ * 企业开通、企业菜单分配、地域管理、系统日历与短信配置模块路由（任务卡 T-0016）
+ * 本卡 5 条路由统一在此导出，由 src/app/router.ts 展开挂载至 AppShell 子路由下
+ * 对照旧前端：src/router/system/index.js:134-176（路径/名称/标题逐条对齐）
+ * /system/entmenu 命中旧 Constant.js:46 的 ignoreAuthPage 白名单（新仓 src/core/permission/whitelist.ts:28 已含）
+ * /system/sysCalendar 兼容历史别名 /system/calendar（任务卡 §3.1）
+ */
+
+import type { RouteRecordRaw } from 'vue-router'
+
+export const systemEntConfigRoutes: RouteRecordRaw[] = [
+  {
+    path: 'system/open',
+    name: 'SystemOpenEnt',
+    component: () => import('@/modules/system/ent-config/views/EntOpenView.vue'),
+    meta: { title: '企业开通' }
+  },
+  {
+    path: 'system/entmenu',
+    name: 'SystemEntMenu',
+    component: () => import('@/modules/system/ent-config/views/EntMenuConfigView.vue'),
+    meta: { title: '企业菜单分配' }
+  },
+  {
+    path: 'system/area',
+    name: 'SystemArea',
+    component: () => import('@/modules/system/ent-config/views/SystemAreaView.vue'),
+    meta: { title: '地域管理' }
+  },
+  {
+    path: 'system/sysCalendar',
+    name: 'SystemCalendar',
+    // 历史书签兼容别名（绝对别名仍挂 AppShell 父级，vue-router addRoute 语义）
+    alias: ['/system/calendar'],
+    component: () => import('@/modules/system/ent-config/views/SystemCalendarView.vue'),
+    meta: { title: '系统日历' }
+  },
+  {
+    path: 'system/sms',
+    name: 'SystemSms',
+    component: () => import('@/modules/system/ent-config/views/SystemSmsView.vue'),
+    meta: { title: '短信配置' }
+  }
+]
+
+export default systemEntConfigRoutes
