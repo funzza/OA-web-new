@@ -25,6 +25,7 @@ import { crmHrRoutes } from '@/modules/crm-hr/routes'
 import { signatureRoutes } from '@/modules/signature/routes'
 import { carQualRoutes } from '@/modules/car-qual/routes'
 import { administratorRoutes } from '@/modules/administrator/routes'
+import { licenceRoutes } from '@/modules/licence/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -208,6 +209,8 @@ export const routes: RouteRecordRaw[] = [
       ...carQualRoutes,
       // 行政后勤与快递收发管理（T-0026：菜系添加/我的快递/行政收件/行政寄件/个人收件/个人寄件，共 7 条路由；根重定向修正落实 LI-101）
       ...administratorRoutes,
+      // 证件办理与证照管理（T-0028：/licence/* 5 条 + /licencemanage/* 11 条，共 16 条路由；根路由重定向落实 LI-103）
+      ...licenceRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
