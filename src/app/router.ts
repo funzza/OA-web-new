@@ -19,6 +19,7 @@ import { systemEntConfigRoutes } from '@/modules/system/ent-config/routes'
 import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
 import { systemAuditBidRoutes } from '@/modules/system/audit-bid/routes'
 import { profileEntrustRoutes } from '@/modules/profile-entrust/routes'
+import { crmAttendanceRoutes } from '@/modules/crm-attendance/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -190,6 +191,8 @@ export const routes: RouteRecordRaw[] = [
       ...systemDictMenuOrgRoutes,
       // 我的资料 / 上传资料 / 流程委托（T-0021，7 条路由经模块 routes.ts 导出后在此展开）
       ...profileEntrustRoutes,
+      // 考勤与假期管理（T-0023：/crm/* 考勤假期 6 条 + /vacation 家族 4 条 + /attendance 家族 2 条，共 12 条路由；/vacation 重定向修正落实 LI-096）
+      ...crmAttendanceRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
