@@ -16,6 +16,7 @@ import { flowEngineManageRoutes } from '@/modules/flow/engine-manage/routes'
 import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
 import { systemEntConfigRoutes } from '@/modules/system/ent-config/routes'
 import { systemDictMenuOrgRoutes } from '@/modules/system/dict/routes'
+import { systemAuditBidRoutes } from '@/modules/system/audit-bid/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -177,6 +178,8 @@ export const routes: RouteRecordRaw[] = [
       ...systemRoleAuthRoutes,
       // 企业开通/企业菜单分配/地域管理/系统日历/短信配置（T-0016，5 条路由经模块 routes.ts 导出后在此展开）
       ...systemEntConfigRoutes,
+      // 系统日志、文件审计记录与开标人员管理（T-0017，4 条路由经模块 routes.ts 导出后在此展开）
+      ...systemAuditBidRoutes,
       // 流程引擎配置管理（T-0019：环节/流程模板/流程应用/规则组/流程图绘制与展示）
       ...flowEngineManageRoutes,
       // 系统字典、菜单与机构部门管理（T-0014，5 条路由经模块 routes.ts 导出后在此展开）
