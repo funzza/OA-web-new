@@ -21,6 +21,7 @@ import { systemAuditBidRoutes } from '@/modules/system/audit-bid/routes'
 import { profileEntrustRoutes } from '@/modules/profile-entrust/routes'
 import { crmAttendanceRoutes } from '@/modules/crm-attendance/routes'
 import { financialManagementRoutes } from '@/modules/financial/routes'
+import { crmHrRoutes } from '@/modules/crm-hr/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -196,6 +197,8 @@ export const routes: RouteRecordRaw[] = [
       ...crmAttendanceRoutes,
       // 财务管理台账（T-0024：发票查验/公司税号/费用类别/报销付款/银行账户 + 根重定向，共 6 条路由）
       ...financialManagementRoutes,
+      // 人事档案、组织职务与员工合同管理（T-0022，/crm 根路由 redirect /crm/staff + 8 条子路由）
+      ...crmHrRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
