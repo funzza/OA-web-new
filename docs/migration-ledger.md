@@ -71,8 +71,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /achieve | achieve / 绩效管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /achieve/index |
-| /achieve/index | achieveindex / 绩效 | `src/views/achieve/Index.vue` | 18 | 列表 | 无 | — |  | 未开始 |  |
+| /achieve | achieve / 绩效管理 | — | — | 重定向 | — | — | `76d34685` | 开发中 | `T-0036`：重定向至 /achieve/index（`src/modules/stat/routes.ts`） |
+| /achieve/index | achieveindex / 绩效 | `src/views/achieve/Index.vue` | 18 | 列表 | 无 | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/AchieveIndexView.vue`（旧 18 行静态占位页，提供前往 /performance 快捷入口） |
 
 ### 模块：attendance
 
@@ -89,12 +89,12 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /bid | bid / 投标管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0030`：重定向至 /bid/manage（`src/modules/bid-detection/routes.ts`） |
-| /bid/index | bidindex / 投标 | `src/views/bid/Index.vue` | 18 | 列表 | 无 | — | `87d191f7` | 开发中 | `T-0030`：重定向至 /bid/manage（旧 18 行占位页，`src/modules/bid-detection/routes.ts`） |
-| /bid/manage | bidManage / 投标项目管理 | `src/views/bid/Manage.vue` | 355 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0030`：`src/modules/bid-detection/views/BidManageView.vue` |
-| /bid/log | bidlog / 投标修改日志 | `src/views/bid/Log.vue` | 183 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0030`：`src/modules/bid-detection/views/BidLogView.vue` |
-| /bid/detail | biddetail / 项目详情 | `src/views/bid/Detail.vue` | 750 | 详情 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0030`：`src/modules/bid-detection/views/BidDetailView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
-| /bid/edit | bidedit / 项目修改 | `src/views/bid/Edit.vue` | 749 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0030`：`src/modules/bid-detection/views/BidEditView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /bid | bid / 投标管理 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/routes.ts`（重定向至 /bid/manage，落实 LI-109） |
+| /bid/index | bidindex / 投标 | `src/views/bid/Index.vue` | 18 | 列表 | 无 | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/routes.ts`（重定向至 /bid/manage，落实 LI-109） |
+| /bid/manage | bidManage / 投标项目管理 | `src/views/bid/Manage.vue` | 355 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/views/BidManageView.vue` |
+| /bid/log | bidlog / 投标修改日志 | `src/views/bid/Log.vue` | 183 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/views/BidLogView.vue` |
+| /bid/detail | biddetail / 项目详情 | `src/views/bid/Detail.vue` | 750 | 详情 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/views/BidDetailView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /bid/edit | bidedit / 项目修改 | `src/views/bid/Edit.vue` | 749 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/views/BidEditView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
 
 ### 模块：car
 
@@ -278,26 +278,26 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /project | project / 项目管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0032`：重定向至 /project/index（`src/modules/project-core/routes.ts`） |
-| /project/index | projectindex / 项目查询 | `src/views/project/Index.vue` | 643 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0032`：`src/modules/project-core/views/ProjectListView.vue`（组件与其余 1 条路由共用） |
-| /project/maintain | projectMaintain / 项目维护 | `src/views/project/Index.vue` | 643 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0032`：`src/modules/project-core/views/ProjectListView.vue`（组件与其余 1 条路由共用） |
-| /project/edit | projectEdit / 项目登记 | `src/views/project/Edit.vue` | 1893 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0032`：`src/modules/project-core/views/ProjectEditView.vue` |
-| /project/detail | projectDetail / 项目详情 | `src/views/project/Detail.vue` | 3007 | 详情 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0032`：`src/modules/project-core/views/ProjectDetailView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
-| /project/deposit | projectDeposit / 项目保证金 | `src/views/project/Deposit.vue` | 589 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0033`：`src/modules/project-ledger/views/ProjectDepositView.vue` |
-| /project/invoicepay | projectInvoicePay / 发票付款台账 | `src/views/project/InvoicePay.vue` | 1576 | 其他 | BootstrapVue | 浏览器打印(winprint) | `87d191f7` | 开发中 | `T-0033`：`src/modules/project-ledger/views/ProjectInvoicePayView.vue` |
-| /project/equipmentRental | projectEuipmentRental / 设备租赁费结算单 | `src/views/project/EquipmentRental.vue` | 1188 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0033`：`src/modules/project-ledger/views/EquipmentRentalView.vue` |
-| /project/materialPurchase | projectMaterialPurchase / 物资采购结算单 | `src/views/project/MaterialPurchase.vue` | 1244 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0033`：`src/modules/project-ledger/views/MaterialPurchaseView.vue` |
-| /project/legal | projectLegal / 法务台账 | `src/views/project/LegalStanding.vue` | 1227 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0033`：`src/modules/project-ledger/views/LegalStandingView.vue` |
-| /project/account | projectAccount / 项目资金台账 | `src/views/project/Account.vue` | 1142 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0033`：`src/modules/project-ledger/views/ProjectAccountView.vue` |
-| /project/contractIndex | projectContractIndex / 合同台账 | `src/views/project/ContractIndex.vue` | 572 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectContractIndexView.vue` |
-| /project/contract | projectContract / 合同项目台账 | `src/views/project/Contract.vue` | 1018 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectConbookView.vue` |
-| /project/contractTest | projectContractTest / 合同项目台账 | `src/views/project/ContractTest.vue` | 2207 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectContractStandingView.vue` |
-| /project/ticket | ticketDetail / 付款信息 | `src/views/project/TicketDetail.vue` | 763 | 详情 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectTicketDetailView.vue` |
-| /project/invoice | invoiceDetail / 开票信息 | `src/views/project/InvoiceDetail.vue` | 766 | 详情 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectInvoiceDetailView.vue` |
-| /project/contractRegister | contractRegister / 合同登记 | `src/views/project/ContractRegister.vue` | 860 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectContractRegisterView.vue` |
-| /project/detailIndex | detailIndex / 项目详情首页 | `src/views/project/ProjectDetail.vue` | 452 | 详情 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0032`：`src/modules/project-core/views/ProjectDetailIndexView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
-| /project/detailProjectEdit | detailProjectEdit / 项目详情 | `src/views/project/projectEdit.vue` | 119 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0032`：`src/modules/project-core/views/ProjectSubItemManageView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
-| /project/ContractArchive | ContractArchive / 合同归档 | `src/views/project/ContractArchive.vue` | 182 | 其他 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0034`：`src/modules/project-contract/views/ProjectContractArchiveView.vue`（含别名 /project/contractArchive） |
+| /project | project / 项目管理 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/routes.ts`（重定向至 /project/index） |
+| /project/index | projectindex / 项目查询 | `src/views/project/Index.vue` | 643 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/views/ProjectListView.vue`（组件与其余 1 条路由共用） |
+| /project/maintain | projectMaintain / 项目维护 | `src/views/project/Index.vue` | 643 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/views/ProjectListView.vue`（组件与其余 1 条路由共用） |
+| /project/edit | projectEdit / 项目登记 | `src/views/project/Edit.vue` | 1893 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/views/ProjectEditView.vue`（落实 LI-111） |
+| /project/detail | projectDetail / 项目详情 | `src/views/project/Detail.vue` | 3007 | 详情 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/views/ProjectDetailView.vue`（落实 LI-111）；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /project/deposit | projectDeposit / 项目保证金 | `src/views/project/Deposit.vue` | 589 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0033；新路径 `src/modules/project-ledger/views/ProjectDepositView.vue` |
+| /project/invoicepay | projectInvoicePay / 发票付款台账 | `src/views/project/InvoicePay.vue` | 1576 | 其他 | BootstrapVue | 浏览器打印(winprint) | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0033；新路径 `src/modules/project-ledger/views/ProjectInvoicePayView.vue`（落实 LI-112） |
+| /project/equipmentRental | projectEuipmentRental / 设备租赁费结算单 | `src/views/project/EquipmentRental.vue` | 1188 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0033；新路径 `src/modules/project-ledger/views/EquipmentRentalView.vue`（落实 LI-112） |
+| /project/materialPurchase | projectMaterialPurchase / 物资采购结算单 | `src/views/project/MaterialPurchase.vue` | 1244 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0033；新路径 `src/modules/project-ledger/views/MaterialPurchaseView.vue`（落实 LI-112） |
+| /project/legal | projectLegal / 法务台账 | `src/views/project/LegalStanding.vue` | 1227 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0033；新路径 `src/modules/project-ledger/views/LegalStandingView.vue`（落实 LI-112） |
+| /project/account | projectAccount / 项目资金台账 | `src/views/project/Account.vue` | 1142 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0033；新路径 `src/modules/project-ledger/views/ProjectAccountView.vue` |
+| /project/contractIndex | projectContractIndex / 合同台账 | `src/views/project/ContractIndex.vue` | 572 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectContractIndexView.vue` |
+| /project/contract | projectContract / 合同项目台账 | `src/views/project/Contract.vue` | 1018 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectConbookView.vue`（落实 LI-113） |
+| /project/contractTest | projectContractTest / 合同项目台账 | `src/views/project/ContractTest.vue` | 2207 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectContractStandingView.vue`（落实 LI-113） |
+| /project/ticket | ticketDetail / 付款信息 | `src/views/project/TicketDetail.vue` | 763 | 详情 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectTicketDetailView.vue`（落实 LI-113） |
+| /project/invoice | invoiceDetail / 开票信息 | `src/views/project/InvoiceDetail.vue` | 766 | 详情 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectInvoiceDetailView.vue`（落实 LI-113） |
+| /project/contractRegister | contractRegister / 合同登记 | `src/views/project/ContractRegister.vue` | 860 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectContractRegisterView.vue` |
+| /project/detailIndex | detailIndex / 项目详情首页 | `src/views/project/ProjectDetail.vue` | 452 | 详情 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/views/ProjectDetailIndexView.vue`（落实 LI-024/LI-111）；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /project/detailProjectEdit | detailProjectEdit / 项目详情 | `src/views/project/projectEdit.vue` | 119 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0032；新路径 `src/modules/project-core/views/ProjectSubItemManageView.vue`（落实 LI-024/LI-111）；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /project/ContractArchive | ContractArchive / 合同归档 | `src/views/project/ContractArchive.vue` | 182 | 其他 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0034；新路径 `src/modules/project-contract/views/ProjectContractArchiveView.vue`（含别名 /project/contractArchive，落实 LI-113） |
 
 ### 模块：stat（统计报表）
 
@@ -305,26 +305,26 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /stat | stat / 统计分析 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /stat/index |
-| /stat/index | statindex / 统计 | `src/views/stat/Index.vue` | 52 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/projectsealuse | statprojectSealUse / 项目章使用统计 | `src/views/stat/projectSealUse/Index.vue` | 391 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/sealuse | statsealUse / 公章使用统计 | `src/views/stat/sealUse/Index.vue` | 389 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/attenallege | statAttenAllege / 考勤异常统计 | `src/views/stat/attenAllege/Index.vue` | 360 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/holiday | statHoliday / 休假统计 | `src/views/stat/holiday/Index.vue` | 375 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/overtime | statOvertime / 加班统计 | `src/views/stat/workOvertime/Index.vue` | 357 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/out | statOut / 外出统计 | `src/views/stat/out/Index.vue` | 317 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/bid | statBid / 投标项目统计 | `src/views/stat/bid/Index.vue` | 517 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/bidresult | statBidResult / 中标项目统计 | `src/views/stat/bidResult/Index.vue` | 503 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/depositpay | statDepositPay / 保证金支付统计 | `src/views/stat/depositPay/Index.vue` | 450 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/depositback | statDepositBack / 保证金返还统计 | `src/views/stat/depositBack/Index.vue` | 435 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/licenceback | statLicenceBack / 证照返还统计 | `src/views/stat/licenceBack/Index.vue` | 500 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/trip | statTrip / 出差统计 | `src/views/stat/trip/Index.vue` | 313 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/bidpay | statBidPay / 工程款支付统计 | `src/views/stat/bidPay/Index.vue` | 301 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/rollback | statRollback / 流程回退统计 | `src/views/stat/processRollback/Index.vue` | 538 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/timeout | statTimeout / 流程超时统计 | `src/views/stat/processTimeout/Index.vue` | 539 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/administrative | Administrative / 入退宿统计 | `src/views/stat/administrative/index.vue` | 479 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/ConstructorLicenceCost | ConstructorLicenceCost / 建造师证照费用统计 | `src/views/stat/constructorLicenceCost/index.vue` | 406 | 报表 | BootstrapVue | — |  | 未开始 |  |
-| /stat/PerformanceOfContract | PerformanceOfContract / 履约出场费用统计 | `src/views/stat/PerformanceOfContract/Index.vue` | 368 | 报表 | BootstrapVue | — |  | 未开始 |  |
+| /stat | stat / 统计分析 | — | — | 重定向 | — | — | `76d34685` | 开发中 | `T-0036`：重定向至 /stat/index（`src/modules/stat/routes.ts`） |
+| /stat/index | statindex / 统计 | `src/views/stat/Index.vue` | 52 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatIndexView.vue` |
+| /stat/projectsealuse | statprojectSealUse / 项目章使用统计 | `src/views/stat/projectSealUse/Index.vue` | 391 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatProjectSealUseView.vue` |
+| /stat/sealuse | statsealUse / 公章使用统计 | `src/views/stat/sealUse/Index.vue` | 389 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatSealUseView.vue` |
+| /stat/attenallege | statAttenAllege / 考勤异常统计 | `src/views/stat/attenAllege/Index.vue` | 360 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatAttenAllegeView.vue` |
+| /stat/holiday | statHoliday / 休假统计 | `src/views/stat/holiday/Index.vue` | 375 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatHolidayView.vue` |
+| /stat/overtime | statOvertime / 加班统计 | `src/views/stat/workOvertime/Index.vue` | 357 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatOvertimeView.vue` |
+| /stat/out | statOut / 外出统计 | `src/views/stat/out/Index.vue` | 317 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatOutView.vue` |
+| /stat/bid | statBid / 投标项目统计 | `src/views/stat/bid/Index.vue` | 517 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatBidView.vue` |
+| /stat/bidresult | statBidResult / 中标项目统计 | `src/views/stat/bidResult/Index.vue` | 503 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatBidResultView.vue` |
+| /stat/depositpay | statDepositPay / 保证金支付统计 | `src/views/stat/depositPay/Index.vue` | 450 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatDepositPayView.vue` |
+| /stat/depositback | statDepositBack / 保证金返还统计 | `src/views/stat/depositBack/Index.vue` | 435 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatDepositBackView.vue` |
+| /stat/licenceback | statLicenceBack / 证照返还统计 | `src/views/stat/licenceBack/Index.vue` | 500 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatLicenceBackView.vue` |
+| /stat/trip | statTrip / 出差统计 | `src/views/stat/trip/Index.vue` | 313 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatTripView.vue` |
+| /stat/bidpay | statBidPay / 工程款支付统计 | `src/views/stat/bidPay/Index.vue` | 301 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatBidPayView.vue` |
+| /stat/rollback | statRollback / 流程回退统计 | `src/views/stat/processRollback/Index.vue` | 538 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatProcessRollbackView.vue` |
+| /stat/timeout | statTimeout / 流程超时统计 | `src/views/stat/processTimeout/Index.vue` | 539 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatProcessTimeoutView.vue` |
+| /stat/administrative | Administrative / 入退宿统计 | `src/views/stat/administrative/index.vue` | 479 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatAdministrativeView.vue` |
+| /stat/ConstructorLicenceCost | ConstructorLicenceCost / 建造师证照费用统计 | `src/views/stat/constructorLicenceCost/index.vue` | 406 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatConstructorLicenceCostView.vue`（含别名 /stat/constructorLicenceCost） |
+| /stat/PerformanceOfContract | PerformanceOfContract / 履约出场费用统计 | `src/views/stat/PerformanceOfContract/Index.vue` | 368 | 报表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0036`：`src/modules/stat/views/StatPerformanceOfContractView.vue`（含别名 /stat/performanceOfContract） |
 
 ### 模块：system（系统管理）
 
@@ -468,51 +468,51 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /performance | performance / 绩效管理 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /performance/MyPerformanceReport |
-| /performance/MyPerformanceResult | MyPerformanceResult / 我的考核成绩 | `src/views/performance/myPerformanceManagement/Result.vue` | 38 | 其他 | 无 | — |  | 未开始 |  |
-| /performance/MyPerformanceReport | MyPerformanceReport / 绩效考核表填报 | `src/views/performance/myPerformanceManagement/Report.vue` | 1302 | 报表 | 混用 | VForm |  | 未开始 |  |
-| /performance/SubordinatePerformanceScore | SubordinatePerformanceScore / 绩效考核打分 | `src/views/performance/subordinatePerformanceMangement/Score.vue` | 369 | 列表 | 混用 | — |  | 未开始 |  |
-| /performance/SubordinatePerformanceResult | SubordinatePerformanceResult / 下属绩效管理 | `src/views/performance/subordinatePerformanceMangement/Result.vue` | 901 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /performance/EmployeeSetting | EmployeeSetting / 员工考核设置 | `src/views/performance/setting/EmployeeSetting.vue` | 499 | 配置 | BootstrapVue | — |  | 未开始 |  |
-| /performance/DepartmentSetting | DepartmentSetting / 部门考核设置 | `src/views/performance/setting/DepartmentSetting.vue` | 417 | 配置 | BootstrapVue | — |  | 未开始 |  |
-| /performance/settings/general | GeneralSettings / 考核总体设置 | `src/views/performance/setting/GeneralSettings.vue` | 594 | 配置 | 混用 | — |  | 未开始 |  |
-| /performance/FormDesigner | FormDesigner / 考核表设计 | `src/views/performance/setting/FormDesigner.vue` | 130 | 配置 | 无 | VForm |  | 未开始 |  |
-| /performance/FormRender | FormRender / 考核表查看 | `src/views/performance/setting/FormRender.vue` | 64 | 配置 | ElementUI | VForm |  | 未开始 |  |
-| /performance/EmployeeConfigDetail | EmployeeConfigDetail / 员工考核配置 | `src/views/performance/setting/EmployeeConfigDetail.vue` | 518 | 详情 | 混用 | — |  | 未开始 |  |
-| /performance/ResultManagement | ResultManagement / 员工考核结果 | `src/views/performance/resultManagement/EmployeeAssessmentResult.vue` | 561 | 列表 | 混用 | VForm |  | 未开始 | 组件与其余 1 条路由共用 |
-| /performance/progressManagement | progressManagement / 报送进度管理 | `src/views/performance/progressManagement/Index.vue` | 208 | 列表 | BootstrapVue | — |  | 未开始 |  |
-| /performance/progressDetail | progressDetail / 进度详情 | `src/views/performance/progressManagement/Detail.vue` | 151 | 详情 | BootstrapVue | — |  | 未开始 |  |
-| /performance/MonthlyEvaluation | MonthlyEvaluation / 员工考核结果 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /performance/EmployeeAssessmentResult |
-| /performance/QuarterlyEvaluation | QuarterlyEvaluation / 员工考核结果 | — | — | 重定向 | — | — |  | 未开始 | 重定向至 /performance/EmployeeAssessmentResult |
-| /performance/resultSummary | resultSummary / 绩效考核成绩汇总 | `src/views/performance/resultManagement/Summary.vue` | 289 | 报表 | 混用 | ag-grid |  | 未开始 |  |
-| /performance/MutualEvaluation | MutualEvaluation / 部门互评 | `src/views/performance/departmentEvaluation/MutualEvaluation.vue` | 299 | 其他 | BootstrapVue | — |  | 未开始 |  |
-| /performance/SelfEvaluation | SelfEvaluation / 部门自评 | `src/views/performance/departmentEvaluation/SelfEvaluation.vue` | 140 | 其他 | 无 | — |  | 未开始 |  |
-| /performance/DepartmentScoring | DepartmentScoring / 部门考核打分 | `src/views/performance/departmentEvaluation/Scoring.vue` | 370 | 列表 | 混用 | — |  | 未开始 |  |
-| /performance/EmployeeAssessmentResult | EmployeeAssessmentResult / 员工考核结果 | `src/views/performance/resultManagement/EmployeeAssessmentResult.vue` | 561 | 列表 | 混用 | VForm |  | 未开始 | 组件与其余 1 条路由共用 |
-| /performance/settings/personal-schemes | PersonalSchemes / 个人考核系数设置 | `src/views/performance/v2/schemes/PersonalSchemes.vue` | 575 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/department-schemes | DepartmentSchemes / 部门考核系数设置 | `src/views/performance/v2/schemes/DepartmentSchemes.vue` | 413 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/departments | PerformanceV2Departments / 部门考核设置 | `src/views/performance/v2/departments/Departments.vue` | 1055 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/employees | EmployeeConfigsV2 / 员工考核设置 | `src/views/performance/v2/employees/EmployeeConfigs.vue` | 1049 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/employees/:staffId | EmployeeConfigEditorV2 / 员工考核配置 | `src/views/performance/v2/employees/EmployeeConfigEditor.vue` | 1635 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/preflight | PerfV2Preflight / 配置完整性检查 | `src/views/performance/v2/preflight/Preflight.vue` | 804 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/publication-groups | PublicationGroupsV2 / 发布组设置 | `src/views/performance/v2/publicationGroups/PublicationGroups.vue` | 2700 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/settings/templates | PerfV2Templates / 考核表模板管理 | `src/views/performance/v2/templates/Templates.vue` | 1924 | 配置 | ElementUI | — |  | 未开始 |  |
-| /performance/my/report | PerfV2SelfForm / 工作内容及进度汇报 | `src/views/performance/v2/selfForm/SelfForm.vue` | 1443 | 其他 | ElementUI | VForm |  | 未开始 |  |
-| /performance/evaluator/score | PerfV2EvaluatorScore / 员工绩效评分 | `src/views/performance/v2/evaluatorScore/EvaluatorScore.vue` | 2277 | 列表 | ElementUI | VForm |  | 未开始 |  |
-| /performance/employee/objections | PerfV2ObjectionHandle / 我的异议处理 | `src/views/performance/v2/objectionHandle/ObjectionHandle.vue` | 1029 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/my/result | PerfV2PersonalResult / 当期个人考核结果 | `src/views/performance/v2/personalResult/PersonalResult.vue` | 1312 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/department/mutual | PerfV2Mutual / 部门互评 | `src/views/performance/v2/mutualEvaluation/MutualEvaluation.vue` | 808 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/department/final | PerfV2FinalRating / 部门最终评定 | `src/views/performance/v2/finalRating/FinalRating.vue` | 1095 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/department/official | PerfV2OfficialResult / 部门正式结果 | `src/views/performance/v2/officialResult/OfficialResult.vue` | 1019 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/department/history | PerfV2DepartmentHistory / 部门正式结果历史 | `src/views/performance/v2/departmentHistory/DepartmentHistory.vue` | 666 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/department/mutual-withdraw | PerfV2MutualWithdraw / 部门互评撤回 | `src/views/performance/v2/mutualWithdraw/MutualWithdraw.vue` | 884 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/results | PerfV2ResultQuery / 员工考核结果查询 | `src/views/performance/v2/resultQuery/ResultQuery.vue` | 855 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/summaries | PerfV2Summary / 当期考核结果汇总 | `src/views/performance/v2/summary/Summary.vue` | 641 | 报表 | ElementUI | — |  | 未开始 | 该文件存在未提交修改：工作区 641 行 / commit 87d191f7 版 640 行，本台账取工作区值，开工时以实时读取为准 |
-| /performance/progress | PerfV2Progress / 考核进度 | `src/views/performance/v2/progress/Progress.vue` | 1220 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/scores/withdraw | PerfV2ScoreWithdraw / 评分撤回 | `src/views/performance/v2/scoreWithdraw/ScoreWithdraw.vue` | 910 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/assignment/employee-replace | PerfV2EmployeeReplace / 员工考评人替换 | `src/views/performance/v2/employeeReplace/EmployeeReplace.vue` | 1036 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/assignment/department-replace | PerfV2DepartmentReplace / 部门考评人替换 | `src/views/performance/v2/departmentReplace/DepartmentReplace.vue` | 989 | 列表 | ElementUI | — |  | 未开始 |  |
-| /performance/results/publication | PerfV2Publication / 结果待发布 | `src/views/performance/v2/publication/Publication.vue` | 1147 | 列表 | ElementUI | — |  | 未开始 |  |
+| /performance | performance / 绩效管理 | — | — | 重定向 | — | — | `76d34685` | 开发中 | `T-0037`：重定向至 /performance/MyPerformanceReport（`src/modules/performance-v1/routes.ts`） |
+| /performance/MyPerformanceResult | MyPerformanceResult / 我的考核成绩 | `src/views/performance/myPerformanceManagement/Result.vue` | 38 | 其他 | 无 | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/MyPerformanceResultView.vue` |
+| /performance/MyPerformanceReport | MyPerformanceReport / 绩效考核表填报 | `src/views/performance/myPerformanceManagement/Report.vue` | 1302 | 报表 | 混用 | VForm | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/MyPerformanceReportView.vue`（对接 `src/flow/dynamic-form/`） |
+| /performance/SubordinatePerformanceScore | SubordinatePerformanceScore / 绩效考核打分 | `src/views/performance/subordinatePerformanceMangement/Score.vue` | 369 | 列表 | 混用 | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/SubordinatePerformanceScoreView.vue` |
+| /performance/SubordinatePerformanceResult | SubordinatePerformanceResult / 下属绩效管理 | `src/views/performance/subordinatePerformanceMangement/Result.vue` | 901 | 列表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/SubordinatePerformanceResultView.vue`（复用 ECharts） |
+| /performance/EmployeeSetting | EmployeeSetting / 员工考核设置 | `src/views/performance/setting/EmployeeSetting.vue` | 499 | 配置 | BootstrapVue | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/EmployeeSettingView.vue` |
+| /performance/DepartmentSetting | DepartmentSetting / 部门考核设置 | `src/views/performance/setting/DepartmentSetting.vue` | 417 | 配置 | BootstrapVue | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/DepartmentSettingView.vue` |
+| /performance/settings/general | GeneralSettings / 考核总体设置 | `src/views/performance/setting/GeneralSettings.vue` | 594 | 配置 | 混用 | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/GeneralSettingsView.vue`（含别名 /performance/GeneralSettings） |
+| /performance/FormDesigner | FormDesigner / 考核表设计 | `src/views/performance/setting/FormDesigner.vue` | 130 | 配置 | 无 | VForm | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/FormDesignerView.vue`（对接 `src/flow/dynamic-form/`） |
+| /performance/FormRender | FormRender / 考核表查看 | `src/views/performance/setting/FormRender.vue` | 64 | 配置 | ElementUI | VForm | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/FormRenderView.vue`（对接 `src/flow/dynamic-form/`） |
+| /performance/EmployeeConfigDetail | EmployeeConfigDetail / 员工考核配置 | `src/views/performance/setting/EmployeeConfigDetail.vue` | 518 | 详情 | 混用 | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/EmployeeConfigDetailView.vue` |
+| /performance/ResultManagement | ResultManagement / 员工考核结果 | `src/views/performance/resultManagement/EmployeeAssessmentResult.vue` | 561 | 列表 | 混用 | VForm | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/EmployeeAssessmentResultView.vue`；组件与其余 1 条路由共用 |
+| /performance/progressManagement | progressManagement / 报送进度管理 | `src/views/performance/progressManagement/Index.vue` | 208 | 列表 | BootstrapVue | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/ProgressManagementView.vue` |
+| /performance/progressDetail | progressDetail / 进度详情 | `src/views/performance/progressManagement/Detail.vue` | 151 | 详情 | BootstrapVue | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/ProgressDetailView.vue` |
+| /performance/MonthlyEvaluation | MonthlyEvaluation / 员工考核结果 | — | — | 重定向 | — | — | `76d34685` | 开发中 | `T-0037`：重定向至 /performance/EmployeeAssessmentResult（`src/modules/performance-v1/routes.ts`） |
+| /performance/QuarterlyEvaluation | QuarterlyEvaluation / 员工考核结果 | — | — | 重定向 | — | — | `76d34685` | 开发中 | `T-0037`：重定向至 /performance/EmployeeAssessmentResult（`src/modules/performance-v1/routes.ts`） |
+| /performance/resultSummary | resultSummary / 绩效考核成绩汇总 | `src/views/performance/resultManagement/Summary.vue` | 289 | 报表 | 混用 | ag-grid | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/ResultSummaryView.vue`（用 `el-table` 替代 `ag-grid`，落实 D6.6） |
+| /performance/MutualEvaluation | MutualEvaluation / 部门互评 | `src/views/performance/departmentEvaluation/MutualEvaluation.vue` | 299 | 其他 | BootstrapVue | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/DeptMutualEvaluationView.vue` |
+| /performance/SelfEvaluation | SelfEvaluation / 部门自评 | `src/views/performance/departmentEvaluation/SelfEvaluation.vue` | 140 | 其他 | 无 | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/DeptSelfEvaluationView.vue` |
+| /performance/DepartmentScoring | DepartmentScoring / 部门考核打分 | `src/views/performance/departmentEvaluation/Scoring.vue` | 370 | 列表 | 混用 | — | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/DepartmentScoringView.vue` |
+| /performance/EmployeeAssessmentResult | EmployeeAssessmentResult / 员工考核结果 | `src/views/performance/resultManagement/EmployeeAssessmentResult.vue` | 561 | 列表 | 混用 | VForm | `76d34685` | 开发中 | `T-0037`：`src/modules/performance-v1/views/EmployeeAssessmentResultView.vue`；组件与其余 1 条路由共用 |
+| /performance/settings/personal-schemes | PersonalSchemes / 个人考核系数设置 | `src/views/performance/v2/schemes/PersonalSchemes.vue` | 575 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/PersonalSchemesView.vue` |
+| /performance/settings/department-schemes | DepartmentSchemes / 部门考核系数设置 | `src/views/performance/v2/schemes/DepartmentSchemes.vue` | 413 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/DepartmentSchemesView.vue` |
+| /performance/settings/departments | PerformanceV2Departments / 部门考核设置 | `src/views/performance/v2/departments/Departments.vue` | 1055 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/DepartmentsView.vue` |
+| /performance/settings/employees | EmployeeConfigsV2 / 员工考核设置 | `src/views/performance/v2/employees/EmployeeConfigs.vue` | 1049 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/EmployeeConfigsView.vue` |
+| /performance/settings/employees/:staffId | EmployeeConfigEditorV2 / 员工考核配置 | `src/views/performance/v2/employees/EmployeeConfigEditor.vue` | 1635 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/EmployeeConfigEditorView.vue` |
+| /performance/settings/preflight | PerfV2Preflight / 配置完整性检查 | `src/views/performance/v2/preflight/Preflight.vue` | 804 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/PreflightView.vue` |
+| /performance/settings/publication-groups | PublicationGroupsV2 / 发布组设置 | `src/views/performance/v2/publicationGroups/PublicationGroups.vue` | 2700 | 配置 | ElementUI | — | `76d34685` | 开发中 | `T-0038`：`src/modules/performance-v2-settings/views/PublicationGroupsView.vue` |
+| /performance/settings/templates | PerfV2Templates / 考核表模板管理 | `src/views/performance/v2/templates/Templates.vue` | 1924 | 配置 | ElementUI | — | `76d34685` | 未开始 | `T-0041`：`src/modules/performance-v2-settings/views/TemplatesView.vue`（含 D13 路线 A 轻量结构化设计器；Owner 2026-11-11 拍板自 T-0038 拆出，待 T-0038 合入后串行派发） |
+| /performance/my/report | PerfV2SelfForm / 工作内容及进度汇报 | `src/views/performance/v2/selfForm/SelfForm.vue` | 1443 | 其他 | ElementUI | VForm | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/SelfFormView.vue` |
+| /performance/evaluator/score | PerfV2EvaluatorScore / 员工绩效评分 | `src/views/performance/v2/evaluatorScore/EvaluatorScore.vue` | 2277 | 列表 | ElementUI | VForm | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/EvaluatorScoreView.vue` |
+| /performance/employee/objections | PerfV2ObjectionHandle / 我的异议处理 | `src/views/performance/v2/objectionHandle/ObjectionHandle.vue` | 1029 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/ObjectionHandleView.vue` |
+| /performance/my/result | PerfV2PersonalResult / 当期个人考核结果 | `src/views/performance/v2/personalResult/PersonalResult.vue` | 1312 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/PersonalResultView.vue` |
+| /performance/department/mutual | PerfV2Mutual / 部门互评 | `src/views/performance/v2/mutualEvaluation/MutualEvaluation.vue` | 808 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/DeptV2MutualView.vue` |
+| /performance/department/final | PerfV2FinalRating / 部门最终评定 | `src/views/performance/v2/finalRating/FinalRating.vue` | 1095 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/FinalRatingView.vue` |
+| /performance/department/official | PerfV2OfficialResult / 部门正式结果 | `src/views/performance/v2/officialResult/OfficialResult.vue` | 1019 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/OfficialResultView.vue` |
+| /performance/department/history | PerfV2DepartmentHistory / 部门正式结果历史 | `src/views/performance/v2/departmentHistory/DepartmentHistory.vue` | 666 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/DepartmentHistoryView.vue` |
+| /performance/department/mutual-withdraw | PerfV2MutualWithdraw / 部门互评撤回 | `src/views/performance/v2/mutualWithdraw/MutualWithdraw.vue` | 884 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0039`：`src/modules/performance-v2-eval/views/MutualWithdrawView.vue` |
+| /performance/results | PerfV2ResultQuery / 员工考核结果查询 | `src/views/performance/v2/resultQuery/ResultQuery.vue` | 855 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/ResultQueryView.vue` |
+| /performance/summaries | PerfV2Summary / 当期考核结果汇总 | `src/views/performance/v2/summary/Summary.vue` | 641 | 报表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/SummaryView.vue`（实时基准 `76d34685` 为 935 行） |
+| /performance/progress | PerfV2Progress / 考核进度 | `src/views/performance/v2/progress/Progress.vue` | 1220 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/ProgressView.vue` |
+| /performance/scores/withdraw | PerfV2ScoreWithdraw / 评分撤回 | `src/views/performance/v2/scoreWithdraw/ScoreWithdraw.vue` | 910 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/ScoreWithdrawView.vue` |
+| /performance/assignment/employee-replace | PerfV2EmployeeReplace / 员工考评人替换 | `src/views/performance/v2/employeeReplace/EmployeeReplace.vue` | 1036 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/EmployeeReplaceView.vue` |
+| /performance/assignment/department-replace | PerfV2DepartmentReplace / 部门考评人替换 | `src/views/performance/v2/departmentReplace/DepartmentReplace.vue` | 989 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/DepartmentReplaceView.vue` |
+| /performance/results/publication | PerfV2Publication / 结果待发布 | `src/views/performance/v2/publication/Publication.vue` | 1147 | 列表 | ElementUI | — | `76d34685` | 开发中 | `T-0040`：`src/modules/performance-v2-hr/views/PublicationView.vue` |
 
 ### 模块：detectionServiceManagement
 
@@ -520,9 +520,9 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /detectionServiceManagement | detectionServiceManagement / 检测业务管理 | — | — | 路由占位 | — | — | `87d191f7` | 开发中 | `T-0030`：重定向至 /detectionServiceManagement/index（`src/modules/bid-detection/routes.ts`） |
-| /detectionServiceManagement/index | index / 首页 | `src/views/detectionServiceManagement/index.vue` | 296 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0030`：`src/modules/bid-detection/views/DetectionListView.vue` |
-| /detectionServiceManagement/detail | detail / 详情 | `src/views/detectionServiceManagement/detail.vue` | 425 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0030`：`src/modules/bid-detection/views/DetectionDetailView.vue` |
+| /detectionServiceManagement | detectionServiceManagement / 检测业务管理 | — | — | 路由占位 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/routes.ts`（重定向至 /detectionServiceManagement/index） |
+| /detectionServiceManagement/index | index / 首页 | `src/views/detectionServiceManagement/index.vue` | 296 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/views/DetectionListView.vue`（落实 LI-109） |
+| /detectionServiceManagement/detail | detail / 详情 | `src/views/detectionServiceManagement/detail.vue` | 425 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0030；新路径 `src/modules/bid-detection/views/DetectionDetailView.vue` |
 
 ### 模块：test（开发测试·废弃）
 
@@ -530,7 +530,7 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /test | test / 开发测试 | — | — | 路由占位 | — | — |  | 未开始 | 开发测试页，总纲 2.2/D10 明确不迁移；路由占位（router-view），本身无页面 |
+| /test | test / 开发测试 | — | — | 路由占位 | — | — |  | 废弃 | 开发测试页，总纲 2.2/D10 明确不迁移；路由占位（router-view），本身无页面 |
 | /test/table | table / 表格测试 | `src/views/test/TestTable.vue` | 44 | 列表 | BootstrapVue | — |  | 废弃 | 开发测试页，总纲 2.2/D10 明确不迁移 |
 | /test/excel | excel / excel测试 | `src/views/test/TestExcel.vue` | 57 | 其他 | BootstrapVue | xlsx |  | 废弃 | 开发测试页，总纲 2.2/D10 明确不迁移 |
 
@@ -540,8 +540,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /management | management / 租客信息管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0031`：重定向至 /management/index（`src/modules/management/routes.ts`） |
-| /management/index | managementindex / 租客信息管理 | `src/views/management/Index.vue` | 2268 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0031`：`src/modules/management/views/ManagementDetailView.vue` |
+| /management | management / 租客信息管理 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0031；新路径 `src/modules/management/routes.ts`（重定向至 /management/index） |
+| /management/index | managementindex / 租客信息管理 | `src/views/management/Index.vue` | 2268 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0031；新路径 `src/modules/management/views/ManagementDetailView.vue`（落实 LI-024/LI-110） |
 
 ### 模块：managementinfo
 
@@ -549,8 +549,8 @@
 
 | 路由路径 | 路由名/标题 | 旧文件路径 | 代码行数 | 页面类型 | 组件库 | 特殊依赖 | 标记 | 状态 | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| /managementinfo | managementinfo / 租客信息管理 | — | — | 重定向 | — | — | `87d191f7` | 开发中 | `T-0031`：重定向至 /managementinfo/index（`src/modules/management/routes.ts`） |
-| /managementinfo/index | managementinfos / 租客信息管理 | `src/views/managementinfo/index.vue` | 457 | 列表 | BootstrapVue | — | `87d191f7` | 开发中 | `T-0031`：`src/modules/management/views/ManagementInfoListView.vue`；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /managementinfo | managementinfo / 租客信息管理 | — | — | 重定向 | — | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0031；新路径 `src/modules/management/routes.ts`（重定向至 /managementinfo/index） |
+| /managementinfo/index | managementinfos / 租客信息管理 | `src/views/managementinfo/index.vue` | 457 | 列表 | BootstrapVue | — | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；任务号 T-0031；新路径 `src/modules/management/views/ManagementInfoListView.vue`（落实 LI-024/LI-110）；命中 ignoreAuthPage 白名单（登录即可访问） |
 
 ### 模块：signatureManagement
 
