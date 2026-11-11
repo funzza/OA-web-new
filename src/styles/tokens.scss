@@ -202,6 +202,15 @@
   --date-range-sep: #a1afbf;
   --date-endpoint-label: #768aa4;
 
+  /* 派生令牌：动态表单渲染层（T-0035，替代 POC 硬编码 #dcdfe6/#fff） */
+  --form-table-border: #dcdfe6;
+
+  /* 派生令牌：绩效共享小部件（T-0035，替代旧组件硬编码灰阶与警示色） */
+  --perf-muted-title: #606266;
+  --perf-neutral-text: #909399;
+  --perf-empty-icon: #c0c4cc;
+  --perf-warning-hint: #e6a23c;
+
   /* 派生令牌：流程图节点与模板图专用色彩令牌（T-0008，对齐 LI-028 真实渲染注释与 flowdraw.css） */
   --flow-node-passed: #4fba4f;
   --flow-node-current: #ff9001;
@@ -218,6 +227,18 @@
   --flow-mod-branch: #d8d8d8;
   --flow-edge-stroke: #8a8a8a;
   --flow-edge-text: #555555;
+
+  /* 派生令牌：ECharts 图表色盘（T-0035，OaChart 专用；8 个可区分色相，
+     1/2/6 分别锚定品牌蓝 --blue、语义绿 --green、语义红 --red，
+     运行时由 src/components/charts/chartPalette.ts 读取，严禁在组件内硬编码色值） */
+  --chart-color-1: #176be5;
+  --chart-color-2: #168a71;
+  --chart-color-3: #e8912d;
+  --chart-color-4: #8b7ac5;
+  --chart-color-5: #29a2b8;
+  --chart-color-6: #c04b4b;
+  --chart-color-7: #c39758;
+  --chart-color-8: #5f7590;
 
   /* 字体栈与字体排印 */
   --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;

@@ -15,6 +15,9 @@ export * from './composables/useFlowActionController'
 export * from './diagram/types'
 export * from './diagram/convert'
 
+// 动态表单渲染层（T-0035，D6.4/D13：绩效与流程表单共用，不依赖流程状态）
+export * from './dynamic-form'
+
 // 公共组件导出
 export { default as FlowShell } from './components/FlowShell.vue'
 export { default as FlowSection } from './components/FlowSection.vue'

@@ -1,6 +1,10 @@
 /**
  * Quill HTML 与 wangEditor HTML 双向适配层（D6.1，任务卡 T-0020 / LI-034）
  *
+ * T-0035：经 Owner 拍板由 `src/modules/info/components/` 移入公共层
+ * `src/components/rich-text/`，供 info 模块与 `src/flow/dynamic-form/`
+ * 富文本 widget 共用；函数实现零改动。
+ *
  * 背景（docs/decisions.md D6.1 与 docs/phase0-print-and-globals.md 第二部分实测）：
  * - 加载方向：旧系统正文为 Quill HTML（ql-align-* / ql-indent-N / ql-size-* / ql-font-* class），
  *   wangEditor 不识别这些 class，直接加载会丢格式；需转换为等价内联样式后再进编辑器；

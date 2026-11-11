@@ -13,3 +13,11 @@ export { default as OaOrgTree } from './org/OaOrgTree.vue'
 export { default as OaOrgSelectDialog } from './org/OaOrgSelectDialog.vue'
 export { default as OaStaffPickerDialog } from './staff/OaStaffPickerDialog.vue'
 export { default as OaAttachmentUpload } from './attachment/OaAttachmentUpload.vue'
+
+// ECharts 图表封装与预设（T-0035）
+export { default as OaChart } from './charts/OaChart.vue'
+export * from './charts/chartPalette'
+export * from './charts/chartPresets'
+
+// Quill ↔ wangEditor 双向适配纯函数（T-0020 落地，T-0035 经 Owner 拍板移入公共层）
+export * from './rich-text/quillCompat'

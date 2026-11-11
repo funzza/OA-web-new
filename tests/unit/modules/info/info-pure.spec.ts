@@ -37,7 +37,7 @@ import {
 import {
   quillHtmlToWangEditorHtml,
   wangEditorToQuillHtml
-} from '@/modules/info/components/quillCompat'
+} from '@/components/rich-text/quillCompat'
 import { DEFAULT_INFO_LIST_QUERY, DEFAULT_INFO_MANAGE_QUERY } from '@/modules/info/types'
 
 describe('T-0020 纯函数：信息查询参数构造（buildInfoListQuery）', () => {

@@ -1,0 +1,449 @@
+{
+  "formConfig": {
+    "modelName": "formData",
+    "rulesName": "rules",
+    "performanceTemplateSchema": "KPI_ADJUSTMENT_V1"
+  },
+  "widgetList": [
+    {
+      "type": "table",
+      "rows": [
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_title",
+                  "type": "static-text",
+                  "options": { "name": "statictext_title", "textContent": "绩效考核表" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "staffInfo",
+                  "type": "static-text",
+                  "options": { "name": "staffInfo", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_kpi_section",
+                  "type": "static-text",
+                  "options": { "name": "statictext_kpi_section", "textContent": "A. 关键指标" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_hdr_1",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr_1", "textContent": "序号" }
+                },
+                {
+                  "id": "statictext_hdr_2",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr_2", "textContent": "指标名称" }
+                },
+                {
+                  "id": "statictext_hdr_3",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr_3", "textContent": "权重" }
+                },
+                {
+                  "id": "statictext_hdr_4",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr_4", "textContent": "考核标准" }
+                },
+                {
+                  "id": "statictext_hdr_5",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr_5", "textContent": "自评" }
+                },
+                {
+                  "id": "statictext_hdr_6",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr_6", "textContent": "部门负责人" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_hdr2_1",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr2_1", "textContent": "自评分" }
+                },
+                {
+                  "id": "statictext_hdr2_2",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr2_2", "textContent": "完成情况" }
+                },
+                {
+                  "id": "statictext_hdr2_3",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr2_3", "textContent": "评分" }
+                },
+                {
+                  "id": "statictext_hdr2_4",
+                  "type": "static-text",
+                  "options": { "name": "statictext_hdr2_4", "textContent": "评分说明" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_kpi_row_1",
+                  "type": "static-text",
+                  "options": { "name": "statictext_kpi_row_1", "textContent": "1" }
+                },
+                {
+                  "id": "statictext_kpi_row_2",
+                  "type": "static-text",
+                  "options": { "name": "statictext_kpi_row_2", "textContent": "指标占位" }
+                },
+                {
+                  "id": "statictext_kpi_row_3",
+                  "type": "static-text",
+                  "options": { "name": "statictext_kpi_row_3", "textContent": "权重占位" }
+                },
+                {
+                  "id": "statictext_kpi_row_4",
+                  "type": "static-text",
+                  "options": { "name": "statictext_kpi_row_4", "textContent": "标准占位" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "biz_kpi1_score",
+                  "type": "textarea",
+                  "options": { "name": "self_kpi_1_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_kpi1_completion",
+                  "type": "textarea",
+                  "options": { "name": "self_kpi_1_completion", "textContent": "" }
+                },
+                {
+                  "id": "biz_kpi1_eval_score",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_kpi_1_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_kpi1_eval_remark",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_kpi_1_remark", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_subtotal_1",
+                  "type": "static-text",
+                  "options": { "name": "statictext_subtotal_1", "textContent": "小计" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "biz_fixed_1",
+                  "type": "textarea",
+                  "options": { "name": "self_kpi_score_total", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_2",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_kpi_score_total", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_adj_section",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_section", "textContent": "B. 加减分项" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_adj_hdr_1",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr_1", "textContent": "序号" }
+                },
+                {
+                  "id": "statictext_adj_hdr_2",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr_2", "textContent": "加减分项" }
+                },
+                {
+                  "id": "statictext_adj_hdr_3",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr_3", "textContent": "权重" }
+                },
+                {
+                  "id": "statictext_adj_hdr_4",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr_4", "textContent": "考核标准" }
+                },
+                {
+                  "id": "statictext_adj_hdr_5",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr_5", "textContent": "自评" }
+                },
+                {
+                  "id": "statictext_adj_hdr_6",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr_6", "textContent": "部门负责人" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_adj_hdr2_1",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr2_1", "textContent": "自评分" }
+                },
+                {
+                  "id": "statictext_adj_hdr2_2",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr2_2", "textContent": "完成情况" }
+                },
+                {
+                  "id": "statictext_adj_hdr2_3",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr2_3", "textContent": "评分" }
+                },
+                {
+                  "id": "statictext_adj_hdr2_4",
+                  "type": "static-text",
+                  "options": { "name": "statictext_adj_hdr2_4", "textContent": "评分说明" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_bonus",
+                  "type": "static-text",
+                  "options": { "name": "statictext_bonus", "textContent": "加分项" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "biz_fixed_3",
+                  "type": "textarea",
+                  "options": { "name": "self_bonus_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_4",
+                  "type": "textarea",
+                  "options": { "name": "self_bonus_reason", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_5",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_bonus_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_6",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_bonus_reason", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_deduction",
+                  "type": "static-text",
+                  "options": { "name": "statictext_deduction", "textContent": "减分项" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "biz_fixed_7",
+                  "type": "textarea",
+                  "options": { "name": "self_deduction_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_8",
+                  "type": "textarea",
+                  "options": { "name": "self_deduction_reason", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_9",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_deduction_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_10",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_deduction_reason", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_subtotal_2",
+                  "type": "static-text",
+                  "options": { "name": "statictext_subtotal_2", "textContent": "小计" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "biz_fixed_11",
+                  "type": "textarea",
+                  "options": { "name": "self_adjustment_score_total", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_12",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_adjustment_score_total", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "statictext_total",
+                  "type": "static-text",
+                  "options": { "name": "statictext_total", "textContent": "总计" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "widgetList": [
+                {
+                  "id": "biz_fixed_13",
+                  "type": "textarea",
+                  "options": { "name": "self_total_score", "textContent": "" }
+                },
+                {
+                  "id": "biz_fixed_14",
+                  "type": "textarea",
+                  "options": { "name": "evaluator_total_score", "textContent": "" }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

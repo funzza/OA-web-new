@@ -17,7 +17,11 @@ import '@wangeditor/editor/dist/css/style.css'
 import { uploadAttachmentApi } from '@/api/file'
 import { buildFileUrlById } from '@/api/file-url'
 import { useAuthStore } from '@/stores/auth'
-import { quillHtmlToWangEditorHtml, wangEditorToQuillHtml } from './quillCompat'
+import {
+  quillHtmlToWangEditorHtml,
+  wangEditorToQuillHtml
+} from '@/components/rich-text/quillCompat'
+import { WANG_EDITOR_TOOLBAR_KEYS } from '@/components/rich-text/editorToolbar'
 
 const props = withDefaults(
   defineProps<{
@@ -59,44 +63,9 @@ function currentToken(): string | undefined {
 
 /**
  * 工具栏配置：对齐旧 Quilleditor.vue:4-152 自定义工具栏能力
- * （加粗/斜体/下划线/删除线/引用/代码块/标题/列表/上下标/缩进/对齐/
- *  字号/字体/颜色/背景/清除格式/链接/图片），不引入旧工具栏没有的
- *  视频、表格、表情、全屏等入口
+ * （清单见 @/components/rich-text/editorToolbar，T-0035 抽出共用）
  */
-const toolbarKeys = [
-  'headerSelect',
-  'blockquote',
-  '|',
-  'bold',
-  'underline',
-  'italic',
-  'through',
-  'sup',
-  'sub',
-  '|',
-  'color',
-  'bgColor',
-  '|',
-  'fontSize',
-  'fontFamily',
-  '|',
-  'bulletedList',
-  'numberedList',
-  '|',
-  'justifyLeft',
-  'justifyCenter',
-  'justifyRight',
-  'justifyJustify',
-  '|',
-  'indent',
-  'delIndent',
-  '|',
-  'codeBlock',
-  'insertLink',
-  'uploadImage',
-  '|',
-  'clearStyle'
-]
+const toolbarKeys = WANG_EDITOR_TOOLBAR_KEYS
 
 const editorConfig = computed<Partial<IEditorConfig>>(() => ({
   placeholder: props.placeholder,

@@ -1,0 +1,296 @@
+{
+  "_provenance": "合成样本（非真实业务导出）：按旧 VForm3 设计器 schema 构造，用于覆盖真实 scaffold fixture 未包含的 widget 类型（radio/select/date/number/checkbox）与属性（optionItems/rules/colspan/required/placeholder/defaultValue）。schema 依据 vendored bundle 的 widget schema 定义与 src/views/performance/v2/shared/vformDocumentAdapter.js 的 FIELD_SCHEMAS。无任何真实人员或业务数据。",
+  "formConfig": {
+    "modelName": "formData",
+    "rulesName": "rules",
+    "labelWidth": 100,
+    "labelPosition": "right",
+    "size": "small",
+    "labelAlign": "label-left-align",
+    "layoutType": "PC"
+  },
+  "widgetList": [
+    {
+      "type": "table",
+      "options": { "name": "tbl_v1", "hidden": false, "borderColor": "#409EFF", "borderWidth": 1 },
+      "rows": [
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px", "colspan": 2, "rowspan": 1 },
+              "widgetList": [
+                {
+                  "id": "st_title",
+                  "type": "static-text",
+                  "options": {
+                    "name": "st_title",
+                    "textContent": "员工绩效信息（合成样本）",
+                    "fontSize": "16px",
+                    "bold": true
+                  }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "200px" },
+              "widgetList": [
+                {
+                  "id": "st_period",
+                  "type": "static-text",
+                  "options": { "name": "st_period", "textContent": "考核周期：2026-08" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px" },
+              "widgetList": [
+                {
+                  "id": "st_lbl_grade",
+                  "type": "static-text",
+                  "options": { "name": "st_lbl_grade", "textContent": "考核等级" }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "300px" },
+              "widgetList": [
+                {
+                  "id": "rd_grade",
+                  "type": "radio",
+                  "options": {
+                    "name": "performance_evaluation_grade",
+                    "label": "考核等级",
+                    "labelWidth": 100,
+                    "defaultValue": null,
+                    "displayStyle": "inline",
+                    "hidden": false,
+                    "disabled": false,
+                    "optionItems": [
+                      { "label": "优秀", "value": "1" },
+                      { "label": "良好", "value": "2" },
+                      { "label": "合格", "value": "3" },
+                      { "label": "不合格", "value": "4" }
+                    ],
+                    "required": true,
+                    "requiredHint": "请选择考核等级",
+                    "rules": [{ "required": true, "message": "请选择考核等级" }]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px" },
+              "widgetList": [
+                {
+                  "id": "st_lbl_score",
+                  "type": "static-text",
+                  "options": { "name": "st_lbl_score", "textContent": "KPI 得分" }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "300px" },
+              "widgetList": [
+                {
+                  "id": "num_score",
+                  "type": "number",
+                  "options": {
+                    "name": "self_kpi_score_total",
+                    "label": "KPI 得分",
+                    "labelWidth": 100,
+                    "defaultValue": null,
+                    "min": 0,
+                    "max": 100,
+                    "step": 1,
+                    "precision": 0,
+                    "placeholder": "0~100 的整数",
+                    "hidden": false,
+                    "disabled": false,
+                    "rules": [
+                      {
+                        "type": "integer",
+                        "min": 0,
+                        "max": 100,
+                        "message": "KPI 得分为 0~100 的整数"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px" },
+              "widgetList": [
+                {
+                  "id": "st_lbl_dept",
+                  "type": "static-text",
+                  "options": { "name": "st_lbl_dept", "textContent": "所属部门" }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "300px" },
+              "widgetList": [
+                {
+                  "id": "sel_dept",
+                  "type": "select",
+                  "options": {
+                    "name": "department_id",
+                    "label": "所属部门",
+                    "labelWidth": 100,
+                    "defaultValue": "",
+                    "placeholder": "请选择部门",
+                    "filterable": true,
+                    "clearable": true,
+                    "hidden": false,
+                    "disabled": false,
+                    "optionItems": [
+                      { "label": "综合管理部", "value": "1" },
+                      { "label": "财务部", "value": "2" },
+                      { "label": "信息技术部", "value": "3" }
+                    ],
+                    "rules": [{ "required": true, "message": "请选择所属部门" }]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px" },
+              "widgetList": [
+                {
+                  "id": "st_lbl_date",
+                  "type": "static-text",
+                  "options": { "name": "st_lbl_date", "textContent": "考核日期" }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "300px" },
+              "widgetList": [
+                {
+                  "id": "dt_assess",
+                  "type": "date",
+                  "options": {
+                    "name": "assessment_date",
+                    "label": "考核日期",
+                    "labelWidth": 100,
+                    "type": "date",
+                    "defaultValue": null,
+                    "placeholder": "选择日期",
+                    "format": "yyyy-MM-dd",
+                    "valueFormat": "yyyy-MM-dd",
+                    "clearable": true,
+                    "readonly": false,
+                    "hidden": false,
+                    "disabled": false
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px" },
+              "widgetList": [
+                {
+                  "id": "st_lbl_confirm",
+                  "type": "static-text",
+                  "options": { "name": "st_lbl_confirm", "textContent": "结果确认" }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "300px" },
+              "widgetList": [
+                {
+                  "id": "cb_confirm",
+                  "type": "checkbox",
+                  "options": {
+                    "name": "confirm_flags",
+                    "label": "结果确认",
+                    "labelWidth": 100,
+                    "defaultValue": [],
+                    "displayStyle": "inline",
+                    "hidden": false,
+                    "disabled": false,
+                    "optionItems": [
+                      { "label": "已知悉考核结果", "value": "ack_result" },
+                      { "label": "无异议", "value": "no_objection" }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "cols": [
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "120px" },
+              "widgetList": [
+                {
+                  "id": "st_lbl_remark",
+                  "type": "static-text",
+                  "options": { "name": "st_lbl_remark", "textContent": "备注" }
+                }
+              ]
+            },
+            {
+              "type": "table-cell",
+              "options": { "name": "", "cellWidth": "300px" },
+              "widgetList": [
+                {
+                  "id": "ta_remark",
+                  "type": "textarea",
+                  "options": {
+                    "name": "remark",
+                    "label": "备注",
+                    "labelWidth": 100,
+                    "rows": 3,
+                    "defaultValue": "",
+                    "placeholder": "选填",
+                    "maxLength": 500,
+                    "readonly": false,
+                    "hidden": false,
+                    "disabled": false
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
