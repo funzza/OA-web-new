@@ -1,0 +1,84 @@
+<script setup lang="ts">
+/**
+ * 检测报告附件弹窗（任务卡 T-0030）
+ * 对照旧前端 src/views/detectionServiceManagement/detail.vue:157-174
+ * - 报告附件列表：点击文件名 / 「预览」→ onlinePreview；「下载」→ 同源免登下载通道
+ * - 附件经 GET /busi/lab/subjectReport/getAttach?wfInstId= 获取（旧 :388-395）
+ */
+import { computed } from 'vue'
+import OaDialog from '@/components/dialog/OaDialog.vue'
+import type { BidDetectionFileItem } from '@/api/bid-detection'
+import { useBidFileActions } from '../composables/useBidFileActions'
+
+const props = defineProps<{
+  modelValue: boolean
+  attaches: BidDetectionFileItem[]
+}>()
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: boolean): void
+}>()
+
+const { preview, download } = useBidFileActions()
+
+const visible = computed({
+  get: () => props.modelValue,
+  set: (val: boolean) => emit('update:modelValue', val)
+})
+</script>
+
+<template>
+  <OaDialog
+    v-model="visible"
+    title="报告附件"
+    width="720px"
+    confirm-text="确定"
+    :show-cancel="false"
+  >
+    <div class="report-attach-body">
+      <div v-for="(item, index) in attaches" :key="index" class="file-item">
+        <span class="file-name" @click="preview(item.fileId as number)">{{ item.fileName }}</span>
+        <el-button link type="primary" size="small" @click="preview(item.fileId as number)"
+          >预览</el-button
+        >
+        <el-button link type="primary" size="small" @click="download(item.fileId as number)"
+          >下载</el-button
+        >
+      </div>
+      <div v-if="!attaches.length" class="empty-tip">暂无附件</div>
+    </div>
+  </OaDialog>
+</template>
+
+<style scoped lang="scss">
+.report-attach-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-small);
+
+  .file-name {
+    color: var(--text);
+    cursor: pointer;
+    word-break: break-all;
+
+    &:hover {
+      color: var(--blue);
+      text-decoration: underline;
+    }
+  }
+}
+
+.empty-tip {
+  padding: 16px 0;
+  text-align: center;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}
+</style>

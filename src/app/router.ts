@@ -31,6 +31,7 @@ import { projectCoreRoutes } from '@/modules/project-core/routes'
 import { projectLedgerRoutes } from '@/modules/project-ledger/routes'
 import { projectContractRoutes } from '@/modules/project-contract/routes'
 import { managementRoutes } from '@/modules/management/routes'
+import { bidDetectionRoutes } from '@/modules/bid-detection/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -226,6 +227,8 @@ export const routes: RouteRecordRaw[] = [
       ...projectContractRoutes,
       // 租客信息管理与园区经营台账（T-0031：/management/* 2 条 + /managementinfo/* 2 条，共 4 条路由；落实 LI-024 与 LI-110）
       ...managementRoutes,
+      // 投标管理与检测业务管理（T-0030：/bid/* 6 条 + /detectionServiceManagement/* 3 条，共 9 条路由；根重定向落实 LI-109）
+      ...bidDetectionRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
