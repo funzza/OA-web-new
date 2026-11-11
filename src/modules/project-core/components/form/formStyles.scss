@@ -1,0 +1,105 @@
+/**
+ * 在建项目表单区块共享样式（T-0032）
+ * 颜色/字体统一使用 src/styles/tokens.scss 设计令牌
+ */
+
+.project-form-section {
+  width: 100%;
+}
+
+.project-section-title {
+  margin: 18px 0 10px;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+  line-height: var(--line-height-base);
+}
+
+.project-section-title.is-red {
+  color: var(--red);
+}
+
+.project-form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+.project-form-item {
+  display: flex;
+  align-items: flex-start;
+  width: calc(50% - 9px);
+}
+
+.project-form-item.is-full {
+  width: 100%;
+}
+
+.project-form-item.is-third {
+  width: calc(33.33% - 12px);
+}
+
+.project-form-label {
+  flex: 0 0 148px;
+  padding-right: 12px;
+  text-align: right;
+  font-size: var(--font-size-small);
+  color: var(--text);
+  line-height: 32px;
+  word-break: break-all;
+}
+
+.project-form-label.is-required::before {
+  content: '*';
+  margin-right: 4px;
+  color: var(--red);
+}
+
+.project-form-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-form-control .el-input,
+.project-form-control .el-select,
+.project-form-control .el-date-editor {
+  width: 100%;
+}
+
+.project-form-readonly-text {
+  display: block;
+  min-height: 32px;
+  padding: 5px 0;
+  font-size: var(--font-size-small);
+  color: var(--input-readonly-text);
+  line-height: var(--line-height-base);
+  word-break: break-all;
+}
+
+.project-table-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--card);
+}
+
+.project-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.project-table-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.project-empty {
+  padding: 16px 0;
+  text-align: center;
+  color: var(--muted);
+}

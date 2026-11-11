@@ -1,0 +1,254 @@
+<script setup lang="ts">
+/**
+ * 项目查询 / 项目维护（/project/index、/project/maintain，任务卡 T-0032）
+ * 对照旧前端 Index.vue:1-643；模式判定按任务卡修复为 query 优先 + 路径兜底。
+ */
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { pageBuildProjectApi } from '@/api/project/build'
+import { exportProjectApi, removeBatchProjectApi, removeProjectApi } from '@/api/project/core'
+import { usePermission } from '@/core/permission'
+import {
+  buildProjectListQuery,
+  createProjectListFilter,
+  normalizePageResult,
+  readProjectPageCache,
+  readProjectQueryCache,
+  resolveProjectListMode,
+  writeProjectPageCache,
+  writeProjectQueryCache
+} from '../composables/useProjectCorePure'
+import type { ProjectListRow } from '@/api/project/coreTypes'
+import type { ProjectListFilterModel, ProjectNormalizedPage } from '../types'
+import ProjectListFilterBar from '../components/list/ProjectListFilterBar.vue'
+import ProjectListTable from '../components/list/ProjectListTable.vue'
+
+const route = useRoute()
+const router = useRouter()
+const { hasPermission } = usePermission()
+const mode = computed(() => resolveProjectListMode(route.query.type, route.path))
+const maintain = computed(() => mode.value === '2')
+const canDelete = computed(() => hasPermission(['project:build:remove', 'project:maintain:delete']))
+
+function createFilterFromCache(type: string): ProjectListFilterModel {
+  const base = createProjectListFilter()
+  const cache = readProjectQueryCache(type)
+  const record = base as unknown as Record<string, unknown>
+  Object.entries(cache).forEach(([key, value]) => {
+    if (key in record && value !== undefined && value !== null) record[key] = value
+  })
+  return base
+}
+
+function createInitialPage(type: string): ProjectNormalizedPage<ProjectListRow> {
+  return (
+    readProjectPageCache<ProjectListRow>(type) ?? {
+      list: [],
+      total: 0,
+      pageNo: 1,
+      pageSize: 10,
+      pages: 0
+    }
+  )
+}
+
+const filter = reactive<ProjectListFilterModel>(createFilterFromCache(mode.value))
+const selectedCates = ref<Array<string | number>>(
+  String(readProjectQueryCache(mode.value).projectCates ?? '')
+    .split(',')
+    .filter(Boolean)
+)
+const pageInfo = reactive<ProjectNormalizedPage<ProjectListRow>>(createInitialPage(mode.value))
+const sumBidPrice = ref<number | string>(0)
+const selectedRows = ref<ProjectListRow[]>([])
+const loading = ref(false)
+
+async function loadList(): Promise<void> {
+  loading.value = true
+  try {
+    const query = buildProjectListQuery(filter, selectedCates.value)
+    writeProjectQueryCache(mode.value, query)
+    const result = await pageBuildProjectApi(query)
+    const normalized = normalizePageResult<ProjectListRow>(result)
+    normalized.list.forEach((item, index) => {
+      item.orderNum = (normalized.pageNo - 1) * normalized.pageSize + index + 1
+    })
+    Object.assign(pageInfo, normalized)
+    sumBidPrice.value = (result as { sumBidPrice?: number | string })?.sumBidPrice ?? 0
+    writeProjectPageCache(mode.value, normalized)
+    selectedRows.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function applyModeChange(): void {
+  Object.assign(filter, createFilterFromCache(mode.value))
+  selectedCates.value = String(readProjectQueryCache(mode.value).projectCates ?? '')
+    .split(',')
+    .filter(Boolean)
+  Object.assign(pageInfo, createInitialPage(mode.value))
+  sumBidPrice.value = 0
+  void loadList()
+}
+
+function onSearch(): void {
+  filter.pageNo = 1
+  void loadList()
+}
+
+function onReset(): void {
+  Object.assign(filter, createProjectListFilter())
+  selectedCates.value = []
+  void loadList()
+}
+
+function onPageChange(pageNo: number): void {
+  filter.pageNo = pageNo
+  void loadList()
+}
+
+function onSelectionChange(rows: ProjectListRow[]): void {
+  selectedRows.value = rows
+}
+
+function onView(projectId: number | string | undefined): void {
+  if (projectId === undefined || projectId === null || projectId === '') return
+  router.push({
+    path: '/project/detail',
+    query: { projectId: String(projectId), isScan: maintain.value ? '0' : '1' }
+  })
+}
+
+async function onDelete(projectId: number | string | undefined): Promise<void> {
+  if (projectId === undefined || projectId === null || projectId === '') return
+  try {
+    await ElMessageBox.confirm('您确认要删除该条数据?', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  await removeProjectApi(projectId)
+  ElMessage.success({ message: '删除成功！', duration: 1500 })
+  filter.pageNo = 1
+  await loadList()
+}
+
+async function onBatchDelete(): Promise<void> {
+  if (selectedRows.value.length === 0) return
+  try {
+    await ElMessageBox.confirm('您确认要删除选中的数据?', '提示', {
+      type: 'warning',
+      confirmButtonText: '确定',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  await removeBatchProjectApi(selectedRows.value.map((row) => row.projectId ?? ''))
+  ElMessage.success({ message: '删除成功！', duration: 1500 })
+  filter.pageNo = 1
+  await loadList()
+}
+
+async function onExport(): Promise<void> {
+  try {
+    await exportProjectApi(buildProjectListQuery(filter, selectedCates.value))
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '导出失败')
+  }
+}
+
+function onAdd(): void {
+  router.push({ path: '/project/edit' })
+}
+
+watch(mode, () => applyModeChange())
+onMounted(() => {
+  void loadList()
+})
+</script>
+
+<template>
+  <div class="project-list-view">
+    <ProjectListFilterBar
+      v-model:selected-cates="selectedCates"
+      :model-value="filter"
+      @update:model-value="(value) => Object.assign(filter, value)"
+      @search="onSearch"
+      @reset="onReset"
+    />
+    <div class="project-list-toolbar card">
+      <div class="toolbar-actions">
+        <el-button type="success" @click="onExport">导出</el-button>
+        <el-button v-if="maintain" v-permission="'project:build:save'" type="primary" @click="onAdd"
+          >新增</el-button
+        >
+        <el-button
+          v-if="maintain"
+          v-permission="['project:build:remove', 'project:maintain:delete']"
+          type="danger"
+          :disabled="selectedRows.length === 0"
+          @click="onBatchDelete"
+          >批量删除</el-button
+        >
+      </div>
+      <div class="toolbar-summary">
+        <span
+          >中标金额合计：<strong>{{ sumBidPrice }}</strong> 万元</span
+        >
+        <span
+          >项目数量合计：<strong>{{ pageInfo.total }}</strong> 项</span
+        >
+      </div>
+    </div>
+    <ProjectListTable
+      :list="pageInfo.list"
+      :loading="loading"
+      :maintain="maintain"
+      :can-delete="canDelete"
+      :total="pageInfo.total"
+      :page-no="pageInfo.pageNo"
+      :page-size="pageInfo.pageSize"
+      @view="onView"
+      @delete="onDelete"
+      @selection-change="onSelectionChange"
+      @page-change="onPageChange"
+    />
+  </div>
+</template>
+
+<style scoped lang="scss">
+.project-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--card);
+}
+
+.toolbar-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.toolbar-summary {
+  display: flex;
+  gap: 24px;
+  font-size: var(--font-size-small);
+  color: var(--text);
+}
+
+.toolbar-summary strong {
+  color: var(--red);
+}
+</style>

@@ -1,0 +1,168 @@
+<script setup lang="ts">
+/**
+ * 分项管理 - 材料清单（T-0032）
+ * 对照旧 manageSubItem/BillOfMaterials.vue:1-269：材料名称查询/重置、详单/归总切换、排序、分页。
+ */
+import { onMounted, reactive, ref } from 'vue'
+import { pageProjectBillMaterialApi, pageProjectBillMaterialGroupApi } from '@/api/project/core'
+import { normalizePageResult } from '../../composables/useProjectCorePure'
+import type { ProjectBillMaterialRow } from '@/api/project/coreTypes'
+import type { ProjectNormalizedPage } from '../../types'
+
+const props = withDefaults(defineProps<{ projectId?: string; readonly?: boolean }>(), {
+  projectId: '',
+  readonly: false
+})
+const searchMaterialName = ref('')
+const params = reactive({ pageNo: 1, pageSize: 10 })
+const tablePage = reactive<ProjectNormalizedPage<ProjectBillMaterialRow>>({
+  list: [],
+  total: 0,
+  pageNo: 1,
+  pageSize: 10,
+  pages: 0
+})
+const loading = ref(false)
+const isGroup = ref(false)
+const sortBy = ref<string | null>(null)
+const sortDesc = ref(false)
+const detailColumns = [
+  { key: 'materialName', label: '材料名称' },
+  { key: 'unitMaterial', label: '单位' },
+  { key: 'quantityMaterial', label: '数量', sortable: true },
+  { key: 'preTaxUnitPriceMaterial', label: '不含税综合单价', sortable: true },
+  { key: 'totalAmountMaterial', label: '合价', sortable: true },
+  { key: 'chapterCategory', label: '章节' },
+  { key: 'subItemDescription', label: '子目' }
+]
+const groupColumns = detailColumns.slice(0, 5)
+
+function getData(): Promise<void> {
+  if (!props.projectId) return Promise.resolve()
+  loading.value = true
+  const query = {
+    pageNo: params.pageNo,
+    pageSize: params.pageSize,
+    projectId: props.projectId,
+    searchMaterialName: searchMaterialName.value,
+    sortBy: sortBy.value,
+    sortOrder: sortDesc.value ? 'desc' : 'asc'
+  } as const
+  const request = isGroup.value
+    ? pageProjectBillMaterialGroupApi(query)
+    : pageProjectBillMaterialApi(query)
+  return request
+    .then((res) => {
+      Object.assign(tablePage, normalizePageResult<ProjectBillMaterialRow>(res))
+    })
+    .finally(() => {
+      loading.value = false
+    })
+}
+
+function toggleMode(): void {
+  isGroup.value = !isGroup.value
+  params.pageNo = 1
+  searchMaterialName.value = ''
+  void getData()
+}
+
+function handleSortChange(event: { prop: string | null; order: string | null }): void {
+  sortBy.value = event.prop
+  sortDesc.value = event.order === 'descending'
+  params.pageNo = 1
+  void getData()
+}
+
+function handleSearch(): void {
+  params.pageNo = 1
+  void getData()
+}
+
+function handleReset(): void {
+  params.pageNo = 1
+  searchMaterialName.value = ''
+  void getData()
+}
+
+function onPageChange(pageNo: number): void {
+  params.pageNo = pageNo
+  void getData()
+}
+
+onMounted(() => {
+  void getData()
+})
+</script>
+
+<template>
+  <div class="subitem-bill-materials">
+    <div class="material-toolbar">
+      <el-button type="primary" @click="toggleMode">{{
+        isGroup ? '切换材料详单' : '切换归总数据'
+      }}</el-button>
+      <div class="material-search">
+        <el-input
+          v-model="searchMaterialName"
+          placeholder="请输入材料名称"
+          clearable
+          @keyup.enter="handleSearch"
+        />
+        <el-button type="primary" @click="handleSearch">查询</el-button>
+        <el-button @click="handleReset">重置</el-button>
+      </div>
+    </div>
+    <el-table
+      v-loading="loading"
+      :data="tablePage.list"
+      border
+      stripe
+      empty-text="没有数据"
+      @sort-change="handleSortChange"
+    >
+      <el-table-column
+        v-for="column in isGroup ? groupColumns : detailColumns"
+        :key="column.key"
+        :prop="column.key"
+        :label="column.label"
+        :sortable="column.sortable ? 'custom' : false"
+        show-overflow-tooltip
+      />
+    </el-table>
+    <div class="material-pagination">
+      <el-pagination
+        :current-page="tablePage.pageNo"
+        :page-size="tablePage.pageSize"
+        :total="tablePage.total"
+        layout="prev, pager, next, jumper, total"
+        prev-text="上页"
+        next-text="下页"
+        @current-change="onPageChange"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.material-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.material-search {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.material-search :deep(.el-input) {
+  width: 220px;
+}
+.material-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+</style>
