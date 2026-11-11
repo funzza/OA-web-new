@@ -28,6 +28,7 @@ import { administratorRoutes } from '@/modules/administrator/routes'
 import { licenceRoutes } from '@/modules/licence/routes'
 import { drpMaterialRoutes } from '@/modules/drp-material/routes'
 import { projectCoreRoutes } from '@/modules/project-core/routes'
+import { projectLedgerRoutes } from '@/modules/project-ledger/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -217,6 +218,8 @@ export const routes: RouteRecordRaw[] = [
       ...drpMaterialRoutes,
       // 在建项目核心管理与详情成本库（T-0032：/project 核心 7 条路由）
       ...projectCoreRoutes,
+      // 项目财务、结算与法务台账（T-0033：/project/* 6 条台账路由，落实 LI-112）
+      ...projectLedgerRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
