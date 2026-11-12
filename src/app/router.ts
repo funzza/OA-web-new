@@ -35,6 +35,7 @@ import { bidDetectionRoutes } from '@/modules/bid-detection/routes'
 import { statRoutes } from '@/modules/stat/routes'
 import { performanceV1Routes } from '@/modules/performance-v1/routes'
 import { performanceV2SettingsRoutes } from '@/modules/performance-v2-settings/routes'
+import { performanceV2HrRoutes } from '@/modules/performance-v2-hr/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -238,6 +239,8 @@ export const routes: RouteRecordRaw[] = [
       ...performanceV1Routes,
       // 绩效 V2 考核设置（T-0038：/performance/settings/* 7 条路由；不含 templates，属 T-0041）
       ...performanceV2SettingsRoutes,
+      // 绩效管理 v2 HR 页面（T-0040：/performance 父路由 + results/summaries/progress/scores/withdraw/assignment/publication 7 条子路由）
+      ...performanceV2HrRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
