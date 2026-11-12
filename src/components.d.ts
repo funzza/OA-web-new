@@ -63,6 +63,7 @@ declare module 'vue' {
     ElTag: typeof import('element-plus/es')['ElTag']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElTree: typeof import('element-plus/es')['ElTree']
+    ElTreeSelect: typeof import('element-plus/es')['ElTreeSelect']
     ElUpload: typeof import('element-plus/es')['ElUpload']
     OaAttachmentUpload: typeof import('./components/attachment/OaAttachmentUpload.vue')['default']
     OaChart: typeof import('./components/charts/OaChart.vue')['default']
