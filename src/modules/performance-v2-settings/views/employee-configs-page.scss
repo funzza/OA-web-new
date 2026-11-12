@@ -1,0 +1,137 @@
+/**
+ * 员工考核设置页样式（T-0038 G4）
+ * 对照旧 EmployeeConfigs.vue:926-1049（scoped style，基准 76d3468）逐规则
+ * 承接；硬编码色值全部换设计令牌（tokens.scss）：
+ *   #909399 → var(--perf-neutral-text)   #303133 → var(--text)
+ *   #c0c4cc → var(--perf-empty-icon)     #e6a23c → var(--perf-warning-hint)
+ *   #f5f7fa → var(--bg)                  #ecf5ff → var(--blue-pale)
+ */
+
+.employee-config-page {
+  padding: 20px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  margin: 0;
+  display: inline-block;
+}
+
+.page-subtitle {
+  margin-left: 12px;
+  color: var(--perf-neutral-text);
+  font-size: var(--font-size-small);
+}
+
+.period-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.period-select {
+  width: 180px;
+}
+
+.state-block {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-alert {
+  margin-bottom: 16px;
+}
+
+.filter-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+  align-items: center;
+}
+
+.filter-item {
+  width: 150px;
+}
+
+.search-input {
+  width: 220px;
+}
+
+.summary-band {
+  display: flex;
+  gap: 24px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.summary-item span {
+  font-size: var(--font-size-mini);
+  color: var(--perf-neutral-text);
+}
+
+.summary-item strong {
+  font-size: 18px;
+  color: var(--text);
+}
+
+.summary-item.warning strong {
+  color: var(--perf-warning-hint);
+}
+
+.config-table {
+  width: 100%;
+  cursor: pointer;
+}
+
+.pagination-bar {
+  margin-top: 16px;
+  text-align: right;
+}
+
+.text-muted {
+  color: var(--perf-empty-icon);
+}
+
+.text-warning {
+  color: var(--perf-warning-hint);
+}
+
+.ml-4 {
+  margin-left: 4px;
+}
+
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: var(--blue-pale);
+  border-radius: 4px;
+}
+
+.batch-error-list {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.batch-error-item {
+  font-size: var(--font-size-small);
+  margin-bottom: 4px;
+}

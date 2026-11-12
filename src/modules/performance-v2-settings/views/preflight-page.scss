@@ -1,0 +1,215 @@
+/**
+ * 配置完整性检查页样式（T-0038）
+ * 对照旧 Preflight.vue:638-804（scoped style，基准 76d3468）逐规则承接；
+ * 硬编码色值全部换设计令牌（tokens.scss）：
+ *   #909399 → var(--perf-neutral-text)   #e6a23c → var(--perf-warning-hint)
+ *   #c0c4cc → var(--perf-empty-icon)     #f5f7fa → var(--bg)
+ *   #ebeef5 → var(--line)                #67c23a → var(--green)
+ *   #f56c6c → var(--red)
+ */
+
+.preflight-page {
+  padding: 20px;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  margin: 0;
+  display: inline-block;
+}
+
+.page-subtitle {
+  margin-left: 12px;
+  color: var(--perf-neutral-text);
+  font-size: 13px;
+}
+
+.period-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.period-select {
+  width: 200px;
+}
+
+.state-block {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-alert {
+  margin-bottom: 16px;
+}
+
+.cycle-band {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 4px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.cycle-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cycle-label {
+  color: var(--perf-neutral-text);
+  font-size: 13px;
+}
+
+.preflight-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.actions-hint {
+  color: var(--perf-neutral-text);
+  font-size: 12px;
+}
+
+.permission-hint {
+  color: var(--perf-warning-hint);
+  font-size: 12px;
+}
+
+.preflight-result {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 20px;
+}
+
+.result-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.result-header h5 {
+  margin: 0;
+}
+
+.result-meta {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.meta-item span {
+  color: var(--perf-neutral-text);
+  font-size: 12px;
+}
+
+.result-summary {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 4px;
+  flex-wrap: wrap;
+}
+
+.summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.summary-item span {
+  color: var(--perf-neutral-text);
+  font-size: 12px;
+}
+
+.summary-note {
+  color: var(--perf-neutral-text);
+  font-size: 12px;
+  margin: 0 0 16px;
+}
+
+.checked-at-note {
+  color: var(--perf-neutral-text);
+  font-size: 12px;
+  margin: -8px 0 16px;
+}
+
+.text-success {
+  color: var(--green);
+}
+
+.text-danger {
+  color: var(--red);
+}
+
+.eligible-alert {
+  margin-bottom: 16px;
+}
+
+.subject-errors {
+  margin-bottom: 16px;
+}
+
+.subject-errors h6 {
+  margin: 0 0 8px;
+}
+
+.issue-group {
+  margin-bottom: 16px;
+}
+
+.group-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.group-title {
+  font-size: 14px;
+}
+
+.group-count {
+  color: var(--perf-neutral-text);
+  font-size: 12px;
+}
+
+.unresolved-item {
+  color: var(--perf-warning-hint);
+}
+
+.unresolved-code {
+  display: block;
+  color: var(--perf-empty-icon);
+  font-size: 12px;
+}
+
+.result-actions {
+  margin-top: 16px;
+}

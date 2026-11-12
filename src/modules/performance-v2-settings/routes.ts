@@ -1,0 +1,82 @@
+/**
+ * 绩效 V2 考核设置模块路由（任务卡 T-0038）
+ * 本卡共 7 条路由记录，统一在此导出，由 src/app/router.ts 在 AppShell
+ * 子路由下展开注册（置于 bid-detection 之后、:pathMatch 兜底之前）。
+ *
+ * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * `src/router/performance/index.js:255-314`：父路径 `/performance`（该文件
+ * :85-96）+ `settings/*` 子路径；本模块将设置域收口为 `/performance/settings`
+ * 父路由（redirect 至个人考核系数设置）+ 7 条子路由，name/path/meta.title
+ * 与旧路由逐条一致（旧 meta.label 文案原样承接为新 meta.title）。
+ *
+ * 严禁在本模块新增 templates 路由：`/performance/settings/templates`
+ * （PerfV2Templates，旧 index.js:316-323）已由 Owner 拍板拆至 T-0041。
+ */
+
+import type { RouteRecordRaw } from 'vue-router'
+
+export const performanceV2SettingsRoutes: RouteRecordRaw[] = [
+  {
+    // /performance/settings 父路由：设置域入口重定向至个人考核系数设置
+    path: '/performance/settings',
+    name: 'PerformanceV2SettingsRoot',
+    redirect: '/performance/settings/personal-schemes',
+    meta: { title: '考核设置' },
+    children: [
+      {
+        // 旧 index.js:256-263（PersonalSchemes / 个人考核系数设置）
+        path: 'personal-schemes',
+        name: 'PersonalSchemes',
+        component: () => import('@/modules/performance-v2-settings/views/PersonalSchemesView.vue'),
+        meta: { title: '个人考核系数设置' }
+      },
+      {
+        // 旧 index.js:264-271（DepartmentSchemes / 部门考核系数设置）
+        path: 'department-schemes',
+        name: 'DepartmentSchemes',
+        component: () =>
+          import('@/modules/performance-v2-settings/views/DepartmentSchemesView.vue'),
+        meta: { title: '部门考核系数设置' }
+      },
+      {
+        // 旧 index.js:272-279（PerformanceV2Departments / 部门考核设置）
+        path: 'departments',
+        name: 'PerformanceV2Departments',
+        component: () => import('@/modules/performance-v2-settings/views/DepartmentsView.vue'),
+        meta: { title: '部门考核设置' }
+      },
+      {
+        // 旧 index.js:280-288（EmployeeConfigsV2 / 员工考核设置）
+        path: 'employees',
+        name: 'EmployeeConfigsV2',
+        component: () => import('@/modules/performance-v2-settings/views/EmployeeConfigsView.vue'),
+        meta: { title: '员工考核设置' }
+      },
+      {
+        // 旧 index.js:289-296（EmployeeConfigEditorV2 / 员工考核配置；:staffId 参数契约保持）
+        path: 'employees/:staffId',
+        name: 'EmployeeConfigEditorV2',
+        component: () =>
+          import('@/modules/performance-v2-settings/views/EmployeeConfigEditorView.vue'),
+        meta: { title: '员工考核配置' }
+      },
+      {
+        // 旧 index.js:297-305（PerfV2Preflight / 配置完整性检查）
+        path: 'preflight',
+        name: 'PerfV2Preflight',
+        component: () => import('@/modules/performance-v2-settings/views/PreflightView.vue'),
+        meta: { title: '配置完整性检查' }
+      },
+      {
+        // 旧 index.js:306-314（PublicationGroupsV2 / 发布组设置）
+        path: 'publication-groups',
+        name: 'PublicationGroupsV2',
+        component: () =>
+          import('@/modules/performance-v2-settings/views/PublicationGroupsView.vue'),
+        meta: { title: '发布组设置' }
+      }
+    ]
+  }
+]
+
+export default performanceV2SettingsRoutes
