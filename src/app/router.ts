@@ -33,6 +33,7 @@ import { projectContractRoutes } from '@/modules/project-contract/routes'
 import { managementRoutes } from '@/modules/management/routes'
 import { bidDetectionRoutes } from '@/modules/bid-detection/routes'
 import { statRoutes } from '@/modules/stat/routes'
+import { performanceV1Routes } from '@/modules/performance-v1/routes'
 import { performanceV2SettingsRoutes } from '@/modules/performance-v2-settings/routes'
 
 export const routes: RouteRecordRaw[] = [
@@ -233,6 +234,8 @@ export const routes: RouteRecordRaw[] = [
       ...bidDetectionRoutes,
       // 统计报表与绩效入口（T-0036：/stat/* 19 条子路由（2 条含小写 alias）+ /achieve/* 1 条，共 22 条路由记录）
       ...statRoutes,
+      // 绩效管理 V1（T-0037：/performance 根 + 20 条子记录，共 21 条路由）
+      ...performanceV1Routes,
       // 绩效 V2 考核设置（T-0038：/performance/settings/* 7 条路由；不含 templates，属 T-0041）
       ...performanceV2SettingsRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
