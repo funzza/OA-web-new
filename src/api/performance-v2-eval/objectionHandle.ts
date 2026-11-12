@@ -1,0 +1,255 @@
+/**
+ * 绩效 V2 考核人异议处理接口（任务卡 T-0039，页面 /performance/employee/objections）
+ *
+ * 对照旧前端（基准 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * src/api/performanceV2/objectionHandleApi.js；URL/方法/参数/字段名零改动。
+ * 本模块绝不调用结果查询类读取，也绝不在 body 中发送组织/身份选择器；
+ * 写路径唯一的身份是冻结的 evaluatorId 路径段，且必须等于登录考核人。
+ */
+
+import { http } from '@/core/http'
+import { generateIdempotencyKey } from './idempotencyKey'
+import {
+  V2_REQUEST_OPTIONS,
+  idempotentOptions,
+  isPositiveInteger,
+  localGuardError
+} from './internal'
+import type {
+  HandleObjectionData,
+  HandlingItemsData,
+  LateNoteData,
+  ObjectionCorrection,
+  PerfV2Period
+} from './types'
+
+const V2_BASE_PATH = '/performance/appraisal/v2'
+
+/** 本地前置校验失败错误（旧 objectionHandleApi.js:42-48 invalidHandleError） */
+function invalidHandleError(message: string, reasonCode: string) {
+  return localGuardError('ObjectionHandleError', message, reasonCode)
+}
+
+/** 显式周期守卫（旧 objectionHandleApi.js:50-55 requirePeriod） */
+function requirePeriod(period: PerfV2Period | null | undefined): void {
+  if (
+    !period ||
+    typeof period.periodType !== 'string' ||
+    !period.periodType ||
+    typeof period.periodKey !== 'string' ||
+    !period.periodKey
+  ) {
+    throw invalidHandleError(
+      '异议处理需要显式考核周期 (periodType, periodKey)',
+      'PERF_PERIOD_REQUIRED'
+    )
+  }
+}
+
+/** 更正评分形状守卫与规范化（旧 objectionHandleApi.js:57-100 requireCorrectionShape） */
+function requireCorrectionShape(correction: ObjectionCorrection | null): ObjectionCorrection {
+  if (!correction || typeof correction !== 'object' || Array.isArray(correction)) {
+    throw invalidHandleError(
+      '更正评分必须提供更正内容 (kpiItems/bonus/deduction/remark)',
+      'PERF_CORRECTION_FIELD_FORBIDDEN'
+    )
+  }
+  const kpiItems = correction.kpiItems
+  if (!Array.isArray(kpiItems) || kpiItems.length === 0) {
+    throw invalidHandleError(
+      '更正内容必须包含本人 KPI 评分列表，且需完整覆盖考核表冻结的 KPI 键',
+      'PERF_CORRECTION_FIELD_FORBIDDEN'
+    )
+  }
+  const normalized = kpiItems.map((kpiItem) => {
+    if (!kpiItem || typeof kpiItem !== 'object' || Array.isArray(kpiItem)) {
+      throw invalidHandleError('更正的 KPI 评分格式无效', 'PERF_CORRECTION_FIELD_FORBIDDEN')
+    }
+    if (typeof kpiItem.key !== 'string' || !kpiItem.key.trim()) {
+      throw invalidHandleError('更正的 KPI 评分必须填写 KPI 键', 'PERF_CORRECTION_FIELD_FORBIDDEN')
+    }
+    if (!isPositiveInteger(kpiItem.score) && kpiItem.score !== 0) {
+      throw invalidHandleError('更正的 KPI 得分必须为非负整数', 'PERF_KPI_SCORE_INVALID')
+    }
+    return { key: kpiItem.key.trim(), score: kpiItem.score }
+  })
+  if (!isPositiveInteger(correction.bonus) && correction.bonus !== 0) {
+    throw invalidHandleError('更正的加分必须为 0~20 的整数', 'PERF_BONUS_INVALID')
+  }
+  if (correction.bonus < 0 || correction.bonus > 20) {
+    throw invalidHandleError('更正的加分必须为 0~20 的整数', 'PERF_BONUS_INVALID')
+  }
+  if (!isPositiveInteger(correction.deduction) && correction.deduction !== 0) {
+    throw invalidHandleError('更正的减分必须为非负整数', 'PERF_DEDUCTION_INVALID')
+  }
+  return {
+    kpiItems: normalized,
+    bonus: correction.bonus,
+    deduction: correction.deduction,
+    remark:
+      typeof correction.remark === 'string' && correction.remark.trim()
+        ? correction.remark.trim()
+        : null
+  }
+}
+
+/** 异议处理列表查询过滤参数 */
+export interface HandlingItemsQuery {
+  status?: string
+  page?: number
+  pageSize?: number
+}
+
+/**
+ * 读取登录考核人自己在显式周期的异议处理项（后端#81 考核人投影；每行携带
+ * itemVersion——条目命令唯一 expectedVersion 来源，异议主记录 version 不在此
+ * 面出现也绝不被消费。发现周期 canProcess 绝不是存在处理项的证明）
+ * 路径：GET /performance/appraisal/v2/objections
+ * 依据：旧 objectionHandleApi.js:118-141（getMyHandlingItems）——页面据保留
+ * Result 分类 PERF_FORBIDDEN/PERF_DATA_SCOPE_DENIED（拒绝面板）
+ */
+export function getMyHandlingItems(
+  period: PerfV2Period,
+  params?: HandlingItemsQuery
+): Promise<HandlingItemsData> {
+  const query: Record<string, unknown> = {
+    periodType: period && period.periodType,
+    periodKey: period && period.periodKey
+  }
+  requirePeriod(period)
+  if (params && typeof params.status === 'string' && params.status) {
+    query.status = params.status
+  }
+  if (params && isPositiveInteger(params.page)) {
+    query.page = params.page
+  }
+  if (params && isPositiveInteger(params.pageSize)) {
+    query.pageSize = params.pageSize
+  }
+  return http.get<HandlingItemsData>(V2_BASE_PATH + '/objections', query, V2_REQUEST_OPTIONS)
+}
+
+/**
+ * 以 MAINTAIN/CORRECT 了结登录考核人自己的异议条目。body 恰为
+ * {period,action,resolutionNote,correction?,expectedVersion}；objectionId 与
+ * expectedVersion 必须取自同一条 GET /objections 行（expectedVersion 是该行
+ * itemVersion，绝不是异议主记录 version）；路径 evaluatorId 必须是登录考核人
+ * 本人 staffId。MAINTAIN 绝不携带更正内容；CORRECT 必须携带且仅限本人
+ * kpiItems/bonus/deduction/remark（服务端重算合计/等级/系数）。本命令无预览；
+ * idempotencyKey 标识本次逻辑了结，未知传输结果重放时逐字复用。
+ * 路径：POST /performance/appraisal/v2/objections/{objectionId}/items/{evaluatorId}
+ * 依据：旧 objectionHandleApi.js:170-223（handleMyObjectionItem）
+ */
+export function handleMyObjectionItem(
+  objectionId: number,
+  evaluatorId: number,
+  period: PerfV2Period,
+  action: 'MAINTAIN' | 'CORRECT',
+  resolutionNote: string,
+  correction: ObjectionCorrection | null,
+  expectedVersion: number,
+  idempotencyKey?: string
+): Promise<HandleObjectionData> {
+  const normalizedNote = typeof resolutionNote === 'string' ? resolutionNote.trim() : ''
+  if (!isPositiveInteger(objectionId)) {
+    throw invalidHandleError('异议处理需要有效的异议编号', 'PERF_OBJECTION_NOT_ASSIGNED')
+  }
+  if (!isPositiveInteger(evaluatorId)) {
+    throw invalidHandleError(
+      '异议处理路径需要本人（登录考核人）的考核人编号，且仅处理指向本人的处理项',
+      'PERF_OBJECTION_NOT_ASSIGNED'
+    )
+  }
+  requirePeriod(period)
+  if (action !== 'MAINTAIN' && action !== 'CORRECT') {
+    throw invalidHandleError(
+      '异议处理动作只允许维持原评分或更正本人评分',
+      'PERF_CORRECTION_FIELD_FORBIDDEN'
+    )
+  }
+  if (!normalizedNote) {
+    throw invalidHandleError('处理说明必填，不能为空', 'PERF_RESOLUTION_NOTE_REQUIRED')
+  }
+  if (action === 'MAINTAIN' && correction != null) {
+    throw invalidHandleError('维持原评分不携带任何更正内容', 'PERF_CORRECTION_FIELD_FORBIDDEN')
+  }
+  let normalizedCorrection: ObjectionCorrection | null = null
+  if (action === 'CORRECT') {
+    normalizedCorrection = requireCorrectionShape(correction)
+  }
+  if (!isPositiveInteger(expectedVersion)) {
+    throw invalidHandleError(
+      '异议处理需要该处理项的 itemVersion 作为 expectedVersion，不得借用异议主记录 version',
+      'PERF_EXPECTED_VERSION_REQUIRED'
+    )
+  }
+  const key = idempotencyKey || generateIdempotencyKey()
+  const body: Record<string, unknown> = {
+    period: {
+      periodType: period.periodType,
+      periodKey: period.periodKey
+    },
+    action: action,
+    resolutionNote: normalizedNote,
+    expectedVersion: expectedVersion
+  }
+  if (action === 'CORRECT') {
+    body.correction = normalizedCorrection
+  }
+  return http.post<HandleObjectionData>(
+    V2_BASE_PATH + '/objections/' + objectionId + '/items/' + evaluatorId,
+    body,
+    idempotentOptions(key)
+  )
+}
+
+/**
+ * 对登录考核人自己已转为 OVERDUE_UNRESOLVED 的条目补录不可变说明。body 恰为
+ * {period,itemId,resolutionNote,expectedVersion}；objectionId、itemId 与
+ * expectedVersion 必须取自同一条 GET /objections 行（expectedVersion 是该行
+ * itemVersion）。说明只追加——本路由绝不接受 action 或更正，也不改变任何
+ * 评分、锁定或确认状态；idempotencyKey 标识本次逻辑补录，未知传输结果重放
+ * 时逐字复用。
+ * 路径：POST /performance/appraisal/v2/objections/{objectionId}/late-resolution-note
+ * 依据：旧 objectionHandleApi.js:247-283（appendMyLateResolutionNote）
+ */
+export function appendMyLateResolutionNote(
+  objectionId: number,
+  period: PerfV2Period,
+  itemId: number,
+  resolutionNote: string,
+  expectedVersion: number,
+  idempotencyKey?: string
+): Promise<LateNoteData> {
+  const normalizedNote = typeof resolutionNote === 'string' ? resolutionNote.trim() : ''
+  if (!isPositiveInteger(objectionId)) {
+    throw invalidHandleError('补录说明需要有效的异议编号', 'PERF_OBJECTION_NOT_ASSIGNED')
+  }
+  requirePeriod(period)
+  if (!isPositiveInteger(itemId)) {
+    throw invalidHandleError('补录说明需要该处理项的 itemId', 'PERF_OBJECTION_NOT_ASSIGNED')
+  }
+  if (!normalizedNote) {
+    throw invalidHandleError('线下处理说明必填，不能为空', 'PERF_RESOLUTION_NOTE_REQUIRED')
+  }
+  if (!isPositiveInteger(expectedVersion)) {
+    throw invalidHandleError(
+      '补录说明需要该处理项的 itemVersion 作为 expectedVersion，不得借用异议主记录 version',
+      'PERF_EXPECTED_VERSION_REQUIRED'
+    )
+  }
+  const key = idempotencyKey || generateIdempotencyKey()
+  return http.post<LateNoteData>(
+    V2_BASE_PATH + '/objections/' + objectionId + '/late-resolution-note',
+    {
+      period: {
+        periodType: period.periodType,
+        periodKey: period.periodKey
+      },
+      itemId: itemId,
+      resolutionNote: normalizedNote,
+      expectedVersion: expectedVersion
+    },
+    idempotentOptions(key)
+  )
+}
