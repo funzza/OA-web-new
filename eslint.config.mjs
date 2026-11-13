@@ -13,7 +13,9 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'docs/**',
-      'src/components.d.ts'
+      'src/components.d.ts',
+      // 工具态目录（Agent 工具运行时状态，非业务代码；T-0042 纳入忽略）
+      '.zcode/**'
     ]
   },
   js.configs.recommended,

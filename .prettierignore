@@ -6,3 +6,5 @@ test-results/
 pnpm-lock.yaml
 docs/
 *.md
+# 工具态目录（Agent 工具运行时状态，非业务代码；T-0042 纳入忽略）
+.zcode/
