@@ -1,16 +1,20 @@
 /**
- * 绩效 V2 考核设置模块路由（任务卡 T-0038）
- * 本卡共 7 条路由记录，统一在此导出，由 src/app/router.ts 在 AppShell
+ * 绩效 V2 考核设置模块路由（任务卡 T-0038；templates 路由由 T-0041 追加）
+ * 本卡共 8 条路由记录，统一在此导出，由 src/app/router.ts 在 AppShell
  * 子路由下展开注册（置于 bid-detection 之后、:pathMatch 兜底之前）。
  *
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * `src/router/performance/index.js:255-314`：父路径 `/performance`（该文件
+ * `src/router/performance/index.js:255-323`：父路径 `/performance`（该文件
  * :85-96）+ `settings/*` 子路径；本模块将设置域收口为 `/performance/settings`
- * 父路由（redirect 至个人考核系数设置）+ 7 条子路由，name/path/meta.title
+ * 父路由（redirect 至个人考核系数设置）+ 8 条子路由，name/path/meta.title
  * 与旧路由逐条一致（旧 meta.label 文案原样承接为新 meta.title）。
  *
- * 严禁在本模块新增 templates 路由：`/performance/settings/templates`
- * （PerfV2Templates，旧 index.js:316-323）已由 Owner 拍板拆至 T-0041。
+ * T-0041 追加说明：`/performance/settings/templates`（PerfV2Templates，旧
+ * index.js:316-323，label「考核表模板管理」）原由 Owner 2026-11-11 拍板自
+ * T-0038 拆出（T-0038 交付时此处为「严禁新增」注释），本卡按 D13 路线 A 落地
+ * 自研轻量结构化模板设计器后正式挂载；子路由置于 publication-groups 之后，
+ * 与旧路由表顺序一致。挂载方式：路由记录写在本文件内经 router.ts:241 既有
+ * `...performanceV2SettingsRoutes` spread 展开，router.ts 零改动（避免重复路由）。
  */
 
 import type { RouteRecordRaw } from 'vue-router'
@@ -74,6 +78,13 @@ export const performanceV2SettingsRoutes: RouteRecordRaw[] = [
         component: () =>
           import('@/modules/performance-v2-settings/views/PublicationGroupsView.vue'),
         meta: { title: '发布组设置' }
+      },
+      {
+        // 旧 index.js:316-323（PerfV2Templates / 考核表模板管理；T-0041 追加）
+        path: 'templates',
+        name: 'PerfV2Templates',
+        component: () => import('@/modules/performance-v2-settings/views/TemplatesView.vue'),
+        meta: { title: '考核表模板管理' }
       }
     ]
   }

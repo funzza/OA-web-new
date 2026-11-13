@@ -8,7 +8,7 @@
 > **路由范围**：`/performance/settings/*` **7 条**（不含 `/performance/settings/templates`）
 > **打勾口径**（`D22`）：以「对照旧源码」为打勾标准；差异来自任务卡授权或 Owner 裁定的条目可打勾并在备注写明依据；测试覆盖由任务卡单测清单另行约束。
 > **实现口径**（Owner 拍板）：①绑定模板弹窗落 `/performance/settings/templates` 占位（T-0041 边界，见第十一节之二）；②模板接口仅迁 `listTemplates`，其余模板接口/页面归 T-0041。
-> **章节追加说明**：模板管理章节由 T-0041 后续追加。
+> **章节追加说明**：模板管理章节由 T-0041 后续追加（已追加为第十四节）。
 > **拼装说明**：本核对表由 `docs/checklists/fragments-t0038/` 下 G1~G7 七个分组分节拼装而成（分节目录拼装后已删除）。第二~八节原样保留各分节的打勾与差异汇总（含各分节自己的验证/自测记录）；表格内竖线已按 GFM 规范转义，一处因表格内断行受损的单元格按旧源码修复（见第四节拼装注记）。
 
 ---
@@ -1445,3 +1445,425 @@ build-r6 共余 66 个 `error TS` + 1 个 lint error，全在非 G7 文件，需
 | `use-group-editor.spec.ts` | 375 | 14 | G7：发布组编辑器（对照旧 :1276-1774：打开预置/校验/命令快照/错误映射/stale 刷新链） |
 | `use-recovery-flow.spec.ts` | 403 | 14 | G7：恢复流程（目标期发现/种子草案/预览/执行/重放） |
 | `use-candidate-stream.spec.ts` | 242 | 13 | G7：候选泵（PumpActive 闸门/续拉/projectionComplete 置位条件） |
+
+---
+
+## 十四、模板管理 `/performance/settings/templates`（T-0041；D13 路线 A 结构化设计器）
+
+> **任务卡**：`docs/tasks/T-0041.md`｜**任务分支**：`feat/T-0041-perf-v2-templates`
+> **Worktree**：`D:\hf-project\oa-worktrees\oa-web-T-0041`｜**新仓起点 commit**：`226ef53e00a70357fc65b3744a46e4d9bc46d225`（`main`）
+> **旧前端基准 commit**：`76d3468578c79a71bf2c14c58f364049fc76109a`（开工实时 `git rev-parse HEAD` 实测，与派发基准一致）
+> **旧文件**：`src/views/performance/v2/templates/Templates.vue`（1924 行）、`TemplateEditor.vue`（1557 行）、`TemplateDetail.vue`（315 行）、`templateModel.js`（231 行）、`templatePresetModel.js`（238 行）、`kpi-adjustment-v1-scaffold.json`（245 行）；旧接口 `src/api/performanceV2/templateApi.js`（316 行）、`templatePresetApi.js`（233 行）
+> **打勾口径**（`D22`）：以「对照旧源码」为打勾标准；差异来自任务卡授权或 Owner 裁定的条目可打勾并在备注写明依据；测试覆盖由任务卡单测清单另行约束。
+> **结构权威补充**：`KPI_ADJUSTMENT_V1` 的形状/绑定/组件 id 规则另只读核对后端 `src/main/java/com/hongfa/oa/app/modules/performance/binding/PerformanceV2KpiAdjustmentV1Binding.java`（`FIXED_NAMES_ORDER:59-70`、业务件类型白名单 `:79-84`、布局件白名单 `:91-95`、id 文本非空唯一 `:528,543,660-676`、4n+14 且 n≥1 `:559-573`、位置名策略 `:585-632`）与 `api/v2/view/PerformanceV2TemplateResource.java:20`（根 id 字段名 `templateId`）——后端只读参考，不修改。
+
+### ① 路由行
+
+| 路由路径 | 路由名 / meta.title | 旧文件:行 | 新组件 | 打勾 |
+|---|---|---|---|---|
+| `/performance/settings/templates` | `PerfV2Templates` / 考核表模板管理 | 旧 `src/router/performance/index.js:316-323`（path :317，name :318，meta.label :320-322；父路径 `/performance` :86，component :35/:319） | `src/modules/performance-v2-settings/views/TemplatesView.vue`（路由记录追加于 `src/modules/performance-v2-settings/routes.ts` children 末位，对齐旧顺序：publication-groups 之后） | ☑ |
+
+**路由注册形态说明**：
+
+- 新仓 `/performance/settings` 父路由与 spread 挂载由 T-0038 交付（`src/app/router.ts:37` import + `:241` `...performanceV2SettingsRoutes`）。**本卡 `src/app/router.ts` 零改动**：路由记录写在模块 `routes.ts` 内经既有 spread 自动挂载；若再往 `router.ts` 追加一条显式记录会与 spread 形成重复路由（Vue Router 同名冲突）。此为实现方式说明，任务卡 §6「允许修改 `src/app/router.ts`（仅追加本路由）」在本卡为**无需改动**，特此注明。
+- 周期发现 entryClass：`settings/templates` 已在 `src/modules/performance-shared/periodDiscoveryEntryClass.ts:29` CONFIG 表中（T-0035 移植），页面经 `usePeriodDiscovery` 自动携带 `?entryClass=CONFIG`，与旧 `periodDiscoveryEntryClass.js:27` 一致；推送目标另走 `entryClass=HANDLING`（旧 `Templates.vue:1525`）。
+- `routes.ts:12-13` 原「严禁在本模块新增 templates 路由」注释由本卡改写为 T-0041 已落地说明（T-0038 拆卡边界的收口）。
+
+### ② 逐项核对表
+
+> 新实现位置缩写：`view` = `views/TemplatesView.vue`；`tmodel` = `models/template-model.ts`；
+> `kpimodel` = `models/kpi-adjustment-structure.ts`；`pmodel` = `models/template-preset-model.ts`；
+> `scaffold` = `models/kpi-adjustment-scaffold.ts`（以 TS 字面量承载旧 `kpi-adjustment-v1-scaffold.json`，JSDoc 记录旧文件 SHA-256；**非字节级复制**，原因见 ⑦ #4）；
+> `ulist` = `composables/useTemplateList.ts`；`ulife` = `composables/useTemplateLifecycle.ts`；
+> `upush` = `composables/useTemplatePush.ts`；`upre` = `composables/useTemplatePresets.ts`；
+> `udesigner` = `composables/useTemplateDesigner.ts`（+ `templateDesignerCommands.ts`）；
+> `usource` = `composables/useTemplateSources.ts`；
+> `api` = `src/api/performance-v2-settings/{templates,templatePreset,types-template}.ts`；
+> `tbl` = `components/templates/TemplateTable.vue`；`fbar` = `components/templates/TemplateFilterBar.vue`；
+> `detail` = `components/templates/TemplateDetailDialog.vue`；`lifedlg` = `components/templates/TemplateLifecycleDialog.vue`；
+> `pushdlg` = `components/templates/TemplatePushDialog.vue`；`preset` = `components/templates/PresetPanel.vue`；
+> `predlg` = `components/templates/PresetDisableDialog.vue`；
+> `designer` = `components/template-designer/TemplateDesignerDialog.vue`；
+> `kpieditor` = `components/template-designer/KpiStructureEditor.vue`；
+> `preview` = `components/template-designer/DesignerPreviewPanel.vue`；
+> `srcdlg` = `components/template-designer/TemplateSourcePickerDialog.vue`。
+
+#### 1. 页面骨架与权限（旧 `Templates.vue`）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:8-12 | 页头标题「考核表模板管理」+ 管理模式 `el-radio-group`（`TEMPLATE`=考核模板 / `PRESET`=标准母版，size small，`:disabled="!canRead"`，默认 TEMPLATE） | view（同一 radio-group，v-model 管理模式） | ☑ |
+| 2 | Templates.vue:14-30 | 周期选择器：仅 `pageMode==='TEMPLATE' && periodReady && items.length>0` 渲染；`value = periodType + '\|' + periodKey`；label=`formatPeriodLabel`；`:disabled="!canRead"` | view + ulist（`selectedPeriodValue` 计算属性） | ☑ |
+| 3 | Templates.vue:57-63 | 无读权限 → `el-result`「无访问权限」+ 返回 `$router.go(-1)` | view（无权限面板 + routerBack） | ☑ |
+| 4 | Templates.vue:35-54 | 周期三态：loading（`加载周期信息...`）/ error（alert + 重试 `loadDiscoveredPeriods`）/ 无周期（`当前无可用考核周期` + `请联系管理员配置考核周期`） | view（周期发现三态分区） | ☑ |
+| 5 | Templates.vue:867-877 | 权限码：`canRead=perf:template:read`、`canWrite=perf:template:save`（旧 `checkCurrActionAuthed`，created 一次性判定） | ulist（`usePermission().hasPermission`，与 T-0038 各页同构） | ☑ |
+| 6 | Templates.vue:766-771 | `canWriteSelectedPeriod = canWrite && hasValidPeriod && selectedPeriodWritable`（周期域事实取发现项 `configWritable`） | ulist（同构计算属性） | ☑ |
+| 7 | Templates.vue:881-884 | 管理模式 watch：进入 PRESET 时加载母版列表，不触碰模板态 | view（watch pageMode） | ☑ |
+
+#### 2. 模板列表·筛选·分页（旧 `Templates.vue`）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:82-95 | 状态筛选 `el-select`（clearable，width 150）：`草稿/DRAFT`、`已启用/ENABLED`、`已停用/DISABLED`（**无 DELETED**），`:disabled="!!listError"`，change→回第 1 页重载 | fbar + ulist（`filters.status`） | ☑ |
+| 2 | Templates.vue:96-110 | 关联员工姓名搜索 `el-input`（clearable，placeholder「按关联员工姓名搜索」，width 220，append 搜索按钮）；Enter/clear/点击均→`handleStaffNameSearch`（trim，空白视为清除） | fbar + ulist（`filters.staffName`，trim 后重置分页） | ☑ |
+| 3 | Templates.vue:111-114 | 「新建模板」`v-if="canWriteSelectedPeriod"` + `:disabled="!!listError"`；「刷新」恒显 | fbar | ☑ |
+| 4 | Templates.vue:144-267 | 表格 11 列：名称（el-link→详情）、状态（tag：DRAFT→warning/草稿、ENABLED→success/已启用、DISABLED→danger/已停用、DELETED→info/已删除，:892-899）、版本（`v{version}` + `(启用: v{activeVersion})` + `(草稿: v{currentDraftVersion})`，:163-168）、内容类型（`SCORE_TABLE`→得分表）、评价方式（`SCORE`→打分制）、KPI满分（null→`-`）、适用周期（`formatPeriodLabel`，无→`-`）、关联员工（见 3）、当前关联（`{n} 处`，null→`-`）、创建/更新（优先 updatedBy+updatedAt，退化 createdBy+createdAt，再退化 `-`；人=`person.name \|\| String(staffId)`，时间=`String(t).replace('T',' ').substring(0,16)`，:906-913）、操作（fixed right，width 190） | tbl（列与格式化逐项对齐） | ☑ |
+| 5 | Templates.vue:121-129 | 冻结期提示 `frozenPeriodNewVersionHint`（canWrite + hasValidPeriod + 周期不可写 + 存在 ENABLED 且有 currentDraftVersion 的行）→ warning「当前考核周期不可写入，无法启用草稿新版本」+ 描述「…请切换到可写的考核周期后再操作「启用新版本」；「推送到本期」不受影响。」 | ulist（同构 computed）+ view（alert） | ☑ |
+| 6 | Templates.vue:131-141 | 列表错误态：`listError` 非空时表格与分页整体隐藏，改显 alert + 重试→`loadTemplates`；文案「模板列表加载失败，请点击重试」 | ulist（fail-closed 清行）+ view（alert） | ☑ |
+| 7 | Templates.vue:988-1023 | `loadTemplates`：`hasValidPeriod` 守卫；params=`{...getPeriodParams(), page, pageSize}`，有值才加 `status`/`staffName`；`listRequestSeq` 单调序号丢弃过期响应；成功 `templates=data.items`、`total=data.total`；失败置 listError 并清空 | ulist（同构，含 seq 守卫） | ☑ |
+| 8 | Templates.vue:270-280 | 分页：`page-sizes=[10,20,50,100]`，`layout="total, sizes, prev, pager, next, jumper"`，初始 `{current:1,pageSize:20,total:0}`；size 变化改 pageSize 并回第 1 页 | tbl + ulist | ☑ |
+| 9 | Templates.vue:914-928 | 周期切换：`handlePeriodSelectChange` 拆 `periodType\|periodKey` → `applyPeriodFromDiscovery`；`onPeriodChanged` 清空 templates/total、current=1、listError=null 后重载 | ulist（`applyPeriodFromDiscovery` 由 performance-shared 周期发现提供） | ☑ |
+| 10 | Templates.vue:929-943 | 筛选变化 / 姓名搜索：均重置 current=1 后重载 | ulist | ☑ |
+
+#### 3. 关联员工（associatedStaffs）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:946-953 | 数据来源唯一：列表 GET 每行 `associatedStaffs[{staffId,staffName,orgName}]`；**不做逐行请求、不做客户端 join** | ulist（`staffAssociationView` 纯函数） | ☑ |
+| 2 | Templates.vue:954-978 | 视图模型：非数组→`{unavailable}`（「关联员工不可用」）；空数组→`{empty}`（「暂无关联员工」）；否则 all 全量、visible 前 2、overflow 其余 | ulist（同构三态） | ☑ |
+| 3 | Templates.vue:189-217 | 渲染：visible 逐个 tag（`staffName \|\| String(staffId)`，max-width 140 省略）；overflow 非空→「+N」text 按钮作 popover reference（placement top、width 240、trigger click），内逐行 `staffName（orgName）` | tbl（同构） | ☑ |
+| 4 | Templates.vue:50-59（templateApi.js） | 每行另携 `enabledVersionId`（周期生效 ENABLED 内容版本行 id，正整数或显式 null）——**本页不消费**（仅供员工配置选择器作 templateId 提交），迁移时严禁与根 id 混淆 | 类型透传 + 核对表注明（T-0038 已交付 `template-scheme-options.ts` 归一化语义） | ☑（确认不使用） |
+
+#### 4. 行操作与生命周期（旧 `Templates.vue` + `templateModel.js`）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:239、155 | 「查看」按钮与名称链接 → `handleViewDetail`：`currentTemplateId=record.templateId`、`readOnlyVersion=null`、`drawerDetail=null`、开 860px 抽屉 | view + detail | ☑ |
+| 2 | Templates.vue:240 | 「复制」`v-if="canWriteSelectedPeriod"` → `editorTemplateId=null; copyFromId=record.templateId; copySourcePeriod=record.effectiveFromPeriod \|\| getPeriodParams()` | view + udesigner | ☑ |
+| 3 | Templates.vue:241-248 | DRAFT 行「更多」下拉（`canWriteSelectedPeriod && status==='DRAFT'`）：编辑 / 启用 / 删除 | tbl + ulife | ☑ |
+| 4 | Templates.vue:256-264 | ENABLED 行「更多」下拉（`rowMoreVisible = canWrite && status==='ENABLED'`）：启用新版本（`rowNewVersionEnableVisible`）、编辑/停用（`rowConfigWriteVisible`）、推送到本期（divided，无附加条件） | tbl + ulist + upush | ☑ |
+| 5 | Templates.vue:1472-1489 | 三个行可见性谓词逐字对齐（`rowMoreVisible`/`rowConfigWriteVisible`/`rowNewVersionEnableVisible`） | ulist（同名纯函数） | ☑ |
+| 6 | Templates.vue:1066-1151 | `openLifecycle`：`lifecycleInFlight` 存在→warning「已有生命周期操作正在提交中，请等待其结果」并拒；`lifecycleFrozen` 存在→转冻结重放；预读 `GET /templates/{id}?periodType&periodKey`（period=`record.effectiveFromPeriod \|\| getPeriodParams()`）；详情无效→error「模板详情无效，请刷新后重试」；门不允许→delete 且 associatedCount>0 时 error「模板已关联 N 处使用，无法删除草稿」，否则 error「模板当前状态为「X」，无法执行此操作」+ `loadTemplates()` | ulife（同构，含权威预读与 fail-closed） | ☑ |
+| 7 | templateModel.js:171-180 | `canApplyTemplateLifecycle(action, status, associatedCount, currentDraftVersion)`：enable→`DRAFT` 或（`ENABLED` 且 `Boolean(currentDraftVersion)`）；disable→`ENABLED`；delete→`DRAFT && associatedCount===0` | tmodel（逐字移植） | ☑ |
+| 8 | Templates.vue:1141-1143、1175-1177、1206-1233 | 标题映射（启用/停用/删除模板；ENABLED 根启用改「启用新版本」）与三条确认文案（enable 两种、disable、delete）逐字承接 | lifedlg + ulife | ☑ |
+| 9 | Templates.vue:1263-1270 | 前端校验：disable/delete 原因必填（空→warning「请输入操作原因」）；enable 勾选必填（空→warning「请勾选确认」） | lifedlg | ☑ |
+| 10 | Templates.vue:1271-1291 | 三种确认体：enable `{effectiveFromPeriod: getPeriodParams(), expectedVersion, confirm:true}`；disable `{effectiveFromPeriod, expectedVersion, reason}`；**delete 仅 `{expectedVersion, reason}`（不带 effectiveFromPeriod，后端未知字段 fail）** | ulife（按动作分支装配） | ☑ |
+| 11 | Templates.vue:1292-1301 | 每次新确认铸造新幂等键并冻结 `{action, body, key, period}` | ulife | ☑ |
+| 12 | Templates.vue:1308-1347 | `executeLifecycle`：`lifecycleInFlight` 占位（confirm→settle 单一所有者）；成功→关 modal、清冻结、success「操作成功」、`loadTemplates()` + `rereadChangedDetail(templateId, frozen.period)`（无条件重读；抽屉开着同根则喂 `drawerDetail`） | ulife | ☑ |
+| 13 | Templates.vue:1159-1174 | `rereadChangedDetail` 语义（失败不掩盖成功写入） | ulife | ☑ |
+| 14 | Templates.vue:1348-1397 | 错误分流六分支：`isStaleVersionError`→warning + 关 + 刷列表；`isFrozenError`→error + 关（不刷）；`isInUseError`→error + 关 + 刷；`PERF_IDEMPOTENCY_PAYLOAD_MISMATCH`→warning + 关 + 刷；`isUnknownResultError`→**页面级冻结** `{action,templateId,body,key,period}` + error「…。结果未知，本次操作已冻结，请重试提交或取消。重试不会重复提交。」；其余→error，`isMissingResourceResult` 时关 + 刷 | ulife（同构六分支） | ☑ |
+| 15 | Templates.vue:69-79、1185-1205、1402-1406 | 页面级冻结告警（modal 关闭后仍显示，「存在未决操作（结果未知），已冻结」+「重试提交」）；`openFrozenLifecycleModal` 只重放同 body/key（禁改原因与确认）；`releaseLifecycleFreeze` 按 key 归属解除 | ulife + view | ☑ |
+| 16 | Templates.vue:1070-1080 | 冻结态下任何新生命周期动作都被拒，只进重放 | ulife | ☑ |
+
+#### 5. 详情抽屉（旧 `TemplateDetail.vue`）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | TemplateDetail.vue:11-51 | 基本信息 `el-descriptions`（2 列 border title「基本信息」）：名称、状态（tag）、当前版本 `v{version}`、Root Version `rootVersion`、启用版本（null→`-`）、草稿版本（null→`-`）、内容类型、评价方式、KPI满分（null→`-`）、生效周期（null→`-`）、当前关联（`{n} 处`，null→`-`）、创建/更新审计格 | detail | ☑ |
+| 2 | TemplateDetail.vue:54-61、181-192 | 版本选择器：「当前版本」(value=null) + `availableVersions`（activeVersion + currentDraftVersion + lifecycleHistory.targetVersion 合并去重、数值降序）；选中历史版本显「历史版本（只读）」tag | detail | ☑ |
+| 3 | TemplateDetail.vue:164-167 | `isHistoricalVersion = viewVersion !== null`；历史版本下操作按钮区整体隐藏 | detail | ☑ |
+| 4 | TemplateDetail.vue:235-258 | 文档预览：`templateDocument` → `tryNormalizeVFormDocument`；非对象→空态「模板文档为空或不可渲染」；失败→`renderError`（`error.userMessage`，兜底「模板文档不是可渲染的表单结构」）；`renderFormData={}`、`renderOptionData={}`（纯设计稿预览，不回填运行值） | detail + preview（复用 T-0035 `VFormJsonRenderer` + `tryNormalizeVFormDocument`） | ☑ |
+| 5 | TemplateDetail.vue:84-99 | 生命周期历史 `el-timeline`：字段 `sequenceNo`(key)、`command`、`targetVersion`、`effectiveFromPeriod`、`createdAtUtc`；command 映射 ENABLE→success/启用、DISABLE→danger/停用、DELETE→info/删除、CREATE→primary/创建 | detail | ☑ |
+| 6 | TemplateDetail.vue:105-113、176-180 | 冻结提示 `frozenEnableHintVisible = status==='ENABLED' && currentDraftVersion && !canWrite && hasWritePermission`；文案「当前考核周期不可写入，无法启用草稿新版本」+「该考核周期已冻结或已开始，请切换到可写的考核周期后再操作「启用新版本」；「推送到本期」不受影响。」 | detail | ☑ |
+| 7 | TemplateDetail.vue:116-123 | 操作按钮（整体 `v-if="canWrite && !isHistoricalVersion"`）：编辑（DRAFT\|ENABLED）、复制为新模板（无 status 条件）、启用（DRAFT）、启用新版本（ENABLED 且有 currentDraftVersion）、停用（ENABLED）、删除草稿（DRAFT）；emit `edit/copy/lifecycle` | detail + view | ☑ |
+| 8 | TemplateDetail.vue:201-234 | `loadDetail`：`detail` prop 属于同根同周期则直消费，否则 `GET /templates/{templateId}?periodType&periodKey[&version]`；`created` 与 `watch(detail)` 均触发；失败文案「模板详情加载失败，请重试」 | detail | ☑ |
+| 9 | TemplateDetail.vue:262-301 | 标签映射与格式化：`formatPeriodLabel`（MONTHLY→`key (月度)`、QUARTERLY→`key (季度)`）、`formatDateTime`/`formatAuditTime`（`String(t).replace('T',' ').substring(0,16)`）、`formatAuditPerson`（`person.name \|\| String(staffId \|\| '')`）、状态/内容类型/评价方式/生命周期四张映射表 | detail | ☑ |
+| 10 | Templates.vue:400-419 | 抽屉挂载：`el-drawer title="模板详情" size="860px" :destroy-on-close`；props `template-id/period/can-write(=canWriteSelectedPeriod)/has-write-permission(=canWrite)/read-only-version/detail(=drawerDetail)` | view + detail | ☑ |
+| 11 | Templates.vue:414 | `@refresh="loadTemplates"` 为**死监听**（旧 TemplateDetail 全文只 emit edit/copy/lifecycle，从不 emit refresh） | **不迁**（候选旧问题 #1，见 ⑧） | ☑（确认不做） |
+
+#### 6. 模板编辑器（旧 `TemplateEditor.vue`；D13 路线 A 结构化设计器）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | TemplateEditor.vue:2-12 | 载体 `el-dialog`（width 1420px、top 4vh、close-on-click-modal=false、destroy-on-close、`@close=handleClose`）；标题栏「最大化/还原」 | designer（同构外壳 + 最大化/还原） | ☑ |
+| 2 | TemplateEditor.vue:465-480 | 模式判定：`isEdit`（templateId 且非 copy）、`isCopy`（copyFromId）、preset 三态；标题六种（新建/编辑/复制考核表模板、新建/编辑/复制标准母版）；submitLabel（重试提交/确认重新保存/保存/创建） | udesigner | ☑ |
+| 3 | TemplateEditor.vue:314-343 | props 面：`visible/templateId/copyFromId/period/copySourcePeriod/discoverablePeriods/presetMode/presetId/presetCopyFromId/sourceOrgId/sourceOrgName/sourceOrgProvided`（员工配置入口的部门上下文，本卡管理页入口不传 org） | designer（同构 props；管理页入口不传 source-org） | ☑ |
+| 4 | TemplateEditor.vue:69-71 | 名称输入：maxlength=100、show-word-limit、width 420、replay/stale 期间 disabled；rules blur 必填 | designer | ☑ |
+| 5 | TemplateEditor.vue:79-95 | 生效周期：copy 模式显示目标周期 el-select（选项=`writableTargetPeriods`），其余模式只读 el-input；label 文案 copy 为「目标生效周期」否则「生效周期」 | designer + udesigner | ☑ |
+| 6 | TemplateEditor.vue:98-119 | 冻结元数据只读：`SCORE_TABLE（得分表） / SCORE（打分制）`、`KPI 声明总分 100`；文档说明两段（普通）/ 母版说明两段（preset）逐字承接 | designer | ☑ |
+| 7 | TemplateEditor.vue:564-653 | 初始化：`loadSeq` 单调序号；replay/stale 恢复态优先（从冻结所有者还原名称与文档）；edit/copy→`getTemplate(sourceId, {periodType, periodKey})`（copy 用 copySourcePeriod）→ 名称（copy 为 `原名 + ' (副本)'`）、edit 捕获 `rootVersion`、`setDesignerDocument(data.templateDocument)`；失败文案「模板加载失败，请重试」；create→scaffold 深拷贝 | udesigner | ☑ |
+| 8 | TemplateEditor.vue:692-719 | preset 初始化：edit/copy→`getTemplatePreset(sourceId)`（copy 名称 `+' (副本)'`，edit 捕获 rootVersion）；失败文案「标准母版加载失败，请重试」；create→同一 scaffold 深拷贝 | udesigner | ☑ |
+| 9 | TemplateEditor.vue:723-750 | 文档注入：`tryNormalizeVFormDocument` → 失败置 `designerLoadError`（`error.userMessage`，兜底「模板文档不是可渲染的表单结构」）；成功进设计器；未就绪重试上限后「模板设计器未就绪，请重试」 | udesigner（结构化编辑态即「设计器」，注入=结构化配置反解析 + 归一化） | ☑（等价改写，见 ⑦ 差异 2） |
+| 10 | TemplateEditor.vue:127-135 | 「选择来源」入口栏：按钮 + 提示「可参考标准母版或同部门考核模板的设计，确认后替换当前设计内容；不影响被参考的对象，替换后仍需手动保存。」；`sourceEntryDisabled = replayPending \|\| stalePending \|\| designerLoadError` | designer + usource | ☑ |
+| 11 | TemplateEditor.vue:163-273 | 来源面板（嵌套 el-dialog，append-to-body，width 960）：双 tab——标准母版（名称筛选 + 查询 + 表格 + 分页）/ 同部门模板（管理页入口需 el-cascader 显式选部门，`SOURCE_ORG_CASCADER_PROPS`，:304-310） | srcdlg + usource | ☑ |
+| 12 | TemplateEditor.vue:1334-1359 | `loadSourcePresets`：params `{status: ENABLED, name: sourcePresetName \|\| undefined, page, pageSize}`；`sourcePresetSeq` 单调丢弃迟响应 | usource | ☑ |
+| 13 | TemplateEditor.vue:1360-1427 | `loadSourceDepartments` / `loadSourceOrgTree`：部门 cascader 树（`getOrganizationTree` + `toOrgCascaderTree`）；部门必选后才能查看；加载失败/空态文案逐字 | usource | ☑ |
+| 14 | TemplateEditor.vue:1428-1447 | `usePresetSource`：`getTemplatePreset(row.presetId)` → `sourceDetailSeq` 守卫 → 无文档 error「来源内容读取失败，请重试」→ `confirmAndInject('将参考标准母版「name」的设计替换当前设计内容，未保存的修改将丢失。是否继续？', detail.templateDocument)` | usource | ☑ |
+| 15 | TemplateEditor.vue:1454-1490 | `useDeptSource`：必须 `templateRootId` + `enabledVersionId` + `activeSourceOrgId` 均非空；`getTemplateReuseSource(rootId, {orgId, periodType, periodKey, versionId: row.enabledVersionId})`（精确版本回传，绝不猜测/取最新）；摘要含部门名；失败 error「来源内容读取失败，请刷新列表后重试」 | usource | ☑ |
+| 16 | TemplateEditor.vue:1496-1515 | `confirmAndInject`：`$confirm`（确认按钮「使用来源设计」）→ `sanitizeSourceDocument` → 注入 → 关面板 + success「已参考来源设计，请检查后保存」；取消/关闭不动当前设计 | usource | ☑ |
+| 17 | TemplateEditor.vue:762-835 | `handleSubmit`：`submitting` 在途守卫；replay→`replayCommand()`；stale→须 `staleReady` + `staleConfirmed` + `staleCommand` 齐备才重建命令；preset→`handlePresetSubmit`；否则 `validateSubmitInput()` → `getSubmitPeriod()` → 装配命令（edit=PUT /templates/{id} + `buildUpdateBody`；create=POST /templates + `buildCreateBody`）+ 铸 key + `executeCommand` | udesigner（+ `templateDesignerCommands.ts`） | ☑ |
+| 18 | TemplateEditor.vue:917-931 | `validateSubmitInput`：名称校验（`validateTemplateName`）、文档非空（「模板文档为空，请先编制模板内容」）、目标周期有效（「请选择有效的目标生效周期」） | udesigner | ☑ |
+| 19 | TemplateEditor.vue:1027-1038 | `getSubmitPeriod`：非 copy 返回页面 period；copy 从 `targetPeriodValue` 拆键并在 `writableTargetPeriods` 中复核（复核不过返回 null） | udesigner | ☑ |
+| 20 | TemplateEditor.vue:841-882 | `handlePresetSubmit` + `validatePresetSubmitInput`：edit=PUT `/template-presets/{id}` + `buildPresetUpdateBody`；否则 POST `/template-presets` + `buildPresetCreateBody`；名称/文档校验文案（「标准母版内容为空，请先编制设计内容」） | udesigner | ☑ |
+| 21 | TemplateEditor.vue:946-1003 | `executeCommand`：`submitting` 占位；kind 路由 preset/template 两套端点；成功→清全部恢复态 + success（PUT「保存成功」/POST「创建成功」）+ `$emit('saved', savedResourceId, command.targetPeriod)`；`isStaleVersionError`→清冻结 + `handleStaleVersion`；`isUnknownResultError`→冻结整条命令 + 还原所有者名称/文档 + error「…。结果未知，本次提交已冻结，请重试提交或取消。重试不会重复提交。」；其余→error(messageOf) | udesigner | ☑ |
+| 22 | TemplateEditor.vue:1004-1010 | `resolveSavedResourceId`：`data.templateId` → `data.presetId` → PUT 回退 command id → null | udesigner | ☑ |
+| 23 | TemplateEditor.vue:1015-1020 | `replayCommand`：只重放冻结命令（同 key，不再校验、不重读设计器、不铸新键） | udesigner | ☑ |
+| 24 | TemplateEditor.vue:1047-1145、893-912 | STALE 恢复：保留未保存文档；`refreshStaleDetail` 重读权威详情（`staleRefreshSeq` 防串扰）；`staleReady` 后勾选确认；`buildStaleReconfirmCommand` 仅从捕获所有者重建（body 深拷贝 + `expectedVersion=refreshedRootVersion` + **新 key**），禁用/放弃入口齐备 | udesigner | ☑ |
+| 25 | TemplateEditor.vue:571-600、659-686 | 恢复态跨关闭/重开/周期切换存活（`initForm` 顶部两个分支 + `resetForFreshInit` 清场） | udesigner | ☑ |
+| 26 | TemplateEditor.vue:23-63 | 两个恢复告警的文案与交互（replay：`recoveryIdentityText`、`stale`：重新读取按钮/勾选/放弃恢复）逐字承接 | designer | ☑ |
+| 27 | TemplateEditor.vue:141-148 | 设计器区 `v-show="designerReady"` + recovery 遮罩 `designer-mask`；加载失败 `designer-error` alert | designer + kpieditor | ☑ |
+| 28 | TemplateEditor.vue:154-157 | 底部：取消 / 提交（loading=submitting，文案见 #2） | designer | ☑ |
+
+#### 7. 结构化设计器（D13 路线 A；本卡新增能力，旧无对应实现）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | templateModel.js:23-25 | 冻结事实：前端 fixture 是**唯一**新建外壳，不含正式 KPI 业务内容 | scaffold（`models/kpi-adjustment-scaffold.ts` TS 字面量承载 + 旧 `.json` SHA-256 记录，**非字节级复制**，见 ⑦ #4）+ kpimodel | ☑ |
+| 2 | templateModel.js:40-46 | `TEMPLATE_FIXED_BINDINGS` 14 项及文档序（与后端 `FIXED_NAMES_ORDER` 同序） | tmodel（常量移植）+ kpimodel（位置名生成） | ☑ |
+| 3 | vformDocumentAdapter.js:275-282 | 动态 KPI 绑定四条正则（`self_kpi_\d+_score/completion`、`evaluator_kpi_\d+_score/remark`） | kpimodel | ☑ |
+| 4 | templateModel.js:190-208 | `collectBusinessWidgets`：首个 `type=table` 的 rows→cols→widgetList，跳过 static-text/table-cell/table，按文档序返回 | tmodel（移植） | ☑ |
+| 5 | templateModel.js:217-231 | `describeDocumentShape`：`{businessCount, kpiCount=businessCount-fixedCount, fixedCount, marker}` | tmodel（移植）+ kpimodel（n 推导） | ☑ |
+| 6 | 后端 `PerformanceV2KpiAdjustmentV1Binding.java:559-573` | 4n+14 且 n≥1 的形状门（业务件总数 = 4n+14，最小 18） | kpimodel（`validateKpiAdjustmentStructure` 镜像） | ☑ |
+| 7 | 后端同文件 `:528,543,660-676` | 组件 id 必须为**文本**、非空、全局唯一（含 static-text 与 staffInfo） | kpimodel（生成期保证 + 校验期检查） | ☑ |
+| 8 | 后端同文件 `:79-95` | 业务件类型白名单 input/textarea/number/select/date/radio/checkbox；首表内布局件仅 static-text/table-cell/table，其他类型 fail closed | kpimodel（校验镜像） | ☑ |
+| 9 | 后端同文件 `:585-632` | 位置名策略：动态段 k=1..n 依次 self_kpi_k_score / self_kpi_k_completion / evaluator_kpi_k_score / evaluator_kpi_k_remark，随后 14 固定名严格按序 | kpimodel（生成期逐位写入） | ☑ |
+| 10 | 任务卡 §5.1 | 结构化配置：KPI 行增删、上移/下移、每行「指标名称/权重/考核标准」编辑（序号自动 1..n）；**不做自由拖拽画布、不迁旧 UMD、不引入 vform3-builds** | kpieditor + kpimodel | ☑ |
+| 11 | 任务卡 §5.1 | 预览复用 T-0035 `src/flow/dynamic-form/` 渲染层（`VFormJsonRenderer` + `tryNormalizeVFormDocument`），只读 import 不修改 | preview | ☑ |
+| 12 | 任务卡 §4.4 | formJson 往返无损：结构化配置→formJson 生成、formJson→结构化配置反解析，`parse(build(cfg))≡cfg`、`build(parse(doc))≡doc`（doc 限 build 产物与归一化 scaffold） | kpimodel + 单测 | ☑ |
+| 13 | 任务卡 §4.4 | 14 个绑定字段投影：生成文档业务件文档序末 14 位严格等于 `FIXED_NAMES_ORDER`，且全局唯一 | kpimodel + 单测 | ☑ |
+| 14 | 任务卡 §3 | scaffold 适配：`parse(scaffold)`→n=1 且三条占位文本（指标占位/权重占位/标准占位）；`build` → 归一化 scaffold 深相等 | kpimodel + 单测 | ☑ |
+| 15 | templateModel.js:76-79、210-214 | 前端只做计数/结构即时反馈，**后端是 4n+14 与组件 id/绑定的最终权威**；旧注释声称 editor 可 surface immediate feedback 但从未接线（候选旧问题 #5） | kpimodel（保存前结构自检，即时反馈） | ☑（补齐既定意图，不改业务规则） |
+
+#### 8. 保存/推送契约（接口契约零改动）
+
+> 路径前缀 `/performance/appraisal/v2`（旧 `templateApi.js:32`、`templatePresetApi.js:30`）。写操作统一 `headers:{'Idempotency-Key': key}` + `preserveResultError:true` + `showError:false`；读操作两开关不设（默认 showError:true，全局拦截器只弹一次）。幂等键 = UUID v4（旧 `idempotencyKey.js:10-21`；新仓复用 T-0038 `api/performance-v2-settings/idempotencyKey.ts`）。
+
+| # | 旧源码位置 | 接口（方法 + 路径 + 参数） | 新实现 | 打勾 |
+|---|---|---|---|---|
+| 1 | templateApi.js:73-81 | GET `…/templates`：periodType、periodKey、templateType?、status?、staffName?、page?、pageSize? | `listTemplates`（T-0038 已交付，本卡不重复） | ☑（既有） |
+| 2 | templateApi.js:106-114 | GET `…/templates/{templateId}`：periodType、periodKey、version?（不可变历史版本） | `getTemplate` | ☑ |
+| 3 | templateApi.js:130-140 + templateModel.js:102-111 | POST `…/templates`：`{effectiveFromPeriod{periodType,periodKey}, name(trim), contentType:'SCORE_TABLE', evaluationType:'SCORE', templateDocument, declaredKpiTotal:100}`，**无 expectedVersion** | `createTemplate` + tmodel `buildCreateBody` | ☑ |
+| 4 | templateApi.js:158-168 + templateModel.js:121-146 | PUT `…/templates/{templateId}`：`{effectiveFromPeriod, patch{name,contentType,evaluationType,templateDocument,declaredKpiTotal}（五字段白名单，多余字段后端拒收）, expectedVersion=详情 rootVersion}` | `updateTemplate` + tmodel `buildUpdateBody`/`buildUpdatePatch` | ☑ |
+| 5 | templateApi.js:182-192 | POST `…/templates/{templateId}/enable`：`{effectiveFromPeriod, expectedVersion, confirm:true}` | `enableTemplate` | ☑ |
+| 6 | templateApi.js:206-216 | POST `…/templates/{templateId}/disable`：`{effectiveFromPeriod, expectedVersion, reason(非空白)}` | `disableTemplate` | ☑ |
+| 7 | templateApi.js:231-241 | DELETE `…/templates/{templateId}`（携请求体）：**仅 `{expectedVersion, reason}`** | `deleteTemplate` | ☑ |
+| 8 | templateApi.js:262-271 | GET `…/templates/{templateId}/push-preview`：periodType、periodKey（推送目标=后端权威 HANDLING 周期） | `previewTemplatePush` | ☑ |
+| 9 | templateApi.js:294-304 | POST `…/templates/{templateId}/push`：**恰四字段** `{periodType, periodKey, confirm:true, reason}` | `pushTemplate` | ☑ |
+| 10 | templatePresetApi.js:46-54 | GET `…/template-presets`：status?(ENABLED\|DISABLED，省略即全部)、name?、page?、pageSize? | `listTemplatePresets` | ☑ |
+| 11 | templatePresetApi.js:68-75 | GET `…/template-presets/{presetId}`（无参数；DISABLED 仍返回最后版本文档；普通模板根被拒 fail closed） | `getTemplatePreset` | ☑ |
+| 12 | templatePresetApi.js:92-102 + templatePresetModel.js:71-76 | POST `…/template-presets`：`{name(trim), templateDocument}`（无 period、无 expectedVersion） | `createTemplatePreset` + pmodel `buildPresetCreateBody` | ☑ |
+| 13 | templatePresetApi.js:121-131 + templatePresetModel.js:86-92 | PUT `…/template-presets/{presetId}`：`{expectedVersion, name, templateDocument}` | `updateTemplatePreset` + pmodel `buildPresetUpdateBody` | ☑ |
+| 14 | templatePresetApi.js:150-160 + templatePresetModel.js:102-108 | POST `…/template-presets/{presetId}/disable`：`{expectedVersion, confirm:true, reason}` | `disableTemplatePreset` + pmodel `buildPresetDisableBody` | ☑ |
+| 15 | templatePresetApi.js:185-193 | GET `…/templates/reuse-sources`：orgId、periodType、periodKey 必填，name?、page?、pageSize? | `listTemplateReuseSources` | ☑ |
+| 16 | templatePresetApi.js:215-223 | GET `…/templates/reuse-sources/{templateRootId}`：orgId、periodType、periodKey、versionId（=列表行 enabledVersionId 精确回传） | `getTemplateReuseSource` | ☑ |
+| 17 | templateApi.js:20-22 | 版本语义：`rootVersion`（详情权威）是 PUT/enable/disable/delete 的唯一 expectedVersion 来源；`activeVersion`/`currentDraftVersion` 是只读内容引用，**绝不**充当 expectedVersion；create 无 expectedVersion | tmodel + ulife + udesigner | ☑ |
+| 18 | templateApi.js:26-28 | 幂等语义：每个新逻辑命令铸新键；未知结果用**同一键**重放；推送另按后端幂等（同键重放已提交答案，新键再推发现一切已在目标版本则不写） | udesigner + ulife | ☑ |
+| 19 | templatePresetModel.js:162-238 | `sanitizeSourceDocument`：深拷贝（JSON 往返）不别名源对象；`staffInfo` 清空文本；输入件清除 `options.defaultValue`/`options.value`/`textContent` 与顶层 `textContent`/`value`；static-text（除 staffInfo）设计文本保留；组件 id、绑定名、表格布局、展示结构全保留 | pmodel（移植，含 grid/tab 递归路径修正，见 ⑧ #6） | ☑ |
+
+#### 9. 推送弹窗（旧 `Templates.vue`）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:477-564 | 弹窗：title「推送到本期考核」、width 560、close-on-click-modal=false；目标行「目标周期:{label} · 目标版本:v{targetVersion}」 | pushdlg | ☑ |
+| 2 | Templates.vue:1523-1539 | `resolveHandlingPushTarget`：`discoverPeriods({entryClass:'HANDLING'})` + `parsePeriodDiscovery` + `resolveHandlingPeriod`，带 20000ms 有界超时；拿不到→fail closed，**绝不**回退 CONFIG 选择器、绝不从本地时钟推导 | upush | ☑ |
+| 3 | Templates.vue:1550-1589 | `loadPushPreview`：先解析 HANDLING 权威周期，再 `previewTemplatePush`；`counts/items/itemsTruncated/targetTemplateVersion` 投影；预览响应回填 periodType/periodKey（缺省保留发现值）；失败→`previewError = messageOf(error, '影响预览加载失败，请重试')` | upush | ☑ |
+| 4 | Templates.vue:507-524 | 五行计数：尚未生成考核表(将直接使用新模板) `noForm`、未开始填写的考核表 `notStarted`、草稿考核表(草稿将丢失) `draft`、已拒绝待重填(重填草稿将丢失) `rejected`、受保护考核表(已提交及之后,不会改动) `protectedForms` | pushdlg | ☑ |
+| 5 | Templates.vue:525-532 | `draftsLost > 0` 警告：「将有 N 份未提交草稿被清空，清空后员工需按新模板重新填写。」 | pushdlg | ☑ |
+| 6 | Templates.vue:811-832 | `pushZeroImpact`（`impactedStaff === 0`）与 `pushZeroImpactNotice` 三态（protectedForms>0→warning「当期考核表已提交或已开始评分，不能推送」；alreadyOnTargetForms>0→info「当期考核表已使用该模板版本，无需推送」；否则 info「当期没有可推送的关联员工或考核表」） | upush + pushdlg | ☑ |
+| 7 | Templates.vue:778-804 | `pushItemLines`：按类别（noForm/notStarted/draft/rejected/protected，计数键 protected 特判 `protectedForms`）取服务端截断后人名，`staffName \|\| String(staffId)` 以「、」连接 | upush + pushdlg | ☑ |
+| 8 | Templates.vue:839-850 | `pushDraftNotTarget`（`currentDraftVersion && targetVersion && 不等`）+ `pushDraftWarningText` 逐字 | upush + pushdlg | ☑ |
+| 9 | Templates.vue:540 | `itemsTruncated` 提示「影响明细较多，仅展示部分人员。」 | pushdlg | ☑ |
+| 10 | Templates.vue:1590-1611 | `confirmPush`：submitting/loading/previewError 守卫；zeroImpact→warning(notice.title) 且不发写；reason 空→「请输入推送原因」；未勾选→「请勾选确认」 | upush | ☑ |
+| 11 | Templates.vue:1613-1629 | 推送成功：zeroImpact→info「推送已完成，当前没有需要更新的考核表」，否则 success「推送成功，受影响的考核表已使用新模板」；随后 `loadTemplates()` | upush | ☑ |
+| 12 | Templates.vue:1630-1637 | 失败：`modal.submitting=false` + error(messageOf(error, '推送失败，请重试'))，弹窗不关可带新 key 重试（推送**不做**调用方冻结重放，依赖后端幂等） | upush | ☑ |
+
+#### 10. 标准母版（预设）管理（旧 `Templates.vue` + `templatePresetModel.js`）
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:286-397 | PRESET 区：跨周期管理（无周期选择器）；筛选栏（状态 select 仅 `已启用/ENABLED`、`已停用/DISABLED`；名称搜索；「新建标准母版」`v-if="canWrite"`（无周期条件）；刷新） | preset + upre | ☑ |
+| 2 | Templates.vue:343-384 | 母版表格：名称（纯文本不可点，min-width 220）、状态（tag，`getPresetStatusType`：ENABLED→success、DISABLED→danger、其他 info；label 取 `PRESET_STATUS_LABELS` 已启用/已停用）、创建/更新（**扁平字段 `updatedByName`/`createdByName` 字符串**，与模板区对象投影不同）、操作（`status==='ENABLED' && canWrite` → 编辑/复制/停用；DISABLED → 灰色「已停用，仅供查看」；其他 `-`） | preset + upre | ☑ |
+| 3 | Templates.vue:386-396 | 分页同构；初始 `{current:1,pageSize:20,total:0}` | preset + upre | ☑ |
+| 4 | Templates.vue:1682-1711 | `loadPresets`：params `{page,pageSize}` + 可选 `status`/`name`；`presetRequestSeq` 防乱序；失败文案「标准母版列表加载失败，请点击重试」+ 清行 | upre | ☑ |
+| 5 | Templates.vue:1717-1740 | 三个入口：新建（三 id 全 null）、编辑（`presetEditorId=record.presetId`）、复制（`presetEditorCopyFromId=record.presetId`）；均先重置对侧 id 空间（`resetPresetEditorProps`，:1646-1650） | view + udesigner | ☑ |
+| 6 | Templates.vue:1747-1795 | `handlePresetDisable`：inFlight/frozen 检查同模板；预读 `getTemplatePreset(record.presetId)`；详情无效→error「标准母版详情无效，请刷新后重试」；`canApplyPresetLifecycle('disable', status)` 不通过→error「标准母版当前状态为「X」，无法停用」+ `loadPresets()`；文案「停用标准母版「name」后，它将不能再被取用为设计来源；已创建的考核模板与员工考核不受影响。是否继续？」 | upre | ☑ |
+| 7 | Templates.vue:1796-1826 | `confirmPresetDisable`：inFlight/loading 守卫；frozenCommand 直接重放；原因空→「请输入停用原因」；未勾选→「请勾选确认」；`frozenCommand={body: buildPresetDisableBody(rootVersion, reason), key}` | upre | ☑ |
+| 8 | Templates.vue:1827-1869 | `executePresetDisable`：成功→success「操作成功」+ `loadPresets()`；stale→warning + 关 + 刷；unknown→页面级冻结 `{presetId,presetName,body,key}` + error「…。结果未知，本次操作已冻结，请重试提交或取消。重试不会重复提交。」；其余→error | upre | ☑ |
+| 9 | Templates.vue:1870-1889 | `releasePresetLifecycleFreeze`（按 key 归属）+ `openFrozenPresetDisableModal`（只重放同 body/key） | upre | ☑ |
+| 10 | templatePresetModel.js:122-126 | `canApplyPresetLifecycle(action, status)`：edit/disable 均要求 `status==='ENABLED'` | pmodel | ☑ |
+| 11 | templatePresetModel.js:134-136 | `isPresetReusable(preset)`：`Boolean(preset) && status==='ENABLED'`（旧为死导出，本卡在来源注入前复查时启用，见 ⑧ #7） | pmodel + usource | ☑（补齐既定意图） |
+| 12 | Templates.vue:289-299 | 母版未决操作页面级告警（「存在未决操作（结果未知），已冻结」+「重试提交」；提示文案「…关闭本页不会解除这次未完成的操作。」） | view + upre | ☑ |
+
+#### 11. 页面级编排与编辑器保存后处理
+
+| # | 旧源码位置 | 核对内容 | 新实现位置 | 打勾 |
+|---|---|---|---|---|
+| 1 | Templates.vue:1024-1059 | 入口分发：`handleCreate`/`handleCopy`/`handleEdit`/`handleViewDetail`/`handleCommand`（edit/enable/enableNewVersion/disable/delete/push 六命令） | view | ☑ |
+| 2 | Templates.vue:1407-1441 | `handleEditorSaved(savedResourceId, targetPeriod)`：关编辑器；preset 模式仅 `loadPresets()` 返回；目标周期与页面周期不同→`applyPeriodFromDiscovery`（失败则 `loadTemplates()`），否则 `loadTemplates()`；`savedResourceId` 非空→开详情抽屉（`currentTemplateId`、`readOnlyVersion=null`、`drawerDetail=null`） | view | ☑ |
+| 3 | Templates.vue:1442-1463 | 抽屉内入口：`handleEditFromDetail`/`handleCopyFromDetail`（copySourcePeriod=页面周期）/`handleLifecycleFromDetail` | view | ☑ |
+| 4 | Templates.vue:886-913 | 页面级格式化函数族（formatPeriodLabel、getStatusType/Label、getContentTypeLabel、getEvaluationTypeLabel、formatAuditPerson、formatAuditTime） | view（或模块内共享格式化） | ☑ |
+| 5 | Templates.vue:867-877 | created：一次性权限判定，仅 canRead 才加载周期发现 | ulist | ☑ |
+
+#### 12. 权限码
+
+| 权限码 | 旧使用处 | 新实现 | 打勾 |
+|---|---|---|---|
+| `perf:template:read` | `Templates.vue:869`（canRead；无权限整页无访问权限面板） | ulist（`usePermission().hasPermission`） | ☑ |
+| `perf:template:save` | `Templates.vue:870`（canWrite；模板与母版全部写入口唯一闸门，母版无独立权限码） | ulist/upre（同码） | ☑ |
+| 菜单能力 `perfV2Template` | 旧 `templateApi.js:16`、`index.js:34` 注释（非代码硬编码） | 路由鉴权走全局菜单软拦截（D15），页面不另判 | ☑ |
+
+权限码穷举核对结论（对照旧 `src/views/performance/v2/templates/` 全目录 grep）：旧侧**仅此两个码**，在 `Templates.vue:867-873` 的 `created()` 内经 `checkCurrActionAuthed` 一次性求值；`TemplateDetail.vue:137/142` 的 `canWrite`/`hasWritePermission` 均为父级传入的 Boolean prop（非第三码），`TemplateEditor.vue` 无任何权限判定。旧侧全部按钮显隐均由这两个布尔量 + 周期状态派生（`canWriteSelectedPeriod = canWrite && hasValidPeriod && selectedPeriodWritable`，:766-770；`canPushCurrentPeriod = canWrite && row.status==='ENABLED'`，:1473；`canEnableNewVersion = canWriteSelectedPeriod && ...`，:1477/:1488）。新侧同构：`useTemplateList.ts:117-118` 求同两码，派生谓词同文件内 `rowXxxVisible`，控制层级同为**按钮显隐**（旧侧亦无接口级权限拦截，契约零改动不含权限字段）。
+
+### ③ 差异汇总（T-0041）
+
+| # | 差异 | 类别 | 依据 |
+|---|---|---|---|
+| 1 | 设计器由 vendored `v-form-designer`（UMD 3.05MB，`main.js:37-38,57` 全局注册）改为**自研轻量结构化设计器**（KPI 行增删/上下移 + 三文本编辑 + T-0035 渲染层预览） | 任务卡授权（D13 路线 A、D6.4、LI-045/LI-119） | `docs/tasks/T-0041.md` §2/§5；`docs/decisions.md` D6.4/D13 |
+| 2 | 设计器文档入口由 `vForm.setFormJson/getFormJson` 组件 API 改为「结构化配置 ⇄ formJson 纯函数」；`designerReady` 重试 5 次 nextTick 的「设计器未就绪」分支不再存在（新设计器无异步插件装载） | 等价改写 | 任务卡 §4.4；旧 `TemplateEditor.vue:723-755` |
+| 3 | 「设计器内预览按钮」（旧 `designerConfig.previewFormButton:true`）改为设计器内常驻只读预览面板（T-0035 `VFormJsonRenderer`） | 等价改写（能力保留） | 旧 `TemplateEditor.vue:358` |
+| 4 | 保存前新增**前端结构自检**（marker/首表/类型白名单/id 唯一/4n+14/位置名），失败给出可操作提示；后端仍为最终权威 | 增量（补齐旧代码未接线的既定意图，不改业务规则） | 旧 `templateModel.js:76-79,210-214` 注释；后端 `PerformanceV2KpiAdjustmentV1Binding.java` |
+| 5 | `readOnlyVersion` 死 prop 与 `@refresh` 死监听不迁 | D17 死代码剔除 | 旧 `TemplateDetail.vue:143`、`Templates.vue:414`（见 ⑧ #1/#8） |
+| 6 | `sanitizeSourceDocument` 的 grid/tab 递归路径按 VForm 真实子键（grid→`cols[]`、tab→`tabs[]`）修正（旧按 `widget.widgetList` 递归，命中不了子节点） | 纯前端最小修复（D17.1 口径：不改变业务规则；门禁文档只含 table/table-cell，实际不可达） | 旧 `templatePresetModel.js:205-208` vs `vformDocumentAdapter.js:473-490` |
+| 7 | 来源注入前启用 `isPresetReusable(row)` 复查（旧为死导出，过期列表行可注入已停用母版） | 纯前端最小修复（D17.1 口径） | 旧 `templatePresetModel.js:134-136`、`TemplateEditor.vue:1428-1447` |
+| 8 | `formatDateTime` 与 `formatAuditTime` 两个完全重复函数合并为一个工具函数；数字时间戳（无 `T`）显式按原样截断，不引入新格式 | 去重（行为等价） | 旧 `TemplateDetail.vue:268-271,276-279` |
+| 9 | EP 升级适配（Vue2→Vue3）：`slot=`/`slot-scope`→`#default="{row}"`、`:visible.sync`→`v-model:visible`、`@keyup.enter.native`→`@keyup.enter`、`size="mini"`→`small`、`el-link`/`el-dropdown` 插槽 API、mixin→composable、`data(){}`+`methods`→`<script setup>` | 框架适配 | 旧 `Templates.vue`/`TemplateEditor.vue`/`TemplateDetail.vue` 全文 |
+| 10 | 硬编码色值 → 设计令牌：`#ebeef5`→边框令牌、`#303133`→主文本、`#606266`→次文本、`#909399`→占位/弱提示、`#666`/`#999`→辅助文本、`#e6a23c`→警告色 | D18 | 旧 `Templates.vue:1894-1924`、`TemplateEditor.vue:1520-1533`、`TemplateDetail.vue:306-315` |
+| 11 | 布局/尺寸常量（列宽 90/110/120/170/190/180、drawer 860px、dialog 480/560/960/1420px、popover 240px、page-sizes [10,20,50,100]、默认 pageSize 20）原样保留 | 保留旧行为 | 旧对应行 |
+| 12 | 文案全部逐字承接（含「操作成功」「重试不会重复提交」「已停用，仅供查看」等） | 保留旧行为 | 旧对应行 |
+| 13 | `src/app/router.ts` 零改动（路由记录写模块 `routes.ts`，经 T-0038 既有 spread 挂载；避免重复路由） | 实现方式说明 | `src/app/router.ts:241`；任务卡 §6 |
+| 14 | 根 id 字段以 `templateId`（母版 `presetId`）为权威读取（后端投影 `PerformanceV2TemplateResource.java:20`），页面侧 `templateId ?? id` 兼容；**不改写任何线上字段** | 契约零改动下的口径校正 | 旧 `Templates.vue:1033,1046,1090,1505,1727`；旧 `templateApi.js:57-59` 文档口径与线上面不一致（见 ⑧ #3） |
+| 15 | 复制名称 `原名 + ' (副本)'` 可能超 100 字符上限（旧必败）——本卡按 D17.1 之前口径**保持旧行为原样**（不静默截断），仅在提交前由既有名称校验报出，登记待 Owner 裁定 | 保持旧行为（不擅改业务规则） | 旧 `TemplateEditor.vue:634` + `shared/validation.js:261-263`（见 ⑧ #4） |
+| 16 | 生命周期周期口径（旧即双口径，本卡第二轮返工 G3 已按旧补齐）：enable/disable **写体** `effectiveFromPeriod` 取 `getPeriodParams()`（页面当前周期，旧 `Templates.vue:1273,1279`）；**预读 scope 与命令捕获周期**取 `record.effectiveFromPeriod || getPeriodParams()`（旧 `:1100-1104`，命令周期见 `:1299` `modal.period || this.getPeriodParams()`），成功后详情重读与冻结重放 targeting 该捕获周期；delete 不带该字段。第一轮曾漏留捕获周期（仅预读用到），返工已在 `useTemplateLifecycle.open()` 留存 `capturedPeriod` 并供 `handleConfirm`/`openFrozenModal` 使用 | 保持旧行为（接口契约零改动）+ 补齐旧口径 | 旧 `Templates.vue:1100,1273,1279,1283-1290`（见 ⑧ #2） |
+| 17 | 复用来源（reuse-sources）接口本卡经编辑器「选择来源」消费；员工配置入口（`EmployeeConfigEditor.vue` 的 source-org props）不在本卡范围（T-0038 已交付页面的绑定模板弹窗改跳本路由占位） | 范围切分 | 旧 `TemplateEditor.vue:335-342`；T-0038 核对表第十一节之二 |
+| 18 | 周期发现成功但无有效选中周期时，新增显式空态「请选择已发现的考核周期」（旧 `Templates.vue:35-66` 在该分支下除页头外完全空白） | 增量（纯前端最小修复，不改变任何业务规则；已登记 ⑧ #16） | 旧 `Templates.vue:35-66` 分支穷举 |
+
+### ④ 能力边界对照（旧设计器独有能力 · 业务未用 · 不承接）
+
+| # | 旧 bundle 能力 | 业务未用依据 | 处置 |
+|---|---|---|---|
+| 1 | 自由拖拽画布 / 任意组件类型（grid、grid-col、tab、tab-pane、card、sub-form、radio、date、input、number、select、checkbox…） | 业务文档只允许 static-text + textarea（`templatePresetModel.js:24-26` 门禁证明）；后端首表内非白名单类型 fail closed（`PerformanceV2KpiAdjustmentV1Binding.java:91-95,548-554`） | 不承接（任务卡 §5.1 明令） |
+| 2 | `designerConfig` 九项关闭能力：`languageMenu`/`externalLink`/`formTemplates`/`eventCollapse`/`clearDesignerButton`/`importJsonButton`/`exportJsonButton`/`exportCodeButton`/`generateSFCButton`/`resetFormJson`（全 false） | 旧 `TemplateEditor.vue:352-364` | 不承接 |
+| 3 | 事件函数体系（`formConfig.functions`/`onFormCreated`/`onFormMounted`/`onFormDataChange`） | 仅作 adapter 缺省补齐（`vformDocumentAdapter.js:35-39`），scaffold 不含（`scaffold.json:2-6`） | 不承接 |
+| 4 | undo/redo 历史、节点树抽屉 | bundle 内置（`VFormDesigner.umd.js:72333`），业务无交互依赖 | 不承接 |
+| 5 | bundle 内置「保存表单」按钮（`saveFormToServer`，带 legacy actor 传输） | 旧 `TemplateEditor.vue:756-761` 注释明确忽略该传输，改走自有冻结命令 | 不承接 |
+| 6 | 运行值回填 `options.defaultValue` | 业务在来源注入时主动清除（`templatePresetModel.js:20-23,225-238`） | 不承接 |
+| 7 | `v-form-render` 只读渲染组件 | 仅详情预览用；新仓以 T-0035 `VFormJsonRenderer` 等价承接 | 等价承接 |
+| 8 | V1 考核表设计器（`/performance/FormDesigner`） | T-0037 范围 | 不做 |
+| 9 | 权重合计 100 校验、KPI 行数上下限、重复绑定查重 | 旧模板设计器**没有**这些前端校验（`declaredKpiTotal` 恒为常量 100；权重是 static-text 占位；后端权威） | 不新增（严禁臆造业务规则） |
+| 10 | 硬编码流程表单改 formJson | 任务卡 §7 明令不做 | 不做 |
+
+### ⑤ 门禁与工程规范核验
+
+| 项 | 依据 | 核验情况 | 打勾 |
+|---|---|---|---|
+| 单文件 ≤400 行（跳过空行与注释） | D18 / ESLint `max-lines` | 第一轮 39 个文件逐一实测无一超标（最高 `useTemplateDesigner.ts` 397、`TemplatesView.vue` 398）。第二轮返工（B2 关闭面 + G10 等）令 `TemplatesView.vue` 增至 411 有效行，按「先拆分再增长」拆出 `composables/templateOverlayClose.ts`（五个 overlay 关闭面）与 `composables/templateRowCommands.ts`（行命令分发，旧 `Templates.vue:1053-1059`）；`useTemplateLifecycle.ts` 增长前先拆出 `composables/templateLifecycleTypes.ts`（纯类型）。最终 35 个改动/新增 src+tests 文件逐一用 `max-lines` 规则实测，无一超标 | ☑ |
+| 无硬编码色值 | D18 / `pnpm check:colors` | 旧硬编码色全部映射设计令牌（见 ③ #10）；`check:colors` 扫描 1004 文件通过 | ☑ |
+| 无硬编码字号 | AGENTS.md §6 / 人工审计（无机器门禁） | 24 处 `font-size:12px` 收敛为 `var(--font-size-mini)`（tokens.scss:247 同值，零视觉差异）；3 处 13px + 1 处 16px 无对应令牌，原样保留并登记 ⑧ #20 待 Owner 裁定 | ☑ |
+| 页面不直调 axios / `@/core/http` | D18 / `no-restricted-imports` | 全部接口收口 `src/api/performance-v2-settings/`（`index.ts` 聚合导出）；eslint 实跑 0 error | ☑ |
+| 写命令错误归一化（BusinessError → 共享谓词） | 任务卡 §6 / T-0038 #23/#37/#45 同案 | 新增 `models/template-write-error.ts` 的 `normalizeTemplateWriteError`（按 `.raw` 形状判别，不复用 `preservedResultOf` 的漏冻结与 `unwrapResultError` 的 `code>=400` 误冻结两条路线）；`useTemplateLifecycle` / `useTemplateDesignerSubmit` / `useTemplatePresets` 三处 catch 入口一次性归一化后再喂谓词；删除 `useTemplatePresets` 本地重复的 `isUnknownResult` 改共享层 `isUnknownResultError`；单测以**真实 BusinessError 形态**锁定 stale / frozen / inUse / 幂等不符 / 未知结果五分支 | ☑ |
+| Prettier 格式 | D18 | `prettier --check .` 全仓通过 | ☑ |
+| 类型检查 / 生产构建 / 全量门禁 | 任务卡 §9 | `vue-tsc -b --force` 全仓 0 error；`pnpm verify` 退出码 0 | ☑ |
+| 单元测试（不依赖真实后端） | D19 / 任务卡 | 第一轮新增 11 个 spec 共 173 用例；第二轮返工新增 `use-template-sources`(15)、`designer-recovery`(15)、`preset-disable-dialog`(9)、`ep-controlled-input`(3)、`template-row-commands`(6) 5 个 spec 共 48 例，并扩充 `use-template-list`/`use-template-presets`/`use-template-lifecycle`/`template-preset-model`/`template-model`/`use-template-designer`/`templates-view` 既有 spec。全部 mock/fixture，无网络依赖；模块目录 **34 spec / 596 用例全绿**，全仓 189 spec / 3592 用例全绿 | ☑ |
+| 权限码与旧页一致 | AGENTS.md §6 | `perf:template:read` / `perf:template:save` 逐字符一致，统一 `usePermission().hasPermission` | ☑ |
+| 复用 performance-shared / flow/dynamic-form，不重复移植 | 任务卡 §6 | 周期发现 `usePeriodDiscovery`、`entryClassForPath`、错误谓词 `resultReasons`、`toOrgCascaderTree`、`VFormJsonRenderer`、`tryNormalizeVFormDocument` 全部只读复用；**未复制任何函数体** | ☑ |
+| 逻辑与视图分离 | AGENTS.md §6 | 业务计算/校验/命令构造下沉 `models/` 与 `composables/` 纯函数 | ☑ |
+| 中文注释与文档 | D5 | 代码注释、提交信息、核对表全中文 | ☑ |
+| 并发隔离（改动面） | 任务卡 §6 | 仅改 `src/api/performance-v2-settings/**`、`src/modules/performance-v2-settings/**`、`tests/unit/modules/performance-v2-settings/**`、`docs/checklists/performance-v2-settings.md`（追加）、`docs/migration-ledger.md`（仅本路由行）；未触碰公共层、performance-shared、并行兄弟模块、package.json 与主控独占文档 | ☑ |
+| 旧问题只登记不擅改 | 红线 | ⑧ 节专条登记；D17.1 口径最小修复 3 处（③ #6/#7/#8）均注明依据 | ☑ |
+
+### ⑥ 单测覆盖清单（T-0041 新增）
+
+| 文件 | 覆盖要点 |
+|---|---|
+| `template-model.spec.ts` | 四个常量与白名单；`validateTemplateFormName` 边界（空/纯空格/100/101/非字符串）；`buildCreateBody`（无 expectedVersion、trim、冻结元数据）；`buildUpdatePatch` 恰五字段；`buildUpdateBody`（patch + expectedVersion）；`canApplyTemplateLifecycle` 真值表；`cloneTemplateDocument` 不别名；`isCompleteDocument`；`collectBusinessWidgets`（跳过布局件/无表返回空）；`describeDocumentShape` 计数与 marker |
+| `kpi-adjustment-structure.spec.ts` | 结构化→formJson 生成；formJson→结构化反解析；往返无损（n=1/2/3/5）；14 绑定字段投影（末 14 位严格等于 FIXED_NAMES_ORDER 且唯一）；scaffold 适配（parse→n=1 占位文本；build→归一化 scaffold 深相等）；后端不变量镜像（marker/首表/类型白名单/id 文本非空唯一/4n+14 且 n≥1/位置名精确）；非法文档 fail-closed（缺 marker、缺表、未知类型、id 重复、业务件数非 4n+14、位置名错位） |
+| `template-preset-model.spec.ts` | 三体（create 无 period/expectedVersion；update 三字段；disable 三字段）；`canApplyPresetLifecycle`；`isPresetReusable`；`sanitizeSourceDocument`（staffInfo 清空、输入件三处运行值清除、静态设计文本保留、深拷贝不别名、非文档入参返回 null、grid/tab 子键递归） |
+| `template-api-contract.spec.ts` | 16 个函数逐个断言 method/url/params/data/headers（Idempotency-Key）/showError/preserveResultError；delete 不带 effectiveFromPeriod；push 恰四字段；读操作不设两个开关 |
+| `use-template-list.spec.ts` | 权限与 `canWriteSelectedPeriod`；参数装配（status/staffName 有值才带）；seq 迟到守卫；fail-closed 清行；筛选/分页重置；周期切换清空；三个行可见性谓词；`staffAssociationView` 三态 |
+| `use-template-lifecycle.spec.ts` | 权威预读与门（delete 关联数>0 文案、状态不符文案）；三种确认体形状；错误分流六分支；未知结果页面级冻结 + 同 key 重放；冻结期拒新命令；`rereadChangedDetail` 无条件重读与抽屉投喂；**新 http 通道 `BusinessError` 形态五分支**（stale warning+刷新 / frozen error 不刷新 / inUse error+刷新 / 幂等不符 warning+刷新 / 传输失败→`pageFrozen` 置位且弹窗不关、消息含「结果未知」） |
+| `use-template-push.spec.ts` | HANDLING 周期解析与 fail-closed；预览投影；`pushZeroImpact`/`pushZeroImpactNotice` 三态；`pushDraftNotTarget`；`pushItemLines`；确认前三道守卫；成功双文案；失败保持弹窗 |
+| `use-template-designer.spec.ts` | 四态初始化与 loadSeq 乱序防护；命令装配与 kind 路由（template/preset 两 id 空间）；STALE 恢复链（重读→勾选→新 key 重建）；冻结重放；来源注入（消毒 + `isPresetReusable` 复查）；`resolveSavedResourceId` 优先序；**`BusinessError` 形态两分支**（包 `PERF_STALE_VERSION` → `stalePending` 为真进入恢复链；传输失败 → `replayPending` 置位、`loading` 复位、消息含「结果未知」并同键重放） |
+| `templates-view.spec.ts` | 管理模式切换与互不污染；无读权限面板；周期三态；冻结告警；详情/编辑器/推送/母版停用弹窗挂载与事件接线；内含 `describe('TemplateDetailDialog')` 覆盖详情弹窗基本信息字段渲染、版本下拉与历史只读、`detail` prop 直消费条件、渲染失败降级、操作按钮显隐与冻结提示条件（旧 `TemplateDetail.vue` 的组件级覆盖并入本 spec，不单列文件） |
+| `template-write-error.spec.ts` | `normalizeTemplateWriteError` 三路径 + 旧形状透传；**全部以真实 `BusinessError`（`@/core/http`）造错**：code 400 且 `.raw` 为 Result → 还原 `.raw` 且 `isStaleVersionError===true`；code 500 且 `.raw` 为 Result → 仍走 `.raw`（证明不做 code 量级误判）且 `isInUseError===true`；code -1 且 `.raw` 为 AxiosError / HTML 体 / null → 还原为不带数值 code 的 Error 且 `isUnknownResultError===true`；普通 Error / 字符串 / 裸 Result 原样透传；各形态下 `messageOf` 取文 |
+
+### ⑦ 验证记录（T-0041 会话实际执行）
+
+> 全部命令在 worktree `D:\hf-project\oa-worktrees\oa-web-T-0041`（分支 `feat/T-0041-perf-v2-templates`，基线 `226ef53e00a70357fc65b3744a46e4d9bc46d225`）内实跑；后端未启动，单测全部 mock/fixture（D19）。表中为**最终态**退出码；开发过程中经两轮收敛（第一轮组件/页面类型错误清零，第二轮写命令错误归一化 + 字号令牌），每轮均复跑下表全部命令。
+
+| 命令 | 退出码 | 关键输出 |
+|---|---|---|
+| `pnpm install` | 0 | Done in 9.3s（Ignored build scripts 提示为仓库既有配置，非本卡引入） |
+| `pnpm exec vue-tsc -b --force` | 0 | 全仓库 0 error（本卡新增/修改文件全部清零） |
+| `pnpm verify` | 0 | `typecheck`（`vue-tsc --noEmit`）→ `lint`（`eslint .`）→ `format:check` → `check:colors` → `test:unit` → `build`（`vue-tsc -b && vite build`）逐项通过，`✓ built in 29.18s` |
+| `pnpm vitest run tests/unit/modules/performance-v2-settings` | 0 | 29 个 spec 全过，527 用例全过（其中本卡新增 11 spec / 173 用例：template-model 19、kpi-adjustment-structure 20、template-preset-model 12、template-api-contract 14、use-template-list 15、use-template-lifecycle 24、use-template-push 15、use-template-designer 25、use-template-presets 16、templates-view 13、template-write-error 9；`api-contract.spec.ts` 由 7 条路由断言扩到 8 条） |
+| `pnpm vitest run`（全量回归，附加） | 0 | 184 个 spec / 3523 用例全绿 |
+| `pnpm exec eslint`（本卡全部改动路径：`src/modules/performance-v2-settings`、`src/api/performance-v2-settings`、`tests/unit/modules/performance-v2-settings`） | 0 | 0 error / 0 warning |
+| `pnpm exec prettier --check .` | 0 | All matched files use Prettier code style! |
+| `pnpm check:colors` | 0 | 通过：未在 src/ 中发现硬编码色值（共扫描 1000 个文件） |
+| `pnpm exec eslint <文件> --rule '{"max-lines":["error",{"max":400,"skipBlankLines":true,"skipComments":true}]}'`（39 个新增/修改文件逐一实测） | 0 | 全部 ≤400 有效行，无一触发 |
+
+#### 未验证项（如实上报）
+
+1. **真实后端运行时未验证**（D19）：后端未由本会话启动，全部单测为 mock/fixture；「接口契约零改动」仅经静态比对（旧 `templateApi.js` / `templatePresetApi.js` 逐函数对照）+ 单测对 method/url/params/data/headers 的断言保证，未经真实 HTTP 往返。需 Owner 起本机联调后端后由人工走查。
+2. **`vue-tsc --noEmit` 在本仓库为空跑**：根 `tsconfig.json` 为 `files: []` + references 的解决方案式配置，`--listFilesOnly` 返回 0 个文件、恒 exit 0。因此 `pnpm verify` 的 `typecheck` 步不构成实质类型门禁；本卡以 `pnpm exec vue-tsc -b --force`（与 `pnpm build` 同口径）为权威类型门禁并已实跑通过。建议后续任务卡验证命令直接写 `vue-tsc -b`（已向主控上报）。
+3. **结构化设计器 `k≥2` 的组件 id 命名约定为前端推导**：后端 `PerformanceV2KpiAdjustmentV1Binding.java` 只要求 id「文本、非空、唯一」，未规定命名格式；`k=1` 沿用旧 scaffold 既有 id，`k≥2` 由本卡按 `biz_kpi{k}_{role}` / `statictext_kpi_row_{k}_{j}` 推导。已登记待 Owner 与后端确认（不影响通过性，后端不校验格式）。
+4. **旧 scaffold `.json` 未字节级复制**：`kpi-adjustment-v1-scaffold.json` 因 Prettier 会重排 JSON 格式而无法原样落盘（D18 禁止扩大 `.prettierignore`），改为在 `kpi-adjustment-scaffold.ts` 中以 TS 字面量承载，JSDoc 记录旧文件 SHA-256 `9804697FC53B2B39BDFC4E626B735C2D2F442CF4B3D87AC11AEEF81F053D590E` 以备比对。语义等价经单测断言（parse→build 往返归一化 scaffold 深相等）。
+5. **首轮 `use-template-lifecycle.spec.ts` 的 inUse 用例实际未覆盖 inUse 分支**（自报）：该用例以 `disable` + `DRAFT` 详情触发，写命令在域门处已被拦下，断言通过但走的是域门分支。第二轮新增的 `BusinessError` inUse 用例已改用 `enable` 从 DRAFT 根放行以真实覆盖该分支；既有用例按「不删不改」原则原样保留，建议后续另卡修正。
+6. **13px / 16px 字号无令牌可映射**：tokens.scss 仅有 12/14/15 三档，取最接近档有 1px 视觉差异，新增档位属公共层修改须单独成卡，故原样保留（见 ⑧ #20）。
+
+### ⑧ 候选旧问题清单（仅上报不修改，由 Owner 逐条裁定）
+
+1. `frontend/src/views/performance/v2/templates/Templates.vue:414` —— 给 `<template-detail>` 绑 `@refresh="loadTemplates"`，但 `TemplateDetail.vue:117-122` 全文只 emit `edit/copy/lifecycle`，从不 emit `refresh`：死监听，永不被触发；详情内操作后的列表刷新实际依赖生命周期成功路径的 `loadTemplates()`。新实现不迁该绑定。
+2. `frontend/src/views/performance/v2/templates/Templates.vue:1100,1104` vs `:1273,1279` vs `:1283-1290` —— 生命周期写入口周期口径不一致：预读与冻结命令用 `record.effectiveFromPeriod || getPeriodParams()`，enable/disable 确认体用 `this.getPeriodParams()`（页面当前选中周期），delete 则不带 `effectiveFromPeriod`。行/详情周期与页面周期不同（例如抽屉以另一 scope 打开后触发）时，写入口周期与预读 scope 可能不一致。新实现按「接口契约零改动」原样承接三种形状，提请与后端逐字段核对。
+3. `frontend/src/api/performanceV2/templateApi.js:57-59` vs `PerformanceV2TemplateResource.java:20`（后端只读） —— 文档口径称根 id 字段为 `id`，而旧页面全程读 `record.templateId`/`detail.templateId`、后端投影字段名也是 `templateId`；`templatePresetApi.js:183` 又出现第三种命名 `templateRootId`。三处命名混存，若后端列表 JSON 实际字段与文档不符则旧页面取值为 undefined。新实现以 `templateId` 为权威并做 `templateId ?? id` 兼容，**未改写任何线上字段**，提请 Owner/后端确认后统一文档。
+4. `frontend/src/views/performance/v2/templates/TemplateEditor.vue:634` + `frontend/src/views/performance/v2/shared/validation.js:261-263` —— 复制名称 `原名 + ' (副本)'` 在源名接近 100 字符时必然超过上限，被名称校验拒绝而输入框 maxlength=100，保存必败且后缀硬编码。新实现保持旧行为（不静默截断），提请裁定是否截断或改后缀策略。
+5. `frontend/src/views/performance/v2/templates/templateModel.js:210-214` —— `describeDocumentShape` 注释承诺「so the editor can surface immediate feedback」，但全仓无生产调用方（仅定义处与单测），4n+14 反馈用户从未看到。新实现补齐保存前结构自检（后端仍权威），属完成既定意图。
+6. `frontend/src/views/performance/v2/templates/templatePresetModel.js:205-208` —— `sanitizeWidget` 对 grid/tab 按 `widget.widgetList` 递归，而 VForm 真实子键是 grid→`cols[]`、tab→`tabs[]`（同仓 `vformDocumentAdapter.js:473-490` 佐证）：含 grid/tab 文档的内部输入件运行值不会被消毒。当前门禁文档只含 table/table-cell，属防御性死路径；新实现按真实子键修正（D17.1 口径最小修复，行为等价）。
+7. `frontend/src/views/performance/v2/templates/templatePresetModel.js:134-136` + `TemplateEditor.vue:1428-1447` —— `isPresetReusable` 为死导出；`usePresetSource` 用行 `presetId` 直接取详情，使用前未复查 `status==='ENABLED'`，列表加载后该母版可能已被停用（后端对 DISABLED 仍返回文档），过期列表行可把已停用母版注入编辑器。新实现注入前启用该复查（D17.1 口径最小修复）。
+8. `frontend/src/views/performance/v2/templates/TemplateDetail.vue:143` —— `readOnlyVersion` prop 声明后组件内再无读取（历史只读实际由 `viewVersion !== null` 决定），调用方 `Templates.vue:1047,1437` 也只置 null；其存在使版本选择器 `v-if="!readOnlyVersion"` 恒真。新实现按 D17 删除该死 prop。
+9. `frontend/src/views/performance/v2/templates/TemplateDetail.vue:268-271` 与 `:276-279` —— `formatDateTime` 与 `formatAuditTime` 实现完全重复；且 `String(time).replace('T',' ').substring(0,16)` 对数字时间戳（无 `T`）会原样吐长数字。新实现合并为一个函数并显式处理（行为等价）。
+10. `frontend/src/views/performance/v2/templates/TemplateDetail.vue:205-218` vs 父级 `Templates.vue:414` —— 死监听与「详情页缺推送到本期入口」并存：详情冻结提示文案（`TemplateDetail.vue:112`）明说「推送到本期」不受影响，但抽屉按钮区（`:116-123`）没有该按钮（仅列表页有），用户可能在详情页找不到操作。新实现按旧交互原样承接（不加按钮），提请裁定。
+11. `frontend/src/views/performance/v2/templates/TemplateDetail.vue:191` —— `availableVersions` 排序 `b-a` 对数字版本号正确，若后端改发字符串版本号会得 NaN 比较（顺序错乱不抛错）；`lifecycleHistory` 缺失时只能切启用/草稿两个版本。新实现保持旧排序并在核对表注明降级形态。
+12. `frontend/src/views/performance/v2/templates/Templates.vue:778-788` vs `templateApi.js:249-250` —— 推送预览人名行按 `items.noForm/notStarted/draft/rejected/protected` 取键，计数却用 `protectedForms`（countKey 特判）；API 注释只称 "capped per-category staff details" 未给键名。若后端 items 键名不同，人名行静默不显示而计数仍准确。新实现按旧键名原样读取，提请与后端 preview 响应核对。
+13. `frontend/src/views/performance/v2/templates/Templates.vue:1159-1174` —— `rereadChangedDetail` 在生命周期成功后无条件发一次详情 GET，即使抽屉未打开（仅按 `detailVisible && currentTemplateId===templateId` 决定是否消费结果）：非缺陷，可优化点，新实现原样承接。
+14. `frontend/src/views/performance/v2/templates/TemplateEditor.vue:609-618` —— 复制默认目标周期在 `discoverablePeriods` 为空或页面周期不可写时静默为 `''`，直到提交才报「请选择有效的目标生效周期」，提示滞后。新实现保持旧行为（提交期校验），登记待裁定。
+15. `frontend/src/views/performance/v2/templates/TemplateEditor.vue:742-747,751-755,922-925` —— 设计器未就绪（旧为全局插件未注册或 nextTick 重试耗尽）时 `getDesignerDocument()` 返回 null，提交提示「模板文档为空，请先编制模板内容」，与实际（设计器加载失败）不符；排障信息不足。新实现因自研设计器无异步装载，该分支自然消失（③ #2），此处仅登记旧缺陷。
+16. `frontend/src/views/performance/v2/templates/Templates.vue:35-66`（周期状态分区）—— 若 CONFIG 发现成功、items 非空但全部不可写且 route query 也不匹配任何项，则无有效周期时模板主内容分支与 PRESET 分支都不成立，页面除页头外完全空白（`noPeriodsAvailable` 只覆盖 items 为空）。新实现按旧行为承接并补一个「有周期但无可选周期」显式空态（纯前端最小修复，不改变任何业务规则）。
+17. `frontend/src/views/performance/v2/templates/TemplateEditor.vue:1646-1650`（`resetPresetEditorProps`）—— 两个 id 空间（templateId/presetId）每次进入互重置，设计正确但依赖调用方自觉；新实现以「一次打开只装配一个 mode 的命令对象」在 composable 层结构性保证（kind 路由），不依赖页面自觉重置。
+18. 横切（已知 E①，归 T-0043）：新 http 通道失败 rejection 为 `BusinessError`（原始 Result 挂 `.raw`），而 `performance-shared/resultReasons` 谓词按旧约定读 `.data`（T-0038 核对表第十二节 #23/#37/#45）。本卡在模块内适配：新增 `models/template-write-error.ts` 的 `normalizeTemplateWriteError`，在 `useTemplateLifecycle.handleError`、`useTemplateDesignerSubmit.execute` catch、`useTemplatePresets.execute` catch 三处入口一次性归一化后再喂谓词，**不修改共享层与公共层**，如实上报待 T-0043 统一裁定（含下文 #19/#20 两条不得照抄的既有路线缺陷）。
+19. `src/modules/performance-v2-settings/composables/usePersonalSchemes.ts:188`（T-0038 G1 已交付代码，非旧源码）—— `unwrapResultError` 以 `candidate.code >= 400` 判别「传输失败」，但后端 `BaseExceptionHandler.java:94/104/119/134/147/157/167/177/187` 会以 **HTTP 200 + 顶层 code 400/404/405/500** 发业务失败（`Result.error(HttpStatus.*)`，`ResultStatus.UNKNOW_ERROR` 亦为 500 档）。凡后端用 ≥400 业务码拒绝的写命令（如参数校验失败族），该 helper 会还原为不带数值 code 的普通 Error，使 `isUnknownResultError` 误判为「业务结果未知」→ 命令被误冻结、用户须取消重来（安全方向，但非旧行为）。**只登记不擅改**：修正会改变 T-0038 已审查行为，须另卡并经 Owner 确认。T-0041 未复用该 helper，改用按 `.raw` 形状判别的 `models/template-write-error.ts`（见 ⑤ 门禁表与 ⑦ 验证记录）。
+20. 硬编码字号（违反 AGENTS.md §6「字号一律使用设计令牌」，但 `check:colors` 只查色值故无机器门禁）：本卡新增 .vue 经 grep 实测共 28 处——`font-size:12px` 24 处（`views/TemplatesView.vue:457`；`components/templates/{TemplateTable:234,238,259,262; TemplatePushDialog:199,213; PresetPanel:201,211,218; TemplateDetailDialog:385,391; TemplateLifecycleDialog:87; TemplateLifecycleHistory:77; TemplateMainPanel:126; PresetDisableDialog:77}`；`components/template-designer/{KpiStructureEditor:149,157,163; TemplateDesignerDialog:300,333,343; TemplateSourcePickerDialog:281,289}`）、`font-size:13px` 3 处（`TemplatePushDialog:168,181`、`TemplateSourcePickerDialog:275`）、`font-size:16px` 1 处（`TemplateDesignerDialog:352`）。`src/styles/tokens.scss:247` 的 `--font-size-mini` 恰为 12px，故 24 处 12px 已收敛为 `var(--font-size-mini)`（同行内同值替换，零视觉差异）；**13px 与 16px 在 tokens.scss 中无对应档位**（现有 `--font-size-base:15px`/`--font-size-small:14px`/`--font-size-mini:12px`），取最接近档会有 1px 视觉变化，新增档位属公共层修改须单独成卡，故原样保留并上报待 Owner 裁定。模块目录内 T-0038 名下文件另有 16 处 12px 与 8 处 13px（分布于 `components/departments/`、`components/schemes/`、`components/publication-groups/`、`views/DepartmentsView.vue`、`views/PublicationGroupsView.vue`、`views/preflight-page.scss`），非本卡范围未动，建议随公共层字号令牌补档另卡统一收敛。间距/宽高硬编码不在规范枚举（颜色/字号/间距）内，且 tokens.scss 未定义任何间距令牌（全仓 `var(--spacing` 零命中），属仓库级缺口，已在 ③ #11 登记「布局常量原样保留」。
+21. `frontend/src/views/performance/v2/templates/templatePresetModel.js:205-208` 的 grid/tab 递归键名错误（见 #6）——第一轮已按真实子键（grid→`cols[]`、tab→`tabs[]`）修正，但 `sanitizeWidgetList` 仍把 col/tab 容器当叶子，未继续递归容器自身的 `widgetList`，嵌套子控件的运行值仍不被消毒。第二轮返工（G6）已改为「递归到叶子」。**需 Owner 裁定口径**：当前 `KPI_ADJUSTMENT_V1` 门禁文档只含 static-text/textarea（无 grid/tab），该分支实际不可达，属防御性修正；新旧行为差异为「容器自身 options 是否也不该清」。若裁定保持旧行为，回退 `models/template-preset-model.ts` 的 grid/tab 两个分支即可（约 8 行）。
+22. Element Plus 受控 prop 误用（EP 2.14.7：`el-input`/`el-select` 只声明受控 prop `modelValue`，`input.mjs:36`/`select.mjs:26`；`el-input` 另有 `inheritAttrs:false` + `v-bind="$attrs"`（`input.vue:63,431`）使**初始值仍能显示**，但 `nativeInputValue` 恒空导致 `showClear` 恒假（`input.vue:138`）、`show-word-limit` 计数恒 `0/N`（`:140-148`），且输入框并非真受控——父级重渲染会把陈旧值贴回 DOM）：第一轮本卡自有 5 处（`TemplateDesignerDialog` 名称框/只读生效周期框/两个冻结元数据框、`TemplateSourcePickerDialog` 母版名称框），第二轮已全部改 `:model-value`，并以**真实 EP DOM 断言**锁定（`ep-controlled-input.spec.ts`：字数计数 `3 / 100`、清空图标 `visibility:visible`；两者在未受控源码上实测失败）。审查退回的 B1（筛选栏两处）属同族。**其他模块（T-0038/T-0039/T-0040 名下页面）是否残留未逐一核查**，建议主控另卡做一次全仓扫描（可 grep `<(el-input|el-select)[^>]*:value=` 或增设 ESLint 规则），本卡不越界修改。
+
+---
+
+## 第十五节 审查退回返工记录（第二轮）
+
+**审查结论**：`退回`（绑定分支 `feat/T-0041-perf-v2-templates` / HEAD `d8cc68c5fcc087c213747dc1cc773892e3744ba0`）。机器门禁全绿，但页面接线层存在 7 项阻塞缺陷（B1~B7）与 13 项一般缺陷（G1~G13），多项核心功能实际不可用；527 例单测全绿未能发现，根因是视图层单测把 Element Plus 交互组件全部 stub、只断言「组件已挂载」（S1）。
+
+**执行方式**：主程统筹，5 个 subagent 并行返工（写范围互不相交：P1 视图接线 / P2 来源面板 / P3 设计器与提交恢复 / P4 生命周期与消毒 / P5 母版停用弹窗），主程负责定向核实、范围边缘项与收口。
+
+### ① 阻塞缺陷逐条修复
+
+| # | 根因（新代码现场） | 修复位置 | 旧源码依据 | 回归测试 |
+|---|---|---|---|---|
+| B1 | `useTemplateList.ts:122-123`、`useTemplatePresets.ts:148-149` 的 `filters`/`pagination` 为**普通对象**（无响应式，筛选值与分页无法回显）；两处 handler 无参且从不写 `filters.*`；视图 4 个事件全部丢弃载荷；`TemplateFilterBar.vue:5,21,29`、`PresetPanel.vue:23,36,44` 用 `:value=`（EP 只认 `modelValue`）且新增 `@input` 逐键重载 | `useTemplateList.ts`（reactive + `handleFilterChange(status?)`/`updateStaffNameFilter`/`handleStaffNameSearch(value?)`）、`useTemplatePresets.ts`（同构 + `updateNameFilter`）、`TemplateFilterBar.vue`/`PresetPanel.vue`（`:model-value` + `@update:model-value` 只写不重载，重载仅 Enter/clear/按钮）、`TemplatesView.vue:94-96,124-126`（载荷透传） | `Templates.vue:83-110,929-943,988-1023` | `use-template-list.spec.ts` / `use-template-presets.spec.ts` 各 3 例（值进 GET、清空回全量、页码重置、键入不重载、reactive 回显） |
+| B2 | `TemplateDialogStack.vue:84,105,121,151,246` emit 五个关闭事件，`TemplatesView.vue` 一个都没绑 → 打开后无法关闭 | `TemplatesView.vue:169-173` 绑定到五个命名处理器；实现拆至新建 `composables/templateOverlayClose.ts`（`closeIfHidden` 只受理 false 载荷 + `handleDetailVisibleChange` 经函数赋值） | 旧 `:visible.sync`（`Templates.vue:402,440,479,571`） | `templates-view.spec.ts` B2 2 例（驱动型：先置 visible=true 再 emit false，断言四态/抽屉态真的变 false） |
+| B3 | `PresetDisableDialog.vue:48-60,19,26,65-71` props/emits 未声明 reason/confirmed/update:visible，v-model 只写本地 ref → 恒弹「请输入停用原因」、取消无效 | `PresetDisableDialog.vue`（补 props/emits、改受控、删除本地 ref、关闭一律回传） | `Templates.vue:569-605` | `preset-disable-dialog.spec.ts`（受控回传、关闭 emit、frozen 态、端到端 reason 进体） |
+| B4 | `useTemplatesPage.ts:309-320` 构造 `useTemplateSources` 未注入周期，全仓 `setPeriod` 零调用 → 同部门参考整链静默空列表 | `useTemplatesPage.ts:322-330`（注入 `getPeriod`/`isPresetMode`）、`useTemplateSources.ts:91-93,224-245`（open 内 `setPeriod` + 按守卫加载） | `TemplateEditor.vue:1317-1319` | `use-template-sources.spec.ts` B4 5 例 |
+| B5 | `KpiStructureEditor.vue:96` 一次性深拷贝无 props 监听；`useTemplateDesigner.ts:261-281` 不复位 structure/document → 权威 GET resolve 后表格不同步，任一次 onEdit 以陈旧行覆盖权威文档 | `KpiStructureEditor.vue:110-128`（watch + 逐字段深比较区分外部载入/自我回流）、`useTemplateDesigner.ts:274-275`（reset 清空） | `TemplateEditor.vue:723-755` | `designer-recovery.spec.ts` B5 |
+| B6 | 三处裸读 `body.templateDocument`，而 PUT 体是 `{effectiveFromPeriod, patch:{...}, expectedVersion}` → 恢复即丢内容 | `models/template-model.ts:156-169` 新增 `getCommandDocument`（旧 `getCommandDocument` 口径：先 patch 后顶层），三处改用 | `TemplateEditor.vue:1240-1247` | `designer-recovery.spec.ts` B6 |
+| B7 | `useTemplateDesignerSubmit.ts:293-308` 无条件进 stale 门禁 → copy(POST) 收到 stale 会发 `GET /templates/null` | 同文件 `:309-316` 非 PUT 早退（warning「数据状态已变化，请重新提交」） | `TemplateEditor.vue:1066-1072` | `designer-recovery.spec.ts` B7 + `use-template-designer.spec.ts` 1 例 |
+
+### ② 一般缺陷逐条修复
+
+| # | 修复位置与要点 |
+|---|---|
+| G1 | `useTemplateDesignerSubmit.ts:318-324`：stale 入口补 `loading=false`、所有者名称/文档还原、自动 `refreshStaleDetail()`（旧 `:1097-1100`） |
+| G2 | 同文件 `:335-355`：刷新只用所有者周期（删 live input 兜底）；`!data.rootVersion` → 「系统内部错误，请稍后重试」且不置 `staleReady`（旧 `:1116-1119,1126-1128`） |
+| G3 | `useTemplateLifecycle.ts:110-116,142-143,157-158,329-347,375-376`：`open()` 留存 `capturedPeriod`，`handleConfirm` 用「捕获周期 ?? 页面周期」装配命令周期，`openFrozenModal` 以冻结命令周期刷新（旧 `:1100-1104,1299`）；写体周期仍取页面周期（旧 `:1273/:1279`）。核对表 ③ #16 口径同步细化 |
+| G4 | `templateLifecycleCopy.ts:89` 改用模块内 `templateStatusLabel`（旧 `:1130` + `:896-899`），不再输出原始状态码 |
+| G5 | `TemplateMainPanel.vue` / `PresetPanel.vue` 冻结告警补 `!modalVisible` 条件，新增 prop 由 `TemplatesView.vue:79,115` 传入（旧 `:70,290`） |
+| G6 | `template-preset-model.ts:233-250`：grid→`cols[]`、tab→`tabs[]` 后继续递归每项自身 `widgetList` 到叶子；口径待 Owner 裁定（⑧ #21） |
+| G7 | `models/template-model.ts:135` 空名文案改「模板名称不能为空」（旧提交路径 `shared/validation.js:257-259`；`templateModel.js:56` 为旧死函数），5 处既有断言同步更新 |
+| G8 | `useTemplateSources.ts:224-269`：`open()` 重置 `activeTab`、清三个错误、按 `!presetMode` 守卫懒加载部门树/部门列表；新增 `changeOrg()` 递增 `detailSeq` + 重置 `deptPage`（旧 `:1306-1320,554-561`） |
+| G9 | `TemplateDesignerDialog.vue:102,118`：复制目标周期选择器补 `!recoveryActive` 守卫，恢复态改显只读周期（旧 `:495-497`） |
+| G10 | 新建 `models/template-recovery-display.ts`（旧 `formatRecoveryIdentity`/`formatPeriodLabel`/两条告警标题纯函数化），`useTemplateDesigner.ts:220` 改用；视图 `TemplatesView.vue:422-427` 改用 `formatPeriodLabel` 并感知所有者周期 |
+| G11 | 核对表 `:1476` 缩写表与 ② 第 1 行「scaffold 字节级复制 / `fixtures/*.json`」改为「TS 字面量承载 + 旧 `.json` SHA-256 记录」，消除与 ⑦ #4 的矛盾 |
+| G12 | `src/app/router.ts:240` 陈旧注释更正为「T-0038 7 条 + T-0041 templates 1 条，共 8 条路由」（**仅注释，零功能改动**，属任务卡允许面内的注释级修正，已披露待 Owner 确认） |
+| G13 | 保留 `TemplatesView.vue:71-73` 的「请选择已发现的考核周期」空态分支，按审查意见在核对表 ③ #18 与 ⑧ #16 登记为增量 |
+
+### ③ 主程自查追加项（审查清单未覆盖，同族缺陷）
+
+1. **EP 受控 prop 误用 5 处**（详见 ⑧ #22）：`TemplateDesignerDialog.vue` 名称框/只读生效周期框/两个冻结元数据框、`TemplateSourcePickerDialog.vue` 母版名称框原用 `:value=`/`value=`。经读 EP 2.14.7 源码 + 实埋探针核实：因 `inheritAttrs:false` + `v-bind="$attrs"`，**初始值仍能显示**（非「渲染为空」），但 `nativeInputValue` 恒空使 `showClear` 恒假、`show-word-limit` 计数恒 `0/N`，且非真受控（父级重渲染贴回陈旧值）。已全部改 `:model-value`，并以真实 EP DOM 断言锁定（`ep-controlled-input.spec.ts`：`3 / 100` 与清空图标 `visibility:visible`，两者在未受控源码上实测失败）。
+2. **`loadDepartments` 无周期分支补回错误文案**（P2 交付，主程已读旧源码核实）：旧 `TemplateEditor.vue:1372-1376` 会置「当前周期不可用，无法读取同部门模板」，第一轮实现为静默清空；已按旧口径补回，属「有旧源码依据的规格外对齐」。
+3. **`useTemplateSources.ts` 返回面收敛**：删除末尾 `as UseTemplateSourcesReturn & {...}` 断言，把 `setPeriod`/`setSourceOrgContext`/`changeOrg` 收进正式接口（`TemplateDialogStack.vue`/`TemplatesView.vue` 零改动）。
+4. **`setSourceOrgContext` 无调用方**：员工部门上下文注入面为预留能力（旧 props 等价），未删改，已上报待 Owner 裁定。
+5. **B2 首版修复自身两处缺陷（由测试实测发现后修正，写法已写进 `templateOverlayClose.ts` JSDoc 钉住）**：
+   - 原 `(v) => !v || xxx.close()`：真实关闭载荷为 `false` 时 `!v` 为真而短路，`close()` 永不执行（逻辑写反，只在打开方向执行）；
+   - 原 `(v) => (detailVisible.value = v)`：`detailVisible` 是 `<script setup>` 顶层 ref，模板表达式中被自动解包为布尔，`.value =` 运行期抛 `TypeError`；
+   - 另发现 Vue 编译器把 `@x="closeIfHidden(f)"` 这类**表达式**编译为 `$event => closeIfHidden(f)`——只求值并返回内层闭包、**从不调用它**，故关闭处理器必须在 setup 期创建后以**字符串字面量**绑定。
+6. **第二轮新增/改动的测试**：新建 `use-template-sources.spec.ts`(15)、`designer-recovery.spec.ts`(15)、`preset-disable-dialog.spec.ts`(9)、`ep-controlled-input.spec.ts`(3)、`template-row-commands.spec.ts`(6) 共 5 spec / 48 例；`templates-view.spec.ts` 追加 B2×2 + G5×4；`use-template-list`/`use-template-presets` 各 +3；`use-template-lifecycle` +5（G3×3、G4×2）；`template-preset-model` +3（G6）；`template-model` +1（G7 文案）；`use-template-designer` +1（B7 非 PUT）。模块目录 **34 spec / 596 例**，全仓 189 spec / 3592 例全绿。
+7. **验证命令（第二轮终态，全部退出码 0）**：`pnpm install`；`pnpm exec vue-tsc -b --force`（权威类型门禁，0 error）；`pnpm verify`（`✓ built in 25.91s`）；`pnpm exec vitest run tests/unit/modules/performance-v2-settings`（34 spec / 596 例）；`pnpm exec vitest run`（189 spec / 3592 例）；`pnpm exec eslint`（`src/modules/performance-v2-settings`、`src/api/performance-v2-settings`、`tests/unit/modules/performance-v2-settings`、`src/app/router.ts`，0 error / 2 warning）；`pnpm exec prettier --check .`；`pnpm check:colors`（1004 文件）；35 个改动/新增文件逐一 `max-lines` 实测无超标；`git merge-tree a735dd6 <新HEAD>` 只读模拟无冲突。**`vue-tsc --noEmit` 仍为本仓空跑，不作为门禁**（见 ⑦ 未验证项 #2）。
+8. **已知残留（不阻断，如实上报）**：`designer-recovery.spec.ts` 有 2 条 `vue/one-component-per-file` **warning**——该规则在本仓为既有容忍模式（T-0037 名下 spec 有 6 处同类 warning，`eslint .` exit 0），本卡未加 `eslint-disable` 绕过。

@@ -1,0 +1,104 @@
+/**
+ * 模板管理展示纯函数（T-0041）
+ *
+ * 自旧 `src/views/performance/v2/templates/Templates.vue` 的展示面纯函数拆出
+ * （只读参照 76d3468 基准）：周期文案（:886-891）、状态/内容类型/评价方式映射
+ * （:892-905）、审计人与时间（:906-913）、关联员工三态视图（:954-978）。
+ * 供视图与组件共用，避免组件反向依赖 composable 的完整状态面。
+ */
+
+/** 周期展示文案（旧 :886-891；TemplateDetail.vue:262-267 同形） */
+export function formatPeriodLabel(
+  period: { periodType?: string | null; periodKey?: string | null } | null | undefined
+): string {
+  if (!period) return ''
+  if (period.periodType === 'MONTHLY') return period.periodKey + ' (月度)'
+  if (period.periodType === 'QUARTERLY') return period.periodKey + ' (季度)'
+  return period.periodKey || ''
+}
+
+/** 模板状态 tag 类型（旧 :892-895） */
+export function templateStatusTagType(status: unknown): 'success' | 'warning' | 'danger' | 'info' {
+  const types: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
+    DRAFT: 'warning',
+    ENABLED: 'success',
+    DISABLED: 'danger',
+    DELETED: 'info'
+  }
+  return types[String(status)] || 'info'
+}
+
+/** 模板状态文案（旧 :896-899） */
+export function templateStatusLabel(status: unknown): string {
+  const labels: Record<string, string> = {
+    DRAFT: '草稿',
+    ENABLED: '已启用',
+    DISABLED: '已停用',
+    DELETED: '已删除'
+  }
+  return labels[String(status)] || String(status || '')
+}
+
+/** 内容类型文案（旧 :900-902） */
+export function contentTypeLabel(contentType: unknown): string {
+  return contentType === 'SCORE_TABLE' ? '得分表' : String(contentType || '-')
+}
+
+/** 评价方式文案（旧 :903-905） */
+export function evaluationTypeLabel(evaluationType: unknown): string {
+  return evaluationType === 'SCORE' ? '打分制' : String(evaluationType || '-')
+}
+
+/** 审计人（旧 :906-909） */
+export function formatAuditPerson(person: unknown): string {
+  if (!person) return ''
+  const record = person as { name?: string; staffId?: unknown }
+  return record.name || String(record.staffId || '')
+}
+
+/** 审计时间（旧 :910-913） */
+export function formatAuditTime(time: unknown): string {
+  if (!time) return ''
+  return String(time).replace('T', ' ').substring(0, 16)
+}
+
+/** 关联员工视图模型（旧 staffAssociationView 产物） */
+export interface StaffAssociationView {
+  unavailable: boolean
+  empty: boolean
+  visible: Array<{ staffId?: unknown; staffName?: string; orgName?: string }>
+  overflow: Array<{ staffId?: unknown; staffName?: string; orgName?: string }>
+  all: Array<{ staffId?: unknown; staffName?: string; orgName?: string }>
+}
+
+/**
+ * 一行的关联员工视图（旧 :954-978）。数据唯一来源是列表响应：
+ * 无逐行请求、无客户端 join；缺字段降级为显式不可用态。
+ */
+export function staffAssociationView(
+  row: { associatedStaffs?: unknown } | null | undefined
+): StaffAssociationView {
+  const staffs = row && row.associatedStaffs
+  const view: StaffAssociationView = {
+    unavailable: false,
+    empty: false,
+    visible: [],
+    overflow: [],
+    all: []
+  }
+  if (!Array.isArray(staffs)) {
+    view.unavailable = true
+    return view
+  }
+  if (!staffs.length) {
+    view.empty = true
+    return view
+  }
+  staffs.forEach((item) => {
+    const staff = (item || {}) as { staffId?: unknown; staffName?: string; orgName?: string }
+    view.all.push({ staffId: staff.staffId, staffName: staff.staffName, orgName: staff.orgName })
+  })
+  view.visible = view.all.slice(0, 2)
+  view.overflow = view.all.slice(2)
+  return view
+}

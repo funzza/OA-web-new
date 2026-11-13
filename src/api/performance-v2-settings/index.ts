@@ -10,7 +10,10 @@
  * - preflight.ts（完整性检查 2 函数，对照旧 preflightApi.js）
  * - publicationGroup.ts（发布组 7 函数，对照旧 publicationGroupApi.js）
  * - directory.ts（通讯录只读 3 函数，对照旧 directoryApi.js）
- * - templates.ts（仅模板列表，对照旧 templateApi.js；其余模板接口属 T-0041）
+ * - templates.ts（模板管理 9 函数：列表 T-0038 交付，其余 8 个 T-0041；
+ *   对照旧 templateApi.js）
+ * - templatePreset.ts（预设 + 复用来源 7 函数，对照旧 templatePresetApi.js；
+ *   T-0041）
  * - mutualRelation.ts（互评关系 2 函数，对照旧 mutualRelationApi.js；
  *   Departments.vue 实际消费，任务卡 §4.2「7 页实际用到的全部」）
  * - idempotencyKey.ts（幂等键生成，对照旧 idempotencyKey.js）
@@ -61,5 +64,24 @@ export {
   executePublicationGroupRecovery
 } from './publicationGroup'
 export { getOrganizationTree, getOrganizationDetail, listStaffCandidates } from './directory'
-export { listTemplates } from './templates'
+export {
+  listTemplates,
+  getTemplate,
+  createTemplate,
+  updateTemplate,
+  enableTemplate,
+  disableTemplate,
+  deleteTemplate,
+  previewTemplatePush,
+  pushTemplate
+} from './templates'
+export {
+  listTemplatePresets,
+  getTemplatePreset,
+  createTemplatePreset,
+  updateTemplatePreset,
+  disableTemplatePreset,
+  listTemplateReuseSources,
+  getTemplateReuseSource
+} from './templatePreset'
 export { getMutualRelations, saveMutualRelations } from './mutualRelation'

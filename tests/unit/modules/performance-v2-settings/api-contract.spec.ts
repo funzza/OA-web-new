@@ -621,7 +621,7 @@ describe('T-0038 绩效 V2 设置域接口契约（对照旧 src/api/performance
     })
   })
 
-  describe('listTemplates（对照旧 templateApi.js:73-81，仅列表，其余属 T-0041）', () => {
+  describe('listTemplates（对照旧 templateApi.js:73-81；模板管理其余接口由 T-0041 承接，见 template-api-contract.spec.ts）', () => {
     it('GET /performance/appraisal/v2/templates，普通读口径', () => {
       const params = { periodType: 'MONTHLY', periodKey: '2026-08', staffName: '王五' }
       const config = callOf(() => listTemplates(params))
@@ -681,7 +681,7 @@ describe('T-0038 绩效 V2 设置域接口契约（对照旧 src/api/performance
       return readFileSync(resolve(process.cwd(), relativePath), 'utf-8')
     }
 
-    it('7 条子路由的 name/path/meta.title 与旧路由逐条一致，父路由 redirect 至个人方案，且无 templates 路由', () => {
+    it('8 条子路由的 name/path/meta.title 与旧路由逐条一致，父路由 redirect 至个人方案（templates 由 T-0041 追加）', () => {
       const source = readModuleSource('src/modules/performance-v2-settings/routes.ts')
       expect(source).toContain("path: '/performance/settings'")
       expect(source).toContain("redirect: '/performance/settings/personal-schemes'")
@@ -693,7 +693,9 @@ describe('T-0038 绩效 V2 设置域接口契约（对照旧 src/api/performance
         ["path: 'employees'", "name: 'EmployeeConfigsV2'", "title: '员工考核设置'"],
         ["path: 'employees/:staffId'", "name: 'EmployeeConfigEditorV2'", "title: '员工考核配置'"],
         ["path: 'preflight'", "name: 'PerfV2Preflight'", "title: '配置完整性检查'"],
-        ["path: 'publication-groups'", "name: 'PublicationGroupsV2'", "title: '发布组设置'"]
+        ["path: 'publication-groups'", "name: 'PublicationGroupsV2'", "title: '发布组设置'"],
+        // T-0041：templates 路由由本卡正式追加（T-0038 时的拆卡边界已收口）
+        ["path: 'templates'", "name: 'PerfV2Templates'", "title: '考核表模板管理'"]
       ]
       let cursor = -1
       for (const triple of triples.flat()) {
@@ -701,18 +703,15 @@ describe('T-0038 绩效 V2 设置域接口契约（对照旧 src/api/performance
         expect(found, `缺失路由声明片段: ${triple}`).toBeGreaterThan(cursor)
         cursor = found
       }
-      // 严禁新增 templates 路由（T-0041 范围）：不得出现任何 templates 路径声明
-      expect(source).not.toMatch(/path: '[^']*templates/)
-      expect(source).not.toContain("name: 'PerfV2Templates'")
     })
 
-    it('7 条子路由均为懒加载 views 组件引用', () => {
+    it('8 条子路由均为懒加载 views 组件引用', () => {
       const source = readModuleSource('src/modules/performance-v2-settings/routes.ts')
       const lazyImports =
         source.match(
           /import\('@\/modules\/performance-v2-settings\/views\/[A-Za-z]+View\.vue'\)/g
         ) || []
-      expect(lazyImports.length).toBe(7)
+      expect(lazyImports.length).toBe(8)
     })
 
     it('router.ts 挂载行存在且位于 bid-detection 之后、:pathMatch 兜底之前（源码断言）', () => {

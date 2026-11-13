@@ -10,6 +10,8 @@
  *   （对照旧 departmentConfigApi/employeeConfigApi/preflightApi/mutualRelationApi）
  * - types-publication.ts：发布组 + 通讯录只读 + 模板列表
  *   （对照旧 publicationGroupApi/directoryApi/templateApi）
+ * - types-template.ts：模板管理详情/创建/更新/生命周期/推送 + 预设 + 复用来源
+ *   （对照旧 templateApi/templatePresetApi；T-0041）
  *
  * 后端响应中未被页面消费的附加字段经 `[key: string]: unknown` 索引签名透传，
  * 不收敛旧响应结构；系数一律为十进制字符串，版本号一律为 JSON 整数。
@@ -36,3 +38,4 @@ export type DiscoverPeriodsQuery = Record<string, unknown>
 export * from './types-scheme'
 export * from './types-config'
 export * from './types-publication'
+export * from './types-template'

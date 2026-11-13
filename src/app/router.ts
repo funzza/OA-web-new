@@ -238,7 +238,7 @@ export const routes: RouteRecordRaw[] = [
       ...statRoutes,
       // 绩效管理 V1（T-0037：/performance 根 + 20 条子记录，共 21 条路由）
       ...performanceV1Routes,
-      // 绩效 V2 考核设置（T-0038：/performance/settings/* 7 条路由；不含 templates，属 T-0041）
+      // 绩效 V2 考核设置（T-0038 7 条 + T-0041 templates 1 条，共 8 条路由）
       ...performanceV2SettingsRoutes,
       // 绩效 V2 考评链路（T-0039：/performance/* V2 考评 9 条路由，路由名与标题承接旧 src/router/performance/index.js:326-408）
       ...performanceV2EvalRoutes,
