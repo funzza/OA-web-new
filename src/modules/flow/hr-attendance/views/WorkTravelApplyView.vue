@@ -76,6 +76,16 @@ const travelFields = computed<FlowFieldSchema[]>(() => [
   },
   { key: 'together', label: '同行人员', span: 2, slotName: 'field-together' }
 ])
+
+/**
+ * FlowFieldGrid 内置控件单键原地写回（T-0053）
+ * 保持同一 reactive form 实例引用不变；自定义插槽字段由插槽自行 v-model="form.xxx" 绑定，
+ * 不经过本回调。严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
+ */
+function onFieldChange(key: string, value: unknown) {
+  const target = form as unknown as Record<string, unknown>
+  target[key] = value
+}
 </script>
 
 <template>
@@ -115,7 +125,12 @@ const travelFields = computed<FlowFieldSchema[]>(() => [
       title="流程基础信息"
       subtitle="流程标题自动生成，随表单内容实时更新"
     >
-      <FlowFieldGrid v-model="form" :fields="baseFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <template #field-wfTitle-readonly>
           <span>{{ defaultWfTitle }}</span>
         </template>
@@ -129,7 +144,12 @@ const travelFields = computed<FlowFieldSchema[]>(() => [
       title="出差申请信息"
       subtitle="出差目的地、交通工具、起止时间与同行人员"
     >
-      <FlowFieldGrid v-model="form" :fields="travelFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="travelFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <template #field-applyDate-readonly>
           <span>{{ applyDateDisplay || '—' }}</span>
         </template>

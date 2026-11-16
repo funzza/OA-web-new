@@ -73,6 +73,17 @@ const stayFields = computed<FlowFieldSchema[]>(() => [
   { key: 'phone', label: '联系方式' },
   { key: 'remark', label: '入退宿说明', type: 'textarea', rows: 3, span: 2 }
 ])
+
+/**
+ * FlowFieldGrid 内置控件单键原地写回（T-0053）
+ * 先单键原地写回，再跑既有联动派生 *Name —— 顺序不可颠倒，
+ * 否则联动派生值会被整表旧快照反向覆盖。严禁改回无参 v-model="form"。
+ */
+function onFieldChange(key: string, value: unknown) {
+  const target = form as unknown as Record<string, unknown>
+  target[key] = value
+  handleFieldChange(key)
+}
 </script>
 
 <template>
@@ -112,16 +123,21 @@ const stayFields = computed<FlowFieldSchema[]>(() => [
       title="流程基础信息"
       subtitle="流程标题、申请人与申请部门"
     >
-      <FlowFieldGrid v-model="form" :fields="baseFields" :is-form-edit="isFormEdit" />
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      />
     </FlowSection>
 
     <!-- 区块 02: 入退宿信息 -->
     <FlowSection id="section-stay" number="02" title="入退宿信息" subtitle="入住人、宿舍与联系方式">
       <FlowFieldGrid
-        v-model="form"
+        :model-value="form"
         :fields="stayFields"
         :is-form-edit="isFormEdit"
-        @change="handleFieldChange"
+        @change="onFieldChange"
       />
     </FlowSection>
 

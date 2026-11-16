@@ -99,6 +99,16 @@ const holidayFields = computed<FlowFieldSchema[]>(() => {
 
   return fields
 })
+
+/**
+ * FlowFieldGrid 内置控件单键原地写回（T-0053）
+ * 保持同一 reactive form 实例引用不变；自定义插槽字段由插槽自行 v-model="form.xxx" 绑定，
+ * 不经过本回调。严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
+ */
+function onFieldChange(key: string, value: unknown) {
+  const target = form as unknown as Record<string, unknown>
+  target[key] = value
+}
 </script>
 
 <template>
@@ -138,7 +148,12 @@ const holidayFields = computed<FlowFieldSchema[]>(() => {
       title="流程基础信息"
       subtitle="包含流程标题与紧急程度"
     >
-      <FlowFieldGrid v-model="form" :fields="baseFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <template #field-wfTitle-readonly>
           <span>{{ form.wfTitle || defaultWfTitle }}</span>
         </template>
@@ -152,7 +167,12 @@ const holidayFields = computed<FlowFieldSchema[]>(() => {
       title="休假基本信息"
       subtitle="休假时间、类型与折算天数"
     >
-      <FlowFieldGrid v-model="form" :fields="holidayFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="holidayFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <!-- 请假类型可编辑态 -->
         <template #field-holidayType>
           <el-select
@@ -291,8 +311,8 @@ const holidayFields = computed<FlowFieldSchema[]>(() => {
 
   h4 {
     margin: 0 0 6px 0;
-    font-size: var(--font-size-body);
-    color: var(--text-regular);
+    font-size: var(--font-size-small);
+    color: var(--form-instructions-title);
     font-weight: 600;
   }
 

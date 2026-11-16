@@ -59,6 +59,16 @@ const outFields = computed<FlowFieldSchema[]>(() => [
     slotName: 'field-outReason'
   }
 ])
+
+/**
+ * FlowFieldGrid 内置控件单键原地写回（T-0053）
+ * 保持同一 reactive form 实例引用不变；自定义插槽字段由插槽自行 v-model="form.xxx" 绑定，
+ * 不经过本回调。严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
+ */
+function onFieldChange(key: string, value: unknown) {
+  const target = form as unknown as Record<string, unknown>
+  target[key] = value
+}
 </script>
 
 <template>
@@ -98,7 +108,12 @@ const outFields = computed<FlowFieldSchema[]>(() => [
       title="流程基础信息"
       subtitle="流程标题自动生成，随表单内容实时更新"
     >
-      <FlowFieldGrid v-model="form" :fields="baseFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <template #field-wfTitle-readonly>
           <span>{{ defaultWfTitle }}</span>
         </template>
@@ -112,7 +127,12 @@ const outFields = computed<FlowFieldSchema[]>(() => [
       title="外出申请信息"
       subtitle="外出起止时间、有效工时与外出事由"
     >
-      <FlowFieldGrid v-model="form" :fields="outFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="outFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <template #field-applyDate-readonly>
           <span>{{ applyDateDisplay || '—' }}</span>
         </template>

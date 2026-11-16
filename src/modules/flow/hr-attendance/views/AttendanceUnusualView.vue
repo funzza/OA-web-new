@@ -77,6 +77,16 @@ const unusualFields = computed<FlowFieldSchema[]>(() => [
     slotName: 'field-clockReason'
   }
 ])
+
+/**
+ * FlowFieldGrid 内置控件单键原地写回（T-0053）
+ * 保持同一 reactive form 实例引用不变；自定义插槽字段由插槽自行 v-model="form.xxx" 绑定，
+ * 不经过本回调。严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
+ */
+function onFieldChange(key: string, value: unknown) {
+  const target = form as unknown as Record<string, unknown>
+  target[key] = value
+}
 </script>
 
 <template>
@@ -116,7 +126,12 @@ const unusualFields = computed<FlowFieldSchema[]>(() => [
       title="流程基础信息"
       subtitle="流程标题由系统自动生成"
     >
-      <FlowFieldGrid v-model="form" :fields="baseFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <!-- 流程标题只读态：旧模板 :42 直接绑定 defWfTitle（自动生成） -->
         <template #field-wfTitle-readonly>
           <span>{{ defaultWfTitle }}</span>
@@ -131,7 +146,12 @@ const unusualFields = computed<FlowFieldSchema[]>(() => [
       title="考勤异常信息"
       subtitle="未打卡日期、类别与原因"
     >
-      <FlowFieldGrid v-model="form" :fields="unusualFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="unusualFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <!-- 未打卡日期可编辑态：旧 :72 vue-datepicker-local，编辑态回填 Date 对象 -->
         <template #field-clockDate>
           <el-date-picker

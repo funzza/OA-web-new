@@ -29,6 +29,31 @@ export default tseslint.config(
         extraFileExtensions: ['.vue'],
         sourceType: 'module'
       }
+    },
+    rules: {
+      // D18 机器门禁（T-0053）：严禁对 FlowFieldGrid 使用无参 v-model。
+      // 必须使用 vue/no-restricted-syntax（核心 no-restricted-syntax 的 Vue 模板扩展）：
+      // vue-eslint-parser 的 parseForESLint 不向 ESLint 返回 visitorKeys，ESLint 主遍历器
+      // 不会进入 Program.templateBody，裸核心规则的选择器在 <template> AST 上恒不命中
+      // （已实测：裸规则 0 命中、vue/ 扩展规则正常命中）。
+      // 选择器以子代链 > 锚定「FlowFieldGrid 自身起始标签上的 v-model」，
+      // 避免后代组合符误命中插槽内 el-select / el-input 等 v-model。
+      // 全仓实测：修复前精准命中 7 个视图共 15 处，39+ 个已正确接线视图 0 误报。
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "VElement[name='flowfieldgrid'] > VStartTag > VAttribute[directive=true] > VDirectiveKey[name.name='model'][argument=null]",
+          message:
+            '严禁对 FlowFieldGrid 使用无参 v-model：reactive form 会被静默丢弃或与 composable 脱节，请改为 :model-value="form" 配合 @change 单键写回（或 @update:model-value 原地 Object.assign 合并）'
+        },
+        {
+          selector:
+            "VElement[name='flow-field-grid'] > VStartTag > VAttribute[directive=true] > VDirectiveKey[name.name='model'][argument=null]",
+          message:
+            '严禁对 FlowFieldGrid 使用无参 v-model：reactive form 会被静默丢弃或与 composable 脱节，请改为 :model-value="form" 配合 @change 单键写回（或 @update:model-value 原地 Object.assign 合并）'
+        }
+      ]
     }
   },
   {
@@ -39,7 +64,16 @@ export default tseslint.config(
       reportUnusedDisableDirectives: 'error'
     },
     rules: {
-      'eslint-comments/no-restricted-disable': ['error', 'no-restricted-imports', 'max-lines'],
+      // T-0053：将 FlowFieldGrid 门禁规则（核心名与 vue 扩展名并列）纳入禁用清单，
+      // 防止通过 eslint-disable 注释绕过。残留边界：.vue 模板内的 HTML 注释由
+      // vue/comment-directive 处理，本插件读不到，属工具链既有缺口（对所有 vue/* 规则一致）。
+      'eslint-comments/no-restricted-disable': [
+        'error',
+        'no-restricted-imports',
+        'max-lines',
+        'no-restricted-syntax',
+        'vue/no-restricted-syntax'
+      ],
       'vue/multi-word-component-names': 'off'
     }
   },

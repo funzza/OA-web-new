@@ -123,6 +123,16 @@ const contantDisplay = computed(() =>
     )
     .join('、')
 )
+
+/**
+ * FlowFieldGrid 内置控件单键原地写回（T-0053）
+ * 保持同一 reactive form 实例引用不变；自定义插槽字段由插槽自行绑定，不经过本回调。
+ * 严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
+ */
+function onFieldChange(key: string, value: unknown) {
+  const target = form as unknown as Record<string, unknown>
+  target[key] = value
+}
 </script>
 
 <template>
@@ -162,7 +172,12 @@ const contantDisplay = computed(() =>
       title="流程基础信息"
       subtitle="流程标题、申请人与申请日期"
     >
-      <FlowFieldGrid v-model="form" :fields="baseFields" :is-form-edit="isFormEdit" />
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      />
     </FlowSection>
 
     <!-- 区块 02: 项目与金额信息 -->
@@ -172,7 +187,12 @@ const contantDisplay = computed(() =>
       title="项目与金额信息"
       subtitle="关联项目与请款金额"
     >
-      <FlowFieldGrid v-model="form" :fields="projectFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="projectFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <!-- 项目名称可编辑态：点击区域打开共享项目选择弹窗（旧 :51-53,734-739） -->
         <template #field-projectName>
           <div class="sel-project-box" @click="openProjectDialog">
@@ -193,7 +213,12 @@ const contantDisplay = computed(() =>
       title="转出单位信息"
       subtitle="转出账户与转账信息"
     >
-      <FlowFieldGrid v-model="form" :fields="transferFields" :is-form-edit="isFormEdit">
+      <FlowFieldGrid
+        :model-value="form"
+        :fields="transferFields"
+        :is-form-edit="isFormEdit"
+        @change="onFieldChange"
+      >
         <!-- 合同备案可编辑态：字典多选（旧 :168） -->
         <template #field-contant>
           <el-checkbox-group v-model="contantModel" class="contant-group">

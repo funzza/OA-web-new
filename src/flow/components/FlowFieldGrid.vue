@@ -3,6 +3,25 @@
  * 流程表单字段单份定义多态渲染器
  * 依据：T-0007 §3.3、LI-030
  * 消除编辑/只读双模板重复，单份字段 schema 自适应切换
+ *
+ * 【组件契约 · T-0053 加固】modelValue 必须单向绑定 + 事件写回，严禁无参 v-model。
+ * 各流程 composable 返回的 form 均为 reactive(...) 对象（非 ref），若模板误写
+ * `<FlowFieldGrid v-model="form">`，Vue 3 模板编译器会生成
+ * `$event => (_isRef(form) ? (form.value = $event) : null)`：
+ * - `const { form } = useXxxForm()` 时该表达式恒为 null，FlowFieldGrid 全部内置控件
+ *   （非自定义插槽）的用户输入被静默丢弃；
+ * - `let { form } = useXxxForm()` 时仅重绑视图局部变量，与 composable 闭包内的
+ *   reactive form 彻底脱节，派生计算与保存/提交载荷仍读取旧空值。
+ *
+ * 正确写法（二选一，均保持同一 reactive form 实例引用不变）：
+ * 1. 推荐：`:model-value="form"` 配合 `@change="(key, value) => { form[key] = value }"`
+ *    单键精确写回；先写回再执行联动派生，不会被整表快照反向覆盖；
+ * 2. `:model-value="form"` 配合
+ *    `@update:model-value="(next) => Object.assign(form, next)"` 整对象原地合并。
+ *
+ * 自定义插槽字段由插槽自行 `v-model="form.xxx"` 绑定，不经过本组件回写。
+ * 上述约束已由 eslint.config.mjs 的 `vue/no-restricted-syntax` 规则机器封堵，
+ * 正负向用例见 tests/unit/flow/flow-field-grid-gate.spec.ts。
  */
 
 import OaDictSelect from '@/components/dict/OaDictSelect.vue'
@@ -88,6 +107,14 @@ function getReadonlyDisplayValue(field: FlowFieldSchema): string {
   return String(rawVal)
 }
 
+/**
+ * 内置控件变更：以整对象浅拷贝快照派发 update:modelValue（保持 props 不可变），
+ * 随后派发 change(key, value) 单键事件。
+ *
+ * 注意派发顺序：先 emit 'update:modelValue'、后 emit 'change'。消费者若同时监听
+ * 两者，必须保证联动派生值不被旧快照反向覆盖——优先只监听 `@change` 做单键写回
+ * （先 form[key] = value，再跑联动逻辑），详见文件头组件契约说明。
+ */
 function updateFieldValue(key: string, value: unknown) {
   const next = { ...props.modelValue, [key]: value }
   emit('update:modelValue', next)
