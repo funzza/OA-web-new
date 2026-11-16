@@ -41,6 +41,7 @@ import { performanceV2HrRoutes } from '@/modules/performance-v2-hr/routes'
 import { flowHrAttendanceRoutes } from '@/modules/flow/hr-attendance/routes'
 import { flowPublishInfoRoutes } from '@/modules/flow/publish-info/routes'
 import { flowHrStaffRoutes } from '@/modules/flow/hr-staff/routes'
+import { flowAdminSealLicenceRoutes } from '@/modules/flow/admin-seal-licence/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -263,6 +264,8 @@ export const routes: RouteRecordRaw[] = [
       ...flowPublishInfoRoutes,
       // 人事招聘、入转离与合同社保类流程表单（T-0048：/flow/* 7 条人事流程表单，卡内 4 个分片 Subagent 并行开发后由主 Agent 汇总挂载）
       ...flowHrStaffRoutes,
+      // 行政印章与证照类流程表单（T-0049：证照三流程 + 公章/项目章/合同用章备案 + 实验室/检测报告/南昌县合同用章，共 9 条路由；白名单对齐旧 Constant.js:44-51）
+      ...flowAdminSealLicenceRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
