@@ -43,6 +43,7 @@ import { flowHrAttendanceRoutes } from '@/modules/flow/hr-attendance/routes'
 import { flowPublishInfoRoutes } from '@/modules/flow/publish-info/routes'
 import { flowHrStaffRoutes } from '@/modules/flow/hr-staff/routes'
 import { flowAdminSealLicenceRoutes } from '@/modules/flow/admin-seal-licence/routes'
+import { flowProjectBidRoutes } from '@/modules/flow/project-bid/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -269,6 +270,8 @@ export const routes: RouteRecordRaw[] = [
       ...flowHrStaffRoutes,
       // 行政印章与证照类流程表单（T-0049：证照三流程 + 公章/项目章/合同用章备案 + 实验室/检测报告/南昌县合同用章，共 9 条路由；白名单对齐旧 Constant.js:44-51）
       ...flowAdminSealLicenceRoutes,
+      // 投标、检测与工程项目资金/保函/外经证类流程表单（T-0051：投标立项/中标反馈/检测采购/保证金支返/项目保函/工程款/项目请款/月底资金计划/合同担保/外经证开销/开销续户/项目进度，共 14 条路由）
+      ...flowProjectBidRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

@@ -1,0 +1,127 @@
+<script setup lang="ts">
+/**
+ * 外地经营证明注销申请流程视图组件
+ * 对照旧前端：ForeignBusiCancel.vue（664 行，与 ForeignBusiCert.vue 逐行同构）
+ * 路由：/flow/foreignbusicancel（meta.skipMenuAuth=true，标题「外地经营证明注销审批申请」）
+ * 接口：/busi/furtherOper/{info,save,submit}、/project/build/get（恒带 isH:0）
+ * 与开具视图的实质差异：页面标题、defWfTitle 后缀、furtherOper.wfCode='furtherOperCancel'
+ * （详见 composables/useForeignBusiCancelForm.ts 注释）
+ */
+
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import FlowShell from '@/flow/components/FlowShell.vue'
+import FlowSection from '@/flow/components/FlowSection.vue'
+import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
+import ForeignOperFormFields from '../components/cert-progress/ForeignOperFormFields.vue'
+import { useForeignBusiCancelForm } from '../composables/useForeignBusiCancelForm'
+import type { FlowFieldSchema } from '@/flow/types'
+
+const route = useRoute()
+const {
+  form,
+  opinion,
+  switchType,
+  defaultWfTitle,
+  sections,
+  flowState,
+  isFormEdit,
+  flowActions,
+  actionController,
+  projectSelectVisible,
+  openProjectSelect,
+  handleProjectConfirm,
+  handleProjectCancel,
+  handleSave,
+  handleSubmit,
+  handleFinishProc,
+  handleBackDirect,
+  handleRecall,
+  handleCancel,
+  handlePrint
+} = useForeignBusiCancelForm()
+
+/** 字段回写：合并进响应式表单，保持表单对象引用不变（FlowFieldGrid 回传全新扁平对象） */
+function onFieldUpdate(key: string, value: unknown) {
+  ;(form as Record<string, unknown>)[key] = value
+}
+
+/** 流程标题恒只读（旧 :42 defWfTitle 只读文本域） */
+const baseFields = computed<FlowFieldSchema[]>(() => [
+  { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
+])
+</script>
+
+<template>
+  <FlowShell
+    v-model:opinion="opinion"
+    v-model:switch-type="switchType"
+    title="外地经营证明注销审批申请"
+    eyebrow="PROJECT MANAGEMENT"
+    :state="flowState"
+    :actions="flowActions"
+    :sections="sections"
+    :wf-inst-id="form.wfInstId"
+    :wf-id="form.wfId"
+    :proc-inst-id="route.query.procInstId as string"
+    :task-id="route.query.taskId as string"
+    :submitting="actionController.submitting.value"
+    :show-back-dialog="actionController.backDirectVisible.value"
+    :show-sel-deal-man-dialog="actionController.selDealManVisible.value"
+    :show-rela-proc-dialog="actionController.relaProcVisible.value"
+    @update:show-back-dialog="(val) => (actionController.backDirectVisible.value = val)"
+    @update:show-sel-deal-man-dialog="(val) => (actionController.selDealManVisible.value = val)"
+    @update:show-rela-proc-dialog="(val) => (actionController.relaProcVisible.value = val)"
+    @confirm-deal-man="actionController.handleStaffConfirmed"
+    @cancel-deal-man="actionController.handleStaffCancelled"
+    @save="handleSave"
+    @submit="handleSubmit"
+    @finish-proc="handleFinishProc"
+    @back-direct="handleBackDirect"
+    @recall="handleRecall"
+    @cancel="handleCancel"
+    @print="handlePrint"
+  >
+    <!-- 区块 01: 流程基础信息 -->
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程基础信息"
+      subtitle="流程标题由系统按规则自动生成"
+    >
+      <FlowFieldGrid
+        :model-value="form as Record<string, unknown>"
+        :fields="baseFields"
+        :is-form-edit="isFormEdit"
+      >
+        <template #field-wfTitle-readonly>
+          <span>{{ defaultWfTitle }}</span>
+        </template>
+      </FlowFieldGrid>
+    </FlowSection>
+
+    <!-- 区块 02: 项目信息 -->
+    <FlowSection
+      id="section-project"
+      number="02"
+      title="项目信息"
+      subtitle="点击选择在建项目后自动回填项目基础信息"
+    >
+      <ForeignOperFormFields
+        :form="form"
+        :is-form-edit="isFormEdit"
+        @select-project="openProjectSelect"
+        @update-field="onFieldUpdate"
+      />
+    </FlowSection>
+
+    <!-- 在建项目选单（旧 build-modal flag=3 外地经营） -->
+    <BuildProjectSelectModal
+      v-model:visible="projectSelectVisible"
+      :flag="3"
+      @confirm="handleProjectConfirm"
+      @cancel="handleProjectCancel"
+    />
+  </FlowShell>
+</template>
