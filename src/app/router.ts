@@ -14,6 +14,7 @@ import UnderConstructionView from './views/UnderConstructionView.vue'
 import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
 import { flowFmConfigRoutes } from '@/modules/flow/fm-config/routes'
 import { flowEngineManageRoutes } from '@/modules/flow/engine-manage/routes'
+import { flowAdminGeneralRoutes } from '@/modules/flow/admin-general/routes'
 import { infoRoutes } from '@/modules/info/routes'
 import { systemRoleAuthRoutes } from '@/modules/system/role-auth/routes'
 import { systemEntConfigRoutes } from '@/modules/system/ent-config/routes'
@@ -216,6 +217,8 @@ export const routes: RouteRecordRaw[] = [
       ...systemAuditBidRoutes,
       // 流程引擎配置管理（T-0019：环节/流程模板/流程应用/规则组/流程图绘制与展示）
       ...flowEngineManageRoutes,
+      // 行政后勤流程表单（T-0050：用车申请/车辆调配申请/办公用品领取/采购申请/请款单申请/入退宿申请，共 6 条路由）
+      ...flowAdminGeneralRoutes,
       // 信息管理与寻呼消息中心（T-0020：信息列表/管理/详情/修改/模板/消息/寻呼发布/未读消息/发文字号，共 10 条路由）
       ...infoRoutes,
       // 系统字典、菜单与机构部门管理（T-0014，5 条路由经模块 routes.ts 导出后在此展开）

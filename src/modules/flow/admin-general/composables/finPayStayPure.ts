@@ -1,0 +1,160 @@
+/**
+ * 行政请款与后勤住宿类流程表单纯函数（任务卡 T-0050 · 分片 C）
+ * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * - src/views/flow/form/admin_office/FinancialInvitationApply.vue:823-869（载荷组装与提交校验）
+ * - src/views/flow/form/admin_office/FinancialInvitationApply.vue:706-710,786-789（附件 fileType/attachType 补全）
+ * - src/views/flow/form/admin_office/StateOutApply.vue:518-542（载荷组装）
+ * 接口契约零改动：载荷键集、字段名与旧 initformInfo 逐一对应。
+ */
+
+import type { UploadedFileItem } from '@/api/file'
+import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type {
+  FinPayEntity,
+  FinPaySaveSubmitPayload,
+  StayEntity,
+  StaySaveSubmitPayload
+} from '@/api/flow/admin-general'
+import type { FinPayFormModel, StayFormModel } from '../types'
+import { WF_CODE_STATE_OUT_APPLY } from '../types'
+import { isPositiveValue, isRequiredValue, isEmptyValue } from '../utils/adminGeneralPure'
+
+/**
+ * 旧 initformInfo 的表单值组装语义：遍历表单全部键，仅剔除指定键
+ * （旧 FinancialInvitationApply.vue:827-840 删 applyMan/applyDate；
+ * 旧 StateOutApply.vue:522-527 删 applyManName/applyDate）
+ */
+function omitFormKeys(
+  source: Record<string, unknown>,
+  omitKeys: readonly string[]
+): Record<string, unknown> {
+  const entity: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(source)) {
+    if (omitKeys.includes(key)) continue
+    entity[key] = value
+  }
+  return entity
+}
+
+/**
+ * 请款单业务实体（旧 initformInfo 的 finPay：表单全部键（含 attachs），删 applyMan/applyDate）
+ */
+export function buildFinPayEntity(form: FinPayFormModel): FinPayEntity {
+  const entity = omitFormKeys(form as unknown as Record<string, unknown>, ['applyMan', 'applyDate'])
+  return entity as FinPayEntity
+}
+
+/**
+ * 请款单保存/提交载荷（旧 initformInfo：{ finPay, attachs, wfBaseMsg }，:843-847）
+ * 执行顺序复刻旧 :830-846：先组 wfBaseMsg（键序 wfId、wfTitle、importance、nextStaffId、wfInstId），
+ * :837 `formInfo.wfBaseMsg = wfBaseMsg` 使 finPay 实体内嵌一份与顶层**同一个** wfBaseMsg
+ * 对象（冗余键按 AGENTS.md「即使旧参数看似冗余也原样保留」逐字保留，位于表单键之后）；
+ * wfId/wfInstId 空值按 null 收敛为缺省键（对齐 useHolidayForm 载荷口径）
+ */
+export function buildFinPayPayload(
+  form: FinPayFormModel,
+  attachs: UploadedFileItem[]
+): FinPaySaveSubmitPayload {
+  const finPay = buildFinPayEntity(form)
+  finPay.attachs = attachs
+  const wfBaseMsg: WfBaseMsgPayload = {
+    wfId: form.wfId ?? undefined,
+    wfTitle: form.wfTitle,
+    importance: form.importance,
+    nextStaffId: form.nextStaffId,
+    wfInstId: form.wfInstId ?? undefined
+  }
+  finPay.wfBaseMsg = wfBaseMsg
+  return {
+    finPay,
+    attachs,
+    wfBaseMsg
+  }
+}
+
+/**
+ * 入退宿业务实体（旧 initformInfo 的 stay：表单全部键，删 applyManName/applyDate，附加 wfCode）
+ */
+export function buildStayEntity(form: StayFormModel): StayEntity {
+  const entity = omitFormKeys(form as unknown as Record<string, unknown>, [
+    'applyManName',
+    'applyDate'
+  ])
+  entity.wfCode = WF_CODE_STATE_OUT_APPLY
+  return entity as StayEntity
+}
+
+/**
+ * 入退宿保存/提交载荷（旧 initformInfo：{ stay, wfBaseMsg, fileInfos }，:536-539）
+ * wfBaseMsg 键序与旧一致：wfInstId、wfId、wfTitle、nextStaffId；
+ * wfId/wfInstId 空值按 null 收敛为缺省键（同 buildFinPayPayload 口径）
+ */
+export function buildStayPayload(
+  form: StayFormModel,
+  attachs: UploadedFileItem[]
+): StaySaveSubmitPayload {
+  return {
+    stay: buildStayEntity(form),
+    wfBaseMsg: {
+      wfInstId: form.wfInstId ?? undefined,
+      wfId: form.wfId ?? undefined,
+      wfTitle: form.wfTitle,
+      nextStaffId: form.nextStaffId
+    },
+    fileInfos: attachs
+  }
+}
+
+/** 请款单提交校验结果（对齐旧 onSubmit 的提示文案） */
+export interface FinPayValidateResult {
+  valid: boolean
+  message: string
+}
+
+/**
+ * 请款单提交校验（旧 onSubmit：先手检 projectName，再 validateForm 规则链，:852-869）
+ * 规则链顺序与旧 form 键声明顺序一致：wfTitle → applyManName → depositDisplay
+ * → transferAmount(required|is_positive) → outBank；
+ * depositType 旧规则为 required 但无 UI 且默认 '4' 恒成立，不参与校验。
+ */
+export function validateFinPaySubmit(form: FinPayFormModel): FinPayValidateResult {
+  if (isEmptyValue(form.projectName)) {
+    return { valid: false, message: '请选择项目！' }
+  }
+  if (!isRequiredValue(form.wfTitle)) {
+    return { valid: false, message: '标题不能为空' }
+  }
+  if (!isRequiredValue(form.applyManName)) {
+    return { valid: false, message: '申请人不能为空' }
+  }
+  if (!isRequiredValue(form.depositDisplay)) {
+    return { valid: false, message: '申请金额必须为有效数字' }
+  }
+  if (!isRequiredValue(form.transferAmount) || !isPositiveValue(form.transferAmount)) {
+    return { valid: false, message: '本项目转款合计必须为有效数字' }
+  }
+  if (!isRequiredValue(form.outBank)) {
+    return { valid: false, message: '转出开户行不能为空' }
+  }
+  return { valid: true, message: '' }
+}
+
+/** 附件扩展名（旧 :708,788：fileName 最后一段） */
+export function resolveAttachFileType(fileName: unknown): string {
+  const name = String(fileName ?? '')
+  return name.substring(name.lastIndexOf('.') + 1)
+}
+
+/**
+ * 上传成功回补 attachType 与 fileType（旧 onImport：:786-789）
+ * 已带同类型与扩展名的既有附件（详情回填）原样返回
+ */
+export function withAttachType(item: UploadedFileItem, attachType: number): UploadedFileItem {
+  if (Number(item.attachType) === attachType && item.fileType) return item
+  return { ...item, attachType, fileType: resolveAttachFileType(item.fileName) }
+}
+
+/** 详情附件统一补全 fileType（旧 getDetail：:706-710） */
+export function normalizeAttachFileType(item: UploadedFileItem): UploadedFileItem {
+  return { ...item, fileType: resolveAttachFileType(item.fileName) }
+}
