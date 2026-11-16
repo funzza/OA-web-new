@@ -315,7 +315,8 @@ export function useWorkTravelForm() {
   )
 
   const openStaffPicker = () => (staffPickerVisible.value = true)
-  const confirmTogether = (list: StaffItem[]) => (togethers.value = Array.isArray(list) ? list : [])
+  const confirmTogether = (list: StaffItem | StaffItem[]) =>
+    (togethers.value = Array.isArray(list) ? list : [list])
   const removeTogether = (index: number) => togethers.value.splice(index, 1)
 
   /** 详情回填（旧 getWorkApply:722-813） */
