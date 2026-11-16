@@ -1,0 +1,36 @@
+/**
+ * 加班申请流程接口
+ * 对照旧前端：WorkOvertime.vue:371,417,467（基准 76d34685）
+ * 后端对照：OvertimeController（/busi/overtime）
+ */
+
+import { createFlowFormApi, type FlowFormApi } from '@/api/flow/form-factory'
+import type { OvertimeDetailResponse, OvertimeSaveSubmitPayload } from './types'
+
+/** 加班申请标准三件套（info/save/submit，无附件） */
+const overtimeFlowApi: FlowFormApi<OvertimeDetailResponse, OvertimeSaveSubmitPayload> =
+  createFlowFormApi<OvertimeDetailResponse, OvertimeSaveSubmitPayload>('/busi/overtime')
+
+/**
+ * 获取加班申请信息
+ * 路径：GET /busi/overtime/info?wfInstId=...
+ */
+export function getOvertimeInfoApi(wfInstId: number | string): Promise<OvertimeDetailResponse> {
+  return overtimeFlowApi.getInfo(wfInstId)
+}
+
+/**
+ * 保存加班申请
+ * 路径：POST /busi/overtime/save
+ */
+export function saveOvertimeApi(payload: OvertimeSaveSubmitPayload): Promise<unknown> {
+  return overtimeFlowApi.save(payload)
+}
+
+/**
+ * 提交加班申请（保存并启动流程）
+ * 路径：POST /busi/overtime/submit
+ */
+export function submitOvertimeApi(payload: OvertimeSaveSubmitPayload): Promise<unknown> {
+  return overtimeFlowApi.submit(payload)
+}

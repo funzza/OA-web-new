@@ -37,6 +37,7 @@ import { performanceV1Routes } from '@/modules/performance-v1/routes'
 import { performanceV2SettingsRoutes } from '@/modules/performance-v2-settings/routes'
 import { performanceV2EvalRoutes } from '@/modules/performance-v2-eval/routes'
 import { performanceV2HrRoutes } from '@/modules/performance-v2-hr/routes'
+import { flowHrAttendanceRoutes } from '@/modules/flow/hr-attendance/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -244,6 +245,8 @@ export const routes: RouteRecordRaw[] = [
       ...performanceV2EvalRoutes,
       // 绩效管理 v2 HR 页面（T-0040：/performance 父路由 + results/summaries/progress/scores/withdraw/assignment/publication 7 条子路由）
       ...performanceV2HrRoutes,
+      // 人事考勤假勤类流程表单（T-0047：考勤异常申诉/出差/外出/加班/销假/提前返岗 6 条 /flow/* 路由，卡内 3 Subagent 分片并行）
+      ...flowHrAttendanceRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
