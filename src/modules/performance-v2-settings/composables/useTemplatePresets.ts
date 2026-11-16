@@ -22,13 +22,17 @@ import type {
   TemplatePresetListData,
   TemplatePresetListQuery
 } from '@/api/performance-v2-settings'
-import { isStaleVersionError, isUnknownResultError, messageOf } from '@/modules/performance-shared'
+import {
+  isStaleVersionError,
+  isUnknownResultError,
+  messageOf,
+  normalizeWriteError
+} from '@/modules/performance-shared'
 import {
   PRESET_STATUS_LABELS,
   buildPresetDisableBody,
   canApplyPresetLifecycle
 } from '../models/template-preset-model'
-import { normalizeTemplateWriteError } from '../models/template-write-error'
 
 /** 母版列表 api 注入面 */
 export interface TemplatePresetListApi {
@@ -276,9 +280,10 @@ export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTempl
     } catch (error) {
       modal.value.submitting = false
       inFlightKey = null
-      // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先归一化
-      // 为旧链路口径，再喂共享层谓词分类；判别依据见 models/template-write-error.ts
-      const normalized = normalizeTemplateWriteError(error)
+      // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先经共享层
+      // normalizeWriteError 归一化为旧链路口径，再喂共享层谓词分类；判别依据见
+      // performance-shared/resultEnvelope.ts（T-0043 单一来源）
+      const normalized = normalizeWriteError(error)
       if (isStaleVersionError(normalized)) {
         // 已知失败：解除冻结；下次确认是新逻辑命令、新键
         messager.warning(messageOf(normalized))

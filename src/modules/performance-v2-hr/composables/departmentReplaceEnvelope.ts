@@ -13,7 +13,7 @@ import type {
 /** 候选行（B 类冻结面，服务端多余字段丢弃，旧 :126-143） */
 export type DepartmentReplaceTarget = DepartmentAssignmentTargetItem
 
-/** 候选列表解析结果（旧 :146-152，信封分页字段宽松兜底，见核对表九-8） */
+/** 候选列表解析结果（分页字段严格校验，fail-closed，LI-142 #8 统一口径） */
 export interface DepartmentTargetsParsed {
   items: DepartmentReplaceTarget[]
   total: number
@@ -84,8 +84,9 @@ export function trimNonblank(value: unknown): string {
 /**
  * 解析 GET /departments/assignment-targets 信封（旧 :76-153）。
  * 服务端投影保持原样：无客户端兜底名称/状态；多余服务端字段
- * （frozenTargetSet、hash 等）丢弃；total/page/pageSize/hasNext 缺省时
- * 宽松兜底（行为承接，见核对表九-8，实际页面走 getAll 严格路径）。
+ * （frozenTargetSet、hash 等）丢弃；total/page/pageSize/hasNext 与 api 侧
+ * assertDepartmentTargetsPage 同口径严格校验（LI-142 #8，T-0043 统一；
+ * 实际页面走 getAll 跨页聚合路径）。
  */
 export function parseDepartmentTargetsEnvelope(envelope: unknown): DepartmentTargetsParsed {
   const data = envelope && (envelope as { data?: unknown }).data
@@ -153,13 +154,34 @@ export function parseDepartmentTargetsEnvelope(envelope: unknown): DepartmentTar
       memberCount: item.memberCount
     }
   })
-  const rawPage = data as DepartmentAssignmentTargetsData
+  // 分页字段与 api 侧 assertDepartmentTargetsPage 同口径严格校验（LI-142 #8，T-0043
+  // 统一）：任一缺省或类型/取值非法即畸形信封，fail-closed 拒绝，绝不以缺省值伪装
+  // 成合法分页。page 与请求页的相等性需要请求页上下文，留在 api 层 assert 校验。
+  // pageSize 只要求非负整数（api 侧 assert 同此口径）：getAll 跨页聚合对空候选周期
+  // 合成的 pageSize=allItems.length 可为 0（旧前端 departmentReplaceApi.js:216-222
+  // 同行为），仍须放行渲染空态，故不得按正整数收紧。
+  const rawPage = data as Record<string, unknown>
+  if (!isNonNegativeInteger(rawPage.total)) {
+    throw new DepartmentReplaceResponseError('部门替换候选分页总数无效，请稍后重试')
+  }
+  if (!isPositiveInteger(rawPage.page)) {
+    throw new DepartmentReplaceResponseError('部门替换候选分页页码无效，请稍后重试')
+  }
+  if (!isNonNegativeInteger(rawPage.pageSize)) {
+    throw new DepartmentReplaceResponseError('部门替换候选分页大小无效，请稍后重试')
+  }
+  if (typeof rawPage.hasNext !== 'boolean') {
+    throw new DepartmentReplaceResponseError('部门替换候选分页标记无效，请稍后重试')
+  }
+  if (rawPage.hasNext && items.length === 0) {
+    throw new DepartmentReplaceResponseError('部门替换候选分页不再推进，请稍后重试')
+  }
   return {
     items,
-    total: typeof rawPage.total === 'number' ? rawPage.total : items.length,
-    page: typeof rawPage.page === 'number' ? rawPage.page : 1,
-    pageSize: typeof rawPage.pageSize === 'number' ? rawPage.pageSize : 20,
-    hasNext: Boolean(rawPage.hasNext)
+    total: rawPage.total,
+    page: rawPage.page,
+    pageSize: rawPage.pageSize,
+    hasNext: rawPage.hasNext
   }
 }
 

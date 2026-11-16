@@ -21,7 +21,12 @@
  * - reloadConfigOnly（旧 :774-784）：复用已缓存树与详情，仅重拉配置行。
  */
 import type { Ref } from 'vue'
-import { isPermissionError, messageOf } from '@/modules/performance-shared'
+import {
+  asEnvelope,
+  isPermissionError,
+  messageOf,
+  preservedResultOf
+} from '@/modules/performance-shared'
 import {
   getDepartmentConfig,
   getOrganizationDetail,
@@ -40,7 +45,6 @@ import {
   type DirectoryRow,
   type OrganizationNode
 } from '../models/department-config-tree'
-import { asEnvelope, preservedResultOf } from './useDepartmentEditor'
 
 /** 页面注入的共享状态（全部由 useDepartments 持有） */
 export interface DepartmentDataLoaderDeps {

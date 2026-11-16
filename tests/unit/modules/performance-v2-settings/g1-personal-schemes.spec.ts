@@ -44,10 +44,10 @@ import {
   samePeriod,
   schemeStatusLabel,
   schemeStatusType,
-  unwrapResultError,
   usePersonalSchemes
 } from '@/modules/performance-v2-settings/composables/usePersonalSchemes'
 import { usePersonalSchemeEditor } from '@/modules/performance-v2-settings/composables/usePersonalSchemeEditor'
+import { isUnknownResultError, normalizeWriteError, reasonOf } from '@/modules/performance-shared'
 
 const {
   discoverPeriods,
@@ -161,20 +161,39 @@ describe('T-0038 G1 展示纯函数（对照旧 PersonalSchemes.vue/PersonalSche
     expect(samePeriod(selected, null)).toBe(false)
   })
 
-  it('unwrapResultError：业务失败还原原始 Result、传输失败还原为未知形态', () => {
+  it('normalizeWriteError：业务失败还原原始 Result、传输失败还原为未知形态', () => {
     const result = failedResult('PERF_STALE_VERSION', '已被他人更新')
     // 业务失败（HTTP 200 + code -1 保留）→ 谓词可直接消费原始 Result
-    const unwrapped = unwrapResultError(businessRejection(result)) as typeof result
+    const unwrapped = normalizeWriteError(businessRejection(result)) as typeof result
     expect(unwrapped).toBe(result)
     expect((unwrapped.data as { reasonCode?: string }).reasonCode).toBe('PERF_STALE_VERSION')
     // 传输失败（HTTP 500，raw 为非 Result 体）→ 还原为普通 Error（无数值 code）
-    const transport = unwrapResultError(new BusinessError(500, '服务器内部错误', { status: 500 }))
+    const transport = normalizeWriteError(new BusinessError(500, '服务器内部错误', { status: 500 }))
     expect((transport as Error).message).toBe('服务器内部错误')
     expect((transport as { code?: unknown }).code).toBeUndefined()
     // 非 BusinessError（共享层测试注入的保留 Result / 普通 Error）原样透传
-    expect(unwrapResultError(result)).toBe(result)
+    expect(normalizeWriteError(result)).toBe(result)
     const plain = new Error('网络请求超时！')
-    expect(unwrapResultError(plain)).toBe(plain)
+    expect(normalizeWriteError(plain)).toBe(plain)
+  })
+
+  it('normalizeWriteError：LI-155 #19——HTTP 200 + 顶层 code 500 的业务失败不再误判未知', () => {
+    // 后端以 HTTP 200 + 顶层 code 500 发业务失败（参数校验失败族，LI-155 #19：
+    // 旧 unwrapResultError 按 code>=400 判别会把它误判为传输失败 → 误冻结）
+    const result = {
+      code: 500,
+      message: '参数校验失败',
+      data: {
+        reasonCode: 'PERF_IDEMPOTENCY_PAYLOAD_MISMATCH',
+        details: []
+      }
+    }
+    const normalized = normalizeWriteError(businessRejection(result))
+    // 判别只看 .raw 形状：携带 Result 本体即业务失败，返回的是 .raw 本体
+    expect(normalized).toBe(result)
+    expect(reasonOf(normalized)).toBe('PERF_IDEMPOTENCY_PAYLOAD_MISMATCH')
+    // 不再因 code 量级被 isUnknownResultError 误判为「业务结果未知」
+    expect(isUnknownResultError(normalized)).toBe(false)
   })
 })
 

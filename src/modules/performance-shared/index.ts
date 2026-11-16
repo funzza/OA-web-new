@@ -4,6 +4,10 @@
  * 供 T-0037~T-0041 只读复用的纯函数 / composable / 小部件集合；
  * 本目录无路由、无页面。vformDocumentAdapter 归 src/flow/dynamic-form/
  * （任务卡 §3.3），不在本目录重复放置。
+ *
+ * T-0043 起 `resultEnvelope`（信封/reason 横切适配单一来源）经本聚合导出：
+ * `preservedResultOf` / `normalizeWriteError` / `asEnvelope` /
+ * `failedResultRecordOf` / `carriesResultBody`。
  */
 
 // 旧 performance/shared（V1）
@@ -12,6 +16,7 @@ export * from './assessmentRule'
 export * from './scoreDisplayHelper'
 
 // 旧 performance/v2/shared（V2）
+export * from './resultEnvelope'
 export * from './resultReasons'
 export * from './periodDiscoveryTypes'
 export * from './periodDiscovery'

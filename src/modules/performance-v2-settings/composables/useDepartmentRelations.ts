@@ -21,11 +21,13 @@
 import { ref, type Ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
+  asEnvelope,
   isFrozenError,
   isPermissionError,
   isStaleVersionError,
   isUnknownResultError,
   messageOf,
+  preservedResultOf,
   reasonOf
 } from '@/modules/performance-shared'
 import {
@@ -43,7 +45,6 @@ import {
   type RelationParticipant
 } from '../models/mutual-relation-model'
 import type { DirectoryRow } from '../models/department-config-tree'
-import { asEnvelope, preservedResultOf } from './useDepartmentEditor'
 
 /** 当前周期定位参数（CONFIG 页：取选中周期，hasValidPeriod 由调用方保证） */
 export interface DepartmentPeriodPosition {

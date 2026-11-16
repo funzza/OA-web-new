@@ -10,9 +10,13 @@
  * 重读权威详情成功且用户显式勾选后，才用刷新 rootVersion + 新键重建命令。
  */
 import type { Ref } from 'vue'
-import { isStaleVersionError, isUnknownResultError, messageOf } from '@/modules/performance-shared'
+import {
+  isStaleVersionError,
+  isUnknownResultError,
+  messageOf,
+  normalizeWriteError
+} from '@/modules/performance-shared'
 import { getCommandDocument, validateTemplateFormName } from '../models/template-model'
-import { normalizeTemplateWriteError } from '../models/template-write-error'
 import { validatePresetFormName } from '../models/template-preset-model'
 import { firstKpiStructureViolationMessage } from '../models/kpi-adjustment-structure'
 import {
@@ -144,9 +148,10 @@ export function createDesignerSubmitPipeline(deps: DesignerSubmitDeps): {
       deps.onSaved?.(savedResourceId, command.targetPeriod)
     } catch (error) {
       state.submitting.value = false
-      // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先归一化
-      // 为旧链路口径，再喂共享层谓词分类；判别依据见 models/template-write-error.ts
-      const normalized = normalizeTemplateWriteError(error)
+      // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先经共享层
+      // normalizeWriteError 归一化为旧链路口径，再喂共享层谓词分类；判别依据见
+      // performance-shared/resultEnvelope.ts（T-0043 单一来源）
+      const normalized = normalizeWriteError(error)
       if (isStaleVersionError(normalized)) {
         // 已知失败：解除冻结；stale 流程铸新键
         state.replayPending.value = null

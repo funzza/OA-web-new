@@ -15,9 +15,10 @@
  *   字段直接取顶层；
  * - 错误分流所需 rejected 的保留失败 Result 与 performance-shared 谓词契约
  *   一致：旧链路 reject 的就是原始 Result（旧 httpAdapter.js:55-58），新链
- *   路 BusinessError 把它包在 `.raw`（src/core/http/types.ts:35-45），
- *   `unwrapResultError` 在本模块入口统一还原为原始 Result 再交给谓词（纯
- *   前端接线适配，业务语义零改动）。
+ *   路 BusinessError 把它包在 `.raw`（src/core/http/types.ts:35-45），故在本
+ *   模块入口经共享层 normalizeWriteError（performance-shared/
+ *   resultEnvelope.ts，T-0043 单一来源）归一化后再交给谓词（纯前端接线
+ *   适配，业务语义零改动）。
  */
 import { computed, reactive, ref } from 'vue'
 import {
@@ -35,7 +36,7 @@ import type {
   SchemeRecord
 } from '@/api/performance-v2-settings'
 import { usePermission } from '@/core/permission'
-import { usePeriodDiscovery } from '@/modules/performance-shared'
+import { normalizeWriteError, usePeriodDiscovery } from '@/modules/performance-shared'
 import type { DiscoveredPeriod } from '@/modules/performance-shared'
 import { useSchemeLifecycle } from './useSchemeLifecycle'
 import type {
@@ -161,50 +162,15 @@ export function collectAvailableVersions(scheme: SchemeRecord | null): number[] 
 }
 
 /**
- * 把新链路的 rejected 值还原为旧链路口径：
- * - HTTP 200 业务失败（preserveResultError）→ BusinessError 将原始 Result
- *   包在 `.raw`（src/core/http/types.ts:35-45），还原为原始 Result 交谓词
- *   （旧 httpAdapter.js:55-58 reject 的就是原始 Result）；
- * - 传输层失败（HTTP ≥400 或无响应，src/core/http/instance.ts:178-211）→
- *   旧链路 reject 的 Error 对象不带数值 code，isUnknownResultError 判为
- *   「业务结果未知」；新链路 BusinessError 的 code 恒为数值会破坏该判别，
- *   故还原为仅携带 message 的普通 Error，保持「未知」语义（转移弹窗的
- *   transportUnknown 阶段依赖它）。
+ * 以归一化后的保留失败 Result 继续 reject（api 适配器共用）
+ *
+ * 判别口径见共享层 performance-shared/resultEnvelope.ts 的
+ * normalizeWriteError（T-0043 单一来源）：按 `.raw` 形状判别，HTTP 200 +
+ * 顶层 code≥400 的业务失败同样按业务失败透传（LI-155 #19 修正），仅无
+ * Result 本体的原始传输错误还原为「业务结果未知」语义。
  */
-export function unwrapResultError(error: unknown): unknown {
-  const candidate = error as { code?: unknown; message?: unknown; raw?: unknown } | null
-  if (!candidate || typeof candidate !== 'object' || typeof candidate.code !== 'number') {
-    // 非统一通道 rejection（普通 Error / 字符串）原样透传
-    return error
-  }
-  if (!('raw' in candidate)) {
-    // 已是原始 Result 本体（旧链路口径直传）——原样透传给谓词
-    return error
-  }
-  const message =
-    typeof candidate.message === 'string' && candidate.message
-      ? candidate.message
-      : '操作失败，请稍后重试'
-  if (candidate.code >= 400) {
-    // HTTP 状态失败：业务结果未知（旧链路对非 200 一律按未知处理）
-    return new Error(message)
-  }
-  const raw = candidate.raw
-  if (
-    raw &&
-    typeof raw === 'object' &&
-    typeof (raw as { code?: unknown }).code === 'number' &&
-    'data' in (raw as Record<string, unknown>)
-  ) {
-    return raw
-  }
-  // 无响应/响应体非 Result：业务结果未知
-  return new Error(message)
-}
-
-/** 以还原后的保留失败 Result 继续 reject（api 适配器共用） */
 function rejectUnwrapped(error: unknown): Promise<never> {
-  return Promise.reject(unwrapResultError(error))
+  return Promise.reject(normalizeWriteError(error))
 }
 
 // ===== 列表页 composable =====
@@ -455,10 +421,11 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
   }
 
   /**
-   * 个人侧生命周期 api 适配器：先 unwrap BusinessError → 原始 Result，再交
-   * 给地基 useSchemeLifecycle 的错误分流（旧 handleLifecycleError :515-538）。
-   * body 形状与旧 confirmLifecycle 一致（expectedVersion=rootVersion；
-   * enable 携带 confirm，disable/delete 携带 reason）。
+   * 个人侧生命周期 api 适配器：先经共享层 normalizeWriteError 把
+   * BusinessError 归一化为原始 Result，再交给地基 useSchemeLifecycle 的错误
+   * 分流（旧 handleLifecycleError :515-538）。body 形状与旧
+   * confirmLifecycle 一致（expectedVersion=rootVersion；enable 携带 confirm，
+   * disable/delete 携带 reason）。
    */
   const lifecycleApi: SchemeLifecycleApi = {
     enable: function (schemeId, body, idempotencyKey) {

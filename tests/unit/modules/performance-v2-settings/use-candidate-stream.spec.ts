@@ -9,7 +9,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useCandidateStream } from '@/modules/performance-v2-settings/composables/useCandidateStream'
-import { preservedResultOf } from '@/modules/performance-v2-settings/models/publication-group-errors'
+import { preservedResultOf } from '@/modules/performance-shared'
 
 /** 构造分页信封（新 api 层已解包 data，流内以 { data } 包裹喂 parseCandidatePage） */
 function pageEnvelope(page: number, size: number, total: number) {

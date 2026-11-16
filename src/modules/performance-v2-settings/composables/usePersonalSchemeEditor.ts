@@ -14,8 +14,9 @@
  * 错误处理（旧 :297-309）：版本冲突（isStaleVersionError）→ 警告提示要求
  * 关闭重开；其余 → 错误提示 + 批量校验 details 经 validationDetailsOf 渲染
  * 进表单错误列表（最终契约在 error.data.details，绝不在 error.details）。
- * rejected 先经 unwrapResultError 还原为旧链路口径的原始 Result（见
- * usePersonalSchemes.ts 头注释）。
+ * rejected 先经共享层 normalizeWriteError 归一化为旧链路口径的原始 Result
+ * （见 usePersonalSchemes.ts 头注释；实现在 performance-shared/
+ * resultEnvelope.ts，T-0043 单一来源）。
  */
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -33,12 +34,12 @@ import type {
 import {
   isStaleVersionError,
   messageOf,
+  normalizeWriteError,
   validatePersonalSchemeItems,
   validateSchemeName,
   validationDetailsOf
 } from '@/modules/performance-shared'
 import type { PersonalSchemeItem } from '@/modules/performance-shared'
-import { unwrapResultError } from './usePersonalSchemes'
 import {
   PERSONAL_SCHEME_COLUMN_LABELS,
   PERSONAL_SCHEME_COLUMN_WIDTHS,
@@ -308,7 +309,7 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
       },
       function (error: unknown) {
         submitting.value = false
-        const result = unwrapResultError(error)
+        const result = normalizeWriteError(error)
         if (isStaleVersionError(result)) {
           messager.warning('数据已被他人更新，请关闭后重新打开编辑')
           return

@@ -352,13 +352,22 @@ describe('错误分流六分支', () => {
     expect(h.lifecycle.visible.value).toBe(false)
   })
 
-  it('inUse → error + 关弹窗', async () => {
+  it('inUse → error + 关弹窗 + 刷列表（T-0043 修正：真实覆盖 inUse 分支）', async () => {
+    // 修正口径（LI-155 未验证项 5，T-0043 落定）：首轮用例以 disable + DRAFT
+    // 触发，写命令在域门处已被拦下（failWrite 从未触发），断言虽通过但走的
+    // 是域门分支，未真实覆盖 inUse。现参照第二轮 :442-444 口径改用 enable
+    // + DRAFT 根放行：写命令真实发出并收到 inUse rejection 后才进入分支，
+    // 并以 onRefreshNeeded 联动把 inUse 与 stale/frozen 分支区分开。
     const h = harness({ failWrite: failedResult('PERF_TEMPLATE_IN_USE') })
-    await h.lifecycle.open('disable', { templateId: 42 })
+    await h.lifecycle.open('enable', { templateId: 42 })
     await flushPromises()
-    await h.lifecycle.handleConfirm({ reason: 'r', confirmed: false })
+    await h.lifecycle.handleConfirm({ reason: '', confirmed: true })
     await flushPromises()
+    // 写命令真实发出（未被域门拦截）
+    expect(h.writes).toHaveLength(1)
+    expect(h.message.error).toHaveBeenCalled()
     expect(h.lifecycle.visible.value).toBe(false)
+    expect(h.onRefreshNeeded).toHaveBeenCalled()
   })
 
   it('PERF_IDEMPOTENCY_PAYLOAD_MISMATCH → warning + 关弹窗', async () => {

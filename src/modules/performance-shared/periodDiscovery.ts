@@ -245,12 +245,31 @@ export function resolveHandlingPeriod(
 }
 
 /**
+ * 周期发现载荷的两形态（T-0043 横切统一）：api 层 `http.request` 成功时已
+ * 剥壳返回 `Result.data` 本体（src/core/http/instance.ts:229），各 api 模块
+ * 因此有的返裸载荷（items 在顶层）、有的返完整信封（`.data` 携带 items），
+ * 旧链路解析器只认完整信封。此处按形状同时接受两形态，其余严格校验语义
+ * 逐条不变：
+ * - 顶层 `items` 为数组 → 剥壳载荷原样采用；
+ * - 否则 `.data` 为对象 → 完整信封（含 v2-eval 的 `{code,data}` 最小信封）；
+ * - 其余原样返回，落入下方既有 fail-closed 抛错路径。
+ */
+function discoveryPayloadOf(result: unknown): unknown {
+  if (result && typeof result === 'object') {
+    const record = result as { items?: unknown; data?: unknown }
+    if (Array.isArray(record.items)) return record
+    if (record.data && typeof record.data === 'object') return record.data
+  }
+  return result
+}
+
+/**
  * 解析并校验完整发现 Result 负载（items + serverDefault）。HANDLING 下
  * 畸形或不可读的 serverDefault 降级为 null（fail closed 到权威不可用态，
  * 而非硬解析错误）；其余 entryClass 保持严格线格式校验。
  */
 export function parsePeriodDiscovery(result: unknown, entryClass: unknown): PeriodDiscoveryData {
-  const data = result && (result as { data?: unknown }).data
+  const data = discoveryPayloadOf(result)
   const handlingAuthority = entryClass === PERIOD_ENTRY_CLASS.HANDLING
   if (!data || !Array.isArray((data as PeriodDiscoveryData).items)) {
     throw invalidDiscoveryResponse('周期发现响应无效，请稍后重试')

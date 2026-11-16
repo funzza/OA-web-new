@@ -20,6 +20,7 @@ import {
   isStaleVersionError,
   isUnknownResultError,
   messageOf,
+  preservedResultOf,
   reasonOf
 } from '@/modules/performance-shared'
 import type {
@@ -35,7 +36,6 @@ import {
   validateGroupForm,
   type GroupForm
 } from '../models/publication-group-core'
-import { preservedResultOf } from '../models/publication-group-errors'
 import type { GroupListController } from './useGroupList'
 import type { ListChecksView } from '../models/publication-group-core'
 

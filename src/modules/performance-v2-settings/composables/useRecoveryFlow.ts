@@ -26,13 +26,12 @@ import type {
   RecoveryExecuteBody,
   RecoveryPreviewBody
 } from '@/api/performance-v2-settings'
-import { isPermissionError, messageOf } from '@/modules/performance-shared'
+import { isPermissionError, messageOf, preservedResultOf } from '@/modules/performance-shared'
 import {
   recoveryPreviewMatchesDraft,
   type RecoveryPreviewModel,
   type RecoveryPreviewRequestSnapshot
 } from '../models/publication-group-recovery'
-import { preservedResultOf } from '../models/publication-group-errors'
 import {
   createEmptyDraftRow,
   recoveryGroupFromListRow,

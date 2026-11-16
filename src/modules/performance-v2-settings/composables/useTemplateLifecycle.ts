@@ -38,10 +38,10 @@ import {
   isStaleVersionError,
   isUnknownResultError,
   messageOf,
+  normalizeWriteError,
   reasonOf
 } from '@/modules/performance-shared'
 import { canApplyTemplateLifecycle } from '../models/template-model'
-import { normalizeTemplateWriteError } from '../models/template-write-error'
 import {
   buildLifecycleBody,
   classifyLifecycleError,
@@ -238,9 +238,10 @@ export function useTemplateLifecycle(
 
   /** 错误分流六分支（旧 handleLifecycleError :1348-1397，顺序逐条一致） */
   function handleError(error: unknown, command: TemplateLifecycleFrozenCommand): void {
-    // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先归一化
-    // 为旧链路口径，再喂共享层谓词分类；判别依据见 models/template-write-error.ts
-    const normalized = normalizeTemplateWriteError(error)
+    // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先经共享层
+    // normalizeWriteError 归一化为旧链路口径，再喂共享层谓词分类；判别依据见
+    // performance-shared/resultEnvelope.ts（T-0043 单一来源）
+    const normalized = normalizeWriteError(error)
     const branch = classifyLifecycleError(normalized, lifecyclePredicates)
     if (branch === 'stale') {
       messager.warning(messageOf(normalized))

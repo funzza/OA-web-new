@@ -162,6 +162,26 @@ describe('T-0038 G3 页面数据流（对照旧 Departments.vue:569-662,465-509�
     )
   })
 
+  it('周期发现双形态：api 完整信封直注入不再二次包装（T-0043 横切修复回归）', async function () {
+    // 真实契约：src/api/performance-v2-settings/scheme.ts:54-72 的
+    // discoverPeriods 解析出**完整 Result 信封**（httpClient.request →
+    // response.data）。T-0043 前 useDepartments 对其再 asEnvelope 包一层
+    // （双信封），parsePeriodDiscovery 取不到 items，页面周期发现运行期必
+    // 抛「周期发现响应无效」；现共享层解析器双形态兼容，直注入即可解析。
+    vi.mocked(discoverPeriods).mockResolvedValueOnce({
+      code: 0,
+      message: 'success',
+      data: { items: PERIODS, serverDefault: PERIODS[0] }
+    } as unknown as Awaited<ReturnType<typeof discoverPeriods>>)
+    const { page } = await createPage()
+    expect(page.periodDiscovery.error).toBeNull()
+    expect(page.periodDiscovery.discovered).toBe(true)
+    expect(page.periodDiscovery.items).toHaveLength(2)
+    expect(page.selectedPeriodValue.value).toBe('MONTHLY|2026-08')
+    // 三路装载照常完成（周期有效才会发请求）
+    expect(getDepartmentConfig).toHaveBeenCalled()
+  })
+
   it('树失败 fail-closed：treeError 通用文案 + departments 清空（旧 :610-636）', async function () {
     vi.mocked(getOrganizationTree).mockRejectedValueOnce(new Error('boom'))
     const { page } = await createPage()

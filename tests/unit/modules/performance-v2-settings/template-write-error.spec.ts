@@ -1,5 +1,10 @@
 /**
- * T-0041 写命令错误归一化单测（normalizeTemplateWriteError）。
+ * T-0041 写命令错误归一化单测（normalizeWriteError）。
+ *
+ * T-0043 起该适配器收敛至 performance-shared/resultEnvelope.ts 的
+ * normalizeWriteError 单一来源（原模块内 models/template-write-error.ts 已删除），
+ * 本 spec 随之改测共享实现；10 个用例的语义与断言原样保留——它们锁定的正是
+ * `.raw` 形状判别三路径与旧形状透传，共享实现逐条兼容。
  *
  * 背景：新统一 http 层失败时 reject `BusinessError`（原始 Result 挂 `.raw`，
  * src/core/http/instance.ts:152-211 与 types.ts:35-45），而共享层谓词按旧
@@ -14,9 +19,9 @@ import {
   isStaleVersionError,
   isUnknownResultError,
   messageOf,
+  normalizeWriteError,
   reasonOf
 } from '@/modules/performance-shared'
-import { normalizeTemplateWriteError } from '@/modules/performance-v2-settings/models/template-write-error'
 
 /** 后端保留失败 Result（performance-shared 契约形状：顶层 code + data.reasonCode） */
 function failedResult(
@@ -27,14 +32,14 @@ function failedResult(
   return { code, message, data: { reasonCode, details: [] } }
 }
 
-describe('normalizeTemplateWriteError：新 http 通道 BusinessError → 旧链路口径', () => {
+describe('normalizeWriteError：新 http 通道 BusinessError → 旧链路口径', () => {
   it('HTTP 200 业务失败（.raw 为 Result 形状）→ 还原 .raw，谓词按 reasonCode 分类', () => {
     const error = new BusinessError(
       -1,
       '版本已过期',
       failedResult('PERF_STALE_VERSION', -1, '版本已过期')
     )
-    const normalized = normalizeTemplateWriteError(error)
+    const normalized = normalizeWriteError(error)
     // 还原的正是挂在 .raw 上的原始 Result 信封
     expect(normalized).toBe(error.raw)
     expect(reasonOf(normalized)).toBe('PERF_STALE_VERSION')
@@ -50,7 +55,7 @@ describe('normalizeTemplateWriteError：新 http 通道 BusinessError → 旧链
       '母版被占用',
       failedResult('PERF_TEMPLATE_IN_USE', 500, '母版被占用')
     )
-    const normalized = normalizeTemplateWriteError(error)
+    const normalized = normalizeWriteError(error)
     expect(normalized).toBe(error.raw)
     expect(isInUseError(normalized)).toBe(true)
     // 合法业务失败绝不因 code 量级被误判为「未知结果」
@@ -60,7 +65,7 @@ describe('normalizeTemplateWriteError：新 http 通道 BusinessError → 旧链
 
   it('纯传输失败（.raw 为 Error）→ 还原为不带数值 code 的 Error，判未知结果', () => {
     const error = new BusinessError(-1, '网络错误', new Error('Network Error'))
-    const normalized = normalizeTemplateWriteError(error)
+    const normalized = normalizeWriteError(error)
     expect(normalized).not.toBe(error)
     expect(normalized).toBeInstanceOf(Error)
     expect(isUnknownResultError(normalized)).toBe(true)
@@ -69,37 +74,35 @@ describe('normalizeTemplateWriteError：新 http 通道 BusinessError → 旧链
   })
 
   it('.raw 为非 Result 体（HTML 网关页）→ 未知结果', () => {
-    const normalized = normalizeTemplateWriteError(
-      new BusinessError(500, 'html', '<html>oops</html>')
-    )
+    const normalized = normalizeWriteError(new BusinessError(500, 'html', '<html>oops</html>'))
     expect(isUnknownResultError(normalized)).toBe(true)
     expect(messageOf(normalized)).toBe('html')
   })
 
   it('.raw 为 null（无响应体）→ 未知结果，文案兜底', () => {
-    const normalized = normalizeTemplateWriteError(new BusinessError(-1, '', null))
+    const normalized = normalizeWriteError(new BusinessError(-1, '', null))
     expect(isUnknownResultError(normalized)).toBe(true)
     expect(messageOf(normalized)).toBe('操作失败，请稍后重试')
   })
 })
 
-describe('normalizeTemplateWriteError：旧形状原样透传', () => {
+describe('normalizeWriteError：旧形状原样透传', () => {
   it('普通 Error（旧链路传输失败）→ 原样返回，仍判未知结果', () => {
     const error = new Error('network down')
-    expect(normalizeTemplateWriteError(error)).toBe(error)
+    expect(normalizeWriteError(error)).toBe(error)
     expect(isUnknownResultError(error)).toBe(true)
     expect(messageOf(error)).toBe('network down')
   })
 
   it('字符串 rejection → 原样返回，仍判未知结果', () => {
-    expect(normalizeTemplateWriteError('网络异常')).toBe('网络异常')
+    expect(normalizeWriteError('网络异常')).toBe('网络异常')
     expect(isUnknownResultError('网络异常')).toBe(true)
     expect(messageOf('网络异常')).toBe('网络异常')
   })
 
   it('裸 Result（单测直传）→ 原样返回，谓词判定保持旧行为', () => {
     const raw = failedResult('PERF_STALE_VERSION')
-    expect(normalizeTemplateWriteError(raw)).toBe(raw)
+    expect(normalizeWriteError(raw)).toBe(raw)
     expect(reasonOf(raw)).toBe('PERF_STALE_VERSION')
     expect(isStaleVersionError(raw)).toBe(true)
     expect(isUnknownResultError(raw)).toBe(false)
@@ -107,8 +110,8 @@ describe('normalizeTemplateWriteError：旧形状原样透传', () => {
   })
 
   it('非对象（null/undefined）→ 原样返回', () => {
-    expect(normalizeTemplateWriteError(null)).toBeNull()
-    expect(normalizeTemplateWriteError(undefined)).toBeUndefined()
+    expect(normalizeWriteError(null)).toBeNull()
+    expect(normalizeWriteError(undefined)).toBeUndefined()
     expect(isUnknownResultError(null)).toBe(true)
   })
 })

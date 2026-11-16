@@ -101,8 +101,7 @@ import { onMounted, ref } from 'vue'
 import { listPersonalSchemeMembers } from '@/api/performance-v2-settings'
 import type { PeriodRef } from '@/api/performance-v2-settings'
 import { usePermission } from '@/core/permission'
-import { isPermissionError } from '@/modules/performance-shared'
-import { unwrapResultError } from '../../composables/usePersonalSchemes'
+import { isPermissionError, normalizeWriteError } from '@/modules/performance-shared'
 import { mapMemberRows } from '../../models/scheme-membership-model'
 import type { MemberRow } from '../../models/scheme-membership-model'
 import PersonalSchemeTransferDialog from './PersonalSchemeTransferDialog.vue'
@@ -156,7 +155,7 @@ function loadMembers(): void {
     function (error: unknown) {
       membersLoading.value = false
       memberSelection.value = []
-      if (isPermissionError(unwrapResultError(error))) {
+      if (isPermissionError(normalizeWriteError(error))) {
         membersDenied.value = true
         return
       }

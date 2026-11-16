@@ -87,12 +87,67 @@ describe('部门考评人替换模型层 (department-replace-model.spec.ts)', ()
       })
     })
 
-    it('分页字段缺省时宽松兜底（行为承接，核对表九-8）', () => {
-      const parsed = parseDepartmentTargetsEnvelope({ data: { items: [RAW_TARGET] } })
-      expect(parsed.total).toBe(1)
-      expect(parsed.page).toBe(1)
-      expect(parsed.pageSize).toBe(20)
-      expect(parsed.hasNext).toBe(false)
+    it('分页字段缺省即畸形，fail-closed 拒绝（LI-142 #8 统一口径）', () => {
+      expect(() => parseDepartmentTargetsEnvelope({ data: { items: [RAW_TARGET] } })).toThrow(
+        '分页'
+      )
+    })
+
+    it('分页字段逐项严格校验：缺字段/非法值即拒绝，合法信封逐字段透传', () => {
+      const full = { items: [RAW_TARGET], total: 1, page: 1, pageSize: 50, hasNext: false }
+      // 缺省分页字段即畸形（与旧宽松兜底口径决裂，对齐 api 侧 assert）
+      const without = (key: string) => {
+        const data: Record<string, unknown> = { ...full }
+        delete data[key]
+        return { data }
+      }
+      expect(() => parseDepartmentTargetsEnvelope(without('total'))).toThrow('分页总数')
+      expect(() => parseDepartmentTargetsEnvelope({ data: { ...full, total: -1 } })).toThrow(
+        '分页总数'
+      )
+      expect(() => parseDepartmentTargetsEnvelope({ data: { ...full, page: 0 } })).toThrow(
+        '分页页码'
+      )
+      expect(() => parseDepartmentTargetsEnvelope({ data: { ...full, page: '1' } })).toThrow(
+        '分页页码'
+      )
+      expect(() => parseDepartmentTargetsEnvelope(without('pageSize'))).toThrow('分页大小')
+      expect(() => parseDepartmentTargetsEnvelope(without('hasNext'))).toThrow('分页标记')
+      expect(() => parseDepartmentTargetsEnvelope({ data: { ...full, hasNext: 'false' } })).toThrow(
+        '分页标记'
+      )
+      expect(() =>
+        parseDepartmentTargetsEnvelope({ data: { ...full, items: [], hasNext: true } })
+      ).toThrow('分页不再推进')
+      // 合法信封（page=2/pageSize=50 原值透传，不被改写为缺省值）
+      const parsed = parseDepartmentTargetsEnvelope({
+        code: 0,
+        data: { items: [RAW_TARGET], total: 7, page: 2, pageSize: 50, hasNext: true }
+      })
+      expect(parsed.total).toBe(7)
+      expect(parsed.page).toBe(2)
+      expect(parsed.pageSize).toBe(50)
+      expect(parsed.hasNext).toBe(true)
+      expect(parsed.items).toHaveLength(1)
+    })
+
+    it('空候选周期放行：total=0 且 pageSize=0 的合成信封仍解析为空态（不误拒）', () => {
+      // getAll 跨页聚合对空候选周期合成 pageSize=allItems.length=0（旧前端
+      // departmentReplaceApi.js:216-222 同行为）；pageSize 与 api 侧 assert
+      // 同口径只要求非负整数，空态不得被误判为畸形分页。
+      const parsed = parseDepartmentTargetsEnvelope({
+        code: 0,
+        data: { items: [], total: 0, page: 1, pageSize: 0, hasNext: false }
+      })
+      expect(parsed.items).toEqual([])
+      expect(parsed.total).toBe(0)
+      expect(parsed.pageSize).toBe(0)
+      // pageSize 为负仍属畸形
+      expect(() =>
+        parseDepartmentTargetsEnvelope({
+          data: { items: [], total: 0, page: 1, pageSize: -1, hasNext: false }
+        })
+      ).toThrow('分页大小')
     })
 
     it('缺少有效字段逐项 fail-closed 拒绝', () => {
@@ -235,7 +290,7 @@ describe('部门考评人替换模型层 (department-replace-model.spec.ts)', ()
 
   describe('canPreviewNow / canExecuteNow', () => {
     const target = parseDepartmentTargetsEnvelope({
-      data: { items: [RAW_TARGET] }
+      data: { items: [RAW_TARGET], total: 1, page: 1, pageSize: 50, hasNext: false }
     }).items[0]
 
     it('预览需权限+周期+双考评人+原因齐备', () => {
@@ -280,7 +335,7 @@ describe('部门考评人替换模型层 (department-replace-model.spec.ts)', ()
 
   describe('预览绑定与候选定位', () => {
     const items: DepartmentReplaceTarget[] = parseDepartmentTargetsEnvelope({
-      data: { items: [RAW_TARGET] }
+      data: { items: [RAW_TARGET], total: 1, page: 1, pageSize: 50, hasNext: false }
     }).items
 
     it('buildPreviewRequestContext + previewRequestMatchesPage 绑定周期+orgId+双考评人+原因', () => {

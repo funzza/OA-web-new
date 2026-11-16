@@ -16,7 +16,8 @@ import {
   isPermissionError,
   isStaleVersionError,
   isUnknownResultError,
-  messageOf
+  messageOf,
+  preservedResultOf
 } from '@/modules/performance-shared'
 import type { RecoveryExecuteBody, RecoveryPreviewBody } from '@/api/performance-v2-settings'
 import {
@@ -30,7 +31,6 @@ import {
 } from '../models/publication-group-recovery'
 import type { PeriodRef } from '../models/publication-group-core'
 import type { RecoveryDraftRow } from '../models/recovery-draft'
-import { preservedResultOf } from '../models/publication-group-errors'
 
 /** 提示面（结构兼容 ElMessage，便于单测注入 spy） */
 export interface RecoveryMessager {

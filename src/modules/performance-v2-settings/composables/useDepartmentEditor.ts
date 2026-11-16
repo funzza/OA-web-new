@@ -20,16 +20,14 @@
  *   + error"当前账号没有此部门配置的保存权限"
  * - 其余                 → mapDepartmentValidationError 字段错误 + errors
  *
- * 链路适配（行为等价，两处）：
+ * 链路适配（T-0043 起收敛为共享层单一来源）：
  * - api 层 http.request 成功时已剥壳返回 Result.data 本体（src/core/http/
  *   instance.ts:222-232），旧页面从完整信封取 envelope.data（旧 :875-877）；
  *   保存成功响应由本管道直接消费剥壳后的权威 item，权威回填行为一致。
  * - 新 http 链路把失败 rejection 包装为 BusinessError（原始 Result 挂在
- *   .raw，src/core/http/types.ts:35-45），而共享层 resultReasons 谓词按旧
- *   约定读取 rejection.data（旧 http.js:79 reject 的就是原始 Result 本体）；
- *   preservedResultOf() 以鸭子判定还原 .raw 再喂给谓词，网络级失败（raw=
- *   原始 axios error，code 为字符串）仍判为未知结果，保持同键重放保护。
- *   该适配为本模块私有胶水，未改动共享层与 core 层。
+ *   .raw，src/core/http/types.ts:35-45）；`preservedResultOf` 与 `asEnvelope`
+ *   已收敛至 performance-shared/resultEnvelope.ts 单一来源（T-0043 横切
+ *   统一），共享层谓词亦双形态兼容，本文件不再私有定义适配器。
  */
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -39,6 +37,7 @@ import {
   isStaleVersionError,
   isUnknownResultError,
   messageOf,
+  preservedResultOf,
   reasonOf
 } from '@/modules/performance-shared'
 import {
@@ -106,23 +105,6 @@ function emptyStaleReview(): DepartmentStaleReviewState {
     currentVersion: null,
     latestRow: null
   }
-}
-
-/** 把新 http 链路的失败 rejection 还原为旧语义的"保留失败对象"（见文件头适配说明） */
-export function preservedResultOf(error: unknown): unknown {
-  if (error && typeof error === 'object' && 'raw' in error) {
-    return (error as { raw: unknown }).raw
-  }
-  return error
-}
-
-/**
- * api 层 http.request 成功时已剥壳返回 Result.data 本体（src/core/http/
- * instance.ts:222-232），而解析/校验层（parsePeriodDiscovery 等）契约期望
- * 完整 Result 信封；调用前包回一层，行为与旧信封链路等价。
- */
-export function asEnvelope(payload: unknown): { data: unknown } {
-  return { data: payload }
 }
 
 /** 页面注入的共享状态与回调（全部由 useDepartments 持有） */

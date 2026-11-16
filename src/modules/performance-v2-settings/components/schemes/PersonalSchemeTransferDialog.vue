@@ -171,9 +171,9 @@ import {
   isPermissionError,
   isResultQueryPeriodError,
   isStaleVersionError,
-  messageOf
+  messageOf,
+  normalizeWriteError
 } from '@/modules/performance-shared'
-import { unwrapResultError } from '../../composables/usePersonalSchemes'
 import { mapOptionPage, mergeOptionPage } from '../../models/template-scheme-options'
 import type { OptionState } from '../../models/template-scheme-options'
 import {
@@ -393,9 +393,13 @@ function confirmTransfer(): void {
 
 /** 转移错误分流（旧 :548-578 handleTransferError） */
 function handleTransferError(error: unknown): void {
-  const result = unwrapResultError(error)
+  // 新 http 通道的 rejection（BusinessError，原始 Result 挂 .raw）先经共享层
+  // normalizeWriteError 归一化，再喂本模块谓词分流；判别口径见
+  // performance-shared/resultEnvelope.ts（T-0043 单一来源）
+  const result = normalizeWriteError(error)
   if (isTransportUnknown(result)) {
-    // 未知结果：绝不宣称任何员工已转移；一次安全刷新后由操作者核对再重试
+    // 未知结果：无 Result 本体的原始传输错误；绝不宣称任何员工已转移，一次
+    // 安全刷新后由操作者核对再重试
     dialog.transportUnknown = true
     refreshMembershipAfterCommand()
     return

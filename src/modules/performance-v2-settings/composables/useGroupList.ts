@@ -8,7 +8,7 @@
  * 分页 data（旧消费信封 data 字段，形状一致）。
  */
 import { computed, reactive, ref } from 'vue'
-import { isPermissionError, messageOf } from '@/modules/performance-shared'
+import { isPermissionError, messageOf, preservedResultOf } from '@/modules/performance-shared'
 import type {
   PublicationGroupItem,
   PublicationGroupPageData,
@@ -20,7 +20,6 @@ import {
   type CandidateRow,
   type ListChecksView
 } from '../models/publication-group-core'
-import { preservedResultOf } from '../models/publication-group-errors'
 
 /** 注入选项 */
 export interface UseGroupListOptions {

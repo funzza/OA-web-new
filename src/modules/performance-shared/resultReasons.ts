@@ -17,7 +17,15 @@
  * 所有谓词接受通用请求路径下发的保留失败 Result
  * （`preserveResultError: true`）；不是此类 Result 的 rejection（网络/超时
  * 以字符串或 axios 错误 reject）业务结果未知，由 `isUnknownResultError` 判别。
+ *
+ * 双形态兼容（T-0043 横切统一）：新 http 层失败 rejection 为 `BusinessError`，
+ * 原始 Result 挂 `.raw`（src/core/http/types.ts:35-45）。谓词经
+ * `failedResultRecordOf` 同时读取两形态——完整信封/裸 Result 自身 `.data` 与
+ * BusinessError 的 `.raw.data`；`isUnknownResultError` 经 `carriesResultBody`
+ * 按 `.raw` 形状判别「Result 本体 vs 原始传输错误」，不按 code 量级。
+ * 判别与还原的单一来源在 `resultEnvelope.ts`。
  */
+import { carriesResultBody, failedResultRecordOf } from './resultEnvelope'
 
 /** 保留失败 Result 的形状（宽松口径：谓词需容忍任意入参） */
 export interface PreservedFailedResult {
@@ -101,13 +109,17 @@ const REASON_SETS: Record<string, string[]> = {
   RESULT_WORKFLOW_DISABLED: ['PERF_RESULT_WORKFLOW_DISABLED']
 }
 
-/** 读取保留失败 Result 的稳定域 reason，缺省返回 null。 */
+/**
+ * 读取保留失败 Result 的稳定域 reason，缺省返回 null。
+ * 双形态（T-0043）：完整信封/裸 Result 读自身 `.data`，BusinessError 读
+ * `.raw.data`（原始 Result 挂 `.raw`，src/core/http/types.ts:35-45）。
+ */
 export function reasonOf(result: unknown): string | null {
-  const record = result as PreservedFailedResult | null
-  if (!record || typeof record !== 'object' || !record.data || typeof record.data !== 'object') {
-    return null
-  }
-  return (record.data.reasonCode as string) || null
+  const record = failedResultRecordOf(result)
+  if (!record) return null
+  const data = record.data as { reasonCode?: unknown } | null | undefined
+  if (!data || typeof data !== 'object') return null
+  return (data.reasonCode as string) || null
 }
 
 function hasReasonIn(setName: string, result: unknown): boolean {
@@ -196,16 +208,15 @@ export function isMissingResourceResult(result: unknown): boolean {
 
 /**
  * 提交后的传输失败业务结果未知：必须保留确切命令与其 Idempotency-Key
- * 以便同键重放。凡不是数值 code Result 对象的 rejection 均属此类。
+ * 以便同键重放。判别依据是「是否携带 Result 本体」（T-0043）：裸 Result /
+ * 客户端拒绝错误自身带数值 code，或 BusinessError 的 `.raw` 为 Result 形状
+ * （无论 code 数值，HTTP 200 + 顶层 code≥400 的业务失败亦属此类）→ 已知
+ * 业务失败；纯传输失败（`.raw` 为 AxiosError / 无响应体 / 非 Result 体）与
+ * 普通 Error/字符串 rejection → 业务结果未知。绝不按 code 量级判别
+ * （LI-155 #19：后端以 HTTP 200 + 顶层 code 400/404/405/500 发业务失败）。
  */
 export function isUnknownResultError(rejection: unknown): boolean {
-  return Boolean(
-    !(
-      rejection &&
-      typeof rejection === 'object' &&
-      typeof (rejection as { code?: unknown }).code === 'number'
-    )
-  )
+  return !carriesResultBody(rejection)
 }
 
 /** 员工自助个人结果读取缺少或非法显式周期。 */
@@ -297,11 +308,17 @@ export function isResultWorkflowDisabledError(result: unknown): boolean {
   return hasReasonIn('RESULT_WORKFLOW_DISABLED', result)
 }
 
-/** 读取失败 Result 携带的批量校验 details，缺省返回 []。 */
+/**
+ * 读取失败 Result 携带的批量校验 details，缺省返回 []。
+ * 双形态（T-0043）：完整信封/裸 Result 读自身 `.data.details`，BusinessError
+ * 读 `.raw.data.details`。
+ */
 export function validationDetailsOf(result: unknown): unknown[] {
-  const record = result as PreservedFailedResult | null
-  if (record && typeof record === 'object' && record.data && Array.isArray(record.data.details)) {
-    return record.data.details as unknown[]
+  const record = failedResultRecordOf(result)
+  if (!record) return []
+  const data = record.data as { details?: unknown } | null | undefined
+  if (data && typeof data === 'object' && Array.isArray(data.details)) {
+    return data.details as unknown[]
   }
   return []
 }

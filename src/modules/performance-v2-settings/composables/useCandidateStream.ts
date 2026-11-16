@@ -24,13 +24,12 @@
  * 本流只管「候选数据管道」。API 注入返回新 api 层已解包的分页 data。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { isPermissionError, messageOf } from '@/modules/performance-shared'
+import { isPermissionError, messageOf, preservedResultOf } from '@/modules/performance-shared'
 import {
   mergeCandidatePage,
   parseCandidatePage,
   type CandidateRow
 } from '../models/publication-group-core'
-import { preservedResultOf } from '../models/publication-group-errors'
 
 /** 旧 CANDIDATE_PAGE_SIZE（PublicationGroups.vue:856） */
 export const CANDIDATE_PAGE_SIZE = 20

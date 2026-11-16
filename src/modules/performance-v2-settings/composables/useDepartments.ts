@@ -16,8 +16,8 @@
  * - 未知结果悬挂（旧 :537-555）：参与/考评人与互评任一 unknownCommand 存在
  *   时禁止切换周期；切换成功则整体重置（编辑器/写封锁/筛选/互评态）并重载。
  * - 周期发现（旧 mixin 职责由共享层承接）：options.discover 注入本模块
- *   discoverPeriods；api 层剥壳返回 data 本体而共享层解析器按信封取 .data，
- *   注入时以 asEnvelope 包回（链路适配，见 useDepartmentEditor.ts 文件头）。
+ *   discoverPeriods；api 层解析出完整 Result 信封，共享层 parsePeriodDiscovery
+ *   双形态兼容（T-0043），直注入无需再包信封（旧双信封缺陷已修）。
  */
 import { computed, ref, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
@@ -39,7 +39,6 @@ import {
 } from '../models/department-config-tree'
 import {
   emptyFieldErrors,
-  asEnvelope,
   useDepartmentEditor,
   type DepartmentEditorMode
 } from './useDepartmentEditor'
@@ -180,13 +179,12 @@ export function useDepartments(options: UseDepartmentsOptions) {
 
   // ===== 周期发现（旧 mixin 职责由共享层承接，discover 注入本模块 api） =====
   const period = usePeriodDiscovery({
-    // api 层剥壳返回 data 本体，共享层解析器（parsePeriodDiscovery）按信封
-    // 取 .data；注入时包回信封（链路适配），行为与旧链路等价
-    discover: function (params?: { entryClass?: string }) {
-      return discoverPeriods(params).then(function (payload) {
-        return asEnvelope(payload)
-      })
-    },
+    // T-0043 横切修复：api 层 discoverPeriods 解析出完整 Result 信封
+    // （httpClient.request → response.data，src/api/performance-v2-settings/
+    // scheme.ts:54-72），共享层 parsePeriodDiscovery 现双形态兼容（剥壳载荷
+    // 或信封），直注入即可。旧代码在此再 asEnvelope 包一层（双信封）曾导致
+    // 解析抛「周期发现响应无效」，页面周期发现运行期必败，已移除。
+    discover: discoverPeriods,
     route: route,
     unknownCommand: function () {
       return Boolean(unknownCommand.value || relations.relationUnknownCommand.value)
