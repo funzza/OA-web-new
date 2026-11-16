@@ -266,13 +266,13 @@ T-0038 合入汇报移交核对表 `docs/checklists/performance-v2-settings.md` 
 
 **工程卡待办（新仓问题，不占 LI 编号；Owner 2026-11-12 已同意开卡并派发，已落盘 `docs/tasks/T-0042.md`/`T-0043.md`/`T-0044.md`）**：
 
-1. **横切错位统一 → T-0043**（核对表 #23/#37、#24/#45，十一-三）：`src/core/http` 失败 rejection 为 `BusinessError`（原始 Result 挂 `.raw`，`types.ts:35-45`）而 `performance-shared/resultReasons` 谓词读 `.data`（`resultReasons.ts:105-110`）；api 成功剥壳返回 `Result.data`（`instance.ts:229`）而共享解析器按完整信封取 `.data`（`periodDiscovery.ts:252-257`）。T-0038 各分组已在模块内各自适配（`unwrapResultError`/`asEnvelope`/`preservedResultOf` 三处并存，`preservedResultOf` 重复定义两处），但 `useSchemeLifecycle.ts:186-215` 等直接消费谓词的路径运行期 reason 分流仍会退化。涉及 `performance-shared` 与 v2-settings/v2-hr（公共层，D18 单独成卡、先行合并；`src/core/http` 原则上不动，确需改须升级 Owner）。**并入 LI-142 #8 信封分页口径统一**。前置 T-0039+T-0041 合入。
-2. **`.zcode/` 工具态目录污染主仓 verify → T-0042**（T-0038 合入汇报新增）：不在 `.gitignore`/ESLint ignores（`eslint.config.mjs:9-17`）/`.prettierignore` 覆盖内，主仓全量 lint/format 步被其内部脚本报错污染（src/tests 业务代码零错误）；需将 `.zcode/` 纳入三处忽略（公共层配置，单独成卡）。
-3. **typecheck 假绿灯 → T-0042**：`vue-tsc --noEmit`（`package.json:21`）对 solution-style `tsconfig.json`（`files:[]`+references）空转，真实类型门禁在 build 的 `vue-tsc -b`（:19），需左移修复 typecheck 脚本口径。
-4. **vitest 默认 5s 超时并发抖动 → T-0042**：`vitest.config.ts:24-28` 无 `testTimeout`，评估并按证据配置（`info-views.spec.ts` 高负载偶发超时）。
+1. **横切错位统一 → T-0043**（核对表 #23/#37、#24/#45，十一-三）：`src/core/http` 失败 rejection 为 `BusinessError`（原始 Result 挂 `.raw`，`types.ts:35-45`）而 `performance-shared/resultReasons` 谓词读 `.data`（`resultReasons.ts:105-110`）；api 成功剥壳返回 `Result.data`（`instance.ts:229`）而共享解析器按完整信封取 `.data`（`periodDiscovery.ts:252-257`）。T-0038 各分组已在模块内各自适配（`unwrapResultError`/`asEnvelope`/`preservedResultOf` 三处并存，`preservedResultOf` 重复定义两处），但 `useSchemeLifecycle.ts:186-215` 等直接消费谓词的路径运行期 reason 分流仍会退化。涉及 `performance-shared` 与 v2-settings/v2-hr（公共层，D18 单独成卡、先行合并；`src/core/http` 原则上不动，确需改须升级 Owner）。**并入 LI-142 #8 信封分页口径统一**。前置 T-0039+T-0041 合入。**【已关闭：T-0043 合入 `057f523`，`performance-shared/resultEnvelope.ts` 单一来源生效，四适配器收敛、`useDepartments` 双包装修复、LI-142 #8 与 LI-155 #19 及 inUse 单测修正全部落地】**
+2. **`.zcode/` 工具态目录污染主仓 verify → T-0042**（T-0038 合入汇报新增）：不在 `.gitignore`/ESLint ignores（`eslint.config.mjs:9-17`）/`.prettierignore` 覆盖内，主仓全量 lint/format 步被其内部脚本报错污染（src/tests 业务代码零错误）；需将 `.zcode/` 纳入三处忽略（公共层配置，单独成卡）。**【已关闭：T-0042 合入 `5354a85`，三处忽略生效，`.gitignore:28` 已忽略 `.zcode/`，主仓 verify 不再被污染】**
+3. **typecheck 假绿灯 → T-0042**：`vue-tsc --noEmit`（`package.json:21`）对 solution-style `tsconfig.json`（`files:[]`+references）空转，真实类型门禁在 build 的 `vue-tsc -b`（:19），需左移修复 typecheck 脚本口径。**【已关闭：T-0042 合入 `5354a85`，typecheck 改 `vue-tsc -b` 与 build 同口径，探针注入真实类型错误验证报红，假绿灯消除】**
+4. **vitest 默认 5s 超时并发抖动 → T-0042**：`vitest.config.ts:24-28` 无 `testTimeout`，评估并按证据配置（`info-views.spec.ts` 高负载偶发超时）。**【已关闭：T-0042 合入 `5354a85`，testTimeout/hookTimeout 设 30000，全量 219 文件/4192 用例通过】**
 5. **主仓 node_modules 滞后**：合入含 package.json 变更后主仓门禁前需先 `pnpm install`（本次 echarts 缺失即此因）——流程提示，知会并行会话，无需改码、不入卡。
 
-**派发排期（Owner 2026-11-12 确认；T-0039/T-0041 已合入更新）**：第三层路由迁移 **T-0039（已合入 `a735dd6`，9 路由已验收）+ T-0041（已合入 `41b93bc`，templates 待验收）** 全部合入 → 收尾配套公共层串行 **T-0042**（门禁配置，前置已满足，2026-11-12 Owner 同意即派）→ **T-0043**（横切错位，适配器清单已补记 T-0041 第四适配器；LI-155 #19 + inUse 单测修正扩卡已确认）→ **T-0044**（裁定落地，含 LI-123/134/135/142 + LI-146 扩卡已确认）→ **T-0045**（字号令牌补档与全仓同值残留收敛，公共层卡，Owner 2026-11-12 同意开卡、2026-11-13 确认全仓 234 处范围）→ D24 第三层全部完成 → 主控层验收小结。
+**派发排期（Owner 2026-11-12 确认；2026-11-16 T-0043 合入后按 Owner 效率优先指示更新为并行）**：第三层路由迁移 **T-0039（已合入 `a735dd6`，9 路由已验收）+ T-0041（已合入 `41b93bc`，templates 待验收）** 全部合入 → **T-0042（门禁配置，已合入 `5354a85`）** → **T-0043（横切错位，已合入 `057f523`）** → **T-0044（裁定落地，含 LI-123/134/135/142/146）与 T-0045（字号令牌补档与全仓 234 处同值残留收敛）双卡并行派发 + 卡内 Subagent 分片并行**（主控实测两卡改动文件集合 100% 零交集，核对表分别落盘独立文件）→ D24 第三层全部完成 → 主控层验收小结。
 
 ### T-0037（绩效 V1，21 条路由）
 
@@ -331,7 +331,7 @@ T-0039 合入汇报（squash `a735dd66428ab3e72813a48feb9dc9d353fa7e4b`，基准
 **裁定落定（Owner 2026-11-12；LI-149 于 2026-11-13 补定）**：① LI-143/144/145 记录处置，无需新裁定；② LI-146 同意主控建议——仍死导出（OFFICIAL_STATUS/四 history 导出/isSelfContentComplete）按 D17 清理、HasDerivedField 自测面保留，归 T-0044 逐符号核实，**扩卡已确认**（T-0044 卡已补 §3.5）；③ LI-147/148 整批「保留旧行为」（契约零改动），后续实测有差异再逐项改；④ **LI-149 保留旧行为**（Owner 2026-11-13 同意主控意见：保真现状保留，不按 D17.1 最小修复，后续实测有差异再逐项改）。
 
 **沿承审查结论的工程事项（不占 LI 编号）**：
-- **`.zcode/` 工具态目录污染主仓 verify**：T-0039 合入汇报复述——主工作区直接 `pnpm verify` 当前 157 lint error + 15 prettier 告警全部来自 `.zcode/`（src/tests 业务代码零错误，worktree/CI 不受影响）。此即工程卡待办 **第 2 项（E②）**，已由 **T-0042** 覆盖（`.gitignore`/`.prettierignore`/`eslint.config.mjs` 三处忽略），**无需另开新卡**；T-0042 合入前主工作区本地 verify 红属已知工具态污染，非业务回归。
+- **`.zcode/` 工具态目录污染主仓 verify**：T-0039 合入汇报复述——主工作区直接 `pnpm verify` 当前 157 lint error + 15 prettier 告警全部来自 `.zcode/`（src/tests 业务代码零错误，worktree/CI 不受影响）。此即工程卡待办 **第 2 项（E②）**，已由 **T-0042** 覆盖（`.gitignore`/`.prettierignore`/`eslint.config.mjs` 三处忽略），**无需另开新卡**；**T-0042 已合入 `5354a85`（2026-11-13），三处忽略生效，主工作区 `pnpm verify` 全绿、`git status` 干净（`.gitignore:28` 忽略 `.zcode/`，其内容未删未改），本项关闭**。
 - **`routes.ts:76` 英文菜单能力标记 `perfV2Mutual`**：审查观察项——`src/modules/performance-v2-eval/routes.ts:76` 一行英文注释 `// ===== Performance v2 HR mutual withdraw (perfV2Mutual menu capability)`，非功能标记；按 D5 中文规范留待下次触碰 v2-eval 时顺手中文化，不单独成卡。
 - **E3 关闭**：`evaluatorScoreSubset.ts` 经核实 v2-hr 独用、v2-eval 零引用，无需上提共享层（见上文 T-0040 节 E3 注记更新）。
 
@@ -362,3 +362,13 @@ T-0041 合入汇报（squash `41b93bcab5f676fd2e5ea7548970ec1dbd5c22f9`，父提
 - **#22 EP 受控 prop 初扫（2026-11-12 主控）**：多行 grep `<(el-input|el-select)\s…:value=` 与静态 `value=` 两形态（含大小写变体）全仓 `src/` **零命中**（对照组 `:model-value` 正确用法 131 处/68 文件命中，正则有效性已验证）——T-0038/T-0039/T-0040 名下未见同族残留，**无需另开扫描卡**；初扫非穷尽（动态绑定/渲染函数形态不在 grep 覆盖面），是否增设 ESLint 预防规则属门禁规则修改，由 Owner 裁定（如需要随 T-0042 之后公共层卡）。
 - **G12 注释级修正披露**：返工 G12 将 `src/app/router.ts:240` 陈旧注释更正为「T-0038 7 条 + T-0041 templates 1 条，共 8 条路由」，零功能改动，审查已通过，报 Owner 知悉。
 - **合入现场处置**：合入时主工作区有主控未提交的 T-0039 收口改动（ledger 同区域冲突），执行会话按「单文件临时 stash → squash → 冲突手动两侧保留 → 核实后清 stash」处置，主控改动原样恢复未暂存——本次收口 commit 即该批改动的落盘，现场无丢失。
+
+### T-0043（绩效域横切错位统一，公共层收尾卡）
+
+T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提交 `5354a85`，审查绑定 `feat/T-0043-envelope-reason-unify` @ `3e7966ac0aedd8b37e4d00f9b4b8f8dbf557442c`「审查通过」；33 文件 `+967/-298`）已完成共享层 `src/modules/performance-shared/resultEnvelope.ts` 单一来源收敛、谓词与周期发现解析器双形态兼容、`useDepartments` 周期发现双包装运行期缺陷修复、LI-142 #8 信封分页严格 fail-closed 统一、LI-155 #19 `normalizeWriteError` 按 `.raw` 形状判别及首轮 inUse 单测修正。
+
+**核对表 `docs/checklists/performance-shared.md` 第六节 3 项观察评估（主控 2026-11-16 只读核实，无需另开新卡）**：
+1. **`v2-hr` api 层 `department-replace.ts:150-164`（及 `score-withdraw.ts:130-133`）`code < 100` / `isHttpStatus` 判别**：`progress.ts:64-65` 已核实后端绩效 V2 域业务失败统一发放 `HTTP 200 + code=-1`，从不发放顶层 `code>=100` 的业务 Result，且 `department-replace-api.spec.ts` / `score-withdraw-api.spec.ts` 已锁定现行契约——**保持现状不动**，若后续 D19 实机联调发现差异再按裁定调整。
+2. **`v2-eval` 7 处模块内 `preservedResultOf` 副本**：主控只读核实 `mutualEvaluationModel.ts:471-495` 等文件内 `preservedResultOf` 与同文件 `isUnknown*Result` 成对使用，已按解包后 `.raw` 是否具备数值 `code` 判别已知/未知，无运行期缺陷——**维持模块内自洽实现，不跨卡改动 `v2-eval`**。
+3. **`performance-v1/composables/useGeneralSettings.ts:108-111` 本地 `{ data: payload }` 包装**：`parsePeriodDiscovery` 双形态兼容后该 3 行包装与直传完全等价，零运行期影响——**保持现状，不为此单独触碰 `performance-v1`**。
+
