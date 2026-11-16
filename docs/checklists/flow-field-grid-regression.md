@@ -16,7 +16,7 @@
 | 2 | 新规则对修复前 7 视图 15 处准确检出 15 error；修复后全仓 `pnpm lint` 0 error；门禁单测锁定正负向 | 修复前 **15 error / 25 warning**；修复后 **0 error / 25 warning**（25 个 warning 为既有 `vue/one-component-per-file`，与本卡无关）；门禁单测 11 例全绿 | [x] |
 | 3 | 7 个视图全部新增「真实输入 → 保存/提交载荷包含输入值」回归单测且全绿；`HolidayApplyView.vue` 未定义 CSS 令牌清零 | 4 个新 spec 共 **38 例**全绿；HolidayApplyView 两处令牌已替换为已存在令牌 | [x] |
 | 4 | 核对表逐项打勾；`pnpm verify` 全绿 | 本文件；`pnpm verify` 六项全 exit 0（见第九节） | [x] |
-| 5 | 独立审查通过后 squash 合入 main 并清理 worktree/分支 | **待独立审查通过且获 Owner 指示后执行**（本会话不自审、不合并、不 push） | [ ] |
+| 5 | 独立审查通过后 squash 合入 main 并清理 worktree/分支 | 已独立审查通过（绑定 `8aa6e12f70a9a33cd163ba845e9ffd7c199ff505`）并 squash 合入 `main`（`d4934e796b9d26ed955dc279d6e7e25b4436f44d`），worktree 与分支已清理 | [x] |
 
 ---
 

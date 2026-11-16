@@ -437,7 +437,10 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
     5. `src/modules/flow/hr-attendance/views/WorkTravelApplyView.vue:118,132`
     6. `src/modules/flow/admin-general/views/FinancialInvitationApplyView.vue:165,175,196`
     7. `src/modules/flow/admin-general/views/StateOutApplyView.vue:115,120`
-  - **处置**：单独派发 `docs/tasks/T-0053.md`，将上述 7 个视图统一改为 `:model-value="form"` + 原地写回同一 `reactive` `form` 实例，在 `eslint.config.mjs` 增加禁止 `<FlowFieldGrid v-model="...">` 的模板门禁防复发，并为 7 个视图逐一补齐内置控件真实 DOM 输入→保存/提交载荷的组件级回归单测。
+  - **处置**：单独派发 `docs/tasks/T-0053.md`，将上述 7 个视图统一改为 `:model-value="form"` + 原地写回同一 `reactive` `form` 实例，在 `eslint.config.mjs` 增加禁止 `<FlowFieldGrid v-model="...">` 的模板门禁防复发，并为 7 个视图逐一补齐内置控件真实 DOM 输入→保存/提交载荷的组件级回归单测。**【已关闭：T-0053 合入 `d4934e796b9d26ed955dc279d6e7e25b4436f44d`（审查绑定 `8aa6e12`），`eslint.config.mjs` 落地 `vue/no-restricted-syntax` 子代链门禁（修复前检出 15 error → 修复后 0 error），7 视图 15 处修复及 4 个回归 spec 共 38 例全部通过；核对表上报的 `AttendanceUnusualView` 保存校验与 `resumption-return.spec.ts` 测试告警经主控只读核实源码均为正常保真/测试 stub 提示，零生产缺陷已关闭】**
+- **全仓未定义 CSS 自定义属性（`var(--...)`）清零与 `check:colors` 门禁加固 → 归 `T-0054`**（Owner 2026-11-16 拍板按方案 A 在实机验收前先行清零）：
+  - **背景**：`T-0053` 仅按卡范围清除了 `HolidayApplyView.vue` 的 2 处 `--font-size-body` / `--text-regular`，上报其余 6 个流程视图仍有 12 处同款残留；主控随即对全仓 `src/`（1,178 个文件）做完整交叉扫描，进一步查明第一层 `T-0013` 个人中心 4 个文件存在 31 处误加 `--oa-*` 前缀的未定义令牌引用（导致实机渲染卡片无底色、无边框），另有 `FormEditorShell.vue:182` 1 处死变量 `var(--font-size-large, 18px)`。
+  - **处置**：单独派发轻量单卡 `docs/tasks/T-0054.md`，一次性对齐修复全部 **11 个文件的 44 处未定义 CSS 变量引用**，并在 `scripts/check-hardcoded-colors.mjs`（`pnpm check:colors`）中增补未定义 CSS 变量扫描门禁与单测，永久防止拼错令牌名静默失效。
 
 
 
