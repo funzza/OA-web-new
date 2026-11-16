@@ -227,8 +227,8 @@ watch(
 }
 
 .curr-user-card {
-  border: 1px solid var(--oa-border-color);
-  background: var(--oa-bg-card);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 
 .profile-layout {
@@ -244,13 +244,13 @@ watch(
 .profile-sidebar {
   width: 220px;
   flex-shrink: 0;
-  border-right: 1px solid var(--oa-border-color);
+  border-right: 1px solid var(--line);
   padding-right: 16px;
 
   @media (max-width: 768px) {
     width: 100%;
     border-right: none;
-    border-bottom: 1px solid var(--oa-border-color);
+    border-bottom: 1px solid var(--line);
     padding-bottom: 16px;
   }
 }
@@ -279,9 +279,9 @@ watch(
   width: 100%;
   padding: 10px 14px;
   border: 1px solid transparent;
-  border-radius: var(--oa-radius-sm);
+  border-radius: var(--radius-button);
   background: transparent;
-  color: var(--oa-text-primary);
+  color: var(--text);
   font-size: var(--font-size-small);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -293,13 +293,13 @@ watch(
   }
 
   &:hover {
-    background: var(--oa-bg-hover);
+    background: var(--table-hover-bg);
   }
 
   &.active {
-    background: var(--oa-bg-active, var(--oa-bg-hover));
+    background: var(--tree-selected-bg);
     font-weight: 600;
-    color: var(--oa-color-primary);
+    color: var(--blue);
   }
 }
 
@@ -313,7 +313,7 @@ watch(
   font-size: 17px;
   font-weight: 600;
   text-align: center;
-  color: var(--oa-text-primary);
+  color: var(--text);
 }
 
 .avatar-preview-box {
@@ -330,22 +330,22 @@ watch(
 
     .preview-caption {
       font-size: var(--font-size-mini);
-      color: var(--oa-text-secondary);
+      color: var(--muted);
     }
   }
 
   .preview-square {
     width: 100px;
     height: 100px;
-    border: 1px solid var(--oa-border-color);
-    border-radius: var(--oa-radius-sm);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-button);
     object-fit: cover;
   }
 
   .preview-circle {
     width: 100px;
     height: 100px;
-    border: 1px solid var(--oa-border-color);
+    border: 1px solid var(--line);
     border-radius: 50%;
     object-fit: cover;
   }
@@ -364,14 +364,14 @@ watch(
 
   .avatar-tip {
     font-size: var(--font-size-mini);
-    color: var(--oa-text-secondary);
+    color: var(--muted);
   }
 }
 
 .intro-paragraph {
   font-size: var(--font-size-small);
   line-height: 2;
-  color: var(--oa-text-primary);
+  color: var(--text);
   text-indent: 2em;
 }
 </style>

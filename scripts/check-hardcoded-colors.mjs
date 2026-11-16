@@ -7,8 +7,26 @@ const HEX_COLOR_REGEX =
   /(?<![\w/#&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b(?![\w/-])/g
 const FUNC_COLOR_REGEX = /\b(rgb|rgba|hsl|hsla)\s*\(/gi
 
+/** 参与扫描的源码扩展名（.vue/.ts/.scss/.css） */
+const SOURCE_EXTENSIONS = ['.vue', '.ts', '.scss', '.css']
+
 // 仅精确豁免根目录下的设计令牌入口文件
 export const ALLOWED_RELATIVE_PATH = 'src/styles/tokens.scss'
+
+/** Element Plus 官方 CSS 变量命名空间（合法放行，见 scanUndefinedCssVars） */
+const ELEMENT_PLUS_VAR_PREFIX = '--el-'
+
+/** 匹配 var( 调用（\b 防止误匹配 myVar( 之类标识符） */
+const VAR_CALL_REGEX = /\bvar\s*\(/g
+
+/** 样式块内的自定义属性声明：--xxx: （须以行首/空白/分号/花括号开头，避免误匹配 $scss-var 等） */
+const LOCAL_DECL_REGEX = /(?:^|[\s;{}])(--[A-Za-z0-9_-]+)\s*:/g
+
+/**
+ * Vue 模板动态内联样式键：:style="{ '--xxx': ... }"（对象字面量键位：行首或 {/, 之后，
+ * 引号键 + 同行冒号；逐行匹配，避开 TS 同行三元 cond ? '--x' : '--y' 的误匹配）
+ */
+const LOCAL_QUOTED_KEY_REGEX = /(?:^|[{,])\s*['"](--[A-Za-z0-9_-]+)['"]\s*:/g
 
 /**
  * 剥离代码行中的单行注释（//），准确跳过 http://、https://、ftp:// 等协议 URL
@@ -35,13 +53,12 @@ export function stripLineComment(line) {
 }
 
 /**
- * 扫描单份内容中的硬编码色值（过滤注释与误判）
+ * 按行剥离 HTML / 块 / 行注释，产出有效代码行（硬编码色值与未定义 CSS 变量两类检查共用）
+ * 跨行注释状态在行间保持；空行（剥离后无内容）不产出
  * @param {string} content - 文件内容
- * @param {string} filePath - 文件相对路径
- * @returns {Array<{ file: string, line: number, match: string, content: string }>}
+ * @yields {{ lineNum: number, code: string, original: string }} 行号、剥离注释后的代码、原始行
  */
-export function scanContent(content, filePath = 'anonymous') {
-  const violations = []
+function* iterateCodeLines(content) {
   const lines = content.split(/\r?\n/)
 
   let inBlockComment = false
@@ -93,6 +110,20 @@ export function scanContent(content, filePath = 'anonymous') {
 
     if (!line.trim()) continue
 
+    yield { lineNum, code: line, original: originalLine }
+  }
+}
+
+/**
+ * 扫描单份内容中的硬编码色值（过滤注释与误判）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件相对路径
+ * @returns {Array<{ file: string, line: number, match: string, content: string }>}
+ */
+export function scanContent(content, filePath = 'anonymous') {
+  const violations = []
+
+  for (const { lineNum, code: line, original: originalLine } of iterateCodeLines(content)) {
     // 检查十六进制色值
     let match
     HEX_COLOR_REGEX.lastIndex = 0
@@ -121,14 +152,157 @@ export function scanContent(content, filePath = 'anonymous') {
 }
 
 /**
- * 扫描指定目录下的源码文件
- * @param {string} targetDir - 扫描目录
- * @param {string} rootDir - 工程根目录
- * @returns {{ violations: Array<any>, scannedCount: number }}
+ * 提取内容（剥离注释后）中全部样式块自定义属性声明名 --xxx（tokens.scss 仅含声明形态）
+ * @param {string} content - 文件内容
+ * @returns {Set<string>} 已定义的变量名集合
  */
-export function scanProject(targetDir, rootDir = path.resolve(targetDir, '..')) {
+function collectDeclaredNames(content) {
+  const names = new Set()
+  for (const { code } of iterateCodeLines(content)) {
+    LOCAL_DECL_REGEX.lastIndex = 0
+    let match
+    while ((match = LOCAL_DECL_REGEX.exec(code)) !== null) {
+      names.add(match[1])
+    }
+  }
+  return names
+}
+
+/**
+ * 解析设计令牌文件中定义的全部 --* 变量名集合
+ * @param {string} content - src/styles/tokens.scss 文件内容
+ * @returns {Set<string>} 令牌变量名集合
+ */
+export function parseDefinedTokens(content) {
+  return collectDeclaredNames(content)
+}
+
+/**
+ * 收集当前文件自身局部定义的 --* 变量名集合（合法放行条件③，严禁文件名白名单）：
+ * 1. 样式块内的 --xxx: 声明；
+ * 2. Vue 模板动态内联样式键，如 :style="{ '--palette-fill': ... }"（引号键 + 同行冒号）。
+ * @param {string} content - 文件内容
+ * @returns {Set<string>} 局部定义变量名集合
+ */
+export function collectLocalDefinedVars(content) {
+  const names = collectDeclaredNames(content)
+  for (const { code } of iterateCodeLines(content)) {
+    LOCAL_QUOTED_KEY_REGEX.lastIndex = 0
+    let match
+    while ((match = LOCAL_QUOTED_KEY_REGEX.exec(code)) !== null) {
+      names.add(match[1])
+    }
+  }
+  return names
+}
+
+/**
+ * 提取 var( 调用的第一个参数（自定义属性名，或含 ${} 的动态表达式）
+ * 括号配平扫描，支持嵌套 fallback：var(--a, var(--b)) 由调用方对每个 var( 分别提取
+ * @param {string} line - 剥离注释后的代码行
+ * @param {number} afterOpenParenIndex - var( 左括号之后的首字符下标
+ * @returns {string} 第一个参数的原文（已 trim）
+ */
+function extractFirstArg(line, afterOpenParenIndex) {
+  let index = afterOpenParenIndex
+  let depth = 1
+  const start = index
+
+  while (index < line.length) {
+    const char = line[index]
+    if (char === '(') {
+      depth++
+    } else if (char === ')') {
+      depth--
+      if (depth === 0) break
+    } else if (char === ',' && depth === 1) {
+      break
+    }
+    index++
+  }
+
+  return line.slice(start, index).trim()
+}
+
+/**
+ * 判断 CSS 变量引用是否合法放行（满足任一即可）：
+ * ① 以 --el- 开头（Element Plus 官方变量）；
+ * ② 在 src/styles/tokens.scss 中已定义；
+ * ③ 在当前文件自身局部定义；
+ * 动态插值（如 var(--chart-color-${i})）按静态前缀匹配定义集 / 局部集，
+ * 前缀不命中（如 var(--oa-${x})）同样视为违规——静态可判定的拼写错误零逃逸
+ * @param {string} name - 静态变量名或动态引用的静态前缀
+ * @param {boolean} isDynamic - 是否为含 ${} 的动态插值引用
+ * @param {Set<string>} definedTokens - tokens.scss 定义集
+ * @param {Set<string>} localDefined - 当前文件局部定义集
+ * @returns {boolean} true 表示放行
+ */
+function isCssVarNameAllowed(name, isDynamic, definedTokens, localDefined) {
+  if (!name) return true // 空参数（如 var(${x}) 整体插值）无法静态判定，不误报
+  if (name.startsWith(ELEMENT_PLUS_VAR_PREFIX)) return true
+  if (definedTokens.has(name)) return true
+  if (isDynamic) {
+    return hasTokenWithPrefix(definedTokens, name) || hasTokenWithPrefix(localDefined, name)
+  }
+  return localDefined.has(name)
+}
+
+/**
+ * 判断令牌集中是否存在以指定前缀开头的令牌
+ * @param {Set<string>} tokenSet - 令牌集合
+ * @param {string} prefix - 静态前缀
+ * @returns {boolean} 是否存在
+ */
+function hasTokenWithPrefix(tokenSet, prefix) {
+  for (const token of tokenSet) {
+    if (token.startsWith(prefix)) return true
+  }
+  return false
+}
+
+/**
+ * 扫描单份内容中的未定义 CSS 变量引用（var(--xxx)，含嵌套 fallback 与动态插值）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件相对路径
+ * @param {Set<string>} definedTokens - tokens.scss 定义集
+ * @returns {Array<{ file: string, line: number, match: string, content: string }>}
+ */
+export function scanUndefinedCssVars(content, filePath = 'anonymous', definedTokens = new Set()) {
   const violations = []
-  let scannedCount = 0
+  const localDefined = collectLocalDefinedVars(content)
+
+  for (const { lineNum, code, original } of iterateCodeLines(content)) {
+    VAR_CALL_REGEX.lastIndex = 0
+    let callMatch
+    while ((callMatch = VAR_CALL_REGEX.exec(code)) !== null) {
+      const firstArg = extractFirstArg(code, callMatch.index + callMatch[0].length)
+      if (!firstArg.startsWith('--')) continue // var(${tokenName}) 等整体插值无法静态判定
+
+      const interpIndex = firstArg.indexOf('${')
+      const isDynamic = interpIndex !== -1
+      const name = isDynamic ? firstArg.slice(0, interpIndex).trim() : firstArg
+
+      if (isCssVarNameAllowed(name, isDynamic, definedTokens, localDefined)) continue
+
+      violations.push({
+        file: filePath,
+        line: lineNum,
+        match: isDynamic ? name + '${...}' : name,
+        content: original.trim()
+      })
+    }
+  }
+
+  return violations
+}
+
+/**
+ * 遍历目标目录下全部参与扫描的源码文件（深度优先，保持目录读取顺序）
+ * @param {string} targetDir - 扫描目录
+ * @returns {string[]} 文件绝对路径列表
+ */
+function walkSourceFiles(targetDir) {
+  const files = []
 
   function walk(currentDir) {
     if (!fs.existsSync(currentDir)) return
@@ -139,25 +313,78 @@ export function scanProject(targetDir, rootDir = path.resolve(targetDir, '..')) 
 
       if (entry.isDirectory()) {
         walk(fullPath)
-      } else if (entry.isFile()) {
-        const ext = path.extname(entry.name).toLowerCase()
-        if (['.vue', '.ts', '.scss', '.css'].includes(ext)) {
-          scannedCount++
-          const relFromRoot = path.relative(rootDir, fullPath).replace(/\\/g, '/')
-          if (relFromRoot === ALLOWED_RELATIVE_PATH) {
-            continue
-          }
-
-          const content = fs.readFileSync(fullPath, 'utf-8')
-          const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
-          const fileViolations = scanContent(content, relPath)
-          violations.push(...fileViolations)
-        }
+      } else if (
+        entry.isFile() &&
+        SOURCE_EXTENSIONS.includes(path.extname(entry.name).toLowerCase())
+      ) {
+        files.push(fullPath)
       }
     }
   }
 
   walk(targetDir)
+  return files
+}
+
+/**
+ * 扫描指定目录下的源码文件
+ * @param {string} targetDir - 扫描目录
+ * @param {string} rootDir - 工程根目录
+ * @returns {{ violations: Array<any>, scannedCount: number }}
+ */
+export function scanProject(targetDir, rootDir = path.resolve(targetDir, '..')) {
+  const violations = []
+  const sourceFiles = walkSourceFiles(targetDir)
+  const scannedCount = sourceFiles.length
+
+  for (const fullPath of sourceFiles) {
+    const relFromRoot = path.relative(rootDir, fullPath).replace(/\\/g, '/')
+    if (relFromRoot === ALLOWED_RELATIVE_PATH) {
+      continue
+    }
+
+    const content = fs.readFileSync(fullPath, 'utf-8')
+    const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
+    const fileViolations = scanContent(content, relPath)
+    violations.push(...fileViolations)
+  }
+
+  return { violations, scannedCount }
+}
+
+/**
+ * 扫描指定目录下引用的未定义 CSS 变量（对照 src/styles/tokens.scss 定义集）
+ * @param {string} targetDir - 扫描目录
+ * @param {string} rootDir - 工程根目录
+ * @param {string} tokensFile - 设计令牌文件路径（默认 <rootDir>/src/styles/tokens.scss）
+ * @returns {{ violations: Array<any>, scannedCount: number }}
+ */
+export function scanProjectCssVars(
+  targetDir,
+  rootDir = path.resolve(targetDir, '..'),
+  tokensFile = path.join(rootDir, ALLOWED_RELATIVE_PATH)
+) {
+  if (!fs.existsSync(tokensFile)) {
+    throw new Error(`[check:colors] 未找到设计令牌定义文件：${tokensFile}，无法判定未定义 CSS 变量`)
+  }
+
+  const definedTokens = parseDefinedTokens(fs.readFileSync(tokensFile, 'utf-8'))
+  const violations = []
+  const sourceFiles = walkSourceFiles(targetDir)
+  const scannedCount = sourceFiles.length
+
+  for (const fullPath of sourceFiles) {
+    const relFromRoot = path.relative(rootDir, fullPath).replace(/\\/g, '/')
+    if (relFromRoot === ALLOWED_RELATIVE_PATH) {
+      continue
+    }
+
+    const content = fs.readFileSync(fullPath, 'utf-8')
+    const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
+    const fileViolations = scanUndefinedCssVars(content, relPath, definedTokens)
+    violations.push(...fileViolations)
+  }
+
   return { violations, scannedCount }
 }
 
@@ -167,20 +394,36 @@ if (isMain) {
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const srcDir = path.resolve(rootDir, 'src')
 
-  const { violations, scannedCount } = scanProject(srcDir, rootDir)
+  const colorResult = scanProject(srcDir, rootDir)
+  const cssVarResult = scanProjectCssVars(srcDir, rootDir)
+  const totalCount = colorResult.violations.length + cssVarResult.violations.length
 
-  if (violations.length > 0) {
+  if (totalCount > 0) {
     console.error(
-      `[check:colors] 失败：共发现 ${violations.length} 处硬编码颜色违规（扫描 ${scannedCount} 个文件）：`
+      `[check:colors] 失败：共发现 ${colorResult.violations.length} 处硬编码颜色违规、` +
+        `${cssVarResult.violations.length} 处未定义 CSS 变量引用（共扫描 ${colorResult.scannedCount} 个文件）：`
     )
-    for (const item of violations) {
-      console.error(`  ${item.file}:${item.line} -> [${item.match}] ${item.content}`)
+    if (colorResult.violations.length > 0) {
+      console.error(
+        '[check:colors] 一、硬编码色值（请收口至 src/styles/tokens.scss 或改用 CSS 变量）：'
+      )
+      for (const item of colorResult.violations) {
+        console.error(`  ${item.file}:${item.line} -> [${item.match}] ${item.content}`)
+      }
     }
-    console.error('[check:colors] 请将颜色收口至 src/styles/tokens.scss 中定义，或使用 CSS 变量。')
+    if (cssVarResult.violations.length > 0) {
+      console.error(
+        '[check:colors] 二、未定义 CSS 变量引用（请改用 src/styles/tokens.scss 已定义令牌、' +
+          'Element Plus 官方 --el-* 变量或本文件局部声明）：'
+      )
+      for (const item of cssVarResult.violations) {
+        console.error(`  ${item.file}:${item.line} -> [${item.match}] ${item.content}`)
+      }
+    }
     process.exit(1)
   } else {
     console.log(
-      `[check:colors] 通过：未在 src/ 中发现硬编码色值（共扫描 ${scannedCount} 个文件）。`
+      `[check:colors] 通过：未在 src/ 中发现硬编码色值或未定义 CSS 变量引用（共扫描 ${colorResult.scannedCount} 个文件）。`
     )
     process.exit(0)
   }

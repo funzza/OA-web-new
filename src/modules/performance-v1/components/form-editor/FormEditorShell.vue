@@ -179,7 +179,7 @@ function onSelectNode(key: string): void {
 .editor-title {
   color: var(--blue);
   font-style: italic;
-  font-size: var(--font-size-large, 18px);
+  font-size: 18px;
   font-weight: bold;
 }
 

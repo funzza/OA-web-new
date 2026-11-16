@@ -164,9 +164,9 @@ async function handleSubmit() {
 .change-pwd-card {
   width: 100%;
   max-width: 480px;
-  border-radius: var(--oa-radius-md);
-  border: 1px solid var(--oa-border-color);
-  background: var(--oa-bg-card);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 
 .card-header {
@@ -176,14 +176,14 @@ async function handleSubmit() {
     margin: 0 0 8px;
     font-size: 20px;
     font-weight: 600;
-    color: var(--oa-text-primary);
+    color: var(--text);
   }
 
   .subtitle {
     margin: 0;
     font-size: var(--font-size-caption);
     line-height: 1.5;
-    color: var(--oa-text-secondary);
+    color: var(--muted);
   }
 }
 

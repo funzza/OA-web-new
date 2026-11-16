@@ -65,7 +65,7 @@ const detailItems = computed(() => [
   font-size: 17px;
   font-weight: 600;
   text-align: center;
-  color: var(--oa-text-primary);
+  color: var(--text);
 }
 
 .user-header {
@@ -76,8 +76,8 @@ const detailItems = computed(() => [
   .avatar-img {
     width: 72px;
     height: 72px;
-    border-radius: var(--oa-radius-sm);
-    border: 1px solid var(--oa-border-color);
+    border-radius: var(--radius-button);
+    border: 1px solid var(--line);
     object-fit: cover;
   }
 
@@ -86,15 +86,15 @@ const detailItems = computed(() => [
     flex-direction: column;
     gap: 8px;
     font-size: var(--font-size-small);
-    color: var(--oa-text-secondary);
+    color: var(--muted);
 
     .meta-divider {
       margin: 0 8px;
-      color: var(--oa-border-color);
+      color: var(--line);
     }
 
     .meta-row b {
-      color: var(--oa-text-primary);
+      color: var(--text);
     }
 
     .sub-row .login-times {
@@ -121,7 +121,7 @@ const detailItems = computed(() => [
   }
 
   .detail-text {
-    color: var(--oa-text-primary);
+    color: var(--text);
     font-weight: 500;
     word-break: break-all;
   }

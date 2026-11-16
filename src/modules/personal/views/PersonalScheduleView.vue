@@ -168,8 +168,8 @@ onMounted(() => {
 
 .filter-card,
 .table-card {
-  border: 1px solid var(--oa-border-color);
-  background: var(--oa-bg-card);
+  border: 1px solid var(--line);
+  background: var(--card);
 }
 
 .filter-form {

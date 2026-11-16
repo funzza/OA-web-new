@@ -171,8 +171,8 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
 
   h4 {
     margin: 0 0 6px 0;
-    font-size: var(--font-size-body);
-    color: var(--text-regular);
+    font-size: var(--font-size-small);
+    color: var(--form-instructions-title);
     font-weight: 600;
   }
 
