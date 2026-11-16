@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppShell from '@/layouts/AppShell.vue'
 import LoginView from '@/modules/auth/views/LoginView.vue'
 import NoAuthView from '@/modules/auth/views/NoAuthView.vue'
+import Page404View from '@/modules/auth/views/Page404View.vue'
 import PortalHomeView from '@/modules/home/views/PortalHomeView.vue'
 import UnderConstructionView from './views/UnderConstructionView.vue'
 import NotLoginPreviewView from './views/NotLoginPreviewView.vue'
@@ -38,6 +39,7 @@ import { performanceV2SettingsRoutes } from '@/modules/performance-v2-settings/r
 import { performanceV2EvalRoutes } from '@/modules/performance-v2-eval/routes'
 import { performanceV2HrRoutes } from '@/modules/performance-v2-hr/routes'
 import { flowHrAttendanceRoutes } from '@/modules/flow/hr-attendance/routes'
+import { flowPublishInfoRoutes } from '@/modules/flow/publish-info/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -74,6 +76,15 @@ export const routes: RouteRecordRaw[] = [
     name: 'NotLoginOnlineFilePreview',
     component: NotLoginPreviewView,
     meta: { title: '免登录文件预览', requiresAuth: false }
+  },
+  // 404 错误页（T-0046；对应旧 src/router/error/index.js:4-7 根级 path:'*' 挂载，
+  // 位于外壳容器之外；未匹配路径仍由外壳内 NotFoundFallback 承接"模块建设中"，
+  // 保持 tests/unit/scaffold.spec.ts 对 NotFoundFallback 的既有断言）
+  {
+    path: '/404',
+    name: 'Page404',
+    component: Page404View,
+    meta: { title: '404', requiresAuth: false, skipMenuAuth: true }
   },
 
   // 2. 嵌套在 AppShell 响应式外壳内的已鉴权路由
@@ -247,6 +258,8 @@ export const routes: RouteRecordRaw[] = [
       ...performanceV2HrRoutes,
       // 人事考勤假勤类流程表单（T-0047：考勤异常申诉/出差/外出/加班/销假/提前返岗 6 条 /flow/* 路由，卡内 3 Subagent 分片并行）
       ...flowHrAttendanceRoutes,
+      // 信息发布类流程表单（T-0046：NewsContent 体系 8 路由 + 红头文件，共 9 条 /flow/* 路由）
+      ...flowPublishInfoRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',
