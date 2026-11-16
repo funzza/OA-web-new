@@ -16,7 +16,7 @@
 | 2 | 升级后的 `pnpm check:colors` 修复前准确检出 11 文件 44 处，修复后双零违规 | 探针 exit 1：0 硬编码色值 + **44 处未定义变量**（11 文件，逐行与任务卡 §3.2 一致）；修复后 exit 0，双类 0 违规 | [x] |
 | 3 | 新增门禁正负向单测全绿，既有单测无回归 | 新增 `tests/unit/css-tokens-gate.spec.ts` 17 例全绿；既有 `gates.spec.ts` 11 例不修改全绿；任务卡 §7 定向命令 39 文件 700 测试全绿 | [x] |
 | 4 | 独立核对表逐项打勾，`pnpm verify` 全绿 | 本文件；`pnpm verify` 实跑全绿（见第九节） | [x] |
-| 5 | 独立审查通过后 squash 合入 main 并清理 worktree/分支 | **待独立审查通过且获 Owner 指示后执行**（本会话不自审、不合并、不 push） | [ ] |
+| 5 | 独立审查通过后 squash 合入 main 并清理 worktree/分支 | 已独立审查通过（绑定 `40cf531fe952621fef4f7ea69698d5c6421d0182`）并 squash 合入 `main`（`22018396bbd707066b7a41bf5c8202ce53ec50be`），worktree 与分支已清理 | [x] |
 
 ---
 
