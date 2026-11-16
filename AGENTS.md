@@ -151,16 +151,15 @@ D:\hf-project\oa\oa-web\
   （包括在其中生成临时文件、执行 git 写操作、npm/pnpm install、mvn 构建）。
 - 严禁修改数据库结构或使用生产数据；Agent 不直连数据库、不访问生产环境。
 
-### 本机联调底线（D19）
+### 本机联调底线（D19 / D25）
 
-- 联调后端由 **Owner 在本机自行启动**（`http://127.0.0.1:4890`，context-path `/oa`），
-  必须使用指向非生产库的 profile；后端 `application.yml` 默认 `active: pro`，
-  **严禁以默认 profile 启动用于联调**。Agent 不启动、不构建后端。
-- Agent 仅允许经 Vite 代理（`/oa` → `VITE_API_PROXY_TARGET`）访问该本机后端的 HTTP 接口；
-  不读取、不复制后端配置中的数据库/Redis 等连接凭据。
+- 联调后端可由 Owner 在本机自行启动（`http://127.0.0.1:4890`，非生产 profile），或**经任务卡授权由执行 Agent 调用本机现成隔离验收栈** `D:\hf-project\oa-worktrees\v2-master-local-acceptance-20261011\runtime\stack-control.ps1 -Action status|start|stop` 后台启动（监听 `http://127.0.0.1:14930`，context-path `/oa`，内置 `LoopbackOnlySecurityManager` 出站阻断、无定时调度入口与专属隔离库，见 `D25`）。
+- **严禁直接运行 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar`（内置 `pro` 配置）**；后端 `application.yml` 默认 `active: pro`，**严禁以 `pro` / `qjPro` 或默认 profile 启动任何进程**；严禁构建或修改 `D:\hf-project\oa\backend` 与 `v2-master-local-acceptance-20261011` 内的配置和代码。
+- Agent 仅允许经 Vite 代理（`/oa` → `VITE_API_PROXY_TARGET`）访问该本机隔离后端的 HTTP 接口；
+  严禁直连数据库、严禁读取或复制后端配置（含 `conf\application-dev.yml`、`restricted\`）中的数据库/Redis 等连接凭据。
 - 测试账号由 Owner 提供，只存放于 `.env.local` 或会话环境变量（git 忽略）；
-  严禁写入代码、文档、核对表、提交信息、截图与日志。
-- 后端未启动时，单元测试一律使用 mock/fixture，`pnpm verify` 不得依赖后端。
+  严禁读取打印明文，严禁写入代码、文档、核对表、提交信息、截图与日志。
+- 在上述隔离验收栈（`14930`）上允许按任务卡执行含写库闭环的全面 Playwright E2E 测试（测试数据带 `[E2E-AUTO]` 前缀）；后端未启动时，单元测试一律使用 mock/fixture，`pnpm verify` 不得依赖后端。
 
 ### Git 底线
 

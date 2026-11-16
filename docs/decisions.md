@@ -131,6 +131,7 @@
 | D22 | 2026-10-30 | T-0003 审查待裁定三项与核对表打勾口径 | `LI-052` 修复（首页流程卡 `?? ''`，顶栏保持 `\|\| ''`）；`listInfoByBigCates` 对齐旧版始终发请求；文件地址 token 为空不拼 `token=` 接受新版；核对表以“对照旧源码”为打勾标准，差异来自任务卡授权或 Owner 裁定的条目可以打勾并注明依据，单测覆盖不作为打勾条件 | 已定 | T-0003 审查会话待裁定事项，主控核实旧前端 `87d191f` 与后端源码 |
 | D23 | 2026-10-30 | 水印只铺内容区并降低密度 | 保留用户名水印；只挂主内容区，侧栏与顶栏不铺；加大单元格、调淡颜色；`LI-006`～`LI-008` 修复不回退；由 `T-0005` 实施 | 已定 | 阶段 1 Owner 验收反馈，主控对照视觉基准 |
 | D24 | 2026-11-05 | 阶段 3「自顶向下、由外及内」四层推进顺序与分阶段人工验收 | 调整阶段 3 推进顺序为「从高到低、从上到下」四层：① 顶层入口（流程中心大厅与五合一列表 + 顶栏个人中心与改密）→ ② 系统管理 `/system/*` 与流程引擎配置 → ③ 各业务域顶层管理列表与台账页 → ④ 剩余 75 个流程内部具体表单（置于最后分批迁移并统一收口细节）；每完成一阶段/一层均由 Owner 人工介入验收 | 已定 | 阶段 2 Owner 实机验收指示（2026-11-05） |
+| D25 | 2026-11-16 | 授权 Agent 启动本机隔离验收栈后端并执行含写库闭环的全量 E2E 验收 | 为免启动高资源占用的 IDEA，授权 Agent 调用本机现成隔离验收栈 `v2-master-local-acceptance-20261011\runtime\stack-control.ps1` 启动非生产后端（`127.0.0.1:14930/oa`，含 `LoopbackOnlySecurityManager` 出站阻断、无定时调度入口、专属隔离库与 Redis），经 `VITE_API_PROXY_TARGET` 对接并执行含写库闭环的全量 Playwright E2E 巡检；**严禁运行 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar`（内置 `pro` 配置）**，严禁读明文凭据 | 已定 | 阶段 3 验收前 Owner 指示（2026-11-16） |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
@@ -243,4 +244,14 @@
   3. **人工验收门禁**：每完成一层（或一阶段模块批次）均由 Owner 实机介入验收确认后再进入下一层。
 - 状态：已定（Owner 确认，2026-11-05）
 
-> 规则：① 每条新决策从 D25 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
+### D25 授权 Agent 启动本机隔离验收栈后端并执行含写库闭环的全量 E2E 验收
+- 日期：2026-11-16
+- 背景/依据：阶段 3 全四层代码与门禁全部收官后进入实机验收阶段。Owner 指出使用 IDEA 启动后端耗费资源过高，且 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar` 内置的是 `pro` 生产配置不可直接使用；同时本机已具备带物理级出站网络阻断的独立验收栈 `D:\hf-project\oa-worktrees\v2-master-local-acceptance-20261011`（含 `LoopbackOnlySecurityManager`、`19021` 黑洞代理、`OaApplicationNoSched` 无定时调度入口、专属隔离库 `oa_v2_realdata_uat_master_accept_20261011@127.0.0.1:13307` 与专属 Redis `16381`，监听 `http://127.0.0.1:14930/oa`）。Owner 明确授权由 Agent 启动验收环境并执行含写库闭环的全面 E2E 测试。
+- 决策结论：
+  1. **授权隔离栈启动（对 D19 的补充扩展）**：允许执行 Agent 调用 `D:\hf-project\oa-worktrees\v2-master-local-acceptance-20261011\runtime\stack-control.ps1 -Action status|start|stop` 在后台拉起与管理该本机隔离验收后端（`http://127.0.0.1:14930`，context-path `/oa`），前端通过 `VITE_API_PROXY_TARGET=http://127.0.0.1:14930` 代理对接。
+  2. **生产隔离死线不变**：**严禁直接启动 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar`（`pro` 配置）**；严禁以 `pro` / `qjPro` profile 启动任何进程；严禁修改 `D:\hf-project\oa\backend`、`D:\hf-project\oa\frontend`、`control-main-20260807` 及 `v2-master-local-acceptance-20261011` 内的受管代码与运行配置；严禁读取或打印 `conf\application-dev.yml`、`restricted\`、`.env.local` 中的数据库/Redis/账号明文凭据。
+  3. **全面 E2E 写库授权**：允许在该隔离验收库上执行全面的 Playwright E2E 验收（含各模块查询、弹窗拉取及代表性台账/流程表单的新建、保存、详情回填、撤销/删除等写库闭环，自动化写入数据统一加 `[E2E-AUTO]` 标识以便辨识）；`pnpm verify` 与单元测试保持纯离线 mock/fixture 不依赖后端。
+  4. `AGENTS.md` §8 同步补充 `D25` 条款。
+- 状态：已定（Owner 确认，2026-11-16）
+
+> 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
