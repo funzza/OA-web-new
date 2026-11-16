@@ -1,0 +1,100 @@
+/**
+ * 内转资金申请流程接口（T-0052 分片 A）
+ * 对照旧前端：src/views/flow/form/fin_reimbursement/InterTransferApply.vue:443-597
+ *  - getDetail 调 getInterTransfer（store/modules/flow/form/project_manage/index.js:79）
+ *  - onSave / doSubmit 调 saveInterTransfer / submitInterTransfer（同文件 :75, :83）
+ * 对照后端：StmInterTransferApplyController.java:41-68
+ *  - POST /busi/intertransfer/save、POST /busi/intertransfer/submit、
+ *    GET  /busi/intertransfer/getintertransfer?wfInstId=
+ *
+ * 契约要点（接口契约零改动）：
+ * - 详情响应为**扁平 DTO**（StmInterTransferApplyDto extends StmInterTransferApply），
+ *   业务字段与 wfBaseMsg、attachs 同级挂在 res.data 上，无独立实体键；
+ * - 保存/提交载荷同样是"扁平字段 + 内嵌 wfBaseMsg + attachs"，
+ *   旧 initformInfo() 会 delete applyMan 与 applyDate 后再提交。
+ */
+
+import { http } from '@/core/http'
+import type { UploadedFileItem } from '@/api/file'
+import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type { FinExpenseDetailEnvelope, FinExpenseSaveResult } from './types'
+
+/** 内转资金申请业务实体（对照后端 domain/StmInterTransferApply.java:15-105） */
+export interface StmInterTransferApplyEntity {
+  /** 业务流程实例 ID */
+  wfInstId?: number | string
+  /** 所属企业 / 顶级机构 ID */
+  entId?: number | string
+  /** 汇出开户单位名称 */
+  openAccountName?: string
+  /** 转出银行名称 */
+  outBankName?: string
+  /** 汇出账号 */
+  outAccount?: string
+  /** 汇出金额 */
+  outMoney?: number | string
+  /** 汇入开户单位名称 */
+  inOpenAccountName?: string
+  /** 转入银行名称 */
+  inBankName?: string
+  /** 汇入账号 */
+  inAccount?: string
+  /** 汇入金额 */
+  inMoney?: number | string
+  /** 用途 */
+  purpose?: string
+  /** 备注 */
+  remark?: string
+  /** 申请人 */
+  applyMan?: number | string
+  /** 申请日期 */
+  applyDate?: number | string
+  /** 创建时间 */
+  createTime?: number | string
+  [key: string]: unknown
+}
+
+/** 内转资金申请详情响应（扁平 DTO，含 DTO 扩展字段） */
+export interface InterTransferDetailResponse extends FinExpenseDetailEnvelope {
+  /** 申请人姓名（DTO 扩展字段，仅详情返回） */
+  applyManName?: string
+  /** 附件（DTO 扩展字段 attachs） */
+  attachs?: UploadedFileItem[]
+}
+
+/** 内转资金申请保存/提交载荷（扁平字段 + 内嵌 wfBaseMsg + attachs） */
+export interface InterTransferSavePayload extends StmInterTransferApplyEntity {
+  /** 流程基础信息 */
+  wfBaseMsg?: WfBaseMsgPayload
+  /** 附件列表 */
+  attachs?: UploadedFileItem[]
+}
+
+/**
+ * 获取内转资金申请详情
+ * GET /busi/intertransfer/getintertransfer?wfInstId=
+ * 旧前端 InterTransferApply.vue:445-447（经 store action :79）
+ */
+export function getInterTransferApi(wfInstId: number | string) {
+  return http.get<InterTransferDetailResponse>('/busi/intertransfer/getintertransfer', {
+    wfInstId
+  })
+}
+
+/**
+ * 保存内转资金申请
+ * POST /busi/intertransfer/save
+ * 旧前端 InterTransferApply.vue:589（经 store action :75）
+ */
+export function saveInterTransferApi(payload: InterTransferSavePayload) {
+  return http.post<FinExpenseSaveResult>('/busi/intertransfer/save', payload)
+}
+
+/**
+ * 提交内转资金申请
+ * POST /busi/intertransfer/submit
+ * 旧前端 InterTransferApply.vue:574（经 store action :83）
+ */
+export function submitInterTransferApi(payload: InterTransferSavePayload) {
+  return http.post<FinExpenseSaveResult>('/busi/intertransfer/submit', payload)
+}
