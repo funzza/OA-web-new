@@ -33,7 +33,6 @@ import {
   procWfNameText
 } from '@/modules/stat/composables/useProcessRollbackStat'
 import {
-  CONSTRUCTOR_COST_DEFAULT_SOME_YEAR,
   CONSTRUCTOR_COST_ENT_ID,
   CONSTRUCTOR_COST_PAGE_SIZE,
   CONSTRUCTOR_COST_WF_CODE,
@@ -51,7 +50,6 @@ import {
 } from '@/modules/stat/composables/useConstructorLicenceCost'
 import {
   PERFORMANCE_CAUSE_OPTIONS,
-  PERFORMANCE_DEFAULT_SOME_YEAR,
   PERFORMANCE_PAGE_SIZE,
   buildPerformanceOfContractParam,
   createPerformanceFilter
@@ -288,7 +286,8 @@ describe('建造师证照费用统计纯函数 useConstructorLicenceCost', () =>
     expect(CONSTRUCTOR_COST_ENT_ID).toBe('1')
     expect(CONSTRUCTOR_COST_WF_CODE).toBe('constructorLicenceCost')
     expect(CONSTRUCTOR_COST_PAGE_SIZE).toBe(10)
-    expect(CONSTRUCTOR_COST_DEFAULT_SOME_YEAR).toBe(2022)
+    // LI-123（T-0044）：默认年统一为当前年，旧 CONSTRUCTOR_COST_DEFAULT_SOME_YEAR=2022 常量已删除，
+    // 锁定见 useStatDateRange.spec.ts「缺省默认年跟随系统时钟当前年」
     expect(createConstructorCostFilter()).toEqual({
       cateName: '',
       ownerName: '',
@@ -462,7 +461,8 @@ describe('建造师证照费用统计纯函数 useConstructorLicenceCost', () =>
 describe('履约出场费用统计纯函数 usePerformanceOfContract', () => {
   it('固定常量与默认筛选项（cause 未选为 undefined）', () => {
     expect(PERFORMANCE_PAGE_SIZE).toBe(10)
-    expect(PERFORMANCE_DEFAULT_SOME_YEAR).toBe(2022)
+    // LI-123（T-0044）：默认年统一为当前年，旧 PERFORMANCE_DEFAULT_SOME_YEAR=2022 常量已删除，
+    // 锁定见 useStatDateRange.spec.ts「缺省默认年跟随系统时钟当前年」
     const filter = createPerformanceFilter()
     expect(filter).toEqual({ applyManName: '', orgName: '', projectName: '', cause: undefined })
     expect(filter.cause).toBeUndefined()

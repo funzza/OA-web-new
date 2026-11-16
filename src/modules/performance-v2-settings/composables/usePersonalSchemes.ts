@@ -196,10 +196,10 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
   const canRead = ref(hasPermission('perf:scheme:read'))
   const canWrite = ref(hasPermission('perf:scheme:save'))
 
-  // 详情抽屉状态（旧 data :240-242；先声明再接线周期回调，规避 setup 求值顺序）
+  // 详情抽屉状态（旧 data :240-242；先声明再接线周期回调，规避 setup 求值顺序；
+  // LI-134：恒 null 的 readOnlyVersion 已随 prop 移除，行为保持）
   const detailVisible = ref(false)
   const currentSchemeId = ref<string | number | null>(null)
-  const readOnlyVersion = ref<number | null>(null)
 
   // 周期发现（旧 mixin → usePeriodDiscovery；CONFIG 入口；周期切换回调）
   const periodDiscovery = usePeriodDiscovery({
@@ -348,7 +348,6 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
   /** 打开详情抽屉（旧 :420-424 handleViewDetail；根 id 取行 schemeId） */
   function handleViewDetail(record: SchemeRecord): void {
     currentSchemeId.value = schemeRowId(record)
-    readOnlyVersion.value = null
     detailVisible.value = true
   }
 
@@ -491,7 +490,6 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
     // 详情抽屉
     detailVisible,
     currentSchemeId,
-    readOnlyVersion,
     handleViewDetail,
     handleLifecycleFromDetail,
     openLifecycle,

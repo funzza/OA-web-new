@@ -51,7 +51,6 @@ const {
   handleCurrentChange,
   detailVisible,
   currentSchemeId,
-  readOnlyVersion,
   handleViewDetail,
   handleLifecycleFromDetail,
   openLifecycle,
@@ -310,7 +309,6 @@ function rowOf(row: unknown): SchemeRecord {
       :scheme-id="currentSchemeId"
       :period="periodParams"
       :can-write="canWriteSelectedPeriod"
-      :read-only-version="readOnlyVersion"
       @refresh="loadSchemes"
       @edit="handleEditFromDetail"
       @copy="handleCopyFromDetail"

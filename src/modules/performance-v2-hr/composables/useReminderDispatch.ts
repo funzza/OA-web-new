@@ -93,6 +93,11 @@ export function useReminderDispatch(deps: UseReminderDispatchDeps) {
    * 分数/等级/系数/评语（§4.4 边界）；页面 org/status/evaluator 筛选绝不
    * 限定催办——服务端按授权集合重查 ACTIVE 义务，列表筛选绝不是催办目标
    * 选择器。
+   *
+   * LI-142 #9（T-0044 按 D17.1 去重）：旧页 :827-828 两句语义重复（「实际
+   * 待办由系统按当前考核进度确定」出现两次），新仓合并为一句——信息不减
+   * （筛选不限定范围 + 实际待办对象与业务日期由系统确定 + 同一催办不重复
+   * 发送三条各陈述一次），仅消除重复句，属可观察文案差异。
    */
   function reminderScopeText(eventType: ReminderEventType): string {
     const period = deps.getPeriodParams()
@@ -109,8 +114,8 @@ export function useReminderDispatch(deps: UseReminderDispatchDeps) {
       reminderEventLabel(eventType) +
       '；考核周期：' +
       periodText +
-      '；范围：当前授权的进度对象（页面部门/进度/考核人筛选不影响催办范围，实际待办由系统按当前考核进度确定）。' +
-      '实际待办对象与业务日期由系统按当前考核进度确定，同一催办不会重复发送。'
+      '；范围：当前授权的进度对象（页面部门/进度/考核人筛选不影响催办范围，实际待办对象与业务日期由系统按当前考核进度确定）。' +
+      '同一催办不会重复发送。'
     )
   }
 

@@ -74,15 +74,13 @@ const ENABLED_DETAIL: SchemeRecord = {
 async function mountAndOpen(props: {
   schemeId?: string | number | null
   canWrite?: boolean
-  readOnlyVersion?: number | null
 }): Promise<VueWrapper> {
   const wrapper = mount(DepartmentSchemeDetailDrawer, {
     props: {
       visible: false,
       schemeId: props.schemeId ?? 5,
       period: PERIOD,
-      canWrite: props.canWrite ?? true,
-      readOnlyVersion: props.readOnlyVersion ?? null
+      canWrite: props.canWrite ?? true
     },
     // el-drawer 的 focus-trap（@vueuse/core）与 teleport stub 不兼容
     // （对替身容器调 addEventListener 报错）；本测试的对象是详情内容逻辑
@@ -175,6 +173,14 @@ describe('T-0038 DepartmentSchemeDetailDrawer：详情读取契约与渲染（�
 })
 
 describe('T-0038 DepartmentSchemeDetailDrawer：版本选择器（旧 :23-30/:103-114）', function () {
+  it('版本选择器恒显（LI-134：readOnlyVersion prop 恒 null 已移除，与旧 !null 等效）', async function () {
+    getMock.mockResolvedValue(DRAFT_DETAIL)
+    const wrapper = await mountAndOpen({})
+    const selector = wrapper.find('.version-selector')
+    expect(selector.exists()).toBe(true)
+    expect(selector.text()).toContain('查看版本')
+  })
+
   it('版本下拉聚合 active + draft + 历史轨迹并去重倒序（2,3,1,2 → 3,2,1）', async function () {
     getMock.mockResolvedValue(DRAFT_DETAIL)
     const wrapper = await mountAndOpen({})

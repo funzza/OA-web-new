@@ -14,8 +14,6 @@ import { ref } from 'vue'
 import {
   buildBatchPayload,
   buildConfigPayload,
-  validateDepartmentImpact,
-  validateEmployeeConfig,
   validateEvaluators
 } from '@/modules/performance-v2-settings/models/employee-config-validation'
 import {
@@ -161,112 +159,6 @@ describe('T-0038 validateEvaluators（旧 employeeConfigModel.js:54-108）', () 
         3
       ).valid
     ).toBe(true)
-  })
-})
-
-describe('T-0038 validateDepartmentImpact（旧 employeeConfigModel.js:122-148）', () => {
-  it('未配置/停用：整体豁免', () => {
-    expect(validateDepartmentImpact(null, 'QUARTERLY', { periodType: 'MONTHLY' }).valid).toBe(true)
-    expect(
-      validateDepartmentImpact({ enabled: false, orgId: null, mode: null }, 'QUARTERLY', {
-        periodType: 'MONTHLY'
-      }).valid
-    ).toBe(true)
-  })
-
-  it('启用但缺 orgId：PERF_CONFIG_CONFLICT', () => {
-    const result = validateDepartmentImpact(
-      { enabled: true, orgId: null, mode: 'REGULAR' },
-      'MONTHLY',
-      null
-    )
-    expect(result.errors).toEqual([
-      { code: 'PERF_CONFIG_CONFLICT', message: '启用部门影响时必须选择关联部门' }
-    ])
-  })
-
-  it('mode 非法：PERF_CONFIG_CONFLICT（缺省 mode 视为有效）', () => {
-    const bad = validateDepartmentImpact(
-      { enabled: true, orgId: 5, mode: 'OTHER' },
-      'MONTHLY',
-      null
-    )
-    expect(bad.errors).toEqual([{ code: 'PERF_CONFIG_CONFLICT', message: '部门影响模式无效' }])
-    expect(
-      validateDepartmentImpact({ enabled: true, orgId: 5, mode: null }, 'MONTHLY', null).valid
-    ).toBe(true)
-    expect(
-      validateDepartmentImpact({ enabled: true, orgId: 5, mode: 'IMMEDIATE' }, 'MONTHLY', null)
-        .valid
-    ).toBe(true)
-  })
-
-  it('跨类型：季度员工不得关联月度部门（PERF_PERIOD_CONFLICT）', () => {
-    const result = validateDepartmentImpact(
-      { enabled: true, orgId: 5, mode: 'REGULAR' },
-      'QUARTERLY',
-      { periodType: 'MONTHLY' }
-    )
-    expect(result.errors).toEqual([
-      { code: 'PERF_PERIOD_CONFLICT', message: '季度员工不得关联月度部门绩效' }
-    ])
-    // 同类型、或部门详情缺失时不冲突
-    expect(
-      validateDepartmentImpact({ enabled: true, orgId: 5, mode: 'REGULAR' }, 'QUARTERLY', {
-        periodType: 'QUARTERLY'
-      }).valid
-    ).toBe(true)
-    expect(
-      validateDepartmentImpact({ enabled: true, orgId: 5, mode: 'REGULAR' }, 'QUARTERLY', null)
-        .valid
-    ).toBe(true)
-  })
-
-  it('缺 orgId 与跨类型可同时累积', () => {
-    const result = validateDepartmentImpact(
-      { enabled: true, orgId: null, mode: 'REGULAR' },
-      'QUARTERLY',
-      { periodType: 'MONTHLY' }
-    )
-    expect(result.errors).toHaveLength(2)
-  })
-})
-
-describe('T-0038 validateEmployeeConfig（旧 employeeConfigModel.js:156-182）', () => {
-  it('停用豁免：enabled === false 直接通过（不校验考核人）', () => {
-    const result = validateEmployeeConfig({ enabled: false, evaluators: [], staffId: 1 })
-    expect(result).toEqual({ valid: true, errors: [] })
-  })
-
-  it('启用时聚合考核人与部门影响错误', () => {
-    const result = validateEmployeeConfig({
-      enabled: true,
-      staffId: 1,
-      evaluators: [{ staffId: 1, weight: 10 }],
-      departmentImpact: { enabled: true, orgId: null, mode: 'BAD' },
-      cycleType: 'QUARTERLY',
-      _orgDetail: { periodType: 'MONTHLY' }
-    })
-    expect(result.valid).toBe(false)
-    // weight 10 为正整数（不触发"必须为正整数"），仅触发合计≠100
-    expect(result.errors.map((e) => e.code)).toEqual([
-      'PERF_SELF_EVALUATOR',
-      'PERF_WEIGHT_SUM_INVALID',
-      'PERF_CONFIG_CONFLICT',
-      'PERF_CONFIG_CONFLICT',
-      'PERF_PERIOD_CONFLICT'
-    ])
-  })
-
-  it('启用且全部合法时通过', () => {
-    const result = validateEmployeeConfig({
-      enabled: true,
-      staffId: 1,
-      evaluators: [{ staffId: 2, weight: 100 }],
-      departmentImpact: { enabled: false, orgId: null, mode: null },
-      cycleType: 'MONTHLY'
-    })
-    expect(result.valid).toBe(true)
   })
 })
 

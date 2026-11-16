@@ -47,8 +47,8 @@ const type = ref(0)
 const applyManName = ref('')
 const orgName = ref('')
 
-/** 时间段四件套 + el-date-picker 包装 + dateMod 字典（默认年 2018，g2·⑱ 保持旧行为） */
-const range = useStatDateRange({ defaultSomeYear: 2018 })
+/** 时间段四件套 + el-date-picker 包装 + dateMod 字典（切 365 默认年当前年，LI-123 统一；旧硬编码 2018） */
+const range = useStatDateRange()
 const { startTimeModel, endTimeModel } = useReportDatePickers(range)
 const { dateTypeList } = useAttendanceDateModDict()
 const isByYearMode = computed(() => Number(range.dateMod.value) === DATE_MOD_BY_YEAR)

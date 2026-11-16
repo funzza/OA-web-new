@@ -7,7 +7,8 @@
  *   下拉 v-model 动态添加（g4·G-11）——未选过则整个键不存在，选过（含选回「请选择」的
  *   空串）后随 body 提交，新仓以可选字段 + 条件附加对齐该实际行为
  * - 筛选（旧④:8-75）：申请人/申请人所在部门/项目名称 input + 事由常量下拉 + 时间段
- *   四件套（切 365 时 someYear 硬编码 2022，旧④:356，g4·G-04；旧未注册
+ *   四件套（切 365 时 someYear 旧硬编码 2022，旧④:356，g4·G-04，LI-123 起统一为当前年；
+ *   旧未注册
  *   <vue-datepicker-local> 换 el-date-picker，LI-118①/g4·G-03）；本页旧代码无起止倒置
  *   watch，不新增校验
  * - loadData（旧④:275-284）：POST /rpt/performanceOfContract/pageInfo，res.data → 分页，
@@ -46,9 +47,6 @@ import {
 
 /** 旧 paramData 固定页大小（旧④:149） */
 export const PERFORMANCE_PAGE_SIZE = 10
-
-/** dateMod 切 365 时 someYear 的硬编码默认年（旧④:356，g4·G-04） */
-export const PERFORMANCE_DEFAULT_SOME_YEAR = 2022
 
 /** 事由下拉常量（旧④:30-35，value 为字符串） */
 export interface PerformanceCauseOption {
@@ -121,8 +119,8 @@ export function usePerformanceOfContract() {
   const pageNo = ref(1)
   const pageSize = ref(PERFORMANCE_PAGE_SIZE)
   const filter = reactive<PerformanceFilterFields>(createPerformanceFilter())
-  /** 时间段四件套（切 365 默认年 2022，旧④:356） */
-  const range = useStatDateRange({ defaultSomeYear: PERFORMANCE_DEFAULT_SOME_YEAR })
+  /** 时间段四件套（切 365 默认年当前年，LI-123 统一；旧硬编码 2022，旧④:356） */
+  const range = useStatDateRange()
   const startTimeModel = toProcCostDatePickerModel(range.startTime)
   const endTimeModel = toProcCostDatePickerModel(range.endTime)
   const dateTypeList = ref<DictValueItem[]>([])

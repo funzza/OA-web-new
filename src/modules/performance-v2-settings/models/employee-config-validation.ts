@@ -8,7 +8,6 @@
  * 契约依据（旧文件头注释）：
  * - 考核人权重：正整数且合计恰好 100
  * - 考核人不得重复，员工不能自评
- * - 季度员工不得关联月度部门绩效
  * - 停用保存遵循后端"停用即清空"契约（见 buildConfigPayload）
  */
 
@@ -156,76 +155,6 @@ export function validateEvaluators(
       code: 'PERF_WEIGHT_SUM_INVALID',
       message: '考核人权重合计必须为100，当前合计' + weightSum
     })
-  }
-
-  return { valid: errors.length === 0, errors }
-}
-
-/**
- * 校验部门影响配置（旧 employeeConfigModel.js:122-148）。
- * 规则：未启用直接通过；启用时必须选择关联部门；mode 只允许
- * REGULAR / IMMEDIATE（缺省视为有效，载荷边界才规整）；季度员工不得关联
- * 月度部门绩效（PERF_PERIOD_CONFLICT）。
- */
-export function validateDepartmentImpact(
-  departmentImpact: DepartmentImpactInput | null | undefined,
-  cycleType: string | null | undefined,
-  orgDetail: OrgDetailRef | null | undefined
-): ValidationResult {
-  const errors: ConfigError[] = []
-
-  if (!departmentImpact || !departmentImpact.enabled) {
-    return { valid: true, errors }
-  }
-
-  if (!departmentImpact.orgId) {
-    errors.push({ code: 'PERF_CONFIG_CONFLICT', message: '启用部门影响时必须选择关联部门' })
-  }
-
-  if (
-    departmentImpact.mode &&
-    departmentImpact.mode !== 'REGULAR' &&
-    departmentImpact.mode !== 'IMMEDIATE'
-  ) {
-    errors.push({ code: 'PERF_CONFIG_CONFLICT', message: '部门影响模式无效' })
-  }
-
-  // 季度员工不得关联月度部门绩效
-  if (cycleType === 'QUARTERLY' && orgDetail && orgDetail.periodType === 'MONTHLY') {
-    errors.push({
-      code: 'PERF_PERIOD_CONFLICT',
-      message: '季度员工不得关联月度部门绩效'
-    })
-  }
-
-  return { valid: errors.length === 0, errors }
-}
-
-/**
- * 校验完整员工配置聚合（旧 employeeConfigModel.js:156-182）。
- * enabled === false 时整体豁免（停用保存只关心停用状态本身）。
- */
-export function validateEmployeeConfig(config: EmployeeConfigDraft): ValidationResult {
-  let errors: ConfigError[] = []
-
-  if (config && config.enabled === false) {
-    return { valid: true, errors: [] }
-  }
-
-  // 考核人列表校验（staffId 缺省时原样传递，保持旧 String() 比较口径）
-  const evaluatorResult = validateEvaluators(config.evaluators, config.staffId)
-  if (!evaluatorResult.valid) {
-    errors = errors.concat(evaluatorResult.errors)
-  }
-
-  // 部门影响校验（_orgDetail 为编辑器回填的部门详情）
-  const deptResult = validateDepartmentImpact(
-    config.departmentImpact,
-    config.cycleType,
-    config._orgDetail
-  )
-  if (!deptResult.valid) {
-    errors = errors.concat(deptResult.errors)
   }
 
   return { valid: errors.length === 0, errors }

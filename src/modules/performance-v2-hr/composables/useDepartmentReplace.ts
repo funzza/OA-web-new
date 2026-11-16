@@ -336,11 +336,11 @@ export function useDepartmentReplace(options: UseDepartmentReplaceOptions) {
     let fromEvaluatorId: number
     let toEvaluatorIdValue: number
 
-    if (unknownCommand.value && unknownCommand.value.action !== 'execute') {
-      return Promise.resolve()
-    }
-
-    if (unknownCommand.value && unknownCommand.value.action === 'execute') {
+    // LI-142 #21（T-0044 按 D17 清理）：旧 :738「unknownCommand.action !==
+    // 'execute' 即返回」为不可达死条件——DeptUnknownCommand.action 是字面量
+    // 'execute' 且唯一构造点（:384-393）恒写 'execute'，非空冻结必为 execute，
+    // 该分支永不触发，故不承接；冻结分支只保留等价的 action === 'execute' 面。
+    if (unknownCommand.value) {
       body = unknownCommand.value.body
       key = unknownCommand.value.key
       evaluatingOrgId = unknownCommand.value.orgId

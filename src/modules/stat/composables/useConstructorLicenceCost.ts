@@ -7,8 +7,8 @@
  *   'constructorLicenceCost'，冗余固定值原样提交（契约 #56-#58）
  * - 筛选常量（旧③:26-70）：计费周期 '0'月/'1'年/'2'三年/'3'五年；是否为公司标准 /
  *   是否增项 / 是否已过计费时效均为 '0'是、'1'否（0=是，语义反转原样保留，g4·G-08）
- * - 时间段四件套（旧③:72-99,325-337）：dateMod ''/365/字典；切 365 时 someYear 硬编码
- *   2022（g4·G-04，Owner 裁定前保持）；旧 <vue-datepicker-local> 未注册、起止恒空串
+ * - 时间段四件套（旧③:72-99,325-337）：dateMod ''/365/字典；切 365 时 someYear 旧硬编码
+ *   2022（g4·G-04），LI-123（T-0044）起统一为当前年；旧 <vue-datepicker-local> 未注册、起止恒空串
  *   （g4·G-03 / LI-024 / LI-118①），新仓换 el-date-picker：未选仍提交 ''，选中后提交
  *   yyyy-MM-dd 字符串；本页旧代码无起止倒置 watch，不新增校验
  * - loadData（旧③:346-375）：countCost 与 pageCost 并发同参双发，loading 由 pageCost 收口
@@ -50,9 +50,6 @@ export const CONSTRUCTOR_COST_ENT_ID = '1'
 
 /** 固定流程编码（旧③:204） */
 export const CONSTRUCTOR_COST_WF_CODE = 'constructorLicenceCost'
-
-/** dateMod 切 365 时 someYear 的硬编码默认年（旧③:333，g4·G-04） */
-export const CONSTRUCTOR_COST_DEFAULT_SOME_YEAR = 2022
 
 /** 静态下拉选项（旧模板 b-form-select :options 字面量，value 均为字符串） */
 export interface CostSelectOption {
@@ -210,8 +207,8 @@ export function useConstructorLicenceCost() {
   const pageNo = ref(1)
   const pageSize = ref(CONSTRUCTOR_COST_PAGE_SIZE)
   const filter = reactive<ConstructorCostFilterFields>(createConstructorCostFilter())
-  /** 时间段四件套（切 365 默认年 2022，旧③:333） */
-  const range = useStatDateRange({ defaultSomeYear: CONSTRUCTOR_COST_DEFAULT_SOME_YEAR })
+  /** 时间段四件套（切 365 默认年当前年，LI-123 统一；旧硬编码 2022，旧③:333） */
+  const range = useStatDateRange()
   const startTimeModel = toProcCostDatePickerModel(range.startTime)
   const endTimeModel = toProcCostDatePickerModel(range.endTime)
   const dateTypeList = ref<DictValueItem[]>([])

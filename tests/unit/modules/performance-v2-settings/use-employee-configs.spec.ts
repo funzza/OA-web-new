@@ -70,6 +70,21 @@ function discoveryEnvelope(withPeriod: boolean): unknown {
   }
 }
 
+/** 双可写月度周期的发现结果（LI-135 防串扰：初始选中 A=2026-08，可切换 B=2026-09） */
+function twoPeriodDiscoveryEnvelope(): unknown {
+  return {
+    code: 0,
+    message: 'ok',
+    data: {
+      items: [
+        { periodType: 'MONTHLY', periodKey: '2026-08', configWritable: true },
+        { periodType: 'MONTHLY', periodKey: '2026-09', configWritable: true }
+      ],
+      serverDefault: null
+    }
+  }
+}
+
 /** 列表行工厂（version 为批量 expectedVersion 唯一来源） */
 function rowOf(staffId: number, readiness: string, version: number): Record<string, unknown> {
   return {
@@ -99,15 +114,20 @@ interface Harness {
 /**
  * 组装被测 composable：注入 api/确认/提示/幂等键 spy。发现结果在创建**前**
  * 固定（composable 创建即触发首次发现），discovered=true 时发现列表含一个
- * configWritable 周期，初始链路自动选中并触发一次 loadList。
+ * configWritable 周期，初始链路自动选中并触发一次 loadList；discovery 可
+ * 整体覆盖发现封套（LI-135 防串扰需双周期发现列表）。
  */
-function createHarness(options: { granted?: GrantedSpec; discovered?: boolean } = {}): Harness {
+function createHarness(
+  options: { granted?: GrantedSpec; discovered?: boolean; discovery?: unknown } = {}
+): Harness {
   if (typeof options.granted === 'function') {
     permissionSpy.mockImplementation(options.granted)
   } else {
     permissionSpy.mockReturnValue(options.granted !== false)
   }
-  discoverPeriodsSpy.mockResolvedValue(discoveryEnvelope(options.discovered === true))
+  discoverPeriodsSpy.mockResolvedValue(
+    options.discovery ?? discoveryEnvelope(options.discovered === true)
+  )
 
   const list = vi.fn(function () {
     return Promise.resolve({ items: [], total: 0 })
@@ -153,6 +173,13 @@ async function settle(): Promise<void> {
 async function nextListReturns(h: Harness, rows: Record<string, unknown>[]): Promise<void> {
   h.list.mockResolvedValue({ items: rows, total: rows.length })
   await settle()
+}
+
+/** 列表行 staffId 序列（行经 rowOf 工厂注入，字段面足够） */
+function staffIdsOf(h: Harness): unknown[] {
+  return h.configs.items.value.map(function (row) {
+    return (row as { staffId?: unknown }).staffId
+  })
 }
 
 beforeEach(function () {
@@ -269,6 +296,45 @@ describe('T-0038 useEmployeeConfigs 列表加载（旧 EmployeeConfigs.vue :486-
     expect(h.configs.filters.staffKeyword).toBe('')
     expect(h.configs.pagination.page).toBe(1)
     expect(h.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('迟到响应守卫：周期切换后旧周期慢响应不得回填列表（LI-135，序号+周期双校验）', async function () {
+    const h = createHarness({ granted: true, discovery: twoPeriodDiscoveryEnvelope() })
+    await settle()
+    // 初始链路自动选中周期 A（2026-08）并加载一次
+    expect(h.list).toHaveBeenCalledTimes(1)
+    expect((h.list.mock.calls[0][0] as Record<string, unknown>).periodKey).toBe('2026-08')
+
+    // 手动再发一次周期 A 的加载并挂起（模拟慢响应尚未返回）
+    let releaseStale: (value: unknown) => void = () => {}
+    h.list.mockReset()
+    h.list.mockImplementationOnce(function () {
+      return new Promise(function (resolve) {
+        releaseStale = resolve
+      })
+    })
+    h.configs.loadList()
+    expect(h.configs.listLoading.value).toBe(true)
+    expect(h.list).toHaveBeenCalledTimes(1)
+    expect((h.list.mock.calls[0][0] as Record<string, unknown>).periodKey).toBe('2026-08')
+
+    // 切换到周期 B：resetForPeriodChange → loadList，B 先返回
+    h.list.mockResolvedValueOnce({ items: [rowOf(2, 'READY', 2)], total: 1 })
+    h.configs.period.applyPeriodFromDiscovery({ periodType: 'MONTHLY', periodKey: '2026-09' })
+    await settle()
+    expect(h.list).toHaveBeenCalledTimes(2)
+    expect((h.list.mock.calls[1][0] as Record<string, unknown>).periodKey).toBe('2026-09')
+    // 列表只反映最后一次成功加载的周期 B，不混入周期 A 数据
+    expect(staffIdsOf(h)).toEqual([2])
+    expect(h.configs.pagination.total).toBe(1)
+    expect(h.configs.listLoading.value).toBe(false)
+
+    // 周期 A 的慢响应此刻到达：被迟到守卫拒收，列表与分页保持不变
+    releaseStale({ items: [rowOf(1, 'READY', 3)], total: 1 })
+    await settle()
+    expect(staffIdsOf(h)).toEqual([2])
+    expect(h.configs.pagination.total).toBe(1)
+    expect(h.configs.listLoading.value).toBe(false)
   })
 
   it('翻页与改页大小：改大小重置 page=1（旧 :535-544）', async function () {

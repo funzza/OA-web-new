@@ -35,7 +35,9 @@
           </el-descriptions-item>
         </el-descriptions>
 
-        <div v-if="!readOnlyVersion" class="version-selector">
+        <!-- 历史版本选择器（旧 :35-43；LI-134：readOnlyVersion prop 恒 null，
+             移除后与 !null 等效恒显，行为保持） -->
+        <div class="version-selector">
           <span>查看版本：</span>
           <el-select
             v-model="viewVersionModel"
@@ -185,8 +187,6 @@ const props = defineProps<{
   period: PeriodRef
   /** 写权限（perf:scheme:save；控制操作按钮组） */
   canWrite: boolean
-  /** 指定只读版本号（旧 view 恒传 null，prop 形态保留） */
-  readOnlyVersion: number | null
 }>()
 
 const emit = defineEmits<{

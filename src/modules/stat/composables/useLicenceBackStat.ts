@@ -148,7 +148,7 @@ export function buildLicenceBackRowRoute(row: LicenceBackStatItem): RouteLocatio
 
 /**
  * 证照返还统计状态容器（仅明细列表，图表页签不可达，g1·G-06）
- * 时间段四件套复用骨架 useStatDateRange（默认年 2018，旧③:353）
+ * 时间段四件套复用骨架 useStatDateRange（切 365 默认年当前年，LI-123 统一；旧硬编码 2018，旧③:353）
  */
 export function useLicenceBackStat() {
   const filter = reactive<LicenceBackFilterFields>({
@@ -157,7 +157,7 @@ export function useLicenceBackStat() {
     professionalName: '',
     cateId: undefined
   })
-  const range = useStatDateRange({ defaultSomeYear: 2018 })
+  const range = useStatDateRange()
 
   const pageNo = ref(1)
   const pageSize = ref(LICENCE_BACK_PAGE_SIZE)

@@ -159,7 +159,7 @@ export interface UseEmployeeConfigsReturn {
   batchSaving: Ref<boolean>
   /** 批量校验失败展示行（旧 data.batchErrors；全成全败） */
   batchErrors: Ref<BatchErrorItem[]>
-  /** 按当前周期/筛选/分页加载列表（旧 loadList，含 hasValidPeriod 守卫） */
+  /** 按当前周期/筛选/分页加载列表（旧 loadList，含 hasValidPeriod 与迟到响应守卫） */
   loadList(): void
   /** 筛选/翻页变化：重置页码并重载（旧 handleFilterChange） */
   handleFilterChange(): void
@@ -306,14 +306,39 @@ export function useEmployeeConfigs(options: UseEmployeeConfigsOptions): UseEmplo
   )
 
   // ===== 列表加载（旧 loadList :546-591） =====
+  // 迟到响应守卫（LI-135）：序号自增 + 请求周期快照双校验，口径同
+  // usePersonalSchemes 的 acceptSchemeListResponse 与 useDepartmentSchemes
+  // 的 acceptListResponse——周期切换、筛选、翻页触发的重载均令更早发出的
+  // 请求过期，其慢响应不得回写当前列表。
+  let listRequestSeq = 0
+
+  /** 响应接受判定：序号为最新且请求周期仍为当前选中周期 */
+  function acceptListResponse(
+    seq: number,
+    requestPeriod: { periodType: string; periodKey: string }
+  ): boolean {
+    const selected = {
+      periodType: selectedPeriod.periodType || '',
+      periodKey: selectedPeriod.periodKey || ''
+    }
+    return (
+      seq === listRequestSeq &&
+      selected.periodType === requestPeriod.periodType &&
+      selected.periodKey === requestPeriod.periodKey
+    )
+  }
+
   function loadList(): void {
     if (!period.hasValidPeriod.value) return
 
+    const current = currentSelectedPeriod()
+    // 请求序号自增：本次请求之后的任何重载都令本次响应过期（LI-135）
+    const seq = listRequestSeq + 1
+    listRequestSeq = seq
     listLoading.value = true
     loadError.value = null
     readPermissionDenied.value = false
 
-    const current = currentSelectedPeriod()
     // staffName 为旧页面 :565-567 运行时附加的搜索参数（旧 API JSDoc 未
     // 记载，契约零改动照发），经交叉类型变量保持运行时参数不变。
     const params: EmployeeConfigListQuery & { staffName?: string } = {
@@ -332,6 +357,8 @@ export function useEmployeeConfigs(options: UseEmployeeConfigsOptions): UseEmplo
     api
       .list(params)
       .then(function (data) {
+        // 迟到响应拒收：慢响应绝不覆盖已切换周期的展示（LI-135）
+        if (!acceptListResponse(seq, current)) return
         const pageData = data || ({} as EmployeeConfigPageData)
         items.value = pageData.items || []
         pagination.total = pageData.total || 0
@@ -347,6 +374,8 @@ export function useEmployeeConfigs(options: UseEmployeeConfigsOptions): UseEmplo
         listLoading.value = false
       })
       .catch(function (error: unknown) {
+        // 迟到失败静默丢弃：错误态归属最新一次请求（LI-135）
+        if (!acceptListResponse(seq, current)) return
         listLoading.value = false
         if (isPermissionError(error)) {
           readPermissionDenied.value = true

@@ -4,13 +4,13 @@
  * - buildSomeYearList：当前年起往前推 20 年（首尾边界）
  * - formatStatDate：yyyy-MM-dd 字符串输出与空值丢键语义（旧 utils/util.js:143-166）
  * - resolveDateModChange：dateModChange 三分支联动（旧 projectSealUse/Index.vue:285-297；
- *   2018/2022 默认年差异见 constructorLicenceCost/index.vue:333、
- *   PerformanceOfContract/Index.vue:356）
+ *   旧 2018/2022 默认年差异见 constructorLicenceCost/index.vue:333、
+ *   PerformanceOfContract/Index.vue:356；LI-123 起统一为当前年）
  * - checkStatDateRange：起止倒置互斥（旧 projectSealUse/Index.vue:247-261）
  * - useStatDateRange：composable 集成（补丁应用、参数输出、重置、告警回调）
  */
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   buildSomeYearList,
   formatStatDate,
@@ -58,28 +58,32 @@ describe('formatStatDate 日期格式化（旧 util.formatTime 等价）', () =>
 })
 
 describe('resolveDateModChange dateMod 三分支联动', () => {
-  it('切到 365（数字）：清空起止且 someYear 置页内默认年（公章/考勤族 2018）', () => {
-    expect(resolveDateModChange(365, 2018)).toEqual({
+  // LI-123（T-0044，Owner 2026-11-12 裁定）后各页统一走缺省当前年；
+  // 此处 2030/2001 仅作「传入默认年」参数样例，验证纯函数机制（不依赖真实时钟）
+  const sampleYear = 2030
+
+  it('切到 365（数字）：清空起止且 someYear 置传入的默认年', () => {
+    expect(resolveDateModChange(365, sampleYear)).toEqual({
       startTime: '',
       endTime: '',
-      someYear: 2018
+      someYear: sampleYear
     })
   })
 
   it("切到 '365'（字符串字典值）与数字 365 宽松等价（旧 == 比较）", () => {
-    expect(resolveDateModChange('365', 2018)).toEqual({
+    expect(resolveDateModChange('365', sampleYear)).toEqual({
       startTime: '',
       endTime: '',
-      someYear: 2018
+      someYear: sampleYear
     })
   })
 
-  it('建造师证照费用/履约页默认年 2022（g4·G-04 旧行为按页保真）', () => {
-    expect(resolveDateModChange(DATE_MOD_BY_YEAR, 2022).someYear).toBe(2022)
+  it('传入非缺省年时按传入值置入（defaultSomeYear 参数机制保留）', () => {
+    expect(resolveDateModChange(DATE_MOD_BY_YEAR, 2001).someYear).toBe(2001)
   })
 
   it('切到其他非空字典值：清空起止与 someYear', () => {
-    expect(resolveDateModChange('30', 2018)).toEqual({
+    expect(resolveDateModChange('30', sampleYear)).toEqual({
       startTime: '',
       endTime: '',
       someYear: ''
@@ -87,7 +91,7 @@ describe('resolveDateModChange dateMod 三分支联动', () => {
   })
 
   it("切回 ''（请选择）：仅清空 someYear，起止保留（旧行为不对称，原样承接）", () => {
-    expect(resolveDateModChange('', 2018)).toEqual({ someYear: '' })
+    expect(resolveDateModChange('', sampleYear)).toEqual({ someYear: '' })
   })
 })
 
@@ -133,7 +137,18 @@ describe('checkStatDateRange 起止倒置校验（旧 g3 五页双侧 watch，�
 })
 
 describe('useStatDateRange composable 集成', () => {
-  it('dateModChange 应用补丁：365 → 起止清空 + 默认年 2018', () => {
+  // LI-123（T-0044，Owner 2026-11-12 裁定）：缺省默认年统一为当前年，替代旧硬编码 2018/2022。
+  // 用假计时器锁定系统时钟，验证缺省值跟随「当前年」动态计算（而非写死某年）
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2030, 5, 15)) // 2030-06-15，避开跨年边界
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('dateModChange 应用补丁：365 → 起止清空 + someYear 置当前年（LI-123 缺省即当前年）', () => {
     const range = useStatDateRange()
     range.startTime.value = '2026-01-01'
     range.endTime.value = '2026-02-01'
@@ -141,14 +156,22 @@ describe('useStatDateRange composable 集成', () => {
     range.dateModChange()
     expect(range.startTime.value).toBe('')
     expect(range.endTime.value).toBe('')
-    expect(range.someYear.value).toBe(2018)
+    expect(range.someYear.value).toBe(2030)
   })
 
-  it('defaultSomeYear=2022 的页面（证照费用/履约）按页生效', () => {
-    const range = useStatDateRange({ defaultSomeYear: 2022 })
+  it('缺省默认年跟随系统时钟当前年（改锁 2031 亦跟随，证明非写死年）', () => {
+    vi.setSystemTime(new Date(2031, 0, 2)) // 跨年次日
+    const range = useStatDateRange()
+    range.dateMod.value = 365
+    range.dateModChange()
+    expect(range.someYear.value).toBe(2031)
+  })
+
+  it('显式传入 defaultSomeYear 时按传入值生效（选项机制保留；LI-123 后各页均走缺省）', () => {
+    const range = useStatDateRange({ defaultSomeYear: 2001 })
     range.dateMod.value = '365'
     range.dateModChange()
-    expect(range.someYear.value).toBe(2022)
+    expect(range.someYear.value).toBe(2001)
   })
 
   it('toDateRangeParam：空起止输出 undefined 键（丢键语义），dateMod/someYear 空串原样上送', () => {
@@ -193,7 +216,7 @@ describe('useStatDateRange composable 集成', () => {
   it('reset 恢复四件套默认', () => {
     const range = useStatDateRange()
     range.dateMod.value = 365
-    range.someYear.value = 2018
+    range.someYear.value = 2030
     range.startTime.value = '2026-01-01'
     range.reset()
     expect(range.dateMod.value).toBe('')

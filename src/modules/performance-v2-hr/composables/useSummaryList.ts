@@ -4,14 +4,18 @@
  * 承接旧 `summary/Summary.vue:391-421,640-708` 的列表 data/方法：请求序列守卫
  * 丢弃陈旧响应；分类错误态（无权限/周期失效/普通失败）逐条对齐。本页绝不发送
  * 任何选择器：列表请求只带 { page, pageSize }（旧 :679-681 注释口径）。
+ *
+ * LI-142 #10（T-0044 按 D17 清理）：旧页 `listErrorCode` 声明并写入但整页无
+ * 读取（旧 Summary.vue:401,696），新仓 T-0040 曾原样承接，现确认为死状态
+ * （src/tests 全仓零读取）后移除——错误分类改由 listDenied/listPeriodInvalid/
+ * listError 三态承载，行为零变化。
  */
 import { reactive } from 'vue'
 import { listSummaries } from '@/api/performance-v2-hr/summary'
 import {
   isSummaryDeniedError,
   isSummaryPeriodError,
-  pageErrorText,
-  reasonOf
+  pageErrorText
 } from '@/modules/performance-shared/resultReasons'
 import { parseSummaryListEnvelope, summaryRowDisplay, type SummaryRowDisplay } from './summaryModel'
 
@@ -39,7 +43,6 @@ export interface SummaryListState {
   listLoading: boolean
   listRequestSeq: number
   listError: string | null
-  listErrorCode: string | number | null
   listDenied: boolean
   listPeriodInvalid: boolean
   listTotal: number
@@ -53,7 +56,6 @@ export function useSummaryList(options: UseSummaryListOptions) {
     listLoading: false,
     listRequestSeq: 0,
     listError: null,
-    listErrorCode: null,
     listDenied: false,
     listPeriodInvalid: false,
     listTotal: 0,
@@ -63,7 +65,6 @@ export function useSummaryList(options: UseSummaryListOptions) {
   /** 周期切换清空列表面（旧 :640-648） */
   function resetListSurface(): void {
     state.listError = null
-    state.listErrorCode = null
     state.listDenied = false
     state.listPeriodInvalid = false
     state.listTotal = 0
@@ -87,7 +88,6 @@ export function useSummaryList(options: UseSummaryListOptions) {
     const period = options.getPeriod()
     state.listLoading = true
     state.listError = null
-    state.listErrorCode = null
     state.listDenied = false
     state.listPeriodInvalid = false
     return listSummaries(period, { page: requestedPage, pageSize: state.pageSize })
@@ -106,8 +106,6 @@ export function useSummaryList(options: UseSummaryListOptions) {
         state.listLoading = false
         state.rows = []
         state.listTotal = 0
-        state.listErrorCode =
-          reasonOf(error) || (error as { code?: string | number | null })?.code || null
         if (isSummaryDeniedError(error)) {
           state.listDenied = true
           state.listError = null

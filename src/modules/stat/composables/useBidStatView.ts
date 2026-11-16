@@ -44,8 +44,8 @@ import {
 } from '@/api/stat'
 
 export function useBidStatView() {
-  /** 时间段四件套（本组默认年 2018，旧 dateModChange :342-354） */
-  const range = useStatDateRange({ defaultSomeYear: 2018 })
+  /** 时间段四件套（切 365 默认年当前年，LI-123 统一；旧硬编码 2018，旧 dateModChange :342-354） */
+  const range = useStatDateRange()
   const state = reactive({ ...BID_STAT_PARAM_DEFAULTS })
 
   /** 明细/图表页签（旧 type，0 明细 / 1 图表，默认 0） */

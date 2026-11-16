@@ -181,7 +181,6 @@
       :scheme-id="currentSchemeId"
       :period="detailPeriod"
       :can-write="canWriteSelectedPeriod"
-      :read-only-version="readOnlyVersion"
       @edit="handleEditFromDetail"
       @copy="handleCopyFromDetail"
       @lifecycle="handleLifecycleFromDetail"
@@ -272,7 +271,6 @@ const canWrite = hasPermission('perf:scheme:save')
 // —— 详情抽屉 / 编辑弹窗状态（旧 :205-210 data） ——
 const detailVisible = ref(false)
 const currentSchemeId = ref<string | number | null>(null)
-const readOnlyVersion = ref<number | null>(null)
 const editorVisible = ref(false)
 const editorSchemeId = ref<string | number | null>(null)
 const copyFromId = ref<string | number | null>(null)
@@ -377,10 +375,9 @@ function handleEdit(record: SchemeRowLike): void {
   handleEditFromDetail(toLifecycleRecord(record).schemeId)
 }
 
-/** 查看详情（旧 :293）：无指定只读版本 */
+/** 查看详情（旧 :293） */
 function handleViewDetail(record: SchemeRowLike): void {
   currentSchemeId.value = toLifecycleRecord(record).schemeId
-  readOnlyVersion.value = null
   detailVisible.value = true
 }
 

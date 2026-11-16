@@ -8,12 +8,15 @@
  * - 提交前 startTime/endTime 转 yyyy-MM-dd 字符串，空值语义为「字段不上送」
  *   （旧 util.formatTime 空值返回 undefined 被 JSON 丢键，utils/util.js:143-166）
  *
- * 【dateMod=365 默认年份的旧行为差异（探-05 / g1·G-02 / g4·G-04，Owner 裁定前保持旧行为）】
- * - 公章/项目章/证照返还 + 考勤外出 5 页 + 投标资金 5 页：dateModChange 切 365 时
- *   someYear 硬编码置 **2018**；
- * - 建造师证照费用（constructorLicenceCost/index.vue:333）与履约出场费用
+ * 【dateMod=365 默认年份（LI-123，Owner 2026-11-12 裁定，T-0044 落地）】
+ * - 旧行为（探-05 / g1·G-02 / g4·G-04）：公章/项目章/证照返还 + 考勤外出 5 页 +
+ *   投标资金 5 页：dateModChange 切 365 时 someYear 硬编码置 **2018**；建造师证照费用
+ *   （constructorLicenceCost/index.vue:333）与履约出场费用
  *   （PerformanceOfContract/Index.vue:356）两页：置 **2022**。
- *   故默认年经 options.defaultSomeYear 按页配置（缺省 2018），两页显式传 2022。
+ * - 现行为：缺省默认年统一为**当前年**（new Date().getFullYear()），各页不再显式传年，
+ *   旧 2018/2022 硬编码及 CONSTRUCTOR_COST_DEFAULT_SOME_YEAR /
+ *   PERFORMANCE_DEFAULT_SOME_YEAR 两常量已删除；someYear 上送字段名/契约不变
+ *   （LI-123 裁定授权的可观察行为变更）。
  */
 
 import { ref } from 'vue'
@@ -116,8 +119,8 @@ export function checkStatDateRange(
 /** useStatDateRange 配置项 */
 export interface UseStatDateRangeOptions {
   /**
-   * dateMod 切到 365 时 someYear 的默认年份：
-   * 公章/考勤/投标资金族传 2018（缺省），建造师证照费用与履约出场费用两页传 2022
+   * dateMod 切到 365 时 someYear 的默认年份：缺省为当前年
+   * （LI-123 统一，替代旧硬编码 2018/2022）；显式传入时按传入值生效
    */
   defaultSomeYear?: number
   /** 倒置提示回调（缺省 ElMessage.warning；单测可注入 spy） */
@@ -126,14 +129,15 @@ export interface UseStatDateRangeOptions {
 
 /**
  * 时间段四件套状态容器（15 个报表页共用）
- * 用法：const range = useStatDateRange({ defaultSomeYear: 2018 })
+ * 用法：const range = useStatDateRange()（缺省默认年即当前年，LI-123）
  *   range.dateMod / range.someYear / range.startTime / range.endTime 直接 v-model；
  *   dateMod 下拉 @change="range.dateModChange"；起止控件 @change 分别调
  *   range.checkInverted('startTime') / range.checkInverted('endTime')（触发侧）；
  *   提交前展开 range.toDateRangeParam() 到查询参数（空值键不上送）。
  */
 export function useStatDateRange(options: UseStatDateRangeOptions = {}) {
-  const defaultSomeYear = options.defaultSomeYear ?? 2018
+  // LI-123（T-0044，Owner 2026-11-12 裁定）：缺省默认年统一为当前年，替代旧硬编码 2018
+  const defaultSomeYear = options.defaultSomeYear ?? new Date().getFullYear()
   const onWarn = options.onWarn ?? ((message: string) => ElMessage.warning(message))
 
   /** 时间段类型：'' / 365 / 字典 keyValue */

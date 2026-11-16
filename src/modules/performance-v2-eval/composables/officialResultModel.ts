@@ -11,14 +11,13 @@
  * - 预览 sourceVersions.deptPeriodVersion 是唯一 expectedVersion；
  * - streakVersion 与受影响员工版本仅经预览授权绑定，绝不作为 expectedVersion 上行。
  * 客户端永不发明系数/连续月/平均分/受影响集合哈希。
+ *
+ * LI-146（T-0044 按 D17 清理）：旧导出 OFFICIAL_STATUS（旧
+ * officialResultModel.js:16-19）开工全仓复核（src 全部 + tests 全部）零生产
+ * 消费、零单测命中，仅本文件定义处出现，按裁定删除；status 行字段仍由
+ * parseOfficialResultsEnvelope 原样透传（OfficialItemRow.status），契约不变。
  */
 import type { CorrectionPreviewData, OfficialResultsData } from '@/api/performance-v2-eval'
-
-/** 正式结果状态枚举（旧 officialResultModel.js:16-19） */
-export const OFFICIAL_STATUS = {
-  EFFECTIVE: 'EFFECTIVE',
-  INVALIDATED: 'INVALIDATED'
-} as const
 
 /** 互评卡片规范化行（旧 parseMutualCard，officialResultModel.js:66-91） */
 export interface MutualEvidenceCard {

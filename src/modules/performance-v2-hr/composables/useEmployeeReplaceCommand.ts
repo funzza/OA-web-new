@@ -36,11 +36,15 @@ import {
 } from './employeeReplaceModel'
 import type { UseEmployeeReplaceOptions, EmployeeReplaceState } from './useEmployeeReplace'
 
-/** 结果未知冻结的命令存档（旧 :873-885）：body+key 原样重试 */
+/**
+ * 结果未知冻结的命令存档（旧 :873-885）：body+key 原样重试。
+ * LI-142 #20（T-0044 按 D17 清理）：旧页随存档写入的 method/path 两个字段
+ * 全仓（src + tests）零读取——重试只走 executeEmployeeReplace(staffId, body,
+ * key) 重组请求，请求形状由 api 层单一来源承载，故死字段不承接（旧 :876-877
+ * 同款字段未复刻；DeptUnknownCommand 等同型字段归各自页面口径，不在本项）。
+ */
 export interface UnknownReplaceCommand {
   action: 'execute'
-  method: 'POST'
-  path: string
   staffId: number | null
   fromEvaluatorId: number | null
   toEvaluatorId: number | null
@@ -291,8 +295,6 @@ export function useEmployeeReplaceCommand(
         if (isUnknownResultError(error)) {
           state.unknownCommand.value = {
             action: 'execute',
-            method: 'POST',
-            path: '/employee-configs/' + staffId + '/evaluators/replace',
             staffId: staffId,
             fromEvaluatorId: fromId,
             toEvaluatorId: toId,

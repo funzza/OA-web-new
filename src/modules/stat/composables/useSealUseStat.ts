@@ -191,11 +191,11 @@ export function buildSealUseSealPieOption(rows: SealUseTimesItem[] | null): ECha
 
 /**
  * 公章/项目章使用统计状态容器（两视图共用，wfCode 区分）
- * 时间段四件套复用骨架 useStatDateRange（本组默认年 2018，核对表 2.2.1/G-02）
+ * 时间段四件套复用骨架 useStatDateRange（切 365 默认年当前年，LI-123 统一；旧硬编码 2018，核对表 2.2.1/G-02）
  */
 export function useSealUseStat(wfCode: SealUseWfCode) {
   const filter = reactive<SealUseFilterFields>({ sealDesc: '', orgName: '', isProject: '' })
-  const range = useStatDateRange({ defaultSomeYear: 2018 })
+  const range = useStatDateRange()
 
   /** 明细列表(0)/统计图表(1)切换（旧①:10-13,356-358，切换不发请求） */
   const type = ref(0)
