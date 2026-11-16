@@ -220,21 +220,21 @@ const objectionEvaluatorIdsModel = defineModel<number[]>('objectionEvaluatorIds'
 .result-fact-label,
 .result-note {
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .result-note {
   margin: 12px 0 0;
 }
 .status-meta {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .result-section {
   margin: 16px 0;
 
   h5 {
     margin: 0 0 8px;
-    font-size: 14px;
+    font-size: var(--font-size-small);
   }
 }
 .confirm-actions {
@@ -251,7 +251,7 @@ const objectionEvaluatorIdsModel = defineModel<number[]>('objectionEvaluatorIds'
   display: block;
   margin-bottom: 4px;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .objection-evaluators {
   width: 100%;

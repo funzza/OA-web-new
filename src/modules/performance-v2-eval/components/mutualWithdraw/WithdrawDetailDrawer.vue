@@ -171,19 +171,19 @@ const emit = defineEmits<{
 
 .target-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   font-weight: 600;
   color: var(--text);
 }
 
 .batch-state-text {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--text);
 }
 
 .header-meta-row {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
@@ -199,7 +199,7 @@ const emit = defineEmits<{
 
 .section-card-title {
   margin-bottom: 12px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }

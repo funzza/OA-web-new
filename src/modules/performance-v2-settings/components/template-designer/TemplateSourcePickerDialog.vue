@@ -272,7 +272,7 @@ function onOrgChange(value: unknown): void {
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .source-dept-label {
   color: var(--el-text-color-regular);

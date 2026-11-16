@@ -129,7 +129,7 @@ function emitConfirmed(value: boolean | string | number | undefined): void {
 
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .summary-row .label {

@@ -191,7 +191,7 @@ function readyRowKey(row: PublicationReadyItem): string {
 }
 
 .empty-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
   margin-top: 5px;
 }
@@ -205,7 +205,7 @@ function readyRowKey(row: PublicationReadyItem): string {
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
@@ -219,7 +219,7 @@ function readyRowKey(row: PublicationReadyItem): string {
 
 .selection-hint {
   margin-right: auto;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 

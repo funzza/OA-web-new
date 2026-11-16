@@ -440,14 +440,14 @@ function warningToast(message: string): void {
 
 .refusal-title {
   margin: 0 0 8px 0;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }
 
 .refusal-content {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-muted-title);
 }
 
@@ -462,7 +462,7 @@ function warningToast(message: string): void {
 }
 
 .leader-description-body {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-muted-title);
 }
 </style>

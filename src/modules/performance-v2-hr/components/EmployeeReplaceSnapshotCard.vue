@@ -74,7 +74,7 @@ const emit = defineEmits<{
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
@@ -82,13 +82,13 @@ const emit = defineEmits<{
 
 .items-title {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--text);
 }
 
 .empty-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
   margin-top: 5px;
 }

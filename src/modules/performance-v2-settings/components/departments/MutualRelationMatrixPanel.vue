@@ -324,7 +324,7 @@ defineExpose({ showStaleDialog })
   align-items: baseline;
   gap: 6px;
   color: var(--perf-muted-title);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .completeness-item strong {
   color: var(--text);
@@ -347,7 +347,7 @@ defineExpose({ showStaleDialog })
   border: 1px solid var(--form-table-border);
   padding: 6px 8px;
   text-align: center;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .corner-cell {
   background: var(--bg);
@@ -391,7 +391,7 @@ defineExpose({ showStaleDialog })
 }
 .action-hint {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .stale-details {
   display: grid;

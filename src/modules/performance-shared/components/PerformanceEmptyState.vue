@@ -62,13 +62,13 @@ const iconComponent = computed(() => STATUS_ICON_MAP[props.status] || InfoFilled
 }
 
 .empty-title {
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   margin: 0 0 8px 0;
   color: var(--perf-muted-title);
 }
 
 .empty-description {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   margin: 0;
   color: var(--perf-neutral-text);
 }

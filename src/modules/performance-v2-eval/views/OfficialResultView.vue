@@ -194,7 +194,7 @@ function goBack() {
 }
 .page-subtitle {
   margin-left: 10px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-neutral-text);
 }
 .period-selector {
@@ -218,7 +218,7 @@ function goBack() {
 }
 .frozen-hint {
   margin: 5px 0 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .empty-hint {
   font-size: var(--font-size-mini);

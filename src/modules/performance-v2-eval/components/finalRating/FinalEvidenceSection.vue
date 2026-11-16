@@ -91,14 +91,14 @@ defineProps<{
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
 }
 
 .sub-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   font-weight: normal;
 }
 
@@ -115,7 +115,7 @@ defineProps<{
 }
 
 .missing-source-item {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   margin-top: 3px;
 }
 

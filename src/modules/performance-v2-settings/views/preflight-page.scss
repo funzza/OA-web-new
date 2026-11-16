@@ -27,7 +27,7 @@
 .page-subtitle {
   margin-left: 12px;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .period-selector {
@@ -70,7 +70,7 @@
 
 .cycle-label {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .preflight-actions {
@@ -83,12 +83,12 @@
 
 .actions-hint {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .permission-hint {
   color: var(--perf-warning-hint);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .preflight-result {
@@ -123,7 +123,7 @@
 
 .meta-item span {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .result-summary {
@@ -145,18 +145,18 @@
 
 .summary-item span {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .summary-note {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   margin: 0 0 16px;
 }
 
 .checked-at-note {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   margin: -8px 0 16px;
 }
 
@@ -192,12 +192,12 @@
 }
 
 .group-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
 }
 
 .group-count {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .unresolved-item {
@@ -207,7 +207,7 @@
 .unresolved-code {
   display: block;
   color: var(--perf-empty-icon);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .result-actions {

@@ -315,7 +315,7 @@ function goBack(): void {
 
 .page-subtitle {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .task-context {
@@ -336,7 +336,7 @@ function goBack(): void {
 .frozen-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 </style>
 

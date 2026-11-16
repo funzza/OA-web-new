@@ -193,7 +193,7 @@ function setActionSpacerRef(el: Element | ComponentPublicInstance | null): void 
 }
 .status-meta {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .state-block {
   min-height: 240px;
@@ -205,7 +205,7 @@ function setActionSpacerRef(el: Element | ComponentPublicInstance | null): void 
 .frozen-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .self-remark-panel {
   margin-bottom: 12px;
@@ -247,7 +247,7 @@ function setActionSpacerRef(el: Element | ComponentPublicInstance | null): void 
 }
 .score-warn {
   color: var(--perf-warning-hint);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .score-reconcile {
   flex-basis: 100%;
@@ -294,7 +294,7 @@ function setActionSpacerRef(el: Element | ComponentPublicInstance | null): void 
   margin: 6px 0 0;
   padding-left: 18px;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.8;
 }
 </style>

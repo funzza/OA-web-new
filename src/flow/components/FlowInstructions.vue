@@ -36,7 +36,7 @@
   line-height: 1.9;
 
   .instructions-icon {
-    font-size: 15px;
+    font-size: var(--font-size-base-fixed);
     margin-top: 3px;
     color: var(--form-instructions-icon);
     flex: none;

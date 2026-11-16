@@ -92,14 +92,14 @@ defineProps<{
 
 .section-card-title {
   margin-bottom: 12px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }
 
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .summary-row .label {
@@ -114,7 +114,7 @@ defineProps<{
 
 .preview-hint {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 </style>

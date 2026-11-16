@@ -173,17 +173,17 @@ const evaluatorSections = computed(() => {
 
   h5 {
     margin: 0 0 8px;
-    font-size: 14px;
+    font-size: var(--font-size-small);
   }
 }
 .empty-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .form-view-remark-line {
   margin: 8px 0;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 </style>

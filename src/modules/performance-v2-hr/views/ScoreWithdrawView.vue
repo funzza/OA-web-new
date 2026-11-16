@@ -336,14 +336,14 @@ function goBack(): void {
 
 .page-subtitle {
   margin-left: 10px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-neutral-text);
 }
 
 .period-selector {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-muted-title);
 }
 
@@ -358,7 +358,7 @@ function goBack(): void {
 
 .empty-hint {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
@@ -372,14 +372,14 @@ function goBack(): void {
 
 .section-card-title {
   margin-bottom: 12px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }
 
 .section-hint {
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
@@ -399,7 +399,7 @@ function goBack(): void {
 
 .items-title {
   margin: 0 0 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--text);
 }

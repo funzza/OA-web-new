@@ -240,14 +240,14 @@ defineExpose({ page })
 }
 .page-subtitle {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .period-context {
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .state-block {
   min-height: 240px;
@@ -260,7 +260,7 @@ defineExpose({ page })
 .frozen-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .issue-link {
   color: var(--blue);
@@ -273,7 +273,7 @@ defineExpose({ page })
   margin: 6px 0 0;
   padding-left: 18px;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.8;
 }
 </style>

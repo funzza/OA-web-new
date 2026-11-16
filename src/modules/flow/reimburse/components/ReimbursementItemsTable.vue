@@ -375,7 +375,7 @@ async function onVoucherFileChange(e: Event) {
 .del-btn {
   cursor: pointer;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-size-small);
 
   &:hover {
     color: var(--red);

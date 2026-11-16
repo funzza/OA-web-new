@@ -300,7 +300,7 @@ onMounted(() => {
   flex: none;
   width: 128px;
   color: var(--perf-muted-title);
-  font-size: 15px;
+  font-size: var(--font-size-base-fixed);
   line-height: 32px;
 }
 

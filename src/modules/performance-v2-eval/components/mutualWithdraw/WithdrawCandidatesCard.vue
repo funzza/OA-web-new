@@ -139,7 +139,7 @@ function openRow(row: unknown): void {
 
 .empty-hint {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
@@ -157,13 +157,13 @@ function openRow(row: unknown): void {
 }
 
 .toolbar-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }
 
 .cell-sub {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 </style>

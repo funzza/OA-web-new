@@ -128,7 +128,7 @@ function onConfirmChange(checked: unknown): void {
 .frozen-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .submit-list-head {
   margin: 8px 0 0;
@@ -140,7 +140,7 @@ function onConfirmChange(checked: unknown): void {
 }
 .submit-save-hint {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .confirm-checkbox {
   margin-top: 12px;

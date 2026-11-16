@@ -63,12 +63,12 @@ const cycleMonthly = computed(() => props.performanceCycle == 0)
 }
 
 .status-label {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-neutral-text);
 }
 
 .status-value {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--text);
 }
 </style>

@@ -266,7 +266,7 @@ function onRetryUnknownCommand(): void {
   color: var(--text);
 }
 .page-subtitle {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-neutral-text);
   margin-top: 4px;
   display: block;
@@ -275,7 +275,7 @@ function onRetryUnknownCommand(): void {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-muted-title);
 }
 .state-block {
@@ -287,7 +287,7 @@ function onRetryUnknownCommand(): void {
 .frozen-hint,
 .empty-hint {
   margin: 4px 0 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 </style>

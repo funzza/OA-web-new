@@ -187,7 +187,7 @@ const emit = defineEmits<{
 
 .status-meta {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .score-main {
@@ -199,7 +199,7 @@ const emit = defineEmits<{
 
 .score-warn {
   color: var(--perf-warning-hint);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .score-reconcile {
@@ -247,7 +247,7 @@ const emit = defineEmits<{
   margin: 6px 0 0;
   padding-left: 18px;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   line-height: 1.8;
 }
 </style>

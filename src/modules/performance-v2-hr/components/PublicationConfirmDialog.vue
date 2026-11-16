@@ -215,7 +215,7 @@ const emit = defineEmits<{
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
@@ -223,7 +223,7 @@ const emit = defineEmits<{
 
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .summary-row .label {
@@ -238,26 +238,26 @@ const emit = defineEmits<{
 
 .items-title {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--text);
 }
 
 .preview-hint {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
 .empty-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
   margin-top: 5px;
 }
 
 .frozen-hint {
   margin: 5px 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .confirm-checkbox-container {

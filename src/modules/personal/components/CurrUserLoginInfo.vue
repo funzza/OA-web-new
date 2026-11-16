@@ -85,7 +85,7 @@ const detailItems = computed(() => [
     display: flex;
     flex-direction: column;
     gap: 8px;
-    font-size: 14px;
+    font-size: var(--font-size-small);
     color: var(--oa-text-secondary);
 
     .meta-divider {
@@ -114,7 +114,7 @@ const detailItems = computed(() => [
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
 
   .detail-tag {
     flex-shrink: 0;

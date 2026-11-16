@@ -76,19 +76,19 @@ const descriptionText = computed(() =>
 
 .intercept-title {
   margin: 0 0 8px 0;
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   color: var(--text);
 }
 
 .intercept-desc {
   margin: 0 0 16px 0;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-neutral-text);
 }
 
 .intercept-countdown {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-empty-icon);
 }
 </style>

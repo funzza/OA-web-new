@@ -337,7 +337,7 @@ onMounted(() => {
 
 .page-subtitle {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .period-selector {
@@ -363,7 +363,7 @@ onMounted(() => {
 .empty-hint {
   margin: 8px 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .result-panel {

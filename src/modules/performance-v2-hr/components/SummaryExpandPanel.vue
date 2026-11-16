@@ -102,7 +102,7 @@ const emit = defineEmits<{
 
   h5 {
     margin: 0 0 8px;
-    font-size: 14px;
+    font-size: var(--font-size-small);
   }
 }
 
@@ -135,6 +135,6 @@ const emit = defineEmits<{
 .empty-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 </style>

@@ -177,7 +177,7 @@ function formatTargetCycle(cycle: unknown): string {
   flex-wrap: wrap;
   gap: 8px 20px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 

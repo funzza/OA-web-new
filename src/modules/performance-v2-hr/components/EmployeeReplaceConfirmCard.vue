@@ -204,7 +204,7 @@ function onReasonInput(value: string): void {
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
@@ -218,7 +218,7 @@ function onReasonInput(value: string): void {
 
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .summary-row .label {
@@ -238,25 +238,25 @@ function onReasonInput(value: string): void {
 .affected-label-list {
   margin: 0;
   padding-left: 20px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--text);
 }
 
 .items-title {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
   color: var(--text);
 }
 
 .preview-hint {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
 .cell-sub {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 

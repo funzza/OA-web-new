@@ -341,7 +341,7 @@ onMounted(() => {
 
 .page-subtitle {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .period-selector {
@@ -367,13 +367,13 @@ onMounted(() => {
 .export-scope-hint {
   margin: 0 0 12px;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .blocker-line {
   margin: 4px 0 0;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .state-block {
@@ -384,7 +384,7 @@ onMounted(() => {
 .empty-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .result-panel {

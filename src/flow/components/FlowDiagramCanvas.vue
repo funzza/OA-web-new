@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
 }
 
 .hint-icon {
-  font-size: 14px;
+  font-size: var(--font-size-small);
 }
 
 .lf-canvas-container {

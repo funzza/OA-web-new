@@ -267,7 +267,7 @@ const loadFormView = formView.loadFormView
 }
 .page-subtitle {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .period-selector {
   display: flex;
@@ -287,11 +287,11 @@ const loadFormView = formView.loadFormView
 .empty-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .status-meta {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .result-card {
   margin-bottom: 16px;

@@ -63,7 +63,7 @@ const emit = defineEmits<{
 <style scoped lang="scss">
 .task-chooser-title {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
 }
 
 .task-row {
@@ -85,12 +85,12 @@ const emit = defineEmits<{
 
 .task-row-side {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .status-meta {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .state-block {
@@ -101,6 +101,6 @@ const emit = defineEmits<{
 .empty-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 </style>

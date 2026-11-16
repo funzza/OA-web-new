@@ -375,7 +375,7 @@ function onStructureChange(structure: {
   align-items: center;
 }
 .editor-title-text {
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   color: var(--el-text-color-primary);
 }
 .editor-max-toggle {

@@ -377,7 +377,7 @@ function submit(): void {
 .org-code {
   margin-left: 10px;
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .editor-alert {
   margin-bottom: 12px;
@@ -388,7 +388,7 @@ function submit(): void {
 .scheme-version {
   float: right;
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .evaluator-list {
   border: 1px solid var(--form-table-border);

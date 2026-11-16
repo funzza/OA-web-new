@@ -261,7 +261,7 @@ watch(
   .status-tag {
     width: 100%;
     text-align: center;
-    font-size: 13px;
+    font-size: var(--font-size-caption);
     padding: 8px 0;
   }
 }
@@ -282,7 +282,7 @@ watch(
   border-radius: var(--oa-radius-sm);
   background: transparent;
   color: var(--oa-text-primary);
-  font-size: 14px;
+  font-size: var(--font-size-small);
   cursor: pointer;
   transition: all 0.2s ease;
 
@@ -329,7 +329,7 @@ watch(
     gap: 8px;
 
     .preview-caption {
-      font-size: 12px;
+      font-size: var(--font-size-mini);
       color: var(--oa-text-secondary);
     }
   }
@@ -363,13 +363,13 @@ watch(
   }
 
   .avatar-tip {
-    font-size: 12px;
+    font-size: var(--font-size-mini);
     color: var(--oa-text-secondary);
   }
 }
 
 .intro-paragraph {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   line-height: 2;
   color: var(--oa-text-primary);
   text-indent: 2em;

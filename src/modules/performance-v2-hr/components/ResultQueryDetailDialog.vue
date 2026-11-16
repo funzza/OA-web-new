@@ -253,7 +253,7 @@ function referenceField(name: string): unknown {
 
 .detail-section h5 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--text);
 }
 </style>

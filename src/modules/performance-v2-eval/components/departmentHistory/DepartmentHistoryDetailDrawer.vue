@@ -189,14 +189,14 @@ const item = computed(() => props.item)
 
 .target-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   font-weight: 600;
   color: var(--text);
 }
 
 .header-meta-row {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--muted);
 }
 
@@ -215,14 +215,14 @@ const item = computed(() => props.item)
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
 }
 
 .sub-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   font-weight: normal;
 }
 
@@ -239,13 +239,13 @@ const item = computed(() => props.item)
 }
 
 .missing-source-item {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   margin-top: 3px;
 }
 
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 
   .label {
     color: var(--muted);

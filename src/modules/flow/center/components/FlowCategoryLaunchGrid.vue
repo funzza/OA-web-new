@@ -134,14 +134,14 @@ function onLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
 }
 
 .category-title {
-  font-size: 15px;
+  font-size: var(--font-size-base-fixed);
   font-weight: 600;
   color: var(--text);
 }
 
 .category-count {
   margin-left: 4px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
   font-weight: normal;
 }
@@ -176,7 +176,7 @@ function onLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
 }
 
 .workflow-name {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--blue);
   overflow: hidden;
   text-overflow: ellipsis;

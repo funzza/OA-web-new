@@ -130,7 +130,7 @@ defineProps<{ page: OfficialResultPage }>()
 }
 .target-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   font-weight: 600;
   color: var(--text);
 }
@@ -159,7 +159,7 @@ defineProps<{ page: OfficialResultPage }>()
 }
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .summary-row .label {
   color: var(--muted);

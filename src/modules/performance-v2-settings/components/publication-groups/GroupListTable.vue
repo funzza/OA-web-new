@@ -212,7 +212,7 @@ function onPageChange(page: number): void {
 
 .group-detail {
   padding: 2px 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 

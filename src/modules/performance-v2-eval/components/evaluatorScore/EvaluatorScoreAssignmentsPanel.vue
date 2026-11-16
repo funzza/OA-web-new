@@ -172,7 +172,7 @@ function reportView(row: unknown) {
 }
 .muted-text {
   color: var(--perf-empty-icon);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .list-toolbar {
   display: flex;
@@ -182,21 +182,21 @@ function reportView(row: unknown) {
 }
 .list-filter-label {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .list-filter {
   width: 150px;
 }
 .list-count {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .list-toolbar-space {
   flex: 1;
 }
 .cell-meta {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   margin-top: 2px;
 }
 /* 附加行事实保持普通数字；仅不可用事实弱化，真实值绝不与缺失/未确认混淆 */

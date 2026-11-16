@@ -122,7 +122,7 @@ defineEmits<{
     gap: 6px;
 
     .note-icon {
-      font-size: 14px;
+      font-size: var(--font-size-small);
       margin-top: 3px;
       flex: none;
     }

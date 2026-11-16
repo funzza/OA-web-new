@@ -288,7 +288,7 @@ async function handleJobChange(jobId: number | string): Promise<void> {
 
 .user-name {
   display: block;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--card);
   font-weight: 500;
   white-space: nowrap;

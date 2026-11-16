@@ -312,14 +312,14 @@ function handleTabChange(pane: TabsPaneContext): void {
   display: block;
   margin-top: 3px;
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .period-selector {
   display: flex;
   align-items: center;
   gap: 10px;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .period-select {
   width: 210px;
@@ -354,7 +354,7 @@ function handleTabChange(pane: TabsPaneContext): void {
   align-items: baseline;
   gap: 8px;
   color: var(--perf-muted-title);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .summary-item strong {
   color: var(--text);

@@ -130,7 +130,7 @@ function openRow(row: unknown): void {
 }
 
 .toolbar-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }

@@ -333,7 +333,7 @@ onMounted(() => {
 }
 
 .page-total-text {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 </style>

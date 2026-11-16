@@ -460,6 +460,6 @@ function handleClosed(): void {
 .transfer-result-summary {
   margin: 12px 0 0;
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 </style>

@@ -217,7 +217,7 @@ function handleUploadChange(file: { raw?: File }) {
     }
 
     .status-badge {
-      font-size: 16px;
+      font-size: var(--font-size-medium);
     }
 
     .status-success {

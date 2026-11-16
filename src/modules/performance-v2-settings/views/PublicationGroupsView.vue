@@ -342,7 +342,7 @@ function routerBack(): void {
 .page-subtitle {
   margin-left: 12px;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .period-selector {

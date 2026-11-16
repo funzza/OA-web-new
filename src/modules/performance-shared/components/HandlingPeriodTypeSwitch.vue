@@ -213,14 +213,14 @@ function onPeriodKeyChange(value: unknown) {
 
 .switch-label {
   margin-right: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 
 .period-select-label {
   margin-left: 12px;
   margin-right: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 
@@ -230,7 +230,7 @@ function onPeriodKeyChange(value: unknown) {
 
 .switch-state {
   margin-left: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .switch-state.is-pending {

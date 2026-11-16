@@ -76,6 +76,6 @@ const emit = defineEmits<{
 
 .frozen-hint {
   margin: 5px 0 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 </style>

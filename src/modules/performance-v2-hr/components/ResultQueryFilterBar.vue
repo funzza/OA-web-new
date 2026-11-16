@@ -165,7 +165,7 @@ const emit = defineEmits<{
 
 .filter-label {
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   white-space: nowrap;
 }
 

@@ -157,7 +157,7 @@ defineEmits<{
   gap: 7px;
 
   .hint-icon {
-    font-size: 14px;
+    font-size: var(--font-size-small);
     color: var(--action-hint-icon);
   }
 }

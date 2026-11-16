@@ -115,7 +115,7 @@ const unassignedStaff = computed(
 
 .check-label {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .check-hint {
@@ -140,7 +140,7 @@ const unassignedStaff = computed(
 
 .check-detail-title {
   color: var(--perf-muted-title);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   font-weight: 600;
 }
 
@@ -153,7 +153,7 @@ const unassignedStaff = computed(
   align-items: center;
   gap: 8px;
   padding: 2px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   flex-wrap: wrap;
 }
 

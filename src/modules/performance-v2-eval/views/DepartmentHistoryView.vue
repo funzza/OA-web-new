@@ -274,14 +274,14 @@ function goBack(): void {
 
 .page-subtitle {
   margin-left: 10px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--muted);
 }
 
 .period-selector {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--text);
 
   span {
@@ -303,7 +303,7 @@ function goBack(): void {
 }
 
 .empty-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--muted);
   margin-top: 5px;
 }
@@ -322,13 +322,13 @@ function goBack(): void {
 }
 
 .toolbar-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
 }
 
 .meta-muted {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--muted);
 }
 

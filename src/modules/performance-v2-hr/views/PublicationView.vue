@@ -364,14 +364,14 @@ onMounted(function onPublicationMounted() {
 
 .page-subtitle {
   margin-left: 10px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-neutral-text);
 }
 
 .period-selector {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-muted-title);
 }
 
@@ -386,11 +386,11 @@ onMounted(function onPublicationMounted() {
 
 .frozen-hint {
   margin: 5px 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .empty-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
   margin-top: 5px;
 }
@@ -404,14 +404,14 @@ onMounted(function onPublicationMounted() {
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
   margin-bottom: 12px;
 }
 
 .section-hint {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
   margin-bottom: 12px;
 }

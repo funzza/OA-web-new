@@ -37,13 +37,13 @@ import { Warning } from '@element-plus/icons-vue'
 
 .unimplemented-title {
   margin: 0 0 8px 0;
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   color: var(--text);
 }
 
 .unimplemented-desc {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-neutral-text);
 }
 </style>

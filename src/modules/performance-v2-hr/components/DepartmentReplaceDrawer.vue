@@ -245,18 +245,18 @@ function emitReasonInput(): void {
 
 .target-name {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   color: var(--text);
 }
 
 .batch-state-text {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--text);
 }
 
 .header-meta-row {
   margin-top: 8px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
@@ -275,7 +275,7 @@ function emitReasonInput(): void {
 }
 
 .section-card-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--text);
   margin-bottom: 12px;
 }
@@ -306,7 +306,7 @@ function emitReasonInput(): void {
 
 .summary-row {
   margin-bottom: 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .summary-row .label {
@@ -325,25 +325,25 @@ function emitReasonInput(): void {
 
 .items-title {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--text);
 }
 
 .affected-label-list {
   margin: 0;
   padding-left: 20px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--text);
 }
 
 .cell-sub {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 
 .preview-hint {
   margin-top: 10px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 </style>

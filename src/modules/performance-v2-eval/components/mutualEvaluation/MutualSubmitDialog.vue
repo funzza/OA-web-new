@@ -93,7 +93,7 @@ const emit = defineEmits<{
 <style scoped lang="scss">
 .dialog-warning-text {
   color: var(--perf-warning-hint);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   margin: 8px 0 16px 0;
 }
 .confirm-checkbox-container {
@@ -104,7 +104,7 @@ const emit = defineEmits<{
 }
 .frozen-hint {
   margin: 4px 0 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-muted-title);
 }
 </style>

@@ -228,7 +228,7 @@ function onCommentInput(row: MutualCardView, value: unknown): void {
   gap: 12px;
 }
 .batch-title {
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   font-weight: 600;
   color: var(--text);
 }
@@ -238,7 +238,7 @@ function onCommentInput(row: MutualCardView, value: unknown): void {
   gap: 16px;
 }
 .meta-item {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-neutral-text);
 }
 .submitted-notice {
@@ -256,11 +256,11 @@ function onCommentInput(row: MutualCardView, value: unknown): void {
 .option-coefficient {
   float: right;
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .muted-text {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .batch-footer-actions {
   display: flex;
@@ -272,7 +272,7 @@ function onCommentInput(row: MutualCardView, value: unknown): void {
   border-radius: var(--radius-button);
 }
 .footer-status-text {
-  font-size: 14px;
+  font-size: var(--font-size-small);
 }
 .text-success {
   color: var(--green);

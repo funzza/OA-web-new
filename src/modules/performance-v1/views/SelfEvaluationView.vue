@@ -77,19 +77,19 @@ onMounted(() => {
 }
 
 .state-title {
-  font-size: 16px;
+  font-size: var(--font-size-medium);
   margin: 0 0 8px 0;
   color: var(--text);
 }
 
 .state-desc {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   margin: 0 0 16px 0;
   color: var(--perf-neutral-text);
 }
 
 .countdown-text {
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   margin: 0;
   color: var(--perf-empty-icon);
 }

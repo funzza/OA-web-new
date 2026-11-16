@@ -181,7 +181,7 @@ async function handleSubmit() {
 
   .subtitle {
     margin: 0;
-    font-size: 13px;
+    font-size: var(--font-size-caption);
     line-height: 1.5;
     color: var(--oa-text-secondary);
   }
@@ -198,7 +198,7 @@ async function handleSubmit() {
   .submit-btn {
     width: 100%;
     height: 40px;
-    font-size: 15px;
+    font-size: var(--font-size-base-fixed);
   }
 }
 </style>

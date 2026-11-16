@@ -402,7 +402,7 @@ onMounted(() => {
 
 .page-subtitle {
   color: var(--perf-neutral-text);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .period-selector {
@@ -421,13 +421,13 @@ onMounted(() => {
 
 .frozen-hint {
   margin: 5px 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .empty-hint {
   margin: 8px 0;
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 
 .candidates-container {
@@ -444,12 +444,12 @@ onMounted(() => {
 }
 
 .toolbar-title {
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--text);
 }
 
 .cell-sub {
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 </style>

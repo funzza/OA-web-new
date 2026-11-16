@@ -165,7 +165,7 @@ function onConfirmedChange(value: boolean | string | number): void {
 .push-target-line {
   margin: 0 0 10px;
   color: var(--el-text-color-regular);
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 .push-counts {
   border: 1px solid var(--el-border-color-light);
@@ -178,7 +178,7 @@ function onConfirmedChange(value: boolean | string | number): void {
   justify-content: space-between;
   align-items: center;
   padding: 7px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--el-text-color-regular);
   border-bottom: 1px dashed var(--el-border-color-light);
 }

@@ -133,7 +133,7 @@ function joinNames(names: unknown[]): string {
 }
 .org-code {
   color: var(--perf-neutral-text);
-  font-size: 12px;
+  font-size: var(--font-size-mini);
 }
 .muted {
   color: var(--perf-neutral-text);

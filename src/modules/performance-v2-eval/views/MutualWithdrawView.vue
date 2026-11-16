@@ -258,14 +258,14 @@ const {
 
 .page-subtitle {
   margin-left: 10px;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
   color: var(--perf-neutral-text);
 }
 
 .period-selector {
   display: flex;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--font-size-small);
   color: var(--perf-muted-title);
 }
 
@@ -280,12 +280,12 @@ const {
 
 .frozen-hint {
   margin: 5px 0 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-caption);
 }
 
 .empty-hint {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: var(--font-size-mini);
   color: var(--perf-neutral-text);
 }
 </style>

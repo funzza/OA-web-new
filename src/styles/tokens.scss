@@ -245,6 +245,15 @@
   --font-size-base: 15px;
   --font-size-small: 14px;
   --font-size-mini: 12px;
+  /* T-0045：补齐 13px/16px 全局默认档位（caption 辅助说明文字、medium 强调标题），
+     供全仓同值硬编码收敛引用；既有 base/small/mini 语义与值不变 */
+  --font-size-caption: 13px;
+  --font-size-medium: 16px;
+  /* T-0045 审查退回修复（Owner 2026-11-16 裁定）：固定 15px 档位。
+     --font-size-base 在手机端 @media (max-width: 540px) 被响应式覆盖为 16px，
+     原 5 处硬编码 15px 为固定值（不参与响应式策略），同值收敛须引用本令牌，
+     以保证桌面与手机宽度均保持 15px（零视觉差异） */
+  --font-size-base-fixed: 15px;
   --line-height-base: 1.65;
 }
 
