@@ -9,7 +9,7 @@
 - **角色红线**：
   1. **严禁在主工作区 `D:\hf-project\oa\oa-web`（`main`）直接修改业务代码**：一切代码与核对表修改必须在任务专属 worktree `D:\hf-project\oa-worktrees\oa-web-<任务号>` 内完成。
   2. **严禁自审、严禁未获 `审查通过` 合并 `main`、严禁未获授权 `git push`**。
-  3. **严禁修改任何只读参考仓库**（`D:\hf-project\oa\frontend`、`D:\hf-project\oa\backend`、控制仓库、`v2-master-local-acceptance-20261011`），严禁构建后端或直连数据库；除任务卡按 `D25` 明确授权调用本机隔离验收栈 `stack-control.ps1`（`14930`）外，严禁启动任何后端进程（`AGENTS.md` §8）。
+  3. **严禁修改任何只读参考仓库**（`D:\hf-project\oa\frontend`、`D:\hf-project\oa\backend`、控制仓库、`v2-master-local-acceptance-20261011`），严禁构建后端；除任务卡按 `D25` / `D25.1` 明确授权调用本机隔离验收栈 `stack-control.ps1`（`14930`）及无回显解锁对齐 `127.0.0.1:13307` 专属隔离库测试账号外，严禁启动任何后端进程或直连任何数据库（`AGENTS.md` §8）。
   4. **严禁绕过 `D18` 机器门禁**（禁止擅加 `eslint-disable`、修改 ESLint/颜色检查规则或扩大排除清单）。
 
 ## 2. 标准四步作业流

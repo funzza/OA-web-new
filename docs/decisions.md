@@ -132,6 +132,7 @@
 | D23 | 2026-10-30 | 水印只铺内容区并降低密度 | 保留用户名水印；只挂主内容区，侧栏与顶栏不铺；加大单元格、调淡颜色；`LI-006`～`LI-008` 修复不回退；由 `T-0005` 实施 | 已定 | 阶段 1 Owner 验收反馈，主控对照视觉基准 |
 | D24 | 2026-11-05 | 阶段 3「自顶向下、由外及内」四层推进顺序与分阶段人工验收 | 调整阶段 3 推进顺序为「从高到低、从上到下」四层：① 顶层入口（流程中心大厅与五合一列表 + 顶栏个人中心与改密）→ ② 系统管理 `/system/*` 与流程引擎配置 → ③ 各业务域顶层管理列表与台账页 → ④ 剩余 75 个流程内部具体表单（置于最后分批迁移并统一收口细节）；每完成一阶段/一层均由 Owner 人工介入验收 | 已定 | 阶段 2 Owner 实机验收指示（2026-11-05） |
 | D25 | 2026-11-16 | 授权 Agent 启动本机隔离验收栈后端并执行含写库闭环的全量 E2E 验收 | 为免启动高资源占用的 IDEA，授权 Agent 调用本机现成隔离验收栈 `v2-master-local-acceptance-20261011\runtime\stack-control.ps1` 启动非生产后端（`127.0.0.1:14930/oa`，含 `LoopbackOnlySecurityManager` 出站阻断、无定时调度入口、专属隔离库与 Redis），经 `VITE_API_PROXY_TARGET` 对接并执行含写库闭环的全量 Playwright E2E 巡检；**严禁运行 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar`（内置 `pro` 配置）**，严禁读明文凭据 | 已定 | 阶段 3 验收前 Owner 指示（2026-11-16） |
+| D25.1 | 2026-11-16 | 授权无回显自动解锁对齐 13307 隔离库测试账号并修复 `.env.development` 代理优先级（D25 子决策） | 仅针对本机 `127.0.0.1:13307` 专属隔离库 `oa_v2_realdata_uat_master_accept_20261011`，授权 `T-0056` 用内存无回显脚本解锁测试账号并对齐 `.env.local` 密码（硬校验回环地址与库名、零明文输出）；一并授权注释 `.env.development` 默认 `4890` 并修正 `playwright.config.ts` / `.env.example` 优先级说明 | 已定 | `T-0056` 熔断上报后 Owner 拍板（2026-11-16） |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
@@ -252,6 +253,14 @@
   2. **生产隔离死线不变**：**严禁直接启动 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar`（`pro` 配置）**；严禁以 `pro` / `qjPro` profile 启动任何进程；严禁修改 `D:\hf-project\oa\backend`、`D:\hf-project\oa\frontend`、`control-main-20260807` 及 `v2-master-local-acceptance-20261011` 内的受管代码与运行配置；严禁读取或打印 `conf\application-dev.yml`、`restricted\`、`.env.local` 中的数据库/Redis/账号明文凭据。
   3. **全面 E2E 写库授权**：允许在该隔离验收库上执行全面的 Playwright E2E 验收（含各模块查询、弹窗拉取及代表性台账/流程表单的新建、保存、详情回填、撤销/删除等写库闭环，自动化写入数据统一加 `[E2E-AUTO]` 标识以便辨识）；`pnpm verify` 与单元测试保持纯离线 mock/fixture 不依赖后端。
   4. `AGENTS.md` §8 同步补充 `D25` 条款。
+- 状态：已定（Owner 确认，2026-11-16）
+
+### D25.1 授权无回显自动解锁对齐 13307 隔离库测试账号并修复 `.env.development` 代理优先级（D25 子决策）
+- 日期：2026-11-16
+- 背景/依据：`T-0056` 首步基线探针因隔离库 `oa_v2_realdata_uat_master_accept_20261011` 测试账号未重置而在第 5 次尝试触发锁号熔断；同时发现 Vite `loadEnv` 顺序为 `.env` → `.env.local` → `.env.development` → `.env.development.local` → `process.env`，手工执行 `pnpm dev` 时 `.env.development` 的 `4890` 会覆盖 `.env.local` 的 `14930`。Owner 明确授权由 Agent 自动无回显解锁对齐该隔离库账号，并一并修掉 `.env.development` 优先级问题后在原 `T-0056` 会话续作。
+- 决策结论：
+  1. **专属隔离库测试账号无回显自动解锁对齐**：仅在任务卡（`T-0056`）明确授权时，允许执行 Agent 在内存中解析 `v2-master-local-acceptance-20261011\conf\application-dev.yml` 与 `.env.local`，**先硬性断言目标地址严格为 `127.0.0.1:13307` 且库名严格为 `oa_v2_realdata_uat_master_accept_20261011`**（不满足立即中止，严禁触碰 `3307` 只读源库、`13306` 或任何外部库），通过临时配置文件/标准输入调用本机 `mysql.exe` 仅对 `sm_user` 表 `login_code = E2E_LOGIN_CODE` 单行执行密码哈希对齐（`LOWER(SHA2(CONCAT(IFNULL(salt, ''), LOWER(MD5(plain_pwd))), 256))`）、`curr_login_times = 0`、`lock_state = 0`、`state = 1`、`delete_mark = 0`、`chg_pwd_time = NOW()`。**全程严禁在命令行参数 `-p`、标准输出、日志、文档、快照中暴露任何账号、密码、盐值、哈希或连接串明文**，临时文件必须在 `finally` 块立即清除。
+  2. **手工 `pnpm dev` 代理优先级修复**：授权 `T-0056` 注释 `.env.development` 中的 `VITE_API_PROXY_TARGET=http://127.0.0.1:4890`（由 `vite.config.ts:34` 保留 `'http://127.0.0.1:4890'` 默认回退值），使手工 `pnpm dev` 与 `pnpm test:e2e` 均能正常读取 `.env.local` 的 `14930`，并同步修正 `playwright.config.ts` 与 `.env.example` 中的优先级注释表述。
 - 状态：已定（Owner 确认，2026-11-16）
 
 > 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
