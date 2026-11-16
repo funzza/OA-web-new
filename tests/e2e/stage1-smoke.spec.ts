@@ -308,14 +308,23 @@ test.describe('阶段 1 离线冒烟端到端测试 (stage1-smoke.spec.ts)', () 
     await expect(sidebar).toContainText('测试工程师')
     await expect(sidebar).toContainText('工程一部')
 
-    // 展开人事流程 -> 点击未迁移页面“请假申请”
+    // 展开人事流程 -> 点击「请假申请」
     await page.locator('.sidebar-sub-menu').click()
     await page.locator('.sidebar-menu-item', { hasText: '请假申请' }).click()
     await expect(page).toHaveURL(/.*#\/flow\/holiday/)
 
-    // 验证外壳承接机制：已授权但未迁移的页面在 AppShell 外壳内展示“功能模块建设中”
+    // T-0011 起 /flow/holiday 已迁移为真实业务页：进入页面而非「功能模块建设中」占位页，
+    // 外壳（侧栏 + 顶栏）照常渲染，文档标题取路由 meta.title（阶段 1 的未迁移断言已过时）
+    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toHaveCount(0)
+    await expect(page).toHaveTitle(/休假流程申请/)
+    await expect(sidebar).toBeVisible()
+    await expect(page.locator('.app-topbar')).toBeVisible()
+
+    // 外壳兜底机制仍在：命中 46 条免授权白名单（D15）但无对应路由记录的未知深层路径，
+    // 仍由 AppShell 内 NotFoundFallback 承接并展示「功能模块建设中」
+    await page.goto('/#/dashboard/__e2e_unmigrated_probe__')
     await expect(page.getByRole('heading', { name: '功能模块建设中' })).toBeVisible()
-    await expect(page.locator('.route-path')).toContainText('/flow/holiday')
+    await expect(page.locator('.route-path')).toContainText('/dashboard/__e2e_unmigrated_probe__')
 
     // 6. 返回工作台首页，核验公路主题与各卡片
     await page.goto('/#/index/mfindex')

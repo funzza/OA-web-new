@@ -9,14 +9,17 @@ interface NavMenu {
   subMenus?: NavMenu[] | string | null
 }
 
-/** 已迁移到新前端的路由（src/app/router.ts），不属于"未迁移菜单" */
-const MIGRATED_PATHS = new Set([
-  '/',
-  '/index',
-  '/index/mfindex',
-  '/dashboard',
-  '/under-construction'
-])
+/** 首页 / 工作台别名路径：不属于"业务叶子菜单"（与 src/app/router.ts 首页路由对齐） */
+const HOME_PATHS = new Set(['/', '/index', '/index/mfindex', '/dashboard', '/under-construction'])
+
+/** D9 暂缓的合同管理子系统路径（总纲 D9：`localhost:5173` 相关对接与页面，本项目不迁移） */
+const DEFERRED_CONTRACT_PATHS = ['/contractManageRouter', '/contractManageRouter/SubsystemRedirect']
+
+/** 顶层未知探测路径：既不在菜单树、也不在 46 条免授权白名单中（D15 软拦截） */
+const TOP_LEVEL_PROBE_PATH = '/__e2e_unmigrated_probe__'
+
+/** 外壳兜底探测路径：挂在免授权白名单 /dashboard 分段前缀之下的未知深层路径（D15） */
+const SHELL_FALLBACK_PROBE_PATH = '/dashboard/__e2e_unmigrated_probe__'
 
 /** 菜单 menuUrl → 路由路径，规则与 src/layouts/composables/useNavTree.ts 的 normalizeMenuPath 一致 */
 function toRoutePath(url?: string): string | null {
@@ -40,20 +43,34 @@ function enabledMenus(nodes: NavMenu[]): NavMenu[] {
     }))
 }
 
-/** 深度优先查找第一个"路径合法且未迁移"的叶子菜单 */
-function findUnmigratedLeaf(nodes: NavMenu[]): string | null {
+/** 是否命中 D9 暂缓的合同管理子系统路径（分段前缀，大小写不敏感） */
+function isDeferredContractPath(path: string): boolean {
+  const lower = path.toLowerCase()
+  return DEFERRED_CONTRACT_PATHS.some((deferred) => {
+    const normalized = deferred.toLowerCase()
+    return lower === normalized || lower.startsWith(`${normalized}/`)
+  })
+}
+
+/**
+ * 深度优先查找第一个"非首页、非 D9 暂缓"的业务叶子菜单。
+ * 阶段 3 已把全部非暂缓业务路由迁移完毕（T-0054 收口），故该叶子菜单必须进入真实业务页，
+ * 不能再像阶段 1 那样断言落到"功能模块建设中"占位页。
+ */
+function findFirstBusinessLeaf(nodes: NavMenu[]): string | null {
   for (const node of nodes) {
     if (Array.isArray(node.subMenus) && node.subMenus.length > 0) {
-      const found = findUnmigratedLeaf(node.subMenus)
+      const found = findFirstBusinessLeaf(node.subMenus)
       if (found) return found
       continue
     }
     const path = toRoutePath(node.menuUrl)
     if (!path) continue
     const lower = path.toLowerCase()
-    if (MIGRATED_PATHS.has(lower) || lower.startsWith('/auth') || lower.startsWith('/notlogin')) {
+    if (HOME_PATHS.has(lower) || lower.startsWith('/auth') || lower.startsWith('/notlogin')) {
       continue
     }
+    if (isDeferredContractPath(path)) continue
     return path
   }
   return null
@@ -98,10 +115,56 @@ async function fillSecret(locator: Locator, secret: string, what: string): Promi
   }
 }
 
-test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D19)', () => {
+/** 按文档顺序自外向内逐级展开侧栏子菜单，并点击目标叶子菜单（只读导航，不触发写操作） */
+async function clickSidebarLeaf(page: Page, leafPath: string): Promise<void> {
+  const leafSelector = `a.menu-link[href="#${leafPath}" i]`
+  // has 的内层定位器相对外层元素求值，故此处只传相对选择器；按文档顺序先外层后内层逐级展开
+  const ancestors = page
+    .locator('.sidebar-nav-menu li.el-sub-menu')
+    .filter({ has: page.locator(leafSelector) })
+  const ancestorCount = await ancestors.count()
+  for (let i = 0; i < ancestorCount; i++) {
+    const subMenu = ancestors.nth(i)
+    const opened = ((await subMenu.getAttribute('class')) ?? '').includes('is-opened')
+    if (!opened) await subMenu.locator(':scope > .el-sub-menu__title').click()
+  }
+  const leafLink = page.locator('.sidebar-nav-menu').locator(leafSelector).first()
+  await expect(leafLink).toBeVisible()
+  await leafLink.click()
+}
+
+/**
+ * 清空登录页账号密码输入框（D19：严禁凭据进入日志、截图与磁盘快照）。
+ *
+ * Playwright 在 expect 断言失败瞬间就会把页面 aria 快照附加到错误对象上，随后写入
+ * test-results 下的 error-context.md；该快照捕获于测试体与 afterEach 之前，无法用
+ * 配置关闭，也无法靠 afterEach 收尾补救。因此必须在任一可能失败的断言之前清空。
+ * 登录请求一旦上线路，请求参数即已定型，此时清空不影响本次登录。
+ */
+async function clearLoginSecretInputs(page: Page): Promise<void> {
+  const loginInputs = page.locator(
+    '.login-card input[autocomplete="username"], .login-card input[autocomplete="current-password"]'
+  )
+  const total = await loginInputs.count()
+  for (let i = 0; i < total; i++) {
+    await loginInputs
+      .nth(i)
+      .fill('')
+      .catch(() => undefined)
+  }
+}
+
+test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D19/D25)', () => {
   // 由 playwright.config.ts 从工程根目录 .env.local 加载；进程环境变量优先于文件
   const loginCode = process.env.E2E_LOGIN_CODE
   const loginPwd = process.env.E2E_LOGIN_PWD
+
+  // 纵深防御：非匹配器类失败（超时、fillSecret 抛错等）不会在失败瞬间附带 aria 快照，
+  // Playwright 改在夹具拆解时捕获整页快照写入 error-context.md 的 "Page snapshot" 段，
+  // 该时机晚于 afterEach，故此处再清一次可覆盖该路径。
+  test.afterEach(async ({ page }) => {
+    await clearLoginSecretInputs(page)
+  })
 
   test('真机联调：直连本地启动的非生产后端执行完整登录与数据渲染', async ({ page }) => {
     // 依据 D19：未配置测试账号时安全跳过，严禁伪造测试结果
@@ -126,10 +189,21 @@ test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D
     const dictWait = waitForApi(page, 'GET', '/sm/dict/getDictValByKeyCode', 'keyCode=infoBigCate')
     const infoWait = waitForApi(page, 'POST', '/busi/index/listInfoByBigCates')
     const waitDealWait = waitForApi(page, 'GET', '/process/inst/pageWaitDealTask')
+    // 登记登录请求：凭据一旦上线路即可安全清空输入框（登录参数在请求发出时已定型）
+    const loginRequestWait = page.waitForRequest(
+      (req) => req.method() === 'POST' && new URL(req.url()).pathname.endsWith('/sm/login'),
+      { timeout: 15000 }
+    )
+    loginRequestWait.catch(() => undefined)
 
     await fillSecret(page.locator('input[autocomplete="username"]'), loginCode, '测试账号')
     await fillSecret(page.locator('input[autocomplete="current-password"]'), loginPwd, '测试密码')
     await page.locator('.submit-btn').click()
+
+    // 2.1 凭据已随请求发出（或已确定不会发出），立即清空输入框：
+    //     确保后续任一断言失败时 Playwright 附加的 aria 快照不回显账号密码明文（D19）
+    await loginRequestWait.catch(() => undefined)
+    await clearLoginSecretInputs(page)
 
     // 3. 验证真实登录跳转与工作台首页加载
     await expect(page).toHaveURL(/.*#\/index\/mfindex/, { timeout: 15000 })
@@ -150,31 +224,43 @@ test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D
     await expectApiOk(await infoWait, '/busi/index/listInfoByBigCates')
     await expectApiOk(await waitDealWait, '/process/inst/pageWaitDealTask')
 
-    // 6. 点击一个未迁移的真实菜单，外壳内展示“功能模块建设中”（只读导航，不触发写操作）
-    const leafPath = findUnmigratedLeaf(menus)
-    expect(leafPath, '菜单树中应存在至少一个未迁移的叶子菜单').not.toBeNull()
-    const leafSelector = `a.menu-link[href="#${leafPath}" i]`
-    const leafLink = page.locator('.sidebar-nav-menu').locator(leafSelector).first()
-    // has 的内层定位器相对外层元素求值，故此处只传相对选择器；按文档顺序先外层后内层逐级展开
-    const ancestors = page
-      .locator('.sidebar-nav-menu li.el-sub-menu')
-      .filter({ has: page.locator(leafSelector) })
-    const ancestorCount = await ancestors.count()
-    for (let i = 0; i < ancestorCount; i++) {
-      const subMenu = ancestors.nth(i)
-      const opened = ((await subMenu.getAttribute('class')) ?? '').includes('is-opened')
-      if (!opened) await subMenu.locator(':scope > .el-sub-menu__title').click()
-    }
-    await expect(leafLink).toBeVisible()
-    await leafLink.click()
+    // 6. 阶段 3 已全部迁移：点击第 1 个非暂缓业务叶子菜单，必须进入真实业务页
+    const leafPath = findFirstBusinessLeaf(menus)
+    expect(leafPath, '菜单树中应存在至少一个非暂缓的业务叶子菜单').not.toBeNull()
+    const targetPath = leafPath ?? ''
+    expect(targetPath, '业务叶子菜单路径应为合法字符串').not.toBe('')
+    await clickSidebarLeaf(page, targetPath)
     await expect(page).toHaveURL(
-      new RegExp(`#${leafPath}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+      new RegExp(`#${targetPath}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     )
-    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toBeVisible()
+    // router.afterEach 在异步视图组件装载完成后才按 meta.title 覆写文档标题，
+    // 借此等待真实业务页渲染完成，再断言未落入"功能模块建设中"兜底
+    await expect(page).not.toHaveTitle(/OA协同平台$/)
+    await expect(page.locator('.app-sidebar')).toBeVisible()
+    await expect(page.locator('.app-topbar')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toHaveCount(0)
     await page.goto('/#/index/mfindex')
     await expect(page.locator('.home-hero-banner')).toBeVisible()
 
-    // 7. 三档视口：布局正常，期间无未捕获页面错误
+    // 7. 未知探测路径（一）：顶层路径既不在菜单树也不在 46 条免授权白名单，
+    //    按 D15 软拦截应被重定向到 /auth/noauth，而非静默落入外壳兜底
+    await page.goto(`/#${TOP_LEVEL_PROBE_PATH}`)
+    await expect(page).toHaveURL(/.*#\/auth\/noauth/, { timeout: 15000 })
+    await expect(page.getByRole('heading', { name: '抱歉，暂无访问权限' })).toBeVisible()
+
+    // 8. 未知探测路径（二）：挂在免授权白名单 /dashboard 分段前缀之下的未知深层路径，
+    //    放行后无对应路由记录，应落入外壳内 NotFoundFallback → "功能模块建设中"
+    await page.goto(`/#${SHELL_FALLBACK_PROBE_PATH}`)
+    await expect(page).toHaveURL(new RegExp(`#${SHELL_FALLBACK_PROBE_PATH}`, 'i'), {
+      timeout: 15000
+    })
+    await expect(page.locator('.app-sidebar')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toBeVisible()
+    await expect(page.locator('.route-path')).toContainText(SHELL_FALLBACK_PROBE_PATH)
+    await page.goto('/#/index/mfindex')
+    await expect(page.locator('.home-hero-banner')).toBeVisible()
+
+    // 9. 三档视口：布局正常，期间无未捕获页面错误
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('.portal-dashboard-grid')).toBeVisible()
 
@@ -184,7 +270,7 @@ test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('.quick-access-grid')).toBeVisible()
 
-    // 8. 退出登录
+    // 10. 退出登录
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.locator('.user-trigger').click()
     await page.locator('.el-dropdown-menu .danger-item').click()

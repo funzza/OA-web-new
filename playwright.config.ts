@@ -2,12 +2,38 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from '@playwright/test'
 
-// 真机联调测试账号（D19）：从工程根目录 .env.local 加载 E2E_LOGIN_CODE / E2E_LOGIN_PWD。
+// 真机联调测试账号（D19）：默认从工程根目录 .env.local 加载 E2E_LOGIN_CODE / E2E_LOGIN_PWD。
 // process.loadEnvFile 不会覆盖已存在的环境变量，因此进程环境变量优先于文件；
 // 文件不存在时静默跳过，真机用例随后按 D19 安全 skipped。
-const envLocalPath = fileURLToPath(new URL('./.env.local', import.meta.url))
-if (existsSync(envLocalPath)) {
-  process.loadEnvFile(envLocalPath)
+//
+// E2E_FORCE_OFFLINE === '1'（T-0055 离线开关）：纯环境变量控制的离线模式，命中时
+//   1) 不读取磁盘 .env.local —— 执行会话与纯只读审查会话无需改动磁盘文件即可验证
+//      真机探针的离线 skipped 行为；
+//   2) 清空进程内的 E2E_LOGIN_CODE / E2E_LOGIN_PWD —— 真机探针随即安全 skipped，
+//      且凭据不会被下面的 webServer.env 透传给 pnpm dev 子进程。
+// 该开关只作用于本进程与 Playwright 拉起的开发服，不写盘、不修改 .env.local。
+const forceOffline = process.env.E2E_FORCE_OFFLINE === '1'
+if (forceOffline) {
+  delete process.env.E2E_LOGIN_CODE
+  delete process.env.E2E_LOGIN_PWD
+} else {
+  const envLocalPath = fileURLToPath(new URL('./.env.local', import.meta.url))
+  if (existsSync(envLocalPath)) {
+    process.loadEnvFile(envLocalPath)
+  }
+}
+
+// webServer 显式透传进程环境（含 .env.local 加载进来的 VITE_API_PROXY_TARGET）给
+// `pnpm dev` 子进程：Vite 的 loadEnv 解析顺序为「进程环境变量优先，其后 .env.local
+// 优先于 .env.development」，故无论 .env.development 的默认值（4890）为何，开发服
+// 都准确代理到 .env.local 或进程环境变量指定的目标后端（T-0055）。
+// process.env 的值可能为 undefined（索引签名类型为 string | undefined），
+// 这里过滤后收敛为 Record<string, string>，避免把 undefined 透传给子进程。
+const webServerEnv: Record<string, string> = {}
+for (const [key, value] of Object.entries(process.env)) {
+  if (value !== undefined) {
+    webServerEnv[key] = value
+  }
 }
 
 export default defineConfig({
@@ -24,6 +50,7 @@ export default defineConfig({
   webServer: {
     command: 'pnpm dev',
     url: 'http://localhost:5174',
-    reuseExistingServer: !process.env.CI
+    reuseExistingServer: !process.env.CI,
+    env: webServerEnv
   }
 })
