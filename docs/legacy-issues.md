@@ -272,7 +272,7 @@ T-0038 合入汇报移交核对表 `docs/checklists/performance-v2-settings.md` 
 4. **vitest 默认 5s 超时并发抖动 → T-0042**：`vitest.config.ts:24-28` 无 `testTimeout`，评估并按证据配置（`info-views.spec.ts` 高负载偶发超时）。**【已关闭：T-0042 合入 `5354a85`，testTimeout/hookTimeout 设 30000，全量 219 文件/4192 用例通过】**
 5. **主仓 node_modules 滞后**：合入含 package.json 变更后主仓门禁前需先 `pnpm install`（本次 echarts 缺失即此因）——流程提示，知会并行会话，无需改码、不入卡。
 
-**派发排期（Owner 2026-11-12 确认；2026-11-16 T-0043 合入后按 Owner 效率优先指示更新为并行）**：第三层路由迁移 **T-0039（已合入 `a735dd6`，9 路由已验收）+ T-0041（已合入 `41b93bc`，templates 待验收）** 全部合入 → **T-0042（门禁配置，已合入 `5354a85`）** → **T-0043（横切错位，已合入 `057f523`）** → **T-0044（裁定落地，含 LI-123/134/135/142/146）与 T-0045（字号令牌补档与全仓 234 处同值残留收敛）双卡并行派发 + 卡内 Subagent 分片并行**（主控实测两卡改动文件集合 100% 零交集，核对表分别落盘独立文件）→ D24 第三层全部完成 → 主控层验收小结。
+**派发排期（Owner 2026-11-12 确认；2026-11-16 全部合入关闭）**：第三层路由迁移 **T-0039（已合入 `a735dd6`，9 路由已验收）+ T-0041（已合入 `41b93bc`，templates 待验收）** 全部合入 → **T-0042（门禁配置，已合入 `5354a85`）** → **T-0043（横切错位，已合入 `057f523`）** → **T-0044（裁定落地，已合入 `796db1a`）与 T-0045（字号令牌补档与全仓 234 处同值残留收敛，已合入 `d03c97a`）双卡并行全部完成** → D24 第三层代码与收尾配套 100% 收官，转入第四层 7 卡并行（`T-0046`~`T-0052`）。
 
 ### T-0037（绩效 V1，21 条路由）
 
@@ -371,4 +371,14 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 1. **`v2-hr` api 层 `department-replace.ts:150-164`（及 `score-withdraw.ts:130-133`）`code < 100` / `isHttpStatus` 判别**：`progress.ts:64-65` 已核实后端绩效 V2 域业务失败统一发放 `HTTP 200 + code=-1`，从不发放顶层 `code>=100` 的业务 Result，且 `department-replace-api.spec.ts` / `score-withdraw-api.spec.ts` 已锁定现行契约——**保持现状不动**，若后续 D19 实机联调发现差异再按裁定调整。
 2. **`v2-eval` 7 处模块内 `preservedResultOf` 副本**：主控只读核实 `mutualEvaluationModel.ts:471-495` 等文件内 `preservedResultOf` 与同文件 `isUnknown*Result` 成对使用，已按解包后 `.raw` 是否具备数值 `code` 判别已知/未知，无运行期缺陷——**维持模块内自洽实现，不跨卡改动 `v2-eval`**。
 3. **`performance-v1/composables/useGeneralSettings.ts:108-111` 本地 `{ data: payload }` 包装**：`parsePeriodDiscovery` 双形态兼容后该 3 行包装与直传完全等价，零运行期影响——**保持现状，不为此单独触碰 `performance-v1`**。
+
+### T-0044 & T-0045（绩效域裁定落地收尾 + 全仓字号令牌同值收敛，第三层收官双卡）
+
+1. **T-0044 合入收口（squash `796db1a1ff5270ca9b7f5fc7dd7e7740da8c0626`，审查绑定 `72a37a848b00518938609f6708b0ed874017dec6`，32 文件 `+350/-296`）**：
+   - **已关闭条目**：**LI-123**（`stat` 14 处 `someYear` 默认年统一改 `new Date().getFullYear()`）、**LI-134**（`v2-settings` 删除 `validateDepartmentImpact`/`validateEmployeeConfig` 死函数及专属单测、`readOnlyVersion` 恒 null 简化为恒显）、**LI-135**（`useEmployeeConfigs` `loadList` 补请求序号+周期快照迟到响应守卫）、**LI-142**（`v2-hr` #9 催办确认文案去重、#10 `listErrorCode` 死状态删除、#20 `UnknownReplaceCommand` `method/path` 死字段删除、#21 `useDepartmentReplace` `action!=='execute'` 死分支删除；#11/#12/#16/#19 核实已收敛无需再动）、**LI-146**（`v2-eval` `officialResultModel.ts` 删除死导出 `OFFICIAL_STATUS`，HasDerivedField 自测面保留）。
+   - **核对表 `docs/checklists/perf-adjudication-landing.md` 第八、九节观察评估（主控 2026-11-16 确认关闭，无需另开卡）**：其余同型 `action!=='execute'` 防御性早退分支、其余三处 `Unknown*Command` 含单测 `toEqual` 锁定的 `method/path` 字段、`EmployeeConfigDraft._orgDetail` 纯类型声明及 `models-employee-scheme.spec.ts` 单测行数均属零运行期影响项，保持现状不动。
+2. **T-0045 合入收口（squash `d03c97a40f1cec735ca751c788b7fcc75d78db28`，审查绑定 `66e28d1`，89 文件 `+589/-234`）**：
+   - **已关闭条目**：**LI-155 #20**（`src/styles/tokens.scss` 补齐 `--font-size-caption: 13px`、`--font-size-medium: 16px` 及固定 15px 档 `--font-size-base-fixed: 15px`，全仓 87 个文件 234 处 `12/13/14/15/16px` 硬编码 `font-size` 100% 同值收敛为零命中，桌面与手机断点均零视觉差异）。
+   - **核对表 `docs/checklists/font-size-tokens.md` 第六、七节观察评估（主控 2026-11-16 确认备案，无需另开卡）**：① 42 处无对应令牌的展示型/图标/大标题字号（10~36px 共 14 值）已在核对表第六节完整备案，保持原值不强行近似替换（避免产生视觉微差）；② `src/flow/dynamic-form/documentSchemas.ts:88` 的 `fontSize: '13px'` 为动态表单 JSON schema 序列化默认字面量（非 CSS 样式声明），保持 `'13px'` 原值契约不动。
+
 
