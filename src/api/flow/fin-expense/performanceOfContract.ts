@@ -55,7 +55,12 @@ export interface PerformanceOfContractDetailItem {
   remark?: string
   /** 行序号（详情回填时后端返回，用于行定位） */
   seqId?: number | string
-  [key: string]: unknown
+  /** 流程实例 ID */
+  wfInstId?: number | string
+  /** 删除标记 */
+  deleteMark?: number | string
+  /** 创建时间 */
+  createTime?: number | string
 }
 
 /** 履约出场业务实体（旧 PerformanceOfContract.vue:751-758 组装口径） */
@@ -70,11 +75,10 @@ export interface PerformanceOfContractEntity {
   cause?: number | string
   /** 履约时间（旧代码未做时间戳转换，原样透传） */
   flowDate?: number | string
-  /** 申请日期（毫秒时间戳） */
-  applyDate?: number | string
+  /** 申请日期（旧 getUploadData 中 new Date(undefined).getTime() 经 JSON 序列化为 null） */
+  applyDate?: number | string | null
   /** 人员费用明细行 */
   details?: PerformanceOfContractDetailItem[]
-  [key: string]: unknown
 }
 
 /** 履约出场表单模型（旧 form 各键，用于详情回填） */
@@ -99,17 +103,30 @@ export interface PerformanceOfContractFormEntity {
   applyDate?: number | string
   /** 申请部门 */
   orgName?: string
+  /** 所属企业 ID */
+  entId?: number | string
+  /** 所属机构 ID */
+  orgId?: number | string
   /** 关联项目 ID */
   projectId?: number | string
   /** 关联项目名称 */
   projectName?: string
   /** 履约事由 */
   cause?: number | string
+  /** 履约事由名称 */
+  causeName?: string
   /** 履约时间 */
   flowDate?: number | string
   /** 总计费用（各行小计汇总） */
   totalCost?: number | string
-  [key: string]: unknown
+  /** 备注 */
+  note?: string
+  /** 创建时间 */
+  createTime?: number | string
+  /** 完成状态 */
+  finishState?: number | string
+  /** 完成时间 */
+  finishTime?: number | string
 }
 
 /** 履约出场详情响应 */

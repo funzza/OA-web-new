@@ -20,23 +20,37 @@ export interface ReimburseInvoiceItem extends InvoiceItem {
 
 /** 报销费用明细行关联的发票信息 */
 export interface ReimburseInvoiceBinding {
+  recordId?: number | string
+  wfInstId?: number | string
+  itemId?: number | string
   fileId: number | string
   consumptionType: string
   fileName: string
+  invoiceName?: string
   amountTotal: number | string
+  amountUsed?: number | string
+  taxAmount?: number | string
   allocatedAmount: number
   invoiceNumber?: string
+  buyerName?: string
+  buyerTaxId?: string
+  sellerName?: string
+  sellerTaxId?: string
+  issueDate?: number | string
   status?: InvoiceStatus
   verificationStatus?: boolean
+  verificationResult?: string
   verificationResultMsg?: string
+  requiredVerification?: boolean
   manualVerificationRequired?: boolean
   fullAllocated?: boolean
-  [key: string]: unknown
 }
 
 /** 报销费用明细行模型 */
 export interface ReimbursementItemModel {
   id: string
+  itemId?: number | string
+  wfInstId?: number | string
   expenseType: string | number | null
   haveInvoice: number // 1: 是, 0: 否
   amount: number | string | null

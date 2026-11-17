@@ -74,11 +74,13 @@ export function formatItemsForSubmission(
   }))
 }
 
-/** 日期显示规范化为 YYYY-MM-DD */
+/** 日期显示规范化为 YYYY-MM-DD（自动过滤 0 与 1970-01-01 纪元零值） */
 export function normalizeDateDisplay(dateValue: number | string | null | undefined): string {
   if (!dateValue) return ''
+  if (typeof dateValue === 'string' && dateValue.trim().startsWith('1970-01-01')) return ''
   const d = new Date(typeof dateValue === 'number' ? dateValue : String(dateValue))
   if (Number.isNaN(d.getTime())) return String(dateValue)
+  if (d.getTime() === 0) return ''
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -369,13 +371,16 @@ export function normalizeReimburseDetailItems(rawItems: ReimbursementItemDto[]):
     })
 
     const rowAmount = Number(rawItem.amount) || 0
+    const normalizedExpenseDate = normalizeDateDisplay(rawItem.expenseDate)
     return {
-      id: String(rawItem.id || `item_${Date.now()}_${index}`),
-      expenseType: rawItem.expenseType,
+      id: String(rawItem.id || rawItem.itemId || `item_${Date.now()}_${index}`),
+      itemId: rawItem.itemId,
+      wfInstId: rawItem.wfInstId,
+      expenseType: rawItem.expenseType ?? null,
       haveInvoice: Number(rawItem.haveInvoice) === 0 ? 0 : 1,
-      amount: rawItem.amount,
-      expenseDate: rawItem.expenseDate,
-      description: rawItem.description,
+      amount: rawItem.amount ?? null,
+      expenseDate: normalizedExpenseDate || null,
+      description: rawItem.description ?? null,
       voucherFiles: rawItem.voucherFiles || [],
       allocatedAmount: rowAllocated,
       fullAllocated: rowAllocated >= rowAmount && rowAmount > 0,

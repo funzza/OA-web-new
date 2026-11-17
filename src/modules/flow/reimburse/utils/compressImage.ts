@@ -17,7 +17,7 @@ export async function compressInvoiceImage(
     return file
   }
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = (e) => {
       const img = new Image()
@@ -42,23 +42,29 @@ export async function compressInvoiceImage(
           resolve(file)
           return
         }
+        ctx.fillStyle = 'white'
+        ctx.fillRect(0, 0, width, height)
         ctx.drawImage(img, 0, 0, width, height)
 
-        const mimeType = file.type === 'image/png' ? 'image/png' : 'image/jpeg'
+        // Canvas toBlob 对 image/png 忽略质量参数 q，超限图片统一转 image/jpeg 有损压缩
+        const mimeType = 'image/jpeg'
 
         const tryCompress = (q: number) => {
           canvas.toBlob(
             (blob) => {
               if (!blob) {
-                resolve(file)
+                reject(new Error('发票图片压缩失败'))
                 return
               }
-              if (blob.size <= maxSize || q <= 0.3) {
-                const compressedFile = new File([blob], file.name, {
+              if (blob.size <= maxSize) {
+                const targetName = file.name.replace(/\.(png|bmp|jpeg)$/i, '.jpg')
+                const compressedFile = new File([blob], targetName, {
                   type: mimeType,
                   lastModified: Date.now()
                 })
                 resolve(compressedFile)
+              } else if (q <= 0.3) {
+                reject(new Error('发票图片压缩后仍超过大小限制'))
               } else {
                 tryCompress(Math.round((q - 0.1) * 100) / 100)
               }
@@ -70,10 +76,10 @@ export async function compressInvoiceImage(
 
         tryCompress(initialQuality)
       }
-      img.onerror = () => resolve(file)
+      img.onerror = () => reject(new Error('发票图片加载失败'))
       img.src = e.target?.result as string
     }
-    reader.onerror = () => resolve(file)
+    reader.onerror = () => reject(new Error('发票图片读取失败'))
     reader.readAsDataURL(file)
   })
 }

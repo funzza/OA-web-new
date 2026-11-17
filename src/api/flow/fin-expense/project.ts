@@ -30,11 +30,14 @@ export interface BidProjectItem {
   projectCode?: string
   /** 项目名称 */
   projectName?: string
+  /** 登记人 ID */
+  registrant?: number | string
+  /** 登记日期 */
+  regDate?: number | string
   /** 登记人姓名 */
   registrantName?: string
   /** 项目类别名称 */
   projectCateName?: string
-  [key: string]: unknown
 }
 
 /** 投标/在建项目分页查询参数（旧 CachetProjectModal.vue:171-176） */
@@ -47,7 +50,6 @@ export interface BidProjectQueryParams {
   pageNo?: number
   /** 每页条数 */
   pageSize?: number
-  [key: string]: unknown
 }
 
 /**

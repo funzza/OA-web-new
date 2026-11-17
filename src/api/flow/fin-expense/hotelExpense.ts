@@ -64,7 +64,16 @@ export interface HotelExpenseEntity {
   expense?: number | string
   /** 流程编码（旧代码固定写 'hotelExpense'） */
   wfCode?: string
-  [key: string]: unknown
+  /** 所属企业 / 顶级机构 ID */
+  entId?: number | string
+  /** 所属机构 ID */
+  orgId?: number | string
+  /** 创建时间 */
+  createTime?: number | string
+  /** 完成状态 */
+  finishState?: number | string
+  /** 完成时间 */
+  finishTime?: number | string
 }
 
 /** 住宿费月结详情响应 */

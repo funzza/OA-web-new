@@ -12,8 +12,8 @@
  * onFinishProc / onBackDirect / onRecallProc / onCancelProc / onFormPrint）。
  */
 
-import { computed, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref, type ComputedRef } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useFlowState, resolveFlowActions } from '@/flow'
 import type { FlowActionVisibility } from '@/flow'
@@ -33,6 +33,11 @@ export interface UseFinExpenseBaseOptions {
   entityKey?: string
   /** 是否展示打印按钮；旧代码 8 个表单打印按钮均常驻，默认 true */
   canPrint?: boolean
+  /**
+   * 派生路由查询覆盖项（如证照费用按 licenceId/idCard 自动带出时注入 wfId/tacheCode，
+   * 避免原地 Object.assign 篡改 route.query）
+   */
+  queryOverride?: ComputedRef<LocationQueryRaw>
 }
 
 /** 保存动作配置 */
@@ -67,26 +72,23 @@ export interface FinExpenseSubmitOptions<TPayload> {
  * @param res 详情响应（http 层已剥掉 code/data 外层，即旧代码的 res.data）
  * @param entityKey 业务实体键名；缺省时按扁平 DTO 处理
  */
-export function assignFinExpenseDetail<TForm extends FinExpenseFormBase>(
-  form: TForm,
-  res: FinExpenseDetailEnvelope | null | undefined,
-  entityKey?: string
-): void {
+export function assignFinExpenseDetail<
+  TForm extends FinExpenseFormBase,
+  TDetail extends FinExpenseDetailEnvelope = FinExpenseDetailEnvelope
+>(form: TForm, res: TDetail | null | undefined, entityKey?: string): void {
   if (!res) return
-  const target = form as Record<string, unknown>
 
-  const wfBaseMsg = res.wfBaseMsg as Record<string, unknown> | undefined
+  const wfBaseMsg = res.wfBaseMsg
   if (wfBaseMsg && typeof wfBaseMsg === 'object') {
     for (const [key, value] of Object.entries(wfBaseMsg)) {
-      if (key in target) target[key] = value
+      if (key in form) Reflect.set(form, key, value)
     }
   }
 
-  const entity = (entityKey ? (res as Record<string, unknown>)[entityKey] : res) as
-    Record<string, unknown> | undefined
-  if (entity && typeof entity === 'object') {
-    for (const [key, value] of Object.entries(entity)) {
-      if (key in target) target[key] = value
+  const rawEntity: unknown = entityKey ? Reflect.get(res, entityKey) : res
+  if (rawEntity && typeof rawEntity === 'object') {
+    for (const [key, value] of Object.entries(rawEntity)) {
+      if (key in form) Reflect.set(form, key, value)
     }
   }
 }
@@ -121,13 +123,23 @@ export function useFinExpenseBase<TForm extends FinExpenseFormBase>(
   const opinion = ref('')
   const taskLogList = ref<FlowTaskLogItem[]>([])
 
+  // 记录表单初始快照，供路由参数切换重跑 init() 时完整重置全量字段
+  const initialFormSnapshot: Array<[string, unknown]> = Object.entries(form).map(([k, v]) => [
+    k,
+    Array.isArray(v) ? [...v] : v
+  ])
+
   const actionController = useFlowActionController({
     onNavigateBack: () => router.back()
   })
 
   // 流程公共 6 状态量（D15：原样承接，不设独立"草稿"态）
   const flowState = useFlowState({
-    query: computed(() => route.query),
+    query: computed(() =>
+      options.queryOverride?.value
+        ? { ...route.query, ...options.queryOverride.value }
+        : route.query
+    ),
     currentUser: computed(() => authStore.userInfo),
     creatorUserId: computed(() => form.applyMan),
     formWfInstId: computed(() => form.wfInstId),
@@ -139,8 +151,19 @@ export function useFinExpenseBase<TForm extends FinExpenseFormBase>(
     resolveFlowActions(flowState.value, { canPrint: options.canPrint ?? true })
   )
 
-  /** 新建态初始化：流程模板 ID、申请人、部门与申请日期 */
+  /** 重置表单与公共状态到初始空白态（防止同路由切换参数时残留上一单 wfInstId 或业务字段） */
+  function resetFormState(): void {
+    for (const [key, value] of initialFormSnapshot) {
+      Reflect.set(form, key, Array.isArray(value) ? [...value] : value)
+    }
+    opinion.value = ''
+    switchType.value = 1
+    taskLogList.value = []
+  }
+
+  /** 新建态初始化：先重置全量字段，再写入流程模板 ID、申请人、部门与申请日期 */
   function initNewForm(): void {
+    resetFormState()
     form.wfId = (route.query.wfId as string) || ''
     form.applyDate = getNowDate()
     form.applyMan = authStore.userInfo?.userId || ''
@@ -246,6 +269,7 @@ export function useFinExpenseBase<TForm extends FinExpenseFormBase>(
     actionController,
     flowState,
     shellActions,
+    resetFormState,
     initNewForm,
     assignDetail: assignFinExpenseDetail,
     buildWfBaseMsg,

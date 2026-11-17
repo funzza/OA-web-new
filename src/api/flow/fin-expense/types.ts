@@ -22,23 +22,21 @@ export interface FinExpenseDetailEnvelope {
   wfBaseMsg?: WfBaseMsgPayload
   /** 附件列表（多数表单为 attaches，费用审批单为 fileInfos） */
   attaches?: UploadedFileItem[]
-  /** 其余业务字段按表单各自声明 */
-  [key: string]: unknown
 }
 
 /** 带业务实体键的详情响应（旧代码 res.data.<entityKey>） */
-export interface FinExpenseDetailResponse<
-  TEntity = Record<string, unknown>
-> extends FinExpenseDetailEnvelope {
+export interface FinExpenseDetailResponse<TEntity = object> extends FinExpenseDetailEnvelope {
   /** 业务实体，键名与旧代码一致（如 hotelExpenseExtend） */
   entity?: TEntity
 }
 
-/** 保存/提交统一响应：旧代码直接取 res.data 作为 wfInstId */
-export interface FinExpenseSaveResult {
-  wfInstId?: number | string
-  [key: string]: unknown
-}
+/** 保存/提交统一响应：后端返回裸 Long wfInstId 或对象包装 */
+export type FinExpenseSaveResult =
+  | number
+  | string
+  | {
+      wfInstId?: number | string
+    }
 
 /** 流程基础信息载荷别名（旧代码 initformInfo 中的 wfBaseMsg 六项） */
 export type FinExpenseWfBaseMsg = WfBaseMsgPayload

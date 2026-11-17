@@ -35,8 +35,18 @@ export const LICENCE_PAY_MODE = {
   FIVE_YEAR: 3
 } as const
 
-/** 证照计费明细行（旧 fields 定义 :278-292 + getDetail 回填 :804-811） */
+/** 证照计费明细行（旧 fields 定义 :278-292 + getDetail 回填 :804-811 + 后端 DefConstructorLicenceCostRecord / LicenceRecordDto） */
 export interface ConstructorLicenceRecordItem {
+  /** 明细主键 ID */
+  seqId?: number | string
+  /** 流程实例 ID */
+  wfInstId?: number | string
+  /** 证照 ID（后端报表 countCost 统计 numLicence 依赖该主键，严禁剥离） */
+  licenceId?: number | string
+  /** 证书类别 ID（后端报表 countCost 统计 numCate 依赖该主键，严禁剥离） */
+  cateId?: number | string
+  /** 证书编号 */
+  licenceNo?: string
   /** 证书类别 */
   upCateName?: string
   /** 证书名称 */
@@ -67,7 +77,6 @@ export interface ConstructorLicenceRecordItem {
   dateStart?: number | string
   /** 计费结束时间（由 payMode + dateStart 推导，提交时转为毫秒时间戳） */
   dateEnd?: number | string
-  [key: string]: unknown
 }
 
 /** 建造师证照费用业务实体（旧 ConstructorLicenceExpense.vue:297-431 的 form 各键） */
@@ -92,6 +101,10 @@ export interface ConstructorLicenceCostEntity {
   applyDate?: number | string
   /** 申请部门 */
   orgName?: string
+  /** 所属企业 ID */
+  entId?: number | string
+  /** 所属机构 ID */
+  orgId?: number | string
   /** 持有人姓名 */
   ownerName?: string
   /** 建造师机构 */
@@ -112,7 +125,12 @@ export interface ConstructorLicenceCostEntity {
   projectName?: string
   /** 流程编码（旧代码固定写 'constructorLicenceCost'） */
   wfCode?: string
-  [key: string]: unknown
+  /** 创建时间 */
+  createTime?: number | string
+  /** 完成状态 */
+  finishState?: number | string
+  /** 完成时间 */
+  finishTime?: number | string
 }
 
 /** 建造师证照费用详情响应 */
@@ -131,7 +149,6 @@ export interface ConstructorLicenceCostFlowResponse {
   records?: ConstructorLicenceRecordItem[]
   /** 附件列表 */
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 建造师证照费用保存/提交载荷 */

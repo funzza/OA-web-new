@@ -66,7 +66,7 @@
                 <el-input
                   :model-value="form.projectName"
                   readonly
-                  placeholder="点击选择项目"
+                  :placeholder="flowState.isFormEdit ? '点击选择项目' : ''"
                   class="project-select-input"
                   :class="{ 'is-clickable': flowState.isFormEdit }"
                   @click="doSelectProject"
@@ -125,7 +125,7 @@
                 type="month"
                 value-format="YYYY-MM"
                 :disabled="!flowState.isFormEdit"
-                placeholder="请选择付款所属月份"
+                :placeholder="flowState.isFormEdit ? '请选择付款所属月份' : ''"
                 class="full-width"
               />
             </div>
@@ -198,7 +198,7 @@
       <FinExpenseTaskLogSection :logs="taskLogList" />
 
       <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="print-none instructions-wrap">
+      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
         <ol class="instructions-list">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
@@ -215,7 +215,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowInstructions from '@/flow/components/FlowInstructions.vue'
@@ -275,6 +275,13 @@ const instructions = [
 onMounted(() => {
   init()
 })
+
+watch(
+  () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+  () => {
+    void init()
+  }
+)
 </script>
 
 <style scoped lang="scss">
@@ -329,6 +336,18 @@ onMounted(() => {
     margin: 0;
     padding-left: 20px;
     line-height: 1.8;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  :deep(.no-print),
+  :deep(.print-none) {
+    display: none !important;
   }
 }
 </style>

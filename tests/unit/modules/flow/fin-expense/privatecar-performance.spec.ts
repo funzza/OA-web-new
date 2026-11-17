@@ -261,7 +261,7 @@ describe('分片 C：私车公用与履约出场（composable 层）', () => {
     expect(Object.keys(payload.performanceOfContract).sort()).toEqual(
       ['applyDate', 'cause', 'details', 'flowDate', 'projectId', 'wfCode', 'wfInstId'].sort()
     )
-    expect(payload.performanceOfContract.applyDate).toBe(tsOf('2026-11-16'))
+    expect(payload.performanceOfContract.applyDate).toBeNull()
     expect(payload.performanceOfContract.wfCode).toBe('PerformanceOfContract')
     expect(payload.performanceOfContract.details).toHaveLength(1)
     // 旧代码 wfBaseMsg 不发 isHide
@@ -797,7 +797,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     const saveArg = saveSpy.mock.calls[0][0]
     expect(Object.keys(saveArg)).toEqual(['wfBaseMsg', 'performanceOfContract', 'attaches'])
     expect(saveArg.performanceOfContract.details).toHaveLength(1)
-    expect(saveArg.performanceOfContract.applyDate).toBe(tsOf(vm.form.applyDate))
+    expect(saveArg.performanceOfContract.applyDate).toBeNull()
 
     await findBtn('提交申请')?.trigger('click')
     await flushPromises()
@@ -854,7 +854,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     )
   })
 
-  it('履约出场：审批调度先 update 落库再 finishTask（无需选人分支）', async () => {
+  it('履约出场：非白名单审批人触发 finishProc 仅调 finishTask，不调 updatePerformanceOfContractApi (P1-1)', async () => {
     routeQuery.taskId = 'task-1'
     routeQuery.wfInstId = '6'
     routeQuery.procInstId = '7'
@@ -882,10 +882,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     await flushPromises()
     await flushPromises()
 
-    expect(finExpenseApi.updatePerformanceOfContractApi).toHaveBeenCalledTimes(1)
-    expect(finExpenseApi.updatePerformanceOfContractApi).toHaveBeenCalledWith(
-      expect.objectContaining({ wfInstId: 6, totalCost: '350.00' })
-    )
+    expect(finExpenseApi.updatePerformanceOfContractApi).not.toHaveBeenCalled()
     expect(instApi.finishTaskApi).toHaveBeenCalledWith(
       expect.objectContaining({ taskId: 'task-1', note: '同意出场' })
     )

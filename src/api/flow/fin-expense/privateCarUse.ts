@@ -75,7 +75,14 @@ export interface PrivateCarUseEntity {
   isProject?: number | string
   /** 流程编码（旧代码固定写 'privateCarUse'） */
   wfCode?: string
-  [key: string]: unknown
+  /** 所属企业 / 顶级机构 ID */
+  entId?: number | string
+  /** 创建时间 */
+  createTime?: number | string
+  /** 完成状态 */
+  finishState?: number | string
+  /** 完成时间 */
+  finishTime?: number | string
 }
 
 /** 私车公用详情响应 */

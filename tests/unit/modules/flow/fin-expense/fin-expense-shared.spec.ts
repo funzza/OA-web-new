@@ -248,7 +248,7 @@ describe('详情回填 assignFinExpenseDetail', () => {
     expect(form.projectName).toBe('福厦高铁二标段')
     expect(form.location).toBe('福州')
     expect(form.expense).toBe(1200)
-    expect((form as Record<string, unknown>).unknownField).toBeUndefined()
+    expect(Reflect.get(form, 'unknownField')).toBeUndefined()
   })
 
   it('扁平 DTO（内转资金申请）无实体键时直接遍历响应', () => {

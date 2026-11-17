@@ -126,7 +126,7 @@
             <div class="field-cell">
               <label class="field-label required">费用总计</label>
               <el-input
-                :model-value="form.totalCost"
+                v-model="form.totalCost"
                 :readonly="totalCostReadonly"
                 class="total-cost-input"
               />
@@ -165,7 +165,7 @@
       <FinExpenseTaskLogSection :logs="taskLogList" />
 
       <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="print-none instructions-wrap">
+      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
         <ol class="instructions-list">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
@@ -190,7 +190,7 @@
  * “先 update 落库、再 finishTask 调度”链路（旧 doUpdate → onFinishProc）。
  */
 
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowInstructions from '@/flow/components/FlowInstructions.vue'
@@ -241,14 +241,17 @@ const {
 /** 关联项目是否未选（旧模板 :88 的 projectId != '' 判定） */
 const isProjectEmpty = computed(() => isRequiredEmpty(form.projectId))
 
-/** 申请人基础信息区展示用表单（流程标题取计算值，不回写表单以免改动载荷） */
+/** 申请人基础信息区展示用表单（新建/编辑态标题取计算值；查看/审批/归档态优先保留后端 wfBaseMsg.wfTitle） */
 const baseInfoForm = computed<FinExpenseFormBase>(() => ({
   ...form,
-  wfTitle: defWfTitle.value || form.wfTitle
+  wfTitle:
+    !route.query.wfInstId || flowState.value.isFormEdit
+      ? defWfTitle.value || form.wfTitle
+      : form.wfTitle || defWfTitle.value
 }))
 
 /** 履约事由值 → 名称（只读态展示） */
-function causeName(value: unknown): string {
+function causeName(value: string | number): string {
   const opt = causeOptions.find((item) => item.value === value)
   return opt?.text || ''
 }
@@ -273,6 +276,13 @@ const instructions = [
 onMounted(() => {
   init()
 })
+
+watch(
+  () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+  () => {
+    void init()
+  }
+)
 </script>
 
 <style scoped lang="scss">

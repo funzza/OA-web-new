@@ -19,12 +19,26 @@ import type { UploadedFileItem } from '@/api/file'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
 import type { FinExpenseDetailEnvelope, FinExpenseSaveResult } from './types'
 
-/** 内转资金申请业务实体（对照后端 domain/StmInterTransferApply.java:15-105） */
+/** 内转资金申请业务实体（对照后端 domain/StmInterTransferApply.java:15-105 + DTO） */
 export interface StmInterTransferApplyEntity {
   /** 业务流程实例 ID */
   wfInstId?: number | string
+  /** 流程模板 ID */
+  wfId?: number | string
+  /** 流程标题 */
+  wfTitle?: string
+  /** 重要程度 */
+  importance?: number | string
+  /** 是否隐藏 */
+  isHide?: number | string
+  /** 下一步处理人 */
+  nextStaffId?: string | number | null
   /** 所属企业 / 顶级机构 ID */
   entId?: number | string
+  /** 所属机构 ID */
+  orgId?: number | string
+  /** 申请部门 */
+  orgName?: string
   /** 汇出开户单位名称 */
   openAccountName?: string
   /** 转出银行名称 */
@@ -47,17 +61,21 @@ export interface StmInterTransferApplyEntity {
   remark?: string
   /** 申请人 */
   applyMan?: number | string
+  /** 申请人姓名（DTO 扩展字段） */
+  applyManName?: string
   /** 申请日期 */
   applyDate?: number | string
   /** 创建时间 */
   createTime?: number | string
-  [key: string]: unknown
+  /** 完成状态 */
+  finishState?: number | string
+  /** 完成时间 */
+  finishTime?: number | string
 }
 
 /** 内转资金申请详情响应（扁平 DTO，含 DTO 扩展字段） */
-export interface InterTransferDetailResponse extends FinExpenseDetailEnvelope {
-  /** 申请人姓名（DTO 扩展字段，仅详情返回） */
-  applyManName?: string
+export interface InterTransferDetailResponse
+  extends FinExpenseDetailEnvelope, StmInterTransferApplyEntity {
   /** 附件（DTO 扩展字段 attachs） */
   attachs?: UploadedFileItem[]
 }

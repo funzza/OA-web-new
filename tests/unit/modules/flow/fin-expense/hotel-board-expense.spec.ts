@@ -679,6 +679,39 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       expect(vm.form.projectId).toBe('P01')
       expect(vm.form.projectName).toBe('福厦高铁二标段')
     })
+
+    it('P0-2 防回归：在子组件 HotelExpenseInfoSection 输入框真实输入时通过 update:field 同步更新父组件 form 与入住天数', async () => {
+      const wrapper = mount(HotelExpenseView, { global: { plugins: [ElementPlus] } })
+      await flushPromises()
+
+      const infoSection = wrapper.findComponent({ name: 'HotelExpenseInfoSection' })
+      const cells = infoSection.findAll('.field-cell')
+      const findInputByLabel = (label: string) =>
+        cells
+          .find((c) => c.find('.field-label').text().includes(label))
+          ?.findComponent({ name: 'ElInput' })
+
+      findInputByLabel('招待人员')?.vm.$emit('update:modelValue', '王总、赵工')
+      findInputByLabel('需用房间')?.vm.$emit('update:modelValue', '3')
+      findInputByLabel('预计费用')?.vm.$emit('update:modelValue', '1500')
+      findInputByLabel('费用归属')?.vm.$emit('update:modelValue', '桥梁事业部')
+      findInputByLabel('招待事由')?.vm.$emit('update:modelValue', '标段技术交底接待')
+
+      const datePickers = infoSection.findAllComponents({ name: 'ElDatePicker' })
+      datePickers[0]?.vm.$emit('update:modelValue', '2026-02-01')
+      datePickers[1]?.vm.$emit('update:modelValue', '2026-02-04')
+      await flushPromises()
+
+      const vm = wrapper.vm as unknown as { form: HotelExpenseFormModel; daysDisplay: string }
+      expect(vm.form.guest).toBe('王总、赵工')
+      expect(vm.form.roomsNum).toBe('3')
+      expect(vm.form.expense).toBe('1500')
+      expect(vm.form.costOrg).toBe('桥梁事业部')
+      expect(vm.form.reason).toBe('标段技术交底接待')
+      expect(vm.form.checkInDate).toBe('2026-02-01')
+      expect(vm.form.leftDate).toBe('2026-02-04')
+      expect(vm.daysDisplay).toBe('3')
+    })
   })
 
   /* ---------------- 视图层：酒店签单审批 ---------------- */
@@ -803,6 +836,36 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       const vm = wrapper.vm as unknown as { form: BoardExpenseFormModel }
       expect(vm.form.projectId).toBe('P02')
       expect(vm.form.projectName).toBe('漳州跨海大桥')
+    })
+
+    it('P0-3 防回归：在子组件 BoardExpenseInfoSection 输入框真实输入时通过 update:field 同步更新父组件 form', async () => {
+      const wrapper = mount(BoardExpenseView, { global: { plugins: [ElementPlus] } })
+      await flushPromises()
+
+      const infoSection = wrapper.findComponent({ name: 'BoardExpenseInfoSection' })
+      const cells = infoSection.findAll('.field-cell')
+      const findInputByLabel = (label: string) =>
+        cells
+          .find((c) => c.find('.field-label').text().includes(label))
+          ?.findComponent({ name: 'ElInput' })
+
+      findInputByLabel('招待人员')?.vm.$emit('update:modelValue', '林总一行')
+      findInputByLabel('招待人数')?.vm.$emit('update:modelValue', '6')
+      findInputByLabel('预计费用')?.vm.$emit('update:modelValue', '1800')
+      findInputByLabel('费用归属')?.vm.$emit('update:modelValue', '市政工程部')
+      findInputByLabel('招待事由')?.vm.$emit('update:modelValue', '业主单位商务会餐')
+
+      const datePicker = infoSection.findComponent({ name: 'ElDatePicker' })
+      datePicker?.vm.$emit('update:modelValue', '2026-02-10')
+      await flushPromises()
+
+      const vm = wrapper.vm as unknown as { form: BoardExpenseFormModel }
+      expect(vm.form.guest).toBe('林总一行')
+      expect(vm.form.guestNum).toBe('6')
+      expect(vm.form.mealDate).toBe('2026-02-10')
+      expect(vm.form.expense).toBe('1800')
+      expect(vm.form.costOrg).toBe('市政工程部')
+      expect(vm.form.reason).toBe('业主单位商务会餐')
     })
   })
 })

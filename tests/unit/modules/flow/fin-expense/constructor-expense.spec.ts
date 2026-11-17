@@ -321,10 +321,11 @@ describe('建造师证照费用审批 · 组合式函数 (useConstructorLicenceE
     await flushPromises()
 
     expect(flowSpy).toHaveBeenCalledWith('888')
-    // 旧代码硬编码流程 ID 与环节编码（原样保留，疑似问题已登记）
-    expect(routeQuery.wfId).toBe('995253183455232')
-    expect(routeQuery.tacheCode).toBe('wfApply')
+    // P1-6 修复：自动带出态通过 queryOverride 派生状态，绝不原地 Object.assign 篡改 route.query
+    expect(routeQuery.wfId).toBeUndefined()
+    expect(routeQuery.tacheCode).toBeUndefined()
     expect(hook.form.wfId).toBe('995253183455232')
+    expect(hook.flowState.value.isFormEdit).toBe(true)
     expect(hook.autoFill.value).toBe(true)
     expect(hook.form.ownerName).toBe('李四')
     expect(hook.form.constructorOrg).toBe('福建建工集团')
@@ -850,5 +851,90 @@ describe('建造师证照费用审批视图 (ConstructorLicenceExpenseView.vue)'
     expect(findBtn('保存')).toBeUndefined()
     expect(findBtn('提交申请')).toBeUndefined()
     expect(findBtn('打印')).toBeDefined()
+  })
+
+  it('P0-4 防回归：详情与自动带出回填保留 seqId/wfInstId/licenceId/cateId/licenceNo 并在保存提交载荷中透传，且非 autoFill 编辑态可手动修改 totalAmount', async () => {
+    vi.spyOn(finExpenseApi, 'getConstructorLicenceExpenseApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 777, wfTitle: '张三_建造师费用审批申请表', applyMan: '1001' },
+      constructorLicenceCostExtend: {
+        applyMan: '1001',
+        applyDate: Date.parse('2026-11-16'),
+        ownerName: '李四',
+        constructorOrg: '福建建工集团',
+        idCard: '350102199001011234',
+        totalAmount: 640
+      },
+      records: [
+        {
+          seqId: 9001,
+          wfInstId: 777,
+          licenceId: 5001,
+          cateId: 3001,
+          licenceNo: '闽1352020202100001',
+          upCateName: '建筑工程',
+          cateName: '一级建造师',
+          catePrice: 800,
+          payMode: 1,
+          isCompany: 0,
+          companyStandard: 0.8,
+          addItems: 0,
+          addItemsStandard: 0.6,
+          amount: 800,
+          realAmount: 640,
+          payRemark: '年度计费',
+          dateStart: Date.parse('2026-01-01'),
+          dateEnd: Date.parse('2027-01-01')
+        }
+      ],
+      attaches: []
+    })
+
+    routeQuery.wfInstId = '777'
+    const wrapper = mount(ConstructorLicenceExpenseView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+    await flushPromises()
+
+    // 非 autoFill 编辑态下费用总计可编辑（v-model="form.totalAmount"）
+    const totalInput = wrapper.find('.total-amount-input').findComponent({ name: 'ElInput' })
+    expect(totalInput.props('readonly')).toBe(false)
+    totalInput.vm.$emit('update:modelValue', '880')
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as ConstructorLicenceVm
+    expect(vm.form.totalAmount).toBe('880')
+
+    const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
+    await saveBtn?.trigger('click')
+    await flushPromises()
+
+    const payload = firstCallArg<{
+      constructorLicenceCostExtend: Record<string, unknown>
+      records: Array<Record<string, unknown>>
+    }>(finExpenseApi.saveConstructorLicenceExpenseApi)
+
+    expect(payload.constructorLicenceCostExtend.totalAmount).toBe('880')
+    expect(payload.records[0]).toMatchObject({
+      seqId: 9001,
+      wfInstId: 777,
+      licenceId: 5001,
+      cateId: 3001,
+      licenceNo: '闽1352020202100001'
+    })
+
+    // Live-3 防回归：同组件从 ?wfInstId=777 切换到新建 ?wfId=999 时，form.wfInstId 归零且明细/附件清空
+    delete routeQuery.wfInstId
+    routeQuery.wfId = '999'
+    const vmWithInit = wrapper.vm as unknown as ConstructorLicenceVm & {
+      attaches: unknown[]
+      init: () => Promise<void>
+    }
+    await vmWithInit.init()
+    await flushPromises()
+
+    expect(vmWithInit.form.wfInstId).toBe('')
+    expect(vmWithInit.form.wfId).toBe('999')
+    expect(vmWithInit.form.ownerName).toBe('')
+    expect(vmWithInit.licenceRecords).toEqual([])
+    expect(vmWithInit.attaches).toEqual([])
   })
 })

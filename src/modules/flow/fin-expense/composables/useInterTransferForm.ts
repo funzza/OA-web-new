@@ -82,11 +82,13 @@ export function useInterTransferForm() {
     () => `${form.applyManName}_${form.inOpenAccountName}_金额:${form.inMoney}(元)_内转资金申请`
   )
 
-  // 保持 form.wfTitle 与计算标题同步（供只读展示与打印）
+  // 保持新建/编辑态 form.wfTitle 与计算标题同步；查看/审批/归档态保留后端 wfBaseMsg.wfTitle
   watch(
     defWfTitle,
     (val) => {
-      form.wfTitle = val
+      if (!base.route.query.wfInstId || base.flowState.value.isFormEdit || !form.wfTitle) {
+        form.wfTitle = val
+      }
     },
     { immediate: true }
   )
@@ -97,12 +99,14 @@ export function useInterTransferForm() {
       form.nextStaffId = nextStaffId
     }
     form.wfTitle = defWfTitle.value
-    const payload: Record<string, unknown> = { ...form }
+    const payload: InterTransferSavePayload = {
+      ...form,
+      wfBaseMsg: base.buildWfBaseMsg(defWfTitle.value, { omit: ['wfInstId', 'isHide'] }),
+      attachs: attaches.value
+    }
     delete payload.applyMan
     delete payload.applyDate
-    payload.wfBaseMsg = base.buildWfBaseMsg(defWfTitle.value, { omit: ['wfInstId', 'isHide'] })
-    payload.attachs = attaches.value
-    return payload as InterTransferSavePayload
+    return payload
   }
 
   function validate(): boolean {
@@ -115,6 +119,8 @@ export function useInterTransferForm() {
   }
 
   async function init() {
+    base.resetFormState()
+    attaches.value = []
     const wfInstId = base.route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
@@ -129,6 +135,7 @@ export function useInterTransferForm() {
       await base.loadTaskLog()
     } else {
       base.initNewForm()
+      form.wfTitle = defWfTitle.value
     }
   }
 

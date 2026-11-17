@@ -33,17 +33,15 @@ export interface FinExpenseFormBase {
   entId: number | string
   /** 所属机构 ID */
   orgId: number | string
-  /** 其余表单专属字段 */
-  [key: string]: unknown
 }
 
 /** 项目选择弹窗回传的项目项（复用 @/api/project/build 的 BuildProjectItem） */
 export interface FinExpenseProjectItem {
   projectId: number | string
   projectName: string
+  projectCode?: string
   projectCateName?: string
   registrantName?: string
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -206,29 +204,35 @@ export const PRIVATE_CAR_TYPE_OPTIONS = [
 /** 履约出场人员费用明细行（旧 PerformanceOfContract.vue:372-385, 677-689） */
 export interface PerformanceOfContractDetailItem {
   /** 出场人姓名 */
-  name: string
+  name?: string
   /** 费用标准 */
-  standard: number | string
+  standard?: number | string
   /** 机票费用 */
-  airFee: number | string
+  airFee?: number | string
   /** 火车票费用 */
-  trainFee: number | string
+  trainFee?: number | string
   /** 打车费用 */
-  taxiFee: number | string
+  taxiFee?: number | string
   /** 住宿费用 */
-  hotelFee: number | string
+  hotelFee?: number | string
   /** 餐费 */
-  mealFee: number | string
+  mealFee?: number | string
   /** 油费 */
-  oilFee: number | string
+  oilFee?: number | string
   /** 其他费用 */
-  otherFee: number | string
+  otherFee?: number | string
   /** 小计（七项费用累加） */
-  subtotal: number | string
+  subtotal?: number | string
   /** 备注 */
-  remark: string
+  remark?: string
   /** 行序号（详情回填时后端返回） */
   seqId?: number | string
+  /** 流程实例 ID */
+  wfInstId?: number | string
+  /** 删除标记 */
+  deleteMark?: number | string
+  /** 创建时间 */
+  createTime?: number | string
 }
 
 /** 履约出场审批表单模型（旧 PerformanceOfContract.vue:292-363） */
@@ -269,8 +273,18 @@ export interface ConstructorExpenseFormModel extends FinExpenseFormBase {
   projectName: string
 }
 
-/** 证照计费明细行（旧 ConstructorLicenceExpense.vue:278-292） */
+/** 证照计费明细行（旧 ConstructorLicenceExpense.vue:278-292 + 后端 DefConstructorLicenceCostRecord / LicenceRecordDto） */
 export interface ConstructorLicenceRecordItem {
+  /** 明细主键 ID */
+  seqId?: number | string
+  /** 流程实例 ID */
+  wfInstId?: number | string
+  /** 证照 ID（后端报表统计 numLicence 依赖，严禁剥离） */
+  licenceId?: number | string
+  /** 证书类别 ID（后端报表统计 numCate 依赖，严禁剥离） */
+  cateId?: number | string
+  /** 证书编号 */
+  licenceNo?: string
   /** 证书类别 */
   upCateName: string
   /** 证书名称 */

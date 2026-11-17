@@ -197,7 +197,7 @@
           <el-input
             v-model="remarkModel"
             :readonly="!isFormEdit"
-            placeholder="请输入备注说明（如有代报销或冲抵事项请在此说明）"
+            :placeholder="isFormEdit ? '请输入备注说明（如有代报销或冲抵事项请在此说明）' : ''"
           />
         </div>
       </el-col>
@@ -223,7 +223,11 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'update-field', field: keyof ReimburseFormModel, value: unknown): void
+  <K extends keyof ReimburseFormModel>(
+    e: 'update-field',
+    field: K,
+    value: ReimburseFormModel[K]
+  ): void
   (e: 'select-project'): void
   (e: 'change-is-project'): void
   (e: 'select-bank-account', item: BankAccountItem): void
@@ -295,8 +299,8 @@ const fetchAccountNumber = (q: string, cb: (res: BankAccountItem[]) => void) =>
 const fetchDepositBank = (q: string, cb: (res: BankAccountItem[]) => void) =>
   queryBankSearch(q, cb, 'depositBank')
 
-function handleSelectBank(item: Record<string, unknown>) {
-  emit('select-bank-account', item as unknown as BankAccountItem)
+function handleSelectBank(item: BankAccountItem) {
+  emit('select-bank-account', item)
 }
 </script>
 

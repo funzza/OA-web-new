@@ -25,7 +25,8 @@ import {
   type TaxpayerSelectItem,
   type BankAccountItem,
   type ExpenseCategoryItem,
-  type TripFlowItem
+  type TripFlowItem,
+  type ReimbursementExtendEntity
 } from '@/api/flow/reimburse'
 import type { BuildProjectItem } from '@/api/project/build'
 import type { ReimburseFormModel, ReimbursementItemModel } from '../types'
@@ -36,6 +37,7 @@ import {
   validateReimburseForSubmit,
   validateAccountForUpdate,
   normalizeReimburseDetailItems,
+  normalizeDateDisplay,
   formatItemsForSubmission
 } from '../utils/reimbursePure'
 import { useReimburseInvoices } from './useReimburseInvoices'
@@ -51,31 +53,35 @@ export function useReimburseForm() {
   const currentOrgName = computed(() => authStore.userInfo?.orgName || '')
   const currentEntId = computed(() => authStore.userInfo?.entId || '')
 
-  const form = reactive<ReimburseFormModel>({
-    wfInstId: '',
-    wfId: '',
-    wfTitle: '',
-    importance: '1',
-    isHide: '0',
-    nextStaffId: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: '',
-    entId: '',
-    orgId: '',
-    taxpayer: '',
-    isProject: '',
-    isCorporateAccount: '',
-    accountOwner: '',
-    depositBank: '',
-    accountNumber: '',
-    invalid: '0',
-    totalAmount: '',
-    remark: '',
-    projectName: '',
-    projectId: ''
-  })
+  function createInitialForm(): ReimburseFormModel {
+    return {
+      wfInstId: '',
+      wfId: '',
+      wfTitle: '',
+      importance: '1',
+      isHide: '0',
+      nextStaffId: '',
+      applyMan: '',
+      applyManName: '',
+      applyDate: '',
+      orgName: '',
+      entId: '',
+      orgId: '',
+      taxpayer: '',
+      isProject: '',
+      isCorporateAccount: '',
+      accountOwner: '',
+      depositBank: '',
+      accountNumber: '',
+      invalid: '0',
+      totalAmount: '',
+      remark: '',
+      projectName: '',
+      projectId: ''
+    }
+  }
+
+  const form = reactive<ReimburseFormModel>(createInitialForm())
 
   const reimbursementItems = ref<ReimbursementItemModel[]>([])
   const attaches = ref<UploadedFileItem[]>([])
@@ -118,10 +124,16 @@ export function useReimburseForm() {
       currentUserId.value === String(route.query.userId || '')
   )
   const accountInvalidFlag = computed(
-    () => route.query.tacheCode === 'PaymentByCashier' && Number(form.invalid) === 1
+    () =>
+      !flowState.value.isH &&
+      route.query.tacheCode === 'PaymentByCashier' &&
+      Number(form.invalid) === 1
   )
   const canUpdateAccount = computed(
-    () => accountInvalidFlag.value && String(form.applyMan) === currentUserId.value
+    () =>
+      !flowState.value.isH &&
+      accountInvalidFlag.value &&
+      String(form.applyMan) === currentUserId.value
   )
 
   // 派生 FlowShell 操作栏按钮显隐
@@ -203,32 +215,47 @@ export function useReimburseForm() {
   }
 
   async function loadBaseData() {
-    try {
-      const [taxes, accounts, cats, trips] = await Promise.all([
-        getTaxpayerSelectListApi(),
-        getBankAccountsApi(),
-        getExpenseCategoryLeafListApi(),
-        getTripForLastYearByUserApi()
-      ])
-      taxNumbers.value = taxes || []
-      bankAccounts.value = accounts || []
-      expenseCategories.value = cats || []
-      canOperateTripFlowList.value = trips || []
-    } catch {
-      // 降级兜底保持可用
+    const [taxes, accounts, cats, trips] = await Promise.all([
+      getTaxpayerSelectListApi().catch(() => [] as TaxpayerSelectItem[]),
+      getBankAccountsApi().catch(() => [] as BankAccountItem[]),
+      getExpenseCategoryLeafListApi().catch(() => [] as ExpenseCategoryItem[]),
+      getTripForLastYearByUserApi().catch(() => [] as TripFlowItem[])
+    ])
+    taxNumbers.value = taxes || []
+    bankAccounts.value = accounts || []
+    expenseCategories.value = cats || []
+    canOperateTripFlowList.value = trips || []
+  }
+
+  function assignDeclaredFields(source: object | null | undefined) {
+    if (!source) return
+    for (const [key, value] of Object.entries(source)) {
+      if (key in form) Reflect.set(form, key, value)
     }
   }
 
   async function init() {
+    Object.assign(form, createInitialForm())
+    reimbursementItems.value = []
+    attaches.value = []
+    taskLogList.value = []
+    opinion.value = ''
+    switchType.value = 1
+    invoicesHook.invoices.value = []
+    invoicesHook.existedInvoiceNumbers.value = []
+    invoicesHook.manualVerificationRequired.value = false
+    invoicesHook.manualVerificationInvoiceCount.value = 0
+
     await loadBaseData()
     const wfInstId = route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
       try {
         const res = await getReimburseInfoApi(String(wfInstId))
-        if (res.wfBaseMsg) Object.assign(form, res.wfBaseMsg)
+        assignDeclaredFields(res.wfBaseMsg)
         if (res.reimbursement) {
-          Object.assign(form, res.reimbursement)
+          assignDeclaredFields(res.reimbursement)
+          form.applyDate = normalizeDateDisplay(form.applyDate)
           invoicesHook.manualVerificationRequired.value =
             res.reimbursement.manualVerificationRequired || false
           invoicesHook.manualVerificationInvoiceCount.value =
@@ -251,7 +278,7 @@ export function useReimburseForm() {
         try {
           const logRes = await pageProcTaskLogApi({
             procInstId: String(route.query.procInstId),
-            pageNum: 1,
+            pageNo: 1,
             pageSize: 100
           })
           taskLogList.value = logRes.list || []
@@ -279,7 +306,7 @@ export function useReimburseForm() {
       form.nextStaffId = nextStaffId
     }
 
-    const reimbursementData: Record<string, unknown> = {
+    const reimbursementData: ReimbursementExtendEntity = {
       ...form,
       wfCode: 'reimburseApply',
       wfTitle: finalWfTitle,

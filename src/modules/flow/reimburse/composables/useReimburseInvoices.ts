@@ -27,6 +27,7 @@ export function useReimburseInvoices(taxpayerRef: Ref<string>) {
   const invoices = ref<ReimburseInvoiceItem[]>([])
   const existedInvoiceNumbers = ref<string[]>([])
   const unSupportFileList = ref<UploadFilterRecord[]>([])
+  const uploadingFileNames = new Set<string>()
 
   const detailVisible = ref(false)
   const currentDetail = ref<ReimburseInvoiceItem | null>(null)
@@ -52,7 +53,10 @@ export function useReimburseInvoices(taxpayerRef: Ref<string>) {
     const ext = fileName.split('.').pop()?.toLowerCase() || ''
     const lowerName = fileName.toLowerCase()
 
-    if (invoices.value.some((f) => (f.fileName || '').toLowerCase() === lowerName)) {
+    if (
+      uploadingFileNames.has(lowerName) ||
+      invoices.value.some((f) => (f.fileName || '').toLowerCase() === lowerName)
+    ) {
       unSupportFileList.value.push({ name: fileName, reason: 'duplicate' })
       return false
     }
@@ -77,14 +81,16 @@ export function useReimburseInvoices(taxpayerRef: Ref<string>) {
     }
     if (!validateFile(rawFile)) return
 
-    let fileToUpload = rawFile
-    const ext = rawFile.name.split('.').pop()?.toLowerCase() || ''
-    if (rawFile.size > MAX_INVOICE_UPLOAD_FILE_SIZE && IMAGE_INVOICE_TYPES.includes(ext)) {
-      ElMessage.warning('发票图片大小超限，正在尝试压缩')
-      fileToUpload = await compressInvoiceImage(rawFile)
-    }
-
+    const lowerRawName = rawFile.name.toLowerCase()
+    uploadingFileNames.add(lowerRawName)
     try {
+      let fileToUpload = rawFile
+      const ext = rawFile.name.split('.').pop()?.toLowerCase() || ''
+      if (rawFile.size > MAX_INVOICE_UPLOAD_FILE_SIZE && IMAGE_INVOICE_TYPES.includes(ext)) {
+        ElMessage.warning('发票图片大小超限，正在尝试压缩')
+        fileToUpload = await compressInvoiceImage(rawFile)
+      }
+
       const res = await uploadAttachmentApi(fileToUpload)
       const uploadedItem = res[0]
       if (!uploadedItem) {
@@ -122,6 +128,8 @@ export function useReimburseInvoices(taxpayerRef: Ref<string>) {
       updateManualVerificationFlag()
     } catch {
       ElMessage.error('文件上传处理异常')
+    } finally {
+      uploadingFileNames.delete(lowerRawName)
     }
   }
 

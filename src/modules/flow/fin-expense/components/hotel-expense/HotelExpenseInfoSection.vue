@@ -9,7 +9,7 @@
             <el-input
               :model-value="form.projectName"
               readonly
-              placeholder="如与项目相关请选择相应项目"
+              :placeholder="isFormEdit ? '如与项目相关请选择相应项目' : ''"
               class="project-input"
               @click="isFormEdit && emit('select-project')"
             />
@@ -74,7 +74,7 @@
           <el-input
             :model-value="daysDisplay"
             readonly
-            placeholder="根据入住时间与离开时间自动计算"
+            :placeholder="isFormEdit ? '根据入住时间与离开时间自动计算' : ''"
           />
         </div>
       </el-col>
@@ -84,7 +84,7 @@
           <el-input
             v-model="expenseModel"
             :readonly="!isFormEdit"
-            placeholder="请填写费用明细及金额"
+            :placeholder="isFormEdit ? '请填写费用明细及金额' : ''"
           />
         </div>
       </el-col>
@@ -97,7 +97,7 @@
           <el-input
             v-model="costOrgModel"
             :readonly="!isFormEdit"
-            placeholder="（中心、部门/项目）"
+            :placeholder="isFormEdit ? '（中心、部门/项目）' : ''"
           />
         </div>
       </el-col>
@@ -135,16 +135,22 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:field', field: string, value: unknown): void
+  <K extends keyof HotelExpenseFormModel>(
+    e: 'update:field',
+    field: K,
+    value: HotelExpenseFormModel[K]
+  ): void
   (e: 'select-project'): void
   (e: 'clear-project'): void
 }>()
 
 /** 生成字段双向绑定代理：读 props.form，写时上报父组件，避免直接修改 prop */
-function createFieldProxy<K extends keyof HotelExpenseFormModel>(field: K) {
+function createFieldProxy<
+  K extends 'guest' | 'roomsNum' | 'checkInDate' | 'leftDate' | 'expense' | 'costOrg' | 'reason'
+>(field: K) {
   return computed<string>({
-    get: () => props.form[field] as string,
-    set: (val: string) => emit('update:field', String(field), val)
+    get: () => String(props.form[field] ?? ''),
+    set: (val: string) => emit('update:field', field, val)
   })
 }
 

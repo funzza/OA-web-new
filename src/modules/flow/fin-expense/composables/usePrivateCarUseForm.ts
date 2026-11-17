@@ -46,7 +46,7 @@ const WF_CODE = 'privateCarUse'
  * 不调 checkForm；业务校验只发生在 onSubmit :888。
  * 故本表单「保存不拦、提交前拦」，与其余 7 个表单口径一致。
  */
-const REQUIRED_CHECKS: Array<{ key: string; message: string }> = [
+const REQUIRED_CHECKS: Array<{ key: keyof PrivateCarUseFormModel; message: string }> = [
   { key: 'useDate', message: '请填写用车时间！' },
   { key: 'carType', message: '请选择车辆类型！' },
   { key: 'beginLocation', message: '请填写用车起始地！' },
@@ -60,7 +60,9 @@ const REQUIRED_CHECKS: Array<{ key: string; message: string }> = [
 ]
 
 /** 表单必填校验：返回首条未通过项（旧 checkForm 逐条 return 语义） */
-export function validatePrivateCarUseForm(form: Record<string, unknown>): {
+export function validatePrivateCarUseForm(
+  form: Pick<PrivateCarUseFormModel, (typeof REQUIRED_CHECKS)[number]['key']>
+): {
   valid: boolean
   message: string
 } {
@@ -129,6 +131,8 @@ export function usePrivateCarUseForm() {
    * 对照旧 getDetail :774-817
    */
   async function init(): Promise<void> {
+    base.resetFormState()
+    attaches.value = []
     const wfInstId = base.route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
@@ -201,7 +205,7 @@ export function usePrivateCarUseForm() {
   const handleSubmit = () =>
     base.handleSubmit({
       validate: () => {
-        const check = validatePrivateCarUseForm(form as unknown as Record<string, unknown>)
+        const check = validatePrivateCarUseForm(form)
         if (!check.valid) {
           ElMessage.warning(check.message)
           return false

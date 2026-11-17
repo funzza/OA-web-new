@@ -60,7 +60,16 @@ export interface ConstructorExpenseEntity {
   projectName?: string
   /** 流程编码（旧代码固定写 'constructorExpense'） */
   wfCode?: string
-  [key: string]: unknown
+  /** 所属企业 / 顶级机构 ID */
+  entId?: number | string
+  /** 所属机构 ID */
+  orgId?: number | string
+  /** 创建时间 */
+  createTime?: number | string
+  /** 完成状态 */
+  finishState?: number | string
+  /** 完成时间 */
+  finishTime?: number | string
 }
 
 /** 建造师费用详情响应 */

@@ -7,7 +7,7 @@
       stripe
       border
       size="small"
-      class="records-table print-none"
+      class="records-table no-print"
     >
       <el-table-column prop="upCateName" label="证书类别" min-width="110" show-overflow-tooltip />
       <el-table-column prop="cateName" label="证书名称" min-width="120" show-overflow-tooltip />
@@ -59,8 +59,8 @@
       </el-table-column>
       <!-- 计费结束时间：由计费周期 + 起始时间推导，只读展示 -->
       <el-table-column label="计费结束时间" width="130" align="center">
-        <template #default="{ row }">
-          {{ dateEndTextOf(row) || '-' }}
+        <template #default="{ $index }">
+          {{ records[$index] ? dateEndTextOf(records[$index]) || '-' : '-' }}
         </template>
       </el-table-column>
     </el-table>
@@ -118,8 +118,8 @@ const props = withDefaults(
 )
 
 /** el-table 插槽行类型为 DefaultRow，此处收敛为明细行类型后再调用推导函数 */
-function dateEndTextOf(row: unknown): string {
-  return props.dateEndText(row as ConstructorLicenceRecordItem)
+function dateEndTextOf(row: ConstructorLicenceRecordItem): string {
+  return props.dateEndText(row)
 }
 
 /** 计费周期展示名（旧模板 :117-122） */
@@ -204,6 +204,11 @@ function percentClass(value: number | string): string {
 }
 
 @media print {
+  .records-table,
+  .no-print {
+    display: none !important;
+  }
+
   .print-area {
     display: block !important;
   }

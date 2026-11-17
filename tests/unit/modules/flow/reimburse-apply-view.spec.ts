@@ -8,6 +8,7 @@ import * as reimburseApi from '@/api/flow/reimburse'
 import * as buildApi from '@/api/project/build'
 import * as instApi from '@/api/flow/inst'
 import * as fileApi from '@/api/file'
+import { http } from '@/core/http'
 import type { ReimburseFormModel } from '@/modules/flow/reimburse/types'
 
 interface ReimburseApplyVm {
@@ -317,5 +318,146 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
 
     expect(previewSpy).toHaveBeenCalledWith(expect.objectContaining({ fileId: '10086' }))
     expect(windowOpenSpy).toHaveBeenCalledWith('/mock/preview/10086', '_blank')
+  })
+
+  it('P0-1 防回归：getReimburseInfoApi 传平铺 { wfInstId } 而非双层 { params: { wfInstId } }', async () => {
+    vi.restoreAllMocks()
+    const httpGetSpy = vi.spyOn(http, 'get').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 888, wfTitle: '报销详情' }
+    })
+    await reimburseApi.getReimburseInfoApi('888')
+    expect(httpGetSpy).toHaveBeenCalledWith('/reimburse/getInfo', { wfInstId: '888' })
+  })
+
+  it('P1-2 防回归：归档只读态 (isH=1) 下即使 invalid=1 也绝不展示更正账户按钮与告警', async () => {
+    routeQuery.isH = '1'
+    routeQuery.tacheCode = 'PaymentByCashier'
+    routeQuery.userId = '1001'
+    routeQuery.wfInstId = '888'
+
+    vi.spyOn(reimburseApi, 'getReimburseInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 888, wfTitle: '张三_报销' },
+      reimbursement: { wfInstId: 888, applyMan: '1001', invalid: '1', totalAmount: 100 },
+      reimbursementItems: []
+    })
+
+    const wrapper = mount(ReimburseApplyView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.btn-update-account').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('收款账户信息有误，请修订！')
+  })
+
+  it('P1-3 & P1-4 防回归：详情回填格式化毫秒时间戳 applyDate、过滤未声明脏字段，且审批日志传 pageNo: 1', async () => {
+    routeQuery.wfInstId = '888'
+    routeQuery.procInstId = 'proc-888'
+
+    vi.spyOn(reimburseApi, 'getReimburseInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 888, wfTitle: '张三_报销' },
+      reimbursement: {
+        wfInstId: 888,
+        applyMan: '1001',
+        applyDate: 1715472000000,
+        totalAmount: 100,
+        manualVerificationRequired: true,
+        manualVerificationInvoiceCount: 2
+      },
+      reimbursementItems: []
+    })
+
+    const wrapper = mount(ReimburseApplyView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as ReimburseApplyVm
+    expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(Reflect.get(vm.form, 'manualVerificationRequired')).toBeUndefined()
+    expect(instApi.pageProcTaskLogApi).toHaveBeenCalledWith({
+      procInstId: 'proc-888',
+      pageNo: 1,
+      pageSize: 100
+    })
+  })
+
+  it('Live-2 防回归：loadBaseData 中 getBankAccountsApi 失败不連坐清空费用归属单位与报销类型下拉', async () => {
+    vi.spyOn(reimburseApi, 'getBankAccountsApi').mockRejectedValue(new Error('code=-1'))
+
+    const wrapper = mount(ReimburseApplyView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const paymentSection = wrapper.findComponent({ name: 'PaymentInfoSection' })
+    const itemsTable = wrapper.findComponent({ name: 'ReimbursementItemsTable' })
+    expect(paymentSection.props('taxNumbers')).toHaveLength(1)
+    expect(itemsTable.props('expenseCategories')).toHaveLength(2)
+  })
+
+  it('Live-3 防回归：同路由从 ?wfInstId=888 切换到新建 ?wfId=999 时，form.wfInstId 归零且明细/附件/日志清空', async () => {
+    routeQuery.wfInstId = '888'
+    routeQuery.procInstId = 'proc-888'
+
+    vi.spyOn(reimburseApi, 'getReimburseInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 888, wfTitle: '张三_旧报销单' },
+      reimbursement: {
+        wfInstId: 888,
+        applyMan: '1001',
+        remark: '旧备注',
+        totalAmount: 500
+      },
+      attaches: [{ fileId: 'att-1', fileName: 'old.pdf' }],
+      reimbursementItems: [
+        {
+          id: 'item-1',
+          expenseType: 1,
+          haveInvoice: 0,
+          amount: 500,
+          expenseDate: 0,
+          description: '旧明细'
+        }
+      ]
+    })
+    vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
+      list: [
+        { actName: '部门审批', dealUserName: '李四', actionName: '同意', dealTime: '2026-01-01' }
+      ],
+      total: 1,
+      pageSize: 100,
+      pages: 1
+    })
+
+    const wrapper = mount(ReimburseApplyView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as ReimburseApplyVm & {
+      reimbursementItems: unknown[]
+      attaches: unknown[]
+      taskLogList: unknown[]
+      init: () => Promise<void>
+    }
+    expect(vm.form.wfInstId).toBe(888)
+    expect(vm.form.remark).toBe('旧备注')
+    expect(vm.reimbursementItems).toHaveLength(1)
+    expect(vm.attaches).toHaveLength(1)
+    expect(vm.taskLogList).toHaveLength(1)
+
+    // 切换到新建态 ?wfId=999
+    delete routeQuery.wfInstId
+    delete routeQuery.procInstId
+    routeQuery.wfId = '999'
+    await vm.init()
+    await flushPromises()
+
+    expect(vm.form.wfInstId).toBe('')
+    expect(vm.form.wfId).toBe('999')
+    expect(vm.form.remark).toBe('')
+    expect(vm.reimbursementItems).toEqual([])
+    expect(vm.attaches).toEqual([])
+    expect(vm.taskLogList).toEqual([])
   })
 })

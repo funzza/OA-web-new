@@ -54,7 +54,7 @@
         <BoardExpenseInfoSection
           :form="form"
           :is-form-edit="flowState.isFormEdit"
-          @update-field="handleUpdateField"
+          @update:field="handleUpdateField"
           @select-project="showProjectModal = true"
           @clear-project="clearProject"
         />
@@ -70,12 +70,10 @@
       </FlowSection>
 
       <!-- 流程审批记录（打印态随表单展示） -->
-      <div id="section-logs">
-        <FinExpenseTaskLogSection :logs="taskLogList" />
-      </div>
+      <FinExpenseTaskLogSection :logs="taskLogList" />
 
       <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="print-none instructions-wrap">
+      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
         <ol class="instructions-list">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
@@ -101,7 +99,7 @@
  * 单份模板按 flowState.isFormEdit 切换编辑/只读（AGENTS.md §6）。
  */
 
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowInstructions from '@/flow/components/FlowInstructions.vue'
@@ -154,6 +152,13 @@ const instructions = [
 onMounted(() => {
   init()
 })
+
+watch(
+  () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+  () => {
+    void init()
+  }
+)
 </script>
 
 <style scoped lang="scss">
@@ -190,6 +195,18 @@ onMounted(() => {
     margin: 0;
     padding-left: 20px;
     line-height: 1.8;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  :deep(.no-print),
+  :deep(.print-none) {
+    display: none !important;
   }
 }
 </style>

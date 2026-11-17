@@ -186,10 +186,10 @@ export function verifyBankAccount(bankAccount: string): boolean {
   if (bankAccountCharArr.length !== 19) {
     return false
   }
-  // 3. 将字符数组转为数字数组（非数字字符被跳过，复刻旧行为）
+  // 3. 将字符数组转为数字数组（非数字或空白字符被跳过，复刻旧行为并修补空格转0漏洞）
   const bankAccountNumArr: number[] = []
   bankAccountCharArr.forEach((item) => {
-    if (!(Number(item) >= 0)) {
+    if (item.trim() === '' || !(Number(item) >= 0)) {
       return false
     }
     bankAccountNumArr.push(Number(item))

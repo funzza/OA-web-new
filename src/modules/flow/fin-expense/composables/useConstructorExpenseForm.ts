@@ -70,12 +70,13 @@ export function useConstructorExpenseForm() {
   /** 流程标题（旧 computed.defWfTitle :356-358） */
   const defWfTitle = computed(() => `${form.applyManName}_建造师费用审批申请表`)
 
-  // 旧页面标题输入框直接绑定 defWfTitle（只读），此处同步回 form.wfTitle，
-  // 供共享申请信息区展示；载荷中实体 wfTitle 随之带上计算值（后端实体无该字段，忽略）
+  // 新建/编辑态随申请人同步表单标题；查看/审批/归档态保留后端 wfBaseMsg.wfTitle
   watch(
     defWfTitle,
     (val) => {
-      form.wfTitle = val
+      if (!base.route.query.wfInstId || base.flowState.value.isFormEdit || !form.wfTitle) {
+        form.wfTitle = val
+      }
     },
     { immediate: true }
   )
@@ -133,6 +134,8 @@ export function useConstructorExpenseForm() {
 
   /** 初始化（旧 init :376-392） */
   async function init(): Promise<void> {
+    base.resetFormState()
+    attaches.value = []
     const wfInstId = base.route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
@@ -143,6 +146,7 @@ export function useConstructorExpenseForm() {
       }
     } else {
       base.initNewForm()
+      form.wfTitle = defWfTitle.value
     }
     await base.loadTaskLog()
   }
@@ -152,11 +156,14 @@ export function useConstructorExpenseForm() {
     if (nextStaffId !== undefined && nextStaffId !== null) {
       form.nextStaffId = nextStaffId
     }
-    const entity: Record<string, unknown> = { ...form, wfCode: WF_CODE }
+    const entity: ConstructorExpenseEntity = {
+      ...form,
+      wfCode: WF_CODE,
+      hiringDate: formatDateToTimeStamp(form.hiringDate)
+    }
     delete entity.applyDate
-    entity.hiringDate = formatDateToTimeStamp(form.hiringDate)
     return {
-      constructorExpenseExtend: entity as ConstructorExpenseEntity,
+      constructorExpenseExtend: entity,
       wfBaseMsg: base.buildWfBaseMsg(defWfTitle.value),
       attaches: attaches.value
     }

@@ -30,6 +30,7 @@
         </el-select>
       </div>
       <el-button type="primary" @click="handleSearch">搜索</el-button>
+      <el-button @click="handleReset">重置</el-button>
     </div>
 
     <el-table
@@ -146,18 +147,24 @@ function handleSearch() {
   fetchProjects()
 }
 
+function handleReset() {
+  keyword.value = ''
+  registrant.value = ''
+  pageNo.value = 1
+  fetchProjects()
+}
+
 function onPageChange(page: number) {
   pageNo.value = page
   fetchProjects()
 }
 
-function handleRowSelect(row: unknown) {
-  const item = row as BidProjectItem
-  selectedBidId.value = item.bidId as string | number
-  selectedProject.value = item
+function handleRowSelect(row: BidProjectItem) {
+  selectedBidId.value = row.bidId ?? ''
+  selectedProject.value = row
 }
 
-function handleRowClick(row: unknown) {
+function handleRowClick(row: BidProjectItem) {
   handleRowSelect(row)
 }
 
@@ -168,6 +175,7 @@ function handleConfirm() {
 }
 
 function onVisibleChange(val: boolean) {
+  emit('update:visible', val)
   if (!val) emit('cancel')
 }
 
@@ -175,6 +183,8 @@ watch(
   () => props.visible,
   (val) => {
     if (val) {
+      keyword.value = ''
+      registrant.value = ''
       selectedBidId.value = ''
       selectedProject.value = null
       pageNo.value = 1

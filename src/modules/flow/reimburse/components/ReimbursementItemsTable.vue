@@ -36,7 +36,7 @@
 
       <!-- 报销类型 -->
       <el-table-column prop="expenseType" label="报销类型" min-width="160">
-        <template #default="{ row }">
+        <template #default="{ row, $index }">
           <el-select
             v-if="isFormEdit"
             v-model="row.expenseType"
@@ -44,6 +44,7 @@
             clearable
             placeholder="请选择报销类型"
             class="full-width"
+            @change="(val) => items[$index] && handleExpenseTypeChange(items[$index], val)"
           >
             <el-option
               v-for="cat in expenseCategories"
@@ -104,7 +105,7 @@
 
       <!-- 日期/出差流程 -->
       <el-table-column label="费用日期 / 关联出差" min-width="170">
-        <template #default="{ row }">
+        <template #default="{ row, $index }">
           <div v-if="isTrip(row.expenseType)">
             <el-select
               v-if="isFormEdit"
@@ -112,7 +113,7 @@
               placeholder="请选择出差流程"
               class="full-width"
               clearable
-              @change="(val) => handleTripFlowChange(row, val)"
+              @change="(val) => items[$index] && handleTripFlowChange(items[$index], val)"
             >
               <el-option
                 v-for="trip in canOperateTripFlowList"
@@ -144,13 +145,17 @@
       <!-- 报销说明 -->
       <el-table-column prop="description" label="报销说明" min-width="140">
         <template #default="{ row }">
-          <el-input v-model="row.description" :readonly="!isFormEdit" placeholder="报销事由" />
+          <el-input
+            v-model="row.description"
+            :readonly="!isFormEdit"
+            :placeholder="isFormEdit ? '报销事由' : ''"
+          />
         </template>
       </el-table-column>
 
       <!-- 报销凭证 -->
       <el-table-column label="报销凭证" min-width="120">
-        <template #default="{ row }">
+        <template #default="{ row, $index }">
           <div class="voucher-box">
             <div v-for="(vf, vIdx) in row.voucherFiles" :key="vIdx" class="voucher-item">
               <span class="link-text" @click="$emit('preview-file', vf.fileId)"
@@ -161,11 +166,11 @@
               /></el-icon>
             </div>
             <el-button
-              v-if="isFormEdit"
+              v-if="isFormEdit && items[$index]"
               link
               type="success"
               size="small"
-              @click="onTriggerUploadVoucher(row)"
+              @click="onTriggerUploadVoucher(items[$index])"
             >
               <el-icon><Plus /></el-icon> 上传凭证
             </el-button>
@@ -181,7 +186,10 @@
               <span class="link-text" @click="$emit('preview-file', inv.fileId)">
                 {{ truncateName((inv.consumptionType || '').trim()) }}_¥{{ inv.amountTotal }}
               </span>
-              <el-icon v-if="isFormEdit" class="del-btn" @click="onDeleteInvoice(row, inv, iIdx)"
+              <el-icon
+                v-if="isFormEdit && items[$index]"
+                class="del-btn"
+                @click="onDeleteInvoice(items[$index], inv, iIdx)"
                 ><Close
               /></el-icon>
               <template v-else>
@@ -202,13 +210,13 @@
                 >
               </template>
             </div>
-            <div v-if="isFormEdit" class="invoice-actions">
+            <div v-if="isFormEdit && items[$index]" class="invoice-actions">
               <el-button
                 v-if="row.invoiceBindings?.length > 0"
                 link
                 type="danger"
                 size="small"
-                @click="onClearRowInvoices(row)"
+                @click="onClearRowInvoices(items[$index])"
                 >清空本行</el-button
               >
               <el-button
@@ -216,7 +224,7 @@
                 type="success"
                 size="small"
                 :disabled="Number(row.haveInvoice) === 0"
-                @click="onOpenInvoiceModal(row, $index)"
+                @click="onOpenInvoiceModal(items[$index], $index)"
               >
                 <el-icon><Plus /></el-icon> 选择发票
               </el-button>
@@ -256,7 +264,8 @@ import {
   isTripCategory,
   formatAmount,
   truncateName,
-  applyTripFlowSelection
+  applyTripFlowSelection,
+  applyExpenseTypeChange
 } from '../utils/reimburseTableHelpers'
 
 const props = defineProps<{
@@ -278,26 +287,32 @@ const emit = defineEmits<{
   ): void
   (e: 'clear-row-invoices', row: ReimbursementItemModel): void
   (e: 'preview-file', fileId: number | string): void
-  (e: 'show-detail', inv: unknown): void
-  (e: 'show-flow', wfInstId: unknown): void
+  (e: 'show-detail', inv: ReimburseInvoiceBinding): void
+  (e: 'show-flow', wfInstId: string | number | null | undefined): void
 }>()
 
 const voucherFileInputRef = ref<HTMLInputElement | null>(null)
 const currentUploadRow = ref<ReimbursementItemModel | null>(null)
 
-const getCatName = (id: unknown) => getCategoryName(id as string, props.expenseCategories)
-const isTrip = (id: unknown) => isTripCategory(id as string, props.expenseCategories)
+const getCatName = (id: string | number | null | undefined) =>
+  getCategoryName(id, props.expenseCategories)
+const isTrip = (id: string | number | null | undefined) =>
+  isTripCategory(id, props.expenseCategories)
 
-const onOpenInvoiceModal = (row: unknown, idx: number) =>
-  emit('open-invoice-modal', row as ReimbursementItemModel, idx)
-const onDeleteInvoice = (row: unknown, inv: unknown, idx: number) =>
-  emit('delete-invoice', row as ReimbursementItemModel, inv as ReimburseInvoiceBinding, idx)
-const onClearRowInvoices = (row: unknown) =>
-  emit('clear-row-invoices', row as ReimbursementItemModel)
-const onTriggerUploadVoucher = (row: unknown) => triggerUploadVoucher(row as ReimbursementItemModel)
+const onOpenInvoiceModal = (row: ReimbursementItemModel, idx: number) =>
+  emit('open-invoice-modal', row, idx)
+const onDeleteInvoice = (row: ReimbursementItemModel, inv: ReimburseInvoiceBinding, idx: number) =>
+  emit('delete-invoice', row, inv, idx)
+const onClearRowInvoices = (row: ReimbursementItemModel) => emit('clear-row-invoices', row)
+const onTriggerUploadVoucher = (row: ReimbursementItemModel) => triggerUploadVoucher(row)
 
-const handleTripFlowChange = (row: unknown, val: unknown) =>
-  applyTripFlowSelection(row as ReimbursementItemModel, val, props.canOperateTripFlowList)
+const handleExpenseTypeChange = (
+  row: ReimbursementItemModel,
+  val: string | number | null | undefined
+) => applyExpenseTypeChange(row, val, props.expenseCategories)
+
+const handleTripFlowChange = (row: ReimbursementItemModel, val: unknown) =>
+  applyTripFlowSelection(row, val, props.canOperateTripFlowList)
 
 const triggerUploadVoucher = (row: ReimbursementItemModel) => {
   currentUploadRow.value = row
@@ -310,7 +325,7 @@ async function onVoucherFileChange(e: Event) {
   for (let i = 0; i < files.length; i++) {
     try {
       const res = await uploadAttachmentApi(files[i])
-      if (res[0]) currentUploadRow.value.voucherFiles.push(res[0] as never)
+      if (res[0]) currentUploadRow.value.voucherFiles.push(res[0])
     } catch {
       ElMessage.error('凭证上传失败')
     }

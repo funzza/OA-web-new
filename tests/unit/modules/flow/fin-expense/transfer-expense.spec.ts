@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import InterTransferApplyView from '@/modules/flow/fin-expense/views/InterTransferApplyView.vue'
 import ExpenseApprovalView from '@/modules/flow/fin-expense/views/ExpenseApprovalView.vue'
+import { flowFinExpenseRoutes } from '@/modules/flow/fin-expense/routes'
 import {
   useInterTransferForm,
   validateInterTransfer
@@ -330,6 +331,25 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
       await init()
       expect(form.isProject).toBe('0')
       expect(form.isProjectName).toBe('否')
+    })
+
+    it('详情回填：后端 isProject 为空串 ""（Jackson2Object null 序列化）时兜底为 "1"', async () => {
+      routeQuery.wfInstId = '999'
+      vi.spyOn(finExpenseApi, 'getExpApprovalApi').mockResolvedValue({
+        wfBaseMsg: { wfInstId: 999 },
+        finexpense: { isProject: '' }
+      } as never)
+      const { form, init } = useExpenseApprovalForm()
+      await init()
+      expect(form.isProject).toBe('1')
+      expect(form.isProjectName).toBe('是')
+    })
+
+    it('Live-1 防回归：flowFinExpenseRoutes 全部 8 条路由均配置 skipMenuAuth: true', () => {
+      expect(flowFinExpenseRoutes).toHaveLength(8)
+      for (const route of flowFinExpenseRoutes) {
+        expect(route.meta?.skipMenuAuth).toBe(true)
+      }
     })
 
     it('isProject 切为否时清空项目相关字段', () => {

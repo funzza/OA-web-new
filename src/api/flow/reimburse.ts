@@ -13,6 +13,9 @@ import { createFlowFormApi, type WfBaseMsgPayload, type FlowFormApi } from '@/ap
 /** 发票核验原始数据及关联信息 */
 export interface InvoiceItem {
   fileId: number | string
+  recordId?: number | string
+  wfInstId?: number | string
+  itemId?: number | string
   fileName?: string
   invoiceNumber?: string
   invoiceName?: string
@@ -33,28 +36,41 @@ export interface InvoiceItem {
   allocatedAmount?: number
   fullAllocated?: boolean
   checked?: boolean
-  [key: string]: unknown
 }
 
 /** 报销明细行中关联的发票项 */
 export interface ReimbursementInvoiceBinding {
   fileId: number | string
+  recordId?: number | string
+  wfInstId?: number | string
+  itemId?: number | string
   consumptionType?: string
   fileName?: string
   amountTotal?: number | string
+  amountUsed?: number | string
   allocatedAmount?: number
   invoiceNumber?: string
+  invoiceName?: string
+  taxAmount?: number | string
+  buyerName?: string
+  buyerTaxId?: string
+  sellerName?: string
+  sellerTaxId?: string
+  issueDate?: number | string
+  verificationResult?: string
+  requiredVerification?: boolean
   status?: { icon: string; type: string }
   verificationStatus?: boolean
   verificationResultMsg?: string
   manualVerificationRequired?: boolean
   fullAllocated?: boolean
-  [key: string]: unknown
 }
 
 /** 报销明细行 DTO */
 export interface ReimbursementItemDto {
   id?: string | number
+  itemId?: string | number
+  wfInstId?: string | number
   expenseType: string | number | null
   haveInvoice: number | string
   amount: number | string | null
@@ -68,7 +84,6 @@ export interface ReimbursementItemDto {
   relevanceTripFlow?: string | number | null
   relevanceTripFlowTitle?: string | null
   relevanceTripDays?: number | string | null
-  [key: string]: unknown
 }
 
 /** 费用报销业务实体（对应后端 ReimbursementExtend） */
@@ -87,8 +102,9 @@ export interface ReimbursementExtendEntity {
   entId?: number | string
   orgId?: number | string
   taxpayer?: string
-  isProject?: number | string
-  isCorporateAccount?: number | string
+  isProject?: number | string | null
+  isCorporateAccount?: number | string | null
+  bankAccountId?: number | string
   accountOwner?: string
   depositBank?: string
   accountNumber?: string
@@ -97,9 +113,11 @@ export interface ReimbursementExtendEntity {
   remark?: string
   projectName?: string
   projectId?: number | string
+  createTime?: number | string
+  finishState?: number | string
+  finishTime?: number | string
   manualVerificationRequired?: boolean
   manualVerificationInvoiceCount?: number
-  [key: string]: unknown
 }
 
 /** 报销流程详情响应 */
@@ -108,7 +126,6 @@ export interface ReimburseDetailResponse {
   reimbursement?: ReimbursementExtendEntity
   reimbursementItems?: ReimbursementItemDto[]
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 报销流程保存/提交请求载荷 */
@@ -133,32 +150,35 @@ export interface TaxpayerSelectItem {
   identificationId: number | string
   taxNumber: string
   nameView: string
-  [key: string]: unknown
 }
 
 /** 银行账户数据项 */
 export interface BankAccountItem {
   accountId?: number | string
+  userId?: number | string
+  entId?: number | string
   isCorporateAccount?: number | string
   accountOwner?: string
   accountNumber?: string
   depositBank?: string
+  valid?: number | string
   invalid?: number | string
-  [key: string]: unknown
 }
 
 /** 费用报销科目叶子节点 */
 export interface ExpenseCategoryItem {
   id: number | string
   name: string
-  [key: string]: unknown
+  parentId?: number | string
+  entId?: number | string
 }
 
 /** 近一年出差流程项 */
 export interface TripFlowItem {
   wfInstId: number | string
   wfTitle: string
-  [key: string]: unknown
+  totalDays?: number | string
+  tripDays?: number | string
 }
 
 /** 更正银行账户载荷 */
@@ -179,12 +199,10 @@ export const reimburseFlowApi: FlowFormApi<ReimburseDetailResponse, ReimburseSav
 
 /**
  * 获取费用报销详情
- * 对照旧前端 ReimburseApply.vue:788，GET /reimburse/getInfo
+ * 对照旧前端 ReimburseApply.vue:799，GET /reimburse/getInfo?wfInstId=
  */
 export function getReimburseInfoApi(wfInstId: number | string) {
-  return http.get<ReimburseDetailResponse>('/reimburse/getInfo', {
-    params: { wfInstId }
-  })
+  return http.get<ReimburseDetailResponse>('/reimburse/getInfo', { wfInstId })
 }
 
 /**

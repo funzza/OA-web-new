@@ -111,7 +111,7 @@
       <FinExpenseTaskLogSection :logs="taskLogList" />
 
       <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="instructions-wrap">
+      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
         <ol class="instructions-list">
           <li>请依次填写建造师姓名、专业类别、聘用时间与收款银行账户信息。</li>
           <li>银行账号须为 19 位数字，提交前将进行账号合法性校验。</li>
@@ -135,7 +135,7 @@
  * 说明 2：旧银行账号用 type="number"（无法输入前导零），新实现改文本输入。
  */
 
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowInstructions from '@/flow/components/FlowInstructions.vue'
@@ -175,6 +175,13 @@ const sections = computed<FlowSectionItem[]>(() => [
 onMounted(() => {
   init()
 })
+
+watch(
+  () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+  () => {
+    void init()
+  }
+)
 </script>
 
 <style scoped lang="scss">
@@ -220,6 +227,18 @@ onMounted(() => {
     margin: 0;
     padding-left: 20px;
     line-height: 1.8;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  :deep(.no-print),
+  :deep(.print-none) {
+    display: none !important;
   }
 }
 </style>

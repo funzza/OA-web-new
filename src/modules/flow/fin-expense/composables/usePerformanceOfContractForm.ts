@@ -52,12 +52,12 @@ const EDITABLE_USER_ID = '424209072271360'
  * 不增删键，保证与旧代码 `items = res.data.performanceOfContract.details || []` 等价。
  */
 function toFormDetails(rows: ApiDetailRow[] | undefined): PerformanceOfContractDetailItem[] {
-  return (rows ?? []) as unknown as PerformanceOfContractDetailItem[]
+  return rows ?? []
 }
 
-/** 表单明细行 → 接口层明细行（同上，仅类型桥接，值原样透传） */
+/** 表单明细行 → 接口层明细行（值原样透传） */
 function toApiDetails(rows: PerformanceOfContractDetailItem[]): ApiDetailRow[] {
-  return rows as unknown as ApiDetailRow[]
+  return rows
 }
 
 /**
@@ -173,8 +173,14 @@ export function usePerformanceOfContractForm() {
   /** 费用总计只读态（旧 :105 `:readonly="!editable || !isFormEdit"`） */
   const totalCostReadonly = computed(() => !editable.value || !base.flowState.value.isFormEdit)
 
-  /** 额外「提交」按钮显隐（旧 :19 `v-if='editable && isOprate'`） */
+  /** 额外「提交」按钮显隐（旧 :19 `v-if='editable && isOprate'`，与普通审批「提交」互斥） */
   const canDoUpdate = computed(() => editable.value && base.flowState.value.isOprate)
+
+  /** 动作栏按钮显隐：当白名单审批人展示专属 `#extra-actions` 提交按钮时，隐藏壳层默认 `showFinishProc` 防止双「提交」按钮并存 */
+  const shellActions = computed(() => ({
+    ...base.shellActions.value,
+    showFinishProc: base.shellActions.value.showFinishProc && !canDoUpdate.value
+  }))
 
   /** 重算指定行小计并汇总总计（旧 input(detail) 入口） */
   function recalcRow(index: number): void {
@@ -203,6 +209,9 @@ export function usePerformanceOfContractForm() {
    * wfBaseMsg 与 performanceOfContract 均按表单已声明键回填，明细行整体替换
    */
   async function init(): Promise<void> {
+    base.resetFormState()
+    items.value = []
+    attaches.value = []
     const wfInstId = route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
@@ -232,8 +241,9 @@ export function usePerformanceOfContractForm() {
 
   /**
    * 组装保存/提交载荷（旧 getUploadData :737-767）
-   * 旧代码只挑约定字段组装 performanceOfContract，其余表单键不入载荷；
-   * wfBaseMsg 旧代码不发 isHide，故按 omit 剔除。
+   * 旧代码未把 applyDate 拷入 formInfo，`new Date(this.formInfo.applyDate).getTime()` 为 NaN，
+   * 经 JSON.stringify 序列化为 `applyDate: null`（后端 updateByPrimaryKeySelective 保留原库精确时间戳），
+   * 此处显式置 `null` 严格对齐旧契约，避免将 `'YYYY-MM-DD'` 转为 `08:00:00` 覆盖原库时间。
    */
   function buildSavePayload(
     nextStaffId?: string | number | null
@@ -250,7 +260,7 @@ export function usePerformanceOfContractForm() {
         cause: form.cause,
         flowDate: form.flowDate,
         details: toApiDetails(items.value),
-        applyDate: new Date(form.applyDate).getTime()
+        applyDate: null
       },
       attaches: attaches.value
     }
@@ -284,19 +294,19 @@ export function usePerformanceOfContractForm() {
     })
 
   /**
-   * 审批调度：先落库明细与总计，再调度流程
-   * 旧 doUpdate :779-789（POST update）→ onFinishProc :603-632（意见必填 + 选人）
-   * → doFinishTask :633-640（POST finishTask）
-   * 选人分支下 actionController.finishProcess 会把 nextStaffId 透传给 onFinish，
-   * 此处继续传给 finishTaskApi，保持与旧代码一致的下一步处理人语义。
+   * 审批调度：
+   * - 非白名单审批人（旧 :20 `v-else-if='isOprate'` → `onFinishProc` :603-632）：仅校验意见并调 `finishTask`；
+   * - 白名单审批人（旧 :19 `v-if='editable && isOprate'` → `doUpdate` :779-789 → `onFinishProc`）：先调 `updatePerformanceOfContractApi` 落库明细与总计，再调 `finishTask`。
    */
-  const handleFinishProc = () =>
+  const runFinishWithOptionalUpdate = (shouldUpdate: boolean) =>
     actionController.finishProcess({
       taskId: route.query.taskId as string,
       wfId: form.wfId,
       note: opinion.value,
       onFinish: async (nextStaffId?: string | number | null) => {
-        await updatePerformanceOfContractApi(buildUpdatePayload())
+        if (shouldUpdate) {
+          await updatePerformanceOfContractApi(buildUpdatePayload())
+        }
         const payload: FinishTaskPayload = {
           taskId: route.query.taskId as string,
           note: opinion.value
@@ -308,14 +318,13 @@ export function usePerformanceOfContractForm() {
       }
     })
 
+  const handleFinishProc = () => runFinishWithOptionalUpdate(editable.value)
+
   /**
    * 额外「提交」按钮（旧 :19 `v-if='editable && isOprate'` → doUpdate :779-789）
-   * 旧代码该按钮与动作栏调度按钮互斥（v-if / v-else-if），且链路为
-   * 「POST update 落库 → onFinishProc → finishTask」；
-   * 此处按主 Agent 要求与动作栏提交并存，直接复用同一条
-   * 「先 update 落库、再 finishTask 调度」链路，避免重复落库。
+   * 先调 `POST /performanceOfContract/update` 落库明细与总计，再走 `onFinishProc -> finishTask`。
    */
-  const handleDoUpdate = () => handleFinishProc()
+  const handleDoUpdate = () => runFinishWithOptionalUpdate(true)
 
   /** 选择关联项目（旧 onProjectOk :664-669） */
   function handleSelectProject(project: BuildProjectItem) {
@@ -343,6 +352,7 @@ export function usePerformanceOfContractForm() {
     totalCostReadonly,
     canDoUpdate,
     ...base,
+    shellActions,
     init,
     buildSavePayload,
     buildUpdatePayload,

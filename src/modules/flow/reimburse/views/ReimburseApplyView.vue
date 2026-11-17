@@ -151,7 +151,7 @@
       </FlowSection>
 
       <!-- 流程审批记录（打印区域与审核记录） -->
-      <div v-if="taskLogList.length > 0" class="task-log-section">
+      <div v-if="taskLogList.length > 0" id="section-logs" class="task-log-section">
         <div class="task-log-title">流程审批记录</div>
         <div v-for="(log, lIdx) in taskLogList" :key="lIdx" class="task-log-item">
           <span><strong>审批节点：</strong>{{ log.actName }}</span>
@@ -161,9 +161,10 @@
           <span class="w-full"><strong>审批意见：</strong>{{ log.suggest || '-' }}</span>
         </div>
       </div>
+      <div v-else id="section-logs" />
 
       <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="print-none instructions-wrap">
+      <FlowInstructions v-if="flowState.isFormEdit" class="no-print print-none instructions-wrap">
         <ol class="instructions-list">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
@@ -205,7 +206,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { buildOnlinePreviewUrl } from '@/api/file'
@@ -221,6 +222,7 @@ import InvoiceSelectDialog from '../components/InvoiceSelectDialog.vue'
 import InvoiceDetailDialog from '../components/InvoiceDetailDialog.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import type { ReimburseFormModel } from '../types'
+import { REIMBURSE_INSTRUCTIONS } from '../utils/reimburseTableHelpers'
 import { useReimburseForm } from '../composables/useReimburseForm'
 
 const route = useRoute()
@@ -264,33 +266,33 @@ const {
   handleUpdateAccount
 } = useReimburseForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请人信息', number: '01' },
-  { id: 'section-payment', title: '收款信息', number: '02' },
-  ...(flowState.value.isFormEdit
-    ? [{ id: 'section-invoices', title: '发票管理', number: '03' }]
-    : []),
-  { id: 'section-items', title: '费用明细', number: '04' },
-  { id: 'section-attaches', title: '单据附件', number: '05' },
-  { id: 'section-logs', title: '审批记录', number: '06' }
-])
+const sections = computed<FlowSectionItem[]>(() => {
+  const raw = [
+    { id: 'section-base', title: '申请人信息' },
+    { id: 'section-payment', title: '收款信息' },
+    ...(flowState.value.isFormEdit ? [{ id: 'section-invoices', title: '发票管理' }] : []),
+    { id: 'section-items', title: '费用明细' },
+    { id: 'section-attaches', title: '单据附件' },
+    { id: 'section-logs', title: '审批记录' }
+  ]
+  return raw.map((sec, idx) => ({
+    ...sec,
+    number: String(idx + 1).padStart(2, '0')
+  }))
+})
 
-const instructions = [
-  '请按顺序填写表单：选择费用归属单位，上传发票进行核验，添加报销明细，填写报销金额，选择关联发票等。',
-  '若为对公付款，请填写收款单位全称；非对公付款请填写收款人姓名，须与银行账户一致。',
-  '所上传发票需与费用归属单位的税号一致。支持 PDF、OFD、图片（JPG、JPEG、PNG、BMP）。',
-  '报销费用明细中的“报销类型”需与发票消费类型一致。',
-  '如为代报销情况（即银行账户为实际报销人账户），请在“备注说明”栏中予以说明。',
-  '如存在发票冲抵事项，请在“报销事由/备注说明”栏写明冲抵原因，建议控制在25字以内。',
-  '对于无发票的特殊报销事项，可在“存在发票”选项中选择“否”，并备注说明情况。',
-  '涉及项目报销的，请上传相应的项目报销单据；同类型附件尽量整理到一个PDF文件中。',
-  '在“递交纸质单据”节点，流程发起人应点击表单右上角“打印”按钮打印表单，与纸质报销单及附件一并交至财务部门。',
-  '其他未作说明的事项，一律以公司现行财务制度为准。'
-]
+const instructions = REIMBURSE_INSTRUCTIONS
 
+let flushScheduled = false
 function handleUploadInvoiceFile(file: File) {
   invoicesHook.handleAddInvoiceFile(file).then(() => {
-    invoicesHook.flushFilterErrors()
+    if (!flushScheduled) {
+      flushScheduled = true
+      Promise.resolve().then(() => {
+        flushScheduled = false
+        invoicesHook.flushFilterErrors()
+      })
+    }
   })
 }
 
@@ -306,19 +308,29 @@ function handlePreviewFile(fileId: number | string) {
   }
 }
 
-function handleShowTripFlow(wfInstId: unknown) {
+function handleShowTripFlow(wfInstId: string | number | null | undefined) {
   if (wfInstId) {
     router.push(`/flow/worktravel?wfInstId=${wfInstId}`)
   }
 }
 
-function handleUpdateField(field: keyof ReimburseFormModel, val: unknown) {
-  ;(form as Record<string, unknown>)[field as string] = val
+function handleUpdateField<K extends keyof ReimburseFormModel>(
+  field: K,
+  val: ReimburseFormModel[K]
+) {
+  form[field] = val
 }
 
 onMounted(() => {
   init()
 })
+
+watch(
+  () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+  () => {
+    void init()
+  }
+)
 </script>
 
 <style scoped lang="scss">

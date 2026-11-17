@@ -65,6 +65,11 @@ const AUTO_FILL_TACHE_CODE = 'wfApply'
  */
 function normalizeRecord(item: LicenceRecordRow): ConstructorLicenceRecordItem {
   return {
+    seqId: item.seqId,
+    wfInstId: item.wfInstId,
+    licenceId: item.licenceId,
+    cateId: item.cateId,
+    licenceNo: item.licenceNo,
     upCateName: item.upCateName ?? '',
     cateName: item.cateName ?? '',
     catePrice: item.catePrice ?? '',
@@ -118,7 +123,12 @@ export function useConstructorLicenceExpenseForm() {
   const autoFill = ref(false)
 
   // 流程公共六状态、动作栏、详情回填与保存/提交接线
-  const base = useFinExpenseBase(form)
+  // 自动带出场景通过 queryOverride 派生 wfId/tacheCode，严禁 Object.assign 原地篡改 route.query
+  const base = useFinExpenseBase(form, {
+    queryOverride: computed(() =>
+      autoFill.value ? { wfId: AUTO_FILL_WF_ID, tacheCode: AUTO_FILL_TACHE_CODE } : {}
+    )
+  })
 
   /** 流程标题（旧 computed.defWfTitle :492-494；旧代码标题即写「建造师费用审批申请表」，原样保持） */
   const defWfTitle = computed(
@@ -126,12 +136,13 @@ export function useConstructorLicenceExpenseForm() {
       `${form.applyManName}_建造师费用审批申请表_${form.constructorOrg}_${form.ownerName}_${form.totalAmount}元`
   )
 
-  // 旧页面标题输入框直接绑定 defWfTitle（只读），此处同步回 form.wfTitle，
-  // 供共享申请信息区展示；载荷中实体 wfTitle 随之带上计算值（后端实体无该字段，忽略）
+  // 新建/编辑态随申请人同步表单标题；查看/审批/归档态保留后端 wfBaseMsg.wfTitle
   watch(
     defWfTitle,
     (val) => {
-      form.wfTitle = val
+      if (!base.route.query.wfInstId || base.flowState.value.isFormEdit || !form.wfTitle) {
+        form.wfTitle = val
+      }
     },
     { immediate: true }
   )
@@ -153,11 +164,10 @@ export function useConstructorLicenceExpenseForm() {
   }
 
   /** 把 ownerInfoDto 的已声明键回填表单（旧 :829-833、:855-859） */
-  function applyOwnerInfo(owner: Record<string, unknown> | undefined): void {
+  function applyOwnerInfo(owner: ConstructorLicenceCostEntity | undefined): void {
     if (!owner) return
-    const target = form as Record<string, unknown>
     for (const [key, value] of Object.entries(owner)) {
-      if (key in target) target[key] = value
+      if (key in form) Reflect.set(form, key, value)
     }
   }
 
@@ -175,7 +185,7 @@ export function useConstructorLicenceExpenseForm() {
 
   /** 按 licenceId / idCard 自动带出（旧 :819-871） */
   function applyCostFlow(res: ConstructorLicenceCostFlowResponse | null): void {
-    applyOwnerInfo(res?.ownerInfoDto as Record<string, unknown> | undefined)
+    applyOwnerInfo(res?.ownerInfoDto)
     licenceRecords.value = normalizeRecords(res?.records)
     attaches.value = res?.attaches || []
     recalcTotalAmount()
@@ -204,6 +214,11 @@ export function useConstructorLicenceExpenseForm() {
 
   /** 初始化（旧 init :547-592，含 licenceId / idCard 自动带出分支） */
   async function init(): Promise<void> {
+    base.resetFormState()
+    licenceRecords.value = []
+    attaches.value = []
+    autoFill.value = false
+
     const query = base.route.query
     const wfInstId = query.wfInstId
     if (wfInstId) {
@@ -219,7 +234,6 @@ export function useConstructorLicenceExpenseForm() {
       // 从证照计费页面跳转过来（旧代码注释：时间紧张先直接写死）
       const licenceId = query.licenceId
       if (licenceId) {
-        Object.assign(query, { wfId: AUTO_FILL_WF_ID, tacheCode: AUTO_FILL_TACHE_CODE })
         form.wfId = AUTO_FILL_WF_ID
         autoFill.value = true
         try {
@@ -232,7 +246,6 @@ export function useConstructorLicenceExpenseForm() {
 
       const idCard = query.idCard
       if (idCard) {
-        Object.assign(query, { wfId: AUTO_FILL_WF_ID, tacheCode: AUTO_FILL_TACHE_CODE })
         form.wfId = AUTO_FILL_WF_ID
         autoFill.value = true
         try {
@@ -242,6 +255,8 @@ export function useConstructorLicenceExpenseForm() {
           ElMessage.error('获取证照计费明细失败')
         }
       }
+
+      form.wfTitle = defWfTitle.value
     }
     await base.loadTaskLog()
   }
@@ -265,21 +280,29 @@ export function useConstructorLicenceExpenseForm() {
    * dateStart / dateEnd 统一经 formatDateToTimeStamp 转毫秒时间戳。
    */
   function buildSubmitRecords(): LicenceRecordRow[] {
-    return licenceRecords.value.map((item) => ({
-      upCateName: item.upCateName,
-      cateName: item.cateName,
-      catePrice: item.catePrice,
-      payMode: item.payMode,
-      isCompany: item.isCompany,
-      companyStandard: item.companyStandard,
-      addItems: item.addItems,
-      addItemsStandard: item.addItemsStandard,
-      amount: item.amount,
-      realAmount: item.realAmount,
-      payRemark: item.payRemark,
-      dateStart: formatDateToTimeStamp(item.dateStart),
-      dateEnd: formatDateToTimeStamp(resolveDateEnd(item))
-    }))
+    return licenceRecords.value.map((item) => {
+      const row: LicenceRecordRow = {
+        upCateName: item.upCateName,
+        cateName: item.cateName,
+        catePrice: item.catePrice,
+        payMode: item.payMode,
+        isCompany: item.isCompany,
+        companyStandard: item.companyStandard,
+        addItems: item.addItems,
+        addItemsStandard: item.addItemsStandard,
+        amount: item.amount,
+        realAmount: item.realAmount,
+        payRemark: item.payRemark,
+        dateStart: formatDateToTimeStamp(item.dateStart),
+        dateEnd: formatDateToTimeStamp(resolveDateEnd(item))
+      }
+      if (item.seqId !== undefined) row.seqId = item.seqId
+      if (item.wfInstId !== undefined) row.wfInstId = item.wfInstId
+      if (item.licenceId !== undefined) row.licenceId = item.licenceId
+      if (item.cateId !== undefined) row.cateId = item.cateId
+      if (item.licenceNo !== undefined) row.licenceNo = item.licenceNo
+      return row
+    })
   }
   /** 组装保存/提交载荷（旧 initformInfo :879-918） */
   function buildPayload(
@@ -288,10 +311,10 @@ export function useConstructorLicenceExpenseForm() {
     if (nextStaffId !== undefined && nextStaffId !== null) {
       form.nextStaffId = nextStaffId
     }
-    const entity: Record<string, unknown> = { ...form, wfCode: WF_CODE }
+    const entity: ConstructorLicenceCostEntity = { ...form, wfCode: WF_CODE }
     delete entity.applyDate
     return {
-      constructorLicenceCostExtend: entity as ConstructorLicenceCostEntity,
+      constructorLicenceCostExtend: entity,
       wfBaseMsg: base.buildWfBaseMsg(defWfTitle.value),
       records: buildSubmitRecords(),
       attaches: attaches.value

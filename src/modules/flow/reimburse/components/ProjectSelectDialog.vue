@@ -30,6 +30,7 @@
         </el-select>
       </div>
       <el-button type="primary" @click="handleSearch">搜索</el-button>
+      <el-button @click="handleReset">重置</el-button>
     </div>
 
     <el-table
@@ -43,11 +44,12 @@
       @row-click="handleRowClick"
     >
       <el-table-column label="勾选" width="55" align="center">
-        <template #default="{ row }">
+        <template #default="{ $index }">
           <el-radio
+            v-if="projectList[$index]"
             :model-value="selectedProjectId"
-            :label="row.projectId"
-            @change="handleRowSelect(row)"
+            :label="projectList[$index].projectId"
+            @change="handleRowSelect(projectList[$index])"
           >
             &nbsp;
           </el-radio>
@@ -148,18 +150,24 @@ function handleSearch() {
   fetchProjects()
 }
 
+function handleReset() {
+  keyword.value = ''
+  registrant.value = ''
+  pageNo.value = 1
+  fetchProjects()
+}
+
 function onPageChange(page: number) {
   pageNo.value = page
   fetchProjects()
 }
 
-function handleRowSelect(row: unknown) {
-  const item = row as BuildProjectItem
-  selectedProjectId.value = item.projectId
-  selectedProject.value = item
+function handleRowSelect(row: BuildProjectItem) {
+  selectedProjectId.value = row.projectId
+  selectedProject.value = row
 }
 
-function handleRowClick(row: unknown) {
+function handleRowClick(row: BuildProjectItem) {
   handleRowSelect(row)
 }
 
@@ -170,6 +178,7 @@ function handleConfirm() {
 }
 
 function onVisibleChange(val: boolean) {
+  emit('update:visible', val)
   if (!val) emit('cancel')
 }
 
@@ -177,6 +186,8 @@ watch(
   () => props.visible,
   (val) => {
     if (val) {
+      keyword.value = ''
+      registrant.value = ''
       selectedProjectId.value = ''
       selectedProject.value = null
       pageNo.value = 1

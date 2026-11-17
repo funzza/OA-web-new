@@ -150,7 +150,9 @@ export function useExpenseApprovalForm() {
   watch(
     defWfTitle,
     (val) => {
-      form.wfTitle = val
+      if (!base.route.query.wfInstId || base.flowState.value.isFormEdit || !form.wfTitle) {
+        form.wfTitle = val
+      }
     },
     { immediate: true }
   )
@@ -184,12 +186,15 @@ export function useExpenseApprovalForm() {
       form.nextStaffId = nextStaffId
     }
     form.wfTitle = defWfTitle.value
-    const finexpense: Record<string, unknown> = { ...form, wfCode: 'finexpense' }
+    const finexpense: FinexpenseEntity = {
+      ...form,
+      wfCode: 'finexpense',
+      payMonth: formatDateToTimeStamp(form.payMonth)
+    }
     delete finexpense.applyManName
     delete finexpense.applyDate
-    finexpense.payMonth = formatDateToTimeStamp(form.payMonth)
     return {
-      finexpense: finexpense as FinexpenseEntity,
+      finexpense,
       wfBaseMsg: base.buildWfBaseMsg(form.wfTitle, { omit: ['isHide'] }),
       fileInfos: attaches.value,
       payTypes: form.payTypes,
@@ -216,6 +221,8 @@ export function useExpenseApprovalForm() {
   }
 
   async function init() {
+    base.resetFormState()
+    attaches.value = []
     await loadDicts()
     const wfInstId = base.route.query.wfInstId
     if (wfInstId) {
@@ -227,7 +234,10 @@ export function useExpenseApprovalForm() {
         // 而 el-select 选项值为字符串 '1'/'0'（旧 b-form-select :71-75 同为字符串，
         // 原生 select 按字符串匹配，故旧页显示「是/否」）；Element Plus 按严格相等匹配，
         // 直写数字会匹配不到选项而在详情/只读态显示裸数字，故回填时规范化为字符串。
-        form.isProject = String(form.isProject ?? '1')
+        form.isProject =
+          form.isProject === '' || form.isProject === null || form.isProject === undefined
+            ? '1'
+            : String(form.isProject)
         form.payTypes = (res.payTypes as Array<string | number>) || []
         form.payCompanys = (res.payCompanys as Array<string | number>) || []
         attaches.value = res.fileInfos || []
@@ -240,6 +250,7 @@ export function useExpenseApprovalForm() {
       await base.loadTaskLog()
     } else {
       base.initNewForm()
+      form.wfTitle = defWfTitle.value
     }
   }
 

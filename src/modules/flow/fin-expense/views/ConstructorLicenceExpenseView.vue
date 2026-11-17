@@ -68,7 +68,11 @@
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label">费用总计</label>
-              <el-input :model-value="form.totalAmount" readonly class="total-amount-input" />
+              <el-input
+                v-model="form.totalAmount"
+                :readonly="!flowState.isFormEdit || autoFill"
+                class="total-amount-input"
+              />
             </div>
           </el-col>
         </el-row>
@@ -138,7 +142,7 @@
       <FinExpenseTaskLogSection :logs="taskLogList" />
 
       <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="instructions-wrap">
+      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
         <ol class="instructions-list">
           <li>证照计费明细由证照台账带出，请核对各行标准金额、计费周期与实际金额。</li>
           <li>费用总计由各行「实际金额」自动汇总，无需手工填写。</li>
@@ -163,7 +167,7 @@
  * 说明 3：旧 :107-115 的 isStaff / isFree 两个 slot 在 fields 13 列中不存在，属死代码，不迁移。
  */
 
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowInstructions from '@/flow/components/FlowInstructions.vue'
@@ -209,6 +213,20 @@ const sections = computed<FlowSectionItem[]>(() => [
 onMounted(() => {
   init()
 })
+
+watch(
+  () => [
+    route.query.wfInstId,
+    route.query.wfId,
+    route.query.isH,
+    route.query.taskId,
+    route.query.licenceId,
+    route.query.idCard
+  ],
+  () => {
+    void init()
+  }
+)
 </script>
 
 <style scoped lang="scss">
@@ -261,6 +279,18 @@ onMounted(() => {
     margin: 0;
     padding-left: 20px;
     line-height: 1.8;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  :deep(.no-print),
+  :deep(.print-none) {
+    display: none !important;
   }
 }
 </style>

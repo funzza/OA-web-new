@@ -79,8 +79,11 @@ describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
       expect(typeof items[0].expenseDate).toBe('string')
     })
 
-    it('normalizeDateDisplay 格式化', () => {
+    it('normalizeDateDisplay 格式化并过滤 0 与 1970-01-01 纪元零值 (P1-3)', () => {
       expect(normalizeDateDisplay(null)).toBe('')
+      expect(normalizeDateDisplay(0)).toBe('')
+      expect(normalizeDateDisplay('1970-01-01')).toBe('')
+      expect(normalizeDateDisplay('1970-01-01 08:00:00')).toBe('')
       expect(normalizeDateDisplay(1715472000000)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     })
   })
@@ -282,6 +285,7 @@ describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
       expect(res.items[0].allocatedAmount).toBe(200)
       expect(res.items[0].fullAllocated).toBe(true)
       expect(res.items[0].relevanceTripDays).toBe(3)
+      expect(res.items[0].expenseDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
       // 行 2 allocatedAmount = 150
       expect(res.items[1].allocatedAmount).toBe(150)
       expect(res.items[1].fullAllocated).toBe(true)
@@ -293,6 +297,39 @@ describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
       // 跨行累加 150 + 150 = 300，达到总金额 300
       expect(invF1?.allocatedAmount).toBe(300)
       expect(invF1?.fullAllocated).toBe(true)
+    })
+
+    it('normalizeReimburseDetailItems 将差旅空日期（0 / 1970-01-01）归一为 null，避免错显 1970-01-01 (P1-3)', () => {
+      const res = normalizeReimburseDetailItems([
+        {
+          id: 'trip-1',
+          itemId: 901,
+          wfInstId: 888,
+          expenseType: 2,
+          expenseDate: 0,
+          description: '差旅报销',
+          amount: 500,
+          haveInvoice: 1,
+          relevanceTripFlow: 999,
+          relevanceTripDays: 3,
+          reimbursementInvoices: []
+        },
+        {
+          id: 'trip-2',
+          expenseType: 2,
+          expenseDate: '1970-01-01 08:00:00',
+          description: '差旅报销2',
+          amount: 300,
+          haveInvoice: 0,
+          relevanceTripFlow: 998,
+          relevanceTripDays: 2,
+          reimbursementInvoices: []
+        }
+      ])
+      expect(res.items[0].expenseDate).toBeNull()
+      expect(res.items[0].itemId).toBe(901)
+      expect(res.items[0].wfInstId).toBe(888)
+      expect(res.items[1].expenseDate).toBeNull()
     })
 
     it('compressInvoiceImage 小于阈值文件直接返回', async () => {

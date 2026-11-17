@@ -1,5 +1,5 @@
 <template>
-  <div v-if="logs.length > 0" class="fin-expense-task-log">
+  <div v-if="logs.length > 0" id="section-logs" class="fin-expense-task-log">
     <div class="task-log-title">流程审批记录</div>
     <div v-for="(log, idx) in logs" :key="idx" class="task-log-item">
       <span><strong>审批节点：</strong>{{ log.actName }}</span>
@@ -9,6 +9,7 @@
       <span class="w-full"><strong>审批意见：</strong>{{ log.suggest || '-' }}</span>
     </div>
   </div>
+  <div v-else id="section-logs" />
 </template>
 
 <script setup lang="ts">

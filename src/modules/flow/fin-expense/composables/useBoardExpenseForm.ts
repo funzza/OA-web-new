@@ -93,11 +93,13 @@ export function useBoardExpenseForm() {
   /** 流程标题（旧 computed.defWfTitle） */
   const defWfTitle = computed(() => buildBoardWfTitle(form.applyManName))
 
-  // 旧模板直接绑定 defWfTitle 只读展示，此处随申请人同步表单标题
+  // 新建/编辑态随申请人同步表单标题；查看/审批/归档态保留后端 wfBaseMsg.wfTitle
   watch(
     defWfTitle,
     (val) => {
-      form.wfTitle = val
+      if (!base.route.query.wfInstId || base.flowState.value.isFormEdit || !form.wfTitle) {
+        form.wfTitle = val
+      }
     },
     { immediate: true }
   )
@@ -110,13 +112,19 @@ export function useBoardExpenseForm() {
     form.applyDate = formatDateDisplay(form.applyDate)
     form.mealDate = formatDateDisplay(form.mealDate)
     if (!isRequiredEmpty(form.projectId)) {
-      const projectInfo = await getProjectFormInfoApi(form.projectId)
-      form.projectName = projectInfo.projectName || ''
+      try {
+        const projectInfo = await getProjectFormInfoApi(form.projectId)
+        form.projectName = projectInfo?.projectName || ''
+      } catch {
+        // 项目名回填失败不阻断详情展示
+      }
     }
   }
 
   /** 初始化：携带 wfInstId 取详情，否则新建（旧 init() :422-438） */
   async function init(): Promise<void> {
+    base.resetFormState()
+    attaches.value = []
     const wfInstId = base.route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
@@ -128,6 +136,7 @@ export function useBoardExpenseForm() {
       await base.loadTaskLog()
     } else {
       base.initNewForm()
+      form.wfTitle = defWfTitle.value
     }
   }
 
@@ -167,8 +176,11 @@ export function useBoardExpenseForm() {
   }
 
   /** 子组件字段更新（避免直接修改 prop） */
-  function handleUpdateField(field: string, value: unknown) {
-    ;(form as Record<string, unknown>)[field] = value
+  function handleUpdateField<K extends keyof BoardExpenseFormModel>(
+    field: K,
+    value: BoardExpenseFormModel[K]
+  ) {
+    form[field] = value
   }
 
   const handleSave = () =>
