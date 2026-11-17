@@ -33,14 +33,11 @@ export function normalizeEnumText(value: unknown): string {
  * 仅合并表单已知键（复刻旧 getDetail 的 hasOwnProperty 守卫，
  * 避免详情响应中的未知键污染表单模型）
  */
-export function mergeKnownKeys<T extends Record<string, unknown>>(
-  target: T,
-  source: Record<string, unknown> | null | undefined
-): T {
+export function mergeKnownKeys<T extends object>(target: T, source: object | null | undefined): T {
   if (!source) return target
   for (const [key, value] of Object.entries(source)) {
     if (key in target) {
-      ;(target as Record<string, unknown>)[key] = value
+      Reflect.set(target, key, value)
     }
   }
   return target

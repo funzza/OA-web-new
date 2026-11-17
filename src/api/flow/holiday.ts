@@ -27,7 +27,10 @@ export interface HolidayEntity {
   createTime?: number | string | null
   finishTime?: number | string | null
   entId?: number | string | null
-  [key: string]: unknown
+  importance?: string | number | null
+  wfId?: number | string | null
+  wfTitle?: string | null
+  nextStaffId?: number | string | null
 }
 
 /** 详情响应结构体 */
@@ -35,7 +38,6 @@ export interface HolidayDetailResponse {
   holiday?: HolidayEntity
   wfBaseMsg?: WfBaseMsgPayload
   attachs?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 休假提交/保存时的业务实体契约 */
@@ -63,13 +65,11 @@ export interface ExceptionDayItem {
   date: string
   year?: string | number
   flag?: string
-  [key: string]: unknown
 }
 
 /** 休假余额查询参数契约 */
 export interface VacationResidueQueryParams {
   wfInstId?: number | string | null
-  [key: string]: unknown
 }
 
 /** 标准休假流程三件套 API 工厂实例 */

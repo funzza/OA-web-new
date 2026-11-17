@@ -110,7 +110,9 @@ const props = withDefaults(
     /** 已选项目 ID，用于打开时回显勾选 */
     projectId?: number | string
   }>(),
-  {}
+  {
+    projectId: ''
+  }
 )
 
 const emit = defineEmits<{
@@ -162,13 +164,37 @@ function onPageChange(page: number) {
   fetchProjects()
 }
 
-function handleRowSelect(row: unknown) {
-  const item = row as BuildProjectItem
-  selectedProjectId.value = item.projectId
-  selectedProject.value = item
+function handleRowSelect(row: {
+  projectId?: number | string
+  projectCode?: string
+  projectName?: string
+  projectCate?: number | string
+  projectCateName?: string
+  registrant?: number | string
+  registrantName?: string
+}) {
+  if (row.projectId === undefined || row.projectId === null) return
+  selectedProjectId.value = row.projectId
+  selectedProject.value = {
+    projectId: row.projectId,
+    projectCode: row.projectCode,
+    projectName: row.projectName ?? '',
+    projectCate: row.projectCate,
+    projectCateName: row.projectCateName,
+    registrant: row.registrant,
+    registrantName: row.registrantName
+  }
 }
 
-function handleRowClick(row: unknown) {
+function handleRowClick(row: {
+  projectId?: number | string
+  projectCode?: string
+  projectName?: string
+  projectCate?: number | string
+  projectCateName?: string
+  registrant?: number | string
+  registrantName?: string
+}) {
   handleRowSelect(row)
 }
 

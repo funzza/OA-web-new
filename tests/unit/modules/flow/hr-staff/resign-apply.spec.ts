@@ -470,7 +470,7 @@ describe('离职申请纯函数（resignPure.ts）', () => {
 
     HANDOVER_SUMMARY_GROUPS.forEach((group) => {
       group.fields.forEach((field) => {
-        expect(forms[group.formKey][field.key]).toBe(`汇总-${field.key}`)
+        expect(Reflect.get(forms[group.formKey], field.key)).toBe(`汇总-${field.key}`)
       })
     })
     expect(forms.deptExchangeForm.handoverCompleted).toBe('汇总-handoverCompleted')

@@ -254,6 +254,25 @@ describe('请假工时折算与纯函数逻辑 (useHolidayCalc)', () => {
       expect(keys).toContain('2') // 事假保留
       expect(keys).toContain('3') // 病假保留
     })
+
+    it('Jackson2Object 空串防御：orgType 或 haveAnnualVacation 为空串时不误转为 0 剔除假期', () => {
+      const filtered = filterHolidayTypes(rawList, {
+        orgType: '',
+        haveAnnualVacation: '',
+        residues: {
+          annual: 5,
+          award: 2,
+          work: 3,
+          expatriate: 2,
+          monthly: 2
+        }
+      })
+      const keys = filtered.map((i) => i.keyValue)
+      expect(keys).toContain('5')
+      expect(keys).toContain('7')
+      expect(keys).toContain('12')
+      expect(keys).toContain('13')
+    })
   })
 
   describe('流程标题生成与日期时序校验', () => {

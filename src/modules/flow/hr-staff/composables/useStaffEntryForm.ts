@@ -34,6 +34,7 @@ import { useContractSignShared } from '../components/entry-contract-sign/useCont
 import {
   buildStaffEntrySavePayload,
   buildStaffEntryWfTitle,
+  createEmptyContractRow,
   deriveBirthInfoFromIdCard,
   mapDetailContractRows,
   mergeDetailIntoForm,
@@ -43,7 +44,7 @@ import {
 import { formatDateText } from '../types'
 
 /** 员工入职表单模型（旧 StaffEntryApply.vue:442-633 逐字段，键名与提交载荷零改动） */
-export interface StaffEntryFormModel {
+export type StaffEntryFormModel = {
   staffId: number | string
   importance: number | string
   nextStaffId: number | string | null
@@ -84,7 +85,6 @@ export interface StaffEntryFormModel {
   idCard: string
   address: string
   isHide?: number | string
-  [key: string]: unknown
 }
 
 /** 新建态默认值（旧 StaffEntryApply.vue:864-868 的 else 分支） */
@@ -231,20 +231,61 @@ export function useStaffEntryForm() {
   }
 
   /** 旧 :875-924 getDetail：三段详情合入 + 合同行映射 + 已签章附件 */
+  let isInitializing = false
+
+  function resetFormState() {
+    isInitializing = true
+    Object.assign(form, createDefaultForm())
+    contract.contractInfos.value = [createEmptyContractRow()]
+    contract.signedAttachs.value = []
+    orgDialogVisible.value = false
+    staffPickerVisible.value = false
+    base.resetBaseState()
+    isInitializing = false
+  }
+
   async function loadDetail(wfInstId: string) {
     const detail = await getStaffEntryInfoApi(wfInstId)
-    mergeDetailIntoForm(
-      form,
-      detail.wfBaseMsg,
-      detail.staffBaseExtend,
-      detail.staffEntryApplyExtend
-    )
-    // 旧代码把后端时间戳原值赋给日期字段（只读态显示裸时间戳），此处统一规范化为 YYYY-MM-DD
-    form.applyDate = formatDateText(form.applyDate as string)
-    form.officeDate = formatDateText(form.officeDate as string)
-    form.birthday = formatDateText(form.birthday as string)
-    contract.contractInfos.value = mapDetailContractRows(detail.staffContractList)
-    contract.signedAttachs.value = detail.onlineSealAttachInfos || []
+    isInitializing = true
+    try {
+      mergeDetailIntoForm(
+        form,
+        detail.wfBaseMsg,
+        detail.staffBaseExtend,
+        detail.staffEntryApplyExtend
+      )
+      if (form.importance !== '' && form.importance !== null && form.importance !== undefined) {
+        form.importance = String(form.importance)
+      }
+      if (form.sex !== '' && form.sex !== null && form.sex !== undefined) {
+        form.sex = Number(form.sex)
+      }
+      if (form.jobLevel !== '' && form.jobLevel !== null && form.jobLevel !== undefined) {
+        form.jobLevel = Number(form.jobLevel)
+      }
+      // 旧代码把后端时间戳原值赋给日期字段（只读态显示裸时间戳），此处统一规范化为 YYYY-MM-DD
+      form.applyDate = formatDateText(form.applyDate as string)
+      form.officeDate = formatDateText(form.officeDate as string)
+      form.birthday = formatDateText(form.birthday as string)
+      if (String(form.idCard ?? '').length === 18) {
+        const derived = deriveBirthInfoFromIdCard(String(form.idCard))
+        if (!form.birthday) form.birthday = derived.birthday
+        if (
+          form.birthdayMonth === '' ||
+          form.birthdayMonth === null ||
+          form.birthdayMonth === undefined
+        ) {
+          form.birthdayMonth = derived.birthdayMonth
+        }
+        if (form.age === '' || form.age === null || form.age === undefined) {
+          form.age = derived.age
+        }
+      }
+      contract.contractInfos.value = mapDetailContractRows(detail.staffContractList)
+      contract.signedAttachs.value = detail.onlineSealAttachInfos || []
+    } finally {
+      isInitializing = false
+    }
   }
 
   /** 旧 :864-868 新建态默认值（注意：员工机构 orgName 不预填，须经选机构弹窗） */
@@ -258,6 +299,7 @@ export function useStaffEntryForm() {
 
   /** 旧 :852-873 init */
   async function init() {
+    resetFormState()
     const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
@@ -283,11 +325,13 @@ export function useStaffEntryForm() {
   watch(
     () => form.idCard,
     (newVal) => {
+      if (isInitializing) return
       const info = deriveBirthInfoFromIdCard(String(newVal ?? ''))
       form.birthday = info.birthday
       form.birthdayMonth = info.birthdayMonth
       form.age = info.age
-    }
+    },
+    { flush: 'sync' }
   )
 
   /** 旧 :1237-1294 onCheckForm：先表单必填/格式，再合同行校验链 */
@@ -360,6 +404,20 @@ export function useStaffEntryForm() {
   function onUploadAttach(files: File[], rowIndex: number) {
     void contract.uploadContractAttach(rowIndex, files)
   }
+
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      void init().catch(() => {})
+    }
+  )
 
   onMounted(() => {
     // 兜底 catch：详情加载失败时保持表单可用，避免未处理的 Promise 拒绝

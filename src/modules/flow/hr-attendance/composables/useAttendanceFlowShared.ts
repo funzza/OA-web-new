@@ -385,3 +385,19 @@ export function buildClockTypeOptions(): Array<{ label: string; value: string }>
     { label: '下班卡', value: '2' }
   ]
 }
+
+/**
+ * 仅覆盖目标对象已声明的键（复刻旧代码 `if (this.form[n] !== undefined)` 语义）
+ */
+export function assignDefinedKeys(
+  target: object,
+  source: object | null | undefined,
+  omitKeys: string[] = []
+): void {
+  if (!source) return
+  for (const [key, value] of Object.entries(source)) {
+    if (!omitKeys.includes(key) && key in target) {
+      Reflect.set(target, key, value)
+    }
+  }
+}

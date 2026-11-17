@@ -10,7 +10,7 @@
  * 依据：AGENTS.md §6（逻辑与视图分离、单文件 ≤ 400 行）、D15、D18
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   getJobApplyInfoApi,
@@ -44,7 +44,7 @@ import {
 } from './jobRecruitPure'
 
 /** 求职申请表单数据（字段严格对照旧 JobApply.vue:319-483 的 form 定义） */
-export interface JobApplyFormData extends HrStaffFormMeta {
+export type JobApplyFormData = HrStaffFormMeta & {
   /** 求职者姓名 */
   name: string
   /** 性别：1 男 / 0 女（旧 JobApply.vue:346-352 默认 '1'，:79-82 选项 女:'0' / 男:'1'） */
@@ -92,8 +92,8 @@ const IMPORTANCE_OPTIONS: Array<{ label: string; value: string }> = [
   { label: '特急', value: '2' }
 ]
 
-export function useJobApplyForm() {
-  const form = reactive<JobApplyFormData>({
+function createDefaultForm(): JobApplyFormData {
+  return {
     wfTitle: '',
     importance: '1',
     wfId: '',
@@ -128,7 +128,11 @@ export function useJobApplyForm() {
     isProjectName: '',
     projectId: '',
     projectName: ''
-  })
+  }
+}
+
+export function useJobApplyForm() {
+  const form = reactive<JobApplyFormData>(createDefaultForm())
 
   const attachs = ref<UploadedFileItem[]>([])
   const projectDialogVisible = ref(false)
@@ -143,6 +147,7 @@ export function useJobApplyForm() {
     routeWfInstId,
     routeTaskId,
     fillCreateDefaults,
+    resetBaseState,
     applySavedWfInstId,
     handleSave: baseHandleSave,
     handleSubmit: baseHandleSubmit,
@@ -255,18 +260,34 @@ export function useJobApplyForm() {
     { id: 'section-attach', number: '06', title: '附件区域', subtitle: '相关附件上传与查看' }
   ]
 
+  function resetFormState() {
+    Object.assign(form, createDefaultForm())
+    attachs.value = []
+    projectDialogVisible.value = false
+    resetBaseState()
+  }
+
   /** 详情回填（旧 JobApply.vue:640-698） */
   async function loadDetail() {
     const wfInstId = form.wfInstId
     if (!wfInstId || !(Number(wfInstId) > 0)) return
     const detail = await getJobApplyInfoApi(wfInstId)
-    const jobApply = (detail?.jobApply ?? {}) as Record<string, unknown>
-    const wfBaseMsg = (detail?.wfBaseMsg ?? {}) as Record<string, unknown>
-    attachs.value = (detail?.fileInfos ?? []) as UploadedFileItem[]
+    const jobApply = detail?.jobApply ?? {}
+    const wfBaseMsg = detail?.wfBaseMsg ?? {}
+    attachs.value = detail?.fileInfos ?? []
 
-    mergeFormValues(form as unknown as Record<string, unknown>, wfBaseMsg)
-    mergeFormValues(form as unknown as Record<string, unknown>, jobApply)
+    mergeFormValues(form, wfBaseMsg)
+    mergeFormValues(form, jobApply)
 
+    if (form.importance !== '' && form.importance !== null && form.importance !== undefined) {
+      form.importance = String(form.importance)
+    }
+    if (form.sex !== '' && form.sex !== null && form.sex !== undefined) {
+      form.sex = String(form.sex)
+    }
+    if (form.maxEducatiom !== '' && form.maxEducatiom !== null && form.maxEducatiom !== undefined) {
+      form.maxEducatiom = String(form.maxEducatiom)
+    }
     form.applyDate = formatDateText(form.applyDate)
     form.startDate1 = formatDateText(form.startDate1)
     form.startDate2 = formatDateText(form.startDate2)
@@ -278,12 +299,17 @@ export function useJobApplyForm() {
     form.isProjectName = mapIsProjectName(form.isProject)
 
     if (!isBlankLike(form.projectId)) {
-      const project = await getProjectFormInfoForHrStaffApi(form.projectId)
-      form.projectName = project?.projectName ?? ''
+      try {
+        const project = await getProjectFormInfoForHrStaffApi(form.projectId)
+        form.projectName = project?.projectName ?? ''
+      } catch {
+        form.projectName = ''
+      }
     }
   }
 
   async function initForm() {
+    resetFormState()
     const instId = routeWfInstId.value
     if (instId) {
       form.wfInstId = instId
@@ -314,10 +340,7 @@ export function useJobApplyForm() {
 
   /** 保存/提交前必填校验（旧 JobApply.vue:597-603、624-630 的 validateForm 拦截） */
   function validateBeforeSaveOrSubmit(): boolean {
-    const message = findRequiredFieldError(
-      form as unknown as Record<string, unknown>,
-      JOB_APPLY_REQUIRED_RULES
-    )
+    const message = findRequiredFieldError(form, JOB_APPLY_REQUIRED_RULES)
     if (message) {
       ElMessage.warning(message)
       return false
@@ -327,7 +350,7 @@ export function useJobApplyForm() {
 
   function buildPayload() {
     return buildJobApplySavePayload({
-      form: form as unknown as Record<string, unknown>,
+      form,
       wfTitle: defaultWfTitle.value,
       fileInfos: attachs.value
     })
@@ -355,8 +378,22 @@ export function useJobApplyForm() {
       }
     })
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {

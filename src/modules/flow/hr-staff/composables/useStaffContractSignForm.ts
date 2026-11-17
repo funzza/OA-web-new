@@ -11,7 +11,7 @@
  * - 签章入口门禁 canShowSignFlow：:428-432（已归档且当前用户为申请人）
  * 流程 6 状态、动作栏与 wfBaseMsg 编排统一走 useHrStaffFlowBase（共享地基，只读使用）。
  */
-import { reactive, computed, ref, onMounted } from 'vue'
+import { reactive, computed, ref, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -31,6 +31,7 @@ import {
   buildStaffContractSignSavePayload,
   buildStaffContractSignWfTitle,
   canShowSignFlowDetail,
+  createEmptyContractRow,
   mapDetailContractRows,
   mergeDetailIntoForm,
   validateContractRows,
@@ -39,7 +40,7 @@ import {
 import { formatDateText } from '../types'
 
 /** 员工合同签署表单模型（旧 StaffContractSignApply.vue:303-356 逐字段，键名与提交载荷零改动） */
-export interface StaffContractSignFormModel {
+export type StaffContractSignFormModel = {
   importance: number | string
   nextStaffId: number | string | null
   wfTitle: string
@@ -57,7 +58,6 @@ export interface StaffContractSignFormModel {
   stationName: string
   remark: string
   isHide?: number | string
-  [key: string]: unknown
 }
 
 /** 新建态默认值（旧 StaffContractSignApply.vue:304-355，importance 默认 '1'） */
@@ -125,10 +125,23 @@ export function useStaffContractSignForm() {
     staffPickerVisible.value = false
   }
 
+  function resetFormState() {
+    Object.assign(form, createDefaultForm())
+    contract.contractInfos.value = [createEmptyContractRow()]
+    contract.signedAttachs.value = []
+    signFlowDetail.value = null
+    signFlowDialogVisible.value = false
+    staffPickerVisible.value = false
+    base.resetBaseState()
+  }
+
   /** 旧 :566-608 getDetail */
   async function loadDetail(wfInstId: string) {
     const detail = await getStaffContractSignInfoApi(wfInstId)
     mergeDetailIntoForm(form, detail.wfBaseMsg, detail.staffContractSignApply)
+    if (form.importance !== '' && form.importance !== null && form.importance !== undefined) {
+      form.importance = String(form.importance)
+    }
     // 旧代码把后端时间戳原值赋给申请时间（只读态显示裸时间戳），此处规范化为 YYYY-MM-DD
     form.applyDate = formatDateText(form.applyDate as string)
     contract.contractInfos.value = mapDetailContractRows(detail.staffContractDtoList)
@@ -146,6 +159,7 @@ export function useStaffContractSignForm() {
 
   /** 旧 :488-509 init（旧代码注释掉了员工状态/岗位/职务三个下拉的加载，保持原状） */
   async function init() {
+    resetFormState()
     const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
@@ -249,6 +263,20 @@ export function useStaffContractSignForm() {
   function onUploadAttach(files: File[], rowIndex: number) {
     void contract.uploadContractAttach(rowIndex, files)
   }
+
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      void init().catch(() => {})
+    }
+  )
 
   onMounted(() => {
     // 兜底 catch：详情加载失败时保持表单可用，避免未处理的 Promise 拒绝

@@ -65,9 +65,18 @@ export interface SocialSecurityTransferEntity {
   housingProvidentFund?: number
   /** 关联公司（缴费公司，取值来自自定义字典 keyValue，可能为数字） */
   relatedCompany?: string | number
+  /** 旧前端保留的白名键（值恒为 undefined） */
+  typeOfInsurance?: string
+  applyMan?: number | string
+  applyManName?: string
+  applyDate?: number | string
+  orgName?: string
+  entId?: number | string
+  finishState?: number | string
+  createTime?: number | string
+  finishTime?: number | string
   /** 流程编码，提交时固定为 SocialSecurityTransfer */
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 社保增减员详情响应（旧 SocialSecurityTransfer.vue:861-882） */
@@ -75,7 +84,6 @@ export interface SocialSecurityTransferDetailResponse {
   wfBaseMsg?: WfBaseMsgPayload
   socialSecurityTransfer?: SocialSecurityTransferEntity
   fileInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 社保增减员保存/提交请求载荷（旧 SocialSecurityTransfer.vue:823-825） */

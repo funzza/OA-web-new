@@ -4,7 +4,6 @@
     :title="title"
     width="600px"
     destroy-on-close
-    :append-to-body="false"
     align-center
     class="resign-exchange-dialog"
     @update:model-value="(val) => emit('update:visible', val)"
@@ -13,7 +12,7 @@
       v-for="field in fields"
       :key="field.key"
       :label="field.label"
-      :value="String(form[field.key] ?? '')"
+      :value="getFieldValue(form, field.key)"
       :disabled="readonlyFields.includes(field.key)"
       @update:value="(val) => emit('change', field.key, val)"
     />
@@ -53,4 +52,9 @@ const emit = defineEmits<{
 }>()
 
 const fields = getHandoverGroupFields('adminExchangeForm')
+
+function getFieldValue(target: object, key: string): string {
+  const val = Reflect.get(target, key)
+  return val === undefined || val === null ? '' : String(val)
+}
 </script>

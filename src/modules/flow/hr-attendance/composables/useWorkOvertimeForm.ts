@@ -20,10 +20,10 @@ import type { FlowSectionItem } from '@/flow/types'
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import { formatDateStr, toMs } from './useAttendanceFlowShared'
+import { assignDefinedKeys, formatDateStr, toMs } from './useAttendanceFlowShared'
 
 /** 加班申请表单数据模型（旧 data :161-229） */
-export interface WorkOvertimeFormData {
+export type WorkOvertimeFormData = {
   wfTitle: string
   importance: string | number
   applyMan: string | number
@@ -194,22 +194,6 @@ export function formatOvertimeTimeDisplay(
   return `${formatDateStr(date)} ${hh}:${mm}`
 }
 
-/**
- * 逐字段覆盖（旧 getDetail :374-383）
- * 仅覆盖目标对象已声明的键，复刻旧代码 `if (this.form[n] !== undefined)` 语义
- */
-function assignDefinedKeys(
-  target: Record<string, unknown>,
-  source: Record<string, unknown> | null | undefined
-): void {
-  if (!source) return
-  for (const [key, value] of Object.entries(source)) {
-    if (key in target) {
-      target[key] = value
-    }
-  }
-}
-
 /** 加班申请表单 composable */
 export function useWorkOvertimeForm() {
   const route = useRoute()
@@ -319,13 +303,38 @@ export function useWorkOvertimeForm() {
     }
   )
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    Object.assign(form, {
+      wfTitle: '',
+      importance: '1',
+      applyMan: '',
+      applyManName: '',
+      applyDate: '',
+      orgName: '',
+      isHoliday: '0',
+      isHolidayName: '',
+      beginTime: '',
+      endTime: '',
+      workHours: '',
+      workReason: '',
+      wfInstId: (route.query.wfInstId as string) || null,
+      wfId: (route.query.wfId as string) || null,
+      nextStaffId: null
+    })
+  }
+
   /** 详情回填（旧 getDetail :367-404） */
   async function loadDetail(instId: string | number) {
     const detail = await getOvertimeInfoApi(instId)
     const wfBaseMsg = detail.wfBaseMsg
     const overtime = detail.overtime
-    assignDefinedKeys(form as unknown as Record<string, unknown>, wfBaseMsg)
-    assignDefinedKeys(form as unknown as Record<string, unknown>, overtime)
+    assignDefinedKeys(form, wfBaseMsg)
+    assignDefinedKeys(form, overtime)
+    if (form.isHoliday !== '' && form.isHoliday !== null && form.isHoliday !== undefined) {
+      form.isHoliday = String(form.isHoliday)
+    }
     // 旧 :384-386：展示名由 isHoliday 派生
     form.isHolidayName = deriveIsHolidayName(form.isHoliday)
     // 旧 :387-400：编辑态回填 Date 对象（日期时间选择器），只读态格式化为 yyyy-MM-dd hh:mm
@@ -345,6 +354,7 @@ export function useWorkOvertimeForm() {
 
   async function initForm() {
     isInitializing.value = true
+    resetFormState()
     try {
       const instId = route.query.wfInstId
       if (instId && Number(instId) > 0) {
@@ -421,6 +431,20 @@ export function useWorkOvertimeForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      initForm()
+    }
+  )
+
   onMounted(() => {
     initForm()
   })
@@ -435,6 +459,7 @@ export function useWorkOvertimeForm() {
     isFormEdit,
     flowActions,
     actionController,
+    initForm,
     handleSave,
     handleSubmit,
     handleFinishProc,

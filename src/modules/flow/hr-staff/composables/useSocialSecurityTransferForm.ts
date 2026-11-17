@@ -5,7 +5,7 @@
  * SocialSecurityTransfer.vue:509-531（init）、711-850（提交/保存）、853-901（详情回填）
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -101,7 +101,15 @@ export function useSocialSecurityTransferForm() {
 
   /* -------------------- 初始化 -------------------- */
 
+  function resetFormState() {
+    Object.assign(form, createSocialSecurityForm())
+    attachs.value = []
+    insuranceRows.value = [createEmptyInsuranceRow()]
+    base.resetBaseState()
+  }
+
   async function init() {
+    resetFormState()
     await loadCompanyList()
     const wfInstId = route.query.wfInstId
     if (wfInstId) {
@@ -165,6 +173,20 @@ export function useSocialSecurityTransferForm() {
         base.applySavedWfInstId(extractSavedWfInstId(result))
       }
     })
+
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      void init()
+    }
+  )
 
   onMounted(init)
 

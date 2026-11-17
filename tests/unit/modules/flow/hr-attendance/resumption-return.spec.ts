@@ -32,6 +32,7 @@ import {
   formatDateStr,
   getPreviousWorkday
 } from '@/modules/flow/hr-attendance/composables/useAttendanceFlowShared'
+import { flowHrAttendanceRoutes } from '@/modules/flow/hr-attendance/routes'
 
 /** 销假视图实例（script setup 绑定在测试环境经 vm 暴露） */
 interface ResumptionVm {
@@ -917,5 +918,46 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
     await flushPromises()
     expect(warningSpy).toHaveBeenCalledWith('关联流程不能为空')
     expect(hrApi.submitReturnToWorkEarlyApi).not.toHaveBeenCalled()
+  })
+
+  it('Jackson2Object 空串防御与保存写回 wfInstId：relevanceFlowType 为空串时不误转为 0，保存成功后写回 wfInstId', async () => {
+    const authStore = useAuthStore()
+    authStore.userInfo = applicantUser
+    routeQuery.wfInstId = '20'
+    routeQuery.tacheCode = 'wfApply'
+    vi.spyOn(hrApi, 'getReturnToWorkEarlyInfoApi').mockResolvedValue({
+      returnToWorkEarlyExtend: {
+        wfInstId: 20,
+        relevanceFlowType: '',
+        relevanceFlow: '',
+        returnToWorkEarlyDate: '',
+        reason: '草稿备注',
+        applyDate: '2026-11-16 00:00:00',
+        applyMan: 101
+      },
+      wfBaseMsg: { wfInstId: 20, wfId: 2, wfTitle: '【外出/出差】提前返岗_草稿备注' },
+      attaches: []
+    })
+    vi.spyOn(hrApi, 'saveReturnToWorkEarlyApi').mockResolvedValue(999)
+
+    const wrapper = mount(ReturnToWorkEarlyView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as ReturnEarlyVm
+    expect(vm.form.relevanceFlowType).toBeNull()
+
+    await clickAction(wrapper, '保存')
+    await flushPromises()
+    expect(vm.form.wfInstId).toBe('999')
+  })
+
+  it('路由权限标记：考勤假勤 6 条路由全部配置 meta.skipMenuAuth = true', () => {
+    expect(flowHrAttendanceRoutes).toHaveLength(6)
+    for (const route of flowHrAttendanceRoutes) {
+      expect(route.meta?.skipMenuAuth).toBe(true)
+    }
   })
 })

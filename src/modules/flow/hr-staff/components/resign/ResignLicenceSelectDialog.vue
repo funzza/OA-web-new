@@ -4,7 +4,6 @@
     title="选择证照"
     width="900px"
     destroy-on-close
-    :append-to-body="false"
     class="resign-licence-select-dialog"
     @update:model-value="(val) => emit('update:visible', val)"
   >
@@ -124,7 +123,13 @@ function isChecked(row: LicenceInfoItem): boolean {
 function toggleRow(row: LicenceInfoItem, checked: boolean) {
   const key = String(row.licenceId)
   if (checked) {
-    selectedMap.value.set(key, row as unknown as HrStaffLicenceRow)
+    selectedMap.value.set(key, {
+      licenceId: row.licenceId,
+      ownerName: row.ownerName,
+      cateName: row.cateName,
+      professionalName: row.professionalName,
+      licenceNo: row.licenceNo
+    })
   } else {
     selectedMap.value.delete(key)
   }

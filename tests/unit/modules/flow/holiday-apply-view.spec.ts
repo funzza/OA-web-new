@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
@@ -21,7 +22,7 @@ interface HolidayApplyVm {
   switchType: number
 }
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -349,5 +350,38 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     // 点击流程日志
     await tabButtons[2].trigger('click')
     expect((wrapper.vm as unknown as HolidayApplyVm).switchType).toBe(3)
+  })
+
+  it('跨单重置：从详情态切换到新建态时完整清空残留字段与页签状态', async () => {
+    const authStore = useAuthStore()
+    authStore.userInfo = {
+      userId: 101,
+      userName: '张三',
+      loginCode: 'zhangsan',
+      orgId: 10,
+      orgName: '技术部',
+      staffId: 1001,
+      userType: 3
+    }
+
+    routeQuery.wfInstId = '10'
+    const wrapper = mount(HolidayApplyView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as HolidayApplyVm
+    expect(vm.form.tripReason).toBe('处理私事')
+    vm.switchType = 3
+
+    delete routeQuery.wfInstId
+    routeQuery.wfId = '2'
+    await flushPromises()
+
+    expect(vm.form.wfInstId).toBeNull()
+    expect(vm.form.wfId).toBe('2')
+    expect(vm.form.tripReason).toBe('')
+    expect(vm.form.totalDays).toBe('')
+    expect(vm.switchType).toBe(1)
   })
 })

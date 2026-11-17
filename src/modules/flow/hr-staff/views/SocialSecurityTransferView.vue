@@ -157,9 +157,11 @@ const tailFields = computed<FlowFieldSchema[]>(() => [
   }
 ])
 
-/** FlowFieldGrid 编辑回写：合并进同一响应式表单，保持对象身份不变 */
-function onFormUpdate(next: Record<string, unknown>) {
-  Object.assign(form, next)
+/** FlowFieldGrid 编辑回写：原地写入同一响应式表单，保持对象身份不变 */
+function onFieldChange(key: string, value: unknown) {
+  if (key in form) {
+    Reflect.set(form, key, value)
+  }
 }
 </script>
 
@@ -204,7 +206,7 @@ function onFormUpdate(next: Record<string, unknown>) {
         :model-value="form"
         :fields="baseFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFormUpdate"
+        @change="onFieldChange"
       >
         <!-- 流程标题恒为只读，展示 defWfTitle（旧 41 行绑定 defWfTitle） -->
         <template #field-wfTitle-readonly>
@@ -224,7 +226,7 @@ function onFormUpdate(next: Record<string, unknown>) {
         :model-value="form"
         :fields="socialFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFormUpdate"
+        @change="onFieldChange"
       />
 
       <!-- 社保种类明细（旧 130-137 行多选的等价明细表实现，支持行动态增删） -->
@@ -243,7 +245,7 @@ function onFormUpdate(next: Record<string, unknown>) {
         :model-value="form"
         :fields="tailFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFormUpdate"
+        @change="onFieldChange"
       />
     </FlowSection>
 

@@ -19,8 +19,10 @@
 import { HR_STAFF_CONTRACT_TYPE_OPTIONS, formatDateText, toTimeStamp } from '../../types'
 import type { HrStaffContractAttach, HrStaffContractRow } from '../../types'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type { HrStaffFormMeta } from '../../composables/useHrStaffFlowBase'
 import type {
   StaffBaseExtendEntity,
+  StaffContractAttachItem,
   StaffContractItem,
   StaffEntrySavePayload
 } from '@/api/flow/hr-staff/staff-entry'
@@ -100,9 +102,9 @@ function matchFormat(value: unknown, format: 'phone' | 'email' | 'idCard'): bool
  * 复刻旧 StaffEntryApply.vue:1241-1249：validateForm 首个失败字段，
  * 文案取 feedback || ruleTexts（格式不符时旧代码回落 ruleTexts，两条路径文案一致）
  */
-export function validateStaffEntryFields(form: Record<string, unknown>): ValidateResult {
+export function validateStaffEntryFields(form: object): ValidateResult {
   for (const rule of STAFF_ENTRY_FIELD_RULES) {
-    const value = form[rule.key]
+    const value = Reflect.get(form, rule.key)
     if (isFieldEmpty(value)) return { valid: false, message: rule.ruleTexts }
     if (rule.format && !matchFormat(value, rule.format)) {
       return { valid: false, message: rule.ruleTexts }
@@ -115,7 +117,9 @@ export function validateStaffEntryFields(form: Record<string, unknown>): Validat
  * 员工合同签署「待签署员工」必填校验
  * 复刻旧 StaffContractSignApply.vue:517-524（validateForm 仅 signByStaffId 带 rules）
  */
-export function validateSignByStaffId(form: Record<string, unknown>): ValidateResult {
+export function validateSignByStaffId(form: {
+  signByStaffId?: number | string | null
+}): ValidateResult {
   if (isFieldEmpty(form.signByStaffId)) {
     return { valid: false, message: SIGN_BY_STAFF_REQUIRED_MESSAGE }
   }
@@ -221,13 +225,13 @@ export function buildContractRowsPayload(
 }
 
 /** 详情附件行映射（旧 StaffEntryApply.vue:893-899 / StaffContractSignApply.vue:583-589 的五个字段） */
-function mapDetailAttach(raw: Record<string, unknown>): HrStaffContractAttach {
+function mapDetailAttach(raw: StaffContractAttachItem): HrStaffContractAttach {
   return {
-    fileId: raw.fileId as number | string,
-    fileName: (raw.fileName as string) ?? '',
-    positioned: raw.positioned as number | string | undefined,
-    sealPositionUrl: raw.sealPositionUrl as string | undefined,
-    sealList: Array.isArray(raw.sealList) ? (raw.sealList as HrStaffContractAttach['sealList']) : []
+    fileId: raw.fileId ?? '',
+    fileName: raw.fileName ?? '',
+    positioned: raw.positioned,
+    sealPositionUrl: raw.sealPositionUrl,
+    sealList: Array.isArray(raw.sealList) ? raw.sealList : []
   }
 }
 
@@ -237,16 +241,16 @@ function mapDetailAttach(raw: Record<string, unknown>): HrStaffContractAttach {
  * 日期统一规范化为 YYYY-MM-DD（旧代码直接把后端时间戳塞进日期组件，只读态显示裸时间戳）
  */
 export function mapDetailContractRows(
-  rawList: Array<Record<string, unknown>> | null | undefined
+  rawList: Array<StaffContractItem | StaffContractSignItem> | null | undefined
 ): HrStaffContractRow[] {
   return (rawList || []).map((raw) => {
     const attachs = Array.isArray(raw.staffContractAttachList) ? raw.staffContractAttachList : []
     return {
-      startDate: formatDateText(raw.startDate as string | number),
-      endDate: formatDateText(raw.endDate as string | number),
-      contractType: (raw.contractType ?? '') as number | string,
-      remark: (raw.remark as string) ?? '',
-      attachs: attachs.map((attach) => mapDetailAttach(attach as Record<string, unknown>))
+      startDate: formatDateText(raw.startDate),
+      endDate: formatDateText(raw.endDate),
+      contractType: raw.contractType ?? '',
+      remark: raw.remark ?? '',
+      attachs: attachs.map((attach) => mapDetailAttach(attach))
     }
   })
 }
@@ -257,14 +261,14 @@ export function mapDetailContractRows(
  * 与 StaffContractSignApply.vue:592-604（wfBaseMsg + staffContractSignApply）：
  * 仅合入表单已存在的键，未注册键（finishState/wfCode 等）自动忽略
  */
-export function mergeDetailIntoForm<T extends Record<string, unknown>>(
+export function mergeDetailIntoForm<T extends object>(
   form: T,
-  ...sources: Array<Record<string, unknown> | null | undefined>
+  ...sources: Array<object | null | undefined>
 ): T {
   for (const source of sources) {
     if (!source) continue
     for (const [key, value] of Object.entries(source)) {
-      if (key in form) (form as Record<string, unknown>)[key] = value
+      if (key in form) Reflect.set(form, key, value)
     }
   }
   return form
@@ -275,14 +279,14 @@ export function mergeDetailIntoForm<T extends Record<string, unknown>>(
  * 复刻旧 StaffEntryApply.vue:1380-1387 / StaffContractSignApply.vue:651-658：
  * wfTitle 取计算后的 defWfTitle（非表单原值），其余键原样透传
  */
-function buildWfBaseMsg(form: Record<string, unknown>, wfTitle: string): WfBaseMsgPayload {
+function buildWfBaseMsg(form: HrStaffFormMeta, wfTitle: string): WfBaseMsgPayload {
   return {
-    wfInstId: form.wfInstId as number | string | undefined,
-    wfId: form.wfId as number | string | undefined,
+    wfInstId: form.wfInstId ?? undefined,
+    wfId: form.wfId ?? undefined,
     wfTitle,
-    importance: form.importance as number | string | undefined,
-    isHide: form.isHide as number | string | undefined,
-    nextStaffId: form.nextStaffId as number | string | null | undefined
+    importance: form.importance,
+    isHide: form.isHide,
+    nextStaffId: form.nextStaffId
   }
 }
 
@@ -293,21 +297,24 @@ function buildWfBaseMsg(form: Record<string, unknown>, wfTitle: string): WfBaseM
  * officeDate/birthday 转毫秒时间戳；param 四键 wfBaseMsg/staffContractList/staffBaseExtend/staffEntryApplyExtend
  */
 export function buildStaffEntrySavePayload(params: {
-  form: Record<string, unknown>
+  form: StaffBaseExtendEntity & HrStaffFormMeta
   rows: HrStaffContractRow[]
   settingEnableStatus: boolean
   wfTitle: string
 }): StaffEntrySavePayload {
-  const staffBaseExtend: Record<string, unknown> = { ...params.form }
-  delete staffBaseExtend.applyDate
+  const staffBaseExtend: StaffBaseExtendEntity = {}
+  for (const [key, value] of Object.entries(params.form)) {
+    if (key === 'applyDate') continue
+    Reflect.set(staffBaseExtend, key, value)
+  }
   staffBaseExtend.wfCode = 'staffEntryApply'
-  staffBaseExtend.officeDate = toTimeStamp(params.form.officeDate as string)
-  staffBaseExtend.birthday = toTimeStamp(params.form.birthday as string)
+  staffBaseExtend.officeDate = toTimeStamp(params.form.officeDate)
+  staffBaseExtend.birthday = toTimeStamp(params.form.birthday)
 
   return {
     wfBaseMsg: buildWfBaseMsg(params.form, params.wfTitle),
     staffContractList: buildContractRowsPayload(params.rows, params.settingEnableStatus),
-    staffBaseExtend: staffBaseExtend as StaffBaseExtendEntity,
+    staffBaseExtend,
     staffEntryApplyExtend: { wfCode: 'staffEntryApply' }
   }
 }
@@ -320,22 +327,22 @@ export function buildStaffEntrySavePayload(params: {
  * （键名是 staffContractDtoList，与入职的 staffContractList 不同，严禁统一）
  */
 export function buildStaffContractSignSavePayload(params: {
-  form: Record<string, unknown>
+  form: StaffContractSignEntity & HrStaffFormMeta
   rows: HrStaffContractRow[]
   settingEnableStatus: boolean
   wfTitle: string
 }): StaffContractSignSavePayload {
-  const staffContractSignApply: Record<string, unknown> = { ...params.form }
-  delete staffContractSignApply.applyDate
+  const staffContractSignApply: StaffContractSignEntity = {}
+  for (const [key, value] of Object.entries(params.form)) {
+    if (key === 'applyDate') continue
+    Reflect.set(staffContractSignApply, key, value)
+  }
   staffContractSignApply.wfCode = 'staffContractSignApply'
 
   return {
     wfBaseMsg: buildWfBaseMsg(params.form, params.wfTitle),
-    staffContractDtoList: buildContractRowsPayload(
-      params.rows,
-      params.settingEnableStatus
-    ) as unknown as StaffContractSignItem[],
-    staffContractSignApply: staffContractSignApply as StaffContractSignEntity
+    staffContractDtoList: buildContractRowsPayload(params.rows, params.settingEnableStatus),
+    staffContractSignApply
   }
 }
 

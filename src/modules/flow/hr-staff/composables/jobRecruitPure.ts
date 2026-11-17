@@ -21,6 +21,7 @@ import type {
   RecruitSavePayload
 } from '@/api/flow/hr-staff'
 import { HR_STAFF_MAX_EDUCATION_NAME_MAP, toTimeStamp } from '../types'
+import type { HrStaffFormMeta } from './useHrStaffFlowBase'
 
 /* ------------------------------------------------------------------ */
 /* 一、下拉选项常量（旧代码内联在模板或 data 中，原样搬移为可单测常量）        */
@@ -197,13 +198,10 @@ export function buildRecruitApplyDefaultWfTitle(parts: {
  * 旧 JobApply.vue:648-657 用 `this.form[n] !== undefined` 判定、
  * 旧 RecruitApply.vue:929-939 用 `this.form.hasOwnProperty(n)` 判定，两者等价
  */
-export function mergeFormValues<T extends Record<string, unknown>>(
-  target: T,
-  source: Record<string, unknown> | null | undefined
-): T {
+export function mergeFormValues<T extends object>(target: T, source: object | null | undefined): T {
   for (const [n, v] of Object.entries(source ?? {})) {
     if (Object.prototype.hasOwnProperty.call(target, n)) {
-      ;(target as Record<string, unknown>)[n] = v
+      Reflect.set(target, n, v)
     }
   }
   return target
@@ -218,46 +216,50 @@ export function mergeFormValues<T extends Record<string, unknown>>(
  * 旧 JobApply.vue:699-723：逐字段取值 → 四个日期转毫秒时间戳 →
  * isProject 为 0 时清空 projectId → 删除 applyManName/applyDate → 固定 wfCode='jobApply'
  */
-export function buildJobApplyFormInfo(form: Record<string, unknown>): Record<string, unknown> {
-  const formInfo: Record<string, unknown> = {}
+export function buildJobApplyFormInfo(form: object): JobApplyEntity {
+  const formInfo: JobApplyEntity = {}
   for (const [n, v] of Object.entries(form)) {
-    formInfo[n] = v
+    if (n === 'applyManName' || n === 'applyDate') continue
+    Reflect.set(formInfo, n, v)
   }
-  formInfo.startDate1 = toTimeStamp(form.startDate1 as string)
-  formInfo.startDate2 = toTimeStamp(form.startDate2 as string)
-  formInfo.endDate1 = toTimeStamp(form.endDate1 as string)
-  formInfo.endDate2 = toTimeStamp(form.endDate2 as string)
+  formInfo.startDate1 = toTimeStamp(
+    Reflect.get(form, 'startDate1') as string | number | Date | null | undefined
+  )
+  formInfo.startDate2 = toTimeStamp(
+    Reflect.get(form, 'startDate2') as string | number | Date | null | undefined
+  )
+  formInfo.endDate1 = toTimeStamp(
+    Reflect.get(form, 'endDate1') as string | number | Date | null | undefined
+  )
+  formInfo.endDate2 = toTimeStamp(
+    Reflect.get(form, 'endDate2') as string | number | Date | null | undefined
+  )
   if (isLooseZero(formInfo.isProject)) {
     formInfo.projectId = ''
   }
-  delete formInfo.applyManName
-  delete formInfo.applyDate
   formInfo.wfCode = 'jobApply'
   return formInfo
 }
 
 /** 求职申请 wfBaseMsg（旧 JobApply.vue:725-731，键集合不含 isHide） */
-export function buildJobApplyWfBaseMsg(
-  form: Record<string, unknown>,
-  wfTitle: string
-): WfBaseMsgPayload {
+export function buildJobApplyWfBaseMsg(form: HrStaffFormMeta, wfTitle: string): WfBaseMsgPayload {
   return {
-    wfInstId: form.wfInstId as number | string | undefined,
-    wfId: form.wfId as number | string | undefined,
+    wfInstId: form.wfInstId ?? undefined,
+    wfId: form.wfId ?? undefined,
     wfTitle,
-    importance: form.importance as number | string | undefined,
-    nextStaffId: form.nextStaffId as number | string | null | undefined
+    importance: form.importance,
+    nextStaffId: form.nextStaffId
   }
 }
 
 /** 求职申请保存/提交载荷（旧 JobApply.vue:733-737：jobApply + wfBaseMsg + fileInfos） */
 export function buildJobApplySavePayload(params: {
-  form: Record<string, unknown>
+  form: JobApplyEntity & HrStaffFormMeta
   wfTitle: string
   fileInfos: UploadedFileItem[]
 }): JobApplySavePayload {
   return {
-    jobApply: buildJobApplyFormInfo(params.form) as unknown as JobApplyEntity,
+    jobApply: buildJobApplyFormInfo(params.form),
     wfBaseMsg: buildJobApplyWfBaseMsg(params.form, params.wfTitle),
     fileInfos: params.fileInfos
   }
@@ -268,40 +270,39 @@ export function buildJobApplySavePayload(params: {
  * 旧 RecruitApply.vue:812-825：逐字段取值 → 删除 applyDate →
  * expectDate 转毫秒时间戳 → 固定 wfCode='recruitApply'
  */
-export function buildRecruitFormInfo(form: Record<string, unknown>): Record<string, unknown> {
-  const formInfo: Record<string, unknown> = {}
+export function buildRecruitFormInfo(form: object): RecruitExtendEntity {
+  const formInfo: RecruitExtendEntity = {}
   for (const [n, v] of Object.entries(form)) {
-    formInfo[n] = v
+    if (n === 'applyDate') continue
+    Reflect.set(formInfo, n, v)
   }
-  delete formInfo.applyDate
   formInfo.wfCode = 'recruitApply'
-  formInfo.expectDate = toTimeStamp(form.expectDate as string)
+  formInfo.expectDate = toTimeStamp(
+    Reflect.get(form, 'expectDate') as string | number | Date | null | undefined
+  )
   return formInfo
 }
 
 /** 招聘申请 wfBaseMsg（旧 RecruitApply.vue:827-834，键集合含 isHide） */
-export function buildRecruitWfBaseMsg(
-  form: Record<string, unknown>,
-  wfTitle: string
-): WfBaseMsgPayload {
+export function buildRecruitWfBaseMsg(form: HrStaffFormMeta, wfTitle: string): WfBaseMsgPayload {
   return {
-    wfInstId: form.wfInstId as number | string | undefined,
-    wfId: form.wfId as number | string | undefined,
+    wfInstId: form.wfInstId ?? undefined,
+    wfId: form.wfId ?? undefined,
     wfTitle,
-    importance: form.importance as number | string | undefined,
-    isHide: form.isHide as number | string | undefined,
-    nextStaffId: form.nextStaffId as number | string | null | undefined
+    importance: form.importance,
+    isHide: form.isHide,
+    nextStaffId: form.nextStaffId
   }
 }
 
 /** 招聘申请保存/提交载荷（旧 RecruitApply.vue:836-839：recruitExtend + wfBaseMsg + attaches） */
 export function buildRecruitSavePayload(params: {
-  form: Record<string, unknown>
+  form: RecruitExtendEntity & HrStaffFormMeta
   wfTitle: string
   attaches: UploadedFileItem[]
 }): RecruitSavePayload {
   return {
-    recruitExtend: buildRecruitFormInfo(params.form) as unknown as RecruitExtendEntity,
+    recruitExtend: buildRecruitFormInfo(params.form),
     wfBaseMsg: buildRecruitWfBaseMsg(params.form, params.wfTitle),
     attaches: params.attaches
   }
@@ -348,11 +349,11 @@ export const RECRUIT_APPLY_REQUIRED_RULES: ReadonlyArray<RequiredFieldRule> = [
  * 返回首个未填必填项的提示文案；全部通过时返回空串
  */
 export function findRequiredFieldError(
-  form: Record<string, unknown>,
+  form: object,
   rules: ReadonlyArray<RequiredFieldRule>
 ): string {
   for (const rule of rules) {
-    const value = form[rule.key]
+    const value = Reflect.get(form, rule.key)
     if (value === null || value === undefined || value === '') {
       return rule.ruleText
     }

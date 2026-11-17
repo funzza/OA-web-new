@@ -19,7 +19,8 @@ import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
 export interface JobApplyFlowItem {
   wfInstId?: number | string
   wfTitle?: string
-  [key: string]: unknown
+  name?: string
+  post?: string
 }
 
 /** 员工转正业务实体（旧前端键名为 regularWorkerExtend） */
@@ -31,7 +32,14 @@ export interface RegularWorkerExtendEntity {
   isHide?: number | string
   nextStaffId?: number | string | null
   applyMan?: number | string
+  applyManName?: string
+  applyDate?: number | string
   orgName?: string
+  orgMan?: string
+  entId?: number | string
+  finishState?: number | string
+  createTime?: number | string
+  finishTime?: number | string
   projectId?: number | string
   projectName?: string
   /** 职位 */
@@ -52,7 +60,6 @@ export interface RegularWorkerExtendEntity {
   relationJobApplyWfInstId?: number | string
   /** 流程编码，提交时固定为 regularWorkerApply */
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 员工转正详情响应（旧 RegularWorkerApply.vue:816-818） */
@@ -60,7 +67,6 @@ export interface RegularWorkerDetailResponse {
   wfBaseMsg?: WfBaseMsgPayload
   regularWorkerExtend?: RegularWorkerExtendEntity
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 员工转正保存/提交请求载荷（旧 RegularWorkerApply.vue:742-745） */

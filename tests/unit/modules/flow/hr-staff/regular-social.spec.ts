@@ -481,14 +481,15 @@ describe('人事分片 C 纯函数 (regularWorkerPure / socialSecurityPure / reg
   describe('详情回填归一', () => {
     it('转正详情：仅合并已知键、importance 归一、日期格式化', () => {
       const form = createRegularWorkerForm()
+      const rawExtend = {
+        hireDate: 1746921600000,
+        applyDate: 1746921600000,
+        probationPeriodEndDate: 1746921600000,
+        unknownKey: '不应进入表单'
+      }
       mergeRegularWorkerDetail(form, {
         wfBaseMsg: { wfTitle: '标题', importance: 1 },
-        regularWorkerExtend: {
-          hireDate: 1746921600000,
-          applyDate: 1746921600000,
-          probationPeriodEndDate: 1746921600000,
-          unknownKey: '不应进入表单'
-        }
+        regularWorkerExtend: rawExtend
       })
       expect(form.importance).toBe('1')
       expect(form.hireDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)

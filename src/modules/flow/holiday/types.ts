@@ -4,7 +4,7 @@
  */
 
 /** 请假表单核心数据模型 */
-export interface HolidayFormData {
+export type HolidayFormData = {
   wfTitle?: string
   importance?: string | number
   applyMan?: string | number
@@ -24,7 +24,6 @@ export interface HolidayFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 5 类假期剩余天数 */
@@ -40,7 +39,6 @@ export interface VacationResidues {
 export interface HolidayTypeOption {
   keyValue: string
   valueName: string
-  [key: string]: unknown
 }
 
 /** 请假类型过滤上下文 (LI-060) */
@@ -73,4 +71,73 @@ export interface HolidayCalcResult {
 export interface FormValidationResult {
   valid: boolean
   message?: string
+}
+
+/** 构造新建态默认请假表单数据 */
+export function createDefaultHolidayForm(
+  wfInstId: string | number | null = null,
+  wfId: string | number | null = null
+): HolidayFormData {
+  return {
+    wfTitle: '',
+    importance: '0',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    orgId: '',
+    orgName: '',
+    holidayType: '',
+    holidayTypeName: '',
+    beginDate: '',
+    beginHour: '',
+    endDate: '',
+    endHour: '',
+    isExpatriate: '',
+    totalDays: '',
+    tripReason: '',
+    wfInstId,
+    wfId,
+    nextStaffId: null
+  }
+}
+
+/** 日期格式化为 YYYY-MM-DD */
+export function formatHolidayDateStr(d: unknown): string {
+  if (!d) return ''
+  const dt = new Date(typeof d === 'string' ? d.replace(/-/g, '/') : (d as number | Date))
+  if (isNaN(dt.getTime())) return String(d)
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+}
+
+/** 构造请假保存/提交载荷 */
+export function buildHolidaySaveSubmitPayload(params: {
+  form: HolidayFormData
+  defaultWfTitle: string
+  attachs: import('@/api').UploadedFileItem[]
+  nextStaffId?: number | string | null
+  normalizeHourValue: (hour: string | null | undefined) => string
+}) {
+  const { form, defaultWfTitle, attachs, nextStaffId, normalizeHourValue } = params
+  const toMs = (d?: string) => (d ? new Date(d.replace(/-/g, '/')).getTime() : null)
+  return {
+    wfBaseMsg: {
+      wfInstId: form.wfInstId ?? undefined,
+      wfId: form.wfId ?? undefined,
+      wfTitle: form.wfTitle?.trim() || defaultWfTitle,
+      importance: form.importance ?? '0',
+      nextStaffId: nextStaffId ?? form.nextStaffId ?? null
+    },
+    holiday: {
+      wfInstId: form.wfInstId ?? undefined,
+      holidayType: form.holidayType ?? null,
+      beginDate: toMs(form.beginDate),
+      endDate: toMs(form.endDate),
+      beginHour: normalizeHourValue(form.beginHour),
+      endHour: normalizeHourValue(form.endHour),
+      applyDate: toMs(form.applyDate),
+      totalDays: form.totalDays ? Number(form.totalDays) : null,
+      tripReason: form.tripReason || ''
+    },
+    attachs
+  }
 }

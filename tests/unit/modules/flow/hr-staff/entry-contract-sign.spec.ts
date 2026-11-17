@@ -962,13 +962,13 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
     const wrapper = mount(StaffContractSignApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    // 表单级入口（canShowSignFlow：已归档 + 申请人本人）
+    // 表单级入口（canShowSignFlow：已归档 + 申请人本人；弹窗默认 append-to-body 挂载于 body）
     const formLevelBtn = wrapper.findAll('button').find((b) => b.text().includes('查看签章详情'))
     expect(formLevelBtn).toBeDefined()
     await formLevelBtn!.trigger('click')
     await flushPromises()
     expect(hrStaffApi.getSignFlowDetailByWfInstIdApi).toHaveBeenCalledWith(888)
-    expect(wrapper.text()).toContain('赵六')
+    expect(document.body.textContent).toContain('赵六')
 
     // 附件级入口
     const rowLevelBtn = wrapper.findAll('button').find((b) => b.text().includes('查看签章进度'))
@@ -976,7 +976,8 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
     await rowLevelBtn!.trigger('click')
     await flushPromises()
     expect(hrStaffApi.getSignFlowDetailByFileIdApi).toHaveBeenCalledWith(902)
-    expect(wrapper.text()).toContain('王五')
+    expect(document.body.textContent).toContain('王五')
+    wrapper.unmount()
   })
 
   it('签章入口门禁：非归档态或非申请人时不展示查看签章入口', async () => {

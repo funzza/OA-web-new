@@ -149,7 +149,7 @@ export function getHandoverTacheMeta(
 /* ------------------------------------------------------------------ */
 
 /** 离职申请表单主体（旧 form :792-894，去掉 state/feedback 包装） */
-export interface ResignFormModel {
+export type ResignFormModel = {
   wfInstId?: number | string | null
   wfId?: number | string | null
   wfTitle: string
@@ -170,7 +170,6 @@ export interface ResignFormModel {
   projectId?: number | string | null
   projectName: string
   handoverId: number | string
-  [key: string]: unknown
 }
 
 /** 6 张交接表单（旧 data :719-760） */
@@ -345,9 +344,9 @@ export function checkResignBeforeSave(input: {
  * 交接表单完整性校验：任一字段为空字符串即不通过
  * 对照旧 validateHandoverRes :1648-1655（判据为严格等于 ''，原样保留）
  */
-export function validateHandoverRes(form: Record<string, unknown>): boolean {
-  for (const prop of Object.keys(form)) {
-    if (form[prop] === '') {
+export function validateHandoverRes(form: object): boolean {
+  for (const value of Object.values(form)) {
+    if (value === '') {
       return false
     }
   }
@@ -373,11 +372,11 @@ export function buildResignSavePayload(input: {
 }): ResignApplySavePayload {
   const { form, licences, attach } = input
 
-  const formInfo: Record<string, unknown> = {}
+  const formInfo: ResignApplyEntity = {}
   for (const [key, value] of Object.entries(form)) {
-    formInfo[key] = value
+    if (key === 'applyDate') continue
+    Reflect.set(formInfo, key, value)
   }
-  delete formInfo.applyDate
   formInfo.wfCode = 'resignApply'
   formInfo.hireDate = toTimeStamp(form.hireDate)
   formInfo.expectedDepartureTime = toTimeStamp(form.expectedDepartureTime)
@@ -398,7 +397,7 @@ export function buildResignSavePayload(input: {
   }
 
   return {
-    resignApply: formInfo as unknown as ResignApplyEntity,
+    resignApply: formInfo,
     wfBaseMsg,
     licences: licenceItems
   }
@@ -526,11 +525,10 @@ export function applyHandoverSummary(
   forms: ResignExchangeForms,
   summary: ResignHandoverSummary
 ): void {
-  const source = summary as Record<string, unknown>
   HANDOVER_SUMMARY_GROUPS.forEach((group) => {
-    const target = forms[group.formKey] as unknown as Record<string, unknown>
+    const target = forms[group.formKey]
     group.fields.forEach((field) => {
-      target[field.key] = source[field.key]
+      Reflect.set(target, field.key, Reflect.get(summary, field.key))
     })
   })
 }

@@ -83,8 +83,9 @@ const travelFields = computed<FlowFieldSchema[]>(() => [
  * 不经过本回调。严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
  */
 function onFieldChange(key: string, value: unknown) {
-  const target = form as unknown as Record<string, unknown>
-  target[key] = value
+  if (key in form) {
+    Reflect.set(form, key, value)
+  }
 }
 </script>
 

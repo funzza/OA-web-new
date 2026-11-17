@@ -6,7 +6,7 @@
  * 冬令时作息（#137）口径见共享层 WINTER_WORK_TIME_POINTS（08:30-12:00 / 13:00-17:00）。
  */
 
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -27,6 +27,7 @@ import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
 import {
+  assignDefinedKeys,
   calculateWorkHoursInRange,
   formatDateStr,
   formatDateToHHmm,
@@ -35,40 +36,18 @@ import {
   toMidnight,
   toMs
 } from './useAttendanceFlowShared'
+import {
+  createDefaultReturnEarlyForm,
+  type ReturnEarlyCheckInput,
+  type ReturnToWorkEarlyFormData
+} from '../types'
+export type { ReturnEarlyCheckInput, ReturnToWorkEarlyFormData }
 
 /** 关联流程类别选项（旧 data:197-200 flowTypeList：0 外出流程 / 1 出差流程） */
 export const RETURN_EARLY_FLOW_TYPE_OPTIONS: Array<{ label: string; value: number }> = [
   { label: '外出流程', value: 0 },
   { label: '出差流程', value: 1 }
 ]
-
-/** 提前返岗表单数据模型（字段与默认值对照旧 data:202-285） */
-export interface ReturnToWorkEarlyFormData {
-  wfTitle: string
-  /** 紧急程度，旧默认 '1'（旧 data:218-220，模板无编辑控件） */
-  importance: string | number
-  /** 旧 data:221-223 声明默认 '0'，随扁平字典进入载荷 */
-  isHide: string | number
-  applyMan: string | number
-  applyManName: string
-  applyDate: string
-  orgName: string
-  /** 申请部门 ID（旧 data:241，模板无展示控件，随扁平字典进入载荷） */
-  applyOrg: string | number
-  /** 关联流程类别：0 外出流程 / 1 出差流程 */
-  relevanceFlowType: number | null
-  /** 编辑态为选中的流程对象；详情态为 wfInstId（旧 getUploadData:727 取出 wfInstId） */
-  relevanceFlow: ReturnEarlyRelevanceFlowItem | string | number | null
-  relevanceFlowTitle: string
-  returnToWorkEarlyDate: string | null
-  returnToWorkEarlyHour: string
-  /** 实际出差/外出时间（小时），自动计算（旧 calculateWorkHours:884-935） */
-  actualTimeOnOutOrTrip: string | number | null
-  reason: string
-  wfInstId: string | number | null
-  wfId: string | number | null
-  nextStaffId: string | number | null
-}
 
 /** 默认流程标题（旧 defWfTitle:355-357） */
 export function buildReturnEarlyWfTitle(reason: string): string {
@@ -106,21 +85,6 @@ function composeDateTime(date: string | null, hour: string | null): Date | null 
   const { hours, minutes } = parseHourMinute(hour)
   composed.setHours(hours, minutes, 0, 0)
   return composed
-}
-
-/** 返岗日期/时刻校验共用入参（hour 仅时刻校验使用） */
-export interface ReturnEarlyCheckInput {
-  /** 返岗日期 yyyy-MM-dd */
-  date: string | null
-  /** 返岗时刻 HH:mm */
-  hour?: string | null
-  /** 原流程开始时间（选中关联流程时记录，旧 relevanceFlowChange:806-815） */
-  flowBegin: Date | null
-  /** 原流程结束时间 */
-  flowEnd: Date | null
-  now?: Date
-  holidays?: string[]
-  workDays?: string[]
 }
 
 /**
@@ -264,26 +228,12 @@ export function useReturnToWorkEarlyForm() {
   const holidays = ref<string[]>([])
   const workDays = ref<string[]>([])
 
-  const form = reactive<ReturnToWorkEarlyFormData>({
-    wfTitle: '',
-    importance: '1',
-    isHide: '0',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: '',
-    applyOrg: '',
-    relevanceFlowType: null,
-    relevanceFlow: null,
-    relevanceFlowTitle: '',
-    returnToWorkEarlyDate: null,
-    returnToWorkEarlyHour: '',
-    actualTimeOnOutOrTrip: '',
-    reason: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    nextStaffId: null
-  })
+  const form = reactive<ReturnToWorkEarlyFormData>(
+    createDefaultReturnEarlyForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -356,39 +306,67 @@ export function useReturnToWorkEarlyForm() {
     form.actualTimeOnOutOrTrip = result.actualHours
   }
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    attachs.value = []
+    selectOperateFlowList.value = []
+    selectedFlowBegin.value = null
+    selectedFlowEnd.value = null
+    Object.assign(
+      form,
+      createDefaultReturnEarlyForm(
+        (route.query.wfInstId as string) || null,
+        (route.query.wfId as string) || null
+      )
+    )
+  }
+
   /** 详情回填（旧 getDetail:705-724） */
   function applyDetail(detail: ReturnToWorkEarlyDetailResponse) {
-    const entity = (detail.returnToWorkEarlyExtend || {}) as Record<string, unknown>
+    const entity = detail.returnToWorkEarlyExtend || {}
     attachs.value = detail.attaches || []
-    for (const [key, value] of Object.entries({ ...(detail.wfBaseMsg || {}), ...entity })) {
-      if (!(key in form)) continue
-      ;(form as Record<string, unknown>)[key] = value
-    }
+    assignDefinedKeys(form, detail.wfBaseMsg)
+    assignDefinedKeys(form, entity)
     // 后端无 return_to_work_early_hour 列（ReturnToWorkEarlyApply.java:59-61），
     // 返岗日期为日期+时刻合成值；编辑态拆分为 yyyy-MM-dd 与 HH:mm 适配新控件
     const rawDate = entity.returnToWorkEarlyDate
     if (rawDate !== undefined && rawDate !== null && rawDate !== '') {
-      form.returnToWorkEarlyDate = formatDateStr(rawDate as string)
+      form.returnToWorkEarlyDate = formatDateStr(rawDate)
       if (!form.returnToWorkEarlyHour) {
-        form.returnToWorkEarlyHour = formatDateToHHmm(new Date(toMs(rawDate as string) ?? 0))
+        form.returnToWorkEarlyHour = formatDateToHHmm(new Date(toMs(rawDate) ?? 0))
       }
     }
     form.applyDate = formatDateStr(form.applyDate)
     form.relevanceFlowType =
-      form.relevanceFlowType === null || form.relevanceFlowType === undefined
+      form.relevanceFlowType == null || form.relevanceFlowType === ''
         ? null
         : Number(form.relevanceFlowType)
+
+    if (isFormEdit.value && (form.relevanceFlowType === 0 || form.relevanceFlowType === 1)) {
+      const list =
+        form.relevanceFlowType === 0 ? canOperateOutFlowList.value : canOperateTripFlowList.value
+      selectOperateFlowList.value = list
+      const targetId = pickFlowInstId(form.relevanceFlow)
+      const matched = list.find((item) => String(item.wfInstId) === String(targetId))
+      if (matched) {
+        selectedFlowBegin.value = toFlowDate(matched.beginDate)
+        selectedFlowEnd.value = toFlowDate(matched.endDate)
+        form.relevanceFlow = matched
+      }
+    }
   }
 
   async function initForm() {
     isInitializing.value = true
+    resetFormState()
     try {
       // 旧 init:434-460：节假日/补班日与两类关联流程并行拉取
       const [festivalRes, workRes, outRes, tripRes] = await Promise.all([
-        getThisYearFestivalsApi(),
-        getThisYearWeekendWorkDaysApi(),
-        getRelevanceFlowByOutApi(),
-        getRelevanceFlowByTripApi()
+        getThisYearFestivalsApi().catch(() => []),
+        getThisYearWeekendWorkDaysApi().catch(() => []),
+        getRelevanceFlowByOutApi().catch(() => []),
+        getRelevanceFlowByTripApi().catch(() => [])
       ])
       holidays.value = (festivalRes || []).map((item) => item.date)
       workDays.value = (workRes || []).map((item) => item.date)
@@ -401,10 +379,10 @@ export function useReturnToWorkEarlyForm() {
         applyDetail(await getReturnToWorkEarlyInfoApi(instId as string))
       } else {
         const user = authStore.userInfo
-        form.applyMan = (user?.userId as string) || ''
+        form.applyMan = user?.userId ?? ''
         form.applyManName = user?.userName || ''
         form.orgName = user?.orgName || ''
-        form.applyOrg = (user?.orgId as string) || ''
+        form.applyOrg = user?.orgId ?? ''
         form.applyDate = formatDateStr(new Date())
       }
     } finally {
@@ -412,10 +390,17 @@ export function useReturnToWorkEarlyForm() {
     }
   }
 
-  /** 保存不执行字段校验（复刻旧 onSave:694-703，LI-CAND-2） */
+  /** 保存不执行字段校验（复刻旧 onSave:694-703，LI-CAND-2），保存成功后写回 wfInstId */
   const handleSave = () =>
     actionController.saveProcess({
-      onSave: () => saveReturnToWorkEarlyApi(buildReturnEarlyPayload(form, attachs.value))
+      onSave: async () => {
+        const newInstId = await saveReturnToWorkEarlyApi(
+          buildReturnEarlyPayload(form, attachs.value)
+        )
+        if (newInstId !== null && newInstId !== undefined && newInstId !== '') {
+          form.wfInstId = String(newInstId)
+        }
+      }
     })
 
   /** 提交前字段校验（旧 onSubmit:639-665） */
@@ -437,21 +422,20 @@ export function useReturnToWorkEarlyForm() {
         submitReturnToWorkEarlyApi(buildReturnEarlyPayload(form, attachs.value, staffId))
     })
 
-  const taskId = route.query.taskId as string
-
-  function handleFinishProc() {
-    actionController.finishProcess({ taskId, wfId: form.wfId, note: opinion.value })
-  }
-
+  const handleFinishProc = () =>
+    actionController.finishProcess({
+      taskId: route.query.taskId as string,
+      wfId: form.wfId,
+      note: opinion.value
+    })
   const handleBackDirect = () => actionController.openBackDirect()
-  const handleRecall = () => actionController.recallProcess(taskId)
-  function handleCancel() {
+  const handleRecall = () => actionController.recallProcess(route.query.taskId as string)
+  const handleCancel = () =>
     actionController.cancelProcess({
       wfInstId: form.wfInstId as string,
       note: opinion.value,
-      taskId
+      taskId: route.query.taskId as string
     })
-  }
   const handlePrint = () => printWithFallback()
 
   /** 非编辑态点击关联流程标题跳转（旧 showFlow:680-692） */
@@ -464,13 +448,22 @@ export function useReturnToWorkEarlyForm() {
         : form.relevanceFlowType === 1
           ? '/flow/worktravel?wfInstId='
           : ''
-    if (!flowPath) return
-    router.push(`${flowPath}${wfInstId}`)
+    if (flowPath) router.push(`${flowPath}${wfInstId}`)
   }
 
-  onMounted(() => {
-    initForm()
-  })
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => initForm()
+  )
+
+  onMounted(initForm)
 
   return {
     form,
@@ -481,6 +474,7 @@ export function useReturnToWorkEarlyForm() {
     flowState,
     flowActions,
     actionController,
+    initForm,
     handleRelevanceFlowTypeChange,
     handleRelevanceFlowChange,
     handleReturnDateChange,

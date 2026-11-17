@@ -46,7 +46,9 @@ const {
 } = useRecruitApplyForm()
 
 function onFieldChange(key: string, value: unknown) {
-  ;(form as unknown as Record<string, unknown>)[key] = value
+  if (key in form) {
+    Reflect.set(form, key, value)
+  }
 }
 </script>
 

@@ -658,4 +658,14 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
       expect(extractSavedWfInstId(null)).toBeUndefined()
     })
   })
+
+  describe('路由权限标记与跨模块契约', () => {
+    it('hr-staff 7 条流程表单路由全部配置 meta.skipMenuAuth = true', async () => {
+      const { flowHrStaffRoutes } = await import('@/modules/flow/hr-staff/routes')
+      expect(flowHrStaffRoutes).toHaveLength(7)
+      for (const route of flowHrStaffRoutes) {
+        expect(route.meta?.skipMenuAuth).toBe(true)
+      }
+    })
+  })
 })

@@ -15,7 +15,6 @@ export interface HrAttendanceDetailResponse {
   wfBaseMsg?: WfBaseMsgPayload
   attachs?: UploadedFileItem[]
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -27,9 +26,16 @@ export interface AttenAllegeEntity {
   wfInstId?: number | string | null
   clockDate?: number | string | null
   clockType?: string | number | null
+  clockTypeName?: string | null
   clockReason?: string | null
   applyDate?: number | string | null
-  [key: string]: unknown
+  applyMan?: number | string | null
+  applyManName?: string | null
+  orgName?: string | null
+  entId?: number | string | null
+  finishState?: number | null
+  createTime?: number | string | null
+  finishTime?: number | string | null
 }
 
 /** 考勤异常申诉详情响应 */
@@ -61,11 +67,11 @@ export interface TripTogetherItem {
   staffId?: number | string
   staffName?: string
   stationName?: string
-  [key: string]: unknown
 }
 
 /** 出差申请业务实体（详情返回，扁平结构 + togethers + attachs） */
 export interface TripEntity {
+  wfInstId?: number | string | null
   dest?: string
   vehicle?: string | number | null
   vehicleName?: string
@@ -82,13 +88,14 @@ export interface TripEntity {
   applyDate?: number | string | null
   together?: string
   togethers?: TripTogetherItem[]
-  [key: string]: unknown
+  entId?: number | string | null
+  finishState?: number | null
+  createTime?: number | string | null
+  finishTime?: number | string | null
 }
 
 /** 出差申请详情响应（旧 getWorkApply:722-742，实体字段扁平挂载于 data 根） */
-export interface TripDetailResponse extends HrAttendanceDetailResponse {
-  [key: string]: unknown
-}
+export interface TripDetailResponse extends HrAttendanceDetailResponse, TripEntity {}
 
 /** 出差申请保存/提交载荷（旧 getUploadData:814-859，扁平字段 + wfBaseMsg + attachs） */
 export interface TripSaveSubmitPayload {
@@ -112,9 +119,12 @@ export interface TripSaveSubmitPayload {
   /** 同行人员 staffId 以 ; 连接 */
   together?: string
   wfInstId?: number | string | null
+  wfId?: number | string | null
+  wfTitle?: string
+  importance?: string | number
+  nextStaffId?: number | string | null
   wfBaseMsg: WfBaseMsgPayload
   attachs: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -123,6 +133,7 @@ export interface TripSaveSubmitPayload {
 
 /** 外出申请业务实体（详情返回，扁平结构） */
 export interface OutEntity {
+  wfInstId?: number | string | null
   totalHours?: number | string | null
   outReason?: string
   beginDate?: number | string | null
@@ -133,13 +144,14 @@ export interface OutEntity {
   applyManName?: string
   orgName?: string
   applyDate?: number | string | null
-  [key: string]: unknown
+  entId?: number | string | null
+  finishState?: number | null
+  createTime?: number | string | null
+  finishTime?: number | string | null
 }
 
 /** 外出申请详情响应 */
-export interface OutDetailResponse extends HrAttendanceDetailResponse {
-  [key: string]: unknown
-}
+export interface OutDetailResponse extends HrAttendanceDetailResponse, OutEntity {}
 
 /** 外出申请保存/提交载荷（旧 getUploadData:573-592，扁平字段 + wfBaseMsg + attachs） */
 export interface OutSaveSubmitPayload {
@@ -163,7 +175,6 @@ export interface OutSaveSubmitPayload {
   applyDate: number | null
   wfBaseMsg: WfBaseMsgPayload
   attachs: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -181,7 +192,12 @@ export interface OvertimeEntity {
   workReason?: string
   applyDate?: number | string | null
   applyMan?: number | string | null
-  [key: string]: unknown
+  applyManName?: string | null
+  orgName?: string | null
+  entId?: number | string | null
+  finishState?: number | null
+  createTime?: number | string | null
+  finishTime?: number | string | null
 }
 
 /** 加班申请详情响应 */
@@ -222,13 +238,14 @@ export interface HolidayRecordItem {
   endHour?: string
   /** 休假类型（用于回填销假类别 type） */
   holidayType?: string | number | null
-  [key: string]: unknown
 }
 
 /** 销假业务实体（详情返回） */
 export interface ResumptionFromLeaveEntity {
   wfInstId?: number | string | null
+  wfCode?: string | null
   relevanceFlow?: number | string | null
+  relevanceFlowName?: string | null
   beginDate?: number | string | null
   endDate?: number | string | null
   beginHour?: string
@@ -236,8 +253,15 @@ export interface ResumptionFromLeaveEntity {
   totalDays?: number | string | null
   reason?: string
   type?: string | number | null
+  typeName?: string | null
   applyDate?: number | string | null
-  [key: string]: unknown
+  applyMan?: number | string | null
+  applyManName?: string | null
+  orgName?: string | null
+  entId?: number | string | null
+  finishState?: number | null
+  createTime?: number | string | null
+  finishTime?: number | string | null
 }
 
 /** 销假详情响应（附件键为旧拼写 attaches，见 ResumptionFromLeave.vue:751） */
@@ -277,20 +301,30 @@ export interface ReturnEarlyRelevanceFlowItem {
   wfTitle?: string
   beginDate?: number | string | null
   endDate?: number | string | null
-  [key: string]: unknown
 }
 
 /** 提前返岗业务实体（详情返回，旧键名 returnToWorkEarlyExtend） */
 export interface ReturnToWorkEarlyEntity {
+  wfInstId?: number | string | null
+  wfCode?: string | null
   relevanceFlow?: number | string | null
   relevanceFlowTitle?: string
   relevanceFlowType?: number | string | null
+  relevanceFlowTypeName?: string
   returnToWorkEarlyDate?: number | string | null
   returnToWorkEarlyHour?: string
   actualTimeOnOutOrTrip?: number | string | null
   reason?: string
   applyDate?: number | string | null
-  [key: string]: unknown
+  applyMan?: number | string | null
+  applyManName?: string
+  orgName?: string
+  applyOrg?: number | string | null
+  isHide?: string | number | null
+  entId?: number | string | null
+  finishState?: number | null
+  createTime?: number | string | null
+  finishTime?: number | string | null
 }
 
 /** 提前返岗详情响应（附件键为旧拼写 attaches，见 ReturnToWorkEarlyApply.vue:711） */
@@ -302,9 +336,18 @@ export interface ReturnToWorkEarlyDetailResponse extends HrAttendanceDetailRespo
 export interface ReturnToWorkEarlySaveSubmitPayload {
   wfBaseMsg: WfBaseMsgPayload
   returnToWorkEarlyExtend: {
+    wfInstId?: number | string | null
+    wfId?: number | string | null
+    wfTitle?: string
+    importance?: string | number
+    nextStaffId?: number | string | null
+    applyMan?: number | string | null
+    applyManName?: string
+    orgName?: string
     relevanceFlow: number | string | null
     relevanceFlowTitle?: string
     relevanceFlowType: number | string | null
+    relevanceFlowTypeName?: string
     /** 毫秒时间戳（日期 + returnToWorkEarlyHour 合成） */
     returnToWorkEarlyDate: number | null
     returnToWorkEarlyHour: string
@@ -315,7 +358,6 @@ export interface ReturnToWorkEarlySaveSubmitPayload {
     wfCode: 'returnToWorkEarlyApply'
     applyOrg?: number | string
     isHide?: string | number
-    [key: string]: unknown
   }
   attaches: UploadedFileItem[]
 }

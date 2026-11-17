@@ -25,12 +25,6 @@ import {
   saveHrExchangeApi,
   getHandoverResApi,
   getProjectFormInfoForHrStaffApi,
-  type AdminExchangeForm,
-  type CertExchangeForm,
-  type CertFeeExchangeForm,
-  type DeptExchangeForm,
-  type FinanceExchangeForm,
-  type HrExchangeForm,
   type ResignApplyDetailResponse
 } from '@/api/flow/hr-staff'
 import type { UploadedFileItem } from '@/api/file'
@@ -60,9 +54,6 @@ import {
   type HrStaffLicenceRow,
   type HrStaffProjectItem
 } from '../types'
-
-/** 交接保存载荷中的 handoverId 字段 */
-type HandoverPayload = { handoverId: number | string }
 
 /** 把详情响应的单附件规整为单对象（旧代码直接赋 fileInfo，可能为数组，见汇报） */
 type ResignFileInfo = ResignApplyDetailResponse['fileInfo']
@@ -142,12 +133,16 @@ export function useResignApplyForm() {
 
   async function loadDetail(wfInstId: string) {
     const res = await getResignApplyInfoApi(wfInstId)
-    const merged: Record<string, unknown> = { ...(res.wfBaseMsg || {}), ...(res.resignApply || {}) }
-    Object.entries(merged).forEach(([key, value]) => {
-      if (Object.prototype.hasOwnProperty.call(form, key)) {
-        ;(form as Record<string, unknown>)[key] = value
+    for (const source of [res.wfBaseMsg, res.resignApply]) {
+      if (!source) continue
+      for (const [key, value] of Object.entries(source)) {
+        if (Object.prototype.hasOwnProperty.call(form, key)) Reflect.set(form, key, value)
       }
-    })
+    }
+    if (form.importance != null && form.importance !== '') form.importance = String(form.importance)
+    if (form.haveCertificate != null && form.haveCertificate !== '') {
+      form.haveCertificate = String(form.haveCertificate)
+    }
     attach.value = normalizeAttach(res.fileInfo)
     licences.value = (res.licenceInfos || []).map((item) => ({
       ...item,
@@ -169,9 +164,23 @@ export function useResignApplyForm() {
     }
   }
 
+  function resetFormState() {
+    Object.assign(form, createResignForm())
+    Object.assign(exchangeForms, createResignExchangeForms())
+    licences.value = []
+    attach.value = null
+    closeHandoverDialogs()
+    licenceSelectVisible.value = false
+    projectSelectVisible.value = false
+    handoverSummaryVisible.value = false
+    base.resetBaseState()
+  }
+
   async function init() {
+    resetFormState()
     const wfInstId = base.routeWfInstId.value
     if (wfInstId) {
+      form.wfInstId = wfInstId
       try {
         await loadDetail(wfInstId)
       } catch {
@@ -183,6 +192,18 @@ export function useResignApplyForm() {
     // 共享基座 fillCreateDefaults 未回填所在岗位（旧 :1038），本地补齐供 defWfTitle 使用
     form.stationName = base.currentStationName.value
   }
+
+  watch(
+    () => [
+      base.route.query.wfInstId,
+      base.route.query.wfId,
+      base.route.query.taskId,
+      base.route.query.procInstId,
+      base.route.query.tacheCode,
+      base.route.query.isH
+    ],
+    () => void init()
+  )
 
   onMounted(init)
 
@@ -196,26 +217,12 @@ export function useResignApplyForm() {
   }
 
   function openHandoverDialog(formKey: ResignExchangeFormKey) {
-    switch (formKey) {
-      case 'certExchangeForm':
-        certExchangeVisible.value = true
-        break
-      case 'certFeeExchangeForm':
-        certFeeExchangeVisible.value = true
-        break
-      case 'deptExchangeForm':
-        deptExchangeVisible.value = true
-        break
-      case 'adminExchangeForm':
-        adminExchangeVisible.value = true
-        break
-      case 'financeExchangeForm':
-        financeExchangeVisible.value = true
-        break
-      case 'hrExchangeForm':
-        hrExchangeVisible.value = true
-        break
-    }
+    certExchangeVisible.value = formKey === 'certExchangeForm'
+    certFeeExchangeVisible.value = formKey === 'certFeeExchangeForm'
+    deptExchangeVisible.value = formKey === 'deptExchangeForm'
+    adminExchangeVisible.value = formKey === 'adminExchangeForm'
+    financeExchangeVisible.value = formKey === 'financeExchangeForm'
+    hrExchangeVisible.value = formKey === 'hrExchangeForm'
   }
 
   // 交接入口（旧 onHandOver :1395-1431）
@@ -248,30 +255,28 @@ export function useResignApplyForm() {
     }
   }
 
-  function callHandoverSaveApi(
-    formKey: ResignExchangeFormKey,
-    payload: Record<string, unknown>
-  ): Promise<unknown> {
+  function callHandoverSaveApi(formKey: ResignExchangeFormKey): Promise<unknown> {
+    const handoverId = form.handoverId
     switch (formKey) {
       case 'certExchangeForm':
-        return saveCertExchangeApi(payload as unknown as CertExchangeForm & HandoverPayload)
+        return saveCertExchangeApi({ ...exchangeForms.certExchangeForm, handoverId })
       case 'certFeeExchangeForm':
-        return saveCertFeeExchangeApi(payload as unknown as CertFeeExchangeForm & HandoverPayload)
+        return saveCertFeeExchangeApi({ ...exchangeForms.certFeeExchangeForm, handoverId })
       case 'deptExchangeForm':
-        return saveDeptExchangeApi(payload as unknown as DeptExchangeForm & HandoverPayload)
+        return saveDeptExchangeApi({ ...exchangeForms.deptExchangeForm, handoverId })
       case 'adminExchangeForm':
-        return saveAdminExchangeApi(payload as unknown as AdminExchangeForm & HandoverPayload)
+        return saveAdminExchangeApi({ ...exchangeForms.adminExchangeForm, handoverId })
       case 'financeExchangeForm':
-        return saveFinanceExchangeApi(payload as unknown as FinanceExchangeForm & HandoverPayload)
+        return saveFinanceExchangeApi({ ...exchangeForms.financeExchangeForm, handoverId })
       case 'hrExchangeForm':
-        return saveHrExchangeApi(payload as unknown as HrExchangeForm & HandoverPayload)
+        return saveHrExchangeApi({ ...exchangeForms.hrExchangeForm, handoverId })
     }
   }
 
   // 交接保存：组装表单 + handoverId → 完整性校验 → 保存 → 调度提交（旧 :1567-1646）
   async function confirmHandover(formKey: ResignExchangeFormKey) {
-    const payload: Record<string, unknown> = {
-      ...(exchangeForms[formKey] as unknown as Record<string, unknown>),
+    const payload = {
+      ...exchangeForms[formKey],
       handoverId: form.handoverId
     }
     if (!validateHandoverRes(payload)) {
@@ -280,7 +285,7 @@ export function useResignApplyForm() {
     }
     closeHandoverDialogs()
     try {
-      await callHandoverSaveApi(formKey, payload)
+      await callHandoverSaveApi(formKey)
     } catch {
       // 保存失败不进入调度提交
       return
@@ -289,7 +294,10 @@ export function useResignApplyForm() {
   }
 
   function onExchangeFieldChange(formKey: ResignExchangeFormKey, key: string, value: string) {
-    ;(exchangeForms[formKey] as unknown as Record<string, unknown>)[key] = value
+    const target = exchangeForms[formKey]
+    if (key in target) {
+      Reflect.set(target, key, value)
+    }
   }
 
   // 交接汇总（旧 onHandoverResShow :1661-1693；旧为第 4 页签，新框架改为表单区内区块）
@@ -303,9 +311,7 @@ export function useResignApplyForm() {
     }
   }
 
-  function addLicence() {
-    licenceSelectVisible.value = true
-  }
+  const addLicence = () => (licenceSelectVisible.value = true)
 
   // 证照选择确定（旧 onModRowClick + onEditOk :1510-1542）
   function onLicenceSelectConfirm(selected: HrStaffLicenceRow[]) {
@@ -331,26 +337,16 @@ export function useResignApplyForm() {
     if (row) row.expiration = value
   }
 
-  function onAttachChange(file: UploadedFileItem | null) {
-    attach.value = file
-  }
-
-  function doSelectProject() {
-    projectSelectVisible.value = true
-  }
+  const onAttachChange = (file: UploadedFileItem | null) => (attach.value = file)
+  const doSelectProject = () => (projectSelectVisible.value = true)
 
   function onProjectConfirm(project: HrStaffProjectItem) {
     projectSelectVisible.value = false
     applyProjectSelection(form, project)
   }
 
-  function onProjectCancel() {
-    projectSelectVisible.value = false
-  }
-
-  function clearProject() {
-    clearProjectSelection(form)
-  }
+  const onProjectCancel = () => (projectSelectVisible.value = false)
+  const clearProject = () => clearProjectSelection(form)
 
   const handleSave = () =>
     base.handleSave({

@@ -22,7 +22,13 @@ import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
 export interface StaffContractSealItem {
   seqId?: number | string
   sealName?: string
-  [key: string]: unknown
+  sealCode?: string
+  sealType?: number | string
+  relevanceEntity?: number | string
+  relevanceEntityName?: string
+  createManName?: string
+  remark?: string
+  state?: number | string
 }
 
 /** 合同/协议附件（旧 StaffEntryApply.vue:893-899 由 staffContractAttachList 映射而来） */
@@ -34,7 +40,7 @@ export interface StaffContractAttachItem extends UploadedFileItem {
   sealPositionUrl?: string
   /** 该附件所需签章列表 */
   sealList?: StaffContractSealItem[]
-  [key: string]: unknown
+  filePath?: string
 }
 
 /** 员工入职所需签署的合同/协议行（旧 StaffEntryApply.vue:888-900、1353-1373） */
@@ -50,27 +56,44 @@ export interface StaffContractItem {
   staffContractAttachList?: StaffContractAttachItem[]
   /** 用印文件清单：仅线上签章启用时组装 */
   fileSealList?: Array<{ fileId?: number | string; sealIdList?: Array<number | string> }>
-  [key: string]: unknown
 }
 
 /** 员工基础信息实体（旧 StaffEntryApply.vue:881 的 staffBaseExtend） */
 export interface StaffBaseExtendEntity {
-  wfInstId?: number | string
-  wfId?: number | string
+  staffId?: number | string
+  wfInstId?: number | string | null
+  wfId?: number | string | null
+  wfCode?: string
   wfTitle?: string
   importance?: number | string
   isHide?: number | string
   nextStaffId?: number | string | null
-  applyMan?: number | string
+  applyMan?: number | string | null
   applyManName?: string
+  applyDate?: number | string
   createOrgName?: string
+  staffState?: number | string
+  staffStateName?: string
   orgId?: number | string
   orgName?: string
   staffName?: string
   sex?: number | string
+  company?: string
+  project?: string
+  jobLevel?: number | string
   birthday?: number | string
+  birthdayMonth?: number | string
+  age?: number | string
   /** 入职日期（提交时转为毫秒时间戳） */
   officeDate?: number | string
+  mobile?: string
+  email?: string
+  emergency?: string
+  emergencyPhone?: string
+  province?: string
+  county?: string
+  idCard?: string
+  address?: string
   stationId?: number | string
   stationName?: string
   postId?: number | string
@@ -78,14 +101,22 @@ export interface StaffBaseExtendEntity {
   superior?: string
   superiorId?: number | string
   remark?: string
-  [key: string]: unknown
 }
 
 /** 员工入职流程扩展实体（旧 StaffEntryApply.vue:1393 固定只传 wfCode） */
 export interface StaffEntryApplyExtendEntity {
+  wfInstId?: number | string
   wfCode?: string
+  entId?: number | string
+  entryStaffId?: number | string
+  entryOrgId?: number | string
+  applyMan?: number | string
+  applyManName?: string
+  createOrgName?: string
+  applyDate?: number | string
+  createTime?: number | string
   finishState?: number | string
-  [key: string]: unknown
+  finishTime?: number | string
 }
 
 /** 员工入职详情响应（旧 StaffEntryApply.vue:880-884） */
@@ -96,7 +127,6 @@ export interface StaffEntryDetailResponse {
   staffContractList?: StaffContractItem[]
   /** 已生成的线上签章附件 */
   onlineSealAttachInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 员工入职保存/提交请求载荷（旧 StaffEntryApply.vue:1389-1393） */

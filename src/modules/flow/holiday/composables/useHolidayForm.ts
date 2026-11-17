@@ -29,7 +29,14 @@ import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
 import type { FlowSectionItem } from '@/flow/types'
-import type { HolidayFormData, VacationResidues, HolidayTypeOption } from '../types'
+import {
+  buildHolidaySaveSubmitPayload,
+  createDefaultHolidayForm,
+  formatHolidayDateStr,
+  type HolidayFormData,
+  type VacationResidues,
+  type HolidayTypeOption
+} from '../types'
 import {
   buildClockTimeOptions,
   buildDefaultHolidayWfTitle,
@@ -43,13 +50,6 @@ import {
   validateEndHourChange,
   validateHolidayForm
 } from './useHolidayCalc'
-
-function formatDateStr(d: unknown): string {
-  if (!d) return ''
-  const dt = new Date(typeof d === 'string' ? d.replace(/-/g, '/') : (d as number | Date))
-  if (isNaN(dt.getTime())) return String(d)
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
-}
 
 export function useHolidayForm() {
   const route = useRoute()
@@ -75,27 +75,12 @@ export function useHolidayForm() {
   const haveAnnualVacation = ref<number | string>(1)
   const orgType = ref<number | string | null>(null)
 
-  const form = reactive<HolidayFormData>({
-    wfTitle: '',
-    importance: '0',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgId: '',
-    orgName: '',
-    holidayType: '',
-    holidayTypeName: '',
-    beginDate: '',
-    beginHour: '',
-    endDate: '',
-    endHour: '',
-    isExpatriate: '',
-    totalDays: '',
-    tripReason: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    nextStaffId: null
-  })
+  const form = reactive<HolidayFormData>(
+    createDefaultHolidayForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -187,14 +172,17 @@ export function useHolidayForm() {
 
   function handleBeginHourChange(val: string | null) {
     if (isInitializing.value || !isFormEdit.value) return
+    resetEndDateAndTime()
     if (!val) return
     const err = validateBeginHourChange(form.beginDate, val)
     if (err) {
       ElMessage.warning(err)
       form.beginHour = ''
+      if (form.beginDate) {
+        form.beginDate = ''
+      }
       return
     }
-    resetEndDateAndTime()
   }
 
   function handleEndDateChange(val: string | null) {
@@ -260,11 +248,11 @@ export function useHolidayForm() {
     try {
       const q = { wfInstId: form.wfInstId }
       const [ann, awd, wrk, exp, mon] = await Promise.all([
-        getAnnualVacationResidueApi(q),
-        getAwardVacationResidueApi(q),
-        getWorkVacationResidueApi(q),
-        getExpatriateVacationResidueApi(q),
-        getMonthlyVacationResidueApi(q)
+        getAnnualVacationResidueApi(q).catch(() => 0),
+        getAwardVacationResidueApi(q).catch(() => 0),
+        getWorkVacationResidueApi(q).catch(() => 0),
+        getExpatriateVacationResidueApi(q).catch(() => 0),
+        getMonthlyVacationResidueApi(q).catch(() => 0)
       ])
       Object.assign(residues, {
         annual: Number(ann) || 0,
@@ -278,13 +266,30 @@ export function useHolidayForm() {
     }
   }
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    attachs.value = []
+    haveAnnualVacation.value = 1
+    orgType.value = null
+    Object.assign(residues, { annual: 0, award: 0, work: 0, expatriate: 0, monthly: 0 })
+    Object.assign(
+      form,
+      createDefaultHolidayForm(
+        (route.query.wfInstId as string) || null,
+        (route.query.wfId as string) || null
+      )
+    )
+  }
+
   async function initForm() {
     isInitializing.value = true
+    resetFormState()
     try {
       const [dictRes, festRes, workRes] = await Promise.all([
-        getDictValuesApi('holidayType'),
-        getThisYearFestivalsApi(),
-        getThisYearWeekendWorkDaysApi()
+        getDictValuesApi('holidayType').catch(() => []),
+        getThisYearFestivalsApi().catch(() => []),
+        getThisYearWeekendWorkDaysApi().catch(() => [])
       ])
       rawHolidayTypes.value = Array.isArray(dictRes)
         ? dictRes.map((d) => ({ keyValue: String(d.keyValue), valueName: String(d.valueName) }))
@@ -301,33 +306,34 @@ export function useHolidayForm() {
         attachs.value = detail.attachs || []
 
         form.wfTitle = wf.wfTitle || ''
-        form.importance = wf.importance !== undefined ? String(wf.importance) : '0'
+        form.importance =
+          wf.importance != null && wf.importance !== '' ? String(wf.importance) : '0'
         form.wfId = (wf.wfId as string) || (route.query.wfId as string) || null
 
-        form.applyMan = h.applyMan as string
-        form.applyManName = (h.applyManName as string) || ''
-        form.orgName = (h.orgName as string) || ''
-        form.holidayType = h.holidayType ? String(h.holidayType) : ''
-        form.holidayTypeName = (h.holidayTypeName as string) || ''
-        form.beginDate = formatDateStr(h.beginDate)
-        form.beginHour = formatHourDisplay(h.beginHour as string)
-        form.endDate = formatDateStr(h.endDate)
-        form.endHour = formatHourDisplay(h.endHour as string)
-        form.applyDate = formatDateStr(h.applyDate)
-        form.totalDays =
-          h.totalDays !== undefined && h.totalDays !== null ? String(h.totalDays) : ''
-        form.tripReason = (h.tripReason as string) || ''
+        form.applyMan = h.applyMan ?? ''
+        form.applyManName = h.applyManName || ''
+        form.orgName = h.orgName || ''
+        form.holidayType =
+          h.holidayType != null && h.holidayType !== '' ? String(h.holidayType) : ''
+        form.holidayTypeName = h.holidayTypeName || ''
+        form.beginDate = formatHolidayDateStr(h.beginDate)
+        form.beginHour = formatHourDisplay(h.beginHour)
+        form.endDate = formatHolidayDateStr(h.endDate)
+        form.endHour = formatHourDisplay(h.endHour)
+        form.applyDate = formatHolidayDateStr(h.applyDate)
+        form.totalDays = h.totalDays != null && h.totalDays !== '' ? String(h.totalDays) : ''
+        form.tripReason = h.tripReason || ''
 
         if (isFormEdit.value) {
           await loadResiduesAndOrg(authStore.userInfo?.orgId, authStore.userInfo?.staffId)
         }
       } else {
         const u = authStore.userInfo
-        form.applyMan = (u?.userId as string) || ''
+        form.applyMan = u?.userId ?? ''
         form.applyManName = u?.userName || ''
-        form.orgId = (u?.orgId as string) || ''
+        form.orgId = u?.orgId ?? ''
         form.orgName = u?.orgName || ''
-        form.applyDate = formatDateStr(new Date())
+        form.applyDate = formatHolidayDateStr(new Date())
         form.importance = '0'
         form.wfTitle = ''
         form.wfId = (route.query.wfId as string) || null
@@ -339,30 +345,14 @@ export function useHolidayForm() {
     }
   }
 
-  function getSaveSubmitPayload(nextStaffId?: number | string | null) {
-    const toMs = (d?: string) => (d ? new Date(d.replace(/-/g, '/')).getTime() : null)
-    return {
-      wfBaseMsg: {
-        wfInstId: form.wfInstId ?? undefined,
-        wfId: form.wfId ?? undefined,
-        wfTitle: form.wfTitle?.trim() || defaultWfTitle.value,
-        importance: form.importance ?? '0',
-        nextStaffId: nextStaffId ?? form.nextStaffId ?? null
-      },
-      holiday: {
-        wfInstId: form.wfInstId ?? undefined,
-        holidayType: form.holidayType ?? null,
-        beginDate: toMs(form.beginDate),
-        endDate: toMs(form.endDate),
-        beginHour: normalizeHourValue(form.beginHour),
-        endHour: normalizeHourValue(form.endHour),
-        applyDate: toMs(form.applyDate),
-        totalDays: form.totalDays ? Number(form.totalDays) : null,
-        tripReason: form.tripReason || ''
-      },
-      attachs: attachs.value
-    }
-  }
+  const getSaveSubmitPayload = (nextStaffId?: number | string | null) =>
+    buildHolidaySaveSubmitPayload({
+      form,
+      defaultWfTitle: defaultWfTitle.value,
+      attachs: attachs.value,
+      nextStaffId,
+      normalizeHourValue
+    })
 
   function checkFormBeforeSaveOrSubmit(): boolean {
     const validRes = validateHolidayForm(form, attachs.value, residues)
@@ -407,9 +397,13 @@ export function useHolidayForm() {
     })
   const handlePrint = () => printWithFallback()
 
-  onMounted(() => {
-    initForm()
-  })
+  watch(
+    () =>
+      `${route.query.wfInstId ?? ''}|${route.query.wfId ?? ''}|${route.query.taskId ?? ''}|${route.query.isH ?? ''}`,
+    () => initForm()
+  )
+
+  onMounted(initForm)
 
   return {
     form,
@@ -424,6 +418,7 @@ export function useHolidayForm() {
     isFormEdit,
     flowActions,
     actionController,
+    initForm,
     handleBeginDateChange,
     handleBeginHourChange,
     handleEndDateChange,

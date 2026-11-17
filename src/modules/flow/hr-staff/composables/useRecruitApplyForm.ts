@@ -10,7 +10,7 @@
  * 依据：AGENTS.md §6（逻辑与视图分离、单文件 ≤ 400 行）、D15、D18
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   getProjectFormInfoForHrStaffApi,
@@ -46,7 +46,7 @@ import {
 } from './jobRecruitPure'
 
 /** 招聘申请表单数据（字段严格对照旧 RecruitApply.vue:356-533 的 form 定义） */
-export interface RecruitApplyFormData extends HrStaffFormMeta {
+export type RecruitApplyFormData = HrStaffFormMeta & {
   /** 岗位名称 */
   postName: string
   /** 需求人数 */
@@ -99,8 +99,8 @@ export const RECRUIT_APPLY_INSTRUCTIONS: string[] = [
   '招聘执行人根据以上招聘要求进行招聘，并向岗位复试人提供符合以上要求的不少于3位候选人，若岗位复试人均不予聘用则进入下一个招聘周期。'
 ]
 
-export function useRecruitApplyForm() {
-  const form = reactive<RecruitApplyFormData>({
+function createDefaultForm(): RecruitApplyFormData {
+  return {
     wfTitle: '',
     importance: '1',
     isHide: '0',
@@ -131,7 +131,11 @@ export function useRecruitApplyForm() {
     salaryRecommendations: '',
     projectId: '',
     projectName: ''
-  })
+  }
+}
+
+export function useRecruitApplyForm() {
+  const form = reactive<RecruitApplyFormData>(createDefaultForm())
 
   const attaches = ref<UploadedFileItem[]>([])
   const projectDialogVisible = ref(false)
@@ -146,6 +150,7 @@ export function useRecruitApplyForm() {
     routeWfInstId,
     routeTaskId,
     fillCreateDefaults,
+    resetBaseState,
     applySavedWfInstId,
     handleSave: baseHandleSave,
     handleSubmit: baseHandleSubmit,
@@ -294,18 +299,34 @@ export function useRecruitApplyForm() {
     { id: 'section-attach', number: '05', title: '附件区域', subtitle: '相关附件上传与查看' }
   ]
 
+  function resetFormState() {
+    Object.assign(form, createDefaultForm())
+    attaches.value = []
+    projectDialogVisible.value = false
+    resetBaseState()
+  }
+
   /** 详情回填（旧 RecruitApply.vue:922-993） */
   async function loadDetail() {
     const wfInstId = form.wfInstId
     if (!wfInstId || !(Number(wfInstId) > 0)) return
     const detail = await getRecruitInfoApi(wfInstId)
-    const recruitExtend = (detail?.recruitExtend ?? {}) as Record<string, unknown>
-    const wfBaseMsg = (detail?.wfBaseMsg ?? {}) as Record<string, unknown>
-    attaches.value = (detail?.attaches ?? []) as UploadedFileItem[]
+    const recruitExtend = detail?.recruitExtend ?? {}
+    const wfBaseMsg = detail?.wfBaseMsg ?? {}
+    attaches.value = detail?.attaches ?? []
 
-    mergeFormValues(form as unknown as Record<string, unknown>, wfBaseMsg)
-    mergeFormValues(form as unknown as Record<string, unknown>, recruitExtend)
+    mergeFormValues(form, wfBaseMsg)
+    mergeFormValues(form, recruitExtend)
 
+    if (form.importance != null && form.importance !== '') form.importance = String(form.importance)
+    if (form.requireSex != null && form.requireSex !== '') form.requireSex = Number(form.requireSex)
+    if (form.requireAge != null && form.requireAge !== '') form.requireAge = Number(form.requireAge)
+    if (form.requireEducation != null && form.requireEducation !== '') {
+      form.requireEducation = Number(form.requireEducation)
+    }
+    if (form.jobCategory != null && form.jobCategory !== '') {
+      form.jobCategory = Number(form.jobCategory)
+    }
     form.applyDate = formatDateText(form.applyDate)
     form.expectDate = formatDateText(form.expectDate)
     form.requireSexName = mapRequireSexName(form.requireSex)
@@ -314,12 +335,17 @@ export function useRecruitApplyForm() {
     form.jobCategoryName = mapJobCategoryName(form.jobCategory)
 
     if (!isBlankLike(form.projectId)) {
-      const project = await getProjectFormInfoForHrStaffApi(form.projectId)
-      form.projectName = project?.projectName ?? ''
+      try {
+        const project = await getProjectFormInfoForHrStaffApi(form.projectId)
+        form.projectName = project?.projectName ?? ''
+      } catch {
+        form.projectName = ''
+      }
     }
   }
 
   async function initForm() {
+    resetFormState()
     const instId = routeWfInstId.value
     if (instId) {
       form.wfInstId = instId
@@ -349,10 +375,7 @@ export function useRecruitApplyForm() {
 
   /** 保存/提交前必填校验（旧 RecruitApply.vue:847-853、870-876 的 validateForm 拦截） */
   function validateBeforeSaveOrSubmit(): boolean {
-    const message = findRequiredFieldError(
-      form as unknown as Record<string, unknown>,
-      RECRUIT_APPLY_REQUIRED_RULES
-    )
+    const message = findRequiredFieldError(form, RECRUIT_APPLY_REQUIRED_RULES)
     if (message) {
       ElMessage.warning(message)
       return false
@@ -362,7 +385,7 @@ export function useRecruitApplyForm() {
 
   function buildPayload() {
     return buildRecruitSavePayload({
-      form: form as unknown as Record<string, unknown>,
+      form,
       wfTitle: defaultWfTitle.value,
       attaches: attaches.value
     })
@@ -390,9 +413,19 @@ export function useRecruitApplyForm() {
       }
     })
 
-  onMounted(() => {
-    initForm()
-  })
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => void initForm()
+  )
+
+  onMounted(() => void initForm())
 
   return {
     route,

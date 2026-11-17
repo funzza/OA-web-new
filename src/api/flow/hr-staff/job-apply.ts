@@ -18,8 +18,8 @@ import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
  * 字段严格对照旧前端 JobApply.vue:319-483 的 form 定义与 :699-738 的 getDataAndReg 组装
  */
 export interface JobApplyEntity {
-  wfInstId?: number | string
-  wfId?: number | string
+  wfInstId?: number | string | null
+  wfId?: number | string | null
   wfTitle?: string
   importance?: number | string
   nextStaffId?: number | string | null
@@ -55,8 +55,16 @@ export interface JobApplyEntity {
   remark2?: string
   /** 申请人意见 */
   suggest?: string
-  applyMan?: number | string
+  clockReason?: string
+  applyMan?: number | string | null
+  applyManName?: string
+  applyDate?: number | string
   orgName?: string
+  entId?: number | string
+  finishState?: number | string
+  createTime?: number | string
+  finishTime?: number | string
+  associated?: number | string
   /** 是否与项目相关：1 是 / 0 否 */
   isProject?: number | string
   isProjectName?: string
@@ -64,7 +72,6 @@ export interface JobApplyEntity {
   projectName?: string
   /** 流程编码，提交时固定为 jobApply */
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 求职申请详情响应（旧 JobApply.vue:645-647 取 res.data.jobApply / wfBaseMsg / fileInfos） */
@@ -72,7 +79,6 @@ export interface JobApplyDetailResponse {
   jobApply?: JobApplyEntity
   wfBaseMsg?: WfBaseMsgPayload
   fileInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 求职申请保存/提交请求载荷（旧 JobApply.vue:733-737 组装 param） */

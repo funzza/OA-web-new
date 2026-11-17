@@ -26,7 +26,7 @@ import {
 } from './regularSocialPure'
 
 /** 员工转正表单模型（键集合与旧 RegularWorkerApply.vue:284-390 的 form 完全一致） */
-export interface RegularWorkerFormModel {
+export type RegularWorkerFormModel = {
   nextStaffId: number | string
   wfInstId: number | string
   wfId: number | string
@@ -55,7 +55,6 @@ export interface RegularWorkerFormModel {
   jobApplyWfInstIdName: string
   /** 关联求职申请流程实例 ID */
   relationJobApplyWfInstId: number | string
-  [key: string]: unknown
 }
 
 /** 新建态默认值：员工转正表单（默认值与旧 data() 一致） */
@@ -178,8 +177,8 @@ export function mergeRegularWorkerDetail(
   form: RegularWorkerFormModel,
   detail: RegularWorkerDetailResponse
 ): void {
-  mergeKnownKeys(form, detail.wfBaseMsg as Record<string, unknown> | undefined)
-  mergeKnownKeys(form, detail.regularWorkerExtend as Record<string, unknown> | undefined)
+  mergeKnownKeys(form, detail.wfBaseMsg)
+  mergeKnownKeys(form, detail.regularWorkerExtend)
   form.importance = normalizeEnumText(form.importance)
   form.applyDate = formatDateText(form.applyDate)
   form.hireDate = formatDateText(form.hireDate)

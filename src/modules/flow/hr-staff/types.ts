@@ -22,7 +22,6 @@ import type { UploadedFileItem } from '@/api/file'
 export interface HrStaffStateOption {
   stateId?: number | string
   stateName?: string
-  [key: string]: unknown
 }
 
 /** 岗位下拉项（GET /staff/station/page 返回行） */
@@ -30,7 +29,7 @@ export interface HrStaffStationOption {
   stationId?: number | string
   shortName?: string
   stationName?: string
-  [key: string]: unknown
+  postId?: number | string
 }
 
 /** 职务下拉项（GET /staff/post/page 返回行） */
@@ -38,16 +37,19 @@ export interface HrStaffPostOption {
   postId?: number | string
   shortName?: string
   postName?: string
-  [key: string]: unknown
 }
 
 /** 员工选择项（选人弹窗回传行） */
 export interface HrStaffStaffOption {
   staffId?: number | string
   staffName?: string
+  orgId?: number | string
   orgName?: string
+  stationId?: number | string
   stationName?: string
-  [key: string]: unknown
+  postId?: number | string
+  postName?: string
+  mobile?: string
 }
 
 /** 机构选择项（选部门弹窗回传节点） */
@@ -55,14 +57,13 @@ export interface HrStaffOrgOption {
   orgId?: number | string
   fullName?: string
   shortName?: string
-  [key: string]: unknown
+  orgName?: string
 }
 
 /** 缴费公司字典项（GET /custom/dict/getDictValByKeyCode?keyCode=payCompany） */
 export interface HrStaffPayCompanyOption {
   keyValue?: string | number
   valueName?: string
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -73,7 +74,8 @@ export interface HrStaffPayCompanyOption {
 export interface HrStaffSealItem {
   seqId?: number | string
   sealName?: string
-  [key: string]: unknown
+  sealId?: string
+  sealCode?: string
 }
 
 /** 待签署合同/协议附件（含用印开关与签章列表） */
@@ -85,7 +87,6 @@ export interface HrStaffContractAttach extends UploadedFileItem {
   sealPositionUrl?: string
   /** 该附件所需签章列表 */
   sealList?: HrStaffSealItem[]
-  [key: string]: unknown
 }
 
 /** 用印文件清单项（仅线上签章启用时组装，旧 StaffEntryApply.vue:1363-1368） */
@@ -198,7 +199,9 @@ export interface HrStaffLicenceRow {
   cateName?: string
   professionalName?: string
   licenceNo?: string
-  [key: string]: unknown
+  owner?: number | string
+  cate?: number | string
+  professional?: number | string
 }
 
 /** 离职申请《离职申请表》附件 */
@@ -261,7 +264,8 @@ export interface HrStaffProjectItem {
   projectCateName?: string
   projectName?: string
   registrantName?: string
-  [key: string]: unknown
+  projectCate?: number | string
+  registrant?: number | string
 }
 
 /** 携带项目关联字段的表单片段 */

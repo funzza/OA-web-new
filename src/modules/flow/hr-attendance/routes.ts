@@ -43,13 +43,13 @@ export const flowHrAttendanceRoutes: RouteRecordRaw[] = [
     path: 'flow/ResumptionFromLeave',
     name: 'ResumptionFromLeave',
     component: () => import('./views/ResumptionFromLeaveView.vue'),
-    meta: { title: '销假流程' }
+    meta: { title: '销假流程', skipMenuAuth: true }
   },
   {
     path: 'flow/ReturnToWorkEarlyApply',
     name: 'ReturnToWorkEarlyApply',
     component: () => import('./views/ReturnToWorkEarlyView.vue'),
-    meta: { title: '【外出/出差】提前返岗' }
+    meta: { title: '【外出/出差】提前返岗', skipMenuAuth: true }
   }
 ]
 

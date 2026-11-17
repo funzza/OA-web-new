@@ -18,14 +18,20 @@ import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
  * 字段严格对照旧前端 RecruitApply.vue:356-533 的 form 定义与 :812-841 的 initformInfo 组装
  */
 export interface RecruitExtendEntity {
-  wfInstId?: number | string
-  wfId?: number | string
+  wfInstId?: number | string | null
+  wfId?: number | string | null
   wfTitle?: string
   importance?: number | string
   isHide?: number | string
   nextStaffId?: number | string | null
-  applyMan?: number | string
+  applyMan?: number | string | null
+  applyManName?: string
+  applyDate?: number | string
   orgName?: string
+  entId?: number | string
+  finishState?: number | string
+  createTime?: number | string
+  finishTime?: number | string
   /** 岗位名称 */
   postName?: string
   /** 需求人数 */
@@ -62,7 +68,6 @@ export interface RecruitExtendEntity {
   projectName?: string
   /** 流程编码，提交时固定为 recruitApply */
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 招聘申请详情响应（旧 RecruitApply.vue:926-928 取 wfBaseMsg / recruitExtend / attaches） */
@@ -70,7 +75,6 @@ export interface RecruitDetailResponse {
   recruitExtend?: RecruitExtendEntity
   wfBaseMsg?: WfBaseMsgPayload
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 招聘申请保存/提交请求载荷（旧 RecruitApply.vue:836-839 组装 param） */

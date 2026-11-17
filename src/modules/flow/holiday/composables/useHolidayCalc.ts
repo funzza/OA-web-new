@@ -278,7 +278,9 @@ export function filterHolidayTypes(
 ): HolidayTypeOption[] {
   const excludedKeys = new Set<string>()
   const orgType =
-    context.orgType !== undefined && context.orgType !== null ? Number(context.orgType) : null
+    context.orgType !== undefined && context.orgType !== null && context.orgType !== ''
+      ? Number(context.orgType)
+      : null
 
   if (orgType === 0 || orgType === 2) {
     excludedKeys.add('7') // 冬休假
@@ -291,7 +293,11 @@ export function filterHolidayTypes(
   }
 
   const haveAnnual =
-    context.haveAnnualVacation !== undefined ? Number(context.haveAnnualVacation) : null
+    context.haveAnnualVacation !== undefined &&
+    context.haveAnnualVacation !== null &&
+    context.haveAnnualVacation !== ''
+      ? Number(context.haveAnnualVacation)
+      : null
   const residues = context.residues
 
   if (haveAnnual !== null && haveAnnual !== 1) {

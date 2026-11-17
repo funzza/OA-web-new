@@ -26,7 +26,13 @@ import type { SignFlowDetail } from '@/api/signature'
 export interface StaffContractSignSealItem {
   seqId?: number | string
   sealName?: string
-  [key: string]: unknown
+  sealCode?: string
+  sealType?: number | string
+  relevanceEntity?: number | string
+  relevanceEntityName?: string
+  createManName?: string
+  remark?: string
+  state?: number | string
 }
 
 /** 合同/协议附件（旧 StaffContractSignApply.vue:583-589 由 staffContractAttachList 映射而来） */
@@ -38,7 +44,7 @@ export interface StaffContractSignAttachItem extends UploadedFileItem {
   sealPositionUrl?: string
   /** 该附件所需签章列表 */
   sealList?: StaffContractSignSealItem[]
-  [key: string]: unknown
+  filePath?: string
 }
 
 /** 员工合同签署的合同/协议行（旧 StaffContractSignApply.vue:578-590、624-649） */
@@ -54,19 +60,19 @@ export interface StaffContractSignItem {
   staffContractAttachList?: StaffContractSignAttachItem[]
   /** 用印文件清单：仅线上签章启用时组装 */
   fileSealList?: Array<{ fileId?: number | string; sealIdList?: Array<number | string> }>
-  [key: string]: unknown
 }
 
 /** 员工合同签署业务实体（旧前端键名为 staffContractSignApply） */
 export interface StaffContractSignEntity {
-  wfInstId?: number | string
-  wfId?: number | string
+  wfInstId?: number | string | null
+  wfId?: number | string | null
   wfTitle?: string
   importance?: number | string
   isHide?: number | string
   nextStaffId?: number | string | null
-  applyMan?: number | string
+  applyMan?: number | string | null
   applyManName?: string
+  applyDate?: number | string
   createOrgName?: string
   /** 待签署员工 */
   signByStaffId?: number | string
@@ -74,10 +80,15 @@ export interface StaffContractSignEntity {
   orgName?: string
   stationName?: string
   remark?: string
+  signatory?: string
+  signatoryPrincipal?: string
+  signatoryPhone?: string
+  entId?: number | string
+  createTime?: number | string
   finishState?: number | string
+  finishTime?: number | string
   /** 流程编码，提交时固定为 staffContractSignApply */
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 员工合同签署详情响应（旧 StaffContractSignApply.vue:571-576） */
@@ -87,7 +98,6 @@ export interface StaffContractSignDetailResponse {
   staffContractDtoList?: StaffContractSignItem[]
   /** 已生成的线上签章附件 */
   onlineSealAttachInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 员工合同签署保存/提交请求载荷（旧 StaffContractSignApply.vue:660-664） */

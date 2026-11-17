@@ -48,8 +48,10 @@ const {
  * FlowFieldGrid 内置控件（数字框/文本域）会整表回传更新；
  * 此处合并回响应式表单对象，保持 composable 内同一引用不被整体替换。
  */
-function onFieldsUpdate(next: Record<string, unknown>) {
-  Object.assign(form, next)
+function onFieldChange(key: string, value: unknown) {
+  if (key in form) {
+    Reflect.set(form, key, value)
+  }
 }
 
 /** 时刻下拉 08:00–17:30 去掉 08:00 与 12:30 共 18 项（旧 getClockTime:758-784） */
@@ -152,7 +154,7 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
         :model-value="form"
         :fields="baseFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFieldsUpdate"
+        @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
           <span>{{ defaultWfTitle || '—' }}</span>
@@ -171,7 +173,7 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
         :model-value="form"
         :fields="returnFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFieldsUpdate"
+        @change="onFieldChange"
       >
         <!-- 关联流程类别：编辑态下拉（旧 :74）；只读态由 FlowFieldGrid 按 options 匹配类别名 -->
         <template #field-relevanceFlowType>

@@ -28,6 +28,7 @@ import { useFlowActionController } from '@/flow/composables/useFlowActionControl
 import { printWithFallback } from '@/core/lodop'
 import type { FlowSectionItem } from '@/flow/types'
 import {
+  assignDefinedKeys,
   buildHourOptions0800To1730,
   formatDateStr,
   stripHourSuffix,
@@ -35,7 +36,7 @@ import {
 } from './useAttendanceFlowShared'
 
 /** 销假表单数据模型（字段与默认值对照旧 data:246-347） */
-export interface ResumptionFormData {
+export type ResumptionFormData = {
   wfTitle: string
   /** 紧急程度，旧默认 '1'（旧 data:262-264，模板无编辑控件） */
   importance: string | number
@@ -90,7 +91,9 @@ export function buildResumptionRelevanceFlowOptions(
       `~${formatDateStr(item.endDate)}-${item.endHour ?? ''}`,
     value: item.wfInstId ?? '',
     type:
-      item.holidayType === null || item.holidayType === undefined ? null : String(item.holidayType)
+      item.holidayType === null || item.holidayType === undefined || item.holidayType === ''
+        ? null
+        : String(item.holidayType)
   }))
 }
 
@@ -245,14 +248,40 @@ export function useResumptionFromLeaveForm() {
     }
   )
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    attachs.value = []
+    Object.assign(form, {
+      wfTitle: '',
+      importance: '1',
+      isHide: '0',
+      applyMan: '',
+      applyManName: '',
+      applyDate: '',
+      orgName: '',
+      type: null,
+      typeName: '',
+      relevanceFlow: null,
+      beginDate: '',
+      beginHour: '',
+      endDate: '',
+      endHour: '',
+      totalDays: '',
+      reason: '',
+      wfInstId: (route.query.wfInstId as string) || null,
+      wfId: (route.query.wfId as string) || null,
+      nextStaffId: null
+    })
+  }
+
   /** 详情回填（旧 getDetail:797-826：wfBaseMsg 与实体逐字段覆盖，日期格式化 yyyy-MM-dd） */
-  function applyDetail(wfBase: Record<string, unknown>, entity: Record<string, unknown>) {
-    for (const [key, value] of Object.entries({ ...wfBase, ...entity })) {
-      if (!(key in form)) continue
-      ;(form as Record<string, unknown>)[key] = value
-    }
+  function applyDetail(wfBase: object | undefined, entity: object | undefined) {
+    assignDefinedKeys(form, wfBase)
+    assignDefinedKeys(form, entity)
     // 销假类别统一为字符串，匹配字典选项值（后端 Integer 字段接受数字字符串）
-    form.type = form.type === null || form.type === undefined ? null : String(form.type)
+    form.type =
+      form.type === null || form.type === undefined || form.type === '' ? null : String(form.type)
     form.typeName = findHolidayTypeName(form.type)
     form.applyDate = formatDateStr(form.applyDate)
     form.beginDate = formatDateStr(form.beginDate)
@@ -261,11 +290,12 @@ export function useResumptionFromLeaveForm() {
 
   async function initForm() {
     isInitializing.value = true
+    resetFormState()
     try {
       // 旧 init:460-497：关联记录、时刻表、字典在详情/新建两个分支均拉取
       const [records, dict] = await Promise.all([
-        getHolidayRecordApi(),
-        getDictValuesApi('holidayType')
+        getHolidayRecordApi().catch(() => []),
+        getDictValuesApi('holidayType').catch(() => [])
       ])
       relevanceFlowOptions.value = buildResumptionRelevanceFlowOptions(records || [])
       holidayTypeOptions.value = (dict || []).map((item: DictValueItem) => ({
@@ -278,15 +308,12 @@ export function useResumptionFromLeaveForm() {
         form.wfInstId = instId as string
         const detail = await getResumptionInfoApi(instId as string)
         attachs.value = detail.attaches || []
-        applyDetail(
-          (detail.wfBaseMsg || {}) as Record<string, unknown>,
-          (detail.resumptionFromLeave || {}) as Record<string, unknown>
-        )
+        applyDetail(detail.wfBaseMsg, detail.resumptionFromLeave)
         // 旧代码依赖 watch 命中（存在竞态）；此处显式执行，等价 fillType:829-838
         fillType(form.relevanceFlow)
       } else {
         const user = authStore.userInfo
-        form.applyMan = (user?.userId as string) || ''
+        form.applyMan = user?.userId ?? ''
         form.applyManName = user?.userName || ''
         form.orgName = user?.orgName || ''
         // 旧 util.getNowDate()（util.js:544-556）返回 yyyy-MM-dd
@@ -354,6 +381,20 @@ export function useResumptionFromLeaveForm() {
     router.push(`/flow/holiday?wfInstId=${form.relevanceFlow}`)
   }
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      initForm()
+    }
+  )
+
   onMounted(() => {
     initForm()
   })
@@ -372,6 +413,7 @@ export function useResumptionFromLeaveForm() {
     isFormEdit,
     flowActions,
     actionController,
+    initForm,
     showOriginalFlow,
     handleSave,
     handleSubmit,

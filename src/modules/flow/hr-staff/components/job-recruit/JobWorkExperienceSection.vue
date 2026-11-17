@@ -9,9 +9,10 @@
 
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { JobApplyFormData } from '../../composables/useJobApplyForm'
 
 defineProps<{
-  form: Record<string, unknown>
+  form: JobApplyFormData
   isFormEdit: boolean
 }>()
 

@@ -38,7 +38,7 @@ import {
 } from './regularSocialPure'
 
 /** 社保增、减员表单模型（键集合与旧 SocialSecurityTransfer.vue:283-413 的 form 一致） */
-export interface SocialSecurityFormModel {
+export type SocialSecurityFormModel = {
   nextStaffId: number | string
   wfInstId: number | string
   wfId: number | string
@@ -73,7 +73,6 @@ export interface SocialSecurityFormModel {
   typeName: string
   /** 关联公司（缴费公司字典 keyValue） */
   relatedCompany: string | number
-  [key: string]: unknown
 }
 
 /** 社保种类明细行（旧代码以 selected 多选驱动 6 个标志位，新实现等价落为明细行） */
@@ -263,13 +262,13 @@ export function filterAvailableInsuranceOptions(
  * 复刻旧 SocialSecurityTransfer.vue:862-877（先清空 selected 再逐个判定 === 1）
  */
 export function restoreInsuranceSelection(
-  entity: Record<string, unknown> | null | undefined
+  entity: object | null | undefined
 ): HrStaffInsuranceKey[] {
   const keys: HrStaffInsuranceKey[] = []
   if (!entity) return keys
   HR_STAFF_INSURANCE_OPTIONS.forEach((option) => {
-    if (entity[option.value] === 1) {
-      keys.push(option.value as HrStaffInsuranceKey)
+    if (Reflect.get(entity, option.value) === 1) {
+      keys.push(option.value)
     }
   })
   return keys
@@ -283,16 +282,17 @@ export function resolveInsuranceLabel(key: string): string {
 /**
  * 社保增、减员详情回填
  * 复刻旧 SocialSecurityTransfer.vue:853-901：合并 wfBaseMsg 与 socialSecurityTransfer，
- * applyDate 格式化为 YYYY-MM-DD；办理类型归一为字符串并补全 typeName 展示名
+ * applyDate 格式化为 YYYY-MM-DD；办理类型与关联公司归一为字符串并补全 typeName 展示名
  */
 export function mergeSocialSecurityDetail(
   form: SocialSecurityFormModel,
   detail: SocialSecurityTransferDetailResponse
 ): void {
-  mergeKnownKeys(form, detail.wfBaseMsg as Record<string, unknown> | undefined)
-  mergeKnownKeys(form, detail.socialSecurityTransfer as Record<string, unknown> | undefined)
+  mergeKnownKeys(form, detail.wfBaseMsg)
+  mergeKnownKeys(form, detail.socialSecurityTransfer)
   form.importance = normalizeEnumText(form.importance)
   form.type = normalizeEnumText(form.type)
+  form.relatedCompany = normalizeEnumText(form.relatedCompany)
   form.applyDate = formatDateText(form.applyDate)
   form.typeName = resolveTypeName(form.type, form.typeName)
 }

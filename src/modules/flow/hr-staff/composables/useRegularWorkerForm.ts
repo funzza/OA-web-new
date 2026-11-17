@@ -5,7 +5,7 @@
  * RegularWorkerApply.vue:471-523（init）、750-809（保存/提交）、811-898（详情/关联流程）
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -180,7 +180,16 @@ export function useRegularWorkerForm() {
 
   /* -------------------- 初始化 -------------------- */
 
+  function resetFormState() {
+    Object.assign(form, createRegularWorkerForm())
+    attachs.value = []
+    relevanceFlowList.value = []
+    projectDialogVisible.value = false
+    base.resetBaseState()
+  }
+
   async function init() {
+    resetFormState()
     const wfInstId = route.query.wfInstId
     if (wfInstId) {
       form.wfInstId = String(wfInstId)
@@ -236,6 +245,20 @@ export function useRegularWorkerForm() {
         base.applySavedWfInstId(extractSavedWfInstId(result))
       }
     })
+
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      void init()
+    }
+  )
 
   onMounted(init)
 

@@ -4,7 +4,6 @@
     :title="title"
     width="600px"
     destroy-on-close
-    :append-to-body="false"
     align-center
     class="resign-exchange-dialog"
     @update:model-value="(val) => emit('update:visible', val)"
@@ -14,7 +13,7 @@
       v-for="field in certFields"
       :key="field.key"
       :label="field.label"
-      :value="String(certForm[field.key] ?? '')"
+      :value="getFieldValue(certForm, field.key)"
       disabled
     />
 
@@ -25,7 +24,7 @@
       v-for="field in feeFields"
       :key="field.key"
       :label="field.label"
-      :value="String(form[field.key] ?? '')"
+      :value="getFieldValue(form, field.key)"
       @update:value="(val) => emit('change', field.key, val)"
     />
 
@@ -66,6 +65,11 @@ const emit = defineEmits<{
 
 const certFields = getHandoverGroupFields('certExchangeForm')
 const feeFields = getHandoverGroupFields('certFeeExchangeForm')
+
+function getFieldValue(target: object, key: string): string {
+  const val = Reflect.get(target, key)
+  return val === undefined || val === null ? '' : String(val)
+}
 </script>
 
 <style scoped lang="scss">

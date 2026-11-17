@@ -84,11 +84,13 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
 ])
 
 /**
- * FlowFieldGrid 回写：grid 每次变更抛出整对象快照，此处原地合并回响应式 form，
+ * FlowFieldGrid 回写：原地写入响应式 form，
  * 保证 composable 闭包（载荷组装/标题计算）与视图始终同源
  */
-function onFieldGridUpdate(next: Record<string, unknown>) {
-  Object.assign(form as Record<string, unknown>, next)
+function onFieldChange(key: string, value: unknown) {
+  if (key in form) {
+    Reflect.set(form, key, value)
+  }
 }
 </script>
 
@@ -144,7 +146,7 @@ function onFieldGridUpdate(next: Record<string, unknown>) {
         :model-value="form"
         :fields="baseFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFieldGridUpdate"
+        @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
           <span>{{ defWfTitle }}</span>

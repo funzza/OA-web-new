@@ -25,6 +25,7 @@ import { useFlowActionController } from '@/flow/composables/useFlowActionControl
 import { printWithFallback } from '@/core/lodop'
 import type { UploadedFileItem } from '@/api/file'
 import {
+  assignDefinedKeys,
   buildHourOptions0800To1800,
   calculateWorkHoursInRange,
   formatDateStr,
@@ -32,25 +33,8 @@ import {
   getPreviousWorkday,
   getSecondWorkDayOfMonth
 } from './useAttendanceFlowShared'
-
-/** 外出表单数据（扁平结构，对照旧 form 数据项 :206-270；applyDate 详情态保留后端原始值） */
-export interface OutApplyFormData {
-  importance: string
-  nextStaffId: string | number | null
-  wfTitle: string
-  wfId: string | number | null
-  wfInstId: string | number | null
-  totalHours: string | number
-  outReason: string
-  beginDate: string
-  endDate: string
-  applyMan: string | number
-  applyManName: string
-  orgName: string
-  applyDate: string | number | null
-  beginHour: string
-  endHour: string
-}
+import { createDefaultOutForm, type OutApplyFormData } from '../types'
+export type { OutApplyFormData }
 
 /**
  * 旧 util.format 归一化解析：兼容毫秒时间戳 / Date / 'yyyy-MM-dd' / ISO 字符串
@@ -189,23 +173,12 @@ export function useOutApplyForm() {
   const holidays = ref<string[]>([])
   const workDays = ref<string[]>([])
 
-  const form = reactive<OutApplyFormData>({
-    importance: '1',
-    nextStaffId: null,
-    wfTitle: '',
-    wfId: (route.query.wfId as string) || null,
-    wfInstId: (route.query.wfInstId as string) || null,
-    totalHours: '',
-    outReason: '',
-    beginDate: '',
-    endDate: '',
-    applyMan: '',
-    applyManName: '',
-    orgName: '',
-    applyDate: '',
-    beginHour: '',
-    endHour: ''
-  })
+  const form = reactive<OutApplyFormData>(
+    createDefaultOutForm(
+      (route.query.wfId as string) || null,
+      (route.query.wfInstId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -307,23 +280,32 @@ export function useOutApplyForm() {
     }
   )
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    attachs.value = []
+    Object.assign(
+      form,
+      createDefaultOutForm(
+        (route.query.wfId as string) || null,
+        (route.query.wfInstId as string) || null
+      )
+    )
+  }
+
   /** 详情回填（旧 getDetail:500-539） */
   async function loadOutDetail(instId: string) {
     const detail = await getOutInfoApi(instId)
     attachs.value = detail.attachs || []
     const wf = detail.wfBaseMsg || {}
     form.wfTitle = wf.wfTitle != null ? String(wf.wfTitle) : ''
-    form.importance = wf.importance != null ? String(wf.importance) : '1'
+    form.importance = wf.importance != null && wf.importance !== '' ? String(wf.importance) : '1'
     form.wfId = wf.wfId != null ? (wf.wfId as string) : (route.query.wfId as string) || null
     form.nextStaffId = wf.nextStaffId != null ? (wf.nextStaffId as string) : null
     form.wfInstId = instId
     if (wf.wfInstId != null) form.wfInstId = wf.wfInstId as string
     // 旧 :507-517：wfBaseMsg 与业务实体扁平字段逐键覆盖到已定义的 form 键
-    const entity: Record<string, unknown> = { ...detail }
-    for (const key of ['wfBaseMsg', 'attachs']) delete entity[key]
-    for (const [n, v] of Object.entries(entity)) {
-      if (n in form) (form as unknown as Record<string, unknown>)[n] = v
-    }
+    assignDefinedKeys(form, detail, ['wfBaseMsg', 'attachs'])
     form.applyDate = formatOutDate(detail.applyDate)
     if (isFormEdit.value) {
       // 编辑态：回填 Date 并拆出 beginHour/endHour（旧 :518-525）
@@ -340,6 +322,7 @@ export function useOutApplyForm() {
 
   async function initForm() {
     isInitializing.value = true
+    resetFormState()
     try {
       // 单个数据源失败不影响表单初始化（旧 init:471-477 对节假日失败无容错，此处收敛）
       const [festRes, workRes] = await Promise.all([
@@ -451,9 +434,19 @@ export function useOutApplyForm() {
     })
   const handlePrint = () => printWithFallback()
 
-  onMounted(() => {
-    initForm()
-  })
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => initForm()
+  )
+
+  onMounted(initForm)
 
   return {
     form,
@@ -467,6 +460,7 @@ export function useOutApplyForm() {
     isFormEdit,
     flowActions,
     actionController,
+    initForm,
     handleSave,
     handleSubmit,
     handleFinishProc,

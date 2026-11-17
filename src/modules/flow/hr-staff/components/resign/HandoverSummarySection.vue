@@ -21,7 +21,7 @@
  */
 
 import { HANDOVER_SUMMARY_GROUPS } from '../../composables/resignPure'
-import type { ResignExchangeForms } from '../../composables/resignPure'
+import type { ResignExchangeFormKey, ResignExchangeForms } from '../../composables/resignPure'
 
 const props = defineProps<{
   forms: ResignExchangeForms
@@ -29,9 +29,9 @@ const props = defineProps<{
 
 const groups = HANDOVER_SUMMARY_GROUPS
 
-function displayValue(formKey: string, key: string): string {
-  const form = (props.forms as unknown as Record<string, Record<string, unknown>>)[formKey]
-  const value = form?.[key]
+function displayValue(formKey: ResignExchangeFormKey, key: string): string {
+  const form = props.forms[formKey]
+  const value = form ? Reflect.get(form, key) : undefined
   return value === undefined || value === null || value === '' ? '—' : String(value)
 }
 </script>

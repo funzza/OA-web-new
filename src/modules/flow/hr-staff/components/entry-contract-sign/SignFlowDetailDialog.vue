@@ -47,13 +47,7 @@ function displayText(value: unknown): string {
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    title="签署流程详情"
-    width="760px"
-    :show-confirm="false"
-    :append-to-body="false"
-  >
+  <OaDialog v-model="visible" title="签署流程详情" width="760px" :show-confirm="false">
     <el-descriptions v-if="detail" :column="2" border>
       <el-descriptions-item label="签署流程主题：">
         {{ displayText(detail.signFlowTitle) }}

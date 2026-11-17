@@ -24,6 +24,7 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import {
+  assignDefinedKeys,
   buildClockTypeOptions,
   formatDateStr,
   getSecondWorkDayOfApplyMonth,
@@ -32,7 +33,7 @@ import {
 } from './useAttendanceFlowShared'
 
 /** 考勤异常申诉表单数据模型（旧 data :168-229） */
-export interface AttendanceUnusualFormData {
+export type AttendanceUnusualFormData = {
   /** 流程标题输入绑定值；展示与提交一律使用自动生成的 defWfTitle */
   wfTitle: string
   importance: string | number
@@ -188,22 +189,6 @@ export function deriveClockTypeName(
   return match ? match.label : ''
 }
 
-/**
- * 逐字段覆盖（旧 getUnusual :381-390）
- * 仅覆盖目标对象已声明的键，复刻旧代码 `if (this.form[n] !== undefined)` 语义
- */
-function assignDefinedKeys(
-  target: Record<string, unknown>,
-  source: Record<string, unknown> | null | undefined
-): void {
-  if (!source) return
-  for (const [key, value] of Object.entries(source)) {
-    if (key in target) {
-      target[key] = value
-    }
-  }
-}
-
 /** 考勤异常申诉表单 composable */
 export function useAttendanceUnusualForm() {
   const route = useRoute()
@@ -279,14 +264,38 @@ export function useAttendanceUnusualForm() {
     }
   ]
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    attachs.value = []
+    Object.assign(form, {
+      wfTitle: '',
+      importance: '1',
+      applyMan: '',
+      applyManName: '',
+      applyDate: '',
+      orgName: '',
+      clockDate: '',
+      clockType: '',
+      clockTypeName: '',
+      clockReason: '',
+      wfInstId: (route.query.wfInstId as string) || null,
+      wfId: (route.query.wfId as string) || null,
+      nextStaffId: null
+    })
+  }
+
   /** 详情回填（旧 getUnusual :372-406） */
   async function loadDetail(instId: string | number) {
     const detail = await getAttenInfoApi(instId)
     const wfBaseMsg = detail.wfBaseMsg
     const attenAllege = detail.attenAllege
     attachs.value = detail.attachs || []
-    assignDefinedKeys(form as unknown as Record<string, unknown>, wfBaseMsg)
-    assignDefinedKeys(form as unknown as Record<string, unknown>, attenAllege)
+    assignDefinedKeys(form, wfBaseMsg)
+    assignDefinedKeys(form, attenAllege)
+    if (form.clockType !== '' && form.clockType !== null && form.clockType !== undefined) {
+      form.clockType = String(form.clockType)
+    }
     // 旧 :396：申请日期格式化为 yyyy-MM-dd
     form.applyDate = formatDateStr(form.applyDate)
     // 旧 :397-403：编辑态回填 Date 对象（日期选择器），只读态格式化为字符串
@@ -300,10 +309,11 @@ export function useAttendanceUnusualForm() {
   }
 
   async function initForm() {
+    resetFormState()
     // 旧 :317-318：并行拉取本年法定节假日与周末补班日（供时限校验计数）
     const [festRes, workRes] = await Promise.all([
-      getThisYearFestivalsApi(),
-      getThisYearWeekendWorkDaysApi()
+      getThisYearFestivalsApi().catch(() => []),
+      getThisYearWeekendWorkDaysApi().catch(() => [])
     ])
     holidays.value = (festRes || []).map((item) => item.date)
     workDays.value = (workRes || []).map((item) => item.date)
@@ -402,6 +412,20 @@ export function useAttendanceUnusualForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => {
+      initForm()
+    }
+  )
+
   onMounted(() => {
     initForm()
   })
@@ -418,6 +442,7 @@ export function useAttendanceUnusualForm() {
     isFormEdit,
     flowActions,
     actionController,
+    initForm,
     handleSave,
     handleSubmit,
     handleFinishProc,

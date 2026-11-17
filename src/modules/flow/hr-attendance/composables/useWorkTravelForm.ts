@@ -27,36 +27,14 @@ import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
 import {
+  assignDefinedKeys,
   buildHourOptionsFullDay,
   calculateTravelTotalDays,
   formatDateStr,
   formatDateToHHmm
 } from './useAttendanceFlowShared'
-
-/** 出差表单数据（扁平结构，对照旧 form 数据项 :379-511；applyDate 详情态保留后端原始值） */
-export interface WorkTravelFormData {
-  wfTitle: string
-  importance: string
-  applyMan: string | number
-  applyManName: string
-  applyDate: string | number | null
-  orgName: string
-  wfInstId: string | number | null
-  wfId: string | number | null
-  nextStaffId: string | number | null
-  dest: string
-  vehicle: string | number
-  vehicleName: string
-  beginDate: string
-  beginHour: string
-  endDate: string
-  endHour: string
-  totalDays: string | number
-  /** 旧表单遗留字段：联动时置 0 并随载荷提交（接口契约零改动） */
-  totalHours: string | number
-  tripReason: string
-  together: string
-}
+import { createDefaultTravelForm, type WorkTravelFormData } from '../types'
+export type { WorkTravelFormData }
 
 /**
  * 旧 util.format 归一化解析：兼容毫秒时间戳 / Date / 'yyyy-MM-dd' / ISO 字符串
@@ -190,28 +168,12 @@ export function useWorkTravelForm() {
   const togethers = ref<StaffItem[]>([])
   const staffPickerVisible = ref(false)
 
-  const form = reactive<WorkTravelFormData>({
-    wfTitle: '',
-    importance: '1',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    nextStaffId: null,
-    dest: '',
-    vehicle: '',
-    vehicleName: '',
-    beginDate: '',
-    beginHour: '',
-    endDate: '',
-    endHour: '',
-    totalDays: '',
-    totalHours: '',
-    tripReason: '',
-    together: ''
-  })
+  const form = reactive<WorkTravelFormData>(
+    createDefaultTravelForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -319,6 +281,21 @@ export function useWorkTravelForm() {
     (togethers.value = Array.isArray(list) ? list : [list])
   const removeTogether = (index: number) => togethers.value.splice(index, 1)
 
+  function resetFormState() {
+    switchType.value = 1
+    opinion.value = ''
+    attachs.value = []
+    togethers.value = []
+    staffPickerVisible.value = false
+    Object.assign(
+      form,
+      createDefaultTravelForm(
+        (route.query.wfInstId as string) || null,
+        (route.query.wfId as string) || null
+      )
+    )
+  }
+
   /** 详情回填（旧 getWorkApply:722-813） */
   async function loadTripDetail(instId: string) {
     const detail = await getTripInfoApi(instId)
@@ -326,16 +303,12 @@ export function useWorkTravelForm() {
     togethers.value = (detail.togethers as StaffItem[]) || []
     const wf = detail.wfBaseMsg || {}
     form.wfTitle = wf.wfTitle != null ? String(wf.wfTitle) : ''
-    form.importance = wf.importance != null ? String(wf.importance) : '1'
+    form.importance = wf.importance != null && wf.importance !== '' ? String(wf.importance) : '1'
     form.wfId = wf.wfId != null ? (wf.wfId as string) : (route.query.wfId as string) || null
     form.nextStaffId = wf.nextStaffId != null ? (wf.nextStaffId as string) : null
     form.wfInstId = detail.wfInstId != null ? (detail.wfInstId as string) : instId
     // 旧 :738-742：业务实体扁平字段逐键覆盖到已定义的 form 键
-    const entity: Record<string, unknown> = { ...detail }
-    for (const key of ['wfBaseMsg', 'attachs', 'togethers']) delete entity[key]
-    for (const [n, v] of Object.entries(entity)) {
-      if (n in form) (form as unknown as Record<string, unknown>)[n] = v
-    }
+    assignDefinedKeys(form, detail, ['wfBaseMsg', 'attachs', 'togethers'])
     if (isFormEdit.value) {
       // 编辑态：从 beginDate/endDate 拆出时刻，日期格式化为 yyyy-MM-dd（旧 :744-752）
       form.beginHour = detail.beginDate ? formatDateToHHmm(parseTravelDate(detail.beginDate)!) : ''
@@ -351,6 +324,7 @@ export function useWorkTravelForm() {
 
   async function initForm() {
     isInitializing.value = true
+    resetFormState()
     try {
       // 单个数据源失败不影响表单初始化（旧 init:693-719 对节假日失败无容错，此处收敛）
       const [dictRes] = await Promise.all([
@@ -451,9 +425,19 @@ export function useWorkTravelForm() {
     })
   const handlePrint = () => printWithFallback()
 
-  onMounted(() => {
-    initForm()
-  })
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.taskId,
+      route.query.procInstId,
+      route.query.tacheCode,
+      route.query.isH
+    ],
+    () => initForm()
+  )
+
+  onMounted(initForm)
 
   return {
     form,
@@ -470,6 +454,7 @@ export function useWorkTravelForm() {
     isFormEdit,
     flowActions,
     actionController,
+    initForm,
     openStaffPicker,
     confirmTogether,
     removeTogether,

@@ -26,7 +26,7 @@ import type { FlowActionVisibility } from '@/flow/types'
 import { getTodayDateText } from '../types'
 
 /** 人事类流程表单的公共元信息字段（各表单 form 均含这些键） */
-export interface HrStaffFormMeta {
+export type HrStaffFormMeta = {
   wfInstId?: number | string | null
   wfId?: number | string | null
   wfTitle?: string
@@ -37,7 +37,6 @@ export interface HrStaffFormMeta {
   applyManName?: string
   applyDate?: string
   orgName?: string
-  [key: string]: unknown
 }
 
 /** 动作栏覆盖项：供具体表单按 tacheCode 等条件微调按钮显隐 */
@@ -137,8 +136,7 @@ export function useHrStaffFlowBase<T extends HrStaffFormMeta>(
     }
   })
 
-  /**
-   * 新建态默认值填充
+  /** 新建态默认值填充
    * 对齐旧 init() 的 else 分支：申请时间取当天、申请人/部门取当前登录用户、wfId 取路由参数
    */
   function fillCreateDefaults() {
@@ -147,6 +145,12 @@ export function useHrStaffFlowBase<T extends HrStaffFormMeta>(
     form.applyManName = currentUserName.value
     form.orgName = currentOrgName.value
     form.wfId = (route.query.wfId as string) ?? ''
+  }
+
+  /** 重置基座状态（跨单切换时清空意见与页签选中态） */
+  function resetBaseState() {
+    switchType.value = 1
+    opinion.value = ''
   }
 
   /**
@@ -246,6 +250,7 @@ export function useHrStaffFlowBase<T extends HrStaffFormMeta>(
     routeWfInstId,
     routeTaskId,
     fillCreateDefaults,
+    resetBaseState,
     buildWfBaseMsg,
     applySavedWfInstId,
     handleSave,

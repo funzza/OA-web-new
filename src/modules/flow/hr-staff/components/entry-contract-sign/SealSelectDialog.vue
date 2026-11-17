@@ -137,7 +137,6 @@ watch(
     v-model="visible"
     title="选择印章"
     width="760px"
-    :append-to-body="false"
     :destroy-on-close="true"
     @confirm="onConfirm"
     @cancel="onCancel"

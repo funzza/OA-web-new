@@ -22,14 +22,19 @@ import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
 
 /** 离职申请关联的证照行（旧 ResignApply.vue:897-905 表格列与 :1240-1246 组装） */
 export interface ResignLicenceItem {
+  seqId?: number | string
+  wfInstId?: number | string
   licenceId?: number | string
   /** 证照到期时间（提交时转为毫秒时间戳） */
   expiration?: number | string
   ownerName?: string
+  cateId?: number | string
   cateName?: string
   professionalName?: string
   licenceNo?: string
-  [key: string]: unknown
+  dayFee?: number | string
+  grade?: string
+  isLend?: number | string
 }
 
 /** 离职申请业务实体（旧前端键名为 resignApply） */
@@ -42,7 +47,12 @@ export interface ResignApplyEntity {
   nextStaffId?: number | string | null
   applyMan?: number | string
   applyManName?: string
+  applyDate?: number | string
   orgName?: string
+  entId?: number | string
+  finishState?: number | string
+  createTime?: number | string
+  finishTime?: number | string
   /** 所在岗位 */
   stationName?: string
   /** 入职时间（提交时转为毫秒时间戳） */
@@ -64,7 +74,6 @@ export interface ResignApplyEntity {
   attachId?: number | string
   /** 流程编码，提交时固定为 resignApply */
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 离职申请详情响应（旧 ResignApply.vue:1094-1097） */
@@ -75,7 +84,6 @@ export interface ResignApplyDetailResponse {
   fileInfo?: UploadedFileItem | UploadedFileItem[]
   /** 发起人在公司注册的证照列表 */
   licenceInfos?: ResignLicenceItem[]
-  [key: string]: unknown
 }
 
 /** 离职申请保存/提交请求载荷（旧 ResignApply.vue:1224-1228） */
@@ -131,7 +139,6 @@ export interface CertExchangeForm {
   professionalCertificatesEntry?: string
   jobTitleCertificatesEntry?: string
   functionalDepartmentCertificatesEntry?: string
-  [key: string]: unknown
 }
 
 /** 证书费用结算交接表单（旧 ResignApply.vue:725-731） */
@@ -141,7 +148,6 @@ export interface CertFeeExchangeForm {
   professionalCertificatesPaymentSettled?: string
   jobTitleCertificatesPaymentSettled?: string
   functionalDepartmentCertificatesPaymentSettled?: string
-  [key: string]: unknown
 }
 
 /**
@@ -183,7 +189,6 @@ export function saveCertFeeExchangeApi(
 export interface DeptExchangeForm {
   handoverCompleted?: string
   documentsReturned?: string
-  [key: string]: unknown
 }
 
 /**
@@ -210,7 +215,6 @@ export interface AdminExchangeForm {
   equipmentReturned?: string
   mealCardReturned?: string
   businessTravelRetrieved?: string
-  [key: string]: unknown
 }
 
 /**
@@ -233,7 +237,6 @@ export interface FinanceExchangeForm {
   loanAndPaymentsSettled?: string
   borrowedDocumentsSettled?: string
   socialSecurityDeductionsSettled?: string
-  [key: string]: unknown
 }
 
 /**
@@ -258,7 +261,6 @@ export interface HrExchangeForm {
   socialSecurityStopPayment?: string
   stopInsuranceDate?: string
   trainingAgreementSettled?: string
-  [key: string]: unknown
 }
 
 /**
@@ -278,6 +280,7 @@ export function saveHrExchangeApi(
 
 /** 交接汇总响应（旧 ResignApply.vue:1666-1693 逐字段回填 6 张交接表单） */
 export interface ResignHandoverSummary {
+  seqId?: number | string
   officeSuppliesReturned?: string
   workUniformCleaned?: string
   dormitoryCheckout?: string
@@ -303,7 +306,6 @@ export interface ResignHandoverSummary {
   socialSecurityStopPayment?: string
   stopInsuranceDate?: string
   trainingAgreementSettled?: string
-  [key: string]: unknown
 }
 
 /**

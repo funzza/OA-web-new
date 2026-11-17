@@ -43,8 +43,10 @@ const {
  * FlowFieldGrid 内置控件（数字框/文本域）会整表回传更新；
  * 此处合并回响应式表单对象，保持 composable 内同一引用不被整体替换。
  */
-function onFieldsUpdate(next: Record<string, unknown>) {
-  Object.assign(form, next)
+function onFieldChange(key: string, value: unknown) {
+  if (key in form) {
+    Reflect.set(form, key, value)
+  }
 }
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
@@ -114,7 +116,7 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
         :model-value="form"
         :fields="baseFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFieldsUpdate"
+        @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
           <span>{{ defaultWfTitle || '—' }}</span>
@@ -133,7 +135,7 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
         :model-value="form"
         :fields="resumptionFields"
         :is-form-edit="isFormEdit"
-        @update:model-value="onFieldsUpdate"
+        @change="onFieldChange"
       >
         <!-- 销假类别：旧代码下拉恒禁用（旧 :73），编辑态渲染禁用下拉，只读态渲染文本 -->
         <template #field-type>
