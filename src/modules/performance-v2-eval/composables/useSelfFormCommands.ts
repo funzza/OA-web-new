@@ -14,7 +14,11 @@ import {
   pageErrorText
 } from '@/modules/performance-shared'
 import { generateIdempotencyKey, saveSelfDraft, submitSelfForm } from '@/api/performance-v2-eval'
-import type { SelfFormSaveBody, SelfFormSubmitBody } from '@/api/performance-v2-eval'
+import type {
+  PerfV2CommandData,
+  SelfFormSaveBody,
+  SelfFormSubmitBody
+} from '@/api/performance-v2-eval'
 import {
   buildSaveBody,
   buildSubmitBody,
@@ -68,9 +72,9 @@ export function useSelfFormCommands(
   }
 
   /** 采纳 save 响应的权威总分（旧 applySaveResponse，:1143-1148） */
-  function applySaveResponse(data: Record<string, unknown> | null): void {
+  function applySaveResponse(data: PerfV2CommandData | null): void {
     const payload = data || {}
-    if (payload.totalScore != null && state.computedScore.value) {
+    if (payload.totalScore != null && payload.totalScore !== '' && state.computedScore.value) {
       state.computedScore.value = Object.assign({}, state.computedScore.value, {
         totalScore: payload.totalScore
       })
@@ -155,7 +159,7 @@ export function useSelfFormCommands(
         (envelope) => {
           const version = (envelope as { version?: unknown })?.version
           savedDraft = true
-          applySaveResponse(envelope as Record<string, unknown> | null)
+          applySaveResponse(envelope as PerfV2CommandData | null)
           if (typeof version !== 'number') {
             // 保存已提交但响应缺少提交所需的版本：改读权威表单。
             return options.doc.loadForm().then(() => {

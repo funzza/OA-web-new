@@ -26,6 +26,8 @@ import {
 import type { ScoreRendererLike } from '@/modules/performance-shared'
 import { getSelfForm } from '@/api/performance-v2-eval'
 import type {
+  PerfFormPrimitive,
+  PerfFormValueMap,
   PerfV2ComputedScore,
   PerfV2FormRow,
   PerfV2SelfContent,
@@ -49,7 +51,6 @@ import type { SelfFormComputeds } from './useSelfFormComputed'
 export interface SelfFormRendererApi extends ScoreRendererLike {
   setFormJson?(json: unknown): void
   getFieldValue?(name: string): unknown
-  [key: string]: unknown
 }
 
 /** 表单文档 composable 动作集 */
@@ -83,7 +84,7 @@ export function useSelfFormDocument(
     })
     const next = applyTotalPatch(state.formData.value, patch)
     if (!next) return
-    state.formData.value = next
+    state.formData.value = next as PerfFormValueMap
     const ownsGuard = !state.applyingForm.value
     if (ownsGuard) state.applyingForm.value = true
     try {
@@ -120,10 +121,7 @@ export function useSelfFormDocument(
       payload.selfContent && (payload.selfContent as PerfV2SelfContent).remark != null
         ? String((payload.selfContent as PerfV2SelfContent).remark as string)
         : ''
-    state.formData.value = buildFormData(
-      state.selfContent.value,
-      state.computedScore.value
-    ) as Record<string, unknown>
+    state.formData.value = buildFormData(state.selfContent.value, state.computedScore.value)
     state.formError.value = null
     state.formErrorCode.value = null
     if (!documentJson) {
@@ -163,13 +161,16 @@ export function useSelfFormDocument(
 
   function applyFrozenDocument(): void {
     if (!state.snapshotDocument.value) return
+    state.applyingForm.value = true
     try {
       state.renderFormJson.value = prepareRuntimeDocument(state.snapshotDocument.value, true)
     } catch {
+      state.applyingForm.value = false
       return
     }
     state.renderReady.value = true
     bindAuthoritativeRenderer()
+    finishApplyingForm()
   }
 
   /** 冻结解除唯一路径：重读且 form.state==='REJECTED' 才解冻（旧 :741-774） */
@@ -264,7 +265,7 @@ export function useSelfFormDocument(
   }
 
   /** 取值优先级：renderer.getFormData(false) 同步对象优先，异常吞掉回退工作数据（旧 :971-986） */
-  function collectWorkingFormData(): Record<string, unknown> {
+  function collectWorkingFormData(): PerfFormValueMap {
     const renderer = vFormRef.value
     let rendererData: unknown
     if (renderer && typeof renderer.getFormData === 'function') {
@@ -278,7 +279,7 @@ export function useSelfFormDocument(
         typeof rendererData === 'object' &&
         typeof (rendererData as Promise<unknown>).then !== 'function'
       ) {
-        return rendererData as Record<string, unknown>
+        return rendererData as PerfFormValueMap
       }
     }
     return state.formData.value || {}
@@ -312,9 +313,9 @@ export function useSelfFormDocument(
   }
 
   function syncWorkingFormData(formModel: VFormDataModel): void {
-    const copy: Record<string, unknown> = {}
+    const copy: PerfFormValueMap = {}
     Object.keys(formModel).forEach((key) => {
-      copy[key] = formModel[key]
+      copy[key] = formModel[key] as PerfFormPrimitive
     })
     state.formData.value = copy
   }

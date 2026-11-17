@@ -73,6 +73,14 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
 }
 
+function nullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function numberOrZero(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
 /** 服务端投影展示字段必须存在且非空白；值原样保留（旧 :42-45） */
 function isNonblankString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
@@ -241,12 +249,8 @@ export function parsePreviewData(
   const sourceVersions =
     data.sourceVersions && typeof data.sourceVersions === 'object'
       ? {
-          deptPeriodVersion:
-            data.sourceVersions.deptPeriodVersion != null
-              ? data.sourceVersions.deptPeriodVersion
-              : null,
-          batchVersion:
-            data.sourceVersions.batchVersion != null ? data.sourceVersions.batchVersion : null,
+          deptPeriodVersion: nullableNumber(data.sourceVersions.deptPeriodVersion),
+          batchVersion: nullableNumber(data.sourceVersions.batchVersion),
           currentItemVersions: Array.isArray(data.sourceVersions.currentItemVersions)
             ? data.sourceVersions.currentItemVersions.slice()
             : []
@@ -260,8 +264,8 @@ export function parsePreviewData(
   const scope =
     data.scope && typeof data.scope === 'object'
       ? {
-          evaluatingOrgId: data.scope.evaluatingOrgId != null ? data.scope.evaluatingOrgId : null,
-          evaluatorId: data.scope.evaluatorId != null ? data.scope.evaluatorId : null
+          evaluatingOrgId: nullableNumber(data.scope.evaluatingOrgId),
+          evaluatorId: nullableNumber(data.scope.evaluatorId)
         }
       : {
           evaluatingOrgId: null,
@@ -273,10 +277,7 @@ export function parsePreviewData(
       ? {
           batchStateAfter: data.safePostStateSummary.batchStateAfter || '',
           deptCompletionStateAfter: data.safePostStateSummary.deptCompletionStateAfter,
-          withdrawnItemCount:
-            data.safePostStateSummary.withdrawnItemCount != null
-              ? data.safePostStateSummary.withdrawnItemCount
-              : 0,
+          withdrawnItemCount: numberOrZero(data.safePostStateSummary.withdrawnItemCount),
           obligationGenerationAction: data.safePostStateSummary.obligationGenerationAction || ''
         }
       : {
@@ -291,7 +292,7 @@ export function parsePreviewData(
     reasonCode: data.reasonCode || null,
     scope,
     sourceVersions,
-    affectedCount: data.affectedCount != null ? data.affectedCount : 0,
+    affectedCount: numberOrZero(data.affectedCount),
     deptCompletionStateBefore: data.deptCompletionStateBefore || null,
     previewAuthority:
       data.previewAuthority && typeof data.previewAuthority === 'object'

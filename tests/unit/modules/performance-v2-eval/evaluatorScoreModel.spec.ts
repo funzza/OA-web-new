@@ -4,7 +4,7 @@
  * 结构化拒收解析；纯函数直测，零请求（D19）。
  */
 import { describe, it, expect } from 'vitest'
-import type { ScoreAssignmentsData } from '@/api/performance-v2-eval'
+import type { ScoreAssignmentItem, ScoreAssignmentsData } from '@/api/performance-v2-eval'
 import {
   assignmentStageKey,
   employeeSelfReportLabel,
@@ -26,16 +26,16 @@ import {
 } from '@/modules/performance-v2-eval/composables/evaluatorScoreOverview'
 
 /** 合法目录载荷（assignmentSetVersion 为无符号 64 位十进制文本） */
-function assignmentsData(items: Record<string, unknown>[]): ScoreAssignmentsData {
+function assignmentsData(items: ScoreAssignmentItem[]): ScoreAssignmentsData {
   return {
     assignmentSetVersion: '18446744073709551615',
     assignmentSetHash: 'set-hash-1',
-    items: items as ScoreAssignmentsData['items']
+    items: items
   }
 }
 
 /** 基础行：已提交自评 + DRAFT 待报 */
-function baseItem(overrides: Record<string, unknown>): Record<string, unknown> {
+function baseItem(overrides: Record<string, unknown>): ScoreAssignmentItem {
   return {
     staffId: 42,
     staffName: '张三',
@@ -73,8 +73,7 @@ describe('parseAssignmentsEnvelope：fail-closed 解析（旧 model:230-273）',
   })
 
   it('版本非十进制文本 / 哈希缺失 / 列表缺失 / 行字段形状不符 均抛错', () => {
-    const bad = (data: Record<string, unknown>) => () =>
-      parseAssignmentsEnvelope({ data: data as never })
+    const bad = (data: unknown) => () => parseAssignmentsEnvelope({ data: data as never })
     expect(bad(assignmentsData([baseItem({})]))).not.toThrow()
     expect(bad({ ...assignmentsData([]), assignmentSetVersion: 123 })).toThrow(
       '评分任务集合版本无效，请刷新后重试'
@@ -357,5 +356,22 @@ describe('scoreIssueDetails：结构化拒收解析（旧 model:544-568）', () 
         resolveName
       )
     ).toEqual([])
+  })
+
+  it('P0-5 防回归：Jackson2Object 空串 "" 的附加分数字段按缺失处理，显示 — 而非不可确认', () => {
+    const parsed = parseAssignmentsEnvelope({
+      data: assignmentsData([
+        baseItem({
+          employeeSelfScoreTotal: '',
+          myScoreTotal: ''
+        })
+      ])
+    })
+    expect(parsed.items[0].employeeSelfScoreTotal).toBeNull()
+    expect(parsed.items[0].myScoreTotal).toBeNull()
+    expect(employeeSelfScoreView({ employeeSelfScoreTotal: '' } as never)).toEqual({
+      text: '—',
+      kind: 'unavailable'
+    })
   })
 })

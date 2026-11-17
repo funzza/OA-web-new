@@ -143,7 +143,7 @@
         :targets-loading="page.state.targetsLoading"
         :unknown-command="page.state.unknownCommand"
         @refresh="page.retryLoadTargets"
-        @open="page.openTargetDetail"
+        @open="page.openTargetDetailAction"
       ></FinalTargetsTable>
     </template>
 
@@ -209,8 +209,12 @@ const router = useRouter()
 // reactive 包装使顶层 computed 在模板中自动解包（page.hasValidPeriod 等）
 const page = reactive(useFinalRating())
 
-/** 页脚「关闭」按钮：旧模板直写 drawerVisible=false（不经 before-close 脏确认，行为原样保留） */
+/** 页脚「关闭」按钮：旧模板直写 drawerVisible=false（不经 before-close 脏确认，但需复位草稿脏标记与请求序号） */
 function closeDrawerDirectly() {
+  page.state.draftRequestSeq += 1
+  page.state.isDrawerDirty = false
+  page.state.openDraft = null
+  page.state.lastTarget = null
   page.state.drawerVisible = false
 }
 </script>

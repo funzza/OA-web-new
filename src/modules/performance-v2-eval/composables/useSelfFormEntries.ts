@@ -13,6 +13,7 @@ import {
   pageErrorText
 } from '@/modules/performance-shared'
 import { listMyFormEntries } from '@/api/performance-v2-eval'
+import type { PerfFormValueMap } from '@/api/performance-v2-eval'
 import type { SelfFormEntryMeta } from './selfFormEntries'
 import {
   findEntryByPeriod,
@@ -31,7 +32,7 @@ export interface SelfFormDocumentHooks {
   loadForm(options?: { manual?: boolean }): Promise<unknown>
   confirmReturnedTask(): Promise<boolean>
   /** 渲染器实时取值（保存体数据源，commands 使用） */
-  collectWorkingFormData(): Record<string, unknown>
+  collectWorkingFormData(): PerfFormValueMap
   /** 提交成功冻结面（commands 使用） */
   lockSubmittedSurface(): void
   /** 提交成功后的任务重载（旧 loadEntries({reloadOpenedForm:true})，视图注入） */

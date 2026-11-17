@@ -67,6 +67,24 @@ if (canRead) {
 function goBack(): void {
   router.go(-1)
 }
+
+function onRetryDiscovery(): void {
+  retryDiscovery().catch(function () {
+    /* 失败态已落 periodDiscovery.error */
+  })
+}
+
+function onReloadFirstPage(): void {
+  loadHistoryFirstPage().catch(function () {
+    /* 失败态已落 historyError */
+  })
+}
+
+function onLoadNextPage(): void {
+  loadHistoryNextPage().catch(function () {
+    /* 失败态已落 historyError */
+  })
+}
 </script>
 
 <template>
@@ -120,7 +138,7 @@ function goBack(): void {
       show-icon
       class="page-alert"
     >
-      <el-button size="small" @click="retryDiscovery()">重试</el-button>
+      <el-button size="small" @click="onRetryDiscovery">重试</el-button>
     </el-alert>
 
     <div v-else-if="noPeriodsAvailable" class="state-block">
@@ -150,7 +168,7 @@ function goBack(): void {
           type="primary"
           plain
           :loading="periodDiscovery.loading"
-          @click="retryDiscovery()"
+          @click="onRetryDiscovery"
         >
           重新发现周期
         </el-button>
@@ -170,7 +188,7 @@ function goBack(): void {
           type="primary"
           plain
           :loading="historyLoading"
-          @click="loadHistoryFirstPage()"
+          @click="onReloadFirstPage"
         >
           刷新首页
         </el-button>
@@ -184,7 +202,7 @@ function goBack(): void {
         show-icon
         class="page-alert"
       >
-        <el-button size="small" @click="loadHistoryFirstPage()">重试</el-button>
+        <el-button size="small" @click="onReloadFirstPage">重试</el-button>
       </el-alert>
 
       <div
@@ -212,16 +230,11 @@ function goBack(): void {
               v-if="historyPeriodSelectorInvalid"
               size="small"
               :disabled="periodDiscovery.loading"
-              @click="retryDiscovery()"
+              @click="onRetryDiscovery"
             >
               重新发现周期
             </el-button>
-            <el-button
-              v-else
-              size="small"
-              :disabled="historyLoading"
-              @click="loadHistoryFirstPage()"
-            >
+            <el-button v-else size="small" :disabled="historyLoading" @click="onReloadFirstPage">
               刷新首页
             </el-button>
           </div>
@@ -233,7 +246,7 @@ function goBack(): void {
               v-if="historyCanLoadNext"
               size="small"
               :loading="historyLoading"
-              @click="loadHistoryNextPage()"
+              @click="onLoadNextPage"
             >
               加载下一页
             </el-button>

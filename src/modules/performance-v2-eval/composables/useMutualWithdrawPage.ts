@@ -419,7 +419,11 @@ export function useMutualWithdrawPage() {
 
   // 旧 :437-439 retryDiscovery
   function retryDiscovery(): void {
-    void period.loadDiscoveredPeriods()
+    void period.loadDiscoveredPeriods().catch(() => undefined)
+  }
+
+  function retryLoadCandidates(): void {
+    void candidatesCtx.loadCandidates().catch(() => undefined)
   }
 
   // 旧 :440-449 onHandlingTypeSwitch：权限失败覆盖文案，其余走 pageErrorText
@@ -479,6 +483,7 @@ export function useMutualWithdrawPage() {
     reviewConfirmEnabled,
     // 动作
     retryDiscovery,
+    retryLoadCandidates,
     onHandlingTypeSwitch,
     loadCandidates: candidatesCtx.loadCandidates,
     openCandidate,

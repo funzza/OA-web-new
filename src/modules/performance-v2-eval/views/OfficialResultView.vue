@@ -157,7 +157,7 @@ function goBack() {
         show-icon
         class="page-alert"
       >
-        <el-button size="small" @click="page.loadOfficials()">重试</el-button>
+        <el-button size="small" @click="page.retryLoadOfficials()">重试</el-button>
       </el-alert>
 
       <div v-else-if="!page.officials || page.officials.length === 0" class="state-block">

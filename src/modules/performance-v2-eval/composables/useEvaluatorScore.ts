@@ -17,6 +17,7 @@ import type { ComponentPublicInstance } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UnwrapNestedRefs } from 'vue'
 import { discoverPeriods } from '@/api/performance-v2-eval'
+import type { DiscoverPeriodsQuery } from '@/api/performance-v2-eval'
 import {
   isPermissionError,
   pageErrorText,
@@ -136,8 +137,8 @@ function buildEvaluatorScorePage() {
     onPeriodChanged?: () => void
   } = {}
   const period = usePeriodDiscovery({
-    discover: function (params?: Record<string, unknown>) {
-      return discoverPeriods(params as never)
+    discover: function (params?: DiscoverPeriodsQuery) {
+      return discoverPeriods(params)
     },
     route: route,
     beforePeriodChange: function () {

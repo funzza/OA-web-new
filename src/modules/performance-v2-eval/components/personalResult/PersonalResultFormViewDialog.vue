@@ -55,6 +55,7 @@
             </p>
             <VFormJsonRenderer
               v-if="selfDetail.document"
+              :ref="(el) => bindDetailRenderer(el, selfDetail.formData)"
               :form-json="selfDetail.document"
               :form-data="selfDetail.formData"
             ></VFormJsonRenderer>
@@ -81,6 +82,7 @@
           <p v-if="section.remark" class="form-view-remark-line">整体评语：{{ section.remark }}</p>
           <VFormJsonRenderer
             v-if="section.detail.document"
+            :ref="(el) => bindDetailRenderer(el, section.detail.formData)"
             :form-json="section.detail.document"
             :form-data="section.detail.formData"
           ></VFormJsonRenderer>
@@ -102,6 +104,7 @@
  */
 import { computed } from 'vue'
 import { VFormJsonRenderer } from '@/flow/dynamic-form'
+import type { PerfFormValueMap } from '@/api/performance-v2-eval'
 import {
   personalResultEvaluatorScoreDetail,
   personalResultFormViewDocument,
@@ -111,6 +114,18 @@ import {
   type MyResultFormView
 } from '../../composables/personalResultFormView'
 import { formViewEvaluatorTitle } from '../../composables/personalResultFormViewRuntime'
+
+interface FormViewRendererInstance {
+  setFormData?: (data: PerfFormValueMap | null | undefined) => void
+}
+
+/** 主动挂载回填：确保 VFormJsonRenderer 首次挂载后立即写入 formData（防御 P0-1） */
+function bindDetailRenderer(el: unknown, formData: PerfFormValueMap): void {
+  const renderer = el as FormViewRendererInstance | null
+  if (renderer && typeof renderer.setFormData === 'function') {
+    renderer.setFormData(formData)
+  }
+}
 
 const props = defineProps<{
   /** 弹窗可见性（旧 :visible.sync） */

@@ -83,9 +83,9 @@ export function isAssignmentSetVersionToken(value: unknown): value is string {
   return /^[0-9]+$/.test(value)
 }
 
-/** 可选附加展示事实：仅缺键折叠为 null，与服务端「无值」可区分（旧 model:133-135） */
+/** 可选附加展示事实：缺键或 Jackson2Object 空串 "" 统一折叠为 null（旧 model:133-135） */
 function optionalFact(value: unknown): unknown {
-  return value === undefined ? null : value
+  return value === undefined || value === '' ? null : value
 }
 
 /** 附加等级投影的冻结 PENDING/FINAL 判定，其余归空（旧 model:140-145） */
@@ -103,7 +103,7 @@ function isScoreTotalFact(value: unknown): value is number {
 
 /** 单个附加分数事实视图：原样数字 / 诚实横线 / fail-closed 不可确认（旧 model:157-165） */
 function scoreFactView(raw: unknown): FactView {
-  if (raw === null || raw === undefined) {
+  if (raw === null || raw === undefined || raw === '') {
     return { text: FACT_UNAVAILABLE_TEXT, kind: 'unavailable' }
   }
   if (isScoreTotalFact(raw)) {

@@ -14,7 +14,8 @@ import {
   invalidFinalResponse,
   isPositiveInteger,
   normalizeOfficialResult,
-  normalizeWriteWindow
+  normalizeWriteWindow,
+  nullableNumber
 } from './finalRatingModel'
 import type {
   FinalCompletenessProjection,
@@ -144,9 +145,9 @@ function normalizeEvidenceCards(
       ? (item.evaluatorName as string) || (item.evaluatorStaffName as string) || ''
       : (item.evaluatorName as string) || ''
     return {
-      evaluatingOrgId: item.evaluatingOrgId != null ? (item.evaluatingOrgId as number) : null,
+      evaluatingOrgId: nullableNumber(item.evaluatingOrgId),
       evaluatingOrgName: (item.evaluatingOrgName as string) || '',
-      evaluatorStaffId: item.evaluatorStaffId != null ? (item.evaluatorStaffId as number) : null,
+      evaluatorStaffId: nullableNumber(item.evaluatorStaffId),
       evaluatorName: evaluatorName,
       batchState: (item.batchState as string) || '',
       levelCode: item.levelCode != null ? String(item.levelCode) : '',
@@ -162,9 +163,9 @@ function normalizeMissingSources(rawList: unknown): FinalEvidenceMissingSource[]
   return rawList.map(function (raw): FinalEvidenceMissingSource {
     const item = (raw || {}) as EvidenceMissingInput
     return {
-      evaluatingOrgId: item.evaluatingOrgId != null ? (item.evaluatingOrgId as number) : null,
+      evaluatingOrgId: nullableNumber(item.evaluatingOrgId),
       evaluatingOrgName: (item.evaluatingOrgName as string) || '',
-      evaluatorStaffId: item.evaluatorStaffId != null ? (item.evaluatorStaffId as number) : null,
+      evaluatorStaffId: nullableNumber(item.evaluatorStaffId),
       evaluatorName: (item.evaluatorName as string) || (item.evaluatorStaffName as string) || '',
       batchState: (item.batchState as string) || '',
       reason: (item.reason as string) || ''
@@ -210,7 +211,7 @@ export function parseFinalDraftEnvelope(
   }
 
   const deptPeriod: FinalDeptPeriodProjection = {
-    id: envelope.deptPeriod.id != null ? (envelope.deptPeriod.id as number) : null,
+    id: nullableNumber(envelope.deptPeriod.id),
     version: envelope.deptPeriod.version
   }
 
@@ -219,7 +220,7 @@ export function parseFinalDraftEnvelope(
       ? {
           exists: Boolean(envelope.draftRoot.exists),
           status: (envelope.draftRoot.status as string) || '',
-          id: envelope.draftRoot.id != null ? (envelope.draftRoot.id as number) : null
+          id: nullableNumber(envelope.draftRoot.id)
         }
       : { exists: false, status: '', id: null }
 
@@ -272,12 +273,7 @@ export function parseFinalDraftEnvelope(
       })
     : []
 
-  const orgId =
-    target.orgId != null
-      ? (target.orgId as number)
-      : envelope.orgId != null
-        ? (envelope.orgId as number)
-        : null
+  const orgId = nullableNumber(target.orgId) ?? nullableNumber(envelope.orgId)
   const orgName =
     (target.orgName as string) ||
     (envelope.orgName as string) ||

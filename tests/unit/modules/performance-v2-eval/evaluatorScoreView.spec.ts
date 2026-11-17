@@ -360,6 +360,40 @@ describe('dirty 基线与保存命令（旧 PR#136 / buildScoreSaveCommand）', 
     expect(page.readOnly).toBe(true)
     expect(perfApi.getScoreAssignments).toHaveBeenCalledTimes(2)
   })
+
+  it('P0-4 防回归：saveScoreDraft 以 BusinessError(raw=Result) 拒绝时，结构化 details 正常解包到 serverScoreIssues', async () => {
+    const businessErr = Object.assign(new Error('评分说明未填写'), {
+      code: -1,
+      raw: {
+        code: -1,
+        message: '评分说明未填写',
+        data: {
+          reasonCode: 'PERF_SCORE_EXPLANATION_REQUIRED',
+          details: [
+            {
+              staffId: 42,
+              code: 'PERF_SCORE_EXPLANATION_REQUIRED'
+            }
+          ]
+        }
+      }
+    })
+    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValueOnce(businessErr as never)
+    const { w, page } = await mountView()
+    await findButton(w, '打开评分')!.trigger('click')
+    await settle()
+    await editBinding(w, 'evaluator_kpi_1_score', '60')
+    await editBinding(w, 'evaluator_bonus_score', '5')
+    await editBinding(w, 'evaluator_deduction_score', '2')
+    await findButton(w, '保存草稿')!.trigger('click')
+    await settle()
+    expect(page.serverScoreIssues).toHaveLength(1)
+    expect(page.serverScoreIssues[0]).toMatchObject({
+      staffId: 42,
+      name: '张三',
+      reasonCode: 'PERF_SCORE_EXPLANATION_REQUIRED'
+    })
+  })
 })
 
 describe('驳回（旧 confirmReject :1489-1516）', () => {

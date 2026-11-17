@@ -19,7 +19,12 @@ import {
   requiredSubmissionItems,
   selectedSubmissionItems
 } from './evaluatorScoreOverview'
-import type { ScoreCommand, EvaluatorScoreState, SubmitBlocker } from './evaluatorScoreState'
+import type {
+  EvaluatorScoreState,
+  SaveScoreCommand,
+  ScoreCommand,
+  SubmitBlocker
+} from './evaluatorScoreState'
 import type { EvaluatorScoreComputeds } from './useEvaluatorScoreComputed'
 import type { EvaluatorScoreCommandsApi } from './useEvaluatorScoreCommands'
 
@@ -237,9 +242,8 @@ export function useEvaluatorScoreSubmission(
   }
 
   /** dirty 路径：先保存（采纳响应、清 dirty）再权威重读；失败带 flow 标记上抛 */
-  function saveThenRefresh(saveCommand: ScoreCommand): Promise<unknown> {
-    const staffId = saveCommand.staffId as number
-    return saveScoreDraft(staffId, saveCommand.body as never, saveCommand.key).then(
+  function saveThenRefresh(saveCommand: SaveScoreCommand): Promise<unknown> {
+    return saveScoreDraft(saveCommand.staffId, saveCommand.body, saveCommand.key).then(
       function (envelope) {
         options.commands.applyScoreSaveResponse(envelope)
         state.dirty.value = false
@@ -264,7 +268,7 @@ export function useEvaluatorScoreSubmission(
    * 复检，绝不扩集或重选。
    */
   function runOverallSubmitFlow(): Promise<unknown> {
-    let saveCommand: ScoreCommand | null
+    let saveCommand: SaveScoreCommand | null
     let first: Promise<unknown>
     const confirmedSelection = state.submitModal.selectedStaffIds.slice()
     const capturedPeriod = pinnedHandlingPeriod(periodDiscovery)

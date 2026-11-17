@@ -314,4 +314,25 @@ describe('提交流（先保存再提交）', () => {
     expect(wrapper.text()).toContain('已提交，不可再改')
     expect(findButton(wrapper, '保存草稿')).toBeUndefined()
   })
+
+  it('P0-2 防回归：提交成功后即使 entries 重载慢响应，lockSubmittedSurface 跨 nextTick 仍保持已填报内容不被抹空', async () => {
+    const { wrapper } = await mountView()
+    await editScore(wrapper, '85')
+    // 让提交后的 listMyFormEntries 挂起，单独检验 lockSubmittedSurface -> applyFrozenDocument 的跨 tick 保持性
+    vi.mocked(perfApi.listMyFormEntries).mockImplementation(() => new Promise(() => {}) as never)
+
+    await findButton(wrapper, '提交填报')!.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.find('.el-dialog')
+    await dialog.find('input[type="checkbox"]').setValue(true)
+    await findButton(wrapper, '确认提交')!.trigger('click')
+    await flushPromises()
+    await flushPromises()
+
+    const inputValues = wrapper
+      .findAll('input, textarea')
+      .map((el) => (el.element as HTMLInputElement | HTMLTextAreaElement).value)
+    expect(inputValues).toContain('85')
+    expect(inputValues).toContain('已完成')
+  })
 })

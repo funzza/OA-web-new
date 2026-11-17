@@ -164,11 +164,9 @@ function setRendererRef(el: Element | ComponentPublicInstance | null): void {
 
 /** 页面备注输入实例回填（定位回退焦点） */
 function setRemarkInputRef(el: Element | ComponentPublicInstance | null): void {
-  const instance = el as ComponentPublicInstance | null
+  const focusable = el as { focus?: () => void } | null
   page.pageRemarkInput =
-    instance && typeof (instance as { focus?: unknown }).focus === 'function'
-      ? (instance as unknown as { focus: () => void })
-      : null
+    focusable && typeof focusable.focus === 'function' ? { focus: () => focusable.focus!() } : null
 }
 
 /** 底部操作栏与占位元素回填（fixed 定位由装配层计算） */

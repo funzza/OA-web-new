@@ -23,6 +23,12 @@ export interface MutualEvaluationsQuery {
   evaluatedOrgId?: number
 }
 
+interface MutualEvaluationsRequestParams {
+  periodType?: string
+  periodKey?: string
+  evaluatedOrgId?: number
+}
+
 /**
  * 发现登录考核人在显式周期自己的互评批次
  * 路径：GET /performance/appraisal/v2/mutual/evaluations
@@ -33,7 +39,7 @@ export function getMutualEvaluations(
   period: PerfV2Period,
   options?: MutualEvaluationsQuery | number
 ) {
-  const params: Record<string, unknown> = {
+  const params: MutualEvaluationsRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
   }

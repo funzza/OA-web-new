@@ -13,6 +13,12 @@
 import { nextTick, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getEvaluatorForm, getScore } from '@/api/performance-v2-eval'
+import type {
+  EvaluatorFormEnvelope,
+  PerfFormPrimitive,
+  PerfFormValueMap,
+  ScoreEnvelope
+} from '@/api/performance-v2-eval'
 import {
   applyTotalPatch,
   isPermissionError,
@@ -22,7 +28,7 @@ import {
   reasonOf,
   writeDocumentTotals
 } from '@/modules/performance-shared'
-import type { PeriodDiscoveryState } from '@/modules/performance-shared'
+import type { PeriodDiscoveryState, ScoreRendererLike } from '@/modules/performance-shared'
 import {
   buildFormData,
   collectEvaluatorScoreKeys,
@@ -36,13 +42,9 @@ import { EVALUATOR_SCORE_ERROR_TEXTS } from './evaluatorScoreTexts'
 import type { EvaluatorScoreState } from './evaluatorScoreState'
 import type { EvaluatorScoreComputeds } from './useEvaluatorScoreComputed'
 
-/** 渲染器弱契约（VFormJsonRenderer expose 面，防御式访问同旧页） */
-export interface RendererLike {
+/** 渲染器弱契约（VFormJsonRenderer expose 面，对齐 ScoreRendererLike） */
+export interface RendererLike extends ScoreRendererLike {
   setFormJson?(json: unknown): void
-  setFormData?(data: Record<string, unknown> | null | undefined): void
-  getFormData?(needValidation: boolean): unknown
-  setFieldValue?(name: string, value: unknown): void
-  getWidgetRef?(name: string): unknown
 }
 
 /** 数据装配入参 */
@@ -70,7 +72,7 @@ export interface EvaluatorScoreDataApi {
     formModel: unknown
   ): void
   projectLiveTotals(): void
-  collectWorkingFormData(): Record<string, unknown>
+  collectWorkingFormData(): PerfFormValueMap
 }
 
 export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): EvaluatorScoreDataApi {
@@ -210,36 +212,38 @@ export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): Evalu
   }
 
   /** templateSnapshot.document 读取 */
-  function readTemplateDocument(record: Record<string, unknown>): unknown {
-    const snapshot = record.templateSnapshot as { document?: unknown } | null | undefined
+  function readTemplateDocument(record: {
+    templateSnapshot?: { document?: unknown } | null
+  }): unknown {
+    const snapshot = record.templateSnapshot
     return (snapshot && snapshot.document) || null
   }
 
   /** templateSnapshot 引用读取 */
-  function readTemplateSnapshot(record: Record<string, unknown>): unknown {
+  function readTemplateSnapshot(record: { templateSnapshot?: unknown }): unknown {
     return record.templateSnapshot || null
   }
 
   /** 双 envelope 落地（旧 applyTargetEnvelopes :1279-1328），含模板校验失败诊断 */
   function applyTargetEnvelopes(formEnvelope: unknown, scoreEnvelope: unknown): void {
-    const formDataEnvelope = (formEnvelope as Record<string, unknown> | null) || {}
-    const scoreData = (scoreEnvelope as Record<string, unknown> | null) || {}
+    const formDataEnvelope = (formEnvelope as EvaluatorFormEnvelope | null) || {}
+    const scoreData = (scoreEnvelope as ScoreEnvelope | null) || {}
     const documentJson = parseSnapshotDocument(
       readTemplateDocument(scoreData) || readTemplateDocument(formDataEnvelope)
     )
     state.applyingForm.value = true
     state.serverValidationDetails.value = []
-    state.evaluatorForm.value = formDataEnvelope as EvaluatorScoreState['evaluatorForm']['value']
+    state.evaluatorForm.value = formDataEnvelope
     // null score envelope（员工未提交自评）保持评分面诚实缺席而非半填充对象。
-    state.score.value = scoreEnvelope ? (scoreData as EvaluatorScoreState['score']['value']) : null
+    state.score.value = scoreEnvelope ? scoreData : null
     state.templateSnapshot.value =
       readTemplateSnapshot(scoreData) || readTemplateSnapshot(formDataEnvelope) || null
     state.snapshotDocument.value = documentJson
-    const draft = scoreData.currentDraft as { remark?: unknown } | null | undefined
+    const draft = scoreData.currentDraft
     state.remark.value = draft && draft.remark != null ? String(draft.remark) : ''
     state.formData.value = mergeSelfReference(
-      buildFormData(draft as never),
-      formDataEnvelope.selfContent as never,
+      buildFormData(draft),
+      formDataEnvelope.selfContent,
       formDataEnvelope.selfReferenceScore
     )
     if (!documentJson) {
@@ -313,18 +317,18 @@ export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): Evalu
     oldValue: unknown,
     formModel: unknown
   ): void {
-    let patched: Record<string, unknown>
+    let patched: PerfFormValueMap
     if (state.applyingForm.value || state.detailLoading.value) return
     if (
       formModel &&
       typeof formModel === 'object' &&
       typeof (formModel as { then?: unknown }).then !== 'function'
     ) {
-      syncWorkingFormData(formModel as Record<string, unknown>)
+      syncWorkingFormData(formModel as PerfFormValueMap)
       projectLiveTotals()
     } else if (isEvaluatorEditableBinding(fieldName) && newValue !== oldValue) {
       patched = Object.assign({}, state.formData.value)
-      patched[fieldName] = newValue
+      patched[fieldName] = newValue as PerfFormPrimitive
       state.formData.value = patched
     }
     syncDirtyFromBaseline()
@@ -342,8 +346,8 @@ export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): Evalu
   }
 
   /** 同步对象浅拷贝整体回写（旧 syncWorkingFormData :1391-1396） */
-  function syncWorkingFormData(formModel: Record<string, unknown>): void {
-    const copy: Record<string, unknown> = {}
+  function syncWorkingFormData(formModel: PerfFormValueMap): void {
+    const copy: PerfFormValueMap = {}
     Object.keys(formModel).forEach(function (key) {
       copy[key] = formModel[key]
     })
@@ -351,7 +355,7 @@ export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): Evalu
   }
 
   /** 取值优先渲染器同步对象（旧 collectWorkingFormData :1407-1422） */
-  function collectWorkingFormData(): Record<string, unknown> {
+  function collectWorkingFormData(): PerfFormValueMap {
     const renderer = getRenderer()
     let rendererData: unknown
     if (renderer && typeof renderer.getFormData === 'function') {
@@ -365,7 +369,7 @@ export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): Evalu
         typeof rendererData === 'object' &&
         typeof (rendererData as { then?: unknown }).then !== 'function'
       ) {
-        return rendererData as Record<string, unknown>
+        return rendererData as PerfFormValueMap
       }
     }
     return state.formData.value || {}
@@ -385,11 +389,11 @@ export function useEvaluatorScoreData(options: EvaluatorScoreDataOptions): Evalu
     })
     const next = applyTotalPatch(state.formData.value, patch)
     if (!next) return
-    state.formData.value = next
+    state.formData.value = next as PerfFormValueMap
     const ownsGuard = !state.applyingForm.value
     if (ownsGuard) state.applyingForm.value = true
     try {
-      writeDocumentTotals(getRenderer() as never, patch)
+      writeDocumentTotals(getRenderer(), patch)
     } finally {
       if (ownsGuard) state.applyingForm.value = false
     }

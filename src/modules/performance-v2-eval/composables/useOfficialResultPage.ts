@@ -56,7 +56,7 @@ export function useOfficialResultPage(): OfficialResultPage {
 
   const period = usePeriodDiscovery({
     discover: discoverPeriods,
-    route: { path: route.path, query: route.query as Record<string, unknown> },
+    route: route,
     beforePeriodChange: () => beforePeriodChange(),
     onPeriodChanged: () => onPeriodChanged()
   })
@@ -150,6 +150,11 @@ export function useOfficialResultPage(): OfficialResultPage {
   }
   function retryDiscovery() {
     period.loadDiscoveredPeriods().catch((error: unknown) => recoverDiscoveryFailure(error))
+  }
+  function retryLoadOfficials(): void {
+    loadOfficials().catch((error: unknown) =>
+      console.warn('[perf-v2-official] 正式结果列表重试失败:', error)
+    )
   }
   function handlePeriodSelectChange(value: string) {
     if (!value) return
@@ -377,6 +382,7 @@ export function useOfficialResultPage(): OfficialResultPage {
     reviewRefreshFailed,
     reviewConfirmEnabled,
     retryDiscovery,
+    retryLoadOfficials,
     handlePeriodSelectChange,
     loadOfficials,
     discardPreviewAuthority,
@@ -396,7 +402,7 @@ export function useOfficialResultPage(): OfficialResultPage {
     formatPeriodLabel,
     formatGradeOptionLabel
   }
-  const page = reactive(base) as unknown as OfficialResultPage
+  const page: OfficialCorrectionHost & OfficialPageExtras = reactive(base)
   const actions = createOfficialCorrectionActions(page)
   return Object.assign(page, actions)
 }

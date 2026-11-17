@@ -4,7 +4,7 @@
     :title="dialogTitle"
     width="640px"
     :close-on-click-modal="false"
-    @close="emit('cancel')"
+    @close="onDialogClose"
   >
     <template v-if="row">
       <el-descriptions :column="2" border size="small" class="dialog-brief">
@@ -109,7 +109,7 @@
     </template>
     <template #footer>
       <div class="dialog-footer">
-        <el-button size="small" :disabled="writeSubmitting" @click="emit('cancel')">取消</el-button>
+        <el-button size="small" :disabled="writeSubmitting" @click="onCancelClick">取消</el-button>
         <el-button size="small" type="primary" :loading="writeSubmitting" @click="submitFromDialog">
           {{ form.action === 'MAINTAIN' ? '提交维持' : '提交更正' }}
         </el-button>
@@ -160,19 +160,56 @@ const form = reactive({
 
 const dialogTitle = computed(() => (form.action === 'MAINTAIN' ? '维持原评分' : '更正本人评分'))
 
-/** 每次打开重置为旧 openHandleDialog 的默认值（VUE:553-562，得分见上注）。 */
+let draftRowKey: string | null = null
+let preserveDraftOnNextOpen = false
+
+function rowIdentityKey(row: ParsedHandlingItemRow | null): string | null {
+  if (!row) return null
+  return `${row.itemId}:${row.itemVersion}`
+}
+
+function resetForm(): void {
+  form.action = 'MAINTAIN'
+  form.resolutionNote = ''
+  form.kpiRows = [{ key: '', score: 0 }]
+  form.bonus = 0
+  form.deduction = 0
+  form.remark = ''
+}
+
+/**
+ * 打开不同处理项或显式取消后重置为默认值（旧 VUE:553-562）；若同一处理项
+ * （同 itemId + itemVersion）在提交后因后端校验报错需重新打开修正，保留用户已填草稿。
+ */
 watch(
   () => props.open,
   (open) => {
     if (!open) return
-    form.action = 'MAINTAIN'
-    form.resolutionNote = ''
-    form.kpiRows = [{ key: '', score: 0 }]
-    form.bonus = 0
-    form.deduction = 0
-    form.remark = ''
+    const currentKey = rowIdentityKey(props.row)
+    if (preserveDraftOnNextOpen && currentKey && currentKey === draftRowKey) {
+      preserveDraftOnNextOpen = false
+      return
+    }
+    preserveDraftOnNextOpen = false
+    draftRowKey = currentKey
+    resetForm()
   }
 )
+
+function onCancelClick(): void {
+  preserveDraftOnNextOpen = false
+  draftRowKey = null
+  resetForm()
+  emit('cancel')
+}
+
+function onDialogClose(): void {
+  if (props.open) {
+    preserveDraftOnNextOpen = false
+    draftRowKey = null
+  }
+  emit('cancel')
+}
 
 function addKpiRow(): void {
   form.kpiRows.push({ key: '', score: 0 })
@@ -184,6 +221,8 @@ function removeKpiRow(index: number): void {
 }
 
 function submitFromDialog(): void {
+  draftRowKey = rowIdentityKey(props.row)
+  preserveDraftOnNextOpen = true
   emit('submit', {
     action: form.action,
     resolutionNote: form.resolutionNote,

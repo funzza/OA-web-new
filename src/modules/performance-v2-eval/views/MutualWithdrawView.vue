@@ -121,8 +121,8 @@
         :loading="candidatesLoading"
         :error="candidatesError"
         :unknown-command="!!unknownCommand"
-        @retry="loadCandidates"
-        @refresh="loadCandidates"
+        @retry="retryLoadCandidates"
+        @refresh="retryLoadCandidates"
         @open="openCandidate"
       />
     </template>
@@ -221,8 +221,8 @@ const {
   reviewConfirmEnabled,
   // 动作
   retryDiscovery,
+  retryLoadCandidates,
   onHandlingTypeSwitch,
-  loadCandidates,
   openCandidate,
   previewAction,
   openExecuteModalAction,

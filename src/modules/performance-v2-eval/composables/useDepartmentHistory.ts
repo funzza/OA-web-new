@@ -23,7 +23,10 @@ import {
   type DepartmentHistoryQuery
 } from '@/api/performance-v2-eval'
 import { isPermissionError, messageOf, usePeriodDiscovery } from '@/modules/performance-shared'
-import type { UsePeriodDiscoveryReturn } from '@/modules/performance-shared'
+import type {
+  UsePeriodDiscoveryOptions,
+  UsePeriodDiscoveryReturn
+} from '@/modules/performance-shared'
 import {
   HISTORY_PAGE_SIZE,
   historyRowKey,
@@ -32,6 +35,9 @@ import {
   parseHistoryEnvelope
 } from './departmentHistoryModel'
 import type { DepartmentHistoryItem } from './departmentHistoryModel'
+import { preservedResultOf } from './finalRatingErrors'
+
+export { preservedResultOf }
 
 /** 历史列表本地状态（旧 data :283-298；死状态 historyErrorCode 已登记未移植） */
 interface DepartmentHistoryState {
@@ -58,21 +64,9 @@ function createHistoryState(): DepartmentHistoryState {
   })
 }
 
-/**
- * 解出保留失败 Result：BusinessError 携带 raw=原始 Result（code/message 之外
- * 的 reasonCode 载体），api 层本地守卫错误自身携带 .data，两类统一解包。
- */
-export function preservedResultOf(error: unknown): unknown {
-  const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && record.raw !== undefined) {
-    return record.raw
-  }
-  return error
-}
-
 /** 页面注入选项：路由（entryClass 解析与 query 恢复提示） */
 export interface UseDepartmentHistoryOptions {
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: UsePeriodDiscoveryOptions['route']
 }
 
 /** useDepartmentHistory 返回面：周期面 + 历史面（视图与子组件的完整数据源） */

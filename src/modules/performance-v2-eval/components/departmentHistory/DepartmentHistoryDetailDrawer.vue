@@ -54,7 +54,7 @@ const item = computed(() => props.item)
     :model-value="visible"
     size="640px"
     direction="rtl"
-    custom-class="department-history-drawer"
+    class="department-history-drawer"
     @update:model-value="emit('update:visible', $event)"
   >
     <div v-if="item" class="drawer-content">

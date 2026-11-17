@@ -18,7 +18,7 @@ defineProps<{ page: OfficialResultPage }>()
     :title="page.drawerTitle"
     size="680px"
     direction="rtl"
-    custom-class="official-result-drawer"
+    class="official-result-drawer"
     @update:model-value="page.setDrawerVisible"
   >
     <div

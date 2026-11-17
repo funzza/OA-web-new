@@ -43,6 +43,15 @@ export interface OfficialResultsQuery {
   pageSize?: number
 }
 
+interface OfficialResultsRequestParams {
+  periodType?: string
+  periodKey?: string
+  orgId?: number
+  status?: string
+  page?: number
+  pageSize?: number
+}
+
 /** orgId 非法选择器错误（旧 officialResultApi.js:41-46 refuseNonPositiveOrgIdError） */
 function refuseNonPositiveOrgIdError() {
   return localGuardError(
@@ -97,7 +106,7 @@ export function getOfficialResults(
   period: PerfV2Period,
   options?: OfficialResultsQuery | number
 ): Promise<OfficialResultsData> {
-  const params: Record<string, unknown> = {
+  const params: OfficialResultsRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
   }

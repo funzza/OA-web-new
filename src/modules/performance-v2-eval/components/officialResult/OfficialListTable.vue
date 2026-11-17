@@ -18,7 +18,7 @@ defineProps<{ page: OfficialResultPage }>()
       <el-button
         size="small"
         :disabled="page.officialsLoading || !!page.unknownCommand"
-        @click="page.loadOfficials()"
+        @click="page.retryLoadOfficials()"
         >刷新列表</el-button
       >
     </div>

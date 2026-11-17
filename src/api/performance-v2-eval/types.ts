@@ -44,7 +44,9 @@ export interface PerfV2DiscoveredPeriod {
   periodStatus?: string
   windowStarted?: boolean
   configWritable?: boolean
-  [key: string]: unknown
+  canProcess?: boolean
+  canRead?: boolean
+  canWrite?: boolean
 }
 
 /** GET /periods/discover 的 data 形状（无游标/分页协议，items + serverDefault） */
@@ -63,53 +65,73 @@ export interface PerfV2PagedData<T> {
   page?: number
   pageSize?: number
   hasNext?: boolean
-  [key: string]: unknown
 }
 
-/** 无负载命令的应答载荷（保存/提交/撤回执行等，页面只消费失败分类） */
-export type PerfV2CommandData = Record<string, unknown>
+/** 动态表单字段值与字典类型（收敛动态表单键值映射，消除弱类型索引签名） */
+export type PerfFormPrimitive = string | number | boolean | null | undefined
+export type PerfFormValueMap = Record<string, PerfFormPrimitive>
+export type PerfFormOptionMap = Record<string, PerfFormPrimitive[]>
+
+/** 命令应答载荷（保存/提交/撤回执行等，含服务端可选回传的版本与总分） */
+export interface PerfV2CommandData {
+  version?: number
+  totalScore?: number | string | null
+  scoreVersion?: number
+  batchVersion?: number
+  deptPeriodVersion?: number
+  resultId?: number
+  objectionId?: number
+  itemId?: number
+}
 
 /* ---------------------------------------------------------------- 考核表公共面 */
 
 /** 考核表模板快照（selfFormModel.js:63 消费 templateSnapshot.document） */
 export interface PerfV2TemplateSnapshot {
+  templateId?: number | string | null
+  templateName?: string | null
+  templateVersion?: number | string | null
   document?: unknown
-  [key: string]: unknown
 }
 
 /** 自评/草稿内容 KPI 项（selfFormModel.js:163-190 与 evaluatorScoreModel.js:769-781） */
 export interface PerfV2ContentKpiItem {
   key?: string
-  score?: number | null
+  score?: number | string | null
   completion?: string | null
   remark?: string | null
-  [key: string]: unknown
 }
 
 /** selfContent：上次权威自评内容（selfFormModel.js:167-178,260-264） */
 export interface PerfV2SelfContent {
   kpiItems?: PerfV2ContentKpiItem[]
-  bonus?: number | null
+  bonus?: number | string | null
   bonusReason?: string | null
-  deduction?: number | null
+  deduction?: number | string | null
   deductionReason?: string | null
-  [key: string]: unknown
+  remark?: string | null
 }
 
 /** computedScore：服务端计算得分（selfFormModel.js:180-185） */
 export interface PerfV2ComputedScore {
-  bonus?: number | null
-  deduction?: number | null
-  kpiScore?: number | null
-  totalScore?: number | null
-  [key: string]: unknown
+  bonus?: number | string | null
+  deduction?: number | string | null
+  kpiScore?: number | string | null
+  totalScore?: number | string | null
 }
 
 /** 表单根记录：version 是唯一 expectedVersion 来源（selfFormModel.js:225,232,243） */
 export interface PerfV2FormRow {
+  formId?: number | null
+  staffId?: number | null
+  staffName?: string | null
+  state?: string
   version: number
   templateVersion: number
-  [key: string]: unknown
+  submittedAt?: string | null
+  selfReportDeadlineAt?: string | null
+  evaluatorDeadlineAt?: string | null
+  hardLockAt?: string | null
 }
 
 /* ---------------------------------------------------------------- 自助填报 */
@@ -118,12 +140,12 @@ export interface PerfV2FormRow {
 export interface SelfFormEntry {
   periodType: string
   periodKey: string
+  label?: string
   formId: number | null
   state: string
   selfReportDeadlineAt: string | null
   hardLockAt: string | null
   readOnlyReason: string
-  [key: string]: unknown
 }
 
 /** GET /forms/me/entries data 面（selfFormEntries.js:9-14：pending/history/issues 三列表） */
@@ -131,16 +153,15 @@ export interface SelfFormEntriesData {
   pending: SelfFormEntry[]
   history: SelfFormEntry[]
   issues: unknown[]
-  [key: string]: unknown
 }
 
 /** GET /forms/me data 面（selfFormApi.js:22-23 JSDoc：form + templateSnapshot + selfContent + computedScore） */
 export interface SelfFormEnvelope {
+  period?: PerfV2Period
   form?: PerfV2FormRow
   templateSnapshot?: PerfV2TemplateSnapshot
   selfContent?: PerfV2SelfContent
   computedScore?: PerfV2ComputedScore
-  [key: string]: unknown
 }
 
 /** PUT /forms/me/self 冻结负载（selfFormModel.js:213-232 buildSaveBody） */
@@ -180,48 +201,54 @@ export interface ScoreAssignmentItem {
   personalResultState?: string
   personalCoefficient?: unknown
   personalGrade?: unknown
-  [key: string]: unknown
+  submittedAt?: string | null
 }
 
 /** GET /scores/assignments data 面（evaluatorScoreModel.js:228-272；版本为十进制文本绝不转 Number） */
 export interface ScoreAssignmentsData {
+  period?: PerfV2Period
   assignmentSetVersion: string
   assignmentSetHash: string
   items: ScoreAssignmentItem[]
-  [key: string]: unknown
 }
 
 /** GET /forms/{staffId}?view=EVALUATOR data 面（evaluatorScoreApi.js:54-58 JSDoc） */
 export interface EvaluatorFormEnvelope {
+  period?: PerfV2Period
   form?: PerfV2FormRow
   templateSnapshot?: PerfV2TemplateSnapshot
   selfContent?: PerfV2SelfContent
   selfReferenceScore?: unknown
-  assignment?: unknown
-  [key: string]: unknown
+  assignment?: { canRejectEmployeeForm?: boolean } | null
 }
 
 /** 评分人评分草稿内容（evaluatorScoreModel.js:769-781 buildFormData 消费面） */
 export interface EvaluatorScoreDraft {
   kpiItems?: PerfV2ContentKpiItem[]
-  bonus?: number | null
+  bonus?: number | string | null
   bonusReason?: string | null
-  deduction?: number | null
+  deduction?: number | string | null
   deductionReason?: string | null
-  [key: string]: unknown
+  remark?: string | null
+  computedScore?: PerfV2ComputedScore | null
 }
 
 /** GET /scores/{staffId} data 面（evaluatorScoreApi.js:78-83 JSDoc；scoreCopy.status 见 evaluatorScoreModel.js:499） */
 export interface ScoreEnvelope {
+  period?: PerfV2Period
   staffId?: number
-  scoreCopy?: { status?: string; [key: string]: unknown } | null
+  scoreCopy?: {
+    id?: number | null
+    scoreCopyId?: number | null
+    status?: string
+    submittedAt?: string | null
+  } | null
   scoreVersion?: number
   templateSnapshot?: PerfV2TemplateSnapshot
   personalScheme?: unknown
   currentDraft?: EvaluatorScoreDraft | null
   selfReference?: unknown
   canRejectEmployeeForm?: boolean
-  [key: string]: unknown
 }
 
 /** PUT /scores/{staffId} 冻结负载（evaluatorScoreModel.js:852-872 buildSaveBody） */
@@ -259,18 +286,23 @@ export interface HandlingItemRow {
   itemId?: number
   objectionId?: number
   objectionStatus?: string
-  employeeStaffId?: number
-  employeeStaffName?: string
+  employeeStaffId?: number | null
+  employeeStaffName?: string | null
   status?: string
   itemVersion?: number
   resolutionNoteWritten?: boolean
-  [key: string]: unknown
 }
 
 /** GET /objections 考核人投影 data.items：其自身再含行数组（objectionHandleModel.js:130-135） */
 export interface HandlingItemsData {
-  items: { items: HandlingItemRow[]; [key: string]: unknown }
-  [key: string]: unknown
+  period?: PerfV2Period
+  items: {
+    items: HandlingItemRow[]
+    page?: number
+    pageSize?: number
+    total?: number
+    hasNext?: boolean
+  }
 }
 
 /** POST .../items/{evaluatorId} 冻结应答字段（objectionHandleModel.js:64-73 HANDLE_RESPONSE_FIELDS） */
@@ -278,12 +310,11 @@ export interface HandleObjectionData {
   itemId?: number
   objectionId?: number
   state?: string
-  processedByStaffId?: number
+  processedByStaffId?: number | null
   processedAt?: string | null
   correction?: unknown
   waitingForOtherItems?: boolean
   finalConclusion?: unknown
-  [key: string]: unknown
 }
 
 /** POST .../late-resolution-note 冻结应答字段（objectionHandleModel.js:76-81 LATE_NOTE_RESPONSE_FIELDS） */
@@ -291,9 +322,8 @@ export interface LateNoteData {
   itemId?: number
   objectionId?: number
   itemVersion?: number
-  lateNoteByStaffId?: number
+  lateNoteByStaffId?: number | null
   lateNotedAt?: string | null
-  [key: string]: unknown
 }
 
 /** 更正评分内容：仅 kpiItems/bonus/deduction/remark，绝不含派生值（objectionHandleApi.js:92-99） */
@@ -302,6 +332,21 @@ export interface ObjectionCorrection {
   bonus: number
   deduction: number
   remark: string | null
+}
+
+/** 异议更正前后评分快照（ObjectionHandle.vue:90-104 展示面） */
+export interface ObjectionCorrectionSnapshot {
+  kpiScore?: number | string | null
+  bonus?: number | string | null
+  deduction?: number | string | null
+  totalScore?: number | string | null
+  scoreVersionNo?: number | null
+}
+
+/** 异议更正前后差异投影 */
+export interface ObjectionCorrectionDiff {
+  previous?: ObjectionCorrectionSnapshot | null
+  corrected?: ObjectionCorrectionSnapshot | null
 }
 
 /* ---------------------------------------------------------------- 个人考核结果 */
@@ -324,27 +369,44 @@ export interface PersonalResultRow {
   confirmation?: unknown
   objections?: unknown
   actions?: unknown
-  [key: string]: unknown
 }
 
 /** GET /results/me data 面（personalResultModel.js:219-236：staffId + period + currentResult） */
 export interface PersonalResultData {
   staffId?: number
-  period?: PerfV2Period
-  currentResult?: PersonalResultRow | null
-  [key: string]: unknown
+  period?: PerfV2Period | string | null
+  currentResult?: PersonalResultRow | string | null
 }
 
 /** GET /results/me/form-view data 面（personalResultModel.js:715-749） */
 export interface ResultFormViewData {
-  period?: PerfV2Period
-  templateSnapshot?: PerfV2TemplateSnapshot
-  selfContent?: PerfV2SelfContent
-  [key: string]: unknown
+  period?: PerfV2Period | string | null
+  published?: boolean
+  templateSnapshot?: PerfV2TemplateSnapshot | string | null
+  selfContent?: PerfV2SelfContent | string | null
+  selfScore?: PerfV2ComputedScore | string | null
+  evaluators?: unknown[] | string | null
 }
 
-/** GET /objections 员工投影 data 面（personalResultModel.js:589-594：objections 列表，行字段原样透传） */
+/** GET /objections 员工投影行（personalResultModel.js:177-184） */
+export interface MyObjectionRow {
+  objectionId?: number
+  resultId?: number | null
+  status?: string | null
+  submittedAt?: string | null
+  finalizedAt?: string | null
+}
+
+/** GET /objections 员工投影 data 面（personalResultModel.js:589-594：objections 列表） */
 export interface MyObjectionsData {
-  objections: Array<Record<string, unknown>>
-  [key: string]: unknown
+  period?: PerfV2Period
+  objections:
+    | MyObjectionRow[]
+    | {
+        items?: MyObjectionRow[]
+        page?: number
+        pageSize?: number
+        total?: number
+        hasNext?: boolean
+      }
 }

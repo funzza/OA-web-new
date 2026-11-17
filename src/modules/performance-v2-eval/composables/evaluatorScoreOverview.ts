@@ -6,7 +6,11 @@
  * 服务端结构化拒收 details 解析（旧 model:544-568）：staffId 兼容十进制
  * 字符串，scoreCopyIds 永不展示、不进入任何用户可见面。
  */
-import { UNRESOLVED_NAME_PLACEHOLDER, reasonOf } from '@/modules/performance-shared'
+import {
+  UNRESOLVED_NAME_PLACEHOLDER,
+  reasonOf,
+  validationDetailsOf
+} from '@/modules/performance-shared'
 import type { ScoreAssignmentItem } from '@/api/performance-v2-eval'
 import { COPY_STATES, assignmentStageKey, isEmployeeScoreVisible } from './evaluatorScoreModel'
 import type { PerfTagType, ParsedAssignments, RowLabelView } from './evaluatorScoreModel'
@@ -209,11 +213,7 @@ export function scoreIssueDetails(
   if (reason !== 'PERF_SCORE_INCOMPLETE' && reason !== 'PERF_SCORE_EXPLANATION_REQUIRED') {
     return entries
   }
-  const failed = error as { data?: { details?: unknown } } | null
-  const details: unknown[] =
-    failed && failed.data && Array.isArray(failed.data.details)
-      ? (failed.data.details as unknown[])
-      : []
+  const details = validationDetailsOf(error)
   details.forEach(function (raw) {
     let staffId: number | null
     const detail = raw as { staffId?: unknown; code?: unknown } | null

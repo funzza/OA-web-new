@@ -8,6 +8,7 @@
 import { reactive, ref } from 'vue'
 import type { Ref } from 'vue'
 import type {
+  PerfFormValueMap,
   PerfV2ComputedScore,
   PerfV2FormRow,
   PerfV2SelfContent,
@@ -60,7 +61,7 @@ export interface SelfFormState {
   renderReady: Ref<boolean>
   rendererGeneration: Ref<number>
   renderFormJson: Ref<VFormDocument | null>
-  formData: Ref<Record<string, unknown>>
+  formData: Ref<PerfFormValueMap>
   remark: Ref<string>
   dirty: Ref<boolean>
   reviewRequired: Ref<boolean>
@@ -106,7 +107,7 @@ export function createSelfFormState(): SelfFormState {
     renderReady: ref(false),
     rendererGeneration: ref(0),
     renderFormJson: ref<VFormDocument | null>(null),
-    formData: ref<Record<string, unknown>>({}),
+    formData: ref<PerfFormValueMap>({}),
     remark: ref(''),
     dirty: ref(false),
     reviewRequired: ref(false),

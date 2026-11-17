@@ -17,7 +17,13 @@
  * 消费、零单测命中，仅本文件定义处出现，按裁定删除；status 行字段仍由
  * parseOfficialResultsEnvelope 原样透传（OfficialItemRow.status），契约不变。
  */
-import type { CorrectionPreviewData, OfficialResultsData } from '@/api/performance-v2-eval'
+import type {
+  CorrectionPreviewData,
+  FinalDraftData,
+  MutualCard,
+  OfficialResultRow,
+  OfficialResultsData
+} from '@/api/performance-v2-eval'
 
 /** 互评卡片规范化行（旧 parseMutualCard，officialResultModel.js:66-91） */
 export interface MutualEvidenceCard {
@@ -154,6 +160,14 @@ export function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && value > 0 && Math.floor(value) === value
 }
 
+function nullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function numberOrZero(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+}
+
 export function trimNonblank(value: unknown): string {
   if (value == null) return ''
   return String(value).trim()
@@ -174,11 +188,11 @@ function parseMutualCard(item: unknown): MutualEvidenceCard {
       reason: ''
     }
   }
-  const record = item as Record<string, unknown>
+  const record = item as MutualCard
   return {
-    evaluatingOrgId: record.evaluatingOrgId != null ? (record.evaluatingOrgId as number) : null,
+    evaluatingOrgId: nullableNumber(record.evaluatingOrgId),
     evaluatingOrgName: (record.evaluatingOrgName as string) || '',
-    evaluatorStaffId: record.evaluatorStaffId != null ? (record.evaluatorStaffId as number) : null,
+    evaluatorStaffId: nullableNumber(record.evaluatorStaffId),
     evaluatorName: (record.evaluatorName as string) || '',
     batchState: (record.batchState as string) || '',
     levelCode: record.levelCode != null ? String(record.levelCode) : '',
@@ -193,7 +207,7 @@ function parseMutualEvidence(raw: unknown): MutualEvidence {
   if (!raw || typeof raw !== 'object') {
     return { submittedCards: [], missingSources: [] }
   }
-  const record = raw as Record<string, unknown>
+  const record = raw as { submittedCards?: unknown; missingSources?: unknown }
   return {
     submittedCards: Array.isArray(record.submittedCards)
       ? record.submittedCards.map(parseMutualCard)
@@ -209,7 +223,7 @@ function parseMutualEvidence(raw: unknown): MutualEvidence {
  * 「本周期无已生效正式结果」状态，不是错误（旧 officialResultModel.js:103-149）。
  */
 export function parseOfficialResultsEnvelope(envelope: OfficialResultsData): OfficialResultsParsed {
-  const data = envelope && (envelope as Record<string, unknown>)
+  const data = envelope as OfficialResultsData | null
   if (!data || typeof data !== 'object') {
     throw invalidOfficialResponse('正式部门结果列表响应无效，请稍后重试')
   }
@@ -217,7 +231,7 @@ export function parseOfficialResultsEnvelope(envelope: OfficialResultsData): Off
     throw invalidOfficialResponse('正式部门结果列表无效，请稍后重试')
   }
 
-  const items = (data.items as Record<string, unknown>[]).map((item) => {
+  const items = (data.items as Array<Partial<OfficialResultRow>>).map((item) => {
     if (!item || typeof item.orgId !== 'number') {
       throw invalidOfficialResponse('正式结果缺少组织标识')
     }
@@ -231,11 +245,11 @@ export function parseOfficialResultsEnvelope(envelope: OfficialResultsData): Off
       levelName: item.levelName != null ? String(item.levelName) : '',
       rawCoefficient: item.rawCoefficient != null ? String(item.rawCoefficient) : '',
       category: item.category != null ? String(item.category) : '',
-      streakCount: item.streakCount != null ? (item.streakCount as number) : null,
+      streakCount: nullableNumber(item.streakCount),
       comment: item.comment != null ? String(item.comment) : '',
       status: (item.status as string) || '',
-      deptResultVersion: item.deptResultVersion as number,
-      versionNo: item.versionNo != null ? (item.versionNo as number) : null,
+      deptResultVersion: item.deptResultVersion,
+      versionNo: nullableNumber(item.versionNo),
       mutualEvidence: parseMutualEvidence(item.mutualEvidence)
     }
   })
@@ -254,14 +268,14 @@ export function parseOfficialResultsEnvelope(envelope: OfficialResultsData): Off
  * （旧 parseGradeOptionsFromDraftEnvelope，officialResultModel.js:151-177）。
  */
 export function parseGradeOptionsFromDraftEnvelope(envelope: unknown): GradeOption[] {
-  const data = envelope as Record<string, unknown> | null
+  const data = envelope as FinalDraftData | null
   if (!data || typeof data !== 'object') {
     throw invalidOfficialResponse('等级选项响应无效，请稍后重试')
   }
   if (!Array.isArray(data.gradeOptions)) {
     return []
   }
-  return (data.gradeOptions as Record<string, unknown>[]).map((opt) => {
+  return (data.gradeOptions as Array<Partial<GradeOption>>).map((opt) => {
     if (!opt || typeof opt.code !== 'string' || !opt.code) {
       throw invalidOfficialResponse('评定等级选项无效')
     }
@@ -296,18 +310,18 @@ export function extractPreviewAuthorityRef(preview: unknown): string | null {
  * （旧 parsePreviewEnvelope，officialResultModel.js:190-295）。
  */
 export function parsePreviewEnvelope(envelope: CorrectionPreviewData): ParsedPreview {
-  const data = envelope && (envelope as Record<string, unknown>)
+  const data = envelope as CorrectionPreviewData | null
   if (!data || typeof data !== 'object') {
     throw invalidOfficialResponse('更正预览响应无效，请稍后重试')
   }
 
-  const rawVersions = data.sourceVersions as Record<string, unknown> | null | undefined
+  const rawVersions = data.sourceVersions
   const sourceVersions: PreviewSourceVersions =
     rawVersions && typeof rawVersions === 'object'
       ? {
-          deptPeriodVersion: (rawVersions.deptPeriodVersion as number) ?? null,
-          sourceResultVersion: (rawVersions.sourceResultVersion as number) ?? null,
-          streakVersion: (rawVersions.streakVersion as number) ?? null,
+          deptPeriodVersion: nullableNumber(rawVersions.deptPeriodVersion),
+          sourceResultVersion: nullableNumber(rawVersions.sourceResultVersion),
+          streakVersion: nullableNumber(rawVersions.streakVersion),
           affectedEmployeeResultVersions: Array.isArray(rawVersions.affectedEmployeeResultVersions)
             ? rawVersions.affectedEmployeeResultVersions.slice()
             : []
@@ -319,22 +333,22 @@ export function parsePreviewEnvelope(envelope: CorrectionPreviewData): ParsedPre
           affectedEmployeeResultVersions: []
         }
 
-  const rawAffected = data.affectedSet as Record<string, unknown> | null | undefined
+  const rawAffected = data.affectedSet
   const affectedSet: PreviewAffectedSet =
     rawAffected && typeof rawAffected === 'object'
       ? {
-          affectedCount: (rawAffected.affectedCount as number) ?? 0,
+          affectedCount: numberOrZero(rawAffected.affectedCount),
           affectedSetHash: (rawAffected.affectedSetHash as string) || '',
           staffIds: Array.isArray(rawAffected.staffIds) ? rawAffected.staffIds.slice() : [],
           resultIds: Array.isArray(rawAffected.resultIds) ? rawAffected.resultIds.slice() : []
         }
       : { affectedCount: 0, affectedSetHash: '', staffIds: [], resultIds: [] }
 
-  const rawLock = data.hardLockConflictSummary as Record<string, unknown> | null | undefined
+  const rawLock = data.hardLockConflictSummary
   const lockSummary: PreviewLockSummary =
     rawLock && typeof rawLock === 'object'
       ? {
-          lockedCount: (rawLock.lockedCount as number) ?? 0,
+          lockedCount: numberOrZero(rawLock.lockedCount),
           lockedStaffIds: Array.isArray(rawLock.lockedStaffIds)
             ? rawLock.lockedStaffIds.slice()
             : [],
@@ -342,26 +356,24 @@ export function parsePreviewEnvelope(envelope: CorrectionPreviewData): ParsedPre
         }
       : { lockedCount: 0, lockedStaffIds: [], anyLocked: false }
 
-  const rawSummary = data.safePostStateSummary as Record<string, unknown> | null | undefined
+  const rawSummary = data.safePostStateSummary
   const summary: PreviewSafePostStateSummary =
     rawSummary && typeof rawSummary === 'object'
       ? {
-          nextDeptResultVersion: (rawSummary.nextDeptResultVersion as number) ?? null,
+          nextDeptResultVersion: nullableNumber(rawSummary.nextDeptResultVersion),
           streakAfter:
             rawSummary.streakAfter && typeof rawSummary.streakAfter === 'object'
               ? {
                   category:
-                    (rawSummary.streakAfter as Record<string, unknown>).category != null
-                      ? String((rawSummary.streakAfter as Record<string, unknown>).category)
+                    rawSummary.streakAfter.category != null
+                      ? String(rawSummary.streakAfter.category)
                       : '',
-                  streakCount:
-                    ((rawSummary.streakAfter as Record<string, unknown>).streakCount as number) ??
-                    null
+                  streakCount: nullableNumber(rawSummary.streakAfter.streakCount)
                 }
               : null,
-          affectedEmployeeCount: (rawSummary.affectedEmployeeCount as number) ?? 0,
-          invalidatedConfirmationCount: (rawSummary.invalidatedConfirmationCount as number) ?? 0,
-          publicationGroupsReopenedCount: (rawSummary.publicationGroupsReopenedCount as number) ?? 0
+          affectedEmployeeCount: numberOrZero(rawSummary.affectedEmployeeCount),
+          invalidatedConfirmationCount: numberOrZero(rawSummary.invalidatedConfirmationCount),
+          publicationGroupsReopenedCount: numberOrZero(rawSummary.publicationGroupsReopenedCount)
         }
       : {
           nextDeptResultVersion: null,
@@ -382,9 +394,9 @@ export function parsePreviewEnvelope(envelope: CorrectionPreviewData): ParsedPre
   const previewAuthority: ParsedPreviewAuthority =
     rawAuthority && typeof rawAuthority === 'object'
       ? {
-          ref: ((rawAuthority as Record<string, unknown>).ref as string) || null,
-          action: ((rawAuthority as Record<string, unknown>).action as string) || '',
-          expiresAt: ((rawAuthority as Record<string, unknown>).expiresAt as string) || null
+          ref: (rawAuthority.ref as string) || null,
+          action: (rawAuthority.action as string) || '',
+          expiresAt: (rawAuthority.expiresAt as string) || null
         }
       : typeof rawAuthority === 'string'
         ? { ref: rawAuthority, action: '', expiresAt: null }
@@ -417,14 +429,13 @@ export function findOfficialItem(
 }
 
 /** 页面周期标签（旧 OfficialResult.vue:522-528 formatPeriodLabel） */
-export function formatPeriodLabel(
-  period: { label?: unknown; periodType?: unknown; periodKey?: unknown } | null
-): string {
-  if (!period) return ''
-  if (period.label) return String(period.label)
-  if (period.periodType === 'MONTHLY') return period.periodKey + ' (月度)'
-  if (period.periodType === 'QUARTERLY') return period.periodKey + ' (季度)'
-  return String(period.periodKey)
+export function formatPeriodLabel(period: unknown): string {
+  const record = period as { label?: unknown; periodType?: unknown; periodKey?: unknown } | null
+  if (!record) return ''
+  if (record.label) return String(record.label)
+  if (record.periodType === 'MONTHLY') return record.periodKey + ' (月度)'
+  if (record.periodType === 'QUARTERLY') return record.periodKey + ' (季度)'
+  return String(record.periodKey)
 }
 
 /** 等级选项标签：name||code，coefficient 真值时追加系数后缀（旧 OfficialResult.vue:529-537） */

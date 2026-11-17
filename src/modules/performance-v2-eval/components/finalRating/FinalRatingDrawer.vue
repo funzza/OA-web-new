@@ -6,7 +6,7 @@
     size="650px"
     direction="rtl"
     :before-close="onBeforeClose"
-    custom-class="final-rating-drawer"
+    class="final-rating-drawer"
   >
     <div
       v-if="loading"

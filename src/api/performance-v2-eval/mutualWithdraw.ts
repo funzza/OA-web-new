@@ -40,6 +40,16 @@ export interface WithdrawalTargetsQuery {
   evaluatorId?: number
 }
 
+interface WithdrawalTargetsRequestParams {
+  periodType?: string
+  periodKey?: string
+  page?: number
+  pageSize?: number
+  batchId?: number
+  evaluatingOrgId?: number
+  evaluatorId?: number
+}
+
 /** 选择器非法错误（旧 mutualWithdrawApi.js:32-37 selectorInvalidError） */
 function selectorInvalidError() {
   return localGuardError(
@@ -92,7 +102,7 @@ function assertWithdrawalTargetsPage(
  * 页面据保留 Result 分类拒绝读取并记录 reason code
  */
 export function getWithdrawalTargets(period: PerfV2Period, options?: WithdrawalTargetsQuery) {
-  const params: Record<string, unknown> = {
+  const params: WithdrawalTargetsRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
   }

@@ -7,7 +7,7 @@
  */
 import VFormJsonRenderer from '@/flow/dynamic-form/VFormJsonRenderer.vue'
 import type { VFormDocument, VFormDataModel } from '@/flow/dynamic-form'
-import type { PerfV2FormRow } from '@/api/performance-v2-eval'
+import type { PerfFormValueMap, PerfV2FormRow } from '@/api/performance-v2-eval'
 import { formStateLabel, formStateTagType } from '../../composables/selfFormModel'
 import { formatDateTime } from '../../composables/selfFormTexts'
 
@@ -21,7 +21,7 @@ defineProps<{
   renderReady: boolean
   rendererGeneration: number
   renderFormJson: VFormDocument | null
-  formData: Record<string, unknown>
+  formData: PerfFormValueMap
   remark: string
   /** readOnly || unknownCommand || reviewRequired（旧 :173） */
   remarkDisabled: boolean

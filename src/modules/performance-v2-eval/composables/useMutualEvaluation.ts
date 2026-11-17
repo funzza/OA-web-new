@@ -15,12 +15,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import {
-  discoverPeriods,
-  getMutualEvaluations,
-  type DiscoverPeriodsQuery,
-  type PerfV2Period
-} from '@/api/performance-v2-eval'
+import { discoverPeriods, getMutualEvaluations, type PerfV2Period } from '@/api/performance-v2-eval'
 import {
   formatHandlingPeriodLabel,
   isPermissionError,
@@ -78,8 +73,7 @@ export function useMutualEvaluation() {
   const submitModal = ref({ visible: false, confirmed: false })
 
   const discovery = usePeriodDiscovery({
-    // api 层 discoverPeriods 注入（参数面包装对齐共享 DiscoverPeriodsFn 口径）
-    discover: (params?: Record<string, unknown>) => discoverPeriods(params as DiscoverPeriodsQuery),
+    discover: discoverPeriods,
     // 当前路由注入：entryClass 冻结表解析本页为 HANDLING（旧 mixin 读 $route）
     route: useRoute(),
     unknownCommand: () => Boolean(unknownCommand.value),

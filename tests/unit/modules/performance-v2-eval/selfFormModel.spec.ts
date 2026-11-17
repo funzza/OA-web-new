@@ -489,4 +489,25 @@ describe('SELF_FORM_STATES 常量（旧 :19-24）', () => {
       SUBMITTED: 'SUBMITTED'
     })
   })
+
+  it('P0-5 防回归：Jackson2Object 空串 "" 的 bonus/deduction/kpiScore/totalScore 不误算为 0', () => {
+    const data = buildFormData(
+      {
+        kpiItems: [{ key: 'self_kpi_1_score', score: '', completion: '' }],
+        bonus: '',
+        deduction: ''
+      },
+      {
+        bonus: '',
+        deduction: '',
+        kpiScore: '',
+        totalScore: ''
+      }
+    )
+    expect(data.self_bonus_score).toBe('')
+    expect(data.self_deduction_score).toBe('')
+    expect(data.self_adjustment_score_total).toBe('—')
+    expect(data.self_kpi_score_total).toBe('—')
+    expect(data.self_total_score).toBe('—')
+  })
 })

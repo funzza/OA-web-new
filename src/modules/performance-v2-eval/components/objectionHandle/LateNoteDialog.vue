@@ -4,7 +4,7 @@
     title="补录线下处理说明"
     width="560px"
     :close-on-click-modal="false"
-    @close="emit('cancel')"
+    @close="onDialogClose"
   >
     <template v-if="row">
       <el-alert
@@ -36,12 +36,8 @@
     </template>
     <template #footer>
       <div class="dialog-footer">
-        <el-button size="small" :disabled="writeSubmitting" @click="emit('cancel')">取消</el-button>
-        <el-button
-          size="small"
-          type="warning"
-          :loading="writeSubmitting"
-          @click="emit('submit', note)"
+        <el-button size="small" :disabled="writeSubmitting" @click="onCancelClick">取消</el-button>
+        <el-button size="small" type="warning" :loading="writeSubmitting" @click="submitFromDialog"
           >登记说明</el-button
         >
       </div>
@@ -74,14 +70,50 @@ const emit = defineEmits<{
 }>()
 
 const note = ref('')
+let draftRowKey: string | null = null
+let preserveDraftOnNextOpen = false
 
-/** 每次打开重置为空说明（旧 VUE:571-575）。 */
+function rowIdentityKey(row: ParsedHandlingItemRow | null): string | null {
+  if (!row) return null
+  return `${row.itemId}:${row.itemVersion}`
+}
+
+/** 打开不同处理项或显式取消后重置为空说明（旧 VUE:571-575）；同项提交报错重开时保留草稿。 */
 watch(
   () => props.open,
   (open) => {
-    if (open) note.value = ''
+    if (!open) return
+    const currentKey = rowIdentityKey(props.row)
+    if (preserveDraftOnNextOpen && currentKey && currentKey === draftRowKey) {
+      preserveDraftOnNextOpen = false
+      return
+    }
+    preserveDraftOnNextOpen = false
+    draftRowKey = currentKey
+    note.value = ''
   }
 )
+
+function onCancelClick(): void {
+  preserveDraftOnNextOpen = false
+  draftRowKey = null
+  note.value = ''
+  emit('cancel')
+}
+
+function onDialogClose(): void {
+  if (props.open) {
+    preserveDraftOnNextOpen = false
+    draftRowKey = null
+  }
+  emit('cancel')
+}
+
+function submitFromDialog(): void {
+  draftRowKey = rowIdentityKey(props.row)
+  preserveDraftOnNextOpen = true
+  emit('submit', note.value)
+}
 </script>
 
 <style scoped>

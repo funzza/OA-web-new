@@ -16,29 +16,35 @@
  *   冻结 {action, orgId, body, key} 同键重放（旧 FinalRating.vue:786-794）。
  */
 
-/** 解出保留失败 Result：BusinessError 无条件解 raw，其余原样透传 */
+/** 解出保留失败 Result：BusinessError 无条件解 raw，其余原样透传（全模块 7 子域统一复用） */
 export function preservedResultOf(error: unknown): unknown {
   const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && 'raw' in record) {
+  if (record && typeof record === 'object' && 'raw' in record && record.raw !== undefined) {
     return record.raw
   }
   return error
 }
 
 /**
- * 本页旧 isUnknownResultError 语义（旧 resultReasons.js:191-198，经解 raw
- * 适配）：凡解包后不是「顶层数值 code 的 Result 对象」的 rejection，业务
- * 结果未知（传输层失败），必须冻结原命令并以同一 Idempotency-Key 重放。
- * 分支等价：业务失败 raw 为数值 code Result → false；本地守卫错误自带数值
- * code → false；传输/HTTP 失败 raw 为 axios 错误等 → true。
+ * 模块内统一的未知结果判定（旧 resultReasons.js:191-198，经解 raw 适配）：
+ * - 业务失败（preserveResultError 分支）：raw 为数值 code Result 且与外层 code 一致 → false
+ * - 本地守卫错误（自带数值 code 与 .data）：无 raw，数值 code → false
+ * - 传输/HTTP 失败（raw 非数值 code 对象，或 HTTP 状态码与 raw.code 不一致）→ true
  */
-export function isUnknownFinalResult(error: unknown): boolean {
+export function isUnknownEvalResult(error: unknown): boolean {
   const result = preservedResultOf(error)
-  return Boolean(
-    !(
-      result &&
-      typeof result === 'object' &&
-      typeof (result as { code?: unknown }).code === 'number'
-    )
-  )
+  if (
+    result &&
+    typeof result === 'object' &&
+    typeof (result as { code?: unknown }).code === 'number'
+  ) {
+    const wrapper = error as { code?: unknown } | null
+    if (wrapper && wrapper !== result && typeof wrapper.code === 'number') {
+      return wrapper.code !== (result as { code: number }).code
+    }
+    return false
+  }
+  return true
 }
+
+export const isUnknownFinalResult = isUnknownEvalResult

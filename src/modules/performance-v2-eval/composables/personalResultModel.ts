@@ -11,94 +11,35 @@
  * 旧 parseXxxEnvelope(envelope) 在此承接为 parseXxxData(data)，失败文案与
  * fail-closed 规则逐字保留。
  */
-import { RESULT_STATUS, RESULT_VIEWS, type ResultViewName } from './personalResultDisplay'
+import {
+  RESULT_STATUS,
+  RESULT_VIEWS,
+  type ConfirmationProjection,
+  type ObjectionRowProjection,
+  type OwnObjectionRow,
+  type PersonalResultCommand,
+  type PersonalResultDataPayload,
+  type PersonalResultParsed,
+  type PersonalResultRowRecord,
+  type PersonalResultSubProjection,
+  type PublishedDisplay,
+  type ResultActionsProjection,
+  type ResultViewName,
+  type UnpublishedDisplay
+} from './personalResultDisplay'
 
-/** GET /results/me 解包后的 data 面（旧 envelope.data，personalResultModel.js:218-239） */
-export interface PersonalResultDataPayload {
-  staffId?: unknown
-  period?: unknown
-  currentResult?: unknown
-  [key: string]: unknown
-}
-
-/** 解析产出的员工结果响应载荷 */
-export interface PersonalResultParsed {
-  staffId: unknown
-  period: { periodType: string; periodKey: string } | null
-  currentResult: Record<string, unknown> | null
-}
-
-/** 未发布视图展示投影（旧 unpublishedDisplay，:254-263） */
-export interface UnpublishedDisplay {
-  resultId: unknown
-  status: unknown
-  published: false
-  resultVersion: unknown
-  resultRowVersion: unknown
-}
-
-/** 已发布视图展示投影（旧 publishedDisplay，:270-292，冻结 §18.3 员工可见字段） */
-export interface PublishedDisplay {
-  resultId: unknown
-  status: unknown
-  published: true
-  resultVersion: unknown
-  resultRowVersion: unknown
-  evaluators: unknown[]
-  weightedRawScore: unknown
-  personalGrade: unknown
-  personalScheme: Record<string, unknown> | null
-  personalCoefficient: Record<string, unknown> | null
-  department: Record<string, unknown> | null
-  comprehensiveReference: Record<string, unknown> | null
-  publishedAt: unknown
-  confirmation: ConfirmationProjection | null
-  objections: ObjectionRowProjection[] | null
-  actions: ResultActionsProjection | null
-}
-
-/** 确认投影 10 字段（旧 CONFIRMATION_FIELDS，:139-150） */
-export interface ConfirmationProjection {
-  confirmationId: unknown
-  roundNo: unknown
-  status: unknown
-  confirmationDeadlineAt: unknown
-  interactionDeadlineAt: unknown
-  applicableDeadline: unknown
-  resultDataLocked: unknown
-  hardLockAt: unknown
-  confirmedAt: unknown
-  confirmedByStaffId: unknown
-}
-
-/** 结果动作块投影（旧 parseResultActions，:388-406） */
-export interface ResultActionsProjection {
-  canConfirm: boolean
-  canObject: boolean
-  deadline: string | null
-  closedReason: string | null
-}
-
-/** 结果根内嵌异议投影行 3 字段（旧 OBJECTION_ROW_FIELDS，:171-175） */
-export interface ObjectionRowProjection {
-  objectionId: unknown
-  status: unknown
-  submittedAt: unknown
-}
-
-/** 本人异议进度行 5 字段（旧 OWN_OBJECTION_MASTER_FIELDS，:178-184） */
-export interface OwnObjectionRow {
-  objectionId: unknown
-  resultId: unknown
-  status: unknown
-  submittedAt: unknown
-  finalizedAt: unknown
-}
-
-/** 确认/异议命令坐标：expectedVersion 唯一来源是该行 resultRowVersion */
-export interface PersonalResultCommand {
-  resultId: number
-  expectedVersion: number
+export type {
+  ConfirmationProjection,
+  ObjectionRowProjection,
+  OwnObjectionRow,
+  PersonalResultCommand,
+  PersonalResultDataPayload,
+  PersonalResultParsed,
+  PersonalResultRowRecord,
+  PersonalResultSubProjection,
+  PublishedDisplay,
+  ResultActionsProjection,
+  UnpublishedDisplay
 }
 
 const MUTUAL_KEYS: Record<string, boolean> = {
@@ -176,20 +117,27 @@ function isPeriodIdentity(value: unknown): value is { periodType: string; period
  * 防御分支与旧实现逐字对齐（复核修复）：仅 `!source || typeof source !==
  * 'object'` 返回 null，数组入参与旧版一致按可枚举键复制，不改防御语义。
  */
-function copyWithoutMutual(source: unknown): Record<string, unknown> | null {
-  const copy: Record<string, unknown> = {}
+function copyWithoutMutual(source: unknown): PersonalResultSubProjection | null {
+  const copy: PersonalResultSubProjection = {}
   if (!source || typeof source !== 'object') return null
-  Object.keys(source as Record<string, unknown>).forEach((key) => {
+  const srcObj = source as PersonalResultSubProjection
+  Object.keys(srcObj).forEach((key) => {
     if (MUTUAL_KEYS[key] === true) return
-    copy[key] = (source as Record<string, unknown>)[key]
+    copy[key as keyof PersonalResultSubProjection] =
+      srcObj[key as keyof PersonalResultSubProjection]
   })
   return copy
 }
 
+function asSubProjectionOrNull(source: unknown): PersonalResultSubProjection | null {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null
+  return source as PersonalResultSubProjection
+}
+
 /**
  * 解析 GET /results/me 解包 data（旧 parsePersonalResultEnvelope，:218-239）。
- * 服务端投影权威：缺 currentResult 键 fail-closed；null currentResult 是
- * 稳定的空/不可用应答（无结果与 INVALIDATED）。
+ * 服务端投影权威：缺 currentResult 键 fail-closed；null 或 Jackson2Object 空串 ""
+ * 的 currentResult 是稳定的空/不可用应答（无结果与 INVALIDATED）。
  */
 export function parsePersonalResultData(data: unknown): PersonalResultParsed {
   const record = data as PersonalResultDataPayload | null
@@ -199,10 +147,10 @@ export function parsePersonalResultData(data: unknown): PersonalResultParsed {
   if (!Object.prototype.hasOwnProperty.call(record, 'currentResult')) {
     throw invalidEnvelope('个人考核结果响应缺少 currentResult')
   }
-  if (record.period != null && !isPeriodIdentity(record.period)) {
+  if (record.period != null && record.period !== '' && !isPeriodIdentity(record.period)) {
     throw invalidEnvelope('个人考核结果响应周期标识无效')
   }
-  const currentResult = record.currentResult
+  const currentResult = record.currentResult === '' ? null : record.currentResult
   if (
     currentResult != null &&
     (typeof currentResult !== 'object' || Array.isArray(currentResult))
@@ -214,14 +162,14 @@ export function parsePersonalResultData(data: unknown): PersonalResultParsed {
     period: isPeriodIdentity(record.period)
       ? { periodType: record.period.periodType, periodKey: record.period.periodKey }
       : null,
-    currentResult: (currentResult as Record<string, unknown>) ?? null
+    currentResult: (currentResult as PersonalResultRowRecord) ?? null
   }
 }
 
 /** 缺行或 INVALIDATED → EMPTY；published 严格 true → PUBLISHED；否则 UNPUBLISHED（旧 :242-248） */
 export function classifyResultView(currentResult: unknown): ResultViewName {
-  const row = currentResult as Record<string, unknown> | null
-  if (!row || row.status === RESULT_STATUS.INVALIDATED) {
+  const row = currentResult as PersonalResultRowRecord | null
+  if (!row || typeof row !== 'object' || row.status === RESULT_STATUS.INVALIDATED) {
     return RESULT_VIEWS.EMPTY
   }
   if (row.published === true) return RESULT_VIEWS.PUBLISHED
@@ -230,8 +178,8 @@ export function classifyResultView(currentResult: unknown): ResultViewName {
 
 /** 未发布行展示：仅状态/版本（评分类字段即使载荷带入也剥离）（旧 :254-263） */
 export function unpublishedDisplay(currentResult: unknown): UnpublishedDisplay | null {
-  const row = currentResult as Record<string, unknown> | null
-  if (!row) return null
+  const row = currentResult as PersonalResultRowRecord | null
+  if (!row || typeof row !== 'object') return null
   return {
     resultId: row.resultId,
     status: row.status,
@@ -243,8 +191,8 @@ export function unpublishedDisplay(currentResult: unknown): UnpublishedDisplay |
 
 /** 已发布行展示投影（旧 :270-292）：绝不发明缺失分；mappedScore 兼容字段无害忽略 */
 export function publishedDisplay(currentResult: unknown): PublishedDisplay | null {
-  const row = currentResult as Record<string, unknown> | null
-  if (!row) return null
+  const row = currentResult as PersonalResultRowRecord | null
+  if (!row || typeof row !== 'object') return null
   return {
     resultId: row.resultId,
     status: row.status,
@@ -254,11 +202,14 @@ export function publishedDisplay(currentResult: unknown): PublishedDisplay | nul
     evaluators: Array.isArray(row.evaluators) ? (row.evaluators as unknown[]).slice() : [],
     weightedRawScore: row.weightedRawScore,
     personalGrade: row.personalGrade,
-    personalScheme: (row.personalScheme as Record<string, unknown>) || null,
-    personalCoefficient: (row.personalCoefficient as Record<string, unknown>) || null,
+    personalScheme: asSubProjectionOrNull(row.personalScheme),
+    personalCoefficient: asSubProjectionOrNull(row.personalCoefficient),
     department: copyWithoutMutual(row.department),
-    comprehensiveReference: (row.comprehensiveReference as Record<string, unknown>) || null,
-    publishedAt: Object.prototype.hasOwnProperty.call(row, 'publishedAt') ? row.publishedAt : null,
+    comprehensiveReference: asSubProjectionOrNull(row.comprehensiveReference),
+    publishedAt:
+      Object.prototype.hasOwnProperty.call(row, 'publishedAt') && row.publishedAt !== ''
+        ? row.publishedAt
+        : null,
     confirmation: parseConfirmationProjection(row),
     objections: parseObjectionsProjection(row),
     actions: parseResultActions(row)
@@ -267,22 +218,23 @@ export function publishedDisplay(currentResult: unknown): PublishedDisplay | nul
 
 /**
  * 解析已发布行的确认投影（旧 parseConfirmationProjection，:353-369）：
- * 缺键/null 诚实缺席（无当前轮次），绝不从 result.status 重建；非对象
- * fail-closed。
+ * 缺键/null/Jackson2Object 空串 "" 诚实缺席（无当前轮次），绝不从 result.status 重建；
+ * 非对象 fail-closed。
  */
 export function parseConfirmationProjection(currentResult: unknown): ConfirmationProjection | null {
-  const row = currentResult as Record<string, unknown> | null
+  const row = currentResult as PersonalResultRowRecord | null
   if (!row || typeof row !== 'object') return null
   if (!Object.prototype.hasOwnProperty.call(row, 'confirmation')) return null
   const confirmation = row.confirmation
-  if (confirmation == null) return null
+  if (confirmation == null || confirmation === '') return null
   if (typeof confirmation !== 'object' || Array.isArray(confirmation)) {
     throw invalidEnvelope('个人考核结果确认信息格式无效')
   }
+  const confRecord = confirmation as Partial<ConfirmationProjection>
   const parsed = {} as ConfirmationProjection
   CONFIRMATION_FIELDS.forEach((field) => {
-    parsed[field] = Object.prototype.hasOwnProperty.call(confirmation, field)
-      ? (confirmation as Record<string, unknown>)[field]
+    parsed[field] = Object.prototype.hasOwnProperty.call(confRecord, field)
+      ? confRecord[field]
       : null
   })
   return parsed
@@ -293,7 +245,7 @@ export function parseConfirmationProjection(currentResult: unknown): Confirmatio
  * 动作，页面绝不回退浏览器时钟；仅严格布尔 true 打开动作。
  */
 export function parseResultActions(currentResult: unknown): ResultActionsProjection | null {
-  const row = currentResult as Record<string, unknown> | null
+  const row = currentResult as PersonalResultRowRecord | null
   if (
     !row ||
     typeof row !== 'object' ||
@@ -304,7 +256,12 @@ export function parseResultActions(currentResult: unknown): ResultActionsProject
   ) {
     return null
   }
-  const actions = row.actions as Record<string, unknown>
+  const actions = row.actions as {
+    canConfirm?: unknown
+    canObject?: unknown
+    deadline?: unknown
+    closedReason?: unknown
+  }
   return {
     canConfirm: actions.canConfirm === true,
     canObject: actions.canObject === true,
@@ -369,7 +326,7 @@ export function canOfferPersonalResultObjection(
  */
 export function personalResultConfirmCommand(publishedRow: unknown): PersonalResultCommand {
   const row = publishedRow && typeof publishedRow === 'object' ? publishedRow : null
-  const record = row as Record<string, unknown> | null
+  const record = row as PersonalResultRowRecord | null
   if (
     !record ||
     typeof record.resultId !== 'number' ||
@@ -403,12 +360,12 @@ function hasObjectionsProjection(currentResult: unknown): boolean {
 /**
  * 解析结果根内嵌异议投影行（旧 parseObjectionsProjection，:503-523）：
  * 仅主记录身份/状态/提交戳，绝无版本 token、原因文本或条目明细；投影键
- * 诚实缺席返回 null，非数组载荷或畸形行 fail-closed。
+ * 诚实缺席返回 null，null/Jackson2Object 空串 "" 返回 []，非数组载荷或畸形行 fail-closed。
  */
 export function parseObjectionsProjection(currentResult: unknown): ObjectionRowProjection[] | null {
   if (!hasObjectionsProjection(currentResult)) return null
-  const rows = (currentResult as Record<string, unknown>).objections
-  if (rows == null) return []
+  const rows = (currentResult as PersonalResultRowRecord).objections
+  if (rows == null || rows === '') return []
   if (!Array.isArray(rows)) {
     throw invalidEnvelope('个人考核结果异议信息格式无效')
   }
@@ -417,18 +374,24 @@ export function parseObjectionsProjection(currentResult: unknown): ObjectionRowP
     if (!row || typeof row !== 'object' || Array.isArray(row)) {
       throw invalidEnvelope('个人考核结果异议信息格式无效')
     }
+    const rowRecord = row as Partial<ObjectionRowProjection>
     OBJECTION_ROW_FIELDS.forEach((field) => {
-      parsed[field] = Object.prototype.hasOwnProperty.call(row, field)
-        ? (row as Record<string, unknown>)[field]
+      parsed[field] = Object.prototype.hasOwnProperty.call(rowRecord, field)
+        ? rowRecord[field]
         : null
     })
     return parsed
   })
 }
 
+interface EvaluatorCandidateRecord {
+  evaluatorId?: unknown
+  displayName?: unknown
+}
+
 /** 单个服务器考核人行是否为可选异议候选（旧 isSelectableEvaluator，:526-529） */
-function isSelectableEvaluator(evaluator: unknown): boolean {
-  const record = evaluator as Record<string, unknown> | null
+function isSelectableEvaluator(evaluator: unknown): evaluator is EvaluatorCandidateRecord {
+  const record = evaluator as EvaluatorCandidateRecord | null
   return record !== null && typeof record === 'object' && isPositiveIntegerValue(record.evaluatorId)
 }
 
@@ -441,7 +404,7 @@ export function personalResultObjectionCandidates(publishedRow: unknown): Array<
   if (!row || typeof row !== 'object' || !Array.isArray(row.evaluators)) {
     return []
   }
-  const evaluators = row.evaluators.filter(isSelectableEvaluator) as Array<Record<string, unknown>>
+  const evaluators = row.evaluators.filter(isSelectableEvaluator)
   return evaluators.map((evaluator) => ({
     evaluatorId: evaluator.evaluatorId as number,
     displayName: evaluator.displayName == null ? '' : String(evaluator.displayName)
@@ -455,7 +418,7 @@ export function personalResultObjectionCandidates(publishedRow: unknown): Array<
  */
 export function personalResultObjectionCommand(publishedRow: unknown): PersonalResultCommand {
   const row = publishedRow && typeof publishedRow === 'object' ? publishedRow : null
-  const record = row as Record<string, unknown> | null
+  const record = row as PersonalResultRowRecord | null
   if (!record || !isPositiveIntegerValue(record.resultId)) {
     throw invalidEnvelope('无法提交异议，请刷新后重试')
   }
@@ -492,9 +455,10 @@ export function parseOwnObjectionsData(data: unknown): OwnObjectionRow[] {
     if (!master || typeof master !== 'object' || Array.isArray(master)) {
       throw invalidEnvelope('异议进度信息格式无效')
     }
+    const masterRecord = master as Partial<OwnObjectionRow>
     OWN_OBJECTION_MASTER_FIELDS.forEach((field) => {
-      parsed[field] = Object.prototype.hasOwnProperty.call(master, field)
-        ? (master as Record<string, unknown>)[field]
+      parsed[field] = Object.prototype.hasOwnProperty.call(masterRecord, field)
+        ? masterRecord[field]
         : null
     })
     return parsed

@@ -19,12 +19,16 @@
 import type { MutualCardSaveBody, MutualSubmitBody } from '@/api/performance-v2-eval'
 import type { PeriodIdentity } from '@/modules/performance-shared'
 import type { PerfTagType } from './evaluatorScoreModel'
+import { isUnknownEvalResult, preservedResultOf } from './finalRatingErrors'
 import type {
   MutualBatchView,
   MutualCardEdit,
   MutualCardEditMap,
   MutualCardView
 } from '../types/mutualEvaluation'
+
+export { preservedResultOf }
+export const isUnknownMutualResult = isUnknownEvalResult
 
 /** 批次状态（服务端投影取值，不本地派生） */
 export const BATCH_STATES = {
@@ -98,6 +102,35 @@ function isPeriodIdentityValue(value: unknown): value is PeriodIdentity {
   )
 }
 
+interface MutualGradeOptionInput {
+  code?: unknown
+  name?: unknown
+  coefficient?: unknown
+  description?: unknown
+}
+
+interface MutualCardInput {
+  evaluatedOrgId?: unknown
+  evaluatedOrgName?: unknown
+  itemId?: unknown
+  cardVersion?: unknown
+  itemVersion?: unknown
+  state?: unknown
+  currentDraft?: { levelCode?: unknown; comment?: unknown } | null
+  gradeOptions?: unknown
+}
+
+interface MutualBatchInput {
+  evaluatingOrgId?: unknown
+  evaluatingOrgName?: unknown
+  batchId?: unknown
+  batchVersion?: unknown
+  batchState?: unknown
+  stageState?: unknown
+  departmentCompletionState?: unknown
+  cards?: unknown
+}
+
 /**
  * 解析 GET /mutual/evaluations 权威投影（旧 parseMutualEvaluationsEnvelope）。
  * 入参口径适配：新 core http 成功路径解包 Result.data，本函数直接消费
@@ -118,7 +151,7 @@ export function parseMutualEvaluationsData(envelope: unknown): MutualEvaluations
   }
 
   const batches = (data.batches as unknown[]).map(function (batchRaw): MutualBatchView {
-    const batch = batchRaw as Record<string, unknown> | null
+    const batch = batchRaw as MutualBatchInput | null
     if (
       !batch ||
       typeof batch.batchId !== 'number' ||
@@ -130,7 +163,7 @@ export function parseMutualEvaluationsData(envelope: unknown): MutualEvaluations
     }
 
     const cards = (batch.cards as unknown[]).map(function (cardRaw): MutualCardView {
-      const card = cardRaw as Record<string, unknown> | null
+      const card = cardRaw as MutualCardInput | null
       if (
         !card ||
         typeof card.evaluatedOrgId !== 'number' ||
@@ -143,7 +176,7 @@ export function parseMutualEvaluationsData(envelope: unknown): MutualEvaluations
       }
 
       const gradeOptions = (card.gradeOptions as unknown[]).map(function (optRaw) {
-        const opt = optRaw as Record<string, unknown> | null
+        const opt = optRaw as MutualGradeOptionInput | null
         if (
           !opt ||
           typeof opt.code !== 'string' ||
@@ -161,13 +194,16 @@ export function parseMutualEvaluationsData(envelope: unknown): MutualEvaluations
         }
       })
 
-      const currentDraftRaw = card.currentDraft as Record<string, unknown> | null | undefined
+      const currentDraftRaw = card.currentDraft
       return {
         evaluatedOrgId: card.evaluatedOrgId,
         evaluatedOrgName: (card.evaluatedOrgName as string) || '部门 ' + card.evaluatedOrgId,
         itemId: card.itemId,
         cardVersion: card.cardVersion,
-        itemVersion: card.itemVersion != null ? (card.itemVersion as number) : null,
+        itemVersion:
+          typeof card.itemVersion === 'number' && Number.isFinite(card.itemVersion)
+            ? card.itemVersion
+            : null,
         state: card.state,
         currentDraft:
           currentDraftRaw && typeof currentDraftRaw === 'object'
@@ -453,46 +489,4 @@ export const MUTUAL_BATCH_FOOTER_CLASS: Record<MutualBatchFooterKind, string> = 
   incomplete: 'text-warning',
   dirty: 'text-warning',
   ready: 'text-info'
-}
-
-/**
- * 把新 core 请求路径下发的 rejection 归一化为旧语义的保留失败 Result
- * （适配范式与 selfFormModel.preservedResultOf 一致，复核采纳）。
- * 新 core（preserveResultError）业务失败 reject 为
- * BusinessError{code,message,raw=Result}，传输/HTTP 失败 reject 为
- * BusinessError{code:status??-1,raw=response.data??axios错误}
- * （src/core/http/instance.ts:206-211）——BusinessError.code 恒为数值，
- * 不能直接喂「按顶层数值 code 判已知」的旧谓词。故无条件解 raw：
- * - 业务失败：raw 是原始 Result → reasonCode 分类与 messageOf 与旧等价；
- * - 本地守卫错误：无 raw 原样透传（自带数值 code 与 .data）；
- * - 传输/HTTP 失败：raw 为 axios 错误等非 Result 对象 → 旧谓词判未知。
- * 鸭子判定，不在模块层 import @/core/http。
- */
-export function preservedResultOf(error: unknown): unknown {
-  const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && 'raw' in record) {
-    return record.raw
-  }
-  return error
-}
-
-/**
- * 本页旧 isUnknownResultError 语义（resultReasons:196-198，经解 raw 适配）：
- * 凡解包后不是「顶层数值 code 的 Result 对象」的 rejection，业务结果未知
- * （传输层失败），必须冻结 {action, body, key} 并以同一 Idempotency-Key
- * 重放。逐分支与旧链路等价：业务失败 raw 为数值 code Result → false；
- * 本地守卫错误自带数值 code → false；传输/HTTP 失败 raw 为 axios 错误等
- * 非数值 code 对象 → true（旧路径 reject 的正是原始 axios 错误，同样判
- * 未知）。注意：新 core 的 BusinessError.code 恒为数值，严禁直接对本层
- * rejection 调 performance-shared 的 isUnknownResultError。
- */
-export function isUnknownMutualResult(error: unknown): boolean {
-  const result = preservedResultOf(error)
-  return Boolean(
-    !(
-      result &&
-      typeof result === 'object' &&
-      typeof (result as { code?: unknown }).code === 'number'
-    )
-  )
 }

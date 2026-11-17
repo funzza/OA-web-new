@@ -384,7 +384,7 @@ describe('确认链与本人异议进度', () => {
 })
 
 describe('评分详情弹窗', () => {
-  it('查看评分详情 → GET /results/me/form-view 且弹窗渲染只读内容', async () => {
+  it('查看评分详情 → GET /results/me/form-view 且弹窗渲染只读内容并把 formData 灌入渲染器输入控件', async () => {
     mockApis()
     mockFormViewResolved()
     const wrapper = await mountView()
@@ -399,6 +399,11 @@ describe('评分详情弹窗', () => {
     expect(wrapper.text()).toContain('本人自评')
     expect(wrapper.text()).toContain('整体评语：整体完成良好')
     expect(wrapper.text()).toContain('考核人评分：王考核')
+    // P0-1 防回归：验证自评与考核人两处 VFormJsonRenderer 挂载后均已接收 setFormData，真实输入控件内回填 '6.00'
+    const inputValues = wrapper
+      .findAll('input, textarea')
+      .map((el) => (el.element as HTMLInputElement | HTMLTextAreaElement).value)
+    expect(inputValues.filter((v) => v === '6.00')).toHaveLength(2)
   })
 })
 

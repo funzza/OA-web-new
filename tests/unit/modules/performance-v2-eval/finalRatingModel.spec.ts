@@ -14,7 +14,8 @@ import { describe, it, expect } from 'vitest'
 import {
   parseFinalTargetsEnvelope,
   invalidFinalResponse,
-  isPositiveInteger
+  isPositiveInteger,
+  normalizeOfficialResult
 } from '@/modules/performance-v2-eval/composables/finalRatingModel'
 import { parseFinalDraftEnvelope } from '@/modules/performance-v2-eval/composables/finalRatingDraftModel'
 import {
@@ -614,5 +615,18 @@ describe('finalRatingErrors 失败归一化（BusinessError 解 raw 适配）', 
     expect(preservedResultOf(guard)).toBe(guard)
     expect(isUnknownFinalResult(guard)).toBe(false)
     expect(reasonOf(guard)).toBe('PERF_INTERNAL_ERROR')
+  })
+
+  it('P1-5 防回归：normalizeOfficialResult 对 Jackson2Object 空串 "" 的 deptResultVersion 归一为 null', () => {
+    const normalized = normalizeOfficialResult({
+      exists: false,
+      status: '',
+      deptResultVersion: '',
+      levelCode: '',
+      comment: ''
+    })
+    expect(normalized.deptResultVersion).toBeNull()
+    expect(normalized.levelCode).toBeNull()
+    expect(normalized.comment).toBeNull()
   })
 })

@@ -12,27 +12,54 @@ import type { PerfV2PagedData, PerfV2Period } from './types'
 
 /** 互评卡片：cardVersion 是唯一 PUT expectedVersion（mutualEvaluationModel.js:95-121） */
 export interface MutualCard {
-  evaluatedOrgId: number
+  cardId?: number | null
+  evaluatedOrgId?: number
   evaluatedOrgName?: string
-  cardVersion: number
-  levelCode?: string | null
+  evaluatingOrgId?: number | null
+  evaluatingOrgName?: string
+  evaluatorStaffId?: number | null
+  evaluatorName?: string
+  batchState?: string
+  cardVersion?: number
+  levelCode?: string | number | null
   comment?: string | null
-  [key: string]: unknown
+  reason?: string | null
+  status?: string
+  state?: string
+  submittedAt?: string | null
+  updatedAt?: string | null
 }
 
 /** 互评批次：batchVersion 是唯一 POST expectedVersion（mutualEvaluationModel.js:86-95） */
 export interface MutualBatch {
-  batchId: number
-  batchVersion: number
-  cards: MutualCard[]
-  [key: string]: unknown
+  batchId?: number
+  batchVersion?: number
+  evaluatingOrgId?: number | null
+  evaluatingOrgName?: string
+  evaluatorId?: number | null
+  evaluatorName?: string
+  state?: string
+  status?: string
+  stageState?: string
+  stageStatus?: string
+  deptPeriod?: { id?: number | null; version?: number } | null
+  gradeOptions?: FinalGradeOption[]
+  deadlines?: { mutualCloseAt?: string | null; hardLockAt?: string | null } | null
+  hardLockAt?: string | null
+  writeWindow?: { saveLegal?: boolean; submitLegal?: boolean; blockedReason?: string | null } | null
+  submittedAt?: string | null
+  cards?: MutualCard[]
 }
 
 /** GET /mutual/evaluations data 面（mutualEvaluationModel.js:74-86：period + batches） */
 export interface MutualEvaluationsData {
   period?: PerfV2Period
+  stageState?: string
+  stageStatus?: string
+  gradeOptions?: FinalGradeOption[]
+  deadlines?: unknown
+  hardLockAt?: string | null
   batches: MutualBatch[]
-  [key: string]: unknown
 }
 
 /** PUT /mutual/evaluations/{evaluatedOrgId} 冻结负载（mutualEvaluationApi.js:62 JSDoc） */
@@ -57,7 +84,25 @@ export interface MutualSubmitBody {
 export interface FinalTargetRow {
   orgId?: number
   orgName?: string
-  [key: string]: unknown
+  deptPeriod?: { id?: number | string | null; version?: number } | null
+  stageState?: string
+  draftRoot?: { exists?: boolean; status?: string; id?: number | string | null } | null
+  currentDraft?: {
+    draftVersion?: number
+    completeness?: { levelComplete?: boolean; commentComplete?: boolean } | null
+    levelCode?: string | null
+    comment?: string | null
+    updatedAt?: string | null
+  } | null
+  officialResult?: {
+    exists?: boolean
+    status?: string
+    deptResultVersion?: number | string | null
+    levelCode?: string | null
+    comment?: string | null
+    effectiveAt?: string | null
+  } | null
+  writeWindow?: { saveLegal?: boolean; submitLegal?: boolean; blockedReason?: string | null } | null
 }
 
 /** GET /departments/final-targets data 面（finalRatingApi.js:88-107 assertFinalTargetsPage 消费面） */
@@ -68,15 +113,14 @@ export interface FinalGradeOption {
   code: string
   name?: string
   category?: string
-  coefficient?: string
+  coefficient?: string | number | null
   description?: string
-  [key: string]: unknown
 }
 
 /** GET /departments/{orgId}/final-result/draft data 面（finalRatingModel.js:192-262 消费面） */
 export interface FinalDraftData {
-  deptPeriod?: { id?: number | null; version: number }
-  draftRoot?: { exists?: boolean; status?: string; id?: number | null }
+  deptPeriod?: { id?: number | string | null; version: number }
+  draftRoot?: { exists?: boolean; status?: string; id?: number | string | null }
   currentDraft?: {
     draftVersion: number
     levelCode?: string | null
@@ -90,7 +134,9 @@ export interface FinalDraftData {
   officialResult?: unknown
   writeWindow?: unknown
   stageState?: unknown
-  [key: string]: unknown
+  stageStatus?: string
+  deadlines?: unknown
+  hardLockAt?: string | null
 }
 
 /** PUT /departments/{orgId}/final-result/draft 冻结负载（finalRatingApi.js:194 JSDoc） */
@@ -115,8 +161,16 @@ export interface FinalSubmitBody {
 export interface OfficialResultRow {
   orgId?: number
   orgName?: string
+  levelCode?: string | number | null
+  levelName?: string | null
+  rawCoefficient?: string | number | null
+  category?: string | null
+  streakCount?: number | string | null
+  comment?: string | null
+  status?: string
   deptResultVersion?: number
-  [key: string]: unknown
+  versionNo?: number | string | null
+  mutualEvidence?: unknown
 }
 
 /** GET /departments/final-results data 面（officialResultModel.js:110-119） */
@@ -173,7 +227,6 @@ export interface CorrectionPreviewData {
     invalidatedConfirmationCount?: number
     publicationGroupsReopenedCount?: number
   }
-  [key: string]: unknown
 }
 
 /** POST .../correction 冻结负载：expectedVersion = 预览 deptPeriodVersion（officialResultModel.js:356-365） */
@@ -189,7 +242,6 @@ export interface CorrectionExecuteBody {
 /** GET /departments/{orgId}/final-result/draft（更正页只读参考）data 面（officialResultModel.js:162-165） */
 export interface OfficialDraftReferenceData {
   gradeOptions?: FinalGradeOption[]
-  [key: string]: unknown
 }
 
 /* ---------------------------------------------------------------- 部门正式结果历史 */
@@ -197,7 +249,25 @@ export interface OfficialDraftReferenceData {
 /** GET /departments/final-results/history 行（departmentHistoryModel.js:136-179：orgId 必为数字） */
 export interface DepartmentHistoryRow {
   orgId: number
-  [key: string]: unknown
+  orgName?: string
+  period?: {
+    periodType?: string
+    periodKey?: string
+    businessPeriodStart?: string
+    businessPeriodEnd?: string
+  } | null
+  status?: string
+  deptResultVersion?: number
+  versionNo?: number | string | null
+  levelCode?: string | null
+  levelName?: string | null
+  rawCoefficient?: string | number | null
+  category?: string | null
+  streakCount?: number | string | null
+  comment?: string | null
+  regime?: string
+  mutualEvidence?: unknown
+  correction?: unknown
 }
 
 /** GET /departments/final-results/history data 面：游标分页无 total（departmentHistoryModel.js:139-178） */
@@ -206,7 +276,7 @@ export interface DepartmentHistoryData {
   pageSize?: number
   nextCursor?: string | null
   hasNext?: boolean
-  [key: string]: unknown
+  regime?: string
 }
 
 /* ---------------------------------------------------------------- 部门互评撤回 */
@@ -223,7 +293,6 @@ export interface WithdrawalTargetRow {
   deptPeriod?: { id?: number | null; version?: number } | null
   stageState?: string
   memberCount?: number
-  [key: string]: unknown
 }
 
 /** GET /mutual/withdrawal-targets data 面（mutualWithdrawModel.js:60-90） */
@@ -256,7 +325,6 @@ export interface WithdrawPreviewData {
     withdrawnItemCount?: number
     obligationGenerationAction?: string
   }
-  [key: string]: unknown
 }
 
 /** POST /mutual/withdraw 冻结负载：expectedVersion = 预览 sourceVersions.batchVersion（mutualWithdrawApi.js:213） */

@@ -19,6 +19,7 @@ import {
   saveScoreDraft,
   submitScores
 } from '@/api/performance-v2-eval'
+import type { PerfFormValueMap, PerfV2CommandData } from '@/api/performance-v2-eval'
 import {
   actionableValidationDetails,
   isFrozenError,
@@ -39,7 +40,12 @@ import {
 } from './evaluatorScoreDocument'
 import { scoreIssueDetails } from './evaluatorScoreOverview'
 import { EVALUATOR_SCORE_ERROR_TEXTS, scoreIssueText } from './evaluatorScoreTexts'
-import type { ScoreCommand, EvaluatorScoreState, SubmitBlocker } from './evaluatorScoreState'
+import type {
+  EvaluatorScoreState,
+  SaveScoreCommand,
+  ScoreCommand,
+  SubmitBlocker
+} from './evaluatorScoreState'
 import type { EvaluatorScoreComputeds } from './useEvaluatorScoreComputed'
 import type { RendererLike } from './useEvaluatorScoreData'
 
@@ -53,7 +59,7 @@ export interface EvaluatorScoreCommandsOptions {
   /** 打开一名员工（服务端拒收条目定位跳转） */
   openAssignment: (item: { staffId?: unknown } | null) => Promise<unknown>
   /** 渲染器同步取值（保存体唯一数据源，优先 getFormData(false)） */
-  collectWorkingFormData: () => Record<string, unknown>
+  collectWorkingFormData: () => PerfFormValueMap
   getRenderer: () => RendererLike | null
   /** 员工姓名解析（assignments staffName 权威） */
   staffNameOf: (staffId: number | null) => string
@@ -79,7 +85,7 @@ export interface EvaluatorScoreCommandsApi {
   /** 写失败恢复（报送总流程 save 步失败分流复用） */
   handleWriteError(error: unknown, command?: ScoreCommand | null): Promise<unknown>
   /** 单条冻结保存命令构造（报送总流程 dirty 步复用） */
-  buildScoreSaveCommand(): ScoreCommand | null
+  buildScoreSaveCommand(): SaveScoreCommand | null
   /** 保存响应采纳（报送总流程 save 步复用） */
   applyScoreSaveResponse(envelope: unknown): void
 }
@@ -92,8 +98,14 @@ export function useEvaluatorScoreCommands(
   const periodDiscovery = options.periodDiscovery
 
   /** 单条冻结保存命令绑定当前评分版本（旧 buildScoreSaveCommand :1424-1441） */
-  function buildScoreSaveCommand(): ScoreCommand | null {
-    if (!state.score.value || typeof state.score.value.scoreVersion !== 'number') return null
+  function buildScoreSaveCommand(): SaveScoreCommand | null {
+    if (
+      !state.score.value ||
+      typeof state.score.value.scoreVersion !== 'number' ||
+      state.selectedStaffId.value == null
+    ) {
+      return null
+    }
     const period = pinnedHandlingPeriod(periodDiscovery)
     if (!period) return null
     return {
@@ -112,13 +124,13 @@ export function useEvaluatorScoreCommands(
 
   /** 采纳保存响应的权威版本/总分（旧 applyScoreSaveResponse :1443-1460） */
   function applyScoreSaveResponse(envelope: unknown): void {
-    const data = (envelope as Record<string, unknown> | null) || {}
+    const data = (envelope as PerfV2CommandData | null) || {}
     let next = state.score.value
     if (!next) return
     if (typeof data.version === 'number') {
       next = Object.assign({}, next, { scoreVersion: data.version })
     }
-    if (data.totalScore != null && next.currentDraft) {
+    if (data.totalScore != null && data.totalScore !== '' && next.currentDraft) {
       next = Object.assign({}, next, {
         currentDraft: Object.assign({}, next.currentDraft, {
           computedScore: Object.assign({}, next.currentDraft.computedScore, {
@@ -225,7 +237,7 @@ export function useEvaluatorScoreCommands(
   function openLiveIssue(issue: { binding?: string | null; message: string }): void {
     if (!issue || !issue.binding) return
     const located = locateScoreField({
-      renderer: options.getRenderer() as never,
+      renderer: options.getRenderer(),
       binding: issue.binding,
       highlightRoot: options.getHighlightRoot()
     })
@@ -277,7 +289,7 @@ export function useEvaluatorScoreCommands(
     const binding = emptyExplanationBinding()
     if (binding) {
       const located = locateScoreField({
-        renderer: options.getRenderer() as never,
+        renderer: options.getRenderer(),
         binding: binding,
         highlightRoot: options.getHighlightRoot()
       })
@@ -305,11 +317,11 @@ export function useEvaluatorScoreCommands(
     if (command.action === 'submit') state.submitting.value = true
     let promise: Promise<unknown>
     if (command.action === 'save') {
-      promise = saveScoreDraft(command.staffId as number, command.body as never, command.key)
+      promise = saveScoreDraft(command.staffId, command.body, command.key)
     } else if (command.action === 'reject') {
-      promise = rejectScore(command.body as never, command.key)
+      promise = rejectScore(command.body, command.key)
     } else {
-      promise = submitScores(command.body as never, command.key)
+      promise = submitScores(command.body, command.key)
     }
     return promise
       .then(function () {

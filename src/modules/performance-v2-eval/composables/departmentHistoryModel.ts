@@ -107,6 +107,10 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && value > 0 && Math.floor(value) === value
 }
 
+function nullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
 function asString(value: unknown): string {
   return value != null ? String(value) : ''
 }
@@ -128,9 +132,9 @@ function parseMutualCard(item: unknown): DepartmentHistoryMutualCard {
     }
   }
   return {
-    evaluatingOrgId: raw.evaluatingOrgId != null ? raw.evaluatingOrgId : null,
+    evaluatingOrgId: nullableNumber(raw.evaluatingOrgId),
     evaluatingOrgName: raw.evaluatingOrgName || '',
-    evaluatorStaffId: raw.evaluatorStaffId != null ? raw.evaluatorStaffId : null,
+    evaluatorStaffId: nullableNumber(raw.evaluatorStaffId),
     evaluatorName: raw.evaluatorName || '',
     batchState: raw.batchState || '',
     levelCode: raw.levelCode != null ? String(raw.levelCode) : '',
@@ -213,13 +217,31 @@ function parseCorrectionProvenance(raw: unknown): DepartmentHistoryCorrection | 
     return null
   }
   return {
-    correctionId: record.correctionId != null ? record.correctionId : null,
+    correctionId: nullableNumber(record.correctionId),
     correctionType: record.correctionType || '',
     reason: record.reason || '',
-    processedBy: record.processedBy != null ? record.processedBy : null,
-    previousVersionId: record.previousVersionId != null ? record.previousVersionId : null,
+    processedBy: nullableNumber(record.processedBy),
+    previousVersionId: nullableNumber(record.previousVersionId),
     createdAt: record.createdAt || null
   }
+}
+
+interface HistoryItemInput {
+  period?: unknown
+  orgId?: unknown
+  orgName?: unknown
+  status?: unknown
+  deptResultVersion?: unknown
+  versionNo?: unknown
+  levelCode?: unknown
+  levelName?: unknown
+  rawCoefficient?: unknown
+  category?: unknown
+  streakCount?: unknown
+  comment?: unknown
+  regime?: unknown
+  mutualEvidence?: unknown
+  correction?: unknown
 }
 
 /**
@@ -252,7 +274,7 @@ export function parseHistoryEnvelope(envelope: unknown): ParsedHistoryEnvelope {
   const items: DepartmentHistoryItem[] = record.items.map(function (
     rawItem: unknown
   ): DepartmentHistoryItem {
-    const item = rawItem as Record<string, unknown> | null
+    const item = rawItem as HistoryItemInput | null
     if (!item || typeof item.orgId !== 'number') {
       throw invalidHistoryResponse('历史结果缺少组织标识')
     }
@@ -265,12 +287,12 @@ export function parseHistoryEnvelope(envelope: unknown): ParsedHistoryEnvelope {
       orgName: (item.orgName as string) || '部门 ' + item.orgId,
       status: (item.status as string) || '',
       deptResultVersion: item.deptResultVersion,
-      versionNo: item.versionNo != null ? (item.versionNo as number) : null,
+      versionNo: nullableNumber(item.versionNo),
       levelCode: asString(item.levelCode),
       levelName: asString(item.levelName),
       rawCoefficient: asString(item.rawCoefficient),
       category: asString(item.category),
-      streakCount: item.streakCount != null ? (item.streakCount as number) : null,
+      streakCount: nullableNumber(item.streakCount),
       comment: asString(item.comment),
       regime: (item.regime as string) || '',
       mutualEvidence: parseMutualEvidence(item.mutualEvidence),

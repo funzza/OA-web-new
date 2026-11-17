@@ -12,7 +12,8 @@
  * 适配说明：新 core http 成功路径已解包 Result.data，旧 parseMyResultFormView-
  * Envelope(envelope) 在此承接为 parseMyResultFormViewData(data)。
  */
-import type { VFormDocument } from '@/flow/dynamic-form'
+import type { VFormDocument, VFormWidget, VFormWidgetOptions } from '@/flow/dynamic-form'
+import type { PerfFormValueMap } from '@/api/performance-v2-eval'
 import {
   formViewEvaluatorFormData,
   formViewRuntimeDocument,
@@ -92,10 +93,53 @@ function nullableFormInteger(value: unknown): number | null {
   return null
 }
 
+interface FormViewScoreRaw {
+  kpiScore?: unknown
+  bonus?: unknown
+  deduction?: unknown
+  totalScore?: unknown
+}
+
+interface FormViewKpiItemRaw {
+  key?: unknown
+  score?: unknown
+  completion?: unknown
+  remark?: unknown
+}
+
+interface FormViewContentRaw {
+  kpiItems?: unknown
+  bonus?: unknown
+  bonusReason?: unknown
+  deduction?: unknown
+  deductionReason?: unknown
+  remark?: unknown
+}
+
+interface FormViewEvaluatorRaw {
+  evaluatorId?: unknown
+  evaluatorName?: unknown
+  score?: unknown
+  content?: unknown
+}
+
+interface FormViewDataRaw {
+  period?: unknown
+  published?: unknown
+  templateSnapshot?: {
+    templateName?: unknown
+    templateVersion?: unknown
+    document?: unknown
+  } | null
+  selfContent?: unknown
+  selfScore?: unknown
+  evaluators?: unknown
+}
+
 function parseMyFormViewScore(raw: unknown): FormViewScore | null {
   if (raw === null || raw === undefined) return null
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const record = raw as Record<string, unknown>
+  const record = raw as FormViewScoreRaw
   return {
     kpiScore: nullableFormInteger(record.kpiScore),
     bonus: nullableFormInteger(record.bonus),
@@ -108,11 +152,11 @@ function parseMyFormViewSelfContent(raw: unknown): FormViewSelfContent | null {
   const kpiItems: Array<{ key: string; score: number | null; completion: string | null }> = []
   if (raw === null || raw === undefined) return null
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const record = raw as Record<string, unknown>
+  const record = raw as FormViewContentRaw
   if (Array.isArray(record.kpiItems)) {
     record.kpiItems.forEach((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return
-      const entry = item as Record<string, unknown>
+      const entry = item as FormViewKpiItemRaw
       if (typeof entry.key !== 'string' || entry.key === '') return
       kpiItems.push({
         key: entry.key,
@@ -135,11 +179,11 @@ function parseMyFormViewEvaluatorContent(raw: unknown): FormViewEvaluatorContent
   const kpiItems: Array<{ key: string; score: number | null; remark: string | null }> = []
   if (raw === null || raw === undefined) return null
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const record = raw as Record<string, unknown>
+  const record = raw as FormViewContentRaw
   if (Array.isArray(record.kpiItems)) {
     record.kpiItems.forEach((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return
-      const entry = item as Record<string, unknown>
+      const entry = item as FormViewKpiItemRaw
       if (typeof entry.key !== 'string' || entry.key === '') return
       kpiItems.push({
         key: entry.key,
@@ -167,7 +211,7 @@ export function parseMyResultFormViewData(data: unknown): MyResultFormView {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw myFormViewError('考核表暂时无法显示，请稍后重试')
   }
-  const record = data as Record<string, unknown>
+  const record = data as FormViewDataRaw
   if (record.published !== true && record.published !== false) {
     throw myFormViewError('考核表暂时无法显示，请稍后重试')
   }
@@ -175,13 +219,13 @@ export function parseMyResultFormViewData(data: unknown): MyResultFormView {
     record.templateSnapshot &&
     typeof record.templateSnapshot === 'object' &&
     !Array.isArray(record.templateSnapshot)
-      ? (record.templateSnapshot as Record<string, unknown>)
+      ? record.templateSnapshot
       : null
   const evaluators: FormViewEvaluator[] = []
   if (record.published === true && Array.isArray(record.evaluators)) {
     record.evaluators.forEach((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return
-      const entry = item as Record<string, unknown>
+      const entry = item as FormViewEvaluatorRaw
       evaluators.push({
         evaluatorId: typeof entry.evaluatorId === 'number' ? entry.evaluatorId : null,
         evaluatorName: nullableFormText(entry.evaluatorName),
@@ -205,8 +249,13 @@ export function parseMyResultFormViewData(data: unknown): MyResultFormView {
     templateSnapshot: {
       templateName: snapshot ? nullableFormText(snapshot.templateName) : null,
       templateVersion:
-        snapshot && snapshot.templateVersion != null ? snapshot.templateVersion : null,
-      document: snapshot && snapshot.document !== undefined ? snapshot.document : null
+        snapshot && snapshot.templateVersion != null && snapshot.templateVersion !== ''
+          ? snapshot.templateVersion
+          : null,
+      document:
+        snapshot && snapshot.document !== undefined && snapshot.document !== ''
+          ? snapshot.document
+          : null
     },
     selfContent: parseMyFormViewSelfContent(record.selfContent),
     selfScore: parseMyFormViewScore(record.selfScore),
@@ -237,15 +286,19 @@ function displayScoreField(value: unknown): string {
 }
 
 /** 复制一份运行时 form data，仅格式化其中的分数键（旧 :778-785） */
-export function personalResultDisplayFormData(
-  formData: Record<string, unknown> | null
-): Record<string, unknown> {
-  const display: Record<string, unknown> = {}
-  Object.keys(formData || {}).forEach((key) => {
-    const value = (formData as Record<string, unknown>)[key]
+export function personalResultDisplayFormData(formData: PerfFormValueMap | null): PerfFormValueMap {
+  const display: PerfFormValueMap = {}
+  const source = formData || {}
+  Object.keys(source).forEach((key) => {
+    const value = source[key]
     display[key] = DISPLAY_SCORE_KEY.test(key) ? displayScoreField(value) : value
   })
   return display
+}
+
+type ReadOnlyWidgetOptions = VFormWidgetOptions & {
+  precision?: number
+  type?: string
 }
 
 /** number 控件强制两位小数精度（旧 applyReadOnlyScorePrecision，:819-835） */
@@ -255,16 +308,16 @@ function applyReadOnlyScorePrecision(node: unknown): void {
     node.forEach(applyReadOnlyScorePrecision)
     return
   }
-  const record = node as Record<string, unknown>
+  const record = node as VFormWidget
   if (record.type === 'number') {
     if (!record.options || typeof record.options !== 'object' || Array.isArray(record.options)) {
       record.options = {}
     }
-    ;(record.options as Record<string, unknown>).precision = 2
+    ;(record.options as ReadOnlyWidgetOptions).precision = 2
   }
   Object.keys(record).forEach((key) => {
     if (key === 'options') return
-    applyReadOnlyScorePrecision(record[key])
+    applyReadOnlyScorePrecision(record[key as keyof VFormWidget])
   })
 }
 
@@ -279,14 +332,14 @@ export function personalResultFormViewDocument(
 }
 
 /** 缺失分数键的控件降级：改为禁用 text 显示占位符（旧 markMissingScoreInputs，:845-870） */
-function markMissingScoreInputs(node: unknown, formData: Record<string, unknown>): void {
+function markMissingScoreInputs(node: unknown, formData: PerfFormValueMap): void {
   if (!node || typeof node !== 'object') return
   if (Array.isArray(node)) {
     node.forEach((item) => markMissingScoreInputs(item, formData))
     return
   }
-  const record = node as Record<string, unknown>
-  const options = record.options as Record<string, unknown> | undefined
+  const record = node as VFormWidget
+  const options = record.options as ReadOnlyWidgetOptions | undefined
   const name = options && options.name
   if (
     record.type === 'number' &&
@@ -299,7 +352,7 @@ function markMissingScoreInputs(node: unknown, formData: Record<string, unknown>
     if (!record.options || typeof record.options !== 'object' || Array.isArray(record.options)) {
       record.options = {}
     }
-    const targetOptions = record.options as Record<string, unknown>
+    const targetOptions = record.options as ReadOnlyWidgetOptions
     targetOptions.name = name
     targetOptions.type = 'text'
     targetOptions.disabled = true
@@ -308,7 +361,7 @@ function markMissingScoreInputs(node: unknown, formData: Record<string, unknown>
   }
   Object.keys(record).forEach((key) => {
     if (key === 'options') return
-    markMissingScoreInputs(record[key], formData)
+    markMissingScoreInputs(record[key as keyof VFormWidget], formData)
   })
 }
 
@@ -319,8 +372,8 @@ function markMissingScoreInputs(node: unknown, formData: Record<string, unknown>
  */
 export function personalResultScoreDetailView(
   formView: MyResultFormView | null,
-  rawFormData: Record<string, unknown> | null
-): { document: VFormDocument | null; formData: Record<string, unknown> } {
+  rawFormData: PerfFormValueMap | null
+): { document: VFormDocument | null; formData: PerfFormValueMap } {
   const formData = personalResultDisplayFormData(rawFormData)
   const document = personalResultFormViewDocument(formView)
   if (!document) return { document: null, formData }
@@ -331,7 +384,7 @@ export function personalResultScoreDetailView(
 /** 自评区块（旧 personalResultSelfScoreDetail，:806-808） */
 export function personalResultSelfScoreDetail(formView: MyResultFormView | null): {
   document: VFormDocument | null
-  formData: Record<string, unknown>
+  formData: PerfFormValueMap
 } {
   return personalResultScoreDetailView(formView, formViewSelfFormData(formView))
 }
@@ -340,7 +393,7 @@ export function personalResultSelfScoreDetail(formView: MyResultFormView | null)
 export function personalResultEvaluatorScoreDetail(
   formView: MyResultFormView | null,
   evaluator: FormViewEvaluator | null
-): { document: VFormDocument | null; formData: Record<string, unknown> } {
+): { document: VFormDocument | null; formData: PerfFormValueMap } {
   return personalResultScoreDetailView(
     formView,
     Object.assign({}, formViewSelfFormData(formView), formViewEvaluatorFormData(evaluator))

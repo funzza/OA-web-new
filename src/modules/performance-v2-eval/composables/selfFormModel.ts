@@ -19,6 +19,8 @@ import {
 import type { VFormDocument, VFormWidget } from '@/flow/dynamic-form'
 import { isFrozenError, reasonOf } from '@/modules/performance-shared'
 import type {
+  PerfFormPrimitive,
+  PerfFormValueMap,
   PerfV2ComputedScore,
   PerfV2FormRow,
   PerfV2Period,
@@ -27,6 +29,10 @@ import type {
   SelfFormSubmitBody
 } from '@/api/performance-v2-eval'
 import type { PerfTagType } from './evaluatorScoreModel'
+import { isUnknownEvalResult, preservedResultOf } from './finalRatingErrors'
+
+export { preservedResultOf }
+export const isUnknownSelfFormResult = isUnknownEvalResult
 
 /** 表单状态机 4 态（旧 :19-24） */
 export const SELF_FORM_STATES = {
@@ -67,7 +73,7 @@ export function parseSnapshotDocument(raw: unknown): VFormDocument | null {
   const parsed = documentJson as VFormDocument
   if (
     !parsed.formConfig ||
-    (parsed.formConfig as Record<string, unknown>).performanceTemplateSchema !==
+    (parsed.formConfig as { performanceTemplateSchema?: unknown }).performanceTemplateSchema !==
       KPI_ADJUSTMENT_SCHEMA
   ) {
     return null
@@ -138,17 +144,35 @@ export function prepareRuntimeDocument(
   return clone
 }
 
-function integerOrEmpty(value: unknown): unknown {
-  return value == null ? '' : value
+function integerOrEmpty(value: unknown): PerfFormPrimitive {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+    return value
+  }
+  return String(value)
 }
 
 function textOrEmpty(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-/** 服务端值缺失时总分行显示的中性标记（旧 :150-152） */
-function displayOrDash(value: unknown): unknown {
-  return value == null ? '—' : value
+/** 服务端值缺失（含 Jackson2Object 将 null 序列化出的 ""）时总分行显示的中性标记（旧 :150-152） */
+function displayOrDash(value: unknown): PerfFormPrimitive {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+    return value
+  }
+  return String(value)
+}
+
+function toScoreNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim() !== '') {
+    const num = Number(value)
+    if (Number.isFinite(num)) return num
+  }
+  return null
 }
 
 /**
@@ -158,8 +182,8 @@ function displayOrDash(value: unknown): unknown {
 export function buildFormData(
   selfContent: PerfV2SelfContent | null,
   computedScore: PerfV2ComputedScore | null
-): Record<string, unknown> {
-  const data: Record<string, unknown> = {}
+): PerfFormValueMap {
+  const data: PerfFormValueMap = {}
   if (selfContent && Array.isArray(selfContent.kpiItems)) {
     selfContent.kpiItems.forEach((item) => {
       if (!item || !item.key) return
@@ -172,10 +196,10 @@ export function buildFormData(
     data.self_deduction_score = integerOrEmpty(selfContent.deduction)
     data.self_deduction_reason = textOrEmpty(selfContent.deductionReason)
   }
-  const bonus = computedScore && computedScore.bonus
-  const deduction = computedScore && computedScore.deduction
+  const bonus = toScoreNumberOrNull(computedScore && computedScore.bonus)
+  const deduction = toScoreNumberOrNull(computedScore && computedScore.deduction)
   data.self_kpi_score_total = displayOrDash(computedScore && computedScore.kpiScore)
-  data.self_adjustment_score_total = bonus != null && deduction != null ? bonus - deduction : '—'
+  data.self_adjustment_score_total = bonus !== null && deduction !== null ? bonus - deduction : '—'
   data.self_total_score = displayOrDash(computedScore && computedScore.totalScore)
   return data
 }
@@ -202,7 +226,7 @@ export function buildSaveBody(
   period: PerfV2Period,
   form: PerfV2FormRow | null,
   documentJson: VFormDocument | null,
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   remark: string
 ): SelfFormSaveBody {
   const data = formData || {}
@@ -241,7 +265,7 @@ export function buildSubmitBody(
  * 加分、减分）都必须可解析为整数；文本字段保持选填（旧 :277-292）。
  */
 export function isSelfFormComplete(
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   documentJson: VFormDocument | null
 ): boolean {
   if (!documentJson) return false
@@ -281,7 +305,7 @@ export function canInvokeSelfSubmit(form: PerfV2FormRow | null, readOnly: boolea
 /** 内容完整即可提交（脏内容由同动作先保存），与流程门叠加（旧 :329-332） */
 export function canSubmitSelfForm(
   form: PerfV2FormRow | null,
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   documentJson: VFormDocument | null,
   readOnly: boolean
 ): boolean {
@@ -327,56 +351,6 @@ export function classifySelfFormReadFailure(error: unknown): {
     message: SELF_FORM_READ_UNAVAILABLE_MESSAGE,
     preserveDraft: true
   }
-}
-
-/* ---------------------------------------------------------------- 失败分类适配 */
-
-/**
- * 新旧传输层差异适配：旧 httpAdapter 业务失败直接以「顶层数值 code 的
- * Result」reject（resultReasons 谓词原样消费）；新 core（preserveResultError）
- * 以 BusinessError{code, message, raw=原始 Result} reject。旧谓词的判定面是
- * 「保留失败 Result」本身，故先解出 raw 再喂给 performance-shared 的
- * reasonOf / isStaleVersionError / isFrozenError / pageErrorText 等。
- * api 层本地守卫错误（自带数值 code 与 .data）无 raw，原样透传，两类一致。
- */
-export function preservedResultOf(error: unknown): unknown {
-  const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && 'raw' in record) {
-    return record.raw
-  }
-  return error
-}
-
-/**
- * 旧 isUnknownResultError 语义（resultReasons.ts:196-198）：凡不是顶层数值
- * code 的 Result 对象的 rejection，业务结果未知（传输层失败），须保留原命令
- * 与同一幂等键仅同键重放。解 raw 后按分支等价：
- * - 业务失败（core preserveResultError 分支，instance.ts:166）：BusinessError
- *   以 resData.code 构造且 raw=同一 resData，故 raw 是数值 code 对象且其 code
- *   与错误对象自身数值 code 相等 → 未知=false（与旧一致）；
- * - 本地守卫错误（api 层 localGuardError，自带数值 code 与 .data）：无 raw
- *   原样返回，数值 code → 未知=false（与旧一致）；
- * - 传输失败 / HTTP 错误（instance.ts 错误拦截分支，code=HTTP 状态码，
- *   raw=axios 错误或非 200 响应体）：raw 非数值 code 对象，或数值 code 与
- *   错误对象 code（HTTP 状态）不等 → 未知=true（旧路径 HTTP 4xx/5xx reject
- *   的 AxiosError 顶层数值 code 恒缺，同样判未知；即使网关在非 200 响应里
- *   回数值 code JSON，也绝不误判为「业务已知」而跳过同键重放）。
- */
-export function isUnknownSelfFormResult(error: unknown): boolean {
-  const result = preservedResultOf(error)
-  if (
-    result &&
-    typeof result === 'object' &&
-    typeof (result as { code?: unknown }).code === 'number'
-  ) {
-    // raw 携带数值 code：仅当错误对象自身数值 code 与 raw.code 相等
-    // （preserveResultError 分支原样复制 resData.code）才认业务已知。
-    const wrapper = error as { code?: unknown } | null
-    return !(
-      typeof wrapper?.code === 'number' && wrapper.code === (result as { code: number }).code
-    )
-  }
-  return true
 }
 
 /**

@@ -597,13 +597,34 @@ describe('T-0039 dirty 联动与关闭守卫', () => {
     expect(page.state.draftRequestSeq).toBe(seqBefore + 1)
     expect(page.state.isDrawerDirty).toBe(false)
 
-    // 页脚「关闭」按钮：直写 drawerVisible=false（旧行为原样保留，不经 before-close）
+    // 页脚「关闭」按钮：直写 drawerVisible=false（旧行为原样保留，不经 before-close，但复位草稿脏标记）
     await page.openTargetDetail(page.state.targets[0])
     await flushPromises()
+    await w.find('textarea').setValue('再次编辑但点页脚关闭')
+    expect(page.state.isDrawerDirty).toBe(true)
     vi.mocked(ElMessageBox.confirm).mockClear()
     await findButton(w, '关闭')!.trigger('click')
     await flushPromises()
     expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(page.state.drawerVisible).toBe(false)
+    expect(page.state.isDrawerDirty).toBe(false)
+  })
+
+  it('P1-2 防回归：首次打开详情失败（openDraft=null）时点击抽屉「重试」可按 lastTarget 重新请求详情', async () => {
+    const { w, page } = await mountView()
+    vi.mocked(finalRatingApi.getFinalDraft).mockRejectedValueOnce(
+      new Error('首次读取超时') as never
+    )
+    await findButton(w, '评定')!.trigger('click')
+    await flushPromises()
+    expect(page.state.openDraft).toBeNull()
+    expect(page.state.drawerError).toBe('首次读取超时')
+
+    vi.mocked(finalRatingApi.getFinalDraft).mockResolvedValueOnce(makeDraftData() as never)
+    page.reloadOpenDraft()
+    await flushPromises()
+    expect(page.state.drawerError).toBeNull()
+    expect(page.state.openDraft).not.toBeNull()
+    expect(page.state.openDraft?.orgId).toBe(7)
   })
 })

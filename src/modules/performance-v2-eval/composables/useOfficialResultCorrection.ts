@@ -94,6 +94,7 @@ export interface OfficialPageExtras {
   reviewRefreshFailed: boolean
   reviewConfirmEnabled: boolean
   retryDiscovery(): void
+  retryLoadOfficials(): void
   handlePeriodSelectChange(value: string): void
   formatPeriodLabel(period: unknown): string
   formatGradeOptionLabel(opt: GradeOption | null): string

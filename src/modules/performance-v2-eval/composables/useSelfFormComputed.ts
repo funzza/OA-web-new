@@ -115,10 +115,15 @@ export function useSelfFormComputed(state: SelfFormState): SelfFormComputeds {
   })
   const scoreReconcileNote = computed(() => {
     if (state.dirty.value) return ''
+    const rawTotal = state.computedScore.value && state.computedScore.value.totalScore
     const serverTotal =
-      state.computedScore.value && state.computedScore.value.totalScore != null
-        ? (state.computedScore.value.totalScore as number)
-        : null
+      typeof rawTotal === 'number' && Number.isFinite(rawTotal)
+        ? rawTotal
+        : typeof rawTotal === 'string' &&
+            rawTotal.trim() !== '' &&
+            Number.isFinite(Number(rawTotal))
+          ? Number(rawTotal)
+          : null
     return reconcileScorePreview(liveScore.value.total, serverTotal)
   })
   const submitFlowWillSaveFirst = computed(() => {

@@ -15,8 +15,15 @@
  * 投影：仅作展示文本，绝不作为写入身份或命令坐标——employeeStaffId 保持
  * 内部身份不变，目录名未落地时渲染中性占位而不是回退显示工号。
  */
-import type { HandlingItemRow, ObjectionCorrection } from '@/api/performance-v2-eval'
+import type {
+  HandlingItemRow,
+  ObjectionCorrection,
+  ObjectionCorrectionDiff
+} from '@/api/performance-v2-eval'
 import type { PerfTagType } from './evaluatorScoreModel'
+import { preservedResultOf } from './finalRatingErrors'
+
+export { preservedResultOf }
 
 /** 处理项状态四值（旧 MODEL:21-26 ITEM_STATUS） */
 export const ITEM_STATUS = {
@@ -107,7 +114,27 @@ export interface ParsedHandlingItemRow {
   status: string
   itemVersion: number
   resolutionNoteWritten: boolean
-  [key: string]: unknown
+}
+
+/** POST items 命令应答冻结结构 */
+export interface ParsedHandleResponse {
+  itemId: number | null
+  objectionId: number | null
+  state: string | null
+  processedByStaffId: number | null
+  processedAt: string | null
+  correction: ObjectionCorrectionDiff | null
+  waitingForOtherItems: boolean | null
+  finalConclusion: { objectionState?: string | null } | null
+}
+
+/** POST late-resolution-note 应答冻结结构 */
+export interface ParsedLateNoteResponse {
+  itemId: number | null
+  objectionId: number | null
+  itemVersion: number | null
+  lateNoteByStaffId: number | null
+  lateNotedAt: string | null
 }
 
 /** GET /objections 解析结果（分页面） */
@@ -127,42 +154,14 @@ function invalidEnvelope(message: string): Error & { code: string } {
   return error
 }
 
-/**
- * 把新 core 请求路径下发的 rejection 归一化为旧语义的保留失败 Result
- * （适配范式与 selfFormModel.preservedResultOf 一致）。新 core（preserveResultError）
- * 业务失败 reject 为 BusinessError{code,message,raw=原始 Result}，传输/HTTP
- * 失败 reject 为 BusinessError{code:status??-1,raw=response.data??axios 错误}
- * （src/core/http/instance.ts:166,206-211）——BusinessError.code 恒为数值，
- * 不能直接喂「按顶层数值 code 判已知」的旧谓词。故无条件解 raw：
- * - 业务失败：raw 是原始 Result → reasonCode 分类与旧等价；
- * - 本地守卫错误（api 层 invalidHandleError）：无 raw 原样透传（自带数值
- *   code 与 .data.reasonCode）；
- * - 解析 fail-closed 错误：code 为字符串 'PERF_INTERNAL_ERROR' → 旧谓词判未知；
- * - 传输/HTTP 失败：raw 为 axios 错误等非数值 code 对象 → 旧谓词判未知。
- * 鸭子判定，不在本模块层 import @/core/http。
- */
-export function preservedResultOf(error: unknown): unknown {
-  const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && 'raw' in record) {
-    return record.raw
-  }
-  return error
-}
-
 function isPositiveIntegerValue(value: unknown): value is number {
   return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
 }
 
-/** 缺失字段按 null 复制（旧 MODEL:113-121 copyFrozenFields） */
-function copyFrozenFields(
-  source: Record<string, unknown>,
-  fields: readonly string[]
-): Record<string, unknown> {
-  const parsed: Record<string, unknown> = {}
-  fields.forEach((field) => {
-    parsed[field] = Object.prototype.hasOwnProperty.call(source, field) ? source[field] : null
-  })
-  return parsed
+function ownOrNull<K extends string>(source: object, field: K): unknown {
+  return Object.prototype.hasOwnProperty.call(source, field)
+    ? (source as { [P in K]?: unknown })[field]
+    : null
 }
 
 /**
@@ -180,14 +179,20 @@ export function parseHandlingItemsEnvelope(envelope: unknown): ParsedHandlingIte
     !data ||
     typeof data !== 'object' ||
     Array.isArray(data) ||
-    !(data as Record<string, unknown>).items
+    !(data as { items?: unknown }).items
   ) {
     throw invalidEnvelope('异议处理项响应无效，请稍后重试')
   }
   // data.items 缺失或真值但非对象同归「响应无效」（旧 MODEL:132 判定含
   // typeof data.items !== 'object'，文案逐字一致）；data.items 只要为对象
   // （含数组）即进入分页检查，其 items 非数组才报「缺少 items」（旧 :136）
-  const page = (data as { items: unknown }).items as Record<string, unknown>
+  const page = (data as { items: unknown }).items as {
+    items?: unknown
+    page?: unknown
+    pageSize?: unknown
+    total?: unknown
+    hasNext?: unknown
+  } | null
   if (!page || typeof page !== 'object') {
     throw invalidEnvelope('异议处理项响应无效，请稍后重试')
   }
@@ -195,28 +200,43 @@ export function parseHandlingItemsEnvelope(envelope: unknown): ParsedHandlingIte
     throw invalidEnvelope('异议处理项响应缺少 items')
   }
   return {
-    rows: (page.items as unknown[]).map((row) => {
+    rows: (page.items as unknown[]).map((row): ParsedHandlingItemRow => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
         throw invalidEnvelope('异议处理项信息格式无效')
       }
-      const parsed = copyFrozenFields(row as Record<string, unknown>, ITEM_ROW_FIELDS)
+      const itemId = ownOrNull(row, ITEM_ROW_FIELDS[0])
+      const objectionId = ownOrNull(row, ITEM_ROW_FIELDS[1])
+      const objectionStatus = ownOrNull(row, ITEM_ROW_FIELDS[2])
+      const rawStaffId = ownOrNull(row, ITEM_ROW_FIELDS[3])
+      const rawStaffName = ownOrNull(row, ITEM_ROW_FIELDS[4])
+      const status = ownOrNull(row, ITEM_ROW_FIELDS[5])
+      const itemVersion = ownOrNull(row, ITEM_ROW_FIELDS[6])
+      const rawNoteWritten = ownOrNull(row, ITEM_ROW_FIELDS[7])
+
       if (
-        !isPositiveIntegerValue(parsed.itemId) ||
-        !isPositiveIntegerValue(parsed.objectionId) ||
-        !isPositiveIntegerValue(parsed.itemVersion)
+        !isPositiveIntegerValue(itemId) ||
+        !isPositiveIntegerValue(objectionId) ||
+        !isPositiveIntegerValue(itemVersion)
       ) {
         throw invalidEnvelope('异议处理项缺少有效的 itemId/objectionId/itemVersion')
       }
-      if (typeof parsed.status !== 'string' || !parsed.status) {
+      if (typeof status !== 'string' || !status) {
         throw invalidEnvelope('异议处理项缺少处理状态')
       }
-      if (typeof parsed.objectionStatus !== 'string' || !parsed.objectionStatus) {
+      if (typeof objectionStatus !== 'string' || !objectionStatus) {
         throw invalidEnvelope('异议处理项缺少异议主状态')
       }
-      if (parsed.resolutionNoteWritten !== true && parsed.resolutionNoteWritten !== false) {
-        parsed.resolutionNoteWritten = parsed.resolutionNoteWritten === true
+      return {
+        itemId: itemId,
+        objectionId: objectionId,
+        objectionStatus: objectionStatus,
+        employeeStaffId:
+          typeof rawStaffId === 'number' && Number.isFinite(rawStaffId) ? rawStaffId : null,
+        employeeStaffName: typeof rawStaffName === 'string' ? rawStaffName : null,
+        status: status,
+        itemVersion: itemVersion,
+        resolutionNoteWritten: rawNoteWritten === true
       }
-      return parsed as unknown as ParsedHandlingItemRow
     }),
     page: typeof page.page === 'number' ? page.page : 1,
     pageSize: typeof page.pageSize === 'number' ? page.pageSize : 20,
@@ -348,23 +368,41 @@ export function sameCorrection(left: unknown, right: unknown): boolean {
 }
 
 /** 解析冻结的 POST items 应答；仅服务端事实，绝不本地收尾（旧 MODEL:287-293）。 */
-export function parseHandleResponseEnvelope(envelope: unknown): Record<string, unknown> {
+export function parseHandleResponseEnvelope(envelope: unknown): ParsedHandleResponse {
   const data =
     envelope && typeof envelope === 'object' ? (envelope as { data?: unknown }).data : null
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw invalidEnvelope('异议处理响应无效，请稍后重试')
   }
-  return copyFrozenFields(data as Record<string, unknown>, HANDLE_RESPONSE_FIELDS)
+  return {
+    itemId: (ownOrNull(data, HANDLE_RESPONSE_FIELDS[0]) as number | null) ?? null,
+    objectionId: (ownOrNull(data, HANDLE_RESPONSE_FIELDS[1]) as number | null) ?? null,
+    state: (ownOrNull(data, HANDLE_RESPONSE_FIELDS[2]) as string | null) ?? null,
+    processedByStaffId: (ownOrNull(data, HANDLE_RESPONSE_FIELDS[3]) as number | null) ?? null,
+    processedAt: (ownOrNull(data, HANDLE_RESPONSE_FIELDS[4]) as string | null) ?? null,
+    correction:
+      (ownOrNull(data, HANDLE_RESPONSE_FIELDS[5]) as ObjectionCorrectionDiff | null) ?? null,
+    waitingForOtherItems: (ownOrNull(data, HANDLE_RESPONSE_FIELDS[6]) as boolean | null) ?? null,
+    finalConclusion:
+      (ownOrNull(data, HANDLE_RESPONSE_FIELDS[7]) as { objectionState?: string | null } | null) ??
+      null
+  }
 }
 
 /** 解析冻结的 POST late-resolution-note 应答（旧 MODEL:296-302）。 */
-export function parseLateNoteResponseEnvelope(envelope: unknown): Record<string, unknown> {
+export function parseLateNoteResponseEnvelope(envelope: unknown): ParsedLateNoteResponse {
   const data =
     envelope && typeof envelope === 'object' ? (envelope as { data?: unknown }).data : null
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw invalidEnvelope('补录说明响应无效，请稍后重试')
   }
-  return copyFrozenFields(data as Record<string, unknown>, LATE_NOTE_RESPONSE_FIELDS)
+  return {
+    itemId: (ownOrNull(data, LATE_NOTE_RESPONSE_FIELDS[0]) as number | null) ?? null,
+    objectionId: (ownOrNull(data, LATE_NOTE_RESPONSE_FIELDS[1]) as number | null) ?? null,
+    itemVersion: (ownOrNull(data, LATE_NOTE_RESPONSE_FIELDS[2]) as number | null) ?? null,
+    lateNoteByStaffId: (ownOrNull(data, LATE_NOTE_RESPONSE_FIELDS[3]) as number | null) ?? null,
+    lateNotedAt: (ownOrNull(data, LATE_NOTE_RESPONSE_FIELDS[4]) as string | null) ?? null
+  }
 }
 
 /**

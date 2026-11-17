@@ -30,6 +30,8 @@ export interface FinalRatingPageState {
   targetsRequestSeq: number
   targets: FinalTargetItem[]
   openDraft: FinalDraftDetail | null
+  /** 最近一次尝试打开的目标上下文（供首次详情加载失败后重试使用） */
+  lastTarget: { orgId: number; orgName?: string } | null
   /** 详情请求单调序号（周期切换/关抽屉前递增使在途 GET 失效） */
   draftRequestSeq: number
   formLevelCode: string
@@ -57,6 +59,7 @@ export function createFinalRatingPageState(): FinalRatingPageState {
     targetsRequestSeq: 0,
     targets: [],
     openDraft: null,
+    lastTarget: null,
     draftRequestSeq: 0,
     formLevelCode: '',
     formComment: '',

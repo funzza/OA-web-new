@@ -425,4 +425,37 @@ describe('异议候选与进度解析（旧 model:537-550、588-610）', () => {
       }
     ])
   })
+
+  it('P0-5 防回归：Jackson2Object 将 null 序列化为 "" 空串时，currentResult/period/confirmation/objections 安全归一', () => {
+    expect(
+      parsePersonalResultData({
+        staffId: 7,
+        period: '',
+        currentResult: ''
+      })
+    ).toEqual({
+      staffId: 7,
+      period: null,
+      currentResult: null
+    })
+    const display = publishedDisplay({
+      resultId: 12,
+      status: 'PUBLISHED',
+      published: true,
+      resultVersion: 1,
+      resultRowVersion: 2,
+      personalScheme: '',
+      personalCoefficient: '',
+      comprehensiveReference: '',
+      publishedAt: '',
+      confirmation: '',
+      objections: ''
+    })
+    expect(display?.personalScheme).toBeNull()
+    expect(display?.personalCoefficient).toBeNull()
+    expect(display?.comprehensiveReference).toBeNull()
+    expect(display?.publishedAt).toBeNull()
+    expect(display?.confirmation).toBeNull()
+    expect(display?.objections).toEqual([])
+  })
 })

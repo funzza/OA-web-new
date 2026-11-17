@@ -45,6 +45,14 @@ export interface MyObjectionsQuery {
   pageSize?: number
 }
 
+interface MyObjectionsRequestParams {
+  periodType: string
+  periodKey: string
+  status?: string
+  page?: number
+  pageSize?: number
+}
+
 /**
  * 读取登录员工显式周期的当期个人考核结果
  * 路径：GET /performance/appraisal/v2/results/me
@@ -145,10 +153,6 @@ export function getMyObjections(
   period: PerfV2Period,
   params?: MyObjectionsQuery
 ): Promise<MyObjectionsData> {
-  const query: Record<string, unknown> = {
-    periodType: period && period.periodType,
-    periodKey: period && period.periodKey
-  }
   if (
     !period ||
     typeof period.periodType !== 'string' ||
@@ -157,6 +161,10 @@ export function getMyObjections(
     !period.periodKey
   ) {
     throw invalidObjectionError('请选择考核周期后再查看异议进度', 'PERF_PERIOD_REQUIRED')
+  }
+  const query: MyObjectionsRequestParams = {
+    periodType: period.periodType,
+    periodKey: period.periodKey
   }
   if (params && typeof params.status === 'string' && params.status) {
     query.status = params.status

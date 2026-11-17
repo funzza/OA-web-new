@@ -21,6 +21,7 @@ import {
   type VFormDocument,
   type VFormWidget
 } from '@/flow/dynamic-form'
+import type { PerfFormPrimitive, PerfFormValueMap } from '@/api/performance-v2-eval'
 import type { MyResultFormView, FormViewEvaluator } from './personalResultFormView'
 
 /** 冻结模板 schema 标记（旧 KPI_ADJUSTMENT_SCHEMA，evaluatorScoreModel.js:36） */
@@ -63,9 +64,9 @@ function walkWidgets(node: unknown, visit: (widget: VFormWidget) => void): void 
   if (typeof node !== 'object') return
   const record = node as VFormWidget
   if (record.type && record.options) visit(record)
-  Object.keys(node as Record<string, unknown>).forEach((key) => {
+  Object.keys(record).forEach((key) => {
     if (key === 'options') return
-    walkWidgets((node as Record<string, unknown>)[key], visit)
+    walkWidgets(record[key as keyof VFormWidget], visit)
   })
 }
 
@@ -100,24 +101,44 @@ export function parseSnapshotDocument(raw: unknown): VFormDocument | null {
     }
   }
   if (!isCompleteDocument(documentJson)) return null
-  const formConfig = (documentJson as VFormDocument).formConfig as Record<string, unknown> | null
+  const formConfig = (documentJson as VFormDocument).formConfig as {
+    performanceTemplateSchema?: unknown
+  } | null
   if (!formConfig || formConfig.performanceTemplateSchema !== KPI_ADJUSTMENT_SCHEMA) {
     return null
   }
   return documentJson as VFormDocument
 }
 
-function integerOrEmpty(value: unknown): unknown {
-  return value == null ? '' : value
+function integerOrEmpty(value: unknown): PerfFormPrimitive {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+    return value
+  }
+  return String(value)
 }
 
 function textOrEmpty(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-/** 服务端合计缺失时的中性占位（旧 displayOrDash，:757-759） */
-function displayOrDash(value: unknown): unknown {
-  return value == null ? '—' : value
+/** 服务端合计缺失（含 Jackson2Object 将 null 序列化出的 ""）时的中性占位（旧 displayOrDash，:757-759） */
+function displayOrDash(value: unknown): PerfFormPrimitive {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+    return value
+  }
+  return String(value)
+}
+
+function toScoreNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim() !== '') {
+    const num = Number(value)
+    if (Number.isFinite(num)) return num
+  }
+  return null
 }
 
 /**
@@ -137,8 +158,8 @@ export function buildFormData(currentDraft: {
     deduction?: unknown
     totalScore?: unknown
   } | null
-}): Record<string, unknown> {
-  const data: Record<string, unknown> = {}
+}): PerfFormValueMap {
+  const data: PerfFormValueMap = {}
   if (currentDraft && Array.isArray(currentDraft.kpiItems)) {
     currentDraft.kpiItems.forEach((item) => {
       if (!item || !item.key) return
@@ -151,14 +172,17 @@ export function buildFormData(currentDraft: {
     data.evaluator_deduction_score = integerOrEmpty(currentDraft.deduction)
     data.evaluator_deduction_reason = textOrEmpty(currentDraft.deductionReason)
   }
-  const bonus = currentDraft && currentDraft.computedScore && currentDraft.computedScore.bonus
-  const deduction =
+  const bonus = toScoreNumberOrNull(
+    currentDraft && currentDraft.computedScore && currentDraft.computedScore.bonus
+  )
+  const deduction = toScoreNumberOrNull(
     currentDraft && currentDraft.computedScore && currentDraft.computedScore.deduction
+  )
   data.evaluator_kpi_score_total = displayOrDash(
     currentDraft && currentDraft.computedScore && currentDraft.computedScore.kpiScore
   )
   data.evaluator_adjustment_score_total =
-    bonus != null && deduction != null ? (bonus as number) - (deduction as number) : '—'
+    bonus !== null && deduction !== null ? bonus - deduction : '—'
   data.evaluator_total_score = displayOrDash(
     currentDraft && currentDraft.computedScore && currentDraft.computedScore.totalScore
   )
@@ -171,7 +195,7 @@ export function buildFormData(currentDraft: {
  * evaluator_ 前缀的考核人投影覆写。
  */
 export function mergeSelfReference(
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   selfContent: {
     kpiItems?: Array<{ key?: unknown; score?: unknown; completion?: unknown }> | null
     bonus?: unknown
@@ -185,8 +209,8 @@ export function mergeSelfReference(
     deduction?: unknown
     totalScore?: unknown
   } | null
-): Record<string, unknown> {
-  const data: Record<string, unknown> = Object.assign({}, formData || {})
+): PerfFormValueMap {
+  const data: PerfFormValueMap = Object.assign({}, formData || {})
   if (selfContent && Array.isArray(selfContent.kpiItems)) {
     selfContent.kpiItems.forEach((item) => {
       if (!item || !item.key) return
@@ -199,14 +223,17 @@ export function mergeSelfReference(
     data.self_deduction_score = integerOrEmpty(selfContent.deduction)
     data.self_deduction_reason = textOrEmpty(selfContent.deductionReason)
   }
-  if (selfReferenceScore) {
-    if (selfReferenceScore.kpiScore != null) data.self_kpi_score_total = selfReferenceScore.kpiScore
-    if (selfReferenceScore.totalScore != null) {
-      data.self_total_score = selfReferenceScore.totalScore
+  if (selfReferenceScore && typeof selfReferenceScore === 'object') {
+    if (selfReferenceScore.kpiScore != null && selfReferenceScore.kpiScore !== '') {
+      data.self_kpi_score_total = integerOrEmpty(selfReferenceScore.kpiScore)
     }
-    if (selfReferenceScore.bonus != null && selfReferenceScore.deduction != null) {
-      data.self_adjustment_score_total =
-        (selfReferenceScore.bonus as number) - (selfReferenceScore.deduction as number)
+    if (selfReferenceScore.totalScore != null && selfReferenceScore.totalScore !== '') {
+      data.self_total_score = integerOrEmpty(selfReferenceScore.totalScore)
+    }
+    const refBonus = toScoreNumberOrNull(selfReferenceScore.bonus)
+    const refDeduction = toScoreNumberOrNull(selfReferenceScore.deduction)
+    if (refBonus !== null && refDeduction !== null) {
+      data.self_adjustment_score_total = refBonus - refDeduction
     }
   }
   return data
@@ -225,15 +252,13 @@ export function formViewRuntimeDocument(formView: MyResultFormView | null): VFor
 }
 
 /** 自评区 form data：自评绑定 + 服务端自评合计（旧 formViewSelfFormData，:498-501） */
-export function formViewSelfFormData(formView: MyResultFormView | null): Record<string, unknown> {
+export function formViewSelfFormData(formView: MyResultFormView | null): PerfFormValueMap {
   if (!formView) return {}
   return mergeSelfReference({}, formView.selfContent, formView.selfScore)
 }
 
 /** 考核人区 form data：其 content 绑定 + 其服务端合计（旧 formViewEvaluatorFormData，:504-515） */
-export function formViewEvaluatorFormData(
-  evaluator: FormViewEvaluator | null
-): Record<string, unknown> {
+export function formViewEvaluatorFormData(evaluator: FormViewEvaluator | null): PerfFormValueMap {
   const content = evaluator && evaluator.content
   if (!content) return {}
   return buildFormData({

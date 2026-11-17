@@ -18,11 +18,13 @@ import {
   normalizeVFormDocument,
   omitUnboundRuntimeInputs
 } from '@/flow/dynamic-form'
-import type { VFormDocument } from '@/flow/dynamic-form'
+import type { VFormDocument, VFormWidget } from '@/flow/dynamic-form'
 import type {
   EvaluatorFormEnvelope,
   EvaluatorScoreDraft,
   EvaluatorScoreSaveBody,
+  PerfFormPrimitive,
+  PerfFormValueMap,
   PerfV2ComputedScore,
   PerfV2Period,
   RejectScoreBody,
@@ -105,7 +107,7 @@ function normalizeEditableValue(value: unknown, numeric: boolean): string {
  * 只读自评回显与总分行投影不计入。
  */
 export function editableSignature(
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   documentJson: VFormDocument | null,
   remark: unknown
 ): string {
@@ -149,10 +151,7 @@ export function collectEvaluatorScoreKeys(documentJson: VFormDocument | null): s
 }
 
 /** 深度遍历 widget 节点（旧 model:714-726） */
-function walkWidgets(
-  node: unknown,
-  visit: (widget: { type?: unknown; options?: Record<string, unknown> }) => void
-): void {
+function walkWidgets(node: unknown, visit: (widget: VFormWidget) => void): void {
   if (!node) return
   if (Array.isArray(node)) {
     node.forEach(function (item) {
@@ -161,13 +160,13 @@ function walkWidgets(
     return
   }
   if (typeof node !== 'object') return
-  const record = node as Record<string, unknown>
+  const record = node as VFormWidget
   if (record.type && record.options) {
-    visit(record as { type?: unknown; options?: Record<string, unknown> })
+    visit(record)
   }
   Object.keys(record).forEach(function (key) {
     if (key === 'options') return
-    walkWidgets(record[key], visit)
+    walkWidgets(record[key as keyof VFormWidget], visit)
   })
 }
 
@@ -190,9 +189,13 @@ export function prepareRuntimeDocument(
   return clone
 }
 
-/** null → ''（旧 model:748-750） */
-function integerOrEmpty(value: unknown): unknown {
-  return value == null ? '' : value
+/** null / "" → ''（旧 model:748-750） */
+function integerOrEmpty(value: unknown): PerfFormPrimitive {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+    return value
+  }
+  return String(value)
 }
 
 /** null → '' 文本（旧 model:752-754） */
@@ -200,9 +203,23 @@ function textOrEmpty(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-/** 服务端缺值的合计行中性显示（旧 model:757-759） */
-function displayOrDash(value: unknown): unknown {
-  return value == null ? '—' : value
+/** 服务端缺值（含 Jackson2Object 将 null 序列化出的 ""）的合计行中性显示（旧 model:757-759） */
+function displayOrDash(value: unknown): PerfFormPrimitive {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
+    return value
+  }
+  return String(value)
+}
+
+function toScoreNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'string' && value.trim() !== '') {
+    const num = Number(value)
+    if (Number.isFinite(num)) return num
+  }
+  return null
 }
 
 /**
@@ -212,8 +229,8 @@ function displayOrDash(value: unknown): unknown {
  */
 export function buildFormData(
   currentDraft: EvaluatorScoreDraft | null | undefined
-): Record<string, unknown> {
-  const data: Record<string, unknown> = {}
+): PerfFormValueMap {
+  const data: PerfFormValueMap = {}
   if (currentDraft && Array.isArray(currentDraft.kpiItems)) {
     currentDraft.kpiItems.forEach(function (item) {
       if (!item || !item.key) return
@@ -227,11 +244,11 @@ export function buildFormData(
     data.evaluator_deduction_reason = textOrEmpty(currentDraft.deductionReason)
   }
   const computed = (currentDraft?.computedScore ?? null) as PerfV2ComputedScore | null
-  const bonus = computed ? computed.bonus : null
-  const deduction = computed ? computed.deduction : null
+  const bonus = toScoreNumberOrNull(computed ? computed.bonus : null)
+  const deduction = toScoreNumberOrNull(computed ? computed.deduction : null)
   data.evaluator_kpi_score_total = displayOrDash(computed ? computed.kpiScore : null)
   data.evaluator_adjustment_score_total =
-    bonus != null && deduction != null ? Number(bonus) - Number(deduction) : '—'
+    bonus !== null && deduction !== null ? bonus - deduction : '—'
   data.evaluator_total_score = displayOrDash(computed ? computed.totalScore : null)
   return data
 }
@@ -243,11 +260,11 @@ export function buildFormData(
  * self 合分行。
  */
 export function mergeSelfReference(
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   selfContent: EvaluatorFormEnvelope['selfContent'],
   selfReferenceScore: unknown
-): Record<string, unknown> {
-  const data: Record<string, unknown> = Object.assign({}, formData || {})
+): PerfFormValueMap {
+  const data: PerfFormValueMap = Object.assign({}, formData || {})
   if (selfContent && Array.isArray(selfContent.kpiItems)) {
     selfContent.kpiItems.forEach(function (item) {
       if (!item || !item.key) return
@@ -264,11 +281,25 @@ export function mergeSelfReference(
     | { kpiScore?: unknown; totalScore?: unknown; bonus?: unknown; deduction?: unknown }
     | null
     | undefined
-  if (reference) {
-    if (reference.kpiScore != null) data.self_kpi_score_total = reference.kpiScore
-    if (reference.totalScore != null) data.self_total_score = reference.totalScore
-    if (reference.bonus != null && reference.deduction != null) {
-      data.self_adjustment_score_total = Number(reference.bonus) - Number(reference.deduction)
+  if (reference && typeof reference === 'object') {
+    if (
+      reference.kpiScore !== null &&
+      reference.kpiScore !== undefined &&
+      reference.kpiScore !== ''
+    ) {
+      data.self_kpi_score_total = integerOrEmpty(reference.kpiScore)
+    }
+    if (
+      reference.totalScore !== null &&
+      reference.totalScore !== undefined &&
+      reference.totalScore !== ''
+    ) {
+      data.self_total_score = integerOrEmpty(reference.totalScore)
+    }
+    const refBonus = toScoreNumberOrNull(reference.bonus)
+    const refDeduction = toScoreNumberOrNull(reference.deduction)
+    if (refBonus !== null && refDeduction !== null) {
+      data.self_adjustment_score_total = refBonus - refDeduction
     }
   }
   return data
@@ -301,7 +332,7 @@ export function buildSaveBody(
   period: PerfV2Period,
   scoreVersion: number,
   documentJson: VFormDocument | null,
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   remark: unknown
 ): EvaluatorScoreSaveBody {
   const data = formData || {}
@@ -379,7 +410,7 @@ export function buildSubmitBody(
  * 不设本地必填；keys 为空视为完整。服务端仍是权威。
  */
 export function isScoreFormComplete(
-  formData: Record<string, unknown> | null,
+  formData: PerfFormValueMap | null,
   documentJson: VFormDocument | null
 ): boolean {
   const keys = collectEvaluatorScoreKeys(documentJson)

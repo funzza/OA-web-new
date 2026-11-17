@@ -217,6 +217,14 @@ describe('周期发现（HISTORY 语义）与列表加载', () => {
     view.unmount()
     wrapper.unmount()
   })
+
+  it('P1-3 防回归：userInfo.staffId 为正整数字符串（如 "77"）时正常识别为有效考核人编号', async () => {
+    swStorage.set('userInfo', { staffId: '77' })
+    const { wrapper, oh } = await mountHarness()
+    expect(oh.evaluatorStaffIdValid.value).toBe(true)
+    expect(oh.page.evaluatorStaffId).toBe(77)
+    wrapper.unmount()
+  })
 })
 
 describe('列表失败态与分页', () => {
@@ -443,6 +451,48 @@ describe('处理命令（MAINTAIN/CORRECT）', () => {
     await findButton(wrapper, '放弃该命令')?.trigger('click')
     await flushPromises()
     expect(wrapper.text()).not.toContain('异议处理请求结果未知')
+    wrapper.unmount()
+  })
+
+  it('P1-3 防回归：提交更正遇后端确定性校验错误关闭后，重开同一处理项保留已填草稿，点取消则清空', async () => {
+    const validationErr = Object.assign(new Error('KPI 键未完全覆盖'), {
+      code: -1,
+      raw: {
+        code: -1,
+        message: 'KPI 键未完全覆盖',
+        data: { reasonCode: 'PERF_KPI_KEY_MISMATCH', details: [] }
+      }
+    })
+    vi.spyOn(perfApi, 'handleMyObjectionItem').mockRejectedValueOnce(validationErr as never)
+    const wrapper = await mountView()
+    await findButton(wrapper, '处理')?.trigger('click')
+    await flushPromises()
+    const correctRadio = wrapper
+      .findAll('.el-radio')
+      .find((item) => item.text().includes('更正本人评分'))
+    await correctRadio?.trigger('click')
+    await flushPromises()
+    await wrapper.find('.kpi-key input').setValue('kpi.1')
+    await wrapper.findAll('textarea')[0]?.setValue('更正说明草稿')
+    await findButton(wrapper, '提交更正')?.trigger('click')
+    await flushPromises()
+    expect(ElMessage.error).toHaveBeenCalledWith('KPI 键未完全覆盖')
+    expect(wrapper.findComponent(HandleItemDialog).props('open')).toBe(false)
+
+    // 重新点击同一行的「处理」，草稿保留
+    await findButton(wrapper, '处理')?.trigger('click')
+    await flushPromises()
+    expect((wrapper.find('.kpi-key input').element as HTMLInputElement).value).toBe('kpi.1')
+    expect((wrapper.findAll('textarea')[0]?.element as HTMLTextAreaElement).value).toBe(
+      '更正说明草稿'
+    )
+
+    // 点击「取消」后再次打开则重置为空
+    await findButton(wrapper, '取消')?.trigger('click')
+    await flushPromises()
+    await findButton(wrapper, '处理')?.trigger('click')
+    await flushPromises()
+    expect((wrapper.findAll('textarea')[0]?.element as HTMLTextAreaElement).value).toBe('')
     wrapper.unmount()
   })
 })

@@ -182,18 +182,14 @@ export function createEvaluatorScoreComputeds(
   })
 
   const scoreViewStaffName = computed(function (): string {
-    const form =
-      state.evaluatorForm.value &&
-      (state.evaluatorForm.value.form as Record<string, unknown> | undefined)
+    const form = state.evaluatorForm.value && state.evaluatorForm.value.form
     if (form && form.staffName) return String(form.staffName)
     const name = staffNameOf(state.selectedStaffId.value)
     return name || '未命名员工'
   })
 
   const scoreViewDeadline = computed(function (): string {
-    const form =
-      state.evaluatorForm.value &&
-      (state.evaluatorForm.value.form as Record<string, unknown> | undefined)
+    const form = state.evaluatorForm.value && state.evaluatorForm.value.form
     if (!form || !form.evaluatorDeadlineAt) return ''
     return formatDateTime(form.evaluatorDeadlineAt)
   })
@@ -229,8 +225,16 @@ export function createEvaluatorScoreComputeds(
     const draftScore = state.score.value?.currentDraft
       ? (state.score.value.currentDraft.computedScore as { totalScore?: unknown } | undefined)
       : null
-    const serverTotal = draftScore && draftScore.totalScore != null ? draftScore.totalScore : null
-    return reconcileScorePreview(liveScore.value.total, serverTotal as number | null)
+    const rawTotal = draftScore ? draftScore.totalScore : null
+    const serverTotal =
+      typeof rawTotal === 'number' && Number.isFinite(rawTotal)
+        ? rawTotal
+        : typeof rawTotal === 'string' &&
+            rawTotal.trim() !== '' &&
+            Number.isFinite(Number(rawTotal))
+          ? Number(rawTotal)
+          : null
+    return reconcileScorePreview(liveScore.value.total, serverTotal)
   })
 
   /** 报送弹窗候选恒为完整必报集合（不受列表筛选影响） */

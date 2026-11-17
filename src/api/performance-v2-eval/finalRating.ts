@@ -36,6 +36,14 @@ export interface FinalTargetsQuery {
   pageSize?: number
 }
 
+interface FinalTargetsRequestParams {
+  periodType?: string
+  periodKey?: string
+  orgId?: number
+  page?: number
+  pageSize?: number
+}
+
 /** 分页响应无效错误（旧 finalRatingApi.js:77-82 invalidFinalTargetsPageError） */
 function invalidFinalTargetsPageError() {
   return localGuardError(
@@ -81,7 +89,7 @@ export function getFinalTargets(
   period: PerfV2Period,
   options?: FinalTargetsQuery | number
 ): Promise<FinalTargetsData> {
-  const params: Record<string, unknown> = {
+  const params: FinalTargetsRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
   }

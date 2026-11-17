@@ -95,6 +95,7 @@ export function useFinalRating() {
     state.targets = []
     state.targetsError = null
     state.openDraft = null
+    state.lastTarget = null
     state.formLevelCode = ''
     state.formComment = ''
     state.isDrawerDirty = false
@@ -184,6 +185,7 @@ export function useFinalRating() {
       state.targets.find(function (item) {
         return item.orgId === target.orgId
       }) || (target as FinalTargetItem)
+    state.lastTarget = currentTarget
     const requestPeriod = {
       periodType: period.selectedPeriod.periodType,
       periodKey: period.selectedPeriod.periodKey
@@ -225,10 +227,21 @@ export function useFinalRating() {
     )
   }
 
-  /** 抽屉错误「重试」（旧 :710-714）：按当前 openDraft 重开详情 */
+  /** 模板事件入口：打开目标详情并收敛未捕获拒绝（错误态由 drawerError 承载） */
+  function openTargetDetailAction(target: { orgId?: number | null } | null): void {
+    openTargetDetail(target).catch(function (error) {
+      console.warn('[perf-v2-final] 评定详情读取失败:', error)
+    })
+  }
+
+  /** 抽屉错误「重试」（旧 :710-714）：优先按 openDraft，首次失败时回退 lastTarget 重开详情 */
   function reloadOpenDraft(): void {
-    if (state.openDraft && state.openDraft.orgId) {
-      openTargetDetail(state.openDraft)
+    const retryTarget =
+      state.openDraft && state.openDraft.orgId ? state.openDraft : state.lastTarget
+    if (retryTarget && retryTarget.orgId) {
+      openTargetDetail(retryTarget).catch(function (error) {
+        console.warn('[perf-v2-final] 评定详情重试失败:', error)
+      })
     }
   }
 
@@ -271,6 +284,7 @@ export function useFinalRating() {
           state.draftRequestSeq += 1
           state.isDrawerDirty = false
           state.openDraft = null
+          state.lastTarget = null
           done()
         })
         .catch(function () {})
@@ -278,6 +292,7 @@ export function useFinalRating() {
       state.draftRequestSeq += 1
       state.isDrawerDirty = false
       state.openDraft = null
+      state.lastTarget = null
       done()
     }
   }
@@ -403,6 +418,7 @@ export function useFinalRating() {
     loadTargets: loadTargets,
     retryLoadTargets: retryLoadTargets,
     openTargetDetail: openTargetDetail,
+    openTargetDetailAction: openTargetDetailAction,
     reloadOpenDraft: reloadOpenDraft,
     refreshTargetsAndOpenDraft: refreshTargetsAndOpenDraft,
     retryDiscovery: retryDiscovery,

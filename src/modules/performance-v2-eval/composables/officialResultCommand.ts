@@ -13,6 +13,7 @@
  */
 import { reasonOf } from '@/modules/performance-shared'
 import type { CorrectionExecuteBody } from '@/api/performance-v2-eval'
+import { isUnknownEvalResult, preservedResultOf } from './finalRatingErrors'
 import {
   codedError,
   extractPreviewAuthorityRef,
@@ -22,6 +23,9 @@ import {
   type OfficialItemRow,
   type ParsedPreview
 } from './officialResultModel'
+
+export { preservedResultOf }
+export const isUnknownOfficialResult = isUnknownEvalResult
 
 /**
  * 冻结的未知结果执行命令（旧 OfficialResult.vue:826-837）。传输层失败业务
@@ -170,7 +174,7 @@ export function buildExecuteBody(
 export function previewBodyHasDerivedField(body: unknown): boolean {
   if (!body || typeof body !== 'object') return false
   if (
-    Object.keys(body as Record<string, unknown>).some(function (key) {
+    Object.keys(body).some(function (key) {
       return DERIVED_FIELDS[key] === true
     })
   ) {
@@ -178,7 +182,7 @@ export function previewBodyHasDerivedField(body: unknown): boolean {
   }
   const draft = (body as { commandDraft?: unknown }).commandDraft
   if (!draft || typeof draft !== 'object') return false
-  return Object.keys(draft as Record<string, unknown>).some(function (key) {
+  return Object.keys(draft).some(function (key) {
     return DERIVED_FIELDS[key] === true
   })
 }
@@ -186,7 +190,7 @@ export function previewBodyHasDerivedField(body: unknown): boolean {
 /** 执行体黑名单防御（旧 executeBodyHasDerivedField，officialResultModel.js:378-381） */
 export function executeBodyHasDerivedField(body: unknown): boolean {
   if (!body || typeof body !== 'object') return false
-  return Object.keys(body as Record<string, unknown>).some(function (key) {
+  return Object.keys(body).some(function (key) {
     return DERIVED_FIELDS[key] === true
   })
 }
@@ -241,46 +245,6 @@ export function canExecuteNow(
     return false
   }
   return pathResultVersionMatchesPreview(item, preview)
-}
-
-/**
- * 把新 core 请求路径下发的 rejection 归一化为旧语义的保留失败 Result
- * （适配范式与 mutualEvaluationModel.preservedResultOf 一致，鸭子判定，
- * 不在模块层 import @/core/http）。新 core（preserveResultError）业务失败
- * reject 为 BusinessError{code,message,raw=Result}（src/core/http/
- * instance.ts:164-167），传输/HTTP 失败 reject 为
- * BusinessError{code:status??-1,raw=response.data??axios错误}
- * （instance.ts:205-211）——BusinessError.code 恒为数值，不能直接喂
- * performance-shared 中「按顶层数值 code 判已知/读 data.reasonCode」的旧
- * 谓词。故无条件解 raw：
- * - 业务失败：raw 是原始 Result → reasonOf/isPermissionError/陈旧族分类与旧等价；
- * - 本地守卫错误：无 raw 原样透传（自带数值 code 与 .data）；
- * - 传输/HTTP 失败：raw 为 axios 错误等非 Result 对象 → 判业务结果未知。
- */
-export function preservedResultOf(error: unknown): unknown {
-  const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && 'raw' in record) {
-    return record.raw
-  }
-  return error
-}
-
-/**
- * 本页旧 isUnknownResultError 语义（resultReasons:196-198，经解 raw 适配）：
- * 凡解包后不是「顶层数值 code 的 Result 对象」的 rejection，业务结果未知
- * （传输层失败），必须冻结 {action,method,path,orgId,resultVersionId,body,key}
- * 并以同一 Idempotency-Key 重放。注意：新 core 的 BusinessError.code 恒为
- * 数值，严禁直接对本层 rejection 调 performance-shared 的 isUnknownResultError。
- */
-export function isUnknownOfficialResult(error: unknown): boolean {
-  const result = preservedResultOf(error)
-  return Boolean(
-    !(
-      result &&
-      typeof result === 'object' &&
-      typeof (result as { code?: unknown }).code === 'number'
-    )
-  )
 }
 
 /** 版本陈旧族错误分类（旧 isCorrectionStaleError，officialResultModel.js:403-410，经解 raw 适配） */

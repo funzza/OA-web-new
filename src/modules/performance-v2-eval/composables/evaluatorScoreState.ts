@@ -8,16 +8,43 @@
  */
 import { reactive, ref } from 'vue'
 import type { VFormDocument } from '@/flow/dynamic-form'
-import type { EvaluatorFormEnvelope, ScoreEnvelope } from '@/api/performance-v2-eval'
+import type {
+  EvaluatorFormEnvelope,
+  EvaluatorScoreSaveBody,
+  PerfFormOptionMap,
+  PerfFormValueMap,
+  RejectScoreBody,
+  ScoreEnvelope,
+  SubmitScoresBody
+} from '@/api/performance-v2-eval'
 import type { ParsedAssignments } from './evaluatorScoreModel'
 
-/** 一次冻结评分命令（保存/驳回/报送共用形状，同幂等键重放） */
-export interface ScoreCommand {
-  action: 'save' | 'reject' | 'submit'
-  staffId: number | null
-  body: unknown
+/** 一次冻结评分保存命令 */
+export interface SaveScoreCommand {
+  action: 'save'
+  staffId: number
+  body: EvaluatorScoreSaveBody
   key: string
 }
+
+/** 一次冻结评分驳回命令 */
+export interface RejectScoreCommand {
+  action: 'reject'
+  staffId: number | null
+  body: RejectScoreBody
+  key: string
+}
+
+/** 一次冻结评分报送命令 */
+export interface SubmitScoreCommand {
+  action: 'submit'
+  staffId: null
+  body: SubmitScoresBody
+  key: string
+}
+
+/** 一次冻结评分命令（保存/驳回/报送判别联合，同幂等键重放） */
+export type ScoreCommand = SaveScoreCommand | RejectScoreCommand | SubmitScoreCommand
 
 /** 行级报送阻断条目（source: current=当前员工 / assignment=已选未完成 / drift=漂移） */
 export interface SubmitBlocker {
@@ -74,8 +101,8 @@ export function createEvaluatorScoreState() {
   const renderReady = ref(false)
   const rendererGeneration = ref(0)
   const renderFormJson = ref<VFormDocument | null>(null)
-  const formData = ref<Record<string, unknown>>({})
-  const optionData = ref<Record<string, unknown>>({})
+  const formData = ref<PerfFormValueMap>({})
+  const optionData = ref<PerfFormOptionMap>({})
   const remark = ref('')
   /** 上一次权威渲染落定后采集的可编辑输入基线（旧 cleanEditableSignature） */
   const cleanEditableSignature = ref('')

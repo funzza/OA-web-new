@@ -8,53 +8,14 @@
  */
 import { reasonOf } from '@/modules/performance-shared'
 import type { WithdrawCommandDraft, WithdrawExecuteBody } from '@/api/performance-v2-eval'
+import { isUnknownEvalResult, preservedResultOf } from './finalRatingErrors'
 import { buildPreviewBody } from './mutualWithdrawModel'
 import type { WithdrawPeriodLike, WithdrawalCandidateRow } from './mutualWithdrawModel'
 
 /* ---------------------------------------------------------------- 失败分类 */
 
-/**
- * 把新 core 请求路径下发的 rejection 归一化为旧语义的保留失败 Result
- * （适配范式与 selfFormModel/mutualEvaluationModel.preservedResultOf 一致，
- * 复核采纳）。
- * 新 core（preserveResultError）业务失败 reject 为
- * BusinessError{code,message,raw=Result}，传输/HTTP 失败 reject 为
- * BusinessError{code:status??-1,raw=response.data??axios错误}
- * （src/core/http/instance.ts:206-211）——BusinessError.code 恒为数值，
- * 不能直接喂「按顶层数值 code 判已知」的旧谓词。故无条件解 raw：
- * - 业务失败：raw 是原始 Result → reasonCode 分类与 messageOf 与旧等价；
- * - 本地守卫错误：无 raw 原样透传（自带数值 code 与 .data）；
- * - 传输/HTTP 失败：raw 为 axios 错误等非 Result 对象 → 旧谓词判未知。
- * 鸭子判定，不在模块层 import @/core/http。
- */
-export function preservedResultOf(error: unknown): unknown {
-  const record = error as { raw?: unknown } | null
-  if (record && typeof record === 'object' && 'raw' in record) {
-    return record.raw
-  }
-  return error
-}
-
-/**
- * 本页旧 isUnknownResultError 语义（resultReasons:196-198，经解 raw 适配）：
- * 凡解包后不是「顶层数值 code 的 Result 对象」的 rejection，业务结果未知
- * （传输层失败），必须冻结 {action, body, key} 并以同一 Idempotency-Key
- * 重放。逐分支与旧链路等价：业务失败 raw 为数值 code Result → false；
- * 本地守卫错误自带数值 code → false；传输/HTTP 失败 raw 为 axios 错误等
- * 非数值 code 对象 → true（旧路径 reject 的正是原始 axios 错误，同样判
- * 未知）。注意：新 core 的 BusinessError.code 恒为数值，严禁直接对本层
- * rejection 调 performance-shared 的 isUnknownResultError。
- */
-export function isUnknownWithdrawResult(error: unknown): boolean {
-  const result = preservedResultOf(error)
-  return Boolean(
-    !(
-      result &&
-      typeof result === 'object' &&
-      typeof (result as { code?: unknown }).code === 'number'
-    )
-  )
-}
+export { preservedResultOf }
+export const isUnknownWithdrawResult = isUnknownEvalResult
 
 /**
  * 撤回过期/漂移六码集合（旧 mutualWithdrawModel.js:308-317

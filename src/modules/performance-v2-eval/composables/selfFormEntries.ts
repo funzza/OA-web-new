@@ -28,7 +28,7 @@ export function isEntriesPayload(data: unknown): data is {
 }
 
 /** 仅放行 MONTHLY/QUARTERLY 且 periodKey 非空字符串的条目（旧 :16-21） */
-export function isOpenableEntry(entry: unknown): entry is PerfV2Period & Record<string, unknown> {
+export function isOpenableEntry(entry: unknown): entry is PerfV2Period {
   const record = entry as { periodType?: unknown; periodKey?: unknown } | null
   return Boolean(
     record &&

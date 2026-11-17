@@ -100,6 +100,22 @@ export interface HandlingItemsQuery {
   pageSize?: number
 }
 
+interface HandlingItemsRequestParams {
+  periodType: string
+  periodKey: string
+  status?: string
+  page?: number
+  pageSize?: number
+}
+
+interface HandleObjectionItemBody {
+  period: PerfV2Period
+  action: 'MAINTAIN' | 'CORRECT'
+  resolutionNote: string
+  expectedVersion: number
+  correction?: ObjectionCorrection | null
+}
+
 /**
  * 读取登录考核人自己在显式周期的异议处理项（后端#81 考核人投影；每行携带
  * itemVersion——条目命令唯一 expectedVersion 来源，异议主记录 version 不在此
@@ -112,11 +128,11 @@ export function getMyHandlingItems(
   period: PerfV2Period,
   params?: HandlingItemsQuery
 ): Promise<HandlingItemsData> {
-  const query: Record<string, unknown> = {
-    periodType: period && period.periodType,
-    periodKey: period && period.periodKey
-  }
   requirePeriod(period)
+  const query: HandlingItemsRequestParams = {
+    periodType: period.periodType,
+    periodKey: period.periodKey
+  }
   if (params && typeof params.status === 'string' && params.status) {
     query.status = params.status
   }
@@ -184,7 +200,7 @@ export function handleMyObjectionItem(
     )
   }
   const key = idempotencyKey || generateIdempotencyKey()
-  const body: Record<string, unknown> = {
+  const body: HandleObjectionItemBody = {
     period: {
       periodType: period.periodType,
       periodKey: period.periodKey

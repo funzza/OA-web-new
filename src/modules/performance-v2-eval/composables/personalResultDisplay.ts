@@ -16,6 +16,127 @@ export const RESULT_VIEWS = {
 
 export type ResultViewName = (typeof RESULT_VIEWS)[keyof typeof RESULT_VIEWS]
 
+/** GET /results/me 解包后的 data 面（旧 envelope.data，personalResultModel.js:218-239） */
+export interface PersonalResultDataPayload {
+  staffId?: unknown
+  period?: unknown
+  currentResult?: unknown
+}
+
+/** 员工结果行内部只读子块（方案/系数/部门联动/综合参考） */
+export interface PersonalResultSubProjection {
+  linked?: unknown
+  coefficient?: unknown
+  finalGrade?: unknown
+  calculationCoefficient?: unknown
+  reason?: unknown
+  schemeId?: unknown
+  schemeName?: unknown
+  displayValue?: unknown
+  value?: unknown
+  status?: unknown
+}
+
+/** 员工考核结果行结构（对应后端 currentResult） */
+export interface PersonalResultRowRecord {
+  resultId?: unknown
+  status?: unknown
+  published?: unknown
+  resultVersion?: unknown
+  resultRowVersion?: unknown
+  evaluators?: unknown
+  weightedRawScore?: unknown
+  personalGrade?: unknown
+  personalScheme?: unknown
+  personalCoefficient?: unknown
+  department?: unknown
+  comprehensiveReference?: unknown
+  publishedAt?: unknown
+  confirmation?: unknown
+  objections?: unknown
+  actions?: unknown
+}
+
+/** 解析产出的员工结果响应载荷 */
+export interface PersonalResultParsed {
+  staffId: unknown
+  period: { periodType: string; periodKey: string } | null
+  currentResult: PersonalResultRowRecord | null
+}
+
+/** 未发布视图展示投影（旧 unpublishedDisplay，:254-263） */
+export interface UnpublishedDisplay {
+  resultId: unknown
+  status: unknown
+  published: false
+  resultVersion: unknown
+  resultRowVersion: unknown
+}
+
+/** 已发布视图展示投影（旧 publishedDisplay，:270-292，冻结 §18.3 员工可见字段） */
+export interface PublishedDisplay {
+  resultId: unknown
+  status: unknown
+  published: true
+  resultVersion: unknown
+  resultRowVersion: unknown
+  evaluators: unknown[]
+  weightedRawScore: unknown
+  personalGrade: unknown
+  personalScheme: PersonalResultSubProjection | null
+  personalCoefficient: PersonalResultSubProjection | null
+  department: PersonalResultSubProjection | null
+  comprehensiveReference: PersonalResultSubProjection | null
+  publishedAt: unknown
+  confirmation: ConfirmationProjection | null
+  objections: ObjectionRowProjection[] | null
+  actions: ResultActionsProjection | null
+}
+
+/** 确认投影 10 字段（旧 CONFIRMATION_FIELDS，:139-150） */
+export interface ConfirmationProjection {
+  confirmationId: unknown
+  roundNo: unknown
+  status: unknown
+  confirmationDeadlineAt: unknown
+  interactionDeadlineAt: unknown
+  applicableDeadline: unknown
+  resultDataLocked: unknown
+  hardLockAt: unknown
+  confirmedAt: unknown
+  confirmedByStaffId: unknown
+}
+
+/** 结果动作块投影（旧 parseResultActions，:388-406） */
+export interface ResultActionsProjection {
+  canConfirm: boolean
+  canObject: boolean
+  deadline: string | null
+  closedReason: string | null
+}
+
+/** 结果根内嵌异议投影行 3 字段（旧 OBJECTION_ROW_FIELDS，:171-175） */
+export interface ObjectionRowProjection {
+  objectionId: unknown
+  status: unknown
+  submittedAt: unknown
+}
+
+/** 本人异议进度行 5 字段（旧 OWN_OBJECTION_MASTER_FIELDS，:178-184） */
+export interface OwnObjectionRow {
+  objectionId: unknown
+  resultId: unknown
+  status: unknown
+  submittedAt: unknown
+  finalizedAt: unknown
+}
+
+/** 确认/异议命令坐标：expectedVersion 唯一来源是该行 resultRowVersion */
+export interface PersonalResultCommand {
+  resultId: number
+  expectedVersion: number
+}
+
 /** 结果根状态枚举（旧 RESULT_STATUS，personalResultModel.js:28-40） */
 export const RESULT_STATUS = {
   PENDING_DEPARTMENT_RESULT: 'PENDING_DEPARTMENT_RESULT',

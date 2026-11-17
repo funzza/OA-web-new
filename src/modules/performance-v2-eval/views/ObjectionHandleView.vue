@@ -195,6 +195,7 @@
  */
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import type { ObjectionCorrectionDiff } from '@/api/performance-v2-eval'
 import { useObjectionHandle } from '../composables/useObjectionHandle'
 import ObjectionItemsPanel from '../components/objectionHandle/ObjectionItemsPanel.vue'
 import HandleItemDialog from '../components/objectionHandle/HandleItemDialog.vue'
@@ -236,10 +237,7 @@ const hasValidPeriod = periodControl.hasValidPeriod
 const outcomeCorrection = computed(() => {
   const correction = page.outcome && page.outcome.correction
   if (!correction || typeof correction !== 'object') return null
-  return correction as {
-    previous?: Record<string, unknown> | null
-    corrected?: Record<string, unknown> | null
-  }
+  return correction as ObjectionCorrectionDiff
 })
 
 function goBack(): void {

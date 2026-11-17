@@ -107,12 +107,20 @@ export function useObjectionHandle() {
 
   /**
    * 冻结的条目命令路径需要登录考核人本人 staffId（旧 VUE:427-435）。缺失或
-   * 非正整数时页面整体只读，不提供任何写入。
+   * 非正整数时页面整体只读，不提供任何写入。兼容缓存中存储十进制正整数字符串的形态。
    */
   function readUserInfoStaffId(): number | null {
     const userInfo = swStorage.get<{ staffId?: unknown }>('userInfo')
     const staffId = userInfo && userInfo.staffId
-    return isPositiveInt(staffId) ? staffId : null
+    if (isPositiveInt(staffId)) return staffId
+    if (typeof staffId === 'string') {
+      const trimmed = staffId.trim()
+      if (/^[1-9]\d*$/.test(trimmed)) {
+        const parsed = Number(trimmed)
+        return isPositiveInt(parsed) ? parsed : null
+      }
+    }
+    return null
   }
 
   const evaluatorStaffIdValid = computed(() => isPositiveInt(page.evaluatorStaffId))

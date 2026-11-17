@@ -41,6 +41,16 @@ export interface DepartmentHistoryQuery {
   pageSize?: number
 }
 
+interface DepartmentHistoryRequestParams {
+  periodMode: 'MONTH' | 'QUARTER'
+  periodKey: string
+  orgId?: number
+  status?: string
+  regime?: string
+  cursor?: string | number
+  pageSize?: number
+}
+
 /**
  * 将发现周期 periodType 映射为历史的 periodMode：MONTHLY→MONTH、
  * QUARTERLY→QUARTER；其余类型 fail closed，绝不由当前日期推断周期
@@ -75,7 +85,7 @@ export function getDepartmentResultHistory(
     throw invalidPeriodSelectorError('历史查询需要显式考核周期 (periodType, periodKey)')
   }
   const periodMode = periodTypeToPeriodMode(period.periodType)
-  const params: Record<string, unknown> = {
+  const params: DepartmentHistoryRequestParams = {
     periodMode: periodMode,
     periodKey: period.periodKey
   }

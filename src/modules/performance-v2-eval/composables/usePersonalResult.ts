@@ -248,7 +248,7 @@ export function usePersonalResult() {
   // ---- 周期发现（HISTORY 冻结表按路由解析，共享 composable 注入 api） ----
   const periodDiscovery = usePeriodDiscovery({
     discover: discoverPeriods,
-    route: route as unknown as { path?: string; query?: Record<string, unknown> },
+    route,
     beforePeriodChange,
     onPeriodChanged
   })

@@ -93,6 +93,11 @@ export function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && value > 0 && Math.floor(value) === value
 }
 
+/** 可选数值字段归一化（兼容 Jackson2Object 将 null 序列化为 "" 的场景） */
+export function nullableNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
 /** 正式结果原始对象 → 投影（缺省 {exists:false} 族） */
 export function normalizeOfficialResult(raw: unknown): FinalOfficialResultProjection {
   if (raw && typeof raw === 'object') {
@@ -107,10 +112,10 @@ export function normalizeOfficialResult(raw: unknown): FinalOfficialResultProjec
     return {
       exists: Boolean(record.exists),
       status: (record.status as string) || '',
-      deptResultVersion:
-        record.deptResultVersion != null ? (record.deptResultVersion as number) : null,
-      levelCode: record.levelCode != null ? String(record.levelCode) : null,
-      comment: record.comment != null ? String(record.comment) : null,
+      deptResultVersion: nullableNumber(record.deptResultVersion),
+      levelCode:
+        record.levelCode != null && record.levelCode !== '' ? String(record.levelCode) : null,
+      comment: record.comment != null && record.comment !== '' ? String(record.comment) : null,
       effectiveAt: (record.effectiveAt as string) || null
     }
   }
@@ -194,7 +199,7 @@ export function parseFinalTargetsEnvelope(
     }
 
     const deptPeriod: FinalDeptPeriodProjection = {
-      id: item.deptPeriod.id != null ? (item.deptPeriod.id as number) : null,
+      id: nullableNumber(item.deptPeriod.id),
       version: item.deptPeriod.version
     }
 
@@ -203,7 +208,7 @@ export function parseFinalTargetsEnvelope(
         ? {
             exists: Boolean(item.draftRoot.exists),
             status: (item.draftRoot.status as string) || '',
-            id: item.draftRoot.id != null ? (item.draftRoot.id as number) : null
+            id: nullableNumber(item.draftRoot.id)
           }
         : { exists: false, status: '', id: null }
 
