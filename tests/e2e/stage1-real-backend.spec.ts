@@ -130,6 +130,17 @@ async function clickSidebarLeaf(page: Page, leafPath: string): Promise<void> {
   }
   const leafLink = page.locator('.sidebar-nav-menu').locator(leafSelector).first()
   await expect(leafLink).toBeVisible()
+  // T-0056 真机实测加固：el-sub-menu 展开过渡动画期间叶子链接容器仍在位移，此时点击会因
+  // 落点漂移误触子菜单标题（菜单被折叠、路由不跳转；快照见验收报告）。等待叶子链接纵坐标
+  // 在两轮采样间不再变化（动画落定）后再点击；仅消除点击时序漂移，不改变任何断言强度。
+  let previousY = Number.NaN
+  for (let i = 0; i < 20; i++) {
+    const box = await leafLink.boundingBox()
+    const y = box ? Math.round(box.y) : -1
+    if (y >= 0 && y === previousY) break
+    previousY = y
+    await page.waitForTimeout(100)
+  }
   await leafLink.click()
 }
 
