@@ -131,8 +131,8 @@ function handleAdd() {
 }
 
 /** 打开编辑弹窗并回填行数据（旧 :216-219 onUpdate） */
-function handleEdit(row: ProcAppItem | Record<string, unknown>) {
-  currentApp.value = row as ProcAppItem
+function handleEdit(row: ProcAppItem) {
+  currentApp.value = row
   dialogVisible.value = true
 }
 
@@ -160,29 +160,27 @@ async function handleBatchDelete() {
 }
 
 /** 单行删除（旧 :222-231 onDelete，确认文案按任务卡口径） */
-async function handleDelete(row: ProcAppItem | Record<string, unknown>) {
-  const app = row as ProcAppItem
+async function handleDelete(app: ProcAppItem) {
   if (!(await confirmAction('您确认删除选中的信息吗？'))) {
     return
   }
-  await deleteProcAppApi(app.seqId as number | string)
+  await deleteProcAppApi(app.seqId ?? '')
   ElMessage.success('删除成功！')
   loadAppData()
 }
 
 /** 单行启用/停用（对齐旧 :314-331 onEnable） */
-async function handleToggleState(row: ProcAppItem | Record<string, unknown>) {
-  const app = row as ProcAppItem
+async function handleToggleState(app: ProcAppItem) {
   const isEnabled = Number(app.state) === 1
   const actionText = isEnabled ? '停用' : '启用'
   if (!(await confirmAction(`您确定${actionText}【${app.modName}】模板吗？`))) {
     return
   }
   if (isEnabled) {
-    await disableProcAppApi(app.seqId as number | string)
+    await disableProcAppApi(app.seqId ?? '')
     ElMessage.success('已停用！')
   } else {
-    await enableProcAppApi(app.seqId as number | string)
+    await enableProcAppApi(app.seqId ?? '')
     ElMessage.success('已启用！')
   }
   loadAppData()

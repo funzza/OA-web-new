@@ -28,7 +28,9 @@ export interface FlowCateItem {
   state?: number
   deleteMark?: number
   createTime?: string
-  [key: string]: unknown
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程类型模板行数据（GET /wf/cate/mod/page、GET /wf/cate/mod/list） */
@@ -41,7 +43,9 @@ export interface FlowCateModItem {
   state?: number
   deleteMark?: number
   createTime?: string
-  [key: string]: unknown
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程信息行数据（GET /wf/page、GET /wf/list） */
@@ -50,6 +54,8 @@ export interface FlowInfoItem {
   wfModId?: number | string
   entId?: number | string
   wfName?: string
+  wfCode?: string
+  initial?: string
   wfCateId?: number | string
   wfCateName?: string
   wfDesc?: string
@@ -60,7 +66,9 @@ export interface FlowInfoItem {
   isCommon?: number
   deleteMark?: number
   createTime?: string
-  [key: string]: unknown
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程信息模板行数据（GET /wf/mod/page、GET /wf/mod/listCanAddWfMod） */
@@ -68,8 +76,10 @@ export interface FlowInfoModItem {
   wfModId?: number | string
   wfName?: string
   wfCode?: string
+  initial?: string
   cateModId?: number | string
   wfCateModName?: string
+  wfCateName?: string
   baseUrl?: string
   mobUrl?: string
   state?: number
@@ -79,29 +89,29 @@ export interface FlowInfoModItem {
   isCommon?: number
   deleteMark?: number
   createTime?: string
-  [key: string]: unknown
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程类型分页查询参数（对照 fm_cate/Index.vue:92-99） */
 export interface FlowCateQueryParams {
   cateName?: string
   state?: number | string | null
-  entId?: string
+  entId?: string | number
   deleteMark?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /** 流程类型模板分页查询参数（对照 fm_cate_mod/Index.vue:79-86） */
 export interface FlowCateModQueryParams {
   cateName?: string
   state?: number | string | null
-  entId?: string
+  entId?: string | number
   deleteMark?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /** 流程信息分页查询参数（对照 fm_info/Index.vue:98-106） */
@@ -109,11 +119,10 @@ export interface FlowInfoQueryParams {
   wfName?: string
   wfCateId?: string | number
   state?: number | string | null
-  entId?: string
+  entId?: string | number
   deleteMark?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /** 流程信息模板分页查询参数（对照 fm_info_mod/Index.vue:92-100） */
@@ -121,24 +130,22 @@ export interface FlowInfoModQueryParams {
   wfName?: string
   cateModId?: string | number
   state?: number | string | null
-  entId?: string
+  entId?: string | number
   deleteMark?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /** 流程类型新增/修改请求体（对照 fm_cate/Edit.vue:44-84） */
 export interface FlowCateSavePayload {
   wfCateId?: number | string
-  entId?: string
+  entId?: string | number
   cateModId?: number | string
   cateName?: string
   cateIcon?: string
   sort?: number | string
   state?: number
   cateDesc?: string
-  [key: string]: unknown
 }
 
 /** 流程类型模板新增/修改请求体（对照 fm_cate_mod/Edit.vue:46-78） */
@@ -149,20 +156,18 @@ export interface FlowCateModSavePayload {
   sort?: number | string
   state?: number
   cateDesc?: string
-  [key: string]: unknown
 }
 
 /** 流程信息新增/修改请求体（对照 fm_info/Edit.vue:47-86） */
 export interface FlowInfoSavePayload {
   wfId?: number | string
-  entId?: string
+  entId?: string | number
   wfName?: string
   wfCateId?: number | string | null
   state?: number
   wfDesc?: string
   sort?: number | string
   isCommon?: number
-  [key: string]: unknown
 }
 
 /** 流程信息模板新增/修改请求体（对照 fm_info_mod/Edit.vue:88-143） */
@@ -178,7 +183,6 @@ export interface FlowInfoModSavePayload {
   wfDesc?: string
   sort?: number | string
   isCommon?: number
-  [key: string]: unknown
 }
 
 /** 批量操作 ID 数组请求体（deleteBatch / enableBatch / disableBatch） */
@@ -188,8 +192,7 @@ export type BatchIdsPayload = Array<number | string>
 export interface FlowRelaWfSavePayload {
   wfId?: number | string
   relaWfIds?: string
-  entId?: string
-  [key: string]: unknown
+  entId?: string | number
 }
 
 // ==================== 流程类型（/wf/cate/*） ====================
@@ -200,7 +203,7 @@ export function pageFlowCateApi(params: FlowCateQueryParams): Promise<PageResult
 }
 
 /** 流程类型下拉列表：GET /wf/cate/list */
-export function listFlowCateApi(params?: Record<string, unknown>): Promise<FlowCateItem[]> {
+export function listFlowCateApi(params?: FlowCateQueryParams): Promise<FlowCateItem[]> {
   return http.get<FlowCateItem[]>('/wf/cate/list', params)
 }
 
@@ -259,7 +262,7 @@ export function pageFlowCateModApi(
 }
 
 /** 流程类型模板下拉列表：GET /wf/cate/mod/list */
-export function listFlowCateModApi(params?: Record<string, unknown>): Promise<FlowCateModItem[]> {
+export function listFlowCateModApi(params?: FlowCateModQueryParams): Promise<FlowCateModItem[]> {
   return http.get<FlowCateModItem[]>('/wf/cate/mod/list', params)
 }
 
@@ -301,7 +304,7 @@ export function pageFlowInfoApi(params: FlowInfoQueryParams): Promise<PageResult
 }
 
 /** 流程信息下拉列表：GET /wf/list */
-export function listFlowInfoApi(params?: Record<string, unknown>): Promise<FlowInfoItem[]> {
+export function listFlowInfoApi(params?: FlowInfoQueryParams): Promise<FlowInfoItem[]> {
   return http.get<FlowInfoItem[]>('/wf/list', params)
 }
 

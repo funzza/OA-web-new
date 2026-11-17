@@ -129,12 +129,12 @@ export function formatNodeLoc(x: number, y: number): string {
 }
 
 /** 安全解析 JSON 字符串数组字段，失败返回 [] */
-function parseJsonArray(raw: unknown): unknown[] {
-  if (Array.isArray(raw)) return raw
+function parseJsonArray<T>(raw: unknown): T[] {
+  if (Array.isArray(raw)) return raw as T[]
   if (typeof raw !== 'string' || raw.trim() === '') return []
   try {
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? (parsed as T[]) : []
   } catch {
     return []
   }
@@ -148,26 +148,26 @@ function parseJsonArray(raw: unknown): unknown[] {
 export function parseGraphLinksModel(detail?: ProcModDetailData | null): GraphLinksModel {
   if (!detail) return { nodes: [], links: [] }
 
-  const rawNodes = parseJsonArray(detail.nodeDataArray)
-  const rawLinks = parseJsonArray(detail.linkDataArray)
+  const rawNodes = parseJsonArray<Partial<ModFlowNode>>(detail.nodeDataArray)
+  const rawLinks = parseJsonArray<Partial<ModFlowLink>>(detail.linkDataArray)
 
   const nodes: ModFlowNode[] = rawNodes.map((raw) => {
-    const item = (raw ?? {}) as Record<string, unknown>
+    const item: Partial<ModFlowNode> = raw ?? {}
     return {
       ...item,
       key: String(item.key ?? ''),
       stepType: normalizeStepType(item.stepType)
-    } as ModFlowNode
+    }
   })
 
   const links: ModFlowLink[] = rawLinks.map((raw) => {
-    const item = (raw ?? {}) as Record<string, unknown>
+    const item: Partial<ModFlowLink> = raw ?? {}
     return {
       ...item,
       lineId: String(item.lineId ?? ''),
       from: String(item.from ?? ''),
       to: String(item.to ?? '')
-    } as ModFlowLink
+    }
   })
 
   return { nodes, links }
@@ -251,7 +251,9 @@ export function checkFlowDiagramData(nodes: ModFlowNode[], links: ModFlowLink[])
   let hasEndNode = false
   for (const item of nodes) {
     const stepType = normalizeStepType(item.stepType)
-    if (stepType === WfStepType.TASK && !item.tacheId) {
+    const rawTacheId =
+      item.tacheId !== undefined && item.tacheId !== null ? String(item.tacheId).trim() : ''
+    if (stepType === WfStepType.TASK && (!rawTacheId || rawTacheId === '0')) {
       return '有工作节点未配置环节，请双击该节点配置环节。'
     }
     if (stepType === WfStepType.START) hasStartNode = true

@@ -76,6 +76,11 @@ describe('flowCenterPure 纯函数测试', () => {
         '/flow/modApply?draft=1&wfModId=m202&tacheCode=wfApply'
       )
     })
+
+    it('baseUrl 为空或空白字符串时安全返回空串，避免拼出孤立查询串', () => {
+      expect(buildFlowLaunchPath('', 101, false)).toBe('')
+      expect(buildFlowLaunchPath('   ', 'm202', true)).toBe('')
+    })
   })
 
   describe('buildFlowDetailPath 流程详情 URL 拼接', () => {

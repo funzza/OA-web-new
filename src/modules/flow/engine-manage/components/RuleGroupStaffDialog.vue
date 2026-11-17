@@ -185,7 +185,6 @@ async function onConfirm() {
     v-model="visible"
     title="添加员工"
     width="640px"
-    :append-to-body="false"
     :confirm-loading="submitting"
     @confirm="onConfirm"
   >

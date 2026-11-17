@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { validateTacheForm } from '@/modules/flow/engine-manage/composables/useTacheManage'
-import { validateProcModForm } from '@/modules/flow/engine-manage/composables/useProcModManage'
+import {
+  toProcModForm,
+  validateProcModForm
+} from '@/modules/flow/engine-manage/composables/useProcModManage'
 import { validateProcAppForm } from '@/modules/flow/engine-manage/composables/useFlowApply'
 import {
   validateFlowGroupForm,
@@ -29,6 +32,7 @@ import {
   getTacheGridStateLabel,
   getTacheRuleAttach,
   isNewTacheRule,
+  normalizeEngineNumber,
   resolveRoutingModeLabel,
   validateTacheRuleForm
 } from '@/modules/flow/engine-manage/composables/engineManagePure'
@@ -647,5 +651,21 @@ describe('模块表单校验纯函数（各 composable 导出）', () => {
     expect(validateVirtualOrgForm({ ...base, fullName: 'x'.repeat(51) })).toBe('名称不超过50字')
     expect(validateVirtualOrgForm({ ...base, orgCode: '' })).toBe('请输入部门编码')
     expect(validateVirtualOrgForm({ ...base, orgCode: 'x'.repeat(21) })).toBe('编码不超过20字')
+  })
+
+  it('normalizeEngineNumber 与 toProcModForm：空串不会误转为 0，工作节点 tacheId=0 同样拦截', () => {
+    expect(normalizeEngineNumber('', 1)).toBe(1)
+    expect(normalizeEngineNumber('   ', 5)).toBe(5)
+    expect(normalizeEngineNumber(0, 1)).toBe(0)
+    const modForm = toProcModForm({ modName: '模板', state: '', modType: '', sort: '' })
+    expect(modForm.state).toBe(1)
+    expect(modForm.modType).toBe(1)
+    expect(modForm.sort).toBe(10)
+
+    const zeroTacheDiagram = validDiagram()
+    zeroTacheDiagram.nodes[1].tacheId = '0'
+    expect(checkFlowDiagramData(zeroTacheDiagram.nodes, zeroTacheDiagram.links)).toBe(
+      '有工作节点未配置环节，请双击该节点配置环节。'
+    )
   })
 })

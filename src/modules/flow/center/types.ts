@@ -54,7 +54,6 @@ export interface FlowUrgeTaskModel {
   isSendSms: number | string
   content: string
   urgeMsgs: FlowTaskItem[]
-  [key: string]: unknown
 }
 
 /** 流程详情跳转行的基本参数契约（对照 Index.vue:561-574） */
@@ -66,7 +65,6 @@ export interface FlowDetailRowLike {
   taskId?: number | string
   isH?: number | string | null
   userId?: number | string
-  [key: string]: unknown
 }
 
 export type { FlowCenterQueryParams, FlowTaskItem, FlowTaskPageResult }

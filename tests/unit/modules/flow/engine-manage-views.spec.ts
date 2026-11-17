@@ -6,7 +6,7 @@
  * 由四个并行执行代理的分块单测合并而成（接口全部 spy mock，不依赖后端）。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import FlowTacheView from '@/modules/flow/engine-manage/views/FlowTacheView.vue'
 import TacheEditDialog from '@/modules/flow/engine-manage/components/TacheEditDialog.vue'
@@ -1081,10 +1081,14 @@ function pageResult<T>(list: T[], total = list.length) {
   return { list, total, pageNo: 1, pageSize: 10, pages: 1 }
 }
 
-/** 按按钮文案查找按钮 */
+/** 按按钮文案查找按钮（兼容 append-to-body 挂载至 document.body 的弹窗按钮） */
 function findButton(wrapper: ReturnType<typeof mount>, text: string, scope = '') {
   const buttons = scope ? wrapper.findAll(`${scope} button`) : wrapper.findAll('button')
-  return buttons.find((b) => b.text().includes(text))
+  const local = buttons.find((b) => b.text().includes(text))
+  if (local) return local
+  const bodyWrapper = new DOMWrapper(document.body)
+  const bodyButtons = scope ? bodyWrapper.findAll(`${scope} button`) : bodyWrapper.findAll('button')
+  return bodyButtons.find((b) => b.text().includes(text))
 }
 
 /** 切换 el-tabs 页签（经 ElTabs 的 v-model 入口，避免依赖 Element Plus 内部 DOM 结构） */
@@ -1205,7 +1209,7 @@ describe('流程应用与环节调度配置（/flow/apply，含 LI-080 无死锁
     // 配置说明弹窗（旧 ConfigHelp.vue 三段说明文字）
     await findButton(wrapper, '配置说明')!.trigger('click')
     await flushPromises()
-    const helpText = wrapper.text()
+    const helpText = document.body.textContent || ''
     expect(helpText).toContain('关联模板')
     expect(helpText).toContain('路由方式')
     expect(helpText).toContain('调度规则')
@@ -1268,7 +1272,7 @@ describe('流程应用与环节调度配置（/flow/apply，含 LI-080 无死锁
     // 打开查看流程图弹窗：WfDiagramPreview 接收选中应用 wfId
     await findButton(wrapper, '查看流程图')!.trigger('click')
     await flushPromises()
-    const diagramStub = wrapper.find('.wf-diagram-preview-stub')
+    const diagramStub = new DOMWrapper(document.body).find('.wf-diagram-preview-stub')
     expect(diagramStub.exists()).toBe(true)
     expect(diagramStub.attributes('data-wf-id')).toBe('1')
 
@@ -1354,7 +1358,7 @@ describe('流程应用与环节调度配置（/flow/apply，含 LI-080 无死锁
     const modTable = wrapper.findAllComponents({ name: 'OaTable' })[1]
     modTable.vm.$emit('row-click', applyMockModList[0])
     await flushPromises()
-    const modInput = wrapper.find('.picker-inline input')
+    const modInput = new DOMWrapper(document.body).find('.picker-inline input')
     expect((modInput.element as HTMLInputElement).value).toBe('请假模板A')
 
     // ---------- 新增：默认模式保存（orgId=0、不含 routingMode） ----------
@@ -1373,9 +1377,9 @@ describe('流程应用与环节调度配置（/flow/apply，含 LI-080 无死锁
     // ---------- 编辑：回填后走 update ----------
     await findButton(wrapper, '编辑', '.row-actions')!.trigger('click')
     await flushPromises()
-    expect((wrapper.find('.picker-inline input').element as HTMLInputElement).value).toBe(
-      '请假模板A'
-    )
+    expect(
+      (new DOMWrapper(document.body).find('.picker-inline input').element as HTMLInputElement).value
+    ).toBe('请假模板A')
     editDialog.vm.$emit('confirm')
     await flushPromises()
     expect(engineApi.updateProcAppApi).toHaveBeenCalledWith(
@@ -1996,8 +2000,9 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     const dialogSelects = addDialog!.findAllComponents({ name: 'ElSelect' })
     await dialogSelects[0].vm.$emit('update:modelValue', 3)
     await dialogSelects[1].vm.$emit('update:modelValue', 7)
-    await addDialog!.find('input[placeholder="请输入规则组名称"]').setValue('测试新增组')
-    await addDialog!.find('textarea').setValue('测试说明')
+    const bodyDom = new DOMWrapper(document.body)
+    await bodyDom.find('input[placeholder="请输入规则组名称"]').setValue('测试新增组')
+    await bodyDom.find('.workspace-form textarea').setValue('测试说明')
     await addDialog!.vm.$emit('confirm')
     await flushPromises()
     expect(engineApi.addFlowGroupApi).toHaveBeenCalledWith(
@@ -2017,7 +2022,7 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     await editBtn.trigger('click')
     await flushPromises()
     const editDialog = findGroupDialog()
-    const nameInput = editDialog!.find('input[placeholder="请输入规则组名称"]')
+    const nameInput = bodyDom.find('input[placeholder="请输入规则组名称"]')
     expect((nameInput.element as HTMLInputElement).value).toBe('财务审批组')
     await nameInput.setValue('财务审批组改')
     await editDialog!.vm.$emit('confirm')
@@ -2185,7 +2190,7 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     expect(engineApi.addFlowGroupStaffApi).not.toHaveBeenCalled()
 
     // 打开员工多选弹窗并确认选择
-    const pickEntryBtn = staffDialog!.findAll('button').find((b) => b.text().includes('选择员工'))
+    const pickEntryBtn = findButton(wrapper, '选择员工')
     await pickEntryBtn!.trigger('click')
     await flushPromises()
     expect(staffApi.pageValidStaffApi).toHaveBeenCalled()
@@ -2241,7 +2246,7 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     expect(engineApi.addFlowGroupStaffByConditionApi).not.toHaveBeenCalled()
 
     // 选择部门
-    const orgBtn = staffDialog!.findAll('button').find((b) => b.text().includes('选择部门'))
+    const orgBtn = findButton(wrapper, '选择部门')
     await orgBtn!.trigger('click')
     await flushPromises()
     const orgPicker = wrapper
@@ -2292,8 +2297,9 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     expect(engineApi.addVirtualOrgApi).not.toHaveBeenCalled()
 
     // 填写后保存（orgType=3、isVirtual=1 固定值）
-    await orgDialog!.find('input[placeholder="请输入部门名称"]').setValue('新虚拟部')
-    await orgDialog!.find('input[placeholder="请输入部门编码"]').setValue('V99')
+    const bodyDom = new DOMWrapper(document.body)
+    await bodyDom.find('input[placeholder="请输入部门名称"]').setValue('新虚拟部')
+    await bodyDom.find('input[placeholder="请输入部门编码"]').setValue('V99')
     await orgDialog!.vm.$emit('confirm')
     await flushPromises()
     expect(engineApi.addVirtualOrgApi).toHaveBeenCalledWith(

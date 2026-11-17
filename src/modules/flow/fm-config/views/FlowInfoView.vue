@@ -50,11 +50,14 @@ const editingFlowInfo = ref<FlowInfoItem | null>(null)
 
 /** 分页加载列表 */
 async function loadData(): Promise<void> {
+  selectedRows.value = []
   loading.value = true
   try {
     const res = await pageFlowInfoApi(param)
     flowInfoList.value = res?.list || []
     total.value = Number(res?.total || 0)
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     loading.value = false
   }
@@ -132,9 +135,13 @@ async function onDelete(row: FlowInfoItem): Promise<void> {
   } catch {
     return
   }
-  await deleteFlowInfoApi(row.wfId as number | string)
-  ElMessage.success('删除成功！')
-  onReset()
+  try {
+    await deleteFlowInfoApi(row.wfId ?? '')
+    ElMessage.success('删除成功！')
+    onReset()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
+  }
 }
 
 /** 单行启用 / 停用（对照旧 Index.vue:371-387） */
@@ -152,20 +159,23 @@ async function onToggleEnable(row: FlowInfoItem): Promise<void> {
   } catch {
     return
   }
-  if (isEnabled) {
-    await disableFlowInfoApi(row.wfId as number | string)
-    ElMessage.success('已停用！')
-  } else {
-    await enableFlowInfoApi(row.wfId as number | string)
-    ElMessage.success('已启用！')
+  try {
+    if (isEnabled) {
+      await disableFlowInfoApi(row.wfId ?? '')
+      ElMessage.success('已停用！')
+    } else {
+      await enableFlowInfoApi(row.wfId ?? '')
+      ElMessage.success('已启用！')
+    }
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   }
-  await loadData()
 }
 
 /** 批量操作（复刻旧 batchOption 与 checkBatchOption 前置校验） */
 async function onBatch(type: BatchOptionType): Promise<void> {
-  const rows = selectedRows.value as unknown as Record<string, unknown>[]
-  const check = extractBatchIds(rows, 'wfId', type)
+  const check = extractBatchIds(selectedRows.value, 'wfId', type)
   if (!check.isOk) {
     ElMessage.warning(check.error)
     return
@@ -185,20 +195,24 @@ async function onBatch(type: BatchOptionType): Promise<void> {
   } catch {
     return
   }
-  if (type === 1) {
-    await deleteFlowInfoBatchApi(check.ids)
-    ElMessage.success('删除成功！')
-    onReset()
-  } else if (type === 2) {
-    await enableFlowInfoBatchApi(check.ids)
-    ElMessage.success('启用成功！')
-    selectedRows.value = []
-    await loadData()
-  } else {
-    await disableFlowInfoBatchApi(check.ids)
-    ElMessage.success('停用成功！')
-    selectedRows.value = []
-    await loadData()
+  try {
+    if (type === 1) {
+      await deleteFlowInfoBatchApi(check.ids)
+      ElMessage.success('删除成功！')
+      onReset()
+    } else if (type === 2) {
+      await enableFlowInfoBatchApi(check.ids)
+      ElMessage.success('启用成功！')
+      selectedRows.value = []
+      await loadData()
+    } else {
+      await disableFlowInfoBatchApi(check.ids)
+      ElMessage.success('停用成功！')
+      selectedRows.value = []
+      await loadData()
+    }
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   }
 }
 

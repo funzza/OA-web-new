@@ -26,7 +26,12 @@ import {
   type ProcModItem,
   type ProcModSavePayload
 } from '@/api/flow/engineManage'
-import { checkEngineBatchOption, ENGINE_BATCH_META, type EngineBatchType } from './engineManagePure'
+import {
+  checkEngineBatchOption,
+  ENGINE_BATCH_META,
+  normalizeEngineNumber,
+  type EngineBatchType
+} from './engineManagePure'
 import { ENGINE_STATE_OPTIONS, type ProcModFormModel } from '../types'
 
 /**
@@ -50,7 +55,7 @@ export function createProcModForm(overrides?: Partial<ProcModEditForm>): ProcMod
     ...overrides
   }
 }
-/** 表格行转编辑表单（编辑回显） */
+/** 表格行转编辑表单（编辑回显，防御空串 ""） */
 export function toProcModForm(row: ProcModItem | null | undefined): ProcModEditForm {
   if (!row) return createProcModForm()
   return createProcModForm({
@@ -58,10 +63,11 @@ export function toProcModForm(row: ProcModItem | null | undefined): ProcModEditF
     seqId: row.seqId,
     modName: row.modName ?? '',
     modDesc: row.modDesc ?? '',
-    modType: Number(row.modType ?? 1),
+    modType: normalizeEngineNumber(row.modType, 1),
     modListener: row.modListener ?? '',
-    sort: row.sort ?? 10,
-    state: Number(row.state ?? 1)
+    sort:
+      row.sort !== undefined && row.sort !== null && String(row.sort).trim() !== '' ? row.sort : 10,
+    state: normalizeEngineNumber(row.state, 1)
   })
 }
 
@@ -180,7 +186,7 @@ export function useProcModManage() {
   /** 批量删除/启用/停用（对齐旧 Index.vue:248-300 batchOption） */
   async function handleBatchOption(type: EngineBatchType) {
     const check = checkEngineBatchOption({
-      lists: selectedRows.value as Array<Record<string, unknown>>,
+      lists: selectedRows.value,
       type,
       idName: 'modId'
     })

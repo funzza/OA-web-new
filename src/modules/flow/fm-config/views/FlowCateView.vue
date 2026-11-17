@@ -45,11 +45,14 @@ const editingCate = ref<FlowCateItem | null>(null)
 
 /** 分页加载列表 */
 async function loadData(): Promise<void> {
+  selectedRows.value = []
   loading.value = true
   try {
     const res = await pageFlowCateApi(param)
     cateList.value = res?.list || []
     total.value = Number(res?.total || 0)
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     loading.value = false
   }
@@ -117,9 +120,13 @@ async function onDelete(row: FlowCateItem): Promise<void> {
   } catch {
     return
   }
-  await deleteFlowCateApi(row.wfCateId as number | string)
-  ElMessage.success('删除成功！')
-  await loadData()
+  try {
+    await deleteFlowCateApi(row.wfCateId ?? '')
+    ElMessage.success('删除成功！')
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
+  }
 }
 
 /** 单行启用 / 停用（对照旧 Index.vue:331-349） */
@@ -137,23 +144,23 @@ async function onToggleEnable(row: FlowCateItem): Promise<void> {
   } catch {
     return
   }
-  if (isEnabled) {
-    await disableFlowCateApi(row.wfCateId as number | string)
-    ElMessage.success('已停用！')
-  } else {
-    await enableFlowCateApi(row.wfCateId as number | string)
-    ElMessage.success('已启用！')
+  try {
+    if (isEnabled) {
+      await disableFlowCateApi(row.wfCateId ?? '')
+      ElMessage.success('已停用！')
+    } else {
+      await enableFlowCateApi(row.wfCateId ?? '')
+      ElMessage.success('已启用！')
+    }
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   }
-  await loadData()
 }
 
 /** 批量操作（复刻旧 batchOption 与 checkBatchOption 前置校验） */
 async function onBatch(type: BatchOptionType): Promise<void> {
-  const check = extractBatchIds(
-    selectedRows.value as unknown as Record<string, unknown>[],
-    'wfCateId',
-    type
-  )
+  const check = extractBatchIds(selectedRows.value, 'wfCateId', type)
   if (!check.isOk) {
     ElMessage.warning(check.error)
     return
@@ -173,19 +180,23 @@ async function onBatch(type: BatchOptionType): Promise<void> {
   } catch {
     return
   }
-  if (type === 1) {
-    await deleteFlowCateBatchApi(check.ids)
-    ElMessage.success('删除成功！')
-    param.pageNo = 1
-  } else if (type === 2) {
-    await enableFlowCateBatchApi(check.ids)
-    ElMessage.success('启用成功！')
-  } else {
-    await disableFlowCateBatchApi(check.ids)
-    ElMessage.success('停用成功！')
+  try {
+    if (type === 1) {
+      await deleteFlowCateBatchApi(check.ids)
+      ElMessage.success('删除成功！')
+      param.pageNo = 1
+    } else if (type === 2) {
+      await enableFlowCateBatchApi(check.ids)
+      ElMessage.success('启用成功！')
+    } else {
+      await disableFlowCateBatchApi(check.ids)
+      ElMessage.success('停用成功！')
+    }
+    selectedRows.value = []
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   }
-  selectedRows.value = []
-  await loadData()
 }
 
 onMounted(() => {

@@ -59,7 +59,11 @@ function openSelector(): void {
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) openSelector()
+    if (val) {
+      openSelector()
+    } else {
+      selectedList.value = []
+    }
   }
 )
 
@@ -93,6 +97,8 @@ async function onConfirm(): Promise<void> {
     ElMessage.success('添加成功！')
     emit('saved')
     visible.value = false
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     submitLoading.value = false
   }

@@ -37,6 +37,7 @@ import {
   buildTacheRulePayload,
   getTacheRuleAttach,
   isNewTacheRule,
+  normalizeEngineNumber,
   validateTacheRuleForm
 } from '../composables/engineManagePure'
 import { DEFAULT_TACHE_RULE_TYPE, TACHE_RULE_TYPE_OPTIONS, type TacheRuleFormModel } from '../types'
@@ -123,14 +124,13 @@ function openDialog() {
     form.appId = editing.appId ?? props.selectedProcApp?.seqId
     form.wfId = editing.wfId ?? props.selectedFlow?.wfId
     form.tacheId = editing.tacheId ?? ''
-    form.ruleType =
-      editing.ruleType === undefined ? DEFAULT_TACHE_RULE_TYPE : Number(editing.ruleType)
+    form.ruleType = normalizeEngineNumber(editing.ruleType, DEFAULT_TACHE_RULE_TYPE)
     form.orgId = editing.orgId
     form.orgName = editing.orgName ?? ''
     form.stationId = editing.stationId
     form.staffId = editing.staffId
     form.staffName = editing.staffName ?? ''
-    form.state = editing.state === undefined ? 1 : Number(editing.state)
+    form.state = normalizeEngineNumber(editing.state, 1)
   }
   loadDialogData()
 }
@@ -161,8 +161,8 @@ function handleAdd() {
   dialogVisible.value = true
 }
 
-function handleEdit(row: TacheRuleItem | Record<string, unknown>) {
-  currentRule.value = row as TacheRuleItem
+function handleEdit(row: TacheRuleItem) {
+  currentRule.value = row
   dialogVisible.value = true
 }
 
@@ -289,7 +289,6 @@ function resolveRuleTypeLabel(row: TacheRuleItem): string {
       v-model="dialogVisible"
       title="调度规则"
       width="640px"
-      :append-to-body="false"
       :confirm-loading="saveLoading"
       @confirm="handleSubmit"
       @cancel="dialogVisible = false"

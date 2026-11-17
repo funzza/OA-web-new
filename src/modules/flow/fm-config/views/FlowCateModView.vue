@@ -36,6 +36,8 @@ async function loadData(): Promise<void> {
     const res = await pageFlowCateModApi(param)
     cateModList.value = res?.list || []
     total.value = Number(res?.total || 0)
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     loading.value = false
   }
@@ -88,9 +90,13 @@ async function onDelete(row: FlowCateModItem): Promise<void> {
   } catch {
     return
   }
-  await deleteFlowCateModApi(row.cateModId as number | string)
-  ElMessage.success('删除成功！')
-  await loadData()
+  try {
+    await deleteFlowCateModApi(row.cateModId ?? '')
+    ElMessage.success('删除成功！')
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
+  }
 }
 
 /** 单行启用 / 停用（对照旧 Index.vue:229-246） */
@@ -108,14 +114,18 @@ async function onToggleEnable(row: FlowCateModItem): Promise<void> {
   } catch {
     return
   }
-  if (isEnabled) {
-    await disableFlowCateModApi(row.cateModId as number | string)
-    ElMessage.success('已停用！')
-  } else {
-    await enableFlowCateModApi(row.cateModId as number | string)
-    ElMessage.success('已启用！')
+  try {
+    if (isEnabled) {
+      await disableFlowCateModApi(row.cateModId ?? '')
+      ElMessage.success('已停用！')
+    } else {
+      await enableFlowCateModApi(row.cateModId ?? '')
+      ElMessage.success('已启用！')
+    }
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   }
-  await loadData()
 }
 
 onMounted(() => {

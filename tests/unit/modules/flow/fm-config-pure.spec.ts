@@ -19,6 +19,9 @@ import {
   isEmptySelectValue,
   isFlowInfoEditMode,
   isFlowInfoModEditMode,
+  normalizeOptionalNumber,
+  normalizeOptionalSelectId,
+  normalizeSortDefault,
   validateCateForm,
   validateCateModForm,
   validateFlowInfoForm,
@@ -229,5 +232,32 @@ describe('extractBatchIds（复刻 checkBatchOption）', () => {
   it('批量启停状态全部匹配时通过', () => {
     expect(extractBatchIds(rows, 'wfCateId', 2).isOk).toBe(true)
     expect(extractBatchIds([{ wfCateId: 1, state: 1 }], 'wfCateId', 3).isOk).toBe(true)
+  })
+})
+
+describe('空串与默认值归一化（Jackson2Object 空串防御）', () => {
+  it('normalizeOptionalNumber 对空串/null/undefined 回退默认枚举值', () => {
+    expect(normalizeOptionalNumber('', 1)).toBe(1)
+    expect(normalizeOptionalNumber('  ', 2)).toBe(2)
+    expect(normalizeOptionalNumber(null, 1)).toBe(1)
+    expect(normalizeOptionalNumber(undefined, 1)).toBe(1)
+    expect(normalizeOptionalNumber(0, 1)).toBe(0)
+    expect(normalizeOptionalNumber('0', 1)).toBe(0)
+    expect(normalizeOptionalNumber('1', 0)).toBe(1)
+  })
+
+  it('normalizeOptionalSelectId 对空串与字面量 null 归一化为 null', () => {
+    expect(normalizeOptionalSelectId('')).toBeNull()
+    expect(normalizeOptionalSelectId('null')).toBeNull()
+    expect(normalizeOptionalSelectId(undefined)).toBeNull()
+    expect(normalizeOptionalSelectId(10)).toBe(10)
+  })
+
+  it('normalizeSortDefault 对空串与空值回退默认排序 10', () => {
+    expect(normalizeSortDefault('')).toBe(10)
+    expect(normalizeSortDefault(null)).toBe(10)
+    expect(normalizeSortDefault(undefined)).toBe(10)
+    expect(normalizeSortDefault(0)).toBe(0)
+    expect(normalizeSortDefault(25)).toBe(25)
   })
 })

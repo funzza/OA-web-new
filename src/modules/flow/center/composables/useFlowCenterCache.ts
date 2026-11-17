@@ -25,13 +25,13 @@ export function useFlowCenterCache(customStorage?: SwLocalStorage) {
   }
 
   /** 更新单个查询参数项 */
-  function updateFlowPageQueryCache(
-    key: string,
-    val: unknown,
+  function updateFlowPageQueryCache<K extends keyof FlowCenterQueryParams>(
+    key: K,
+    val: FlowCenterQueryParams[K],
     moduleType: string | number = 'default'
   ): void {
     const storeKey = getQueryKey(moduleType)
-    const existing = store.get<Record<string, unknown>>(storeKey) || {}
+    const existing = store.get<Partial<FlowCenterQueryParams>>(storeKey) || {}
     existing[key] = val
     store.set(storeKey, existing)
   }

@@ -16,37 +16,63 @@ import type { FlowTaskPageResult } from './task'
 /** 流程分类下拉项 */
 export interface FlowCateItem {
   wfCateId?: number | string
+  entId?: number | string
   cateModId?: number | string
   cateName?: string
   cateIcon?: string
+  cateDesc?: string
+  sort?: number | string
   deleteMark?: number
   state?: number
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程简要定义项 */
 export interface FlowWfInfoItem {
   wfId?: number | string
   wfModId?: number | string
+  entId?: number | string
   wfName?: string
+  wfCode?: string
+  initial?: string
   baseUrl?: string
   mobUrl?: string
   wfCateId?: number | string
+  wfCateName?: string
+  wfDesc?: string
+  sort?: number | string
+  isCommon?: number
   state?: number
   deleteMark?: number
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程模板简要定义项 */
 export interface FlowModWfInfoItem {
   wfModId?: number | string
   wfName?: string
+  wfCode?: string
+  initial?: string
   baseUrl?: string
   mobUrl?: string
   cateModId?: number | string
+  wfCateName?: string
+  wfDesc?: string
+  sort?: number | string
+  isCommon?: number
+  tacheType?: number
   state?: number
   deleteMark?: number
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
 }
 
 /** 流程分类分组（新建流程 /flow/new） */
@@ -55,7 +81,6 @@ export interface FlowCateWfGroup {
   wfCate?: FlowCateItem
   wfCount?: number
   wfInfos?: FlowWfInfoItem[]
-  [key: string]: unknown
 }
 
 /** 流程模板分类分组（新建流程模板 /flow/newmod） */
@@ -64,19 +89,25 @@ export interface FlowModCateWfGroup {
   wfCate?: FlowCateItem
   wfCount?: number
   wfInfos?: FlowModWfInfoItem[]
-  [key: string]: unknown
 }
 
 /** 流程下拉选项简单结构 */
 export interface FlowInfoSimpleItem {
   wfId?: number | string
+  wfModId?: number | string
+  entId?: number | string
   wfName?: string
+  wfCode?: string
+  initial?: string
   wfCateId?: number | string
+  wfCateName?: string
+  wfDesc?: string
   baseUrl?: string
   mobUrl?: string
+  sort?: number | string
+  isCommon?: number
   state?: number
   deleteMark?: number
-  [key: string]: unknown
 }
 
 /** 流程中心列表查询参数 */
@@ -93,14 +124,12 @@ export interface FlowCenterQueryParams {
   pageSize?: number
   thisYear?: boolean
   outPut?: number
-  [key: string]: unknown
 }
 
 /** 批量任务流转项（修复 LI-063） */
 export interface BatchFinishTaskItem {
   taskId: number | string
   note: string
-  [key: string]: unknown
 }
 
 /** 流程导出参数 */
@@ -113,7 +142,14 @@ export interface FlowExportProcParams {
   createTimeType?: string | number
   isH?: number | null
   wfTitle?: string
-  [key: string]: unknown
+}
+
+/** 流程分类查询参数 */
+export interface FlowCateListParams {
+  state?: number | string
+  deleteMark?: number
+  entId?: number | string
+  cateName?: string
 }
 
 /**
@@ -136,7 +172,7 @@ export function listModCateWfApi(params: { wfFlag: number }): Promise<FlowModCat
  * 获取流程分类列表（下拉字典）
  * 路径：GET /wf/cate/list
  */
-export function listFlowCateApi(params?: Record<string, unknown>): Promise<FlowCateItem[]> {
+export function listFlowCateApi(params?: FlowCateListParams): Promise<FlowCateItem[]> {
   return http.get<FlowCateItem[]>('/wf/cate/list', params)
 }
 

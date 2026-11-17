@@ -40,6 +40,17 @@ function onSelectType(typeNum: number) {
 function onLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
   emit('launch', item)
 }
+
+function resolveCategoryKey(item: FlowCateWfGroup | FlowModCateWfGroup, index: number): string {
+  const wfCateId = 'wfCateId' in item ? item.wfCateId : undefined
+  const cateModId = 'cateModId' in item ? item.cateModId : undefined
+  return String(wfCateId || cateModId || item.wfCate?.wfCateId || item.wfCate?.cateModId || index)
+}
+
+function resolveWorkflowKey(wf: FlowWfInfoItem | FlowModWfInfoItem, wfIndex: number): string {
+  const wfId = 'wfId' in wf ? wf.wfId : undefined
+  return String(wfId || wf.wfModId || wfIndex)
+}
 </script>
 
 <template>
@@ -61,7 +72,7 @@ function onLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
       <template v-if="props.categoryList && props.categoryList.length > 0">
         <el-card
           v-for="(item, index) in props.categoryList"
-          :key="String(item.wfCateId || item.cateModId || index)"
+          :key="resolveCategoryKey(item, index)"
           class="category-card"
           shadow="never"
         >
@@ -77,7 +88,7 @@ function onLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
           <div class="workflow-list">
             <div
               v-for="(wf, wfIndex) in item.wfInfos || []"
-              :key="String(wf.wfId || wf.wfModId || wfIndex)"
+              :key="resolveWorkflowKey(wf, wfIndex)"
               class="workflow-item"
               @click="onLaunch(wf)"
             >

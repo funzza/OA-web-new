@@ -31,13 +31,20 @@ const form = reactive({
   content: ''
 })
 
+function syncFromProps() {
+  if (props.urgeModel) {
+    form.isSendSms = Number(props.urgeModel.isSendSms) || 0
+    form.content = props.urgeModel.content || ''
+  } else {
+    form.isSendSms = 0
+    form.content = ''
+  }
+}
+
 watch(
-  () => props.urgeModel,
-  (val) => {
-    if (val) {
-      form.isSendSms = Number(val.isSendSms) || 0
-      form.content = val.content || ''
-    }
+  () => [props.modelValue, props.urgeModel],
+  () => {
+    syncFromProps()
   },
   { immediate: true, deep: true }
 )

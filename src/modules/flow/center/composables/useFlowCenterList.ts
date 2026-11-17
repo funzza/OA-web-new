@@ -152,6 +152,8 @@ export function useFlowCenterList() {
 
       flowPage.value = res || { list: [], total: 0 }
       updateFlowPageDataCache(flowPage.value, currentType.value)
+    } catch {
+      // 异常提示已由 http 拦截器统一处理
     } finally {
       loading.value = false
     }
@@ -172,6 +174,9 @@ export function useFlowCenterList() {
   function handleIsH(isH: number | null): void {
     const thisYear = param.thisYear
     Object.assign(param, DEFAULT_FLOW_QUERY_PARAM, { isH, thisYear })
+    taskIds.value = []
+    wfInstIds.value = []
+    insturgeTaskParam.urgeMsgs = []
     toPage.value = ''
     getList()
   }
@@ -183,8 +188,16 @@ export function useFlowCenterList() {
   }
 
   function reloadData(): void {
+    const hadCateFilter =
+      param.wfCateId !== '' && param.wfCateId !== undefined && param.wfCateId !== null
     Object.assign(param, DEFAULT_FLOW_QUERY_PARAM)
+    taskIds.value = []
+    wfInstIds.value = []
+    insturgeTaskParam.urgeMsgs = []
     toPage.value = ''
+    if (hadCateFilter) {
+      void changeWfCate('')
+    }
     getList()
   }
 
@@ -195,12 +208,16 @@ export function useFlowCenterList() {
 
   async function changeWfCate(wfCateId: number | string): Promise<void> {
     param.wfId = ''
-    if (wfCateId !== '' && wfCateId !== undefined && wfCateId !== null) {
-      const res = await listWfInfoApi({ state: 1, deleteMark: 0, wfCateId })
-      wfList.value = Array.isArray(res) ? res : []
-    } else {
-      const res = await listWfInfoApi({ state: 1 })
-      wfList.value = Array.isArray(res) ? res : []
+    try {
+      if (wfCateId !== '' && wfCateId !== undefined && wfCateId !== null) {
+        const res = await listWfInfoApi({ state: 1, deleteMark: 0, wfCateId })
+        wfList.value = Array.isArray(res) ? res : []
+      } else {
+        const res = await listWfInfoApi({ state: 1 })
+        wfList.value = Array.isArray(res) ? res : []
+      }
+    } catch {
+      wfList.value = []
     }
   }
 
@@ -281,29 +298,33 @@ export function useFlowCenterList() {
         type: 'warning',
         confirmButtonText: '确定',
         cancelButtonText: '取消'
-      }).then(async () => {
-        const payload = buildBatchFinishPayload(taskIds.value, '知晓')
-        await finishTaskBatchApi(payload)
-        ElMessage.success('审批成功！')
-        taskIds.value = []
-        param.pageNo = 1
-        await getList()
       })
+        .then(async () => {
+          const payload = buildBatchFinishPayload(taskIds.value, '知晓')
+          await finishTaskBatchApi(payload)
+          ElMessage.success('审批成功！')
+          taskIds.value = []
+          param.pageNo = 1
+          await getList()
+        })
+        .catch(() => {})
     } else {
       ElMessageBox.prompt(`您将【${taskIds.value.length}】条流程，确认继续吗？`, '提示', {
         inputType: 'textarea',
         inputPlaceholder: '请输入您的审批意见',
         confirmButtonText: '确定',
         cancelButtonText: '取消'
-      }).then(async (result) => {
-        const note = result && 'value' in result ? result.value : ''
-        const payload = buildBatchFinishPayload(taskIds.value, note ?? '')
-        await finishTaskBatchApi(payload)
-        ElMessage.success('审批成功！')
-        taskIds.value = []
-        param.pageNo = 1
-        await getList()
       })
+        .then(async (result) => {
+          const note = result && 'value' in result ? result.value : ''
+          const payload = buildBatchFinishPayload(taskIds.value, note ?? '')
+          await finishTaskBatchApi(payload)
+          ElMessage.success('审批成功！')
+          taskIds.value = []
+          param.pageNo = 1
+          await getList()
+        })
+        .catch(() => {})
     }
   }
 
@@ -320,16 +341,20 @@ export function useFlowCenterList() {
       insturgeTaskParam.isSendSms = data.isSendSms
       insturgeTaskParam.content = data.content
     }
-    await urgeTaskApi(insturgeTaskParam)
-    // 修复 LI-064：彻底重置状态
-    insturgeTaskParam.urgeMsgs = []
-    insturgeTaskParam.isSendSms = 0
-    insturgeTaskParam.content = ''
-    wfInstIds.value = []
-    param.pageNo = 1
-    showUrgeDialog.value = false
-    await getList()
-    ElMessage.success('催办成功！')
+    try {
+      await urgeTaskApi(insturgeTaskParam)
+      // 修复 LI-064：彻底重置状态
+      insturgeTaskParam.urgeMsgs = []
+      insturgeTaskParam.isSendSms = 0
+      insturgeTaskParam.content = ''
+      wfInstIds.value = []
+      param.pageNo = 1
+      showUrgeDialog.value = false
+      await getList()
+      ElMessage.success('催办成功！')
+    } catch {
+      // 异常提示已由 http 拦截器统一处理
+    }
   }
 
   async function onOutput(): Promise<void> {

@@ -16,14 +16,15 @@ import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaOrgSelectDialog from '@/components/org/OaOrgSelectDialog.vue'
 import RuleGroupWorkspace from '../components/RuleGroupWorkspace.vue'
 import { validateVirtualOrgForm } from '../composables/useRuleGroup'
-import { getRuleGroupStateLabel } from '../composables/engineManagePure'
+import { getRuleGroupStateLabel, normalizeEngineNumber } from '../composables/engineManagePure'
 import {
   addVirtualOrgApi,
   deleteVirtualOrgApi,
   pageVirtualOrgApi,
   updateVirtualOrgApi,
   type FlowGroupItem,
-  type VirtualOrgItem
+  type VirtualOrgItem,
+  type VirtualOrgSavePayload
 } from '@/api/flow/engineManage'
 import type { OrgTreeNode } from '@/api/sys/org'
 import type { VirtualOrgFormModel } from '../types'
@@ -92,7 +93,7 @@ function openVirtualOrgDialog(row: VirtualOrgItem | null) {
       upOrgId: row.upOrgId ?? undefined,
       orgType: 3,
       isVirtual: 1,
-      state: Number(row.state ?? 1)
+      state: normalizeEngineNumber(row.state, 1)
     }
     virtualOrgUpOrgName.value = row.upOrgFullName || ''
   } else {
@@ -102,8 +103,8 @@ function openVirtualOrgDialog(row: VirtualOrgItem | null) {
 }
 
 /** 构建虚拟部门保存入参（旧 VirtualOrgEdit onOk：orgType=3、isVirtual=1 固定值） */
-function buildVirtualOrgPayload(form: VirtualOrgFormModel) {
-  const payload: Record<string, unknown> = {
+function buildVirtualOrgPayload(form: VirtualOrgFormModel): VirtualOrgSavePayload {
+  const payload: VirtualOrgSavePayload = {
     fullName: String(form.fullName ?? '').trim(),
     orgCode: String(form.orgCode ?? '').trim(),
     upOrgId: form.upOrgId ?? undefined,
@@ -233,7 +234,6 @@ onMounted(() => {
       v-model="virtualOrgDialogVisible"
       title="虚拟部门编辑"
       width="560px"
-      :append-to-body="false"
       @confirm="submitVirtualOrgForm"
     >
       <el-form label-width="110px" class="virtual-org-form">

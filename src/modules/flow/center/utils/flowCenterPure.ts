@@ -59,6 +59,7 @@ export function buildFlowLaunchPath(
   isMod: boolean = false
 ): string {
   const cleanBase = (baseUrl || '').trim()
+  if (!cleanBase) return ''
   const idKey = isMod ? 'wfModId' : 'wfId'
   const separator = cleanBase.includes('?') ? '&' : '?'
   return `${cleanBase}${separator}${idKey}=${id}&tacheCode=wfApply`

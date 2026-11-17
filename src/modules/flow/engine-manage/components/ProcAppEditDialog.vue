@@ -24,14 +24,23 @@ import {
   validateProcAppForm,
   type ProcAppEditFormModel
 } from '../composables/useFlowApply'
+import { normalizeEngineNumber } from '../composables/engineManagePure'
 
-const props = defineProps<{
-  modelValue: boolean
-  editingApp?: ProcAppItem | null
-  wfId?: number | string | null
-  wfName?: string
-  appendToBody?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: boolean
+    editingApp?: ProcAppItem | null
+    wfId?: number | string | null
+    wfName?: string
+    appendToBody?: boolean
+  }>(),
+  {
+    editingApp: null,
+    wfId: null,
+    wfName: '',
+    appendToBody: true
+  }
+)
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
@@ -137,7 +146,7 @@ function openDialog() {
   form.flowGroupId = app.flowGroupId
   form.flowGroupName = app.flowGroupName ?? ''
   form.appDesc = app.appDesc ?? ''
-  form.state = app.state === undefined ? 1 : Number(app.state)
+  form.state = normalizeEngineNumber(app.state, 1)
   // 回显路由模式（旧 :622-648：虚拟机构或已绑规则组 → 规则组；无机构 → 默认；其余 → 机构）
   if (app.orgIsVirtual || app.flowGroupId) {
     form.routingMode = 'ruleGroup'
@@ -270,7 +279,6 @@ async function handleSubmit() {
     v-model="modPickerVisible"
     title="选择流程模板"
     width="720px"
-    :append-to-body="false"
     confirm-text="关闭"
     @confirm="modPickerVisible = false"
   >

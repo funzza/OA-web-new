@@ -26,6 +26,8 @@ import {
 import {
   isCateEditMode,
   isCateModEditMode,
+  normalizeOptionalNumber,
+  normalizeSortDefault,
   validateCateForm,
   validateCateModForm,
   validateSortValue
@@ -83,8 +85,8 @@ function loadFormFieldData(): void {
     form.cateModId = mod.cateModId ?? ''
     form.cateName = mod.cateName ?? ''
     form.cateIcon = mod.cateIcon ?? ''
-    form.sort = mod.sort ?? 10
-    form.state = Number(mod.state ?? 1)
+    form.sort = normalizeSortDefault(mod.sort, 10)
+    form.state = normalizeOptionalNumber(mod.state, 1)
     form.cateDesc = mod.cateDesc ?? ''
     return
   }
@@ -95,15 +97,19 @@ function loadFormFieldData(): void {
   form.cateModId = cate.cateModId ?? ''
   form.cateName = cate.cateName ?? ''
   form.cateIcon = cate.cateIcon ?? ''
-  form.sort = cate.sort ?? 10
-  form.state = Number(cate.state ?? 1)
+  form.sort = normalizeSortDefault(cate.sort, 10)
+  form.state = normalizeOptionalNumber(cate.state, 1)
   form.cateDesc = cate.cateDesc ?? ''
 }
 
 watch(
-  () => props.modelValue,
-  (val) => {
-    if (val) loadFormFieldData()
+  () => [props.modelValue, props.cate],
+  ([val]) => {
+    if (val) {
+      loadFormFieldData()
+    } else {
+      Object.assign(form, createFlowCateForm())
+    }
   },
   { immediate: true }
 )
@@ -155,6 +161,8 @@ async function handleSubmit(): Promise<void> {
       }
       emit('saved')
       visible.value = false
+    } catch {
+      // 异常提示已由 http 拦截器统一处理
     } finally {
       saveLoading.value = false
     }
@@ -202,6 +210,8 @@ async function handleSubmit(): Promise<void> {
     }
     emit('saved')
     visible.value = false
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     saveLoading.value = false
   }

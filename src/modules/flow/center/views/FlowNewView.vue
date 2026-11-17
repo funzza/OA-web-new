@@ -25,6 +25,8 @@ async function loadData(wfFlag: number = 0) {
   try {
     const res = await listCateWfApi({ wfFlag })
     categoryList.value = Array.isArray(res) ? res : []
+  } catch {
+    categoryList.value = []
   } finally {
     loading.value = false
   }

@@ -135,8 +135,8 @@ export function useTacheManage() {
   }
 
   /** 打开编辑弹窗并回填行数据 */
-  function handleEdit(row: TacheItem | Record<string, unknown>) {
-    currentTache.value = row as TacheItem
+  function handleEdit(row: TacheItem) {
+    currentTache.value = row
     dialogVisible.value = true
   }
 
@@ -184,22 +184,20 @@ export function useTacheManage() {
   }
 
   /** 单行删除（对齐旧 Index.vue:235-244 onDelete：成功后重置查询） */
-  async function handleDelete(row: TacheItem | Record<string, unknown>) {
-    const tache = row as TacheItem
+  async function handleDelete(tache: TacheItem) {
     try {
       await ElMessageBox.confirm(`您确认删除【${tache.tacheName}】环节吗？`, '提示', confirmOptions)
     } catch {
       return
     }
 
-    await deleteTacheApi(tache.tacheId as number | string)
+    await deleteTacheApi(tache.tacheId ?? '')
     ElMessage.success('删除成功！')
     handleReset()
   }
 
   /** 单行启用/停用（对齐旧 Index.vue:336-354 stateOpeate：成功后重载当前查询） */
-  async function handleToggleState(row: TacheItem | Record<string, unknown>) {
-    const tache = row as TacheItem
+  async function handleToggleState(tache: TacheItem) {
     const isEnabled = Number(tache.state) === 1
     const actionText = isEnabled ? '停用' : '启用'
     try {
@@ -213,10 +211,10 @@ export function useTacheManage() {
     }
 
     if (isEnabled) {
-      await disableTacheApi(tache.tacheId as number | string)
+      await disableTacheApi(tache.tacheId ?? '')
       ElMessage.success('已停用！')
     } else {
-      await enableTacheApi(tache.tacheId as number | string)
+      await enableTacheApi(tache.tacheId ?? '')
       ElMessage.success('已启用！')
     }
     loadTacheData()

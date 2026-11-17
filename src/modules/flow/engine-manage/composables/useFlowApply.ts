@@ -52,6 +52,7 @@ import {
   type WfInfoItem
 } from '@/api/flow/engineManage'
 import type { ProcAppFormModel } from '../types'
+import { normalizeEngineNumber } from './engineManagePure'
 
 /** 确认弹窗统一配置（对齐旧 msg.confirm 警告样式） */
 const confirmOptions = {
@@ -288,7 +289,7 @@ export function useProcAppRuleGroup() {
       ruleGroupForm.groupName = data.groupName ?? ''
       ruleGroupForm.groupDesc = data.groupDesc ?? ''
       ruleGroupForm.targetOrgId = data.targetOrgId
-      ruleGroupForm.state = data.state === undefined ? 1 : Number(data.state)
+      ruleGroupForm.state = normalizeEngineNumber(data.state, 1)
     } catch {
       ElMessage.warning('加载规则组数据失败')
     } finally {
@@ -460,29 +461,27 @@ export function useProcScheduPanel(
   }
 
   /** 单行删除（对齐旧 :227-236 onDelete） */
-  async function handleDelete(row: TacheRuleItem | Record<string, unknown>) {
-    const rule = row as TacheRuleItem
+  async function handleDelete(rule: TacheRuleItem) {
     if (!(await confirmAction(`您确认移除【${rule.tacheName}】环节调度规则吗？`))) {
       return
     }
-    await deleteTacheRuleApi(rule.ruleId as number | string)
+    await deleteTacheRuleApi(rule.ruleId ?? '')
     ElMessage.success('移除成功！')
     loadRuleData()
   }
 
   /** 单行启用/停用（对齐旧 :239-256 onEnable） */
-  async function handleToggleState(row: TacheRuleItem | Record<string, unknown>) {
-    const rule = row as TacheRuleItem
+  async function handleToggleState(rule: TacheRuleItem) {
     const isEnabled = Number(rule.state) === 1
     const actionText = isEnabled ? '停用' : '启用'
     if (!(await confirmAction(`您确定${actionText}【${rule.tacheName}】环节调度规则吗？`))) {
       return
     }
     if (isEnabled) {
-      await disableTacheRuleApi(rule.ruleId as number | string)
+      await disableTacheRuleApi(rule.ruleId ?? '')
       ElMessage.success('已停用！')
     } else {
-      await enableTacheRuleApi(rule.ruleId as number | string)
+      await enableTacheRuleApi(rule.ruleId ?? '')
       ElMessage.success('已启用！')
     }
     loadRuleData()

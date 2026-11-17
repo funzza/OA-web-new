@@ -41,6 +41,8 @@ async function loadData(): Promise<void> {
     const res = await pageFlowInfoModApi(param)
     flowModList.value = res?.list || []
     total.value = Number(res?.total || 0)
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     loading.value = false
   }
@@ -103,9 +105,13 @@ async function onDelete(row: FlowInfoModItem): Promise<void> {
   } catch {
     return
   }
-  await deleteFlowInfoModApi(row.wfModId as number | string)
-  ElMessage.success('删除成功！')
-  onReset()
+  try {
+    await deleteFlowInfoModApi(row.wfModId ?? '')
+    ElMessage.success('删除成功！')
+    onReset()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
+  }
 }
 
 /** 单行启用 / 停用（对照旧 Index.vue:256-273） */
@@ -123,14 +129,18 @@ async function onToggleEnable(row: FlowInfoModItem): Promise<void> {
   } catch {
     return
   }
-  if (isEnabled) {
-    await disableFlowInfoModApi(row.wfModId as number | string)
-    ElMessage.success('已停用！')
-  } else {
-    await enableFlowInfoModApi(row.wfModId as number | string)
-    ElMessage.success('已启用！')
+  try {
+    if (isEnabled) {
+      await disableFlowInfoModApi(row.wfModId ?? '')
+      ElMessage.success('已停用！')
+    } else {
+      await enableFlowInfoModApi(row.wfModId ?? '')
+      ElMessage.success('已启用！')
+    }
+    await loadData()
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   }
-  await loadData()
 }
 
 onMounted(() => {

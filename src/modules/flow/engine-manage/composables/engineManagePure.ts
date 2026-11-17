@@ -31,13 +31,23 @@ export interface EngineBatchCheckResult {
 }
 
 /**
+ * 归一化后端可能返回空串 ""（Jackson2Object 兜底）的枚举数字字段
+ */
+export function normalizeEngineNumber(value: unknown, fallback: number): number {
+  if (value === null || value === undefined) return fallback
+  if (typeof value === 'string' && value.trim() === '') return fallback
+  const num = Number(value)
+  return Number.isNaN(num) ? fallback : num
+}
+
+/**
  * 批量操作选择校验（对齐旧 util.checkBatchOption）
  * 空选择、重复启用/停用均拦截；ids 按 idName 字段原样收集（保留 number/string 原值）。
  */
-export function checkEngineBatchOption(params: {
-  lists: Array<Record<string, unknown>>
+export function checkEngineBatchOption<T extends { state?: number | string }>(params: {
+  lists: T[]
   type: EngineBatchType
-  idName: string
+  idName: keyof T & string
 }): EngineBatchCheckResult {
   const { lists, type, idName } = params
   const ids: Array<number | string> = []
@@ -46,8 +56,8 @@ export function checkEngineBatchOption(params: {
   if (lists && lists.length) {
     for (const item of lists) {
       const id = item[idName]
-      if (id !== undefined && id !== null && id !== '') {
-        ids.push(id as number | string)
+      if ((typeof id === 'number' || typeof id === 'string') && id !== '') {
+        ids.push(id)
       }
       if (type === 2 && item.state != 0) {
         error = '不能启用已经启用的信息！'

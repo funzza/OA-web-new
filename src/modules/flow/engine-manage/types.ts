@@ -38,7 +38,8 @@ export type {
   TacheRuleSavePayload,
   TacheSavePayload,
   VirtualOrgItem,
-  VirtualOrgSavePayload
+  VirtualOrgSavePayload,
+  WfInfoItem
 } from '@/api/flow/engineManage'
 
 /** 启用状态下拉选项（旧三处 Index.vue stateOptions 统一口径：空值请选择 + 1 启用 + 0 停用） */
@@ -167,15 +168,6 @@ export interface VirtualOrgFormModel {
   state: number | string
 }
 
-/** 流程分类/流程列表下拉项（/wf/list 与 /wf/cate/list 返回行） */
-export interface WfInfoItem {
-  wfId?: number | string
-  wfName?: string
-  wfCateId?: number | string
-  state?: number | string
-  [key: string]: unknown
-}
-
 /** 流程模板选择器候选行（/flow/apply 选择流程模板弹窗复用 ProcModItem） */
 export type ProcModCandidate = ProcModItem
 
@@ -183,9 +175,6 @@ export type ProcModCandidate = ProcModItem
 export interface RuleGroupSelection {
   group: FlowGroupItem | null
 }
-
-/** 视图层表格行类型别名（便于各视图统一下类型标注） */
-export type EngineTableRow = Record<string, unknown>
 
 /** 环节/规则组人员表格行 */
 export type StaffTableRow = FlowGroupStaffItem

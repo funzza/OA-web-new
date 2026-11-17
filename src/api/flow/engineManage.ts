@@ -20,10 +20,12 @@
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
 import type {
+  FlowGroupByStaffParams,
   FlowGroupItem,
   FlowGroupPageParams,
   FlowGroupSavePayload,
   FlowGroupStaffItem,
+  FlowGroupStaffPageParams,
   ModSavePayload,
   ProcAppItem,
   ProcAppPageParams,
@@ -33,6 +35,7 @@ import type {
   ProcModPageParams,
   ProcModSavePayload,
   StationItem,
+  StationPageParams,
   TacheItem,
   TachePageParams,
   TacheRuleItem,
@@ -40,9 +43,12 @@ import type {
   TacheRuleSavePayload,
   TacheSavePayload,
   VirtualOrgItem,
+  VirtualOrgPageParams,
   VirtualOrgSavePayload,
   WfCateItem,
-  WfInfoItem
+  WfCateListParams,
+  WfInfoItem,
+  WfInfoListParams
 } from './engineManageTypes'
 
 /** 后端分页响应统一结构（PageInfo：list/total/pageNum/pageSize/pages） */
@@ -53,10 +59,12 @@ export type EngineBatchIds = Array<number | string>
 
 // 类型统一从 engineManageTypes 再导出，保持页面侧单一声明来源
 export type {
+  FlowGroupByStaffParams,
   FlowGroupItem,
   FlowGroupPageParams,
   FlowGroupSavePayload,
   FlowGroupStaffItem,
+  FlowGroupStaffPageParams,
   ModFlowLink,
   ModFlowNode,
   ModSavePayload,
@@ -68,6 +76,7 @@ export type {
   ProcModPageParams,
   ProcModSavePayload,
   StationItem,
+  StationPageParams,
   TacheItem,
   TachePageParams,
   TacheRuleItem,
@@ -75,9 +84,12 @@ export type {
   TacheRuleSavePayload,
   TacheSavePayload,
   VirtualOrgItem,
+  VirtualOrgPageParams,
   VirtualOrgSavePayload,
   WfCateItem,
-  WfInfoItem
+  WfCateListParams,
+  WfInfoItem,
+  WfInfoListParams
 } from './engineManageTypes'
 
 // ===================== 环节配置 /process/tache =====================
@@ -306,7 +318,7 @@ export function startFlowGroupApi(groupId: number | string): Promise<unknown> {
 
 /** 分页查询虚拟部门列表：GET /flowGroup/virtualOrg/page */
 export function pageVirtualOrgApi(
-  params?: Record<string, unknown>
+  params?: VirtualOrgPageParams
 ): Promise<EnginePageResult<VirtualOrgItem>> {
   return http.get<EnginePageResult<VirtualOrgItem>>('/flowGroup/virtualOrg/page', params)
 }
@@ -328,7 +340,7 @@ export function deleteVirtualOrgApi(orgId: number | string): Promise<unknown> {
 
 /** 分页查询规则组内员工列表：GET /flowGroup/staffList */
 export function pageFlowGroupStaffApi(
-  params?: Record<string, unknown>
+  params?: FlowGroupStaffPageParams
 ): Promise<EnginePageResult<FlowGroupStaffItem>> {
   return http.get<EnginePageResult<FlowGroupStaffItem>>('/flowGroup/staffList', params)
 }
@@ -337,7 +349,6 @@ export function pageFlowGroupStaffApi(
 export function addFlowGroupStaffApi(data: {
   groupId: number | string
   staffIds: Array<number | string>
-  [key: string]: unknown
 }): Promise<unknown> {
   return http.post<unknown>('/flowGroup/addStaff', data)
 }
@@ -347,7 +358,6 @@ export function addFlowGroupStaffByConditionApi(data: {
   groupId: number | string
   orgId?: number | string
   stationId?: number | string
-  [key: string]: unknown
 }): Promise<unknown> {
   return http.post<unknown>('/flowGroup/addStaffByCondition', data)
 }
@@ -356,14 +366,13 @@ export function addFlowGroupStaffByConditionApi(data: {
 export function removeFlowGroupStaffApi(data: {
   groupId: number | string
   staffIds: Array<number | string>
-  [key: string]: unknown
 }): Promise<unknown> {
   return http.post<unknown>('/flowGroup/removeStaff', data)
 }
 
 /** 员工维度查询其所属规则组：GET /flowGroup/listByStaffId */
 export function listFlowGroupByStaffIdApi(
-  params?: Record<string, unknown>
+  params?: FlowGroupByStaffParams
 ): Promise<FlowGroupItem[]> {
   return http.get<FlowGroupItem[]>('/flowGroup/listByStaffId', params)
 }
@@ -371,24 +380,18 @@ export function listFlowGroupByStaffIdApi(
 // ===================== 岗位 /staff/station =====================
 
 /** 分页查询企业岗位列表：GET /staff/station/page（旧 listAllStation，供调度规则指定岗位使用） */
-export function pageStationApi(
-  params?: Record<string, unknown>
-): Promise<EnginePageResult<StationItem>> {
+export function pageStationApi(params?: StationPageParams): Promise<EnginePageResult<StationItem>> {
   return http.get<EnginePageResult<StationItem>>('/staff/station/page', params)
 }
 
 // ===================== 流程列表与分类 /wf =====================
 
 /** 获取流程简要信息列表（规则组流程类型下拉）：GET /wf/list */
-export function listWfInfoApi(params?: {
-  state?: number
-  deleteMark?: number
-  wfCateId?: number | string
-}): Promise<WfInfoItem[]> {
+export function listWfInfoApi(params?: WfInfoListParams): Promise<WfInfoItem[]> {
   return http.get<WfInfoItem[]>('/wf/list', params)
 }
 
 /** 获取流程分类列表（左侧流程分类筛选）：GET /wf/cate/list */
-export function listFlowCateApi(params?: Record<string, unknown>): Promise<WfCateItem[]> {
+export function listFlowCateApi(params?: WfCateListParams): Promise<WfCateItem[]> {
   return http.get<WfCateItem[]>('/wf/cate/list', params)
 }

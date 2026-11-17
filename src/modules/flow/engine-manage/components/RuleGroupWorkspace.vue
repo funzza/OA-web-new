@@ -224,7 +224,6 @@ init()
       v-model="groupDialogVisible"
       title="规则组编辑"
       width="560px"
-      :append-to-body="false"
       @confirm="submitGroupForm"
     >
       <el-form label-width="110px" class="workspace-form">

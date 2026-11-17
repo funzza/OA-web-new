@@ -27,6 +27,7 @@ import {
   type FlowGroupStaffItem
 } from '@/api/flow/engineManage'
 import type { FlowGroupFormModel, VirtualOrgFormModel } from '../types'
+import { normalizeEngineNumber } from './engineManagePure'
 
 /** 下拉选项（空值统一 null，LI-080：严禁绑定字符串 'null'） */
 export interface RuleGroupOption {
@@ -274,7 +275,7 @@ export function useRuleGroup(source: RuleGroupSource, hooks: RuleGroupHooks = {}
       groupForm.wfId = row.wfId ?? undefined
       groupForm.targetOrgId = row.targetOrgId ?? undefined
       groupForm.targetOrgName = row.targetOrgName || ''
-      groupForm.state = Number(row.state ?? 1)
+      groupForm.state = normalizeEngineNumber(row.state, 1)
     } else {
       resetGroupForm()
     }

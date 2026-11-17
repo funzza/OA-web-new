@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
 import ElementPlus, { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import FlowApplyView from '@/modules/flow/engine-manage/views/FlowApplyView.vue'
@@ -76,9 +76,11 @@ function mountView() {
   })
 }
 
-/** 按按钮文案查找按钮 */
+/** 按按钮文案查找按钮（兼容 append-to-body 挂载至 document.body 的弹窗按钮） */
 function findButton(wrapper: ReturnType<typeof mount>, text: string) {
-  return wrapper.findAll('button').find((b) => b.text().includes(text))
+  const local = wrapper.findAll('button').find((b) => b.text().includes(text))
+  if (local) return local
+  return new DOMWrapper(document.body).findAll('button').find((b) => b.text().includes(text))
 }
 
 /** 按标题查找 FlowApplyView 内的 OaDialog（同页 ProcAppPanel 等子组件也含 OaDialog） */
@@ -116,7 +118,7 @@ describe('T-0058 DEFECT-04：FlowApplyView 纯展示弹窗确认键关闭（/flo
     await flushPromises()
     const helpDialog = findDialogByTitle(wrapper, '配置说明')
     expect(helpDialog.props('modelValue')).toBe(true)
-    expect(wrapper.text()).toContain('关联模板')
+    expect(document.body.textContent).toContain('关联模板')
 
     // 确认键（confirm-text=我知道了）必须关闭弹窗（DEFECT-04 修复点）
     await findButton(wrapper, '我知道了')!.trigger('click')
@@ -166,7 +168,7 @@ describe('T-0058 DEFECT-04：FlowApplyView 纯展示弹窗确认键关闭（/flo
     await flushPromises()
     const diagramDialog = findDialogByTitle(wrapper, '查看流程图')
     expect(diagramDialog.props('modelValue')).toBe(true)
-    expect(wrapper.find('.wf-diagram-preview-stub').exists()).toBe(true)
+    expect(new DOMWrapper(document.body).find('.wf-diagram-preview-stub').exists()).toBe(true)
 
     // 确认键（confirm-text=关闭）必须关闭弹窗（DEFECT-04 修复点）
     await findButton(wrapper, '关闭')!.trigger('click')

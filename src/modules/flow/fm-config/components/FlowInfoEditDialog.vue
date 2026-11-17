@@ -17,6 +17,9 @@ import {
 import { COMMON_OPTIONS, EDIT_STATE_OPTIONS, createFlowInfoForm } from '../types'
 import {
   isFlowInfoEditMode,
+  normalizeOptionalNumber,
+  normalizeOptionalSelectId,
+  normalizeSortDefault,
   validateFlowInfoForm,
   validateSortValue
 } from '../composables/fmConfigPure'
@@ -53,20 +56,24 @@ function loadFormFieldData(): void {
   Object.assign(form, createFlowInfoForm())
   const row = props.flowInfo
   if (!row) return
-  form.entId = (row.entId ?? '') as string
+  form.entId = String(row.entId ?? '')
   form.wfId = row.wfId ?? ''
   form.wfName = row.wfName ?? ''
-  form.wfCateId = row.wfCateId ?? null
-  form.state = Number(row.state ?? 1)
+  form.wfCateId = normalizeOptionalSelectId(row.wfCateId)
+  form.state = normalizeOptionalNumber(row.state, 1)
   form.wfDesc = row.wfDesc ?? ''
-  form.sort = row.sort ?? 10
-  form.isCommon = Number(row.isCommon ?? 1)
+  form.sort = normalizeSortDefault(row.sort, 10)
+  form.isCommon = normalizeOptionalNumber(row.isCommon, 1)
 }
 
 watch(
-  () => props.modelValue,
-  (val) => {
-    if (val) loadFormFieldData()
+  () => [props.modelValue, props.flowInfo],
+  ([val]) => {
+    if (val) {
+      loadFormFieldData()
+    } else {
+      Object.assign(form, createFlowInfoForm())
+    }
   },
   { immediate: true }
 )
@@ -107,6 +114,8 @@ async function handleSubmit(): Promise<void> {
     }
     emit('saved')
     visible.value = false
+  } catch {
+    // 异常提示已由 http 拦截器统一处理
   } finally {
     saveLoading.value = false
   }

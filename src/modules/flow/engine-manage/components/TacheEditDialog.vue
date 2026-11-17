@@ -16,6 +16,7 @@ import {
   type TacheSavePayload
 } from '@/api/flow/engineManage'
 import { validateTacheForm, type TacheEditFormModel } from '../composables/useTacheManage'
+import { normalizeEngineNumber } from '../composables/engineManagePure'
 
 const props = withDefaults(
   defineProps<{
@@ -25,7 +26,7 @@ const props = withDefaults(
   }>(),
   {
     tache: null,
-    appendToBody: false
+    appendToBody: true
   }
 )
 
@@ -60,8 +61,8 @@ const stateOptions = [
 
 /** 弹窗打开时加载数据，关闭时重置表单（对齐旧 watch editorModal） */
 watch(
-  () => props.modelValue,
-  (val) => {
+  () => [props.modelValue, props.tache],
+  ([val]) => {
     if (val) {
       loadFormFieldData()
     } else {
@@ -71,7 +72,7 @@ watch(
   { immediate: true }
 )
 
-/** 回填编辑数据（对齐旧 loadFormFieldData） */
+/** 回填编辑数据（对齐旧 loadFormFieldData，防御空串 ""） */
 function loadFormFieldData() {
   const base = createTacheForm()
   if (props.tache) {
@@ -79,10 +80,10 @@ function loadFormFieldData() {
     base.tacheName = props.tache.tacheName || ''
     base.tacheCode = props.tache.tacheCode || ''
     base.tacheDesc = props.tache.tacheDesc || ''
-    base.tacheType = Number(props.tache.tacheType ?? 2)
+    base.tacheType = normalizeEngineNumber(props.tache.tacheType, 2)
     base.listenerList = props.tache.listenerList == null ? '' : String(props.tache.listenerList)
     base.listenerDesc = props.tache.listenerDesc == null ? '' : String(props.tache.listenerDesc)
-    base.state = Number(props.tache.state ?? 1)
+    base.state = normalizeEngineNumber(props.tache.state, 1)
   }
   Object.assign(form, base)
 }

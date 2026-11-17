@@ -51,6 +51,39 @@ export function isEmptySelectValue(value: unknown): boolean {
   return false
 }
 
+/**
+ * 归一化后端可能返回空串 ""（Jackson2Object 兜底）的枚举数字字段
+ */
+export function normalizeOptionalNumber(value: unknown, fallback: number): number {
+  if (value === null || value === undefined) return fallback
+  if (typeof value === 'string' && value.trim() === '') return fallback
+  const num = Number(value)
+  return Number.isNaN(num) ? fallback : num
+}
+
+/**
+ * 归一化下拉框回填 ID（防御空串 "" 与 'null' 字面量）
+ */
+export function normalizeOptionalSelectId(
+  value: number | string | null | undefined
+): number | string | null {
+  if (isEmptySelectValue(value)) return null
+  return value as number | string
+}
+
+/**
+ * 归一化排序字段默认值（防御空串 "" 与 null/undefined）
+ */
+export function normalizeSortDefault(
+  value: number | string | null | undefined,
+  fallback: number | string = 10
+): number | string {
+  if (value === null || value === undefined || String(value).trim() === '') {
+    return fallback
+  }
+  return value
+}
+
 /** 判断值是否为非空字符串（去除首尾空格后仍有内容） */
 function isNonEmptyText(value: unknown): boolean {
   return typeof value === 'string' && value.trim() !== ''
@@ -219,9 +252,9 @@ export interface BatchIdsResult {
  * 2. 批量启用（type=2）存在 state != 0 报"不能启用已经启用的信息！"；
  * 3. 批量停用（type=3）存在 state != 1 报"不能停用已经停用的信息！"。
  */
-export function extractBatchIds<T extends Record<string, unknown>>(
+export function extractBatchIds<T extends { state?: number | string }>(
   rows: T[],
-  idName: string,
+  idName: keyof T,
   batchType: BatchOptionType
 ): BatchIdsResult {
   if (!rows || rows.length === 0) {
@@ -231,8 +264,8 @@ export function extractBatchIds<T extends Record<string, unknown>>(
   const ids: BatchIdsPayload = []
   for (const row of rows) {
     const id = row[idName]
-    if (id !== undefined && id !== null && id !== '') {
-      ids.push(id as number | string)
+    if ((typeof id === 'number' || typeof id === 'string') && id !== '') {
+      ids.push(id)
     }
     if (batchType === 2 && Number(row.state) !== 0) {
       return { isOk: false, ids: [], error: '不能启用已经启用的信息！' }

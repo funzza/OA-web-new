@@ -38,12 +38,6 @@ const flowLoading = ref(false)
 const selectedFlow = ref<WfInfoItem | null>(null)
 
 /**
- * /wf/list 查询参数类型（后端 DefWfInfoMapper.xml:42-74 实际读取 wfName/entId/wfCateId/state/deleteMark；
- * 共享基座 listWfInfoApi 入参类型未声明 wfName/entId，此处按后端契约定型后传入）
- */
-type WfListParams = { state?: number; deleteMark?: number; wfCateId?: number | string }
-
-/**
  * 加载流程列表（旧 FlowGrid.vue:228-247 loadData）
  * 旧版走 /wf/page 分页；共享基座仅提供 /wf/list（后端支持 wfName/wfCateId/state/deleteMark
  * 同款过滤、全量返回），与已合入的 flow-center 一致。
@@ -51,14 +45,13 @@ type WfListParams = { state?: number; deleteMark?: number; wfCateId?: number | s
 async function loadFlowData() {
   flowLoading.value = true
   try {
-    const params = {
+    const res = await listWfInfoApi({
       wfName: flowQuery.wfName,
       wfCateId: flowQuery.wfCateId ?? undefined,
       entId: '',
       state: 1,
       deleteMark: 0
-    } as WfListParams
-    const res = await listWfInfoApi(params)
+    })
     flowList.value = Array.isArray(res) ? res : []
   } finally {
     flowLoading.value = false
@@ -250,7 +243,6 @@ const diagramVisible = ref(false)
       v-model="helpVisible"
       title="配置说明"
       width="640px"
-      :append-to-body="false"
       :show-cancel="false"
       confirm-text="我知道了"
       @confirm="helpVisible = false"
@@ -300,7 +292,6 @@ const diagramVisible = ref(false)
       v-model="diagramVisible"
       title="查看流程图"
       width="860px"
-      :append-to-body="false"
       :show-cancel="false"
       confirm-text="关闭"
       @confirm="diagramVisible = false"
