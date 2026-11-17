@@ -1,13 +1,13 @@
 /**
  * 流程任务接口函数
- * 来源后端：ProcessTaskController.java:916, 932, 1133 (@RequestMapping("/process/inst"))
+ * 来源后端：ProcessTaskController.java:916, 932, 1133 (@RequestMapping("/process/inst")) / WfProcessAct.java
  * 来源旧前端：src/store/modules/flow/index.js:25-37, 93-95
  */
 
 import { http } from '@/core/http'
 
-/** 流程任务实体 */
-export interface FlowTaskItem {
+/** 流程任务实体（对齐 WfProcessAct.java） */
+export type FlowTaskItem = {
   entId?: number | string
   entName?: string
   procInstId?: number | string
@@ -26,13 +26,19 @@ export interface FlowTaskItem {
   createTime?: string
   avatarPath?: string
   isH?: number | string
+  isHName?: string
+  backFlag?: number
+  processState?: number | string
+  processStateName?: string
+  actInstId?: number | string
+  actNodeId?: number | string
   tacheCode?: string
   actName?: string
   taskId?: number | string
   orgId?: number | string
   userId?: number | string
   userName?: string
-  [key: string]: unknown
+  toUserId?: number | string
 }
 
 /** 分页任务响应结果 */
@@ -40,12 +46,12 @@ export interface FlowTaskPageResult {
   list: FlowTaskItem[]
   total?: number
   pageNum?: number
+  pageNo?: number
   pageSize?: number
   pages?: number
-  [key: string]: unknown
 }
 
-/** 任务查询参数 */
+/** 任务查询参数（对齐 ProcessTaskController.pageWaitDealTask / pageDealedTask / pageProc） */
 export interface FlowTaskQueryParams {
   importance?: string | number
   beginDate?: string
@@ -57,9 +63,10 @@ export interface FlowTaskQueryParams {
   wfTitle?: string
   pageNo?: number
   pageSize?: number
+  thisYear?: boolean
   outPut?: number
   bidId?: number
-  [key: string]: unknown
+  entId?: string | number
 }
 
 /**

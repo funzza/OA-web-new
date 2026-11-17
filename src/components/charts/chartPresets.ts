@@ -44,13 +44,16 @@ export interface ChartPiePresetOptions {
 function buildAxisSkeleton(
   labels: string[],
   series: ChartSeriesItem[],
-  seriesType: 'bar' | 'line'
+  seriesType: 'bar' | 'line',
+  withArrowAxisLine: boolean = false
 ): EChartsOption {
   return {
     tooltip: { trigger: 'axis' },
     legend: series.length > 1 ? {} : undefined,
     grid: { left: 48, right: 24, top: 40, bottom: 32, containLabel: true },
-    xAxis: { type: 'category', data: labels },
+    xAxis: withArrowAxisLine
+      ? { type: 'category', data: labels, axisLine: { symbol: ['none', 'arrow'] } }
+      : { type: 'category', data: labels },
     yAxis: { type: 'value' },
     series: series.map((item) => ({
       name: item.name,
@@ -74,25 +77,21 @@ export function buildBarOption(options: ChartAxisPresetOptions): EChartsOption {
  * line 预设：类目轴折线趋势图（旧年度走势图形状：默认平滑、不带 min 硬编码）
  */
 export function buildLineOption(options: ChartAxisPresetOptions): EChartsOption {
-  const skeleton = buildAxisSkeleton(options.labels, options.series, 'line') as Record<
-    string,
-    unknown
-  >
-  skeleton.xAxis = {
-    ...(skeleton.xAxis as Record<string, unknown>),
-    axisLine: { symbol: ['none', 'arrow'] }
-  }
   return {
-    ...skeleton,
+    ...buildAxisSkeleton(options.labels, options.series, 'line', true),
     ...(options.extra ?? {})
   }
 }
 
 /**
  * pie 预设：labels/data 组装扇区数据（旧 PieChart 每数据点一色的确定性替代）。
- * null 值点在 ECharts 数值轴语义中同样表示缺项，经 unknown 断言透传。
+ * null 值点在 ECharts 数值轴语义中同样表示缺项。
  */
 export function buildPieOption(options: ChartPiePresetOptions): EChartsOption {
+  const pieData: Array<{ name: string; value: number }> = options.labels.map((name, index) => ({
+    name,
+    value: (options.data[index] ?? null) as number
+  }))
   return {
     tooltip: { trigger: 'item' },
     legend: {},
@@ -100,10 +99,7 @@ export function buildPieOption(options: ChartPiePresetOptions): EChartsOption {
       {
         type: 'pie',
         radius: options.radius ?? ['45%', '70%'],
-        data: options.labels.map((name, index) => ({
-          name,
-          value: options.data[index] ?? null
-        })) as unknown as Array<{ name: string; value: number }>
+        data: pieData
       }
     ],
     ...(options.extra ?? {})

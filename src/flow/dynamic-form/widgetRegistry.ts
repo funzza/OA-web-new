@@ -102,3 +102,31 @@ export function convertDateFormat(options: VFormWidgetOptions | undefined): stri
   // VForm 用 'yyyy-MM-dd'，Element Plus 同样支持该格式字符串，可透传
   return String(fmt)
 }
+
+/**
+ * 将 number/rate/slider 控件绑定值安全归一为有限 Number，
+ * 空串/null/undefined/NaN 归一为 undefined，消除 Element Plus el-input-number 类型告警
+ */
+export function parseFiniteRatingNumber(raw: unknown): number | undefined {
+  if (raw === '' || raw === null || raw === undefined) return undefined
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : undefined
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (!trimmed) return undefined
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
+  return undefined
+}
+
+/** 提取 static-text 内联样式 */
+export function buildStaticTextStyle(options: VFormWidgetOptions): Record<string, string> {
+  const style: Record<string, string> = {}
+  if (options.fontSize) style.fontSize = String(options.fontSize)
+  if (options.bold) style.fontWeight = 'bold'
+  if (options.textAlign) style.textAlign = String(options.textAlign)
+  if (options.columnWidth) style.width = String(options.columnWidth)
+  return style
+}

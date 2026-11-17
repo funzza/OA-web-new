@@ -98,6 +98,7 @@ describe('三页签流程表单外壳 (FlowShell.vue)', () => {
 
     const opinionSection = wrapper.find('#section-opinion')
     expect(opinionSection.exists()).toBe(true)
+    expect(opinionSection.classes()).toContain('no-print')
 
     const textarea = wrapper.find('textarea')
     expect(textarea.exists()).toBe(true)

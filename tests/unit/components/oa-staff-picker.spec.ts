@@ -1,16 +1,32 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises, DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import { httpClient } from '@/core/http'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import ElementPlus, { ElCheckbox } from 'element-plus'
 
 describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec.ts)', () => {
+  const wrappers: VueWrapper[] = []
+
+  function trackMount(options: Parameters<typeof mount>[1]): VueWrapper {
+    const w = mount(OaStaffPickerDialog, options)
+    wrappers.push(w)
+    return w
+  }
+
   beforeEach(() => {
     vi.restoreAllMocks()
+    document.body.innerHTML = ''
   })
 
-  it('默认调用 pageStaffApi（携带 state: 1, deleteMark: 0），validOnly: true 切换 pageValidStaffApi', async () => {
+  afterEach(() => {
+    while (wrappers.length > 0) {
+      wrappers.pop()?.unmount()
+    }
+    document.body.innerHTML = ''
+  })
+
+  it('默认挂载至 body（appendToBody=true），默认调用 pageStaffApi（携带 state: 1, deleteMark: 0），validOnly: true 切换 pageValidStaffApi', async () => {
     const requestedUrls: string[] = []
     const requestedParams: Array<Record<string, unknown>> = []
 
@@ -30,8 +46,8 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
       } as AxiosResponse
     }
 
-    // 1. 默认调用 pageStaffApi
-    const wrapperDefault = mount(OaStaffPickerDialog, {
+    // 1. 默认调用 pageStaffApi 且 appendToBody 为 true
+    const wrapperDefault = trackMount({
       props: {
         modelValue: true,
         showOrgTree: false
@@ -39,6 +55,10 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
       global: { plugins: [ElementPlus] }
     })
     await flushPromises()
+
+    const oaDialog = wrapperDefault.findComponent({ name: 'OaDialog' })
+    expect(oaDialog.exists()).toBe(true)
+    expect(oaDialog.props('appendToBody')).toBe(true)
 
     expect(requestedUrls[0]).toContain('/staff/base/page')
     expect(requestedUrls[0]).not.toContain('/staff/base/valid/page')
@@ -50,7 +70,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     requestedUrls.length = 0
     requestedParams.length = 0
 
-    const wrapperValid = mount(OaStaffPickerDialog, {
+    const wrapperValid = trackMount({
       props: {
         modelValue: true,
         validOnly: true,
@@ -85,7 +105,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     }
 
     // 传入 false 时归一为 undefined
-    mount(OaStaffPickerDialog, {
+    trackMount({
       props: { modelValue: true, showOrgTree: false, hasUser: false },
       global: { plugins: [ElementPlus] }
     })
@@ -93,7 +113,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     expect(capturedParams[capturedParams.length - 1].hasUser).toBeUndefined()
 
     // 传入空字符串时归一为 undefined
-    mount(OaStaffPickerDialog, {
+    trackMount({
       props: { modelValue: true, showOrgTree: false, hasUser: '' },
       global: { plugins: [ElementPlus] }
     })
@@ -101,7 +121,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     expect(capturedParams[capturedParams.length - 1].hasUser).toBeUndefined()
 
     // 传入 true 时透传
-    mount(OaStaffPickerDialog, {
+    trackMount({
       props: { modelValue: true, showOrgTree: false, hasUser: true },
       global: { plugins: [ElementPlus] }
     })
@@ -179,7 +199,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
       } as AxiosResponse
     }
 
-    const wrapper = mount(OaStaffPickerDialog, {
+    const wrapper = trackMount({
       props: {
         modelValue: true,
         showOrgTree: true,
@@ -190,6 +210,8 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
 
     await flushPromises()
     expect(requestedParams.length).toBeGreaterThan(0)
+
+    const body = new DOMWrapper(document.body)
 
     // 找到 OaOrgTree 并模拟触发节点点击：企业节点 orgType === 1
     const orgTree = wrapper.findComponent({ name: 'OaOrgTree' })
@@ -211,7 +233,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     expect(lastParam2.orgId).toBe(201)
 
     // 点击“重置”按钮：机构条件清空
-    const buttons = wrapper.findAll('.picker-btn')
+    const buttons = body.findAll('.picker-btn')
     const resetBtn = buttons.find((btn) => btn.text().includes('重置'))
     expect(resetBtn).toBeDefined()
     await resetBtn!.trigger('click')
@@ -242,7 +264,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
       } as AxiosResponse
     }
 
-    const wrapper = mount(OaStaffPickerDialog, {
+    const wrapper = trackMount({
       props: {
         modelValue: true,
         multiple: false,
@@ -253,13 +275,15 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     })
     await flushPromises()
 
+    const body = new DOMWrapper(document.body)
+
     // 选中第一行
-    const row = wrapper.find('.el-table__row')
+    const row = body.find('.el-table__row')
     await row.trigger('click')
     await flushPromises()
 
     // 点击取消关闭弹窗
-    const cancelBtn = wrapper.find('.cancel-btn')
+    const cancelBtn = body.find('.cancel-btn')
     await cancelBtn.trigger('click')
     expect(wrapper.emitted('cancel')).toBeTruthy()
 
@@ -270,7 +294,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     await flushPromises()
 
     // 确认未选中任何行，点击确认不派发确认内容
-    await wrapper.find('.confirm-btn').trigger('click')
+    await body.find('.confirm-btn').trigger('click')
     expect(wrapper.emitted('confirm')).toBeFalsy()
   })
 
@@ -297,7 +321,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
       } as AxiosResponse
     }
 
-    const wrapper = mount(OaStaffPickerDialog, {
+    const wrapper = trackMount({
       props: {
         modelValue: true,
         multiple: true,
@@ -308,12 +332,14 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
 
     await flushPromises()
 
+    const body = new DOMWrapper(document.body)
+
     // 勾选本页全选
     const checkAll = wrapper.findComponent(ElCheckbox)
     checkAll.vm.$emit('update:modelValue', true)
     await flushPromises()
 
-    let tags = wrapper.findAll('.staff-tag')
+    let tags = body.findAll('.staff-tag')
     expect(tags.length).toBe(2)
 
     // 移除第一个标签
@@ -321,16 +347,16 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     if (tagCloseBtn.exists()) {
       await tagCloseBtn.trigger('click')
     } else {
-      tags[0].findComponent({ name: 'ElTag' }).vm.$emit('close')
+      wrapper.findComponent({ name: 'ElTag' }).vm.$emit('close')
     }
     await flushPromises()
 
-    tags = wrapper.findAll('.staff-tag')
+    tags = body.findAll('.staff-tag')
     expect(tags.length).toBe(1)
     expect(tags[0].text()).toContain('孙七')
 
     // 确认
-    await wrapper.find('.confirm-btn').trigger('click')
+    await body.find('.confirm-btn').trigger('click')
     expect(wrapper.emitted('confirm')).toBeTruthy()
     const emittedList = wrapper.emitted('confirm')![0][0] as Array<{ staffId: number }>
     expect(emittedList.length).toBe(1)

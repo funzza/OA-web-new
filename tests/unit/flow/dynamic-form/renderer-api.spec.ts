@@ -223,21 +223,112 @@ describe('T-0035 渲染器：控件引用与禁用通道（本卡修正 POC 缺�
   })
 })
 
-describe('T-0035 渲染器：formChange 四参广播', () => {
-  it('输入变化 emit (fieldName, newValue, oldValue, formDataModel)', async () => {
+describe('T-0035 渲染器：formChange 四参广播与公共层加固防回归', () => {
+  it('输入期实时 emit (fieldName, newValue, oldValue, formDataModel) 且失焦不重复派发', async () => {
     const wrapper = mount(VFormJsonRenderer, {
-      props: { formJson: scaffold as never, formData: {} },
+      props: { formJson: scaffold as never, formData: { self_kpi_1_score: '60' } },
       global: { plugins: [ElementPlus] }
     })
     const textarea = wrapper.find('textarea')
+    // 1. 声明式 :form-data 挂载即回填 '60'
+    expect((textarea.element as HTMLTextAreaElement).value).toBe('60')
+    expect(wrapper.find('.vform-static-table').exists()).toBe(true)
+
+    // 2. 仅触发 input（不触发 blur change）即实时广播 formChange，且携带真实 oldValue
     await textarea.setValue('91')
-    await textarea.trigger('change')
     await nextTick()
     const emitted = wrapper.emitted('formChange')
     expect(emitted).toBeTruthy()
+    expect(emitted!.length).toBe(1)
     const payload = emitted![0]
     expect(payload[0]).toBe('self_kpi_1_score')
     expect(payload[1]).toBe('91')
+    expect(payload[2]).toBe('60')
     expect(payload[3]).toBeTypeOf('object')
+
+    // 3. 紧接着触发失焦 change，不重复派发第二次同值事件
+    await textarea.trigger('change')
+    await nextTick()
+    expect(wrapper.emitted('formChange')!.length).toBe(1)
+  })
+
+  it('watch(formJson) 重建内部 model 后若 props.formData 非空立即回灌，防止提交锁表后异步重置抹空', async () => {
+    const wrapper = mount(VFormJsonRenderer, {
+      props: {
+        formJson: scaffold as never,
+        formData: { self_kpi_1_score: '85', self_bonus_score: '5' }
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    const vm = wrapper.vm as unknown as VFormJsonRendererExpose
+    expect(vm.formDataModel['self_kpi_1_score']).toBe('85')
+
+    // 模拟锁表切换新 formJson 引用（props.formData 保持不变）
+    const nextDoc = JSON.parse(JSON.stringify(scaffold))
+    await wrapper.setProps({ formJson: nextDoc })
+    await nextTick()
+    expect(vm.formDataModel['self_kpi_1_score']).toBe('85')
+    expect(vm.formDataModel['self_bonus_score']).toBe('5')
+  })
+
+  it('FieldWidget：ratingModel 数值字符串转 Number、空值归一 undefined；只读 input 挂 title；html-text 净化 XSS；slider/color 派发 change', async () => {
+    const document = {
+      formConfig: {},
+      widgetList: [
+        { type: 'number', options: { name: 'num_field' } },
+        { type: 'input', options: { name: 'ro_input', disabled: true } },
+        {
+          type: 'html-text',
+          options: {
+            name: 'html_notice',
+            textContent:
+              '<p class="ql-align-center">安全文本</p><script>window.__pwn=1</script><img src=x onerror="alert(1)">'
+          }
+        },
+        { type: 'slider', options: { name: 'slider_field', min: 0, max: 100 } },
+        { type: 'color', options: { name: 'color_field' } }
+      ]
+    }
+    const { wrapper, vm } = mountRenderer(document, {
+      num_field: '81.00',
+      ro_input: '超长截断文本悬浮预览'
+    })
+    await nextTick()
+
+    // 1. ratingModel 将 "81.00" 转为有限数值 81 传给 ElInputNumber，赋空串时归一为 undefined
+    const inputNumber = wrapper.findComponent({ name: 'ElInputNumber' })
+    expect(inputNumber.exists()).toBe(true)
+    expect(inputNumber.props('modelValue')).toBe(81)
+    vm.setFieldValue('num_field', '')
+    await nextTick()
+    expect(inputNumber.props('modelValue')).toBeUndefined()
+
+    // 2. 禁用态 el-input 挂载 title 属性（透传至原生 input）
+    const roCtrl = vm.getWidgetRef('ro_input')
+    expect(roCtrl).not.toBeNull()
+    const roInputEl = roCtrl!.$el?.querySelector('input')
+    expect(roInputEl?.getAttribute('title') || roCtrl!.$el?.getAttribute('title')).toBe(
+      '超长截断文本悬浮预览'
+    )
+
+    // 3. html-text 剥离 <script> 与 onerror，保留安全标签与 ql-* class
+    const htmlBox = wrapper.find('.vfj-html-text')
+    expect(htmlBox.exists()).toBe(true)
+    expect(htmlBox.html()).toContain('ql-align-center')
+    expect(htmlBox.html()).not.toContain('<script')
+    expect(htmlBox.html()).not.toContain('onerror')
+
+    // 4. slider 与 color-picker 触发 @change 时派发 formChange
+    const slider = wrapper.findComponent({ name: 'ElSlider' })
+    slider.vm.$emit('update:modelValue', 60)
+    slider.vm.$emit('change', 60)
+    const colorPicker = wrapper.findComponent({ name: 'ElColorPicker' })
+    colorPicker.vm.$emit('update:modelValue', 'red')
+    colorPicker.vm.$emit('change', 'red')
+    await nextTick()
+
+    const changes = wrapper.emitted('formChange') || []
+    expect(changes.some((c) => c[0] === 'slider_field' && c[1] === 60)).toBe(true)
+    expect(changes.some((c) => c[0] === 'color_field' && c[1] === 'red')).toBe(true)
   })
 })

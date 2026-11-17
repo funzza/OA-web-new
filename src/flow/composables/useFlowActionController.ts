@@ -7,6 +7,7 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkManTaskApi, finishTaskApi, cancelProcessApi, recallProcessApi } from '@/api/flow/inst'
+import type { StaffItem } from '@/api/staff'
 import { printWithFallback } from '@/core/lodop'
 
 export interface FlowActionControllerOptions {
@@ -70,7 +71,7 @@ export function useFlowActionController(options?: FlowActionControllerOptions) {
   /**
    * 选人弹窗确认回调
    */
-  function handleStaffConfirmed(staff: { staffId?: number | string; [key: string]: unknown }) {
+  function handleStaffConfirmed(staff: StaffItem) {
     selDealManVisible.value = false
     if (staff && staff.staffId !== undefined && staff.staffId !== null) {
       const cb = pendingStaffCallback

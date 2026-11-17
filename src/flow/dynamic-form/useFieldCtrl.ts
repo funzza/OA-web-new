@@ -38,7 +38,7 @@ export function useFieldCtrl(options: VFieldCtrlOptions): {
 
   // reactive 对象上的 getter/setter 与读取时求值：fieldModel/$el/disabled
   // 桥接外部可写源；类型按 VFormFieldCtrl 口径收口
-  const ctrl = reactive({
+  const ctrl: VFormFieldCtrl = reactive<VFormFieldCtrl>({
     widget: options.widget,
     name: options.fieldName.value || '',
     get fieldModel() {
@@ -68,7 +68,7 @@ export function useFieldCtrl(options: VFieldCtrlOptions): {
       if (instance && typeof instance.focus === 'function') instance.focus()
     },
     support
-  }) as unknown as VFormFieldCtrl
+  })
 
   onMounted(() => {
     const name = options.fieldName.value

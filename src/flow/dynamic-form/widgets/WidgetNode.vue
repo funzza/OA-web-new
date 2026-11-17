@@ -1,6 +1,10 @@
 <template>
   <!-- 表格容器：外层横滚容器承接 375px 窄屏（旧实测溢出 42px，POC 仅取证未实现） -->
-  <div v-if="props.widget.type === 'table'" v-show="!isHidden" class="vfj-table-scroll">
+  <div
+    v-if="props.widget.type === 'table'"
+    v-show="!isHidden"
+    class="vfj-table-scroll vform-static-table"
+  >
     <table class="vfj-table" :style="tableStyle">
       <tbody>
         <tr v-for="(row, ri) in tableRows" :key="row.id || ri">
@@ -155,13 +159,16 @@ function tabPaneLabel(pane: VFormWidget, index: number): string {
 
 <style scoped lang="scss">
 /* 窄屏策略（总纲 2.1 H5 可填写）：表格宽度超出视口时容器横向滚动 */
-.vfj-table-scroll {
+.vfj-table-scroll,
+.vform-static-table {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .vfj-table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   table-layout: fixed;
 }

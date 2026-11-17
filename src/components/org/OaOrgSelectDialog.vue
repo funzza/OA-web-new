@@ -68,7 +68,6 @@ function onCancel() {
     v-model="visible"
     :title="props.title"
     :width="props.width"
-    :append-to-body="false"
     :destroy-on-close="true"
     @confirm="onConfirm"
     @cancel="onCancel"

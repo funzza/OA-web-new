@@ -5,16 +5,35 @@
 
 @media print {
   .no-print,
+  .print-none,
   .preview-bar,
   .sidebar,
+  .app-sidebar,
+  .sidebar-backdrop,
   .topbar,
+  .app-topbar,
   .form-tabbar,
   .form-rail,
   .form-actionbar,
+  .form-instructions,
   .toast-region,
   .file-button,
   .phone-demo-dialog {
     display: none !important;
+  }
+
+  html,
+  body,
+  #app,
+  .app-layout,
+  .workspace,
+  .content-area,
+  .content,
+  .flow-shell {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 
   body {
@@ -22,7 +41,8 @@
     color: var(--text) !important;
   }
 
-  .workspace {
+  .workspace,
+  .flow-shell {
     margin: 0 !important;
     padding: 0 !important;
   }

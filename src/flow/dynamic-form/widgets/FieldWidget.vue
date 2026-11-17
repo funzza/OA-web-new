@@ -7,7 +7,7 @@
     <div
       v-else-if="props.widget.type === 'html-text'"
       class="vfj-html-text"
-      v-html="staticTextContent"
+      v-html="sanitizedHtmlContent"
     ></div>
     <el-divider
       v-else-if="props.widget.type === 'divider'"
@@ -39,6 +39,7 @@
         :placeholder="(widgetOptions.placeholder as string) || ''"
         :disabled="isDisabled"
         :readonly="widgetOptions.readonly || false"
+        :title="isDisabled || widgetOptions.readonly ? textModel || undefined : undefined"
         :clearable="widgetOptions.clearable !== false"
         :show-password="Boolean(widgetOptions.showPassword)"
         :maxlength="widgetOptions.maxLength as number"
@@ -57,6 +58,7 @@
         :placeholder="(widgetOptions.placeholder as string) || ''"
         :disabled="isDisabled"
         :readonly="widgetOptions.readonly || false"
+        :title="isDisabled || widgetOptions.readonly ? textModel || undefined : undefined"
         :maxlength="widgetOptions.maxLength as number"
         @update:model-value="onModelInput"
         @change="onChange"
@@ -199,6 +201,7 @@
         :max="(widgetOptions.max as number) || 100"
         :disabled="isDisabled"
         @update:model-value="onModelInput"
+        @change="onChange"
       ></el-slider>
 
       <!-- color -->
@@ -208,6 +211,7 @@
         :model-value="colorModel"
         :disabled="isDisabled"
         @update:model-value="onModelInput"
+        @change="onChange"
       ></el-color-picker>
 
       <!-- 富文本（D6.1 wangEditor + quill 兼容，本卡新增） -->
@@ -270,37 +274,35 @@
  * 并修正 POC `daterange` 别名漏判（与 date-range 同分支）。
  */
 import { computed, reactive, ref } from 'vue'
-import type { ButtonType, DatePickerType } from 'element-plus'
+import type { ButtonType, CascaderValue, DatePickerType } from 'element-plus'
+import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import { useVFormContext } from '../context'
 import { useFieldCtrl } from '../useFieldCtrl'
-import { convertDateFormat, convertOptionItems } from '../widgetRegistry'
+import {
+  buildStaticTextStyle,
+  convertDateFormat,
+  convertOptionItems,
+  parseFiniteRatingNumber
+} from '../widgetRegistry'
 import RichEditorWidget from './RichEditorWidget.vue'
 import UploadWidget from './UploadWidget.vue'
 import type { UploadWidgetItem, VFormWidget } from '../types'
 
 const props = defineProps<{ widget: VFormWidget }>()
-
 const context = useVFormContext()
 const ctrlRef = ref<{ $el?: HTMLElement; focus?: () => void } | null>(null)
-
 function setCtrlRef(el: unknown) {
   ctrlRef.value = (el as { $el?: HTMLElement; focus?: () => void }) || null
 }
 
 const widgetOptions = computed(() => props.widget.options || {})
-
 const fieldName = computed(() => (widgetOptions.value.name as string | undefined) || undefined)
-
-// 无上下文时退化为本地模型（独立预览/单测环境不崩）
 const fallbackModel = reactive<Record<string, unknown>>({})
 const boundModel = computed(() => (context ? context.formDataModel : fallbackModel))
 
-// fieldModel：与父 model 双向绑定（旧 bundle 的 fieldModel ↔ formDataModel 关系）
 const fieldModel = computed({
-  get() {
-    return fieldName.value ? boundModel.value[fieldName.value] : undefined
-  },
-  set(value: unknown) {
+  get: () => (fieldName.value ? boundModel.value[fieldName.value] : undefined),
+  set: (value: unknown) => {
     if (fieldName.value) boundModel.value[fieldName.value] = value
   }
 })
@@ -315,7 +317,6 @@ const optionItems = computed(
 )
 const cascaderOptions = computed(() => convertOptionItems(widgetOptions.value.options))
 
-// 控件 ref 登记与 disableWidgets 回写通道（先于 isDisabled 创建，避免初始化环）
 const { disabledState } = useFieldCtrl({
   widget: props.widget,
   fieldName,
@@ -325,17 +326,16 @@ const { disabledState } = useFieldCtrl({
   getCtrlEl: () => ctrlRef.value
 })
 
-const isDisabled = computed(() => {
-  return Boolean(
+const isDisabled = computed(() =>
+  Boolean(
     (context && context.globalDisabled.value) || widgetOptions.value.disabled || disabledState.value
   )
-})
+)
 const isHidden = computed(() => Boolean(widgetOptions.value.hidden))
 const isRequired = computed(() => {
   const rules = widgetOptions.value.rules
   return Array.isArray(rules) && rules.some((r) => r && r.required)
 })
-
 const isStaticTextType = computed(
   () => props.widget.type === 'static-text' || props.widget.type === 'text'
 )
@@ -354,6 +354,7 @@ const staticTextContent = computed(() => {
   const o = widgetOptions.value
   return (o.textContent as string) || (o.title as string) || (o.label as string) || ''
 })
+const sanitizedHtmlContent = computed(() => sanitizeHtml(staticTextContent.value))
 const alertSeverity = computed(() => {
   const map: Record<string, 'info' | 'warning' | 'error'> = {
     alert: 'warning',
@@ -362,28 +363,34 @@ const alertSeverity = computed(() => {
   }
   return map[props.widget.type] || null
 })
-const staticStyle = computed(() => {
-  const o = widgetOptions.value
-  const style: Record<string, string> = {}
-  if (o.fontSize) style.fontSize = String(o.fontSize)
-  if (o.bold) style.fontWeight = 'bold'
-  if (o.textAlign) style.textAlign = String(o.textAlign)
-  if (o.columnWidth) style.width = String(o.columnWidth)
-  return style
-})
+const staticStyle = computed(() => buildStaticTextStyle(widgetOptions.value))
+
+const lastChangePrevValue = ref<unknown>(undefined)
+const hasLastPrevValue = ref(false)
 
 function onChange(value: unknown) {
+  if (props.widget.type === 'input' || props.widget.type === 'textarea') {
+    if (value !== fieldModel.value) {
+      const prev = fieldModel.value
+      fieldModel.value = value
+      if (context && fieldName.value) {
+        context.handleFieldChange(fieldName.value, value, prev)
+      }
+    }
+    return
+  }
+  const prevValue = hasLastPrevValue.value ? lastChangePrevValue.value : fieldModel.value
+  hasLastPrevValue.value = false
   if (context && fieldName.value) {
-    context.handleFieldChange(fieldName.value, value, undefined)
+    context.handleFieldChange(fieldName.value, value, prevValue)
   }
 }
 
-/** EP 严格 prop 组件（select/switch/日期/富文本/上传）的 v-model 拆分绑定与写入通道 */
-const textModel = computed(() => fieldModel.value as string)
-const ratingModel = computed(() => fieldModel.value as number | undefined)
+const textModel = computed(() => (fieldModel.value == null ? '' : String(fieldModel.value)))
+const ratingModel = computed(() => parseFiniteRatingNumber(fieldModel.value))
 const radioModel = computed(() => fieldModel.value as string | number | boolean | undefined)
 const checkboxModel = computed(() => fieldModel.value as Array<string | number>)
-const cascaderModel = computed(() => fieldModel.value as unknown as never)
+const cascaderModel = computed(() => fieldModel.value as CascaderValue | undefined)
 const colorModel = computed(() => fieldModel.value as string)
 const selectModel = computed(
   () => fieldModel.value as string | number | boolean | Record<string, unknown> | null
@@ -394,7 +401,18 @@ const richModel = computed(() => fieldModel.value as string)
 const uploadModel = computed(() => fieldModel.value as UploadWidgetItem[] | null | undefined)
 
 function onModelInput(value: unknown) {
+  const prevValue = fieldModel.value
+  lastChangePrevValue.value = prevValue
+  hasLastPrevValue.value = true
   fieldModel.value = value
+  if (
+    (props.widget.type === 'input' || props.widget.type === 'textarea') &&
+    context &&
+    fieldName.value &&
+    value !== prevValue
+  ) {
+    context.handleFieldChange(fieldName.value, value, prevValue)
+  }
 }
 </script>
 

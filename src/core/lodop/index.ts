@@ -117,6 +117,10 @@ async function probePort(port: number, timeoutMs: number): Promise<boolean> {
   })
 }
 
+interface CLodopWindow extends Window {
+  getCLodop?: () => unknown
+}
+
 /**
  * 探测本机是否已运行 C-Lodop 打印服务（双端口 8000 / 18000）
  */
@@ -125,7 +129,7 @@ export async function probeCLodop(timeoutMs: number = 1000): Promise<CLodopProbe
     return { available: false, error: 'no_window' }
   }
 
-  const anyWin = window as unknown as { getCLodop?: () => unknown }
+  const anyWin: CLodopWindow = window
   if (typeof anyWin.getCLodop === 'function') {
     try {
       const lodop = anyWin.getCLodop()

@@ -1,13 +1,16 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises, DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import OaOrgSelectDialog from '@/components/org/OaOrgSelectDialog.vue'
 import { httpClient } from '@/core/http'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import ElementPlus from 'element-plus'
 
 describe('部门选择弹窗 OaOrgSelectDialog 验证 (oa-org-select-dialog.spec.ts)', () => {
+  let activeWrapper: VueWrapper | null = null
+
   beforeEach(() => {
     vi.restoreAllMocks()
+    document.body.innerHTML = ''
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       return {
         data: {
@@ -31,15 +34,28 @@ describe('部门选择弹窗 OaOrgSelectDialog 验证 (oa-org-select-dialog.spec
     }
   })
 
-  it('点击部门节点后取消关闭，再次打开弹窗时不残留旧选中态，直接确认不派发脏数据', async () => {
+  afterEach(() => {
+    activeWrapper?.unmount()
+    activeWrapper = null
+    document.body.innerHTML = ''
+  })
+
+  it('默认挂载至 body（appendToBody=true），点击部门节点后取消关闭，再次打开弹窗时不残留旧选中态', async () => {
     const wrapper = mount(OaOrgSelectDialog, {
       props: {
         modelValue: true
       },
       global: { plugins: [ElementPlus] }
     })
+    activeWrapper = wrapper
 
     await flushPromises()
+
+    const oaDialog = wrapper.findComponent({ name: 'OaDialog' })
+    expect(oaDialog.exists()).toBe(true)
+    expect(oaDialog.props('appendToBody')).toBe(true)
+
+    const body = new DOMWrapper(document.body)
 
     // 模拟 OaOrgTree 点击节点
     const orgTree = wrapper.findComponent({ name: 'OaOrgTree' })
@@ -48,8 +64,9 @@ describe('部门选择弹窗 OaOrgSelectDialog 验证 (oa-org-select-dialog.spec
     orgTree.vm.$emit('node-click', { orgId: 101, shortName: '工程部' })
     await flushPromises()
 
-    // 点击取消
-    const cancelBtn = wrapper.find('.cancel-btn')
+    // 点击取消（弹窗内容已 teleport 至 document.body）
+    const cancelBtn = body.find('.cancel-btn')
+    expect(cancelBtn.exists()).toBe(true)
     await cancelBtn.trigger('click')
     expect(wrapper.emitted('cancel')).toBeTruthy()
 
@@ -60,7 +77,7 @@ describe('部门选择弹窗 OaOrgSelectDialog 验证 (oa-org-select-dialog.spec
     await flushPromises()
 
     // 直接点击确认：此时不应派发 confirm
-    await wrapper.find('.confirm-btn').trigger('click')
+    await body.find('.confirm-btn').trigger('click')
     expect(wrapper.emitted('confirm')).toBeFalsy()
   })
 
@@ -71,14 +88,16 @@ describe('部门选择弹窗 OaOrgSelectDialog 验证 (oa-org-select-dialog.spec
       },
       global: { plugins: [ElementPlus] }
     })
+    activeWrapper = wrapper
 
     await flushPromises()
 
+    const body = new DOMWrapper(document.body)
     const orgTree = wrapper.findComponent({ name: 'OaOrgTree' })
     orgTree.vm.$emit('node-click', { orgId: 101, shortName: '工程部' })
     await flushPromises()
 
-    await wrapper.find('.confirm-btn').trigger('click')
+    await body.find('.confirm-btn').trigger('click')
     expect(wrapper.emitted('confirm')).toBeTruthy()
     const emittedNode = wrapper.emitted('confirm')![0][0] as { orgId: number }
     expect(emittedNode.orgId).toBe(101)

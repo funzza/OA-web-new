@@ -209,7 +209,7 @@ function scrollToSection(id: string) {
           <slot />
 
           <!-- 内置“您的意见”分节 -->
-          <section v-show="showOpinionBox" id="section-opinion" class="form-section">
+          <section v-show="showOpinionBox" id="section-opinion" class="form-section no-print">
             <header class="section-heading">
               <span class="section-number">{{ opinionSectionNumber }}</span>
               <div class="heading-content">

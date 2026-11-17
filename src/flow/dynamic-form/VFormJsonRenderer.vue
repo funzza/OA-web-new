@@ -163,7 +163,12 @@ function validate(cb: (valid: boolean) => void): void {
 watch(
   () => props.formJson,
   (json) => {
-    if (json) setFormJson(json)
+    if (json) {
+      setFormJson(json)
+      if (props.formData && Object.keys(props.formData).length > 0) {
+        setFormData(props.formData)
+      }
+    }
   },
   { immediate: true }
 )
@@ -173,7 +178,7 @@ watch(
   (data) => {
     if (data) setFormData(data)
   },
-  { deep: true }
+  { deep: true, immediate: true }
 )
 
 defineExpose({
@@ -199,5 +204,12 @@ defineExpose({
   border-radius: 4px;
   padding: 16px;
   background: var(--card);
+  overflow-x: auto;
+}
+
+:deep(.vform-static-table) {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 </style>

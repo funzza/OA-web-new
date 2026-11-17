@@ -1,6 +1,6 @@
 /**
  * 流程实例、任务日志、审批操作与关联流程接口
- * 对照后端：ProcessTaskController.java
+ * 对照后端：ProcessTaskController.java / FmTaskLogServiceImpl.java / FmTaskLogExtend.java / WfProcessAct.java
  * 对照旧前端：src/store/modules/flow/index.js:15-103
  */
 
@@ -8,96 +8,139 @@ import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
 import type { InstFlowData } from '@/flow/diagram/types'
 
-/** 流程任务日志明细项 */
+/** 流程任务日志明细项（对齐后端 FmTaskLogExtend extends FmTaskLog） */
 export interface FlowTaskLogItem {
-  actName?: string
-  dealUserName?: string
-  actionName?: string
-  createTime?: string
-  dealTime?: string
-  useTime?: string
-  suggest?: string
-  actInstId?: number | string
-  procInstId?: number | string
+  id?: number | string
   taskId?: number | string
+  procInstId?: number | string
+  actInstId?: number | string
+  entId?: number | string
+  action?: number | string
+  userId?: number | string
+  loginCode?: string
+  dealTime?: string
+  suggest?: string
+  actName?: string
+  createTime?: string
+  dealUserName?: string
   avatarPath?: string
-  [key: string]: unknown
+  actionName?: string
+  useTime?: string
 }
 
-/** 查询流程任务日志参数 */
+/** 查询流程任务日志参数（对齐 ProcessTaskController.pageProcTaskLog + FmTaskLogServiceImpl.pageTaskLog） */
 export interface FlowTaskLogQueryParams {
   procInstId: number | string
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
+  entId?: number | string
 }
 
-/** 查询单环节任务日志参数 */
+/** 查询单环节任务日志参数（对齐 ProcessTaskController.listActTaskLog + FmTaskLogServiceImpl.listTaskLog） */
 export interface ActTaskLogQueryParams {
   procInstId: number | string
-  actInstId: number | string
-  [key: string]: unknown
+  actInstId?: number | string
+  taskId?: number | string
+  entId?: number | string
 }
 
-/** 可退往的活动节点项 */
+/** 可退往的活动节点项（对齐 ProcessServiceImpl.getRefundableAct） */
 export interface RefundableActItem {
   key: string | number
   label: string
-  [key: string]: unknown
+  actInstId?: number | string
+  actName?: string
 }
 
-/** 流程回退参数 */
+/** 流程回退参数（对齐 ProcessTaskController.backDirect） */
 export interface BackDirectPayload {
   taskId: number | string
   toActInstId: number | string
   note?: string
-  [key: string]: unknown
 }
 
-/** 审批流转/任务调度参数 */
+/** 审批流转/任务调度参数（对齐 ProcessTaskController.finishTask） */
 export interface FinishTaskPayload {
   taskId: number | string
   note: string
   nextStaffId?: number | string | null
-  [key: string]: unknown
 }
 
-/** 校验是否需要人工确认下一环节处理人参数 */
+/** 校验是否需要人工确认下一环节处理人参数（对齐 ProcessTaskController.checkManTask） */
 export interface CheckManTaskParams {
   taskId?: number | string | null
   wfId?: number | string | null
-  [key: string]: unknown
 }
 
-/** 撤销流程参数 */
+/** 撤销流程参数（对齐 ProcessTaskController.cancelProcess） */
 export interface CancelProcessPayload {
   wfInstId: number | string
   taskId?: number | string
   note?: string
-  [key: string]: unknown
 }
 
-/** 发起人撤回参数 */
+/** 发起人撤回参数（对齐 ProcessTaskController.toWfApply） */
 export interface RecallProcessParams {
   taskId: number | string
-  [key: string]: unknown
 }
 
-/** 关联流程列表项 */
+/** 流程催办目标项（对齐 ProcessUrgeMsg.java） */
+export interface UrgeTaskMsgItem {
+  wfInstId?: number | string
+  taskId?: number | string
+  toUserId?: number | string
+}
+
+/** 流程催办请求载荷（对齐 ProcessUrgeData.java） */
+export interface UrgeTaskPayload {
+  urgeMsgs: UrgeTaskMsgItem[]
+  content?: string
+  isSendMail?: number | string
+  isSendSms?: number | string
+}
+
+/** 分页查询关联流程参数（对齐 ProcessTaskController.pageRelaProc） */
+export interface PageRelaProcQueryParams {
+  wfInstId: number | string
+  pageNo?: number
+  pageSize?: number
+  wfTitle?: string
+  wfName?: string
+  isH?: number | string | null
+}
+
+/** 关联流程列表项（对齐 WfProcessAct.java） */
 export interface RelaProcItem {
+  entId?: number | string
+  entName?: string
   wfInstId?: number | string
   procInstId?: number | string
-  tacheCode?: string
-  taskId?: number | string
-  isH?: number | string
-  userId?: number | string
+  wfId?: number | string
+  wfCateId?: number | string
   wfCateName?: string
   wfName?: string
   wfTitle?: string
+  importance?: number | string
+  importanceName?: string
+  tacheCode?: string
+  actInstId?: number | string
+  actNodeId?: number | string
+  actName?: string
+  taskId?: number | string
+  isH?: number | string
+  isHName?: string
+  backFlag?: number
+  processState?: number | string
+  processStateName?: string
+  orgId?: number | string
+  userId?: number | string
+  userName?: string
+  createManId?: number | string
   createMan?: string
   createTime?: string
+  avatarPath?: string
   baseUrl?: string
-  [key: string]: unknown
+  mobUrl?: string
 }
 
 /**
@@ -174,7 +217,7 @@ export function recallProcessApi(params: RecallProcessParams): Promise<unknown> 
  * 流程任务催办
  * 路径：POST /process/inst/urgeTask
  */
-export function urgeTaskApi(data: Record<string, unknown>): Promise<unknown> {
+export function urgeTaskApi(data: UrgeTaskPayload): Promise<unknown> {
   return http.post<unknown>('/process/inst/urgeTask', data)
 }
 
@@ -183,7 +226,7 @@ export function urgeTaskApi(data: Record<string, unknown>): Promise<unknown> {
  * 路径：GET /process/inst/pageRelaProc
  */
 export function pageRelaProcApi(
-  params: Record<string, unknown>
+  params: PageRelaProcQueryParams
 ): Promise<PageResult<RelaProcItem>> {
   return http.get<PageResult<RelaProcItem>>('/process/inst/pageRelaProc', params)
 }

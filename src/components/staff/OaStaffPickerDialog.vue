@@ -134,8 +134,8 @@ function onRowClick(row: StaffItem) {
   }
 }
 
-function toggleMultiSelect(row: StaffItem | Record<string, unknown>) {
-  const staff = row as StaffItem
+function toggleMultiSelect(row: StaffItem) {
+  const staff = row
   const index = multiSelectedList.value.findIndex((it) => it.staffId === staff.staffId)
   if (index >= 0) {
     multiSelectedList.value.splice(index, 1)
@@ -144,16 +144,16 @@ function toggleMultiSelect(row: StaffItem | Record<string, unknown>) {
   }
 }
 
-function isStaffChecked(row: StaffItem | Record<string, unknown>): boolean {
-  const staff = row as StaffItem
+function isStaffChecked(row: StaffItem): boolean {
+  const staff = row
   if (props.multiple) {
     return multiSelectedList.value.some((it) => it.staffId === staff.staffId)
   }
   return singleSelected.value?.staffId === staff.staffId
 }
 
-function selectSingleStaff(row: StaffItem | Record<string, unknown>) {
-  singleSelected.value = row as StaffItem
+function selectSingleStaff(row: StaffItem) {
+  singleSelected.value = row
 }
 
 const isAllCurrentPageChecked = computed(() => {
@@ -223,7 +223,6 @@ watch(
     v-model="visible"
     :title="props.title"
     :width="props.width"
-    :append-to-body="false"
     :destroy-on-close="true"
     @confirm="onConfirm"
     @cancel="onCancel"
@@ -298,14 +297,14 @@ watch(
               <template #default="{ row }">
                 <el-checkbox
                   v-if="props.multiple"
-                  :model-value="isStaffChecked(row)"
-                  @click.stop="toggleMultiSelect(row)"
+                  :model-value="isStaffChecked(row as StaffItem)"
+                  @click.stop="toggleMultiSelect(row as StaffItem)"
                 />
                 <el-radio
                   v-else
                   :model-value="singleSelected?.staffId === row.staffId ? true : false"
                   :label="true"
-                  @click.stop="selectSingleStaff(row)"
+                  @click.stop="selectSingleStaff(row as StaffItem)"
                 >
                   <span />
                 </el-radio>

@@ -4,6 +4,7 @@
 export interface VFormFieldCtrlLike {
   disabled: boolean
   fieldModel: unknown
+  readonly $el?: HTMLElement
   setValue(value: unknown): void
   getValue(): unknown
 }
