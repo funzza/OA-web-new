@@ -14,16 +14,47 @@ import type { UploadedFileItem } from '@/api/file'
 import type { OfficialWordItem } from '@/api/info'
 import type { OrgTreeNode } from '@/api/sys/org'
 import type {
+  PublishInfoEntity,
   PublishInfoSaveSubmitPayload,
   PublishInfoSubmitEntity,
   PublishInfoWfBaseMsg
 } from '@/api/flow/publish-info'
-import type {
-  PublishInfoFormModel,
-  PublishInfoOrgItem,
-  PublishInfoReceiveItem,
-  PublishInfoValidationResult
+import {
+  RED_HEAD_FILE_INFO_MOD_ID,
+  type PublishInfoFormModel,
+  type PublishInfoOrgItem,
+  type PublishInfoReceiveItem,
+  type PublishInfoValidationResult
 } from '../types'
+
+/** 创建红头文件表单初始模型 */
+export function createInitialRedHeadForm(): PublishInfoFormModel {
+  return {
+    importance: '1',
+    infoModId: RED_HEAD_FILE_INFO_MOD_ID,
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    infoTitle: '',
+    infoDetail: '',
+    wordId: '',
+    word: '',
+    fullWord: '',
+    wfInstId: '',
+    wfId: '',
+    infoId: '',
+    entId: '',
+    bigCate: '',
+    newsType: '',
+    promPlatform: '',
+    remark: '',
+    nextStaffId: '',
+    orgs: [],
+    receives: [],
+    showSelOrgs: '',
+    fileInfos: []
+  }
+}
 
 /**
  * 详情回填允许写入的 form 键集合
@@ -136,18 +167,31 @@ export function normalizeFileInfos(
   }))
 }
 
-/** 详情回填合并：仅写入 RED_HEAD_BACKFILL_KEYS 中已存在的键（旧 getNew :869-878） */
+/** 详情回填合并源类型 */
+export type RedHeadBackfillSource = Partial<PublishInfoWfBaseMsg & PublishInfoEntity>
+
+/** 详情回填合并：仅写入 RED_HEAD_BACKFILL_KEYS 中已存在的键（旧 getNew :869-878），零弱类型 */
 export function mergeBackfillKeys(
   target: PublishInfoFormModel,
-  source: Record<string, unknown> | null | undefined
+  source: RedHeadBackfillSource | null | undefined
 ): void {
   if (!source) return
-  const bag = target as Record<string, unknown>
-  for (const [key, val] of Object.entries(source)) {
-    if (RED_HEAD_BACKFILL_KEYS.has(key) && val !== undefined) {
-      bag[key] = val
-    }
-  }
+  if (source.nextStaffId !== undefined) target.nextStaffId = source.nextStaffId
+  if (source.wfInstId !== undefined) target.wfInstId = source.wfInstId
+  if (source.wfId !== undefined) target.wfId = source.wfId
+  if (source.wfTitle !== undefined) target.wfTitle = source.wfTitle
+  if (source.importance !== undefined) target.importance = source.importance
+  if (source.infoId !== undefined) target.infoId = source.infoId
+  if (source.entId !== undefined) target.entId = source.entId
+  if (source.bigCate !== undefined) target.bigCate = source.bigCate
+  if (source.infoTitle !== undefined) target.infoTitle = source.infoTitle
+  if (source.infoDetail !== undefined) target.infoDetail = source.infoDetail
+  if (source.newsType !== undefined) target.newsType = source.newsType
+  if (source.newsTypeName !== undefined) target.newsTypeName = source.newsTypeName
+  if (source.promPlatformName !== undefined) target.promPlatformName = source.promPlatformName
+  if (source.wordId !== undefined) target.wordId = source.wordId
+  if (source.word !== undefined) target.word = source.word
+  if (source.fullWord !== undefined) target.fullWord = source.fullWord
 }
 
 /** 组装红头文件保存/提交载荷（旧 getUploadData :913-959） */

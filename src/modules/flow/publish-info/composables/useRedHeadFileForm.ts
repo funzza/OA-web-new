@@ -6,7 +6,7 @@
  * 不复刻死代码：pageMod 选择模板（:687,694-701）与 doSaveTpl/onTplOk 存为模板（:731-748）。
  */
 
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -35,6 +35,7 @@ import {
   buildShowSelOrgs,
   buildDefWfTitle,
   buildRedHeadPayload,
+  createInitialRedHeadForm,
   mapWordList,
   parseInitSelPlatforms,
   buildPromPlatform,
@@ -55,31 +56,7 @@ export function useRedHeadFileForm() {
 
   const currentUserId = computed(() => String(authStore.userInfo?.userId || ''))
 
-  const form = reactive<PublishInfoFormModel>({
-    importance: '1',
-    infoModId: RED_HEAD_FILE_INFO_MOD_ID,
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    infoTitle: '',
-    infoDetail: '',
-    wordId: '',
-    word: '',
-    fullWord: '',
-    wfInstId: '',
-    wfId: '',
-    infoId: '',
-    entId: '',
-    bigCate: '',
-    newsType: '',
-    promPlatform: '',
-    remark: '',
-    nextStaffId: '',
-    orgs: [],
-    receives: [],
-    showSelOrgs: '',
-    fileInfos: []
-  })
+  const form = reactive<PublishInfoFormModel>(createInitialRedHeadForm())
 
   const wordList = ref<WordOption[]>([])
   const templateFiles = ref<UploadedFileItem[]>([])
@@ -175,8 +152,8 @@ export function useRedHeadFileForm() {
       const res = await getPublishInfoApi(String(wfInstId))
       const info = res?.info || {}
       // 先 wfBaseMsg 后 info，仅回填已存在键（旧 :869-878）
-      mergeBackfillKeys(form, res?.wfBaseMsg as Record<string, unknown>)
-      mergeBackfillKeys(form, info as Record<string, unknown>)
+      mergeBackfillKeys(form, res?.wfBaseMsg)
+      mergeBackfillKeys(form, info)
 
       const orgs = res?.orgs || []
       form.receives = res?.receives || []
@@ -194,6 +171,11 @@ export function useRedHeadFileForm() {
 
   /** 初始化（旧 init :640-693；不复刻 pageMod 死代码） */
   async function init() {
+    Object.assign(form, createInitialRedHeadForm())
+    initSelPlatforms.value = []
+    opinion.value = ''
+    switchType.value = 1
+
     // bigCate == 1 时加载新闻类型/推广平台字典（旧 :643-662；红头无此二字段 UI 行，保留请求）
     if (String(route.query.bigCate) === '1') {
       try {
@@ -360,6 +342,20 @@ export function useRedHeadFileForm() {
       taskId: route.query.taskId as string
     })
   const handlePrint = () => actionController.printProcess()
+
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode,
+      route.query.bigCate
+    ],
+    () => {
+      void init()
+    }
+  )
 
   // 挂载后初始化（对照旧 created() -> init()，RedHeadFile.vue:624-626）
   onMounted(() => {

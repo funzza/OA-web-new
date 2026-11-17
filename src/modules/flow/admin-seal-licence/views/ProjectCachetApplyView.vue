@@ -12,6 +12,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { LabCcFormData } from '../types'
 import { useLabProjectCachetForm } from '../composables/useLabProjectCachetForm'
 import { mergeFormUpdate } from '../composables/sealSpecial'
 import LabServiceTypeCheckboxGroup from '../components/seal-special/LabServiceTypeCheckboxGroup.vue'
@@ -45,8 +46,8 @@ const contractTypeOptions = [
   { label: '委托单', value: 1 }
 ]
 
-function onFormUpdate(next: Record<string, unknown>) {
-  mergeFormUpdate(form as unknown as Record<string, unknown>, next)
+function onFormUpdate(next: Partial<LabCcFormData>) {
+  mergeFormUpdate(form, next)
 }
 
 const baseFields = computed<FlowFieldSchema[]>(() => [

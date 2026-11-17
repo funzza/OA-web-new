@@ -24,6 +24,7 @@ import {
   applySealUseDetail,
   buildSealUsePayload,
   buildUseCachetWfTitle,
+  createInitialUseCachetForm,
   isProjectSealBranch,
   resolveSealUseWfBranch,
   validateUseCachetForSubmit,
@@ -42,27 +43,12 @@ export function useUseCachetForm() {
   const showProjectModal = ref(false)
 
   // 旧 UseCachetApply.vue:225-314 表单模型（.value 平铺为普通字段）
-  const form = reactive<SealUseFormData>({
-    wfTitle: '',
-    importance: '1',
-    isHide: '0',
-    applyManName: '',
-    applyMan: '',
-    applyDate: '',
-    orgName: '',
-    sealDescs: [],
-    useDesc: '',
-    isProject: '',
-    isSelfSupportingProject: '',
-    isProjectName: '',
-    bidId: '',
-    projectName: '',
-    projectCode: '',
-    practiceSeal: '',
-    wfInstId: (route.query.wfInstId as string) || '',
-    wfId: (route.query.wfId as string) || '',
-    nextStaffId: ''
-  })
+  const form = reactive<SealUseFormData>(
+    createInitialUseCachetForm(
+      (route.query.wfInstId as string) || '',
+      (route.query.wfId as string) || ''
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -97,7 +83,7 @@ export function useUseCachetForm() {
   const defaultWfTitle = computed(() =>
     buildUseCachetWfTitle({
       branch: wfBranch.value,
-      userName: authStore.userInfo?.userName || '',
+      userName: form.applyManName || authStore.userInfo?.userName || '',
       projectName: form.projectName,
       useDesc: form.useDesc
     })
@@ -123,10 +109,18 @@ export function useUseCachetForm() {
   /* ---------------- 初始化与详情回填（旧 :429-497） ---------------- */
 
   async function initForm() {
-    const dictList = await getDictValuesApi('sealDesc')
+    const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialUseCachetForm((instId as string) || '', (route.query.wfId as string) || '')
+    )
+    attachs.value = []
+    opinion.value = ''
+    switchType.value = 1
+
+    const dictList = await getDictValuesApi('sealDesc').catch(() => [])
     sealDescList.value = Array.isArray(dictList) ? dictList : []
 
-    const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
       const detail = await getSealUseInfoApi(instId as string)
@@ -219,6 +213,19 @@ export function useUseCachetForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      initForm().catch(() => {})
+    }
+  )
+
   onMounted(() => {
     // 详情 / 字典拉取失败时保持默认值，错误提示由 http 拦截器统一处理
     initForm().catch(() => {})
@@ -226,6 +233,7 @@ export function useUseCachetForm() {
 
   return {
     form,
+    initForm,
     attachs,
     opinion,
     switchType,

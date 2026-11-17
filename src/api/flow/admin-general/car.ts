@@ -39,16 +39,16 @@ export interface UseCarEntity {
   endMiles?: string | number
   miles?: string | number
   applyMan?: string | number
+  applyManName?: string
+  applyDate?: number | string
   useReason?: string
-  [key: string]: unknown
 }
 
 /** 用车申请详情响应（旧 getDetail：res.data.wfBaseMsg + res.data.carUse） */
 export interface UseCarInfoResponse {
-  wfBaseMsg?: Record<string, unknown>
-  carUse?: Record<string, unknown>
+  wfBaseMsg?: WfBaseMsgPayload
+  carUse?: UseCarEntity
   attachs?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 用车申请保存/提交载荷（旧 initformInfo：{ carUse, wfBaseMsg }） */
@@ -120,6 +120,7 @@ export interface CarSpottingEntity {
   isHide?: string | number
   applyManName?: string
   applyMan?: string | number
+  applyDate?: number | string
   orgName?: string
   borrower?: string
   recipient?: string
@@ -140,15 +141,13 @@ export interface CarSpottingEntity {
   violationNumber?: string | number
   remark?: string
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 车辆调配详情响应（旧 getDetail：res.data.wfBaseMsg + carSpottingExtend + attaches） */
 export interface CarSpottingInfoResponse {
-  wfBaseMsg?: Record<string, unknown>
-  carSpottingExtend?: Record<string, unknown>
+  wfBaseMsg?: WfBaseMsgPayload
+  carSpottingExtend?: CarSpottingEntity
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 车辆调配保存/提交载荷（旧 initformInfo：{ carSpottingExtend, wfBaseMsg, attaches }） */
@@ -189,8 +188,9 @@ export function submitCarSpottingApi(payload: CarSpottingSaveSubmitPayload): Pro
 
 /** 子公司下拉项（旧 getSubCompany：text/value 均取 fullName） */
 export interface CarSpottingSubCompanyItem {
+  orgId?: number | string
   fullName?: string
-  [key: string]: unknown
+  orgName?: string
 }
 
 /**

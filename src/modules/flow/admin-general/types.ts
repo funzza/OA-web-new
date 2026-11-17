@@ -9,6 +9,8 @@
  * 分片特有类型（如明细行扩展态）在各分片自有文件中定义。
  */
 
+import type { UploadedFileItem } from '@/api/file'
+
 /* ------------------------------------------------------------------ */
 /* 一、表单数据模型（键集与旧 form 一一对应，提交载荷按模型显式组装）        */
 /* ------------------------------------------------------------------ */
@@ -87,7 +89,7 @@ export interface PurchaseFormModel {
   nextStaffId: number | string | null
   projectId: string | number
   wfInstId: number | string | null
-  attachs: unknown[]
+  attachs: UploadedFileItem[]
   wfId: number | string | null
   wfTitle: string
   isProject: string | number
@@ -106,7 +108,7 @@ export interface FinPayFormModel {
   nextStaffId: number | string | null
   wfInstId: number | string | null
   wfId: number | string | null
-  attachs: unknown[]
+  attachs: UploadedFileItem[]
   wfTitle: string
   importance: string
   applyMan: string | number

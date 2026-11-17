@@ -6,7 +6,7 @@
  * 落实：L1（item_service 混合数组保旧）、L7（附件/明细非空校验前置到提交流程早期）
  */
 
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -21,6 +21,7 @@ import {
   assignDetailFields,
   buildLabNewWfTitle,
   buildLabWfTitle,
+  createInitialLabCcForm,
   formatContractTypeText,
   type LabServiceItem
 } from './sealSpecial'
@@ -38,25 +39,12 @@ export function useLabProjectCachetForm() {
   // （旧 :523 先赋 subjects、:536-538 再 forEach push 每项 serviceType，核对表 L1 原样承接）
   const itemService = ref<LabServiceItem[]>([])
 
-  const form = reactive<LabCcFormData>({
-    wfTitle: '',
-    importance: '1',
-    payType: '',
-    projectName: '',
-    projectAddr: '',
-    totalServiceFee: '',
-    projectContents: '',
-    projectLeader: '',
-    dateContract: '',
-    contractType: '',
-    applyMan: '',
-    applyManName: '',
-    orgName: '',
-    applyDate: '',
-    wfInstId: (route.query.wfInstId as string) || '',
-    wfId: (route.query.wfId as string) || '',
-    nextStaffId: ''
-  })
+  const form = reactive<LabCcFormData>(
+    createInitialLabCcForm(
+      (route.query.wfInstId as string) || '',
+      (route.query.wfId as string) || ''
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -108,8 +96,16 @@ export function useLabProjectCachetForm() {
     const labcc = detail.labcc || {}
     attachs.value = [...((labcc.attachs as UploadedFileItem[]) || [])]
     itemService.value = [...((labcc.subjects as LabServiceItem[]) || [])]
-    assignDetailFields(form as unknown as Record<string, unknown>, detail.wfBaseMsg)
-    assignDetailFields(form as unknown as Record<string, unknown>, labcc)
+    assignDetailFields(form, detail.wfBaseMsg)
+    assignDetailFields(form, labcc)
+    if (
+      form.contractType !== undefined &&
+      form.contractType !== null &&
+      form.contractType !== '' &&
+      !Number.isNaN(Number(form.contractType))
+    ) {
+      form.contractType = Number(form.contractType)
+    }
     // 旧 :536-538：回填后再把每项 serviceType push 进同一数组（L1 原样承接）
     ;(labcc.subjects || []).forEach((item) => {
       itemService.value.push(item.serviceType as number | string)
@@ -119,8 +115,15 @@ export function useLabProjectCachetForm() {
   }
 
   async function initForm() {
-    if (route.query.wfInstId) {
-      form.wfInstId = route.query.wfInstId as string
+    const instId = (route.query.wfInstId as string) || ''
+    Object.assign(form, createInitialLabCcForm(instId, (route.query.wfId as string) || ''))
+    attachs.value = []
+    itemService.value = []
+    opinion.value = ''
+    switchType.value = 1
+
+    if (instId) {
+      form.wfInstId = instId
       await loadDetail()
     } else {
       form.wfId = (route.query.wfId as string) || ''
@@ -189,12 +192,26 @@ export function useLabProjectCachetForm() {
       taskId: route.query.taskId as string
     })
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     attachs,
     itemService,
     opinion,

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, {
@@ -39,7 +40,7 @@ interface StayVm {
   form: StayFormModel
 }
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -751,5 +752,62 @@ describe('入退宿申请视图（StateOutApplyView.vue）', () => {
     expect(wrapper.text()).toContain('证明材料.jpg')
     // 只读态下拉回显（旧 :70,90,110 显示 *Name）
     expect(wrapper.text()).toContain('男')
+  })
+
+  it('防回归：入退宿详情数值下拉键归一化为字符串，且跨单切换 route.query.wfInstId 完整重置残留字段', async () => {
+    routeQuery.wfInstId = '20'
+    vi.spyOn(adminGeneralApi, 'getStayInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 20, wfId: 2, wfTitle: '张三_入退宿申请单', nextStaffId: null },
+      stay: {
+        stayPerson: '李四',
+        sex: 1,
+        stayNumber: 'A-101',
+        inOutStay: 0,
+        isContinue: 1,
+        phone: '13800000000',
+        remark: '长期入住',
+        applyMan: 101,
+        applyManName: '张三',
+        applyDate: 1767225600000,
+        orgName: '技术部'
+      },
+      fileInfos: [{ fileId: 7, fileName: '证明材料.jpg' }]
+    })
+
+    const wrapper = mountStay()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as StayVm
+
+    expect(vm.form.sex).toBe('1')
+    expect(vm.form.sexName).toBe('男')
+    expect(vm.form.inOutStay).toBe('0')
+    expect(vm.form.inOutStayName).toBe('退宿')
+    expect(vm.form.isContinue).toBe('1')
+    expect(vm.form.isContinueName).toBe('是')
+
+    // 切换到无 remark/phone 的第 2 张单，确认旧字段被完整清空
+    vi.spyOn(adminGeneralApi, 'getStayInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 21, wfId: 2, wfTitle: '王五_入退宿申请单', nextStaffId: null },
+      stay: {
+        stayPerson: '王五',
+        sex: 0,
+        inOutStay: 1,
+        isContinue: 0,
+        applyMan: 202,
+        applyManName: '王五',
+        applyDate: 1767225600000,
+        orgName: '财务部'
+      },
+      fileInfos: []
+    })
+    routeQuery.wfInstId = '21'
+    await flushPromises()
+
+    expect(vm.form.stayPerson).toBe('王五')
+    expect(vm.form.sex).toBe('0')
+    expect(vm.form.sexName).toBe('女')
+    expect(vm.form.stayNumber).toBe('')
+    expect(vm.form.phone).toBe('')
+    expect(vm.form.remark).toBe('')
   })
 })

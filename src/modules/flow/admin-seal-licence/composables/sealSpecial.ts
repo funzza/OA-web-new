@@ -10,10 +10,101 @@
 
 import { LAB_SERVICE_TYPE_TEXT_MAP, PROJECT_CACHET_TYPE_TITLES } from '../types'
 import type {
+  LabCcFormData,
   LabSubjectRow,
+  ProjectCachetFormData,
+  SubjectReportFormData,
   SubjectReportProjectOption,
   SubjectReportSubjectOption
 } from '../types'
+
+/** 创建实验室项目合同用章初始表单模型 */
+export function createInitialLabCcForm(
+  wfInstId: string | number = '',
+  wfId: string | number = ''
+): LabCcFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    payType: '',
+    projectName: '',
+    projectAddr: '',
+    totalServiceFee: '',
+    projectContents: '',
+    projectLeader: '',
+    dateContract: '',
+    contractType: '',
+    applyMan: '',
+    applyManName: '',
+    orgName: '',
+    applyDate: '',
+    wfInstId,
+    wfId,
+    nextStaffId: ''
+  }
+}
+
+/** 创建检测业务报告出具初始表单模型 */
+export function createInitialSubjectReportForm(
+  wfInstId: string | number = '',
+  wfId: string | number = ''
+): SubjectReportFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    projectId: '',
+    projectName: '',
+    subjectId: '',
+    subjectName: '',
+    client: '',
+    reportCode: '',
+    outputTime: '',
+    remark: '',
+    applyMan: '',
+    applyManName: '',
+    orgName: '',
+    applyDate: '',
+    wfInstId,
+    wfId,
+    nextStaffId: ''
+  }
+}
+
+/** 创建南昌县分公司合同用章初始表单模型 */
+export function createInitialSellProjectCachetForm(
+  typeContract: string = '',
+  wfInstId: string | number = '',
+  wfId: string | number = ''
+): ProjectCachetFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    contractPrice: '',
+    contractNum: '',
+    projectDesc: '',
+    recReason: '',
+    applyCompany: '',
+    signatory: '',
+    signingDate: '',
+    declarationDate: '',
+    projectName: '',
+    recMan: '',
+    inName: '',
+    inAccount: '',
+    inBank: '',
+    outName: '',
+    outAccount: '',
+    outBank: '',
+    outMoney: '',
+    transferDate: '',
+    contractType: '',
+    contractTypeName: '',
+    typeContract,
+    wfInstId,
+    wfId,
+    nextStaffId: ''
+  }
+}
 
 /** item_service 混合数组元素类型：科目对象或 serviceType 原值（旧 L1 保旧行为） */
 export type LabServiceItem = LabSubjectRow | number | string
@@ -170,28 +261,25 @@ export function shouldShowWanAmountTip(value: unknown): boolean {
  * 详情回填：仅赋值目标表单模型中已声明的键
  * 对照旧前端各页 entries 循环 + hasOwnProperty 判定（如 ProjectCachetApply.vue:525-534）
  */
-export function assignDetailFields(
-  target: Record<string, unknown>,
-  source: Record<string, unknown> | undefined | null
+export function assignDetailFields<T extends object>(
+  target: T,
+  source: object | undefined | null
 ): void {
   if (!source) return
-  for (const [key, value] of Object.entries(source)) {
-    if (key in target) {
-      target[key] = value
+  for (const key of Object.keys(source) as Array<keyof T & keyof typeof source>) {
+    if (Object.prototype.hasOwnProperty.call(target, key)) {
+      const value = source[key]
+      if (value !== undefined) {
+        target[key] = value as T[keyof T & keyof typeof source]
+      }
     }
   }
 }
 
 /**
  * FlowFieldGrid 编辑回写
- * FlowFieldGrid 每次编辑都会整体替换 modelValue（见 src/flow/components/FlowFieldGrid.vue:91-95），
- * 若模板用 v-model 绑定 composable 内的 reactive 表单对象，替换后的副本与 composable 闭包失联，
- * 导致编辑值不进入保存/提交载荷（探针用例见 seal-special-flows.spec.ts）。
- * 这里把副本合并回原响应式对象，保持单一数据源。
+ * 把副本合并回原响应式对象，保持单一数据源，零弱类型。
  */
-export function mergeFormUpdate(
-  target: Record<string, unknown>,
-  next: Record<string, unknown>
-): void {
+export function mergeFormUpdate<T extends object>(target: T, next: Partial<T>): void {
   Object.assign(target, next)
 }

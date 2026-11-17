@@ -8,7 +8,7 @@
  * 落实：D15（6 状态量原样承接）、D18（单文件 ≤ 400 行、纯函数拆入 toolPurchasePure）
  */
 
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -28,6 +28,7 @@ import { buildNowDate, buildOfficeToolWfTitle } from '../utils/adminGeneralPure'
 import {
   buildOfficeToolPayload,
   checkGoodsList,
+  createInitialOfficeToolForm,
   initSelectedGoodsRows,
   mergeDetailIntoForm,
   mergeSelectedGoodsList,
@@ -46,17 +47,12 @@ export function useOfficeToolForm() {
   const removedGoodsId = ref<number | string | null>(null)
   const saveGoodsList = ref<OfficeToolGoodsItem[]>([])
 
-  const form = reactive<OfficeToolFormModel>({
-    nextStaffId: null,
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    wfTitle: '',
-    importance: '1',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: ''
-  })
+  const form = reactive<OfficeToolFormModel>(
+    createInitialOfficeToolForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -90,8 +86,17 @@ export function useOfficeToolForm() {
   ]
 
   async function initForm() {
-    const u = authStore.userInfo
     const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialOfficeToolForm((instId as string) || null, (route.query.wfId as string) || null)
+    )
+    saveGoodsList.value = []
+    removedGoodsId.value = null
+    opinion.value = ''
+    switchType.value = 1
+
+    const u = authStore.userInfo
     if (instId) {
       form.wfInstId = instId as string
       const res = await getOsUseInfoApi(instId as string)
@@ -192,12 +197,26 @@ export function useOfficeToolForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     saveGoodsList,
     opinion,
     switchType,

@@ -28,15 +28,21 @@ const emit = defineEmits<{
 
 const treeRef = ref<InstanceType<typeof ElTree>>()
 
-/** 确定：取全选节点，排除企业级 orgType == 1（对照旧 deepNodeChecked :835） */
+/** 确定：取全选节点，排除企业级 orgType == 1 并按 orgId 去重（对照旧 deepNodeChecked :835） */
 function onConfirm() {
   const checkedNodes = treeRef.value?.getCheckedNodes() ?? []
-  const orgs: PublishInfoOrgItem[] = checkedNodes
-    .filter((node) => String(node.orgType) !== '1')
-    .map((node) => ({
+  const seen = new Set<string>()
+  const orgs: PublishInfoOrgItem[] = []
+  for (const node of checkedNodes) {
+    if (String(node.orgType) === '1') continue
+    const key = String(node.orgId ?? '')
+    if (key && seen.has(key)) continue
+    if (key) seen.add(key)
+    orgs.push({
       orgId: node.orgId,
       orgName: node.fullName || node.displayName || node.orgName || ''
-    }))
+    })
+  }
   emit('confirm', orgs)
   emit('update:modelValue', false)
 }
@@ -59,6 +65,7 @@ function onCancel() {
         ref="treeRef"
         :data="props.treeData"
         show-checkbox
+        default-expand-all
         node-key="orgId"
         :default-checked-keys="props.checkedKeys"
         :props="{ label: 'displayName', children: 'children' }"

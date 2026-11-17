@@ -18,10 +18,95 @@ import type {
 } from '../types'
 import type {
   PccRecordDetail,
+  PccRecordEntity,
   PccRecordSavePayload,
   SealUseDetail,
-  SealUseSavePayload
+  SealUseEntity,
+  SealUseSavePayload,
+  WfBaseMsgPayload
 } from '@/api/flow/admin-seal-licence'
+
+/** 创建公章使用申请初始表单模型 */
+export function createInitialUseCachetForm(
+  wfInstId: string | number = '',
+  wfId: string | number = ''
+): SealUseFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    isHide: '0',
+    applyManName: '',
+    applyMan: '',
+    applyDate: '',
+    orgName: '',
+    sealDescs: [],
+    useDesc: '',
+    isProject: '',
+    isSelfSupportingProject: '',
+    isProjectName: '',
+    bidId: '',
+    projectName: '',
+    projectCode: '',
+    practiceSeal: '',
+    wfInstId,
+    wfId,
+    nextStaffId: ''
+  }
+}
+
+/** 创建项目章使用申请初始表单模型 */
+export function createInitialProjectSealUseForm(
+  wfInstId: string | number = '',
+  wfId: string | number = ''
+): SealUseFormData {
+  return {
+    wfCode: 'projectSealUse',
+    wfTitle: '',
+    importance: '1',
+    applyManName: '',
+    applyMan: '',
+    applyDate: '',
+    orgName: '',
+    sealDescs: [5],
+    useDesc: '',
+    isProject: '1',
+    isProjectName: '',
+    bidId: '',
+    projectName: '',
+    projectCode: '',
+    practiceSeal: '',
+    wfInstId,
+    wfId,
+    nextStaffId: ''
+  }
+}
+
+/** 创建合同用章备案初始表单模型 */
+export function createInitialContractCachetForm(
+  wfInstId: string | number = '',
+  wfId: string | number = ''
+): PccRecordFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    isProject: '1',
+    isProjectName: '',
+    projectPrice: '',
+    contractNum: '',
+    projectDesc: '',
+    recReason: '',
+    contractor: '',
+    signatory: '',
+    recDate: '',
+    projectId: '',
+    projectName: '',
+    entName: '',
+    recMan: '',
+    wfInstId,
+    wfId,
+    nextStaffId: ''
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* 一、公章使用申请 wfId 三分支（旧 UseCachetApply.vue:400-411）        */
@@ -158,10 +243,13 @@ export function buildSealUsePayload(
   attachs: UploadedFileItem[],
   options: BuildSealUsePayloadOptions
 ): SealUseSavePayload {
-  const sealUse: Record<string, unknown> = { ...form }
-  delete sealUse.applyManName
-  delete sealUse.applyDate
-  sealUse.wfCode = options.wfCode
+  const copy: Partial<SealUseFormData> = { ...form }
+  delete copy.applyManName
+  delete copy.applyDate
+  const sealUse: SealUseEntity = {
+    ...copy,
+    wfCode: options.wfCode
+  }
 
   // 旧 UseCachetApply.vue:583-593：按分支置位 isProject / isSelfSupportingProject
   if (options.branch) {
@@ -169,7 +257,7 @@ export function buildSealUsePayload(
     sealUse.isSelfSupportingProject = options.branch === 'selfSupportingProject' ? 1 : 0
   }
 
-  const wfBaseMsg: Record<string, unknown> = {
+  const wfBaseMsg: WfBaseMsgPayload = {
     wfInstId: sealUse.wfInstId,
     wfId: sealUse.wfId,
     wfTitle: sealUse.wfTitle,
@@ -182,8 +270,8 @@ export function buildSealUsePayload(
     sealUse,
     wfBaseMsg,
     fileInfos: attachs,
-    sealDescs: (sealUse.sealDescs as (string | number)[]) || []
-  } as SealUseSavePayload
+    sealDescs: sealUse.sealDescs || []
+  }
 }
 
 /**
@@ -195,18 +283,18 @@ export function buildPccRecordPayload(
   form: PccRecordFormData,
   attachs: UploadedFileItem[]
 ): PccRecordSavePayload {
-  const pccRecord: Record<string, unknown> = { ...form }
-  delete pccRecord.recDate
+  const entity: PccRecordEntity = { ...form }
+  delete (entity as Partial<PccRecordFormData>).recDate
 
-  const wfBaseMsg: Record<string, unknown> = {
-    wfInstId: pccRecord.wfInstId,
-    wfId: pccRecord.wfId,
-    wfTitle: pccRecord.wfTitle,
-    importance: pccRecord.importance,
-    nextStaffId: pccRecord.nextStaffId
+  const wfBaseMsg: WfBaseMsgPayload = {
+    wfInstId: entity.wfInstId,
+    wfId: entity.wfId,
+    wfTitle: entity.wfTitle,
+    importance: entity.importance,
+    nextStaffId: entity.nextStaffId
   }
 
-  return { pccRecord, wfBaseMsg, fileInfos: attachs } as PccRecordSavePayload
+  return { pccRecord: entity, wfBaseMsg, fileInfos: attachs }
 }
 
 /* ------------------------------------------------------------------ */
@@ -218,22 +306,31 @@ export function buildIsProjectName(isProject: unknown): string {
   return String(isProject) === '1' ? '是' : '否'
 }
 
+/** 仅回填目标对象已声明的键 */
+function mergeDeclaredFields<T extends object>(target: T, source: object | undefined | null): void {
+  if (!source) return
+  for (const key of Object.keys(source) as Array<keyof T & keyof typeof source>) {
+    if (Object.prototype.hasOwnProperty.call(target, key)) {
+      target[key] = source[key] as T[keyof T & keyof typeof source]
+    }
+  }
+}
+
 /**
  * 公章使用详情回填（旧 UseCachetApply.vue:474-497、ProjectSealUse.vue:455-478）
  * 先铺 wfBaseMsg 再铺 sealUse（同名字段后者覆盖），附件取 fileInfos，
  * sealDescs 取顶层数组，applyDate 格式化为 'YYYY-MM-DD'
  */
 export function applySealUseDetail(form: SealUseFormData, detail: SealUseDetail): void {
-  const target = form as Record<string, unknown>
-  const wfBaseMsg = (detail?.wfBaseMsg || {}) as Record<string, unknown>
-  const sealUse = (detail?.sealUse || {}) as Record<string, unknown>
-  for (const [key, value] of Object.entries(wfBaseMsg)) {
-    if (Object.prototype.hasOwnProperty.call(target, key)) target[key] = value
+  mergeDeclaredFields(form, detail?.wfBaseMsg)
+  mergeDeclaredFields(form, detail?.sealUse)
+  if (form.isHide !== undefined && form.isHide !== null && form.isHide !== '') {
+    form.isHide = String(form.isHide)
   }
-  for (const [key, value] of Object.entries(sealUse)) {
-    if (Object.prototype.hasOwnProperty.call(target, key)) target[key] = value
+  if (form.isProject !== undefined && form.isProject !== null && form.isProject !== '') {
+    form.isProject = String(form.isProject)
   }
-  form.sealDescs = (detail?.sealDescs as (string | number)[]) || []
+  form.sealDescs = detail?.sealDescs || []
   form.isProjectName = buildIsProjectName(form.isProject)
   form.applyDate = formatDateDisplay(form.applyDate)
 }
@@ -243,14 +340,11 @@ export function applySealUseDetail(form: SealUseFormData, detail: SealUseDetail)
  * recDate 取 pccRecord.recDate 格式化后只读展示，提交体删除该字段
  */
 export function applyPccRecordDetail(form: PccRecordFormData, detail: PccRecordDetail): void {
-  const target = form as Record<string, unknown>
-  const wfBaseMsg = (detail?.wfBaseMsg || {}) as Record<string, unknown>
-  const pccRecord = (detail?.pccRecord || {}) as Record<string, unknown>
-  for (const [key, value] of Object.entries(wfBaseMsg)) {
-    if (Object.prototype.hasOwnProperty.call(target, key)) target[key] = value
-  }
-  for (const [key, value] of Object.entries(pccRecord)) {
-    if (Object.prototype.hasOwnProperty.call(target, key)) target[key] = value
+  const pccRecord = detail?.pccRecord || {}
+  mergeDeclaredFields(form, detail?.wfBaseMsg)
+  mergeDeclaredFields(form, pccRecord)
+  if (form.isProject !== undefined && form.isProject !== null && form.isProject !== '') {
+    form.isProject = String(form.isProject)
   }
   form.isProjectName = buildIsProjectName(form.isProject)
   form.recDate = formatDateDisplay(pccRecord.recDate)
@@ -275,8 +369,8 @@ function isLegacyPositiveValue(value: unknown): boolean {
 }
 
 /** 字段规则声明（rules / ruleTexts 与旧表单 data 逐字一致） */
-interface LegacyFieldRule {
-  key: string
+interface LegacyFieldRule<K extends string = string> {
+  key: K
   rules: string
   ruleTexts?: string
 }
@@ -306,9 +400,9 @@ function applyLegacyRule(method: string, param: string | null, value: unknown): 
  * 按字段顺序执行规则校验，返回首个失败文案（旧 validateForm:486-504 语义）
  * 无 ruleTexts 的字段（isProject / bidId）沿用旧兜底文案「信息有误，请检查。」
  */
-function runLegacyFieldRules(
-  rules: LegacyFieldRule[],
-  model: Record<string, unknown>
+function runLegacyFieldRules<T extends object>(
+  rules: Array<LegacyFieldRule<keyof T & string>>,
+  model: T
 ): AdminSealLicenceValidationResult {
   for (const rule of rules) {
     const value = model[rule.key]
@@ -332,14 +426,14 @@ export function validateUseCachetFormRules(
   form: SealUseFormData,
   branch: SealUseWfBranch
 ): AdminSealLicenceValidationResult {
-  const rules: LegacyFieldRule[] = [
+  const rules: Array<LegacyFieldRule<keyof SealUseFormData & string>> = [
     { key: 'wfTitle', rules: 'required', ruleTexts: '标题不能为空' },
     { key: 'useDesc', rules: 'required', ruleTexts: '用途说明不能为空' }
   ]
   if (isProjectSealBranch(branch)) {
     rules.push({ key: 'bidId', rules: 'required' })
   }
-  return runLegacyFieldRules(rules, form as Record<string, unknown>)
+  return runLegacyFieldRules(rules, form)
 }
 
 /**
@@ -349,7 +443,7 @@ export function validateUseCachetFormRules(
 export function validateProjectSealUseFormRules(
   form: SealUseFormData
 ): AdminSealLicenceValidationResult {
-  const rules: LegacyFieldRule[] = [
+  const rules: Array<LegacyFieldRule<keyof SealUseFormData & string>> = [
     { key: 'wfTitle', rules: 'required', ruleTexts: '标题不能为空' },
     { key: 'useDesc', rules: 'required', ruleTexts: '用途说明不能为空' },
     { key: 'isProject', rules: 'required' }
@@ -357,7 +451,7 @@ export function validateProjectSealUseFormRules(
   if (String(form.isProject) === '1') {
     rules.push({ key: 'bidId', rules: 'required' })
   }
-  return runLegacyFieldRules(rules, form as Record<string, unknown>)
+  return runLegacyFieldRules(rules, form)
 }
 
 /**
@@ -367,14 +461,14 @@ export function validateProjectSealUseFormRules(
 export function validateContractCachetFormRules(
   form: PccRecordFormData
 ): AdminSealLicenceValidationResult {
-  const rules: LegacyFieldRule[] = [
+  const rules: Array<LegacyFieldRule<keyof PccRecordFormData & string>> = [
     { key: 'wfTitle', rules: 'required', ruleTexts: '标题不能为空' },
     { key: 'isProject', rules: 'required' },
     { key: 'projectPrice', rules: 'is_positive', ruleTexts: '合同价格必须为有效数字' },
     { key: 'contractor', rules: 'required', ruleTexts: '项目承包人不能为空' },
     { key: 'signatory', rules: 'required', ruleTexts: '合同签约人不能为空' }
   ]
-  return runLegacyFieldRules(rules, form as Record<string, unknown>)
+  return runLegacyFieldRules(rules, form)
 }
 
 /* ------------------------------------------------------------------ */

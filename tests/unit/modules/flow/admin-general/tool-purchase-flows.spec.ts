@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
@@ -47,7 +48,7 @@ interface PurchaseVm {
   handleDeleteItem: (index: number) => Promise<void>
 }
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -796,6 +797,69 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       expect(vm.form.projectId).toBe('P99')
       expect(vm.form.projectName).toBe('漳州跨海大桥')
       expect(vm.form.wfTitle).toBe('张三_漳州跨海大桥_采购申请_采购原因:_')
+    })
+
+    it('防回归：详情态 isProject 数值归一化为字符串、保留原申请人姓名且跨单切换完整重置明细与字段', async () => {
+      routeQuery.wfInstId = '20'
+      vi.spyOn(adminGeneralApi, 'getPurchaseInfoApi').mockResolvedValue({
+        wfBaseMsg: {
+          wfInstId: 20,
+          wfId: 2,
+          wfTitle: '王五_福州项目_采购申请_采购原因:_扩容',
+          nextStaffId: null
+        },
+        osList: [{ seqId: 11, purchaseName: '服务器', price: '30000', num: 1, account: '30000' }],
+        isProject: 1,
+        projectId: 'P01',
+        projectName: '福州项目',
+        reason: '扩容',
+        totalMoney: '30000.00',
+        attachs: [{ fileId: 'f1', fileName: '报价单.pdf' }],
+        applyMan: 303,
+        applyManName: '王五',
+        orgName: '运维部',
+        applyDate: 1767225600000
+      })
+
+      const wrapper = mount(PurchaseApplyView, {
+        global: { plugins: [ElementPlus] }
+      })
+      await flushPromises()
+      const vm = wrapper.vm as unknown as PurchaseVm
+
+      // 数值 1 归一化为字符串 '1'，且修改 reason 时 wfTitle 保留原申请人“王五”而非当前登录人“张三”
+      expect(vm.form.isProject).toBe('1')
+      expect(vm.osList[0].seqId).toBe(11)
+      vm.form.reason = '二次扩容'
+      await flushPromises()
+      expect(vm.form.wfTitle).toBe('王五_福州项目_采购申请_采购原因:_二次扩容')
+
+      // 跨单切换到无项目关联、无附件的第 2 张单，确认旧单 projectName / attachs / osList 完整重置
+      vi.spyOn(adminGeneralApi, 'getPurchaseInfoApi').mockResolvedValue({
+        wfBaseMsg: {
+          wfInstId: 21,
+          wfId: 2,
+          wfTitle: '赵六_采购申请_采购原因:_办公耗材',
+          nextStaffId: null
+        },
+        osList: [],
+        isProject: 0,
+        reason: '办公耗材',
+        totalMoney: '0.00',
+        applyMan: 404,
+        applyManName: '赵六',
+        orgName: '行政部',
+        applyDate: 1767225600000
+      })
+      routeQuery.wfInstId = '21'
+      await flushPromises()
+
+      expect(vm.form.isProject).toBe('0')
+      expect(vm.form.projectName).toBe('')
+      expect(vm.form.projectId).toBe('')
+      expect(vm.form.attachs).toEqual([])
+      expect(vm.osList).toEqual([])
+      expect(vm.form.wfTitle).toBe('赵六_采购申请_采购原因:_办公耗材')
     })
   })
 

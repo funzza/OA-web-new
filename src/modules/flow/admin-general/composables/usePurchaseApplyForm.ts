@@ -30,6 +30,7 @@ import {
   buildPurchasePayload,
   buildPurchaseTitle,
   calcPurchaseTotalMoney,
+  createInitialPurchaseForm,
   mergeDetailIntoForm,
   resolveDetailApplyDate,
   resolveIsProjectName,
@@ -50,23 +51,12 @@ export function usePurchaseApplyForm() {
   const editRow = ref<number | null>(null)
   const osList = ref<PurchaseItem[]>([])
 
-  const form = reactive<PurchaseFormModel>({
-    nextStaffId: null,
-    projectId: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    attachs: [],
-    wfId: (route.query.wfId as string) || null,
-    wfTitle: '',
-    isProject: '0',
-    isProjectName: '',
-    projectName: '',
-    reason: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: '',
-    totalMoney: 0
-  })
+  const form = reactive<PurchaseFormModel>(
+    createInitialPurchaseForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -84,9 +74,9 @@ export function usePurchaseApplyForm() {
     onNavigateBack: () => router.back()
   })
 
-  /** 附件双向绑定（模型 attachs 为 unknown[]，组件侧按 UploadedFileItem 消费） */
+  /** 附件双向绑定 */
   const attachs = computed<UploadedFileItem[]>({
-    get: () => form.attachs as UploadedFileItem[],
+    get: () => form.attachs,
     set: (val) => {
       form.attachs = val
     }
@@ -108,10 +98,10 @@ export function usePurchaseApplyForm() {
     editRow.value !== null ? (osList.value[editRow.value] ?? null) : null
   )
 
-  /** 重算流程标题（旧 computed ok() :377-386 生成式） */
+  /** 重算流程标题（旧 computed ok() :377-386 生成式，优先取申请人姓名防止审批人覆盖） */
   function recalcWfTitle() {
     form.wfTitle = buildPurchaseTitle({
-      userName: authStore.userInfo?.userName || '',
+      userName: form.applyManName || authStore.userInfo?.userName || '',
       isProject: form.isProject,
       projectName: form.projectName,
       reason: form.reason
@@ -147,14 +137,26 @@ export function usePurchaseApplyForm() {
   )
 
   async function initForm() {
-    const u = authStore.userInfo
     const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialPurchaseForm((instId as string) || null, (route.query.wfId as string) || null)
+    )
+    osList.value = []
+    editRow.value = null
+    opinion.value = ''
+    switchType.value = 1
+
+    const u = authStore.userInfo
     if (instId) {
       form.wfInstId = instId as string
       const res = await getPurchaseInfoApi(instId as string)
       osList.value = res.osList || []
       // 详情合并守卫复刻旧 PurchaseApply.vue:489-498：先合 wfBaseMsg 再合 res.data 平铺键
       mergeDetailIntoForm(form, res)
+      if (form.isProject !== undefined && form.isProject !== null && form.isProject !== '') {
+        form.isProject = String(form.isProject)
+      }
       form.isProjectName = resolveIsProjectName(form.isProject)
       form.attachs = form.attachs || []
       form.applyDate = resolveDetailApplyDate(form.applyDate)
@@ -294,12 +296,26 @@ export function usePurchaseApplyForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     attachs,
     osList,
     editingRow,

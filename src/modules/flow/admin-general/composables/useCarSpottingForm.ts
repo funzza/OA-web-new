@@ -11,7 +11,7 @@
  * 依据：T-0050 分片 A、AGENTS.md §6（逻辑与视图分离、单文件 ≤ 400 行）
  */
 
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -34,9 +34,14 @@ import {
   buildNowDate,
   buildCarSpottingWfTitle,
   formatDateStr,
+  mergeDetailFields,
   resolveCarLocationName
 } from '../utils/adminGeneralPure'
-import { buildCarSpottingPayload, validateCarSpottingForm } from './carFlowsPure'
+import {
+  buildCarSpottingPayload,
+  createInitialCarSpottingForm,
+  validateCarSpottingForm
+} from './carFlowsPure'
 
 export function useCarSpottingForm() {
   const route = useRoute()
@@ -50,36 +55,12 @@ export function useCarSpottingForm() {
   const originalProjectDialogVisible = ref(false)
   const destinationProjectDialogVisible = ref(false)
 
-  const form = reactive<CarSpottingFormModel>({
-    nextStaffId: null,
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    wfTitle: '',
-    importance: '1',
-    isHide: '0',
-    applyManName: '',
-    applyMan: '',
-    applyDate: '',
-    orgName: '',
-    borrower: '',
-    recipient: '',
-    original: '',
-    originalName: '',
-    originalCompany: '',
-    originalProject: '',
-    originalProjectId: '',
-    handoverTime: '',
-    destination: '',
-    destinationName: '',
-    destinationCompany: '',
-    destinationProject: '',
-    destinationProjectId: '',
-    licensePlate: '',
-    annualInspectionTime: '',
-    durationInsurance: '',
-    violationNumber: '',
-    remark: ''
-  })
+  const form = reactive<CarSpottingFormModel>(
+    createInitialCarSpottingForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -131,11 +112,24 @@ export function useCarSpottingForm() {
     const wfBaseMsg = detail.wfBaseMsg || {}
     const carSpottingExtend = detail.carSpottingExtend || {}
     attaches.value = detail.attaches || []
-    for (const [key, value] of Object.entries({ ...wfBaseMsg, ...carSpottingExtend })) {
-      if (Object.prototype.hasOwnProperty.call(form, key)) {
-        ;(form as unknown as Record<string, unknown>)[key] = value
-      }
+    mergeDetailFields(form, wfBaseMsg, carSpottingExtend)
+    if (
+      form.original !== '' &&
+      form.original !== null &&
+      form.original !== undefined &&
+      !Number.isNaN(Number(form.original))
+    ) {
+      form.original = Number(form.original)
     }
+    if (
+      form.destination !== '' &&
+      form.destination !== null &&
+      form.destination !== undefined &&
+      !Number.isNaN(Number(form.destination))
+    ) {
+      form.destination = Number(form.destination)
+    }
+    form.applyDate = formatDateStr(form.applyDate)
     form.handoverTime = formatDateStr(form.handoverTime)
     form.annualInspectionTime = formatDateStr(form.annualInspectionTime)
     form.durationInsurance = formatDateStr(form.durationInsurance)
@@ -145,8 +139,16 @@ export function useCarSpottingForm() {
   }
 
   async function initForm() {
-    const user = authStore.userInfo
     const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialCarSpottingForm((instId as string) || null, (route.query.wfId as string) || null)
+    )
+    attaches.value = []
+    opinion.value = ''
+    switchType.value = 1
+
+    const user = authStore.userInfo
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
       try {
@@ -236,12 +238,26 @@ export function useCarSpottingForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     defWfTitle,
     attaches,
     subCompanyOptions,

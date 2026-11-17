@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
 import UseLicenceApplyView from '@/modules/flow/admin-seal-licence/views/UseLicenceApplyView.vue'
 import LicenceBackApplyView from '@/modules/flow/admin-seal-licence/views/LicenceBackApplyView.vue'
 import LicenceTransferApplyView from '@/modules/flow/admin-seal-licence/views/LicenceTransferApplyView.vue'
+import { flowAdminSealLicenceRoutes } from '@/modules/flow/admin-seal-licence/routes'
 import LicenceInfoGrid from '@/modules/flow/admin-seal-licence/components/licence/LicenceInfoGrid.vue'
 import LicenceApplyGrid from '@/modules/flow/admin-seal-licence/components/licence/LicenceApplyGrid.vue'
 import LicenceListGrid from '@/modules/flow/admin-seal-licence/components/licence/LicenceListGrid.vue'
@@ -56,7 +57,7 @@ import { formatToTimeStamp } from '@/modules/flow/admin-seal-licence/utils/date'
 /* 测试基座：路由 mock + 接口 spy（不依赖后端）                          */
 /* ------------------------------------------------------------------ */
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -711,14 +712,6 @@ describe('证照转出借调注销 composable (useLicenceTransferForm)', () => {
     await initForm()
     expect(defWfTitle.value).toBe('张三_证照转入、转出、借调、注销申请')
 
-    routeQuery.wfInstId = '12'
-    const second = runInHost(useLicenceTransferForm)
-    await second.initForm()
-    expect(second.form.type).toBe('1')
-    expect(second.form.applyDate).toBe('2025-05-11')
-    expect(second.licences.value).toHaveLength(1)
-    expect(second.attaches.value).toHaveLength(1)
-
     await handleSave()
     const payload = vi.mocked(licenceApi.saveLicenceTransferApi).mock.calls[0][0]
     expect(payload.licenceTransferExtend.wfCode).toBe('LicenceTransferApply')
@@ -726,6 +719,14 @@ describe('证照转出借调注销 composable (useLicenceTransferForm)', () => {
     expect(payload.wfBaseMsg.wfTitle).toBe('张三_证照转入、转出、借调、注销申请')
     expect(payload.attaches).toEqual([])
     expect(form.importance).toBe('1')
+
+    routeQuery.wfInstId = '12'
+    const second = runInHost(useLicenceTransferForm)
+    await second.initForm()
+    expect(second.form.type).toBe(1)
+    expect(second.form.applyDate).toBe('2025-05-11')
+    expect(second.licences.value).toHaveLength(1)
+    expect(second.attaches.value).toHaveLength(1)
   })
 
   it('提交校验：证照明细非空', async () => {
@@ -1065,5 +1066,51 @@ describe('证照三流程视图挂载', () => {
     expect(backView.text()).toContain('归还详情标题')
     // 只读态日期格式化展示
     expect(useView.text()).toContain('2025-05-11')
+  })
+
+  it('路由白名单与跨单切换防回归：9 条 admin-seal-licence 路由均配齐 skipMenuAuth: true，且切换 wfInstId 完整重置清单与字段', async () => {
+    expect(flowAdminSealLicenceRoutes).toHaveLength(9)
+    for (const r of flowAdminSealLicenceRoutes) {
+      expect(r.meta?.skipMenuAuth, String(r.path)).toBe(true)
+    }
+
+    routeQuery.wfInstId = '10'
+    useAuthStore().userInfo = makeUser()
+    const wrapper = track(mount(UseLicenceApplyView, { global: { plugins: [ElementPlus] } }))
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as {
+      form: LicenceUseFormData
+      licences: LicenceSelectRow[]
+    }
+    expect(vm.form.useDesc).toBe('投标报名')
+    expect(vm.form.useDay).toBe('10')
+    expect(vm.licences).toHaveLength(1)
+
+    // 切换到无 useDay、无证照明细的第 2 张单
+    vi.spyOn(licenceApi, 'getLicenceUseInfoApi').mockResolvedValue({
+      wfBaseMsg: {
+        wfInstId: 11,
+        wfId: 1,
+        wfTitle: '第二张证照单',
+        importance: '1'
+      },
+      licenceUse: {
+        applyMan: 101,
+        applyManName: '张三',
+        orgName: '技术部',
+        isProject: '0',
+        useDesc: '日常年审',
+        useTime: 1746921600000,
+        backTime: 1747008000000
+      },
+      licences: []
+    })
+    routeQuery.wfInstId = '11'
+    await flushPromises()
+
+    expect(vm.form.useDesc).toBe('日常年审')
+    expect(vm.form.useDay).toBe('')
+    expect(vm.licences).toEqual([])
   })
 })

@@ -25,7 +25,7 @@ export const flowAdminGeneralRoutes: RouteRecordRaw[] = [
     path: 'flow/CarSpotting',
     name: 'CarSpotting',
     component: () => import('@/modules/flow/admin-general/views/CarSpottingView.vue'),
-    meta: { title: '车辆调配申请' }
+    meta: { title: '车辆调配申请', skipMenuAuth: true }
   },
   {
     // 办公用品领取（旧 /flow/officetoolapply，白名单路由）
@@ -39,21 +39,21 @@ export const flowAdminGeneralRoutes: RouteRecordRaw[] = [
     path: 'flow/purchaseApply',
     name: 'purchaseApply',
     component: () => import('@/modules/flow/admin-general/views/PurchaseApplyView.vue'),
-    meta: { title: '采购申请' }
+    meta: { title: '采购申请', skipMenuAuth: true }
   },
   {
     // 请款单申请（旧 /flow/financialInvitationApply）
     path: 'flow/financialInvitationApply',
     name: 'flowfinancialInvitationApply',
     component: () => import('@/modules/flow/admin-general/views/FinancialInvitationApplyView.vue'),
-    meta: { title: '请款单申请' }
+    meta: { title: '请款单申请', skipMenuAuth: true }
   },
   {
     // 入退宿申请（旧 /flow/stateOutApply）
     path: 'flow/stateOutApply',
     name: 'stateOutApply',
     component: () => import('@/modules/flow/admin-general/views/StateOutApplyView.vue'),
-    meta: { title: '入退宿申请' }
+    meta: { title: '入退宿申请', skipMenuAuth: true }
   }
 ]
 

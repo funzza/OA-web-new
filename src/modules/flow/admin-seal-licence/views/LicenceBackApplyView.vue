@@ -141,6 +141,7 @@ import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { LicenceBackFormData } from '../types'
 import LicenceBackRowsTable from '../components/licence/LicenceBackRowsTable.vue'
 import LicenceApplyGrid from '../components/licence/LicenceApplyGrid.vue'
 import LicenceBackReasonDialog from '../components/licence/LicenceBackReasonDialog.vue'
@@ -176,7 +177,7 @@ const {
 } = useLicenceBackForm()
 
 /** FlowFieldGrid 回写：合并到响应式表单对象 */
-function handleFormUpdate(next: Record<string, unknown>) {
+function handleFormUpdate(next: Partial<LicenceBackFormData>) {
   Object.assign(form, next)
 }
 

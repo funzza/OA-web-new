@@ -14,6 +14,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
+import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { FlowFieldSchema } from '@/flow/types'
 import RedHeadFileOrgModal from './RedHeadFileOrgModal.vue'
 import { useRedHeadFileForm } from '../composables/useRedHeadFileForm'
@@ -100,8 +101,10 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
     :submitting="actionController.submitting.value"
     :show-back-dialog="actionController.backDirectVisible.value"
     :show-sel-deal-man-dialog="actionController.selDealManVisible.value"
+    :show-rela-proc-dialog="actionController.relaProcVisible.value"
     @update:show-back-dialog="(val) => (actionController.backDirectVisible.value = val)"
     @update:show-sel-deal-man-dialog="(val) => (actionController.selDealManVisible.value = val)"
+    @update:show-rela-proc-dialog="(val) => (actionController.relaProcVisible.value = val)"
     @confirm-deal-man="actionController.handleStaffConfirmed"
     @cancel-deal-man="actionController.handleStaffCancelled"
     @submit="handleSubmit"
@@ -219,7 +222,7 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
       title="红头文件发布规范"
       subtitle="发布规范正文（只读）"
     >
-      <div class="oa-rich-text-readonly spec-body" v-html="form.infoDetail || ''" />
+      <div class="oa-rich-text-readonly spec-body" v-html="sanitizeHtml(form.infoDetail)" />
     </FlowSection>
 
     <!-- 选择部门弹窗 -->

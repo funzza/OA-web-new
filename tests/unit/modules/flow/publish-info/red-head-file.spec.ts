@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import RedHeadFileFlowView from '@/modules/flow/publish-info/views/RedHeadFileFlowView.vue'
 import RedHeadFileForm from '@/modules/flow/publish-info/components/RedHeadFileForm.vue'
+import RedHeadFileOrgModal from '@/modules/flow/publish-info/components/RedHeadFileOrgModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import * as publishInfoApi from '@/api/flow/publish-info'
@@ -26,7 +28,6 @@ interface RedHeadFormModel {
   orgs?: Array<{ orgId: string | number; orgName: string }>
   receives?: Array<{ userId?: string | number; staffId?: string | number; staffName?: string }>
   showSelOrgs?: string
-  [key: string]: unknown
 }
 
 interface RedHeadVm {
@@ -41,7 +42,7 @@ interface RedHeadVm {
   }
 }
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -368,5 +369,111 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
 
     expect(publishInfoApi.submitPublishInfoApi).toHaveBeenCalled()
     expect(instApi.finishTaskApi).toHaveBeenCalled()
+  })
+
+  it('只读 v-html 接入 sanitizeHtml 消除 XSS、跨单切换 route.query.wfInstId 重置残留字段、部门弹窗去重', async () => {
+    const authStore = useAuthStore()
+    authStore.userInfo = {
+      userId: 101,
+      userName: '张三',
+      loginCode: 'zhangsan',
+      userType: 3
+    } as UserInfo
+
+    vi.spyOn(infoApi, 'getInfoModApi').mockResolvedValue({
+      attachs: [{ fileId: 't1', fileName: '红头模板.docx' }],
+      infoDetail:
+        '<p class="ql-align-center">红头规范正文</p><script>window.__xss=1</script><img src="x" onerror="window.__xss=2" />'
+    } as never)
+
+    routeQuery.wfInstId = '10'
+    routeQuery.isH = '1'
+    vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({
+      info: {
+        infoId: '5',
+        wfInstId: '10',
+        infoTitle: '第一张红头文件',
+        issueMan: '101',
+        issueManName: '张三',
+        word: '红代字A',
+        wordId: 100,
+        fullWord: '红发〔2026〕1号',
+        promPlatform: ''
+      },
+      wfBaseMsg: { wfInstId: '10', wfId: '1', importance: '1' },
+      orgs: [{ orgId: '1', orgName: '部门A' }],
+      receives: [{ userId: '888', staffId: '777', staffName: '赵六' }],
+      fileInfos: [{ fileId: 'f1', fileName: '附件1.pdf' }]
+    } as never)
+
+    const wrapper = mount(RedHeadFileFlowView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // XSS 净化验证
+    const specBody = wrapper.find('.oa-rich-text-readonly')
+    expect(specBody.html()).toContain('红头规范正文')
+    expect(specBody.html()).toContain('ql-align-center')
+    expect(specBody.html()).not.toContain('<script')
+    expect(specBody.html()).not.toContain('onerror')
+
+    const vm = asVm(wrapper)
+    expect(vm.form.fullWord).toBe('红发〔2026〕1号')
+    expect(vm.form.word).toBe('红代字A')
+
+    // 跨单切换到无发文字号的第 2 张单，验证 fullWord / word / receives 被完整重置
+    vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({
+      info: {
+        infoId: '6',
+        wfInstId: '20',
+        infoTitle: '第二张红头文件',
+        issueMan: '101',
+        issueManName: '张三',
+        promPlatform: ''
+      },
+      wfBaseMsg: { wfInstId: '20', wfId: '1', importance: '1' },
+      orgs: [],
+      receives: [],
+      fileInfos: []
+    } as never)
+    routeQuery.wfInstId = '20'
+    await flushPromises()
+
+    expect(vm.form.infoTitle).toBe('第二张红头文件')
+    expect(vm.form.fullWord).toBe('')
+    expect(vm.form.word).toBe('')
+    expect(vm.form.receives).toEqual([])
+
+    // 验证 RedHeadFileOrgModal 对重复 orgId 节点去重
+    const modalWrapper = mount(RedHeadFileOrgModal, {
+      props: {
+        modelValue: true,
+        treeData: [
+          {
+            orgId: 'root',
+            orgType: 1,
+            fullName: '总公司',
+            children: [
+              { orgId: '1', orgType: 3, fullName: '部门A', children: [] },
+              { orgId: '1', orgType: 3, fullName: '部门A重复', children: [] }
+            ]
+          }
+        ] as never,
+        checkedKeys: ['1']
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+    const confirmBtn = modalWrapper
+      .findAll('button')
+      .find((b) => b.text().replace(/\s+/g, '') === '确定')
+    expect(confirmBtn).toBeTruthy()
+    await confirmBtn!.trigger('click')
+    const emitted = modalWrapper.emitted('confirm')
+    expect(emitted).toBeTruthy()
+    const confirmedOrgs = emitted![0][0] as Array<{ orgId: string | number; orgName: string }>
+    const orgIds = confirmedOrgs.map((o) => String(o.orgId))
+    expect(new Set(orgIds).size).toBe(orgIds.length)
   })
 })

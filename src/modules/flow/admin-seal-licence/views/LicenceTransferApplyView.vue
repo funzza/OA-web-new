@@ -126,6 +126,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { LicenceTransferFormData } from '../types'
 import LicenceTransferRowsTable from '../components/licence/LicenceTransferRowsTable.vue'
 import LicenceSelectDialog from '../components/licence/LicenceSelectDialog.vue'
 import { useLicenceTransferForm } from '../composables/useLicenceTransferForm'
@@ -160,7 +161,7 @@ const {
 } = useLicenceTransferForm()
 
 /** FlowFieldGrid 回写：合并到响应式表单对象 */
-function handleFormUpdate(next: Record<string, unknown>) {
+function handleFormUpdate(next: Partial<LicenceTransferFormData>) {
   Object.assign(form, next)
 }
 

@@ -13,6 +13,7 @@ import {
   listBuildRegistrantApi,
   pageBuildProjectApi,
   type BuildProjectItem,
+  type BuildProjectQueryParams,
   type BuildRegistrantItem
 } from '@/api/project/build'
 
@@ -45,8 +46,8 @@ const pageSize = ref(5)
 const selectedProject = ref<BuildProjectItem | null>(null)
 
 /** 组装查询参数：BuildModal 形态带 flag；ProjectList 形态平铺旧 param 全量空串字段 */
-function buildQueryParams() {
-  const base: Record<string, unknown> = {
+function buildQueryParams(): BuildProjectQueryParams {
+  const base: BuildProjectQueryParams = {
     registrant: registrant.value ?? '',
     keyword: keyword.value ?? '',
     pageNo: pageNo.value,

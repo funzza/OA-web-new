@@ -22,11 +22,12 @@ import {
   STAY_SEX_OPTIONS,
   type StayFormModel
 } from '../types'
-import { buildStayPayload } from './finPayStayPure'
+import { buildStayPayload, createInitialStayForm } from './finPayStayPure'
 import {
   buildNowDate,
   buildStayWfTitle,
   formatDateStr,
+  mergeDetailFields,
   resolveOptionLabel
 } from '../utils/adminGeneralPure'
 
@@ -38,26 +39,12 @@ export function useStateOutApplyForm() {
   const switchType = ref(1)
   const opinion = ref('')
 
-  const form = reactive<StayFormModel>({
-    nextStaffId: null,
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    wfTitle: '',
-    stayPerson: '',
-    sex: '',
-    sexName: '',
-    stayNumber: '',
-    inOutStayName: '',
-    inOutStay: '',
-    isContinue: '',
-    isContinueName: '',
-    remark: '',
-    phone: '',
-    applyManName: '',
-    applyMan: '',
-    applyDate: '',
-    orgName: ''
-  })
+  const form = reactive<StayFormModel>(
+    createInitialStayForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -101,14 +88,34 @@ export function useStateOutApplyForm() {
 
   async function initForm() {
     const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialStayForm((instId as string) || null, (route.query.wfId as string) || null)
+    )
+    attachFiles.value = []
+    opinion.value = ''
+    switchType.value = 1
+
     if (instId && Number(instId) > 0) {
       const detail = await getStayInfoApi(instId as string)
       const wfBaseMsg = detail.wfBaseMsg || {}
       const stay = detail.stay || {}
       // 详情合并守卫（旧 getDetail :445-454：仅合并表单已声明键）
-      for (const [key, value] of Object.entries({ ...wfBaseMsg, ...stay })) {
-        if (Object.prototype.hasOwnProperty.call(form, key)) {
-          ;(form as unknown as Record<string, unknown>)[key] = value
+      mergeDetailFields(form, wfBaseMsg, stay)
+      if (form.sex !== undefined && form.sex !== null && form.sex !== '') {
+        form.sex = String(form.sex)
+        if (!form.sexName) form.sexName = resolveOptionLabel(STAY_SEX_OPTIONS, form.sex)
+      }
+      if (form.inOutStay !== undefined && form.inOutStay !== null && form.inOutStay !== '') {
+        form.inOutStay = String(form.inOutStay)
+        if (!form.inOutStayName) {
+          form.inOutStayName = resolveOptionLabel(IN_OUT_STAY_OPTIONS, form.inOutStay)
+        }
+      }
+      if (form.isContinue !== undefined && form.isContinue !== null && form.isContinue !== '') {
+        form.isContinue = String(form.isContinue)
+        if (!form.isContinueName) {
+          form.isContinueName = resolveOptionLabel(IS_CONTINUE_OPTIONS, form.isContinue)
         }
       }
       attachFiles.value = detail.fileInfos || []
@@ -179,12 +186,26 @@ export function useStateOutApplyForm() {
     { id: 'section-attach', number: '03', title: '附件区域', subtitle: '相关证明材料上传与查看' }
   ]
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     attachFiles,
     opinion,
     switchType,

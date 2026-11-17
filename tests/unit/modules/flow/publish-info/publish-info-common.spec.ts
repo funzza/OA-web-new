@@ -1,10 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import NewsFlowView from '@/modules/flow/publish-info/views/NewsFlowView.vue'
 import AnnounceFlowView from '@/modules/flow/publish-info/views/AnnounceFlowView.vue'
 import PublishInfoCommonForm from '@/modules/flow/publish-info/components/PublishInfoCommonForm.vue'
+import {
+  quillHtmlToWangEditorHtml,
+  wangEditorToQuillHtml
+} from '@/components/rich-text/quillCompat'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { PublishInfoDetailData } from '@/api/flow/publish-info'
@@ -20,8 +25,8 @@ import * as staffApi from '@/api/staff'
 import * as instApi from '@/api/flow/inst'
 import { flattenOrgTree } from '@/modules/flow/publish-info/composables/publishInfoPure'
 
-/** 路由 query（可变对象，供单测改写模拟新建/详情/办理态） */
-const routeQuery: Record<string, string> = {}
+/** 路由 query（响应式可变对象，供单测改写模拟新建/详情/跨单切换） */
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -122,6 +127,7 @@ const editorUser: UserInfo = {
 /** 表单组件内部状态访问（script setup 经实例代理暴露） */
 interface PublishInfoFormVm {
   form: PublishInfoFormModel
+  defWfTitle: string
   selPlatforms: PublishInfoPlatformOption[]
   showTplModal: boolean
   changeMod: (val: unknown) => Promise<void>
@@ -485,5 +491,96 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     const payload = vi.mocked(publishInfoApi.submitPublishInfoApi).mock.calls[0][0]
     expect(payload.wfBaseMsg?.nextStaffId).toBe(303)
     expect(routerBackMock).toHaveBeenCalled()
+  })
+
+  it('⑩ 只读 v-html 接入 sanitizeHtml 净化 XSS，且 Quill ql-* 格式往返无损', async () => {
+    const authStore = useAuthStore()
+    authStore.userInfo = { ...editorUser, userId: 202, userName: '李四' }
+    routeQuery.bigCate = '1'
+    routeQuery.wfInstId = '10'
+    routeQuery.isH = '1'
+
+    const dirtyQuillHtml =
+      '<p class="ql-align-center ql-indent-2"><span class="ql-size-large ql-font-serif">居中缩进标题</span><script>window.__xss=1</script><img src="x" onerror="window.__xss=2" /></p>'
+    vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({
+      ...mockDetail,
+      info: {
+        ...mockDetail.info,
+        infoDetail: dirtyQuillHtml
+      }
+    })
+
+    const wrapper = mountForm()
+    await flushPromises()
+
+    const richBody = wrapper.find('.publish-rich-body')
+    expect(richBody.exists()).toBe(true)
+    const renderedHtml = richBody.html()
+    expect(renderedHtml).toContain('居中缩进标题')
+    expect(renderedHtml).toContain('ql-align-center')
+    expect(renderedHtml).not.toContain('<script')
+    expect(renderedHtml).not.toContain('onerror')
+
+    // 验证 wangEditor 5 ↔ Quill ql-* 双向适配层回填保存无损
+    const cleanQuillSample =
+      '<p class="ql-align-center ql-indent-2"><span class="ql-size-large ql-font-serif">格式往返验证</span></p>'
+    const wangHtml = quillHtmlToWangEditorHtml(cleanQuillSample)
+    expect(wangHtml).toContain('text-align: center')
+    expect(wangHtml).toContain('padding-left: 6em')
+    const roundTripQuill = wangEditorToQuillHtml(wangHtml)
+    expect(roundTripQuill).toContain('ql-align-center')
+    expect(roundTripQuill).toContain('ql-indent-2')
+    expect(roundTripQuill).toContain('ql-size-large')
+    expect(roundTripQuill).toContain('ql-font-serif')
+    expect(roundTripQuill).toContain('格式往返验证')
+  })
+
+  it('⑪ 真实 DOM 输入写入与跨单切换 route.query.wfInstId 完整重置旧单残留字段', async () => {
+    const wrapper = mountEditorForm()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as PublishInfoFormVm
+
+    // 真实 DOM 事件写入信息标题
+    const titleInput = wrapper.find('input#field-infoTitle')
+    expect(titleInput.exists()).toBe(true)
+    await titleInput.setValue('DOM事件写入标题')
+    expect(vm.form.infoTitle).toBe('DOM事件写入标题')
+    expect(vm.defWfTitle).toBe('张三_DOM事件写入标题_公司新闻')
+
+    // 切到第 1 张详情单（含 remark / receives / fileInfos）
+    routeQuery.wfInstId = '10'
+    routeQuery.isH = '1'
+    await flushPromises()
+    expect(vm.form.infoTitle).toBe('关于开展安全生产检查的通知')
+    expect(vm.form.remark).toBe('备注')
+    expect(vm.form.receives?.length).toBe(1)
+    expect(vm.form.fileInfos?.length).toBe(1)
+
+    // 切换到第 2 张详情单（无 remark / receives / fileInfos），确认旧单字段被完整重置不残留
+    vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({
+      info: {
+        infoId: 666,
+        wfInstId: 20,
+        bigCate: '1',
+        infoTitle: '第二张单标题',
+        infoDetail: '<p>第二张单正文</p>',
+        newsType: 2,
+        promPlatform: ''
+      },
+      wfBaseMsg: { wfId: 77, wfTitle: '王五_第二张单标题_公司新闻', importance: '1', wfInstId: 20 },
+      orgs: [],
+      receives: [],
+      fileInfos: []
+    })
+    routeQuery.wfInstId = '20'
+    await flushPromises()
+
+    expect(vm.form.infoTitle).toBe('第二张单标题')
+    expect(vm.form.newsType).toBe('2')
+    expect(vm.form.remark).toBe('')
+    expect(vm.form.newsTypeName).toBe('')
+    expect(vm.form.receives).toEqual([])
+    expect(vm.form.fileInfos).toEqual([])
+    expect(vm.selPlatforms).toEqual([])
   })
 })

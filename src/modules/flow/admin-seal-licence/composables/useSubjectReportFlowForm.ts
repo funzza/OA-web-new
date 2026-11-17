@@ -7,7 +7,7 @@
  * 落实：L2（保存成功 toast 保持旧文案「提交成功！」）、L7（附件非空校验前置）
  */
 
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -34,6 +34,7 @@ import {
   buildSubjectReportProjectOptions,
   buildSubjectReportSubjectOptions,
   buildSubjectReportWfTitle,
+  createInitialSubjectReportForm,
   filterSubjectReportProjects
 } from './sealSpecial'
 import {
@@ -55,25 +56,12 @@ export function useSubjectReportFlowForm() {
   const projectList = ref<LabDetailProjectItem[]>([])
   const subjectOptions = ref<SubjectReportSubjectOption[]>([])
 
-  const form = reactive<SubjectReportFormData>({
-    wfTitle: '',
-    importance: '1',
-    projectId: '',
-    projectName: '',
-    subjectId: '',
-    subjectName: '',
-    client: '',
-    reportCode: '',
-    outputTime: '',
-    remark: '',
-    applyMan: '',
-    applyManName: '',
-    orgName: '',
-    applyDate: '',
-    wfInstId: (route.query.wfInstId as string) || '',
-    wfId: (route.query.wfId as string) || '',
-    nextStaffId: ''
-  })
+  const form = reactive<SubjectReportFormData>(
+    createInitialSubjectReportForm(
+      (route.query.wfInstId as string) || '',
+      (route.query.wfId as string) || ''
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -174,17 +162,26 @@ export function useSubjectReportFlowForm() {
     if (!form.wfInstId || Number(form.wfInstId) <= 0) return
     const detail = await getSubjectReportInfoApi(form.wfInstId)
     attachs.value = [...((detail.attachList as UploadedFileItem[]) || [])]
-    assignDetailFields(form as unknown as Record<string, unknown>, detail.wfBaseMsg)
-    assignDetailFields(form as unknown as Record<string, unknown>, detail.labCcSubjectReportExtend)
+    assignDetailFields(form, detail.wfBaseMsg)
+    assignDetailFields(form, detail.labCcSubjectReportExtend)
     form.outputTime = formatDateDisplay(form.outputTime)
     // 回填的 projectId/subjectId/subjectName 均为服务端返回值，仅重建下拉项不清空
     rebuildSubjectOptions(form.projectId)
   }
 
   async function initForm() {
+    const instId = (route.query.wfInstId as string) || ''
+    Object.assign(form, createInitialSubjectReportForm(instId, (route.query.wfId as string) || ''))
+    attachs.value = []
+    showEdit.value = false
+    searchQuery.value = ''
+    subjectOptions.value = []
+    opinion.value = ''
+    switchType.value = 1
+
     await loadProjectList()
-    if (route.query.wfInstId) {
-      form.wfInstId = route.query.wfInstId as string
+    if (instId) {
+      form.wfInstId = instId
       await loadDetail()
     } else {
       form.wfId = (route.query.wfId as string) || ''
@@ -248,12 +245,26 @@ export function useSubjectReportFlowForm() {
       taskId: route.query.taskId as string
     })
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     attachs,
     opinion,
     switchType,

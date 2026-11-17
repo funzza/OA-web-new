@@ -33,7 +33,7 @@ export interface PublishInfoWfBaseMsg {
   wfTitle?: string
   importance?: number | string
   nextStaffId?: number | string
-  [key: string]: unknown
+  isHide?: number | string
 }
 
 /**
@@ -69,7 +69,6 @@ export interface PublishInfoEntity {
   fullWord?: string
   /** 机关代字文本（StmInfoExtend.java:19，详情回显用） */
   word?: string
-  [key: string]: unknown
 }
 
 /** 接收人项（StmInfoUser 投影：userId/staffId/staffName，StmInfoServiceImpl.java:351-353） */
@@ -77,14 +76,12 @@ export interface PublishInfoReceiveItem {
   userId?: number | string
   staffId?: number | string
   staffName?: string
-  [key: string]: unknown
 }
 
 /** 机构项（SmOrg 投影：orgId/orgName，StmInfoServiceImpl.java:335-336） */
 export interface PublishInfoOrgItem {
   orgId?: number | string
   orgName?: string
-  [key: string]: unknown
 }
 
 /** 详情响应（WfInfoMsg.java:19-25；GET /busi/info/info 的 data） */
@@ -94,7 +91,6 @@ export interface PublishInfoDetailData {
   orgs?: PublishInfoOrgItem[]
   receives?: PublishInfoReceiveItem[]
   fileInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /**
@@ -114,7 +110,6 @@ export interface PublishInfoSubmitEntity {
   remark?: string
   wordId?: number | string
   fullWord?: string
-  [key: string]: unknown
 }
 
 /**
@@ -127,7 +122,6 @@ export interface PublishInfoSaveSubmitPayload {
   wfBaseMsg?: PublishInfoWfBaseMsg
   info?: PublishInfoSubmitEntity
   receives?: PublishInfoReceiveItem[]
-  [key: string]: unknown
 }
 
 /** 标准三件套工厂实例（info/save/submit 路径与 InfoController.java:65-94 一致） */

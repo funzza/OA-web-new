@@ -15,6 +15,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { IN_OUT_STAY_OPTIONS, IS_CONTINUE_OPTIONS, STAY_SEX_OPTIONS } from '../types'
+import { assignFormField } from '../utils/adminGeneralPure'
 import { useStateOutApplyForm } from '../composables/useStateOutApplyForm'
 
 const route = useRoute()
@@ -80,8 +81,7 @@ const stayFields = computed<FlowFieldSchema[]>(() => [
  * 否则联动派生值会被整表旧快照反向覆盖。严禁改回无参 v-model="form"。
  */
 function onFieldChange(key: string, value: unknown) {
-  const target = form as unknown as Record<string, unknown>
-  target[key] = value
+  assignFormField(form, key, value)
   handleFieldChange(key)
 }
 </script>

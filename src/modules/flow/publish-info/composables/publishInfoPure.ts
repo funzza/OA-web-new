@@ -5,7 +5,11 @@
  * 全部为无副作用纯函数，供 usePublishInfoForm 组合式函数与单元测试直接复用。
  */
 
-import type { PublishInfoSaveSubmitPayload } from '@/api/flow/publish-info'
+import type {
+  PublishInfoEntity,
+  PublishInfoSaveSubmitPayload,
+  PublishInfoWfBaseMsg
+} from '@/api/flow/publish-info'
 import type { DictValueItem } from '@/api/sys/dict'
 import type { OrgTreeNode } from '@/api/sys/org'
 import type { StaffItem } from '@/api/staff'
@@ -17,6 +21,64 @@ import type {
   PublishInfoReceiveItem,
   PublishInfoValidationResult
 } from '../types'
+
+/** 创建通用信息发布表单初始模型 */
+export function createInitialPublishInfoForm(): PublishInfoFormModel {
+  return {
+    wfInstId: '',
+    wfId: '',
+    wfTitle: '',
+    importance: '1',
+    nextStaffId: '',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    infoId: '',
+    entId: '',
+    bigCate: '',
+    infoTitle: '',
+    newsType: '',
+    newsTypeName: '',
+    promPlatformName: '',
+    remark: '',
+    infoDetail: '',
+    orgs: [],
+    receives: [],
+    showSelOrgs: '',
+    fileInfos: []
+  }
+}
+
+/** 详情回填：对照旧 getNew (:835-844) 先回填 wfBaseMsg 再回填 info 已存在键，零弱类型 */
+export function assignPublishInfoBackfill(
+  form: PublishInfoFormModel,
+  wfBaseMsg?: PublishInfoWfBaseMsg | null,
+  info?: PublishInfoEntity | null
+): void {
+  if (wfBaseMsg) {
+    if (wfBaseMsg.wfInstId !== undefined) form.wfInstId = wfBaseMsg.wfInstId
+    if (wfBaseMsg.wfId !== undefined) form.wfId = wfBaseMsg.wfId
+    if (wfBaseMsg.wfTitle !== undefined) form.wfTitle = wfBaseMsg.wfTitle
+    if (wfBaseMsg.importance !== undefined) form.importance = wfBaseMsg.importance
+    if (wfBaseMsg.nextStaffId !== undefined) form.nextStaffId = wfBaseMsg.nextStaffId
+  }
+  if (info) {
+    if (info.infoId !== undefined) form.infoId = info.infoId
+    if (info.wfInstId !== undefined) form.wfInstId = info.wfInstId
+    if (info.entId !== undefined) form.entId = info.entId
+    if (info.bigCate !== undefined) form.bigCate = info.bigCate
+    if (info.infoTitle !== undefined) form.infoTitle = info.infoTitle
+    if (info.importance !== undefined) form.importance = info.importance
+    if (info.newsType !== undefined) {
+      form.newsType =
+        info.newsType !== null && info.newsType !== '' ? String(info.newsType) : info.newsType
+    }
+    if (info.newsTypeName !== undefined) form.newsTypeName = info.newsTypeName
+    if (info.promPlatformName !== undefined) form.promPlatformName = info.promPlatformName
+    if (info.remark !== undefined) form.remark = info.remark
+    if (info.infoDetail !== undefined) form.infoDetail = info.infoDetail
+  }
+}
 
 /** 今天日期字符串（旧 util.getNowDate，util.js:544-556） */
 export function formatNowDate(): string {

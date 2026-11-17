@@ -154,6 +154,7 @@ import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { LicenceUseFormData } from '../types'
 import LicenceRowsTable from '../components/licence/LicenceRowsTable.vue'
 import LicenceSelectDialog from '../components/licence/LicenceSelectDialog.vue'
 import LicenceProjectSelectDialog from '../components/licence/LicenceProjectSelectDialog.vue'
@@ -192,7 +193,7 @@ const {
 const isProjectSelected = computed(() => String(form.isProject) === '1')
 
 /** FlowFieldGrid 回写：合并到响应式表单对象 */
-function handleFormUpdate(next: Record<string, unknown>) {
+function handleFormUpdate(next: Partial<LicenceUseFormData>) {
   Object.assign(form, next)
 }
 

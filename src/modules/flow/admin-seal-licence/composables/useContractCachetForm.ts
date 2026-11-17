@@ -30,6 +30,7 @@ import {
   buildContractCachetRemarkTitle,
   buildContractCachetWfTitle,
   buildPccRecordPayload,
+  createInitialContractCachetForm,
   shouldShowProjectPriceTip,
   validateContractCachetForSubmit
 } from './sealCommon'
@@ -56,26 +57,12 @@ export function useContractCachetForm() {
   const hasShowProjectPriceTip = ref(false)
 
   // 旧 ContractCachetApply.vue:255-347 表单模型（.value 平铺为普通字段）
-  const form = reactive<PccRecordFormData>({
-    wfTitle: '',
-    importance: '1',
-    isProject: '1',
-    isProjectName: '',
-    projectPrice: '',
-    contractNum: '',
-    projectDesc: '',
-    recReason: '',
-    contractor: '',
-    signatory: '',
-    recDate: '',
-    projectId: '',
-    projectName: '',
-    entName: '',
-    recMan: '',
-    wfInstId: (route.query.wfInstId as string) || '',
-    wfId: (route.query.wfId as string) || '',
-    nextStaffId: ''
-  })
+  const form = reactive<PccRecordFormData>(
+    createInitialContractCachetForm(
+      (route.query.wfInstId as string) || '',
+      (route.query.wfId as string) || ''
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -155,6 +142,15 @@ export function useContractCachetForm() {
 
   async function initForm() {
     const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialContractCachetForm((instId as string) || '', (route.query.wfId as string) || '')
+    )
+    attachs.value = []
+    hasShowProjectPriceTip.value = false
+    opinion.value = ''
+    switchType.value = 1
+
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
       const detail = await getPccrecordInfoApi(instId as string)
@@ -244,6 +240,20 @@ export function useContractCachetForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode,
+      route.query.branch
+    ],
+    () => {
+      initForm().catch(() => {})
+    }
+  )
+
   onMounted(() => {
     // 详情拉取失败时保持默认值，错误提示由 http 拦截器统一处理
     initForm().catch(() => {})
@@ -251,6 +261,7 @@ export function useContractCachetForm() {
 
   return {
     form,
+    initForm,
     attachs,
     opinion,
     switchType,

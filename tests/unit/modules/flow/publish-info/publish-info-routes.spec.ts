@@ -14,7 +14,7 @@ import { router as appRouter } from '@/app/router'
 /** 9 条流程表单路由期望（路径/路由名/标题/白名单） */
 const EXPECTED_FLOW_ROUTES = [
   { path: '/flow/news', name: 'NewsFlow', title: '公司新闻', skipMenuAuth: true },
-  { path: '/flow/incom', name: 'IncomFlow', title: '收文流程', skipMenuAuth: false },
+  { path: '/flow/incom', name: 'IncomFlow', title: '收文流程', skipMenuAuth: true },
   { path: '/flow/announce', name: 'AnnounceFlow', title: '公告', skipMenuAuth: true },
   { path: '/flow/cahier', name: 'CahierFlow', title: '会议记录', skipMenuAuth: true },
   { path: '/flow/culture', name: 'CultureFlow', title: '企业文化', skipMenuAuth: true },

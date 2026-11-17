@@ -16,32 +16,78 @@ import type {
   StaySaveSubmitPayload
 } from '@/api/flow/admin-general'
 import type { FinPayFormModel, StayFormModel } from '../types'
-import { WF_CODE_STATE_OUT_APPLY } from '../types'
+import { FIN_PAY_DEPOSIT_TYPE, WF_CODE_STATE_OUT_APPLY } from '../types'
 import { isPositiveValue, isRequiredValue, isEmptyValue } from '../utils/adminGeneralPure'
 
-/**
- * 旧 initformInfo 的表单值组装语义：遍历表单全部键，仅剔除指定键
- * （旧 FinancialInvitationApply.vue:827-840 删 applyMan/applyDate；
- * 旧 StateOutApply.vue:522-527 删 applyManName/applyDate）
- */
-function omitFormKeys(
-  source: Record<string, unknown>,
-  omitKeys: readonly string[]
-): Record<string, unknown> {
-  const entity: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(source)) {
-    if (omitKeys.includes(key)) continue
-    entity[key] = value
+/** 创建请款单初始表单模型 */
+export function createInitialFinPayForm(
+  wfInstId: number | string | null = null,
+  wfId: number | string | null = null
+): FinPayFormModel {
+  return {
+    nextStaffId: null,
+    wfInstId,
+    wfId,
+    attachs: [],
+    wfTitle: '',
+    importance: '1',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    projectName: '',
+    projectId: '',
+    projectCode: '',
+    depositDisplay: '',
+    transferAmount: '',
+    orgname: '',
+    outBank: '',
+    outName: '',
+    outAccount: '',
+    jbName: '',
+    zzinfo: '',
+    remark: '',
+    zzremark: '',
+    contant: '',
+    depositDesc: '',
+    depositType: FIN_PAY_DEPOSIT_TYPE
   }
-  return entity
+}
+
+/** 创建入退宿初始表单模型 */
+export function createInitialStayForm(
+  wfInstId: number | string | null = null,
+  wfId: number | string | null = null
+): StayFormModel {
+  return {
+    nextStaffId: null,
+    wfInstId,
+    wfId,
+    wfTitle: '',
+    stayPerson: '',
+    sex: '',
+    sexName: '',
+    stayNumber: '',
+    inOutStayName: '',
+    inOutStay: '',
+    isContinue: '',
+    isContinueName: '',
+    remark: '',
+    phone: '',
+    applyManName: '',
+    applyMan: '',
+    applyDate: '',
+    orgName: ''
+  }
 }
 
 /**
  * 请款单业务实体（旧 initformInfo 的 finPay：表单全部键（含 attachs），删 applyMan/applyDate）
  */
 export function buildFinPayEntity(form: FinPayFormModel): FinPayEntity {
-  const entity = omitFormKeys(form as unknown as Record<string, unknown>, ['applyMan', 'applyDate'])
-  return entity as FinPayEntity
+  const copy: Partial<FinPayFormModel> = { ...form }
+  delete copy.applyMan
+  delete copy.applyDate
+  return copy
 }
 
 /**
@@ -76,12 +122,13 @@ export function buildFinPayPayload(
  * 入退宿业务实体（旧 initformInfo 的 stay：表单全部键，删 applyManName/applyDate，附加 wfCode）
  */
 export function buildStayEntity(form: StayFormModel): StayEntity {
-  const entity = omitFormKeys(form as unknown as Record<string, unknown>, [
-    'applyManName',
-    'applyDate'
-  ])
-  entity.wfCode = WF_CODE_STATE_OUT_APPLY
-  return entity as StayEntity
+  const copy: Partial<StayFormModel> = { ...form }
+  delete copy.applyManName
+  delete copy.applyDate
+  return {
+    ...copy,
+    wfCode: WF_CODE_STATE_OUT_APPLY
+  }
 }
 
 /**

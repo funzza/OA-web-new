@@ -156,7 +156,7 @@ export function validatePurchaseItemAddForm(addForm: PurchaseItemAddForm): strin
 
 /** 采购金额汇总（旧 computed totalMoney :396-403，逐行 Number(account) 累加后 toFixed(2)） */
 export function calcPurchaseTotalMoney(osList: ReadonlyArray<PurchaseItem>): string {
-  return sumAmountFixed2(osList as ReadonlyArray<Record<string, unknown>>, 'account')
+  return sumAmountFixed2(osList, 'account')
 }
 
 /** 是否与项目关联回显（旧 getDetail :499，isProject==1 ? '是' : '否'） */
@@ -218,17 +218,58 @@ export function buildPurchasePayload(
  * 先合 wfBaseMsg 平铺键、再合 res.data 平铺键（后者覆盖前者），
  * 仅写入表单已声明的键（hasOwnProperty 守卫），未知键忽略。
  */
-export function mergeDetailIntoForm<T extends object>(
-  form: T,
-  data: Record<string, unknown>
-): void {
-  const wfBaseMsg = (data.wfBaseMsg ?? {}) as Record<string, unknown>
-  const merged: Record<string, unknown> = { ...wfBaseMsg, ...data }
-  const target = form as Record<string, unknown>
-  for (const [key, value] of Object.entries(merged)) {
+export function mergeDetailIntoForm<T extends object>(form: T, data: object): void {
+  const wfBaseMsg =
+    'wfBaseMsg' in data && data.wfBaseMsg && typeof data.wfBaseMsg === 'object'
+      ? data.wfBaseMsg
+      : {}
+  const merged = { ...wfBaseMsg, ...data }
+  for (const key of Object.keys(merged) as Array<keyof T & keyof typeof merged>) {
     if (Object.prototype.hasOwnProperty.call(form, key)) {
-      target[key] = value
+      form[key] = merged[key] as T[keyof T & keyof typeof merged]
     }
+  }
+}
+
+/** 创建办公用品领取初始表单模型 */
+export function createInitialOfficeToolForm(
+  wfInstId: number | string | null = null,
+  wfId: number | string | null = null
+): OfficeToolFormModel {
+  return {
+    nextStaffId: null,
+    wfInstId,
+    wfId,
+    wfTitle: '',
+    importance: '1',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    orgName: ''
+  }
+}
+
+/** 创建采购申请初始表单模型 */
+export function createInitialPurchaseForm(
+  wfInstId: number | string | null = null,
+  wfId: number | string | null = null
+): PurchaseFormModel {
+  return {
+    nextStaffId: null,
+    projectId: '',
+    wfInstId,
+    attachs: [],
+    wfId,
+    wfTitle: '',
+    isProject: '0',
+    isProjectName: '',
+    projectName: '',
+    reason: '',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    orgName: '',
+    totalMoney: 0
   }
 }
 

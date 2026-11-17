@@ -28,6 +28,7 @@ import {
   buildLicenceUsePayload,
   buildLicenceUseWfTitle,
   checkUseBackTimeOrder,
+  createInitialLicenceUseForm,
   mergeLicenceRowsById,
   toFormDateValue,
   validateLicenceUseForSubmit
@@ -49,26 +50,12 @@ export function useUseLicenceForm() {
   // 旧页面 data.wfInstId 取自路由且保存后不更新，证照信息库据此预勾选（原样承接）
   const gridWfInstId = ref<number | string>(Number(route.query.wfInstId) || 0)
 
-  const form = reactive<LicenceUseFormData>({
-    wfTitle: '',
-    importance: '1',
-    isProject: '1',
-    isProjectName: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: '',
-    useTime: '',
-    backTime: '',
-    useDay: '',
-    bidId: '',
-    projectName: '',
-    projectCode: '',
-    useDesc: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    nextStaffId: null
-  })
+  const form = reactive<LicenceUseFormData>(
+    createInitialLicenceUseForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -191,6 +178,19 @@ export function useUseLicenceForm() {
     isInitializing.value = true
     try {
       const instId = route.query.wfInstId
+      Object.assign(
+        form,
+        createInitialLicenceUseForm(
+          (instId as string) || null,
+          (route.query.wfId as string) || null
+        )
+      )
+      licences.value = []
+      delId.value = 0
+      opinion.value = ''
+      switchType.value = 1
+      gridWfInstId.value = Number(instId) || 0
+
       if (instId && Number(instId) > 0) {
         form.wfInstId = instId as string
         const detail = await getLicenceUseInfoApi(instId as string)
@@ -296,8 +296,21 @@ export function useUseLicenceForm() {
     })
   const handlePrint = () => actionController.printProcess()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {

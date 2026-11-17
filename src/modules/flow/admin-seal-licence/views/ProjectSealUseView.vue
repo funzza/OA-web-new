@@ -13,6 +13,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { SealUseFormData } from '../types'
 import CachetProjectSelectDialog from '../components/seal-common/CachetProjectSelectDialog.vue'
 import { useProjectSealUseForm } from '../composables/useProjectSealUseForm'
 
@@ -97,7 +98,7 @@ const sealFields = computed<FlowFieldSchema[]>(() => [
 ])
 
 /** FlowFieldGrid 回写：合并到响应式表单对象 */
-function handleFormUpdate(next: Record<string, unknown>) {
+function handleFormUpdate(next: Partial<SealUseFormData>) {
   Object.assign(form, next)
 }
 </script>

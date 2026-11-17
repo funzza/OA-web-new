@@ -32,7 +32,7 @@ export const PUBLISH_INFO_COMMON_ROUTES: PublishInfoRouteMeta[] = [
     path: 'flow/incom',
     routeName: 'IncomFlow',
     title: '收文流程',
-    skipMenuAuth: false
+    skipMenuAuth: true
   },
   {
     key: 'announce',
@@ -120,6 +120,7 @@ export interface PublishInfoFormModel {
   newsTypeName?: string
   /** 推广平台，多个 keyValue 以英文逗号拼接（StmInfo.java:97-101） */
   promPlatform?: string
+  promPlatformName?: string
   remark?: string
   /** 信息内容（富文本，Quill 兼容 HTML） */
   infoDetail?: string
@@ -136,7 +137,18 @@ export interface PublishInfoFormModel {
   wordId?: number | string
   word?: string
   fullWord?: string
-  [key: string]: unknown
+  // 详情接口透传扩展字段
+  smallCate?: number | string
+  issueDate?: number | string
+  issueMan?: number | string
+  issueManName?: string
+  issueOrgName?: string
+  bigCateName?: string
+  createTime?: number | string
+  deleteMark?: number | string
+  finishState?: number | string
+  finishTime?: number | string
+  isHide?: number | string
 }
 
 /** 推广平台下拉选项（dictPlatformList → { value: keyValue, label: valueName }） */

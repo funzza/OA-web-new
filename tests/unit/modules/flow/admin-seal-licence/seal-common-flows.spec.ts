@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
@@ -41,7 +42,7 @@ import {
 /* 测试基建（对齐 holiday-apply-view.spec.ts 的 mock 口径）              */
 /* ------------------------------------------------------------------ */
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -508,7 +509,7 @@ describe('sealCommon 纯函数：详情回填', () => {
     })
 
     expect(form.wfTitle).toBe('备案标题')
-    expect(form.isProject).toBe(0)
+    expect(form.isProject).toBe('0')
     expect(form.isProjectName).toBe('否')
     expect(form.entName).toBe('宏发路桥')
     expect(form.recDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -1019,5 +1020,69 @@ describe('项目选单对话框组件', () => {
       projectCode: 'P2026-77',
       projectName: '南昌绕城高速'
     })
+  })
+
+  it('防回归：公章申请保留原申请人姓名生成标题，且跨单切换 route.query.wfInstId 完整重置旧单残留字段', async () => {
+    routeQuery.wfInstId = '10'
+    vi.spyOn(sealApi, 'getSealUseInfoApi').mockResolvedValue({
+      wfBaseMsg: {
+        wfInstId: '10',
+        wfId: '20',
+        wfTitle: '王五_工程合同签署_公章使用申请',
+        importance: '1',
+        isHide: 1
+      },
+      sealUse: {
+        applyMan: '101',
+        applyManName: '王五',
+        orgName: '技术部',
+        isProject: 1,
+        projectName: '福厦高铁',
+        applyDate: 1746921600000,
+        useDesc: '工程合同签署'
+      },
+      fileInfos: [{ fileId: 'f1', fileName: '合同.pdf' }],
+      sealDescs: ['5', '6']
+    })
+
+    const wrapper = mountView(UseCachetApplyView)
+    await flushPromises()
+    const vm = wrapper.vm as unknown as FormVm
+
+    // isHide / isProject 归一化为字符串，且修改 useDesc 并保存时标题保留原申请人“王五”而非当前登录人“张三”
+    expect(vm.form.isHide).toBe('1')
+    expect(vm.form.isProject).toBe('1')
+    vm.form.useDesc = '补充协议签署'
+    await clickButton(wrapper, '保存')
+    expect(vm.form.wfTitle).toBe('王五_补充协议签署_公章使用申请')
+
+    // 跨单切换到第 2 张单（无 projectName / fileInfos），确认旧单字段被完整重置
+    vi.spyOn(sealApi, 'getSealUseInfoApi').mockResolvedValue({
+      wfBaseMsg: {
+        wfInstId: '11',
+        wfId: '20',
+        wfTitle: '赵六_投标用章_公章使用申请',
+        importance: '1',
+        isHide: 0
+      },
+      sealUse: {
+        applyMan: '101',
+        applyManName: '赵六',
+        orgName: '经营部',
+        isProject: 0,
+        applyDate: 1746921600000,
+        useDesc: '投标用章'
+      },
+      fileInfos: [],
+      sealDescs: ['5']
+    })
+    routeQuery.wfInstId = '11'
+    await flushPromises()
+
+    expect(vm.form.isHide).toBe('0')
+    expect(vm.form.isProject).toBe('0')
+    expect(vm.form.projectName).toBe('')
+    expect(vm.form.sealDescs).toEqual(['5'])
+    expect(vm.form.wfTitle).toBe('赵六_投标用章_公章使用申请')
   })
 })

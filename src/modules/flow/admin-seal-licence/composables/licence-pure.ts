@@ -28,7 +28,83 @@ import type {
   LicenceUseFormData,
   UploadedFileItem
 } from '../types'
-import { formatDateDisplay, formatToTimeStamp } from '../utils/date'
+import { formatDateDisplay, formatToTimeStamp, getTodayDateStr } from '../utils/date'
+
+/** 创建证照使用申请初始表单模型 */
+export function createInitialLicenceUseForm(
+  wfInstId: string | number | null = null,
+  wfId: string | number | null = null
+): LicenceUseFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    isProject: '1',
+    isProjectName: '',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    orgName: '',
+    useTime: '',
+    backTime: '',
+    useDay: '',
+    bidId: '',
+    projectName: '',
+    projectCode: '',
+    useDesc: '',
+    wfInstId,
+    wfId,
+    nextStaffId: null
+  }
+}
+
+/** 创建证照归还申请初始表单模型 */
+export function createInitialLicenceBackForm(
+  wfInstId: string | number | null = null,
+  wfId: string | number | null = null
+): LicenceBackFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    entId: '',
+    useWfInstId: '',
+    useWfTitle: '',
+    projectCode: '',
+    projectName: '',
+    backDate: getTodayDateStr(),
+    remark: '',
+    applyMan: '',
+    applyManName: '',
+    orgName: '',
+    applyDate: '',
+    wfInstId,
+    wfId,
+    nextStaffId: null
+  }
+}
+
+/** 创建证照转出借调注销初始表单模型 */
+export function createInitialLicenceTransferForm(
+  wfInstId: string | number | null = null,
+  wfId: string | number | null = null
+): LicenceTransferFormData {
+  return {
+    wfTitle: '',
+    importance: '1',
+    isHide: '0',
+    applyManName: '',
+    applyMan: '',
+    applyDate: '',
+    orgName: '',
+    type: '',
+    receiverEnterprise: '',
+    linkMan: '',
+    phone: '',
+    remark: '',
+    wfInstId,
+    wfId,
+    nextStaffId: null
+  }
+}
 
 /**
  * 统一取毫秒时间戳（额外兼容时间戳数字形态）
@@ -211,8 +287,7 @@ export function validateLicenceUseForSubmit(
   if (String(form.isProject) === '1' && !form.projectName) {
     return { valid: false, message: '请选择项目！' }
   }
-  const values = form as Record<string, unknown>
-  const requiredFields: Array<{ key: string; message: string }> = [
+  const requiredFields: Array<{ key: keyof LicenceUseFormData; message: string }> = [
     { key: 'wfTitle', message: '标题不能为空' },
     { key: 'useTime', message: '请选择用证时间' },
     { key: 'backTime', message: '请选择预计还证时间' },
@@ -220,7 +295,7 @@ export function validateLicenceUseForSubmit(
     { key: 'useDesc', message: '用途说明不能为空' }
   ]
   for (const field of requiredFields) {
-    if (!values[field.key]) {
+    if (!form[field.key]) {
       return { valid: false, message: field.message }
     }
   }
@@ -267,11 +342,14 @@ export function buildLicenceUsePayload(
   licences: LicenceSelectRow[],
   nextStaffId?: number | string | null
 ): LicenceUseSavePayload {
-  const licenceUse: Record<string, unknown> = { ...form }
-  delete licenceUse.applyMan
-  delete licenceUse.applyDate
-  licenceUse.useTime = toTimeStampValue(form.useTime)
-  licenceUse.backTime = toTimeStampValue(form.backTime)
+  const copy: Partial<LicenceUseFormData> = { ...form }
+  delete copy.applyMan
+  delete copy.applyDate
+  const licenceUse: LicenceUseEntity = {
+    ...copy,
+    useTime: toTimeStampValue(form.useTime),
+    backTime: toTimeStampValue(form.backTime)
+  }
 
   const wfBaseMsg: WfBaseMsgPayload = {
     wfInstId: form.wfInstId ?? undefined,
@@ -282,7 +360,7 @@ export function buildLicenceUsePayload(
   }
   return {
     wfBaseMsg,
-    licenceUse: licenceUse as LicenceUseEntity,
+    licenceUse,
     licences
   }
 }
@@ -298,21 +376,22 @@ export function buildLicenceBackPayload(
   defWfTitle: string | undefined,
   nextStaffId?: number | string | null
 ): LicenceBackSavePayload {
-  const formInfo: Record<string, unknown> = { ...form }
-  delete formInfo.applyMan
-  delete formInfo.applyDate
-  formInfo.backDate = toTimeStampValue(form.backDate)
+  const copy: Partial<LicenceBackFormData> = { ...form }
+  delete copy.applyMan
+  delete copy.applyDate
+  const backDateTs = toTimeStampValue(form.backDate)
 
   const licenceBack: LicenceBackEntity = {
     wfInstId: form.wfInstId ?? undefined,
     entId: form.entId,
     useWfInstId: form.useWfInstId,
-    backDate: formInfo.backDate as number | '',
+    backDate: backDateTs,
     remark: form.remark
   }
 
   return {
-    ...formInfo,
+    ...copy,
+    backDate: backDateTs,
     wfBaseMsg: {
       wfId: form.wfId ?? undefined,
       wfTitle: defWfTitle,
@@ -321,7 +400,7 @@ export function buildLicenceBackPayload(
     },
     licenceBack,
     licences: selLicences
-  } as LicenceBackSavePayload
+  }
 }
 
 /**
@@ -334,10 +413,13 @@ export function buildLicenceTransferPayload(
   attaches: UploadedFileItem[],
   nextStaffId?: number | string | null
 ): LicenceTransferSavePayload {
-  const extend: Record<string, unknown> = { ...form }
-  delete extend.applyMan
-  delete extend.applyDate
-  extend.wfCode = 'LicenceTransferApply'
+  const copy: Partial<LicenceTransferFormData> = { ...form }
+  delete copy.applyMan
+  delete copy.applyDate
+  const extend: LicenceTransferEntity = {
+    ...copy,
+    wfCode: 'LicenceTransferApply'
+  }
 
   return {
     wfBaseMsg: {
@@ -347,7 +429,7 @@ export function buildLicenceTransferPayload(
       importance: form.importance,
       nextStaffId: nextStaffId ?? form.nextStaffId ?? null
     },
-    licenceTransferExtend: extend as LicenceTransferEntity,
+    licenceTransferExtend: extend,
     licenseList: licences,
     attaches
   }

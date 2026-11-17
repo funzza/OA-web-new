@@ -12,6 +12,7 @@ import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { UseCarFormModel } from '../types'
 import { useUseCarForm } from '../composables/useUseCarForm'
 
 const route = useRoute()
@@ -63,7 +64,7 @@ const carFields = computed<FlowFieldSchema[]>(() => [
 ])
 
 /** FlowFieldGrid 回传整份表单副本，合并回响应式 form（保持原对象引用不更换） */
-function handleFieldUpdate(next: Record<string, unknown>) {
+function handleFieldUpdate(next: Partial<UseCarFormModel>) {
   Object.assign(form, next)
 }
 </script>

@@ -53,8 +53,8 @@ export interface LicenceUseFormData {
   applyManName?: string
   applyDate?: string
   orgName?: string
-  useTime?: string
-  backTime?: string
+  useTime?: string | Date
+  backTime?: string | Date
   useDay?: string | number
   bidId?: string | number
   projectName?: string
@@ -63,7 +63,6 @@ export interface LicenceUseFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -79,7 +78,7 @@ export interface LicenceBackFormData {
   useWfTitle?: string
   projectCode?: string
   projectName?: string
-  backDate?: string
+  backDate?: string | Date
   remark?: string
   applyMan?: string | number
   applyManName?: string
@@ -88,7 +87,6 @@ export interface LicenceBackFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 证照归还明细行编辑弹窗模型（未归还原因 + 备注） */
@@ -119,7 +117,6 @@ export interface LicenceTransferFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 办理类型下拉项（旧 LicenceTransferApply.vue:396-401 typeOptions） */
@@ -152,6 +149,7 @@ export interface SealUseFormData {
   sealDescs?: (string | number)[]
   useDesc?: string
   isProject?: string | number
+  isProjectName?: string
   isSelfSupportingProject?: string | number
   bidId?: string | number
   projectName?: string
@@ -161,7 +159,6 @@ export interface SealUseFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 公章使用流程的三类 wfId 分支（旧 UseCachetApply.vue:400-411） */
@@ -198,7 +195,6 @@ export interface PccRecordFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -225,7 +221,6 @@ export interface LabCcFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 检测服务项目类别下拉项（旧 ProjectCachetApply.vue:287-305 serviceTypeList 原值） */
@@ -296,7 +291,6 @@ export interface SubjectReportFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 项目下拉项（旧 projectSelectList：{ text: projectName, value: projectId }） */
@@ -330,6 +324,7 @@ export interface ProjectCachetFormData {
   declarationDate?: string
   projectName?: string
   recMan?: string | number
+  entName?: string
   inName?: string
   inAccount?: string
   inBank?: string
@@ -345,7 +340,6 @@ export interface ProjectCachetFormData {
   wfInstId?: string | number | null
   wfId?: string | number | null
   nextStaffId?: string | number | null
-  [key: string]: unknown
 }
 
 /** 南昌县合同用章的两种合同类型标题（旧 flow_remarkTitle 分支） */

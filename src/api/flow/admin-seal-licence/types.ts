@@ -24,11 +24,18 @@ import type { LicenceInfoItem } from '@/api/licence'
 /** 流程基础信息载荷再导出（页面与 composable 统一从本目录引入） */
 export type { WfBaseMsgPayload } from '@/api/flow/form-factory'
 
+/** 详情响应中的流程基础信息（兼容后端扩展回显字段） */
+export interface AdminSealWfBaseMsg extends WfBaseMsgPayload {
+  applyMan?: number | string
+  applyManName?: string
+  orgName?: string
+  applyDate?: number | string | null
+}
+
 /** 数据字典下拉项（旧 getDictValByKeyCode 的 data 元素） */
 export interface DictValueOption {
   keyValue?: string | number
   valueName?: string
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -41,10 +48,13 @@ export interface LicenceUseEntity {
   wfId?: number | string | null
   wfTitle?: string
   importance?: number | string
+  nextStaffId?: number | string | null
   isProject?: number | string
   /** 旧页面随表单整体提交的展示字段（'是'/'否'），接口契约零改动原样保留 */
   isProjectName?: string
+  applyMan?: number | string
   applyManName?: string
+  applyDate?: number | string | null
   orgName?: string
   useTime?: number | string | null
   backTime?: number | string | null
@@ -53,15 +63,13 @@ export interface LicenceUseEntity {
   projectName?: string
   projectCode?: string
   useDesc?: string
-  [key: string]: unknown
 }
 
 /** 证照使用申请详情响应（GET /busi/licenceuse/info 的 data） */
 export interface LicenceUseDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   licenceUse?: LicenceUseEntity
   licences?: LicenceSelectRow[]
-  [key: string]: unknown
 }
 
 /** 证照使用申请保存/提交载荷（POST /busi/licenceuse/{save,submit}） */
@@ -69,7 +77,6 @@ export interface LicenceUseSavePayload {
   wfBaseMsg: WfBaseMsgPayload
   licenceUse: LicenceUseEntity
   licences: LicenceSelectRow[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -81,9 +88,15 @@ export interface LicenceBackEntity {
   wfInstId?: number | string | null
   entId?: number | string
   useWfInstId?: number | string
+  useWfTitle?: string
+  projectName?: string
+  projectCode?: string
   backDate?: number | string | null
   remark?: string
-  [key: string]: unknown
+  createTime?: number | string | null
+  applyMan?: number | string
+  applyManName?: string
+  orgName?: string
 }
 
 /**
@@ -103,19 +116,19 @@ export interface LicenceBackSavePayload {
   projectName?: string
   backDate?: number | string | null
   remark?: string
+  applyManName?: string
+  orgName?: string
   nextStaffId?: number | string | null
   wfBaseMsg: WfBaseMsgPayload
   licenceBack: LicenceBackEntity
   licences: LicenceLendRow[]
-  [key: string]: unknown
 }
 
 /** 证照归还申请详情响应（GET /busi/licenceBack/info 的 data） */
 export interface LicenceBackDetail {
-  wfBaseMsg?: WfBaseMsgPayload
-  licenceBack?: LicenceBackEntity & Record<string, unknown>
+  wfBaseMsg?: AdminSealWfBaseMsg
+  licenceBack?: LicenceBackEntity
   licences?: LicenceLendRow[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -129,7 +142,10 @@ export interface LicenceTransferEntity {
   wfTitle?: string
   importance?: number | string
   isHide?: number | string
+  nextStaffId?: number | string | null
+  applyMan?: number | string
   applyManName?: string
+  applyDate?: number | string | null
   orgName?: string
   /** 办理类型：0 转出 / 1 借调 / 2 注销 */
   type?: number | string
@@ -138,16 +154,14 @@ export interface LicenceTransferEntity {
   phone?: string
   remark?: string
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 证照转出借调注销详情响应（GET /busi/licenceTransfer/info 的 data） */
 export interface LicenceTransferDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   licenceTransferExtend?: LicenceTransferEntity
   licenseList?: LicenceSelectRow[]
   attaches?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 证照转出借调注销保存/提交载荷（POST /busi/licenceTransfer/{save,submit}） */
@@ -156,7 +170,6 @@ export interface LicenceTransferSavePayload {
   licenceTransferExtend: LicenceTransferEntity
   licenseList: LicenceSelectRow[]
   attaches: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -170,28 +183,30 @@ export interface SealUseEntity {
   wfTitle?: string
   importance?: number | string
   isHide?: number | string
+  nextStaffId?: number | string | null
+  applyMan?: number | string
   applyManName?: string
+  applyDate?: number | string | null
   orgName?: string
   /** 公章名称（字典 sealDesc 的 keyValue 多选数组） */
   sealDescs?: (string | number)[]
   useDesc?: string
   isProject?: number | string
+  isProjectName?: string
   isSelfSupportingProject?: number | string
   bidId?: number | string
   projectName?: string
   projectCode?: string
   practiceSeal?: string
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 公章使用详情响应（GET /busi/sealuse/info 的 data） */
 export interface SealUseDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   sealUse?: SealUseEntity
   fileInfos?: UploadedFileItem[]
   sealDescs?: (string | number)[]
-  [key: string]: unknown
 }
 
 /** 公章使用保存/提交载荷（POST /busi/sealuse/{save,submit}） */
@@ -200,7 +215,6 @@ export interface SealUseSavePayload {
   sealUse: SealUseEntity
   fileInfos: UploadedFileItem[]
   sealDescs: (string | number)[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -213,6 +227,7 @@ export interface PccRecordEntity {
   wfId?: number | string | null
   wfTitle?: string
   importance?: number | string
+  nextStaffId?: number | string | null
   isProject?: number | string
   isProjectName?: string
   projectPrice?: number | string
@@ -221,19 +236,18 @@ export interface PccRecordEntity {
   recReason?: string
   contractor?: string
   signatory?: string
+  recDate?: number | string | null
   projectId?: number | string
   projectName?: string
   entName?: string
   recMan?: number | string
-  [key: string]: unknown
 }
 
 /** 合同用章备案详情响应（GET /busi/pccrecord/info 的 data） */
 export interface PccRecordDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   pccRecord?: PccRecordEntity
   fileInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 合同用章备案保存/提交载荷（POST /busi/pccrecord/{save,submit}） */
@@ -241,7 +255,6 @@ export interface PccRecordSavePayload {
   wfBaseMsg: WfBaseMsgPayload
   pccRecord: PccRecordEntity
   fileInfos: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -254,7 +267,6 @@ export interface LabSubjectRow {
   serviceType?: number | string
   amount?: number | string
   note?: string
-  [key: string]: unknown
 }
 
 /** 实验室项目合同用章业务实体（GET /busi/lab/info 的 labcc、载荷 labcc） */
@@ -264,6 +276,9 @@ export interface LabCcEntity {
   projectName?: string
   projectAddr?: string
   totalServiceFee?: number | string
+  applyMan?: number | string
+  applyManName?: string
+  orgName?: string
   applyDate?: number | string | null
   projectContents?: string
   projectLeader?: string
@@ -272,21 +287,18 @@ export interface LabCcEntity {
   contractType?: number | string
   attachs?: UploadedFileItem[]
   subjects?: LabSubjectRow[]
-  [key: string]: unknown
 }
 
 /** 实验室项目合同用章详情响应（GET /busi/lab/info 的 data） */
 export interface LabCcDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   labcc?: LabCcEntity
-  [key: string]: unknown
 }
 
 /** 实验室项目合同用章保存/提交载荷（POST /busi/lab/{save,submit}） */
 export interface LabCcSavePayload {
   wfBaseMsg: WfBaseMsgPayload
   labcc: LabCcEntity
-  [key: string]: unknown
 }
 
 /** 检测项目明细行（GET /busi/lab/getDetailList 的 data 元素） */
@@ -294,7 +306,6 @@ export interface LabDetailProjectItem {
   projectId?: number | string
   projectName?: string
   subjectList?: LabSubjectRow[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -304,6 +315,7 @@ export interface LabDetailProjectItem {
 /** 检测报告业务实体（GET /busi/lab/subjectReport/info 的 labCcSubjectReportExtend） */
 export interface LabSubjectReportEntity {
   wfInstId?: number | string | null
+  projectId?: number | string
   subjectId?: number | string
   client?: string
   reportCode?: string
@@ -311,15 +323,17 @@ export interface LabSubjectReportEntity {
   projectName?: string
   subjectName?: string
   remark?: string
-  [key: string]: unknown
+  applyMan?: number | string
+  applyManName?: string
+  orgName?: string
+  applyDate?: number | string | null
 }
 
 /** 检测报告详情响应（GET /busi/lab/subjectReport/info 的 data） */
 export interface LabSubjectReportDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   labCcSubjectReportExtend?: LabSubjectReportEntity
   attachList?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 检测报告保存/提交载荷（POST /busi/lab/subjectReport/{save,submit}） */
@@ -327,7 +341,6 @@ export interface LabSubjectReportSavePayload {
   wfBaseMsg: WfBaseMsgPayload
   labCcSubjectReportExtend: LabSubjectReportEntity
   attachList: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -340,6 +353,7 @@ export interface ProjectCachetEntity {
   wfId?: number | string | null
   wfTitle?: string
   importance?: number | string
+  nextStaffId?: number | string | null
   /** 合同价（万元） */
   contractPrice?: number | string
   contractNum?: string
@@ -351,6 +365,7 @@ export interface ProjectCachetEntity {
   declarationDate?: number | string | null
   projectName?: string
   recMan?: number | string
+  entName?: string
   inName?: string
   inAccount?: string
   inBank?: string
@@ -363,15 +378,13 @@ export interface ProjectCachetEntity {
   contractTypeName?: string
   /** 1 工程项目合同用章 / 2 购销合同用章（路由 query.typeContract 带入） */
   typeContract?: string | number
-  [key: string]: unknown
 }
 
 /** 南昌县合同用章详情响应（GET /sellmanage/projectcachet/info 的 data） */
 export interface ProjectCachetDetail {
-  wfBaseMsg?: WfBaseMsgPayload
+  wfBaseMsg?: AdminSealWfBaseMsg
   projectCachetExtend?: ProjectCachetEntity
   fileInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 南昌县合同用章保存/提交载荷（POST /sellmanage/projectcachet/{save,submit}） */
@@ -379,7 +392,6 @@ export interface ProjectCachetSavePayload {
   wfBaseMsg: WfBaseMsgPayload
   projectCachetExtend: ProjectCachetEntity
   fileInfos: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -391,7 +403,8 @@ export type LicenceSelectRow = LicenceInfoItem & {
   checked?: boolean
   needOriginal?: string | number
   note?: string
-  [key: string]: unknown
+  outstandingExpenses?: number | string
+  amount?: string | number
 }
 
 /** 待归还证照行（GET busi/licenceuse/listLendLicences 的 data 元素） */
@@ -408,7 +421,6 @@ export interface LicenceLendRow {
   notBackReasonName?: string
   remark?: string
   checked?: boolean
-  [key: string]: unknown
 }
 
 /** 证照申请单行（POST busi/licenceuse/listLicenceuseByUser 的 list 元素） */
@@ -419,7 +431,6 @@ export interface LicenceUseApplyRow {
   applyDate?: number | string
   projectName?: string
   checked?: boolean
-  [key: string]: unknown
 }
 
 /** 证照流程信息行（GET busi/licenceuse/getWfBylicenceId 的 data） */
@@ -429,10 +440,8 @@ export interface LicenceWfInfoDetail {
     applyDate?: number | string
     useDesc?: string
     backTime?: number | string
-    [key: string]: unknown
   }
   wfBaseMsg?: WfBaseMsgPayload
-  [key: string]: unknown
 }
 
 /** 项目与投标联查行（POST /project/build/pageProjectAndBid 的 list 元素，CachetProjectModal 用） */
@@ -442,5 +451,4 @@ export interface ProjectAndBidItem {
   projectName?: string
   registrantName?: string
   checked?: boolean
-  [key: string]: unknown
 }

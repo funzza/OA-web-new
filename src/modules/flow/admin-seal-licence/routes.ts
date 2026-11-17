@@ -31,11 +31,11 @@ export const flowAdminSealLicenceRoutes: RouteRecordRaw[] = [
     meta: { title: '证照归还申请', skipMenuAuth: true }
   },
   {
-    // 3. 证照转出、借调、注销申请（旧 flow/index.js:720-727；未命中白名单）
+    // 3. 证照转出、借调、注销申请（旧 flow/index.js:720-727）
     path: '/flow/LicenceTransferApply',
     name: 'LicenceTransferApply',
     component: () => import('@/modules/flow/admin-seal-licence/views/LicenceTransferApplyView.vue'),
-    meta: { title: '证照转出、借调、注销申请' }
+    meta: { title: '证照转出、借调、注销申请', skipMenuAuth: true }
   },
   {
     // 4. 公章使用申请（旧 flow/index.js:497-504；命中旧白名单 /flow/useCachetApply）
@@ -66,19 +66,19 @@ export const flowAdminSealLicenceRoutes: RouteRecordRaw[] = [
     meta: { title: '实验室项目合同用章申报审批备案', skipMenuAuth: true }
   },
   {
-    // 8. 检测业务报告出具审批（旧 flow/index.js:696-703；未命中白名单）
+    // 8. 检测业务报告出具审批（旧 flow/index.js:696-703）
     path: '/flow/ProjectCachetSubjectReport',
     name: 'ProjectCachetSubjectReport',
     component: () =>
       import('@/modules/flow/admin-seal-licence/views/ProjectCachetSubjectReportView.vue'),
-    meta: { title: '检测业务报告出具审批' }
+    meta: { title: '检测业务报告出具审批', skipMenuAuth: true }
   },
   {
-    // 9. 南昌县分公司合同用章申报审批备案（旧 flow/index.js:581-589，组件指向 sell_manage/ProjectContractCachetApply；未命中白名单）
+    // 9. 南昌县分公司合同用章申报审批备案（旧 flow/index.js:581-589，组件指向 sell_manage/ProjectContractCachetApply）
     path: '/flow/projectCachet',
     name: 'projectCachet',
     component: () => import('@/modules/flow/admin-seal-licence/views/SellProjectCachetView.vue'),
-    meta: { title: '南昌县分公司合同用章申报审批备案' }
+    meta: { title: '南昌县分公司合同用章申报审批备案', skipMenuAuth: true }
   }
 ]
 

@@ -23,6 +23,8 @@ import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
  * neckNum 领用数量（新增行默认 0）、note 备注说明（默认 ''）、allNum 库存数量
  */
 export interface OfficeToolGoodsItem {
+  seqId?: number | string
+  wfInstId?: number | string
   goodsId?: number | string
   goodsName?: string
   price?: number | string
@@ -30,9 +32,9 @@ export interface OfficeToolGoodsItem {
   allNum?: number | string
   neckNum?: number | string
   note?: string
+  entrepotId?: number | string
   entrepotName?: string
   checked?: boolean
-  [key: string]: unknown
 }
 
 /**
@@ -40,7 +42,7 @@ export interface OfficeToolGoodsItem {
  * + res.data 平铺同名字段合并入表单）
  */
 export interface OfficeToolInfoResponse {
-  wfBaseMsg?: Record<string, unknown>
+  wfBaseMsg?: WfBaseMsgPayload
   resultList?: OfficeToolGoodsItem[]
   applyMan?: string | number
   applyManName?: string
@@ -51,7 +53,6 @@ export interface OfficeToolInfoResponse {
   wfId?: number | string
   wfTitle?: string
   nextStaffId?: number | string | null
-  [key: string]: unknown
 }
 
 /**
@@ -70,7 +71,6 @@ export interface OfficeToolSaveSubmitPayload {
   orgName?: string
   wfBaseMsg: WfBaseMsgPayload
   lists: OfficeToolGoodsItem[]
-  [key: string]: unknown
 }
 
 /**
@@ -114,11 +114,12 @@ export type { GoodsbaseItem, GoodsbasePageParams } from '@/api/drp-material/type
 
 /** 采购明细行（旧 osList 行：拟采购物品/单价/数量/总额） */
 export interface PurchaseItem {
+  seqId?: number | string
+  wfInstId?: number | string
   purchaseName?: string
   price?: number | string
   num?: number | string
   account?: number | string
-  [key: string]: unknown
 }
 
 /**
@@ -126,7 +127,7 @@ export interface PurchaseItem {
  * + res.data 平铺同名字段合并入表单）
  */
 export interface PurchaseInfoResponse {
-  wfBaseMsg?: Record<string, unknown>
+  wfBaseMsg?: WfBaseMsgPayload
   osList?: PurchaseItem[]
   isProject?: string | number
   isProjectName?: string
@@ -144,7 +145,6 @@ export interface PurchaseInfoResponse {
   wfId?: number | string
   wfTitle?: string
   nextStaffId?: number | string | null
-  [key: string]: unknown
 }
 
 /**
@@ -168,7 +168,6 @@ export interface PurchaseSaveSubmitPayload {
   attachs?: UploadedFileItem[]
   wfBaseMsg: WfBaseMsgPayload
   osList: PurchaseItem[]
-  [key: string]: unknown
 }
 
 /**

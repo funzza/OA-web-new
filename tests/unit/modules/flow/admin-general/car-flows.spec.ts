@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import UseCarApplyView from '@/modules/flow/admin-general/views/UseCarApplyView.vue'
 import CarSpottingView from '@/modules/flow/admin-general/views/CarSpottingView.vue'
+import { flowAdminGeneralRoutes } from '@/modules/flow/admin-general/routes'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { UploadedFileItem } from '@/api/file'
@@ -44,7 +46,7 @@ interface CarSpottingVm {
   }
 }
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -999,5 +1001,80 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
     expect(actionText).not.toContain('提交申请')
     // 旧 CarSpotting.vue 无填表说明
     expect(wrapper.text()).not.toContain('用表说明')
+  })
+
+  it('路由白名单与防回归：6 条 admin-general 路由均配齐 skipMenuAuth: true，用车详情 carId=0 归一化、保留申请人姓名且跨单切换完整重置', async () => {
+    expect(flowAdminGeneralRoutes).toHaveLength(6)
+    for (const r of flowAdminGeneralRoutes) {
+      expect(r.meta?.skipMenuAuth, String(r.path)).toBe(true)
+    }
+
+    // 当前登录人为审批人（李四），详情单申请人为王五，且后端 Jackson2Object 拆箱返回 carId: 0
+    const authStore = useAuthStore()
+    authStore.userInfo = {
+      userId: 202,
+      userName: '李四',
+      loginCode: 'lisi',
+      orgId: 10,
+      orgName: '技术部',
+      userType: 3
+    } as UserInfo
+
+    routeQuery.wfInstId = '10'
+    vi.spyOn(carApi, 'getUseCarInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 10, wfId: 1, wfTitle: '王五_出差_用车申请', importance: '1' },
+      carUse: {
+        carId: 0,
+        carNo: '',
+        useType: 2,
+        useTypeName: '外出办事',
+        destination: '九江站',
+        beginTime: 1767225600000,
+        expectBackTime: 1767312000000,
+        endTime: '',
+        beginMiles: 50,
+        endMiles: 120,
+        miles: 70,
+        applyMan: 303,
+        applyManName: '王五',
+        applyDate: 1767225600000,
+        useReason: '出差'
+      }
+    })
+
+    const useCarWrapper = mount(UseCarApplyView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+    const useCarVm = useCarWrapper.vm as unknown as UseCarVm
+
+    // carId=0 归一化为 ''（匹配“不限”选项），useType 归一化为字符串 '2'，wfTitle 保留原申请人“王五”
+    expect(useCarVm.form.carId).toBe('')
+    expect(useCarVm.form.useType).toBe('2')
+    expect(useCarVm.form.wfTitle).toBe('王五_出差_用车申请')
+
+    // 跨单切换到第 2 张单（无 beginMiles/endMiles/miles），验证旧单残留字段被完整重置
+    vi.spyOn(carApi, 'getUseCarInfoApi').mockResolvedValue({
+      wfBaseMsg: { wfInstId: 11, wfId: 1, wfTitle: '赵六_市内_用车申请', importance: '1' },
+      carUse: {
+        carId: 66,
+        carNo: '闽A12345',
+        useType: '1',
+        useTypeName: '市内办公',
+        destination: '市政府',
+        beginTime: 1767225600000,
+        expectBackTime: 1767312000000,
+        applyMan: 404,
+        applyManName: '赵六',
+        applyDate: 1767225600000,
+        useReason: '市内'
+      }
+    })
+    routeQuery.wfInstId = '11'
+    await flushPromises()
+
+    expect(useCarVm.form.destination).toBe('市政府')
+    expect(useCarVm.form.beginMiles).toBe('')
+    expect(useCarVm.form.endMiles).toBe('')
+    expect(useCarVm.form.miles).toBe('')
+    expect(useCarVm.form.wfTitle).toBe('赵六_市内_用车申请')
   })
 })

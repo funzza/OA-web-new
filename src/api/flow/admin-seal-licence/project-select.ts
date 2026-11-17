@@ -19,7 +19,6 @@ export interface ProjectAndBidQueryParams {
   keyword?: string
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /**

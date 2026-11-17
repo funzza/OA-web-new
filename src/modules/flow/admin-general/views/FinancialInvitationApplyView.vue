@@ -14,6 +14,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import FinPayAttachSections from './FinPayAttachSections.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
+import { assignFormField } from '../utils/adminGeneralPure'
 import {
   DEPOSIT_DISPLAY_PLACEHOLDER,
   ZZ_INFO_PLACEHOLDER,
@@ -130,8 +131,7 @@ const contantDisplay = computed(() =>
  * 严禁改回无参 v-model="form"（见 FlowFieldGrid.vue 组件契约注释）。
  */
 function onFieldChange(key: string, value: unknown) {
-  const target = form as unknown as Record<string, unknown>
-  target[key] = value
+  assignFormField(form, key, value)
 }
 </script>
 

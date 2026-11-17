@@ -7,7 +7,7 @@
  * 旧页面打印按钮启用（resolveFlowActions 传 canPrint: true）
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -27,6 +27,7 @@ import { formatDateDisplay, getTodayDateStr } from '../utils/date'
 import {
   buildLicenceTransferPayload,
   buildLicenceTransferWfTitle,
+  createInitialLicenceTransferForm,
   mergeLicenceRowsById,
   validateLicenceTransferForSubmit,
   withTransferRowDefaults
@@ -57,23 +58,12 @@ export function useLicenceTransferForm() {
   const gridWfInstId = ref<number | string>(Number(route.query.wfInstId) || 0)
   const typeOptions = LICENCE_TRANSFER_TYPE_OPTIONS
 
-  const form = reactive<LicenceTransferFormData>({
-    wfTitle: '',
-    importance: '1',
-    isHide: '0',
-    applyManName: '',
-    applyMan: '',
-    applyDate: '',
-    orgName: '',
-    type: '',
-    receiverEnterprise: '',
-    linkMan: '',
-    phone: '',
-    remark: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    nextStaffId: null
-  })
+  const form = reactive<LicenceTransferFormData>(
+    createInitialLicenceTransferForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -118,13 +108,21 @@ export function useLicenceTransferForm() {
     form.importance =
       wf.importance !== undefined && wf.importance !== null ? String(wf.importance) : '1'
     form.wfId = (wf.wfId as string) || (route.query.wfId as string) || null
-    form.isHide = ext.isHide !== undefined && ext.isHide !== null ? String(ext.isHide) : '0'
+    const rawIsHide = ext.isHide ?? wf.isHide
+    form.isHide =
+      rawIsHide !== undefined && rawIsHide !== null && rawIsHide !== '' ? String(rawIsHide) : '0'
     form.applyManName = ext.applyManName || ''
     form.applyMan = (ext.applyMan ?? wf.applyMan ?? '') as string | number
     form.orgName = ext.orgName || ''
     // 旧代码：申请时间始终格式化展示（该字段模板恒只读）
     form.applyDate = formatDateDisplay(ext.applyDate ?? wf.applyDate)
-    form.type = ext.type !== undefined && ext.type !== null ? String(ext.type) : ''
+    form.type =
+      ext.type !== undefined &&
+      ext.type !== null &&
+      ext.type !== '' &&
+      !Number.isNaN(Number(ext.type))
+        ? Number(ext.type)
+        : ''
     form.receiverEnterprise = ext.receiverEnterprise || ''
     form.linkMan = ext.linkMan || ''
     form.phone = ext.phone || ''
@@ -135,6 +133,20 @@ export function useLicenceTransferForm() {
     isInitializing.value = true
     try {
       const instId = route.query.wfInstId
+      Object.assign(
+        form,
+        createInitialLicenceTransferForm(
+          (instId as string) || null,
+          (route.query.wfId as string) || null
+        )
+      )
+      licences.value = []
+      attaches.value = []
+      delId.value = 0
+      opinion.value = ''
+      switchType.value = 1
+      gridWfInstId.value = Number(instId) || 0
+
       if (instId && Number(instId) > 0) {
         form.wfInstId = instId as string
         const detail = await getLicenceTransferInfoApi(instId as string)
@@ -231,8 +243,21 @@ export function useLicenceTransferForm() {
     })
   const handlePrint = () => actionController.printProcess()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {

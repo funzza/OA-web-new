@@ -15,6 +15,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import RichEditorWidget from '@/flow/dynamic-form/widgets/RichEditorWidget.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { FlowFieldSchema } from '@/flow/types'
 import '@/modules/info/components/quill-compat.css'
 import PublishInfoScopeSection from './PublishInfoScopeSection.vue'
@@ -233,7 +234,11 @@ const selectedModName = computed(() => {
         :height="500"
         placeholder="请输入您的内容..."
       />
-      <div v-else class="oa-rich-text-readonly publish-rich-body" v-html="form.infoDetail || ''" />
+      <div
+        v-else
+        class="oa-rich-text-readonly publish-rich-body"
+        v-html="sanitizeHtml(form.infoDetail)"
+      />
     </FlowSection>
 
     <!-- 区块 04: 附件区域 -->

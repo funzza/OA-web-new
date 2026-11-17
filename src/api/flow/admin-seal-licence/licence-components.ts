@@ -34,7 +34,6 @@ export function listLendLicencesApi(params: {
 export function listLicenceuseByUserApi(params: {
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }): Promise<PageResult<LicenceUseApplyRow>> {
   return http.post<PageResult<LicenceUseApplyRow>>('busi/licenceuse/listLicenceuseByUser', params)
 }

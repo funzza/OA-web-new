@@ -14,7 +14,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import type { FlowFieldSchema } from '@/flow/types'
-import { CAR_LOCATION_OPTIONS } from '../types'
+import { CAR_LOCATION_OPTIONS, type CarSpottingFormModel } from '../types'
 import { resolveCarLocationName } from '../utils/adminGeneralPure'
 import { useCarSpottingForm } from '../composables/useCarSpottingForm'
 
@@ -122,7 +122,7 @@ const spottingFields = computed<FlowFieldSchema[]>(() => {
 })
 
 /** FlowFieldGrid 回传整份表单副本，合并回响应式 form（保持原对象引用不更换） */
-function handleFieldUpdate(next: Record<string, unknown>) {
+function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
   Object.assign(form, next)
 }
 </script>

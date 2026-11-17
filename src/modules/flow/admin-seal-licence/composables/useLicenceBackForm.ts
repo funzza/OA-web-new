@@ -7,7 +7,7 @@
  * 保存不做表单校验（旧校验代码被注释，保持原状）
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -29,6 +29,7 @@ import { formatDateDisplay, getTodayDateStr } from '../utils/date'
 import {
   buildLicenceBackPayload,
   buildLicenceBackWfTitle,
+  createInitialLicenceBackForm,
   toFormDateValue,
   validateLicenceBackForSubmit,
   withLendRowDefaults
@@ -49,24 +50,12 @@ export function useLicenceBackForm() {
   const showReasonModal = ref(false)
   const editIndex = ref<number | null>(null)
 
-  const form = reactive<LicenceBackFormData>({
-    wfTitle: '',
-    importance: '1',
-    entId: '',
-    useWfInstId: '',
-    useWfTitle: '',
-    projectCode: '',
-    projectName: '',
-    backDate: getTodayDateStr(),
-    remark: '',
-    applyMan: '',
-    applyManName: '',
-    orgName: '',
-    applyDate: '',
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    nextStaffId: null
-  })
+  const form = reactive<LicenceBackFormData>(
+    createInitialLicenceBackForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -116,27 +105,26 @@ export function useLicenceBackForm() {
   function applyDetail(detail: LicenceBackDetail) {
     const wf = detail.wfBaseMsg || {}
     const back = detail.licenceBack || {}
-    const pick = (key: string): unknown => (back[key] !== undefined ? back[key] : wf[key])
 
     selLicences.value = detail.licences || []
 
-    form.wfTitle = (wf.wfTitle as string) || ''
+    form.wfTitle = wf.wfTitle || ''
     form.importance =
       wf.importance !== undefined && wf.importance !== null ? String(wf.importance) : '1'
     form.wfId = (wf.wfId as string) || (route.query.wfId as string) || null
-    form.entId = (back.entId ?? '') as string | number
-    form.useWfInstId = (back.useWfInstId ?? '') as string | number
-    form.useWfTitle = (back.useWfTitle as string) || ''
-    form.projectName = (back.projectName as string) || ''
-    form.projectCode = (back.projectCode as string) || ''
-    form.remark = (back.remark as string) || ''
-    form.applyMan = (pick('applyMan') ?? '') as string | number
-    form.applyManName = (pick('applyManName') as string) || ''
-    form.orgName = (pick('orgName') as string) || ''
+    form.entId = back.entId ?? ''
+    form.useWfInstId = back.useWfInstId ?? ''
+    form.useWfTitle = back.useWfTitle || ''
+    form.projectName = back.projectName || ''
+    form.projectCode = back.projectCode || ''
+    form.remark = back.remark || ''
+    form.applyMan = back.applyMan ?? wf.applyMan ?? ''
+    form.applyManName = back.applyManName ?? wf.applyManName ?? ''
+    form.orgName = back.orgName ?? wf.orgName ?? ''
     // 旧代码：申请日期取 licenceBack.createTime 格式化
     form.applyDate = formatDateDisplay(back.createTime)
-    // 编辑态为 Date 对象、只读态为 'YYYY-MM-DD' 展示串（模型字段按展示串声明，运行时双形态）
-    form.backDate = toFormDateValue(back.backDate, isFormEdit.value) as string
+    // 编辑态为 Date 对象、只读态为 'YYYY-MM-DD' 展示串
+    form.backDate = toFormDateValue(back.backDate, isFormEdit.value)
   }
 
   async function loadDetail(wfInstId: string | number) {
@@ -147,6 +135,19 @@ export function useLicenceBackForm() {
   async function initForm() {
     isInitializing.value = true
     try {
+      const instId = route.query.wfInstId
+      Object.assign(
+        form,
+        createInitialLicenceBackForm(
+          (instId as string) || null,
+          (route.query.wfId as string) || null
+        )
+      )
+      selLicences.value = []
+      editIndex.value = null
+      opinion.value = ''
+      switchType.value = 1
+
       // 未归还原因字典（旧 getDictValByKeyCode('notBackReason')）
       try {
         const dictRes = await getDictValuesApi('notBackReason')
@@ -155,7 +156,6 @@ export function useLicenceBackForm() {
         reasonList.value = []
       }
 
-      const instId = route.query.wfInstId
       if (instId && Number(instId) > 0) {
         form.wfInstId = instId as string
         await loadDetail(instId as string)
@@ -267,8 +267,21 @@ export function useLicenceBackForm() {
     })
   const handlePrint = () => actionController.printProcess()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {

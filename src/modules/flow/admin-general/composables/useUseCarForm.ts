@@ -28,12 +28,18 @@ import { useFlowActionController } from '@/flow/composables/useFlowActionControl
 import { printWithFallback } from '@/core/lodop'
 import type { FlowSectionItem } from '@/flow/types'
 import type { UseCarFormModel } from '../types'
-import { buildNowDate, buildUseCarWfTitle, formatDateStr } from '../utils/adminGeneralPure'
+import {
+  buildNowDate,
+  buildUseCarWfTitle,
+  formatDateStr,
+  mergeDetailFields
+} from '../utils/adminGeneralPure'
 import {
   buildUseCarPayload,
   checkUseCarBeginTimeLink,
   checkUseCarEndTimeLink,
   checkUseCarExpectBackTimeLink,
+  createInitialUseCarForm,
   validateUseCarForm
 } from './carFlowsPure'
 
@@ -52,29 +58,14 @@ export function useUseCarForm() {
   const opinion = ref('')
   const useTypeList = ref<UseCarTypeOption[]>([])
   const carList = ref<CanUseCarItem[]>([])
+  let isBackfilling = false
 
-  const form = reactive<UseCarFormModel>({
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    wfTitle: '',
-    importance: '1',
-    nextStaffId: null,
-    carId: '',
-    carNo: '',
-    useType: '',
-    useTypeName: '',
-    destination: '',
-    beginTime: '',
-    expectBackTime: '',
-    endTime: '',
-    beginMiles: '',
-    endMiles: '',
-    miles: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    useReason: ''
-  })
+  const form = reactive<UseCarFormModel>(
+    createInitialUseCarForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -99,11 +90,11 @@ export function useUseCarForm() {
 
   /**
    * 流程标题生成式覆盖（旧 UseCarApply.vue:371-375）
-   * 旧 computed ok() 每次渲染把 wfTitle 覆盖为 `${userName}_${useReason}_用车申请`；
-   * 新实现以 watch 复刻：useReason 变化即重算，详情回填后再显式覆盖一次。
+   * 优先取详情回填或新建态已赋值的申请人姓名，避免审批人查看时覆盖申请人姓名。
    */
   function refreshWfTitle() {
-    form.wfTitle = buildUseCarWfTitle(String(authStore.userInfo?.userName ?? ''), form.useReason)
+    const applicantName = form.applyManName || String(authStore.userInfo?.userName ?? '')
+    form.wfTitle = buildUseCarWfTitle(applicantName, form.useReason)
   }
 
   watch(
@@ -111,10 +102,11 @@ export function useUseCarForm() {
     () => refreshWfTitle()
   )
 
-  // 日期联动 watch（旧 UseCarApply.vue:340-368，逐条复刻含旧文案）
+  // 日期联动 watch（旧 UseCarApply.vue:340-368，逐条复刻含旧文案；详情回填期间跳过未格式化的原始时间戳互检）
   watch(
     () => form.beginTime,
     () => {
+      if (isBackfilling) return
       const errMsg = checkUseCarBeginTimeLink(form.beginTime, form.endTime)
       if (errMsg) {
         ElMessage.warning(errMsg)
@@ -126,6 +118,7 @@ export function useUseCarForm() {
   watch(
     () => form.endTime,
     () => {
+      if (isBackfilling) return
       const errMsg = checkUseCarEndTimeLink(form.beginTime, form.endTime)
       if (errMsg) {
         ElMessage.warning(errMsg)
@@ -137,6 +130,7 @@ export function useUseCarForm() {
   watch(
     () => form.expectBackTime,
     () => {
+      if (isBackfilling) return
       const errMsg = checkUseCarExpectBackTimeLink(form.beginTime, form.expectBackTime)
       if (errMsg) {
         ElMessage.warning(errMsg)
@@ -160,26 +154,43 @@ export function useUseCarForm() {
     const detail = await getUseCarInfoApi(instId)
     const wfBaseMsg = detail.wfBaseMsg || {}
     const carUse = detail.carUse || {}
-    for (const [key, value] of Object.entries({ ...wfBaseMsg, ...carUse })) {
-      if (Object.prototype.hasOwnProperty.call(form, key)) {
-        ;(form as unknown as Record<string, unknown>)[key] = value
+    isBackfilling = true
+    try {
+      mergeDetailFields(form, wfBaseMsg, carUse)
+      // 后端 StmCarUseServiceImpl:83 未选车保存 0L，回填时归一为空串以防下拉错显 0
+      if (form.carId === 0 || form.carId === '0') {
+        form.carId = ''
       }
+      if (form.useType !== undefined && form.useType !== null && form.useType !== '') {
+        form.useType = String(form.useType)
+      }
+      form.applyDate = formatDateStr(form.applyDate)
+      form.beginTime = formatDateStr(form.beginTime)
+      form.expectBackTime = formatDateStr(form.expectBackTime)
+      form.endTime = formatDateStr(form.endTime)
+      // 复刻旧 computed ok() 的覆盖行为：详情回填后 wfTitle 仍以生成式覆盖
+      refreshWfTitle()
+    } finally {
+      isBackfilling = false
     }
-    form.applyDate = formatDateStr(form.applyDate)
-    form.beginTime = formatDateStr(form.beginTime)
-    form.expectBackTime = formatDateStr(form.expectBackTime)
-    form.endTime = formatDateStr(form.endTime)
-    // 复刻旧 computed ok() 的覆盖行为：详情回填后 wfTitle 仍以生成式覆盖
-    refreshWfTitle()
   }
 
   async function initForm() {
+    const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialUseCarForm((instId as string) || null, (route.query.wfId as string) || null)
+    )
+    opinion.value = ''
+    switchType.value = 1
+
     const user = authStore.userInfo
     // 字典与可用车辆列表（旧 UseCarApply.vue:434-445，失败时保持空列表）
     try {
       const [dictRes, carRes] = await Promise.all([getCarUserTypeDictApi(), listCanUseCarApi()])
       useTypeList.value = (dictRes || []).map((item) => ({
-        keyValue: item.keyValue ?? '',
+        keyValue:
+          item.keyValue !== undefined && item.keyValue !== null ? String(item.keyValue) : '',
         valueName: item.valueName ?? ''
       }))
       carList.value = carRes || []
@@ -188,7 +199,6 @@ export function useUseCarForm() {
       carList.value = []
     }
 
-    const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
       try {
@@ -247,12 +257,26 @@ export function useUseCarForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     useTypeList,
     carList,
     opinion,

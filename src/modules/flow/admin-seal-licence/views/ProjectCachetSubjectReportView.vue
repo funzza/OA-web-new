@@ -12,6 +12,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { SubjectReportFormData } from '../types'
 import { useSubjectReportFlowForm } from '../composables/useSubjectReportFlowForm'
 import { mergeFormUpdate } from '../composables/sealSpecial'
 import SubjectProjectNameField from '../components/seal-special/SubjectProjectNameField.vue'
@@ -46,8 +47,8 @@ const {
   handleCancel
 } = useSubjectReportFlowForm()
 
-function onFormUpdate(next: Record<string, unknown>) {
-  mergeFormUpdate(form as unknown as Record<string, unknown>, next)
+function onFormUpdate(next: Partial<SubjectReportFormData>) {
+  mergeFormUpdate(form, next)
 }
 
 const baseFields = computed<FlowFieldSchema[]>(() => [

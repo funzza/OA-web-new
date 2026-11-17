@@ -25,6 +25,7 @@ import {
   applySealUseDetail,
   buildProjectSealUseWfTitle,
   buildSealUsePayload,
+  createInitialProjectSealUseForm,
   validateProjectSealUseForSubmit
 } from './sealCommon'
 
@@ -39,26 +40,12 @@ export function useProjectSealUseForm() {
   const showProjectModal = ref(false)
 
   // 旧 ProjectSealUse.vue:236-322 表单模型（wfCode 表单内置；sealDescs 默认 [5]）
-  const form = reactive<SealUseFormData>({
-    wfCode: 'projectSealUse',
-    wfTitle: '',
-    importance: '1',
-    applyManName: '',
-    applyMan: '',
-    applyDate: '',
-    orgName: '',
-    sealDescs: [5],
-    useDesc: '',
-    isProject: '1',
-    isProjectName: '',
-    bidId: '',
-    projectName: '',
-    projectCode: '',
-    practiceSeal: '',
-    wfInstId: (route.query.wfInstId as string) || '',
-    wfId: (route.query.wfId as string) || '',
-    nextStaffId: ''
-  })
+  const form = reactive<SealUseFormData>(
+    createInitialProjectSealUseForm(
+      (route.query.wfInstId as string) || '',
+      (route.query.wfId as string) || ''
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -81,7 +68,7 @@ export function useProjectSealUseForm() {
 
   const defaultWfTitle = computed(() =>
     buildProjectSealUseWfTitle({
-      userName: authStore.userInfo?.userName || '',
+      userName: form.applyManName || authStore.userInfo?.userName || '',
       isProject: form.isProject,
       projectName: form.projectName,
       useDesc: form.useDesc
@@ -110,6 +97,14 @@ export function useProjectSealUseForm() {
 
   async function initForm() {
     const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialProjectSealUseForm((instId as string) || '', (route.query.wfId as string) || '')
+    )
+    attachs.value = []
+    opinion.value = ''
+    switchType.value = 1
+
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
       const detail = await getSealUseInfoApi(instId as string)
@@ -202,6 +197,19 @@ export function useProjectSealUseForm() {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode
+    ],
+    () => {
+      initForm().catch(() => {})
+    }
+  )
+
   onMounted(() => {
     // 详情拉取失败时保持默认值，错误提示由 http 拦截器统一处理
     initForm().catch(() => {})
@@ -209,6 +217,7 @@ export function useProjectSealUseForm() {
 
   return {
     form,
+    initForm,
     attachs,
     opinion,
     switchType,

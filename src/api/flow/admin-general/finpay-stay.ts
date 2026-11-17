@@ -30,6 +30,9 @@ export interface FinPayEntity {
   nextStaffId?: number | string | null
   attachs?: UploadedFileItem[]
   wfBaseMsg?: WfBaseMsgPayload
+  applyMan?: string | number
+  applyManName?: string
+  applyDate?: number | string
   projectName?: string
   projectId?: number | string
   projectCode?: string
@@ -46,15 +49,14 @@ export interface FinPayEntity {
   contant?: string | string[]
   depositDesc?: string
   depositType?: string | number
-  [key: string]: unknown
+  showNewAttach?: number | string | null
 }
 
 /** 请款单详情响应（旧 getDetail：res.data.wfBaseMsg + res.data.finPay + res.data.attachs） */
 export interface FinPayInfoResponse {
-  wfBaseMsg?: Record<string, unknown>
-  finPay?: Record<string, unknown>
+  wfBaseMsg?: WfBaseMsgPayload
+  finPay?: FinPayEntity
   attachs?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 请款单保存/提交载荷（旧 initformInfo：{ finPay, attachs, wfBaseMsg }） */
@@ -115,17 +117,17 @@ export interface StayEntity {
   remark?: string
   phone?: string
   applyMan?: string | number
+  applyManName?: string
+  applyDate?: number | string
   orgName?: string
   wfCode?: string
-  [key: string]: unknown
 }
 
 /** 入退宿详情响应（旧 getDetail：res.data.wfBaseMsg + res.data.stay + res.data.fileInfos） */
 export interface StayInfoResponse {
-  wfBaseMsg?: Record<string, unknown>
-  stay?: Record<string, unknown>
+  wfBaseMsg?: WfBaseMsgPayload
+  stay?: StayEntity
   fileInfos?: UploadedFileItem[]
-  [key: string]: unknown
 }
 
 /** 入退宿保存/提交载荷（旧 initformInfo：{ stay, wfBaseMsg, fileInfos }） */

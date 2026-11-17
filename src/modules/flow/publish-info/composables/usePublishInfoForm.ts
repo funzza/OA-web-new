@@ -10,7 +10,7 @@
  * 落实：D15 六状态、D6.1 富文本、LI-034 只读纯 HTML 展示、接口契约零改动
  */
 
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -35,9 +35,11 @@ import type {
   PublishInfoPlatformOption
 } from '../types'
 import {
+  assignPublishInfoBackfill,
   buildDefWfTitle,
   buildPublishInfoPayload,
   buildShowSelOrgs,
+  createInitialPublishInfoForm,
   flattenOrgTree,
   formatNowDate,
   mapPromPlatformToOptions,
@@ -72,36 +74,8 @@ export function usePublishInfoForm(title: string) {
   const switchType = ref(1)
   const opinion = ref('')
 
-  // 初值键集合与旧 form 严格一一对应（NewsContent.vue:372-453）：
-  // 详情回填以 `key in form` 判定（旧 :835-844），缺失键将导致回填与提交载荷丢字段
-  const form = reactive<PublishInfoFormModel>({
-    // 流程基础信息
-    wfInstId: '',
-    wfId: '',
-    wfTitle: '',
-    importance: '1',
-    nextStaffId: '',
-    // 申请人信息
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    // 信息主体
-    infoId: '',
-    entId: '',
-    bigCate: '',
-    infoTitle: '',
-    newsType: '',
-    newsTypeName: '',
-    promPlatformName: '',
-    remark: '',
-    infoDetail: '',
-    // 发布范围
-    orgs: [],
-    receives: [],
-    showSelOrgs: '',
-    // 附件
-    fileInfos: []
-  })
+  // 初值键集合与旧 form 严格一一对应（NewsContent.vue:372-453）
+  const form = reactive<PublishInfoFormModel>(createInitialPublishInfoForm())
 
   const dictNewsTypeList = ref<DictValueItem[]>([])
   const dictPlatformList = ref<DictValueItem[]>([])
@@ -176,16 +150,23 @@ export function usePublishInfoForm(title: string) {
 
   /** 初始化（旧 init :635-680） */
   async function init() {
+    Object.assign(form, createInitialPublishInfoForm())
+    initSelPlatforms.value = []
+    infoModId.value = ''
+    taskId.value = ''
+    opinion.value = ''
+    switchType.value = 1
+
     // bigCate 为 1 时加载新闻类型与推广平台字典值（旧 :637 路由 query 字符串与数字 1 宽松比较）
     if (String(route.query.bigCate) === '1') {
-      const newsTypeRes = await getSmDictValByKeyCodeApi('newsType')
+      const newsTypeRes = await getSmDictValByKeyCodeApi('newsType').catch(() => [])
       dictNewsTypeList.value = newsTypeRes || []
       if (!route.query.wfInstId && dictNewsTypeList.value.length > 0) {
         // 新建时新闻类型默认选择第一项（旧 :641-645）
         form.newsType = String(dictNewsTypeList.value[0].keyValue ?? '')
       }
 
-      const platformRes = await getSmDictValByKeyCodeApi('promPlatform')
+      const platformRes = await getSmDictValByKeyCodeApi('promPlatform').catch(() => [])
       dictPlatformList.value = platformRes || []
       if (!route.query.wfInstId) {
         // 新建时推广平台默认选择全部平台（旧 :650-653）
@@ -229,17 +210,8 @@ export function usePublishInfoForm(title: string) {
     const info = res.info || {}
     const wfBaseMsg = res.wfBaseMsg || {}
 
-    // 先遍历 wfBaseMsg 再遍历 info，仅回填 form 已存在的键（旧 :835-844）
-    Object.entries(wfBaseMsg).forEach(([key, value]) => {
-      if (key in form) {
-        ;(form as unknown as Record<string, unknown>)[key] = value
-      }
-    })
-    Object.entries(info).forEach(([key, value]) => {
-      if (key in form) {
-        ;(form as unknown as Record<string, unknown>)[key] = value
-      }
-    })
+    // 先回填 wfBaseMsg 再回填 info，仅写入 form 已存在的键（旧 :835-844）
+    assignPublishInfoBackfill(form, wfBaseMsg, info)
 
     const orgs: PublishInfoOrgItem[] = res.orgs || []
     form.receives = res.receives || []
@@ -257,7 +229,7 @@ export function usePublishInfoForm(title: string) {
 
   /** 加载机构树；新建态默认全选部门（旧 loadData :715-744 + doDefaultSelectAllOrg :750-766） */
   async function loadData(orgs?: PublishInfoOrgItem[]) {
-    const tree = await getOrgTreeApi()
+    const tree = await getOrgTreeApi().catch(() => [])
     orgTreeData.value = tree
 
     // 新建时默认选中所有部门（旧 :737-739）
@@ -274,7 +246,7 @@ export function usePublishInfoForm(title: string) {
 
   /** 模板分页（旧 pageMod :681-688） */
   async function pageMod() {
-    const res = await pageInfoModApi({ pageNo: 1, pageSize: 10000 })
+    const res = await pageInfoModApi({ pageNo: 1, pageSize: 10000 }).catch(() => null)
     modList.value = res?.list || []
   }
 
@@ -389,12 +361,27 @@ export function usePublishInfoForm(title: string) {
   /** 打印（经框架动作栏统一处理，D6.5/D14） */
   const handlePrint = () => actionController.printProcess()
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode,
+      route.query.bigCate
+    ],
+    () => {
+      void init()
+    }
+  )
+
   onMounted(() => {
     void init()
   })
 
   return {
     form,
+    init,
     opinion,
     switchType,
     sections: PUBLISH_INFO_SECTIONS,

@@ -12,6 +12,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import type { ProjectCachetFormData } from '../types'
 import { useSellProjectCachetForm } from '../composables/useSellProjectCachetForm'
 import { mergeFormUpdate } from '../composables/sealSpecial'
 import SellWanAmountTipDialog from '../components/seal-special/SellWanAmountTipDialog.vue'
@@ -34,6 +35,7 @@ const {
   isFormEdit,
   flowActions,
   actionController,
+  handleContractTypeChange,
   handleSave,
   handleSubmit,
   handleFinishProc,
@@ -42,8 +44,8 @@ const {
   handleCancel
 } = useSellProjectCachetForm()
 
-function onFormUpdate(next: Record<string, unknown>) {
-  mergeFormUpdate(form as unknown as Record<string, unknown>, next)
+function onFormUpdate(next: Partial<ProjectCachetFormData>) {
+  mergeFormUpdate(form, next)
 }
 
 const baseFields = computed<FlowFieldSchema[]>(() => {
@@ -197,7 +199,7 @@ const inAccountFields: FlowFieldSchema[] = [
               :model-value="form.contractType"
               placeholder="请选择合同类目"
               clearable
-              @update:model-value="(val) => (form.contractType = (val ?? '') as string | number)"
+              @update:model-value="handleContractTypeChange"
             >
               <el-option
                 v-for="opt in contractCategoryOptions"

@@ -92,9 +92,9 @@ export function isPositiveValue(value: unknown): boolean {
  * 明细金额汇总并保留两位小数（复刻旧 PurchaseApply.vue:396-403 totalMoney）
  * 逐行 Number(account) 累加后 toFixed(2)
  */
-export function sumAmountFixed2(
-  items: ReadonlyArray<Record<string, unknown>>,
-  key: string
+export function sumAmountFixed2<K extends string = 'account'>(
+  items: ReadonlyArray<Partial<Record<K, number | string | null | undefined>>>,
+  key: K = 'account' as K
 ): string {
   let total = 0
   for (const item of items) {
@@ -188,4 +188,31 @@ export function buildFinPayWfTitle(params: {
   return `${params.userName}_申请金额:  ${params.depositDisplay ?? ''}(元)_转出账号名称:  ${
     params.orgname
   }_${params.flowTitle}`
+}
+
+/**
+ * 详情对象按表单已声明键合并（复刻旧 getDetail 的 hasOwnProperty 守卫，零弱类型）
+ */
+export function mergeDetailFields<T extends object>(
+  form: T,
+  ...sources: Array<object | undefined | null>
+): void {
+  for (const src of sources) {
+    if (!src) continue
+    for (const key of Object.keys(src) as Array<keyof T & keyof typeof src>) {
+      if (Object.prototype.hasOwnProperty.call(form, key)) {
+        form[key] = src[key] as T[keyof T & keyof typeof src]
+      }
+    }
+  }
+}
+
+/**
+ * FlowFieldGrid 单键原地写回助手（保持同一 reactive form 引用，零弱类型）
+ */
+export function assignFormField<T extends object>(form: T, key: string, value: unknown): void {
+  if (Object.prototype.hasOwnProperty.call(form, key)) {
+    const typedKey = key as keyof T
+    form[typedKey] = value as T[keyof T]
+  }
 }

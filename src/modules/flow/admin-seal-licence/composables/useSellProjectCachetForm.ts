@@ -27,6 +27,7 @@ import {
   SELL_CACHET_FORM_TITLES,
   assignDetailFields,
   buildSellWfTitle,
+  createInitialSellProjectCachetForm,
   shouldShowWanAmountTip
 } from './sealSpecial'
 import { buildSellSavePayload, validateSellSubmitForm } from './sealSpecialPayload'
@@ -39,7 +40,7 @@ export function useSellProjectCachetForm() {
   // 合同类型取自路由 query.typeContract：1 工程项目合同 / 2 购销合同（旧 :320,576-578）
   // 旧代码用路由值整体替换 form.typeContract 导致详情回填写 .value 抛错（核对表 L3），
   // 新实现建模为普通字符串字段，类型安全承接
-  const routeTypeContract = String(route.query.typeContract ?? '')
+  const resolveRouteTypeContract = () => String(route.query.typeContract ?? '')
 
   const switchType = ref(1)
   const opinion = ref('')
@@ -51,34 +52,13 @@ export function useSellProjectCachetForm() {
   const hasShowcontractPrice = ref(false)
   const hasShowoutputMoney = ref(false)
 
-  const form = reactive<ProjectCachetFormData>({
-    wfTitle: '',
-    importance: '1',
-    contractPrice: '',
-    contractNum: '',
-    projectDesc: '',
-    recReason: '',
-    applyCompany: '',
-    signatory: '',
-    signingDate: '',
-    declarationDate: '',
-    projectName: '',
-    recMan: '',
-    inName: '',
-    inAccount: '',
-    inBank: '',
-    outName: '',
-    outAccount: '',
-    outBank: '',
-    outMoney: '',
-    transferDate: '',
-    contractType: '',
-    contractTypeName: '',
-    typeContract: routeTypeContract,
-    wfInstId: (route.query.wfInstId as string) || '',
-    wfId: (route.query.wfId as string) || '',
-    nextStaffId: ''
-  })
+  const form = reactive<ProjectCachetFormData>(
+    createInitialSellProjectCachetForm(
+      resolveRouteTypeContract(),
+      (route.query.wfInstId as string) || '',
+      (route.query.wfId as string) || ''
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -196,20 +176,48 @@ export function useSellProjectCachetForm() {
     const detail = await getProjectCachetInfoApi(form.wfInstId)
     const extend = detail.projectCachetExtend || {}
     attachs.value = [...((detail.fileInfos as UploadedFileItem[]) || [])]
-    assignDetailFields(form as unknown as Record<string, unknown>, detail.wfBaseMsg)
-    assignDetailFields(form as unknown as Record<string, unknown>, extend)
+    assignDetailFields(form, detail.wfBaseMsg)
+    assignDetailFields(form, extend)
+    if (form.contractType !== undefined && form.contractType !== null && form.contractType !== '') {
+      form.contractType = String(form.contractType)
+    }
     // 合同类目名称直接赋值（旧 :621）
-    form.contractTypeName = (extend.contractTypeName as string) ?? ''
+    form.contractTypeName = extend.contractTypeName ?? ''
     // 旧 :632-634 三个日期格式化写在 entries 循环内导致重复执行（核对表 L3），
     // 新实现仅在回填后按原始返回值各格式化一次
     form.declarationDate = formatDateDisplay(extend.declarationDate)
     form.signingDate = formatDateDisplay(extend.signingDate)
     form.transferDate = formatDateDisplay(extend.transferDate)
     // typeContract 只认路由值，不被详情覆盖（旧代码整体替换后同样不回流）
-    form.typeContract = routeTypeContract
+    form.typeContract = resolveRouteTypeContract()
+  }
+
+  function handleContractTypeChange(val: string | number | null | undefined) {
+    form.contractType = (val ?? '') as string | number
+    const matched = contractCategoryOptions.value.find(
+      (opt) => String(opt.value) === String(form.contractType)
+    )
+    form.contractTypeName = matched ? matched.label : ''
   }
 
   async function initForm() {
+    const instId = (route.query.wfInstId as string) || ''
+    Object.assign(
+      form,
+      createInitialSellProjectCachetForm(
+        resolveRouteTypeContract(),
+        instId,
+        (route.query.wfId as string) || ''
+      )
+    )
+    attachs.value = []
+    contractPriceTipVisible.value = false
+    outMoneyTipVisible.value = false
+    hasShowcontractPrice.value = false
+    hasShowoutputMoney.value = false
+    opinion.value = ''
+    switchType.value = 1
+
     // 合同类目字典（旧 :573-575）
     try {
       const dictList = await getDictValuesApi('contractCategory')
@@ -217,8 +225,8 @@ export function useSellProjectCachetForm() {
     } catch {
       contractTypeList.value = []
     }
-    if (route.query.wfInstId) {
-      form.wfInstId = route.query.wfInstId as string
+    if (instId) {
+      form.wfInstId = instId
       await loadDetail()
     } else {
       form.wfId = (route.query.wfId as string) || ''
@@ -279,12 +287,28 @@ export function useSellProjectCachetForm() {
       taskId: route.query.taskId as string
     })
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode,
+      route.query.typeContract
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
+    handleContractTypeChange,
     attachs,
     opinion,
     switchType,

@@ -20,11 +20,17 @@ import { useFlowActionController } from '@/flow/composables/useFlowActionControl
 import { printWithFallback } from '@/core/lodop'
 import type { FlowSectionItem } from '@/flow/types'
 import { FIN_PAY_DEPOSIT_TYPE, type FinPayFormModel } from '../types'
-import { buildFinPayPayload, normalizeAttachFileType, validateFinPaySubmit } from './finPayStayPure'
+import {
+  buildFinPayPayload,
+  createInitialFinPayForm,
+  normalizeAttachFileType,
+  validateFinPaySubmit
+} from './finPayStayPure'
 import {
   buildFinPayWfTitle,
   buildNowDate,
   formatDateStr,
+  mergeDetailFields,
   resolveFinPayFlowTitle
 } from '../utils/adminGeneralPure'
 
@@ -49,33 +55,12 @@ export function useFinancialInvitationForm() {
   // 字符串初态呈单选（后选替换先选），数组初态（详情回填）呈多选
   const contantIsArray = ref(false)
 
-  const form = reactive<FinPayFormModel>({
-    nextStaffId: null,
-    wfInstId: (route.query.wfInstId as string) || null,
-    wfId: (route.query.wfId as string) || null,
-    attachs: [],
-    wfTitle: '',
-    importance: '1',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    projectName: '',
-    projectId: '',
-    projectCode: '',
-    depositDisplay: '',
-    transferAmount: '',
-    orgname: '',
-    outBank: '',
-    outName: '',
-    outAccount: '',
-    jbName: '',
-    zzinfo: '',
-    remark: '',
-    zzremark: '',
-    contant: '',
-    depositDesc: '',
-    depositType: FIN_PAY_DEPOSIT_TYPE
-  })
+  const form = reactive<FinPayFormModel>(
+    createInitialFinPayForm(
+      (route.query.wfInstId as string) || null,
+      (route.query.wfId as string) || null
+    )
+  )
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -111,9 +96,9 @@ export function useFinancialInvitationForm() {
     Number(showNewAttach.value) === 1 ? [1, 2, 3, 4] : [5]
   )
 
-  /** 附件列表桥接（模型 attachs 键为 unknown[]，视图侧按 UploadedFileItem 消费） */
+  /** 附件列表桥接 */
   const attachFiles = computed<UploadedFileItem[]>({
-    get: () => form.attachs as unknown as UploadedFileItem[],
+    get: () => form.attachs,
     set: (val) => {
       form.attachs = val
     }
@@ -143,6 +128,17 @@ export function useFinancialInvitationForm() {
   })
 
   async function initForm() {
+    const instId = route.query.wfInstId
+    Object.assign(
+      form,
+      createInitialFinPayForm((instId as string) || null, (route.query.wfId as string) || null)
+    )
+    showNewAttach.value = 0
+    hasShowTransfer.value = false
+    contantIsArray.value = false
+    opinion.value = ''
+    switchType.value = 1
+
     // 合同备案字典（旧 init :649-651，getDictValByKeyCode('contant')）
     try {
       const dictRes = await getDictValuesApi('contant')
@@ -151,17 +147,12 @@ export function useFinancialInvitationForm() {
       contantList.value = []
     }
 
-    const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       const detail = await getFinPayInfoApi(instId as string)
       const wfBaseMsg = detail.wfBaseMsg || {}
       const finPay = detail.finPay || {}
       // 详情合并守卫（旧 getDetail :694-703：仅合并表单已声明键）
-      for (const [key, value] of Object.entries({ ...wfBaseMsg, ...finPay })) {
-        if (Object.prototype.hasOwnProperty.call(form, key)) {
-          ;(form as unknown as Record<string, unknown>)[key] = value
-        }
-      }
+      mergeDetailFields(form, wfBaseMsg, finPay)
       attachFiles.value = (detail.attachs || []).map(normalizeAttachFileType)
       form.applyDate = formatDateStr(form.applyDate)
       // 详情回填后按回填值类型确定合同备案的多选/单选语义（复刻旧 :168 类型相关行为）
@@ -268,12 +259,27 @@ export function useFinancialInvitationForm() {
     { id: 'section-attach', number: '04', title: '附件区域', subtitle: '分类上传与查看请款附件' }
   ]
 
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.tacheCode,
+      route.query.payType
+    ],
+    () => {
+      void initForm()
+    }
+  )
+
   onMounted(() => {
-    initForm()
+    void initForm()
   })
 
   return {
     form,
+    initForm,
     attachFiles,
     attachTypes,
     contantList,

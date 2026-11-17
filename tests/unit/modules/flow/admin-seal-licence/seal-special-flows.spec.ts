@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
-import { defineComponent, nextTick } from 'vue'
+import { defineComponent, nextTick, reactive } from 'vue'
 import ProjectCachetApplyView from '@/modules/flow/admin-seal-licence/views/ProjectCachetApplyView.vue'
 import ProjectCachetSubjectReportView from '@/modules/flow/admin-seal-licence/views/ProjectCachetSubjectReportView.vue'
 import SellProjectCachetView from '@/modules/flow/admin-seal-licence/views/SellProjectCachetView.vue'
@@ -56,7 +56,7 @@ import type { UserInfo } from '@/api/sys/types'
 /* 测试基建                                                            */
 /* ------------------------------------------------------------------ */
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -1123,6 +1123,30 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       expect(wrapper.findAllComponents(SellWanAmountTipDialog)[0].props('modelValue')).toBe(true)
       expect(document.body.textContent).toContain('金额单位为')
       expect(document.body.textContent).toContain('万元')
+    })
+
+    it('防回归：购销合同类目选择同步 contractTypeName，且动态切换 typeContract 与 wfInstId 完整重置状态', async () => {
+      routeQuery.typeContract = '2'
+      const wrapper = mount(SellProjectCachetView, {
+        global: { plugins: [ElementPlus] }
+      })
+      await flushPromises()
+      const vm = wrapper.vm as unknown as SellHarnessVm & {
+        handleContractTypeChange: (val: string | number) => void
+      }
+
+      // 切换合同类目同步更新 contractTypeName
+      vm.handleContractTypeChange('4')
+      expect(vm.form.contractType).toBe('4')
+      expect(vm.form.contractTypeName).toBe('材料采购合同')
+
+      // 动态切换 routeQuery.typeContract 到 '1'，标题与状态同步更新并重置残留字段
+      routeQuery.typeContract = '1'
+      await flushPromises()
+      expect(vm.isProjectContract).toBe(true)
+      expect(vm.formTitle).toBe('工程项目合同用章申报审批备案表')
+      expect(vm.form.typeContract).toBe('1')
+      expect(vm.form.contractTypeName).toBe('')
     })
   })
 })

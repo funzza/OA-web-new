@@ -28,6 +28,72 @@ import {
 /* 一、用车申请（旧 UseCarApply.vue）                                    */
 /* ------------------------------------------------------------------ */
 
+/** 创建用车申请初始表单模型 */
+export function createInitialUseCarForm(
+  wfInstId: number | string | null = null,
+  wfId: number | string | null = null
+): UseCarFormModel {
+  return {
+    wfInstId,
+    wfId,
+    wfTitle: '',
+    importance: '1',
+    nextStaffId: null,
+    carId: '',
+    carNo: '',
+    useType: '',
+    useTypeName: '',
+    destination: '',
+    beginTime: '',
+    expectBackTime: '',
+    endTime: '',
+    beginMiles: '',
+    endMiles: '',
+    miles: '',
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    useReason: ''
+  }
+}
+
+/** 创建车辆调配申请初始表单模型 */
+export function createInitialCarSpottingForm(
+  wfInstId: number | string | null = null,
+  wfId: number | string | null = null
+): CarSpottingFormModel {
+  return {
+    nextStaffId: null,
+    wfInstId,
+    wfId,
+    wfTitle: '',
+    importance: '1',
+    isHide: '0',
+    applyManName: '',
+    applyMan: '',
+    applyDate: '',
+    orgName: '',
+    borrower: '',
+    recipient: '',
+    original: '',
+    originalName: '',
+    originalCompany: '',
+    originalProject: '',
+    originalProjectId: '',
+    handoverTime: '',
+    destination: '',
+    destinationName: '',
+    destinationCompany: '',
+    destinationProject: '',
+    destinationProjectId: '',
+    licensePlate: '',
+    annualInspectionTime: '',
+    durationInsurance: '',
+    violationNumber: '',
+    remark: ''
+  }
+}
+
 /**
  * 出发时间与（实际）返回时间联动校验（旧 UseCarApply.vue:341-350）
  * 注意：旧代码比较对象为 endTime（实际返回时间）而文案写“预计返回时间”，
