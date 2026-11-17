@@ -50,14 +50,14 @@
   - 从 `08:00` 至 `18:00` 每 30 分钟一个档位（18 点仅生成 18:00），生成 21 个带 `'时'` 选项（`'08:00时'`～`'18:00时'`）；
   - 提供 `normalizeHourValue` 剥离末尾 `'时'`、`formatHourDisplay` 补齐末尾 `'时'`。
 - [x] **工时与请假天数计算（`calculateHolidayTotalDays`）**：
-  - 对照旧前端 `HolidayApply.vue:326-332,757-1013`；
-  - 基础常数：`MORNING_START = '08:30'`、`MORNING_END = '12:00'`、`AFTERNOON_START = '13:30'`、`AFTERNOON_END = '17:30'`、`WORK_HOURS_PER_DAY = 7.5`、`LUNCH_BREAK_HOURS = 1.5`、`MATERNITY_LEAVE_MAX_DAYS = 75`；
+  - 对照旧前端 `HolidayApply.vue:326-332,757-1013`（阶段 2 `T-0010` 基于 `87d191f` 夏季作息实现；阶段 4 `T-0060` `7313131` 已同步旧前端 PR #137 `f0c619f` / `76d3468` 冬令时改动）；
+  - 基础常数（冬令时同步后）：`MORNING_START = '08:30'`、`MORNING_END = '12:00'`、`AFTERNOON_START = '13:00'`、`AFTERNOON_END = '17:00'`、`WORK_HOURS_PER_DAY = 7.5`、`LUNCH_BREAK_HOURS = 1`、`MATERNITY_LEAVE_MAX_DAYS = 75`（上午 `08:30–12:00` `3.5h` + 下午 `13:00–17:00` `4.0h` = `7.5h`）；
   - 产假分支（`holidayType === '4'`）：按自然日 `Math.ceil((endDate - beginDate) / (24 * 3600 * 1000))` 计算；超过 75 天返回拦截警告；
   - 非产假分支：
     - 本部人员（`isExpatriate === 1`）：排除周六日（含周末补班日 `workDays`），排除法定节假日 `holidays`；
     - 外派人员（`isExpatriate === 0`）：不扣除周末与节假日；
-    - 上下班界限平移调整（`adjustToValidWorkTime`）：早于 08:30 归至 08:30；午休 12:00～13:30 调整；晚于 17:30 调整；
-    - 半天判断（`isHalfDayBeginEnd`）：上午 08:30～12:00 或下午 13:30～17:30 算 3.75 小时；跨午休扣除 1.5 小时；
+    - 上下班界限平移调整（`adjustToValidWorkTime`）：早于 08:30 归至 08:30；午休 12:00～13:00 调整；晚于 17:00 调整；
+    - 半天判断（`isHalfDayBeginEnd`）：上午 08:30～12:00 或下午 13:00～17:00 算 3.75 小时；跨午休扣除 1 小时；
     - 最终折算天数 `totalDays = (totalHours / 7.5).toFixed(2)`。
 - [x] **请假类型不可变过滤（`filterHolidayTypes`，落实 `LI-060`）**：
   - 对照旧前端 `HolidayApply.vue:618-754`；

@@ -162,7 +162,7 @@
 | /flow/worktravel | worktravel / 出差流程申请 | `src/views/flow/form/human_resource/WorkTravelApply.vue` | 1381 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、Quill | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0047（`f117368`+`d38aa23`）；新路径 `src/modules/flow/hr-attendance/views/WorkTravelApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/outapply | outapply / 外出申请 | `src/views/flow/form/human_resource/OutApply.vue` | 990 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0047（`f117368`+`d38aa23`）；新路径 `src/modules/flow/hr-attendance/views/OutApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/overtime | overtime / 加班申请 | `src/views/flow/form/human_resource/WorkOvertime.vue` | 652 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0047（`f117368`+`d38aa23`）；新路径 `src/modules/flow/hr-attendance/views/WorkOvertimeView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
-| /flow/holiday | holiday / 休假流程申请 | `src/views/flow/form/human_resource/HolidayApply.vue` | 1519 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；命中 ignoreAuthPage 白名单（登录即可访问）；T-0010 阶段 2 试点 ①（D11）；新路径 `src/modules/flow/holiday/views/HolidayApplyView.vue` |
+| /flow/holiday | holiday / 休假流程申请 | `src/views/flow/form/human_resource/HolidayApply.vue` | 1519 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 | 已验收 | 起始 commit `87d191f7b87b4bebfe65c0c6693f53be1bad4a95`；阶段 4 T-0060（`7313131`）增量对齐至 `76d3468578c79a71bf2c14c58f364049fc76109a`（PR #137 冬令时）；命中 ignoreAuthPage 白名单（登录即可访问）；T-0010 阶段 2 试点 ①（D11）；新路径 `src/modules/flow/holiday/views/HolidayApplyView.vue` |
 | /flow/bailpayapply | flowBailPayApply / 保证金支付申请 | `src/views/flow/form/project_manage/BailPayApply.vue` | 907 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0051（`32b23e3`）；新路径 `src/modules/flow/project-bid/views/BailPayApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/bailbackapply | flowBailBackApply / 保证金返还申请 | `src/views/flow/form/project_manage/BailBackApply.vue` | 636 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0051（`32b23e3`）；新路径 `src/modules/flow/project-bid/views/BailBackApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/licencebackapply | flowLicenceBackApply / 证照归还申请 | `src/views/flow/form/admin_office/LicenceBackApply.vue` | 752 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/LicenceBackApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
@@ -1017,6 +1017,23 @@
 | **暂缓** | **11** | 合同管理子系统相关路由（按总纲 `D9` 本项目暂缓） |
 | **废弃** | **5** | 开发演示页 `/test` 等历史废弃路由（另有 22 个无路由孤立文件按 `D10`/`D16` 裁定废弃） |
 | **未开始 / 开发中 / 待验收** | **0** | 全部清零，正式进入阶段 4（增量对齐、`/next/` 灰度构建演练与上线收口） |
+
+---
+
+## 11. 阶段 4（增量对齐与收口）收官状态汇总（2026-11-17，主控核验）
+
+经阶段 4 收官双卡 `T-0060`（`7313131`）与 `T-0061`（`1886316`）通过独立代码审查并 `squash` 合入 `main`，阶段 4 全部完成标准已达成：
+
+1. **旧前端增量变更追踪 100% 清零（`T-0060`，详表见 `docs/checklists/stage4-incremental-sync.md`）**：
+   - 对全仓 **313 条已验收路由**（`87d191f7` 基准 186 条 + `76d34685` 基准 127 条）相对旧前端最新 `master` `HEAD`（`76d3468578c79a71bf2c14c58f364049fc76109a`）执行只读脚本级 `git diff` 审计；
+   - 唯一存在增量变更的 `/flow/holiday`（`HolidayApply.vue`，PR #137 `f0c619f` 冬令时下午作息 `13:00–17:00`、`LUNCH_BREAK_HOURS = 1`）已在 `src/modules/flow/holiday/composables/useHolidayCalc.ts` 精准同步，并新增 `holiday-winter-schedule.spec.ts` 18 条单测镜像旧仓；其余 **312 条路由 0 差异**。
+2. **流程表单真实 `?wfId=` 落库读回深度回归与新前端回写缺陷修复（`T-0060`）**：
+   - `tests/e2e/helpers/flowClosure.ts` 升级为经 `GET /oa/wf/listCateWf?wfFlag=0` 动态解析真实 `wfId` 发起，7 张代表性流程表单（`/flow/stateOutApply`、`/flow/financialInvitationApply`、`/flow/news`、`/flow/unusual`、`/flow/bidproject`、`/flow/finexpense`、`/flow/ConstructorLicenceExpense`）跑穿「填写 → 保存/提交真实落库 → 整页刷新重开 `?wfInstId=` 详情页逐字段读回校验 → 撤销清理」全闭环；
+   - 修复真机闭环新暴露的财务费用类 8 张表单保存响应裸 `wfInstId`（`Result.success(Long)`）未回写导致保存后直接撤销报错问题（新增 `readSavedWfInstId` 并在 `useFinExpenseBase.handleSave` 统一回写）。
+3. **`/next/` 同域灰度生产构建演练与全量终极回归全绿（`T-0061`，详表见 `docs/checklists/stage4-gray-and-regression.md`）**：
+   - `pnpm build:gray`（`vue-tsc -b && vite build --base=/next/`）产出 805 个文件（7.73 MB），经 `scripts/preview-gray-next.mjs` 与 `tests/e2e/stage4-gray-subpath.spec.ts` 双模态验证 `/next/` 静态资源零 404、`D8` 同域 `_SW_PRODUCTION_*` 信封兼容、`D15` 登出仅清自身前缀、Nginx 反代与一键回退配置就绪；
+   - 全仓 `pnpm verify` 六段机器门禁 100% exit 0（Vitest **264 文件 / 5105 条单测全绿**）；
+   - 全仓真机 Playwright E2E **22 个 spec / 349 条用例 100% passed（0 failed / 0 skipped / 0 flaky / 0 `test.fail`）**，离线模式 `E2E_FORCE_OFFLINE=1` 安全退出码 0。
 
 ---
 

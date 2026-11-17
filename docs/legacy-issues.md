@@ -451,7 +451,7 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 | 新编号 | 证据与现象 | 处置结论 |
 |---|---|---|
 | **LI-170** | `D:\hf-project\oa\backend\...\BidRptController.java:182-190` 等 12 处统计报表 `@GetMapping("/export")` 接口先向 `HttpServletResponse` 流式写入导出文件（`Content-Type: application/octet-stream`），末尾又返回 `Result.success()`，触发 Spring `HttpMessageNotWritableException` 后端日志噪音（HTTP 200 文件本身正常下发） | **已裁定（D17 后端历史问题备案）**：导出功能正常，前端保持契约零改动，后端侧独立记录 |
-| **LI-171** | ① `StmLicenceBackMapper.listLicenceBack` 引用 `sll.ent_id` 与隔离库 `stm_licence_back_list` 表结构不一致抛 `BadSqlGrammarException`；② 隔离栈 `BankAccountsServiceImpl.decryptAccountNumber:110` 触发 `AESGCMUtils.<init>:32`（AES 密钥长度非 32 字节）；③ 隔离库 `def_wf_info` 缺部分流程定义（`stay` 无定义行；裸开 URL 缺 `?wfId=` 触发 `InstWfInfoServiceImpl.doAdd:170` NPE）及 `holidayType` 字典为空 | **已裁定（D17 后端/环境备案 + 前端健壮降级）**：后端与库表结构不在本项目修改；前端侧已由 `T-0057`/`T-0058` 补齐异常捕获与空态降级，零未捕获 `pageerror` |
+| **LI-171** | ① `StmLicenceBackMapper.listLicenceBack` 引用 `sll.ent_id` 与隔离库 `stm_licence_back_list` 表结构不一致抛 `BadSqlGrammarException`；② 隔离栈 `BankAccountsServiceImpl.decryptAccountNumber:110` 触发 `AESGCMUtils.<init>:32`（AES 密钥长度非 32 字节）；③ 隔离库 `def_wf_info` 缺 `/flow/projectFundsApply` 流程定义（`listCateWf` 无定义行；裸开 URL 缺 `?wfId=` 触发 `InstWfInfoServiceImpl.doAdd:170` NPE）及 `holidayType` / 用车「申请用途」字典为空 | **已裁定（D17 后端/环境备案 + 前端健壮降级）**：后端与库表结构不在本项目修改；前端侧已由 `T-0057`/`T-0058` 补齐异常捕获与空态降级，零未捕获 `pageerror`；`T-0060`（`7313131`）升级 `flowClosure.ts` 经 `GET /oa/wf/listCateWf?wfFlag=0` 自动携带真实 `?wfId=` 后，含 `/flow/stateOutApply` 在内的 7 张代表性流程表单已跑通完整落库→详情读回→撤销闭环 |
 | **LI-172** | `T-0058` 按 `D25.2` 补授菜单穿透后新查明两处隔离库历史表/数据问题：① 隔离库缺 `material_suppliers` 表（`MaterialSuppliersMapper.xml:29,37` 抛 `BadSqlGrammarException`）；② 隔离库 `stm_conbook.contract_price` 含非数值自由文本（`StmConbookServiceImpl.queryConbook:197` 映射 `BigDecimal` 抛 `TransientDataAccessResourceException`） | **已裁定（D17 后端/环境备案）**：前端正常挂载渲染、错误提示与空态降级完好且零未捕获 `pageerror`；`ConstructorLicenceExpense.vue:991-1023` 空表单 `checkForm()` 恒真属既有 `LI-169` 保真范畴 |
 
 ### 2. 新前端真机消缺与跨日单测清零分派（并行三卡 `T-0057` / `T-0058` / `T-0059` —— 已全部关闭）
@@ -461,6 +461,15 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 - **`T-0059`【已关闭：合入 `1305355879682f577408381a1e7f5d029dd79120`】**：以 `vi.useFakeTimers({ toFake: ['Date'] })` 修复 `T-0047` 3 条跨日单测漂移并完成全仓 256 个单测文件时钟审计（恢复 `main` 上 `pnpm verify` 100% 全绿）；修正 `DEFECT-05`（改为 wangEditor v5 `.w-e-text-container [contenteditable="true"]` 选择器，移除最后 1 处 `test.fail`），补授 3 条流程菜单穿透，定向真机 E2E `25/25 passed`。
 - **清零核验**：全仓 `tests/e2e/` 现存 `test.fail(` 调用数为 **0**（18 处已知缺陷全部修复清零）。
 
+---
 
+## T-0060 ～ T-0061（阶段 4：增量对齐、真实 `?wfId=` 落库读回与 `/next/` 灰度回归收官）核验记录（2026-11-17，主控）
 
+- **`T-0060`【已关闭：合入 `73131314515b320fdb9fdb9f56266359ec5cf6c5`】**：
+  1. **旧前端增量 diff 清零**：313 条已验收路由相对旧前端 `master` `76d3468578c79a71bf2c14c58f364049fc76109a` 唯一落后项 `/flow/holiday`（PR #137 `f0c619f` 冬令时下午 `13:00–17:00`、午休 `1h`）已同步并补齐 18 条镜像单测，其余 312 条路由 0 差异（`docs/checklists/stage4-incremental-sync.md`）；
+  2. **新前端财务费用类 8 表单保存回写缺陷修复（不占 LI）**：带真实 `?wfId=` 保存成功后首次暴露后端 `StmExpApprovalController` 等返回 `Result.success(Long wfInstId)`（经 `http` 剥壳为裸数字），原 `onSaved` 按 `{ wfInstId }` 对象读取导致 `form.wfInstId` 恒空、保存后点撤销报「业务流程实例ID不能为空」；已新增 `readSavedWfInstId` 并在 `useFinExpenseBase.handleSave` 统一回写，7 张代表性流程表单真机跑穿「保存/提交落库 → 整页刷新重开 `?wfInstId=` 详情逐字段读回 → 撤销清理」全闭环；
+  3. **无新增旧系统疑似问题**（`LI-001` ～ `LI-172` 全量台账完结）。
+- **`T-0061`【已关闭：合入 `18863168552df92b18d5d855f54f9fb10c7f564c`】**：
+  1. **`/next/` 同域灰度构建与演练**：新增 `pnpm build:gray`、`scripts/preview-gray-next.mjs` 与 `tests/e2e/stage4-gray-subpath.spec.ts`，验证 `/next/assets/*` 零 404、`D8` 同域 `_SW_PRODUCTION_*` 信封结构兼容、整页刷新会话恢复及 `D15` 登出仅清自身前缀，并出具阶段 5 Nginx 灰度与一键回退参考配置（`docs/checklists/stage4-gray-and-regression.md`）；
+  2. **全量终极回归全绿**：`pnpm verify` 六段 exit 0（264 文件 / 5105 条单测全绿），真机 Playwright E2E **22 个 spec / 349 条用例 100% passed（0 failed / 0 skipped / 0 flaky / 0 `test.fail`）**。
 
