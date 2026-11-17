@@ -950,6 +950,21 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       expect(toTimestampOrNull('')).toBeNull()
       expect(toTimestampOrNull(null)).toBeNull()
       expect(toTimestampOrNull('2027-06-30')).toBe(new Date('2027-06-30').getTime())
+
+      // 防回归：取消勾选转开清空目标银行名称，清空有效期类型同步清空时长与截止日期
+      expect(
+        resolveGuaranteeFieldEffects('requiresTransferIssuance', {
+          requiresTransferIssuance: false,
+          transferringBankName: '中国银行福州分行'
+        }).patch
+      ).toEqual({ transferringBankName: '' })
+      expect(
+        resolveGuaranteeFieldEffects('validityType', {
+          validityType: null,
+          validityEndDate: '2027-06-30',
+          guaranteeDurationDays: '12个月'
+        }).patch
+      ).toEqual({ validityEndDate: '', guaranteeDurationDays: '' })
     })
   })
 })

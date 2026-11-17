@@ -18,7 +18,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'update-form', val: Record<string, unknown>): void
+  (e: 'update-form', val: object): void
   (e: 'field-change', key: string, value: unknown): void
 }>()
 
@@ -30,7 +30,13 @@ const fields = computed<FlowFieldSchema[]>(() => [
     placeholder: '请输入保函开具金额 (单位:元)'
   },
   { key: 'amountToBidRatioPercent', label: '保函金额/中标价(%)', type: 'number', readonly: true },
-  { key: 'guaranteeType', label: '保函类型', slotName: 'field-guaranteeType' },
+  {
+    key: 'guaranteeType',
+    label: '保函类型',
+    type: 'select',
+    options: GUARANTEE_TYPE_OPTIONS,
+    slotName: 'field-guaranteeType'
+  },
   {
     key: 'issuerEntity',
     label: '保函出具主体',
@@ -38,7 +44,13 @@ const fields = computed<FlowFieldSchema[]>(() => [
   },
   { key: 'beneficiaryName', label: '保函受益人', placeholder: '请输入保函受益人名称' },
   { key: 'beneficiaryAddress', label: '保函受益人地址', placeholder: '请输入保函受益人地址' },
-  { key: 'validityType', label: '有效期类型', slotName: 'field-validityType' },
+  {
+    key: 'validityType',
+    label: '有效期类型',
+    type: 'select',
+    options: VALIDITY_TYPE_OPTIONS,
+    slotName: 'field-validityType'
+  },
   // 旧 :309-327：有效期类型为按时长时展示开具时长
   ...(props.form.validityType === 'duration'
     ? [

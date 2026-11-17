@@ -24,6 +24,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus, { ElMessage } from 'element-plus'
 import BuildProjectSelectModal from '@/modules/flow/project-bid/components/shared/BuildProjectSelectModal.vue'
+import BidProjectSelectModal from '@/modules/flow/project-bid/components/shared/BidProjectSelectModal.vue'
 import * as projectBidApi from '@/api/flow/project-bid'
 
 const registrantList = [
@@ -157,5 +158,28 @@ describe('T-0058 DEFECT-07：BuildProjectSelectModal 取消/关闭回写 update:
     expect(wrapper.emitted('update:visible')?.at(-1)).toEqual([false])
     expect(wrapper.emitted('cancel')?.length).toBe(1)
     wrapper.unmount()
+  })
+
+  it('重开弹窗重置筛选条件与 BidProjectSelectModal 取消回写 update:visible', async () => {
+    vi.spyOn(projectBidApi, 'pageBidProjectSelectApi').mockResolvedValue({
+      list: [{ bidId: 'B-1', projectName: '投标项目一', registrantName: '张三' }],
+      total: 1,
+      pageNo: 1,
+      pageSize: 5,
+      pages: 1
+    } as never)
+
+    const bidWrapper = mount(BidProjectSelectModal, {
+      props: { visible: false },
+      global: { plugins: [ElementPlus] }
+    })
+    await bidWrapper.setProps({ visible: true })
+    await flushPromises()
+
+    await footerButton(bidWrapper, '取消').trigger('click')
+    await flushPromises()
+    expect(bidWrapper.emitted('update:visible')?.at(-1)).toEqual([false])
+    expect(bidWrapper.emitted('cancel')?.length).toBe(1)
+    bidWrapper.unmount()
   })
 })

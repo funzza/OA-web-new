@@ -74,7 +74,7 @@ function replaceTypeItems(keyValue: unknown, list: UploadedFileItem[]) {
 
 <template>
   <div class="project-funds-attach-panel">
-    <div class="panel-header print-none">
+    <div class="panel-header print-none no-print">
       <span class="panel-title">项目附件</span>
       <el-button v-if="isFormEdit" link type="primary" size="small" @click="openTypeDialog">
         <el-icon><Plus /></el-icon> 新增

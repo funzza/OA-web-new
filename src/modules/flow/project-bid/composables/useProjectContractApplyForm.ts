@@ -1,14 +1,6 @@
 /**
  * 项目合同担保申请表单状态与流程动作编排
- * 对照旧前端 ProjectContractApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - data.form 字段与校验规则：:399-639（注意 biddingFile/guaranteeFee/guaranteeType 文本域
- *   误挂 is_positive，旧 validator.js:84-86 语义下须为非负数字才能提交，原样保留）
- * - 万元金额五位数提示 watch：:655-696（5 处）
- * - 六状态量：:724-749；init（guaranteeWay/guaranteeType 字典 + branch 参数）：:768-793
- * - getDetail（扁平回填 + 5 个日期格式化）：:815-839
- * - onProjectOk（项目回填 8 个字段，:849-860）
- * - initformInfo（扁平表单 + wfBaseMsg 四键，剔除 applyMan/applyDate，4 个日期转时间戳）：:923-946
- * - 保存（无校验）/ 提交（先查项目再 validateForm）：:948-1008
+ * 对照旧前端 ProjectContractApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -44,7 +36,7 @@ import {
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
 /** 项目合同担保申请表单模型（旧 ProjectContractApply.vue:399-639 data.form 扁平化） */
-export interface ProjectContractFormModel {
+export type ProjectContractFormModel = {
   wfInstId: string | number
   wfId: string | number
   wfTitle: string
@@ -85,7 +77,6 @@ export interface ProjectContractFormModel {
   outMoney: string | number
 }
 
-/** 旧 watch 万元提示字段（ProjectContractApply.vue:655-696） */
 const WAN_AMOUNT_KEYS = [
   'guaranteeMoney',
   'successfulPrice',
@@ -189,28 +180,38 @@ export function useProjectContractApplyForm() {
   })
   const isFormEdit = computed(() => flowState.value.isFormEdit)
 
-  // 旧 ProjectContractApply.vue:13 打印按钮常显（不在 !isH 模板内），动作栏展示打印
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
-
   const actionController = useFlowActionController({ onNavigateBack: () => router.back() })
 
   const defaultWfTitle = computed(() =>
-    buildDefaultWfTitle(form.applyManName, form.projectName, '项目合同担保申请')
+    buildDefaultWfTitle(
+      form.applyManName || authStore.userInfo?.userName,
+      form.projectName,
+      '项目合同担保申请'
+    )
   )
 
-  // 旧 guaranteeWayName/guaranteeTypeName 声明后从未赋值（只读态展示为空），
-  // 新实现只读态改由字典回显标签，载荷仍原样发送空串（接口契约不变）
+  watch(
+    defaultWfTitle,
+    (val) => {
+      if (isFormEdit.value || !route.query.wfInstId || !form.wfTitle) {
+        form.wfTitle = val
+      }
+    },
+    { immediate: true }
+  )
+
   const guaranteeWayLabel = computed(() => {
     const matched = guaranteeWayList.value.find(
       (item) => String(item.keyValue) === String(form.guaranteeWay)
     )
-    return matched?.valueName ? String(matched.valueName) : ''
+    return matched?.valueName ? String(matched.valueName) : String(form.guaranteeWayName || '')
   })
   const guaranteeTypeLabel = computed(() => {
     const matched = guaranteeTypeList.value.find(
       (item) => String(item.keyValue) === String(form.guaranteeType)
     )
-    return matched?.valueName ? String(matched.valueName) : ''
+    return matched?.valueName ? String(matched.valueName) : String(form.guaranteeTypeName || '')
   })
 
   watch(
@@ -222,7 +223,6 @@ export function useProjectContractApplyForm() {
     }
   )
 
-  /** 旧 init:772-778 担保方式/担保类型静态字典值 */
   async function loadDicts() {
     try {
       const [ways, types] = await Promise.all([
@@ -238,15 +238,23 @@ export function useProjectContractApplyForm() {
   }
 
   async function initForm() {
+    Object.assign(form, createForm())
+    attachs.value = []
+    opinion.value = ''
+    switchType.value = 1
+    wanPrompt.reset()
+
     await loadDicts()
     const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = String(instId)
       try {
         const detail = await getGuarApi({ wfInstId: String(instId) })
-        const data = (detail || {}) as Record<string, unknown>
-        mergeDeclaredValues(form as unknown as Record<string, unknown>, data.wfBaseMsg)
-        mergeDeclaredValues(form as unknown as Record<string, unknown>, data)
+        const data = detail || {}
+        mergeDeclaredValues(form, data.wfBaseMsg)
+        mergeDeclaredValues(form, data)
+        form.guaranteeWay = form.guaranteeWay ? String(form.guaranteeWay) : ''
+        form.guaranteeType = form.guaranteeType ? String(form.guaranteeType) : ''
         attachs.value = (data.attachs as UploadedFileItem[]) || []
         form.applyDate = formatDateText(form.applyDate)
         form.openDate = formatDateText(form.openDate)
@@ -261,6 +269,7 @@ export function useProjectContractApplyForm() {
       form.applyDate = todayDateText()
       form.applyManName = authStore.userInfo?.userName || ''
       form.applyMan = (authStore.userInfo?.userId as string) || ''
+      form.wfTitle = defaultWfTitle.value
     }
   }
 
@@ -269,7 +278,6 @@ export function useProjectContractApplyForm() {
     showProjectModal.value = true
   }
 
-  /** 旧 onProjectOk：项目回填 8 个字段（:849-860） */
   function handleProjectConfirm(project: BuildProjectSelectItem) {
     showProjectModal.value = false
     form.projectId = project.projectId ?? ''
@@ -281,9 +289,8 @@ export function useProjectContractApplyForm() {
     form.openDate = formatDateText(project.bidOpenDate)
   }
 
-  /** 旧 initformInfo：扁平表单 + wfBaseMsg 四键，剔除 applyMan/applyDate，4 个日期转时间戳（:923-946） */
   function buildPayload(nextStaffId?: string | number | null): ProjectBidFlowPayload {
-    const wfTitle = defaultWfTitle.value
+    const wfTitle = isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value
     const resolvedNextStaffId = nextStaffId ?? form.nextStaffId ?? ''
     const wfBaseMsg: ProjectBidWfBaseMsg = {
       wfId: form.wfId,
@@ -333,16 +340,12 @@ export function useProjectContractApplyForm() {
     }
   }
 
-  /** 旧 onSubmit：先查项目再表单校验（:948-963）；保存不校验（:994-1008） */
   function checkBeforeSubmit(): boolean {
     if (!form.projectName) {
       ElMessage.warning('请选择项目！')
       return false
     }
-    const result = validateProjectBidForm(
-      PROJECT_CONTRACT_RULES,
-      form as unknown as Record<string, unknown>
-    )
+    const result = validateProjectBidForm(PROJECT_CONTRACT_RULES, form)
     if (!result.valid) {
       ElMessage.warning(result.message || '信息有误，请检查。')
       return false
@@ -384,6 +387,13 @@ export function useProjectContractApplyForm() {
       taskId: route.query.taskId as string
     })
   const handlePrint = () => printWithFallback()
+
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
 
   onMounted(() => {
     initForm()

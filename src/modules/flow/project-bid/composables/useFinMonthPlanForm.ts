@@ -1,13 +1,6 @@
 /**
  * 自营项目月底资金使用计划申请表单状态与流程动作编排
- * 对照旧前端 FinMonthPlan.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - data.form 字段与校验规则：:246-370（注意 overContractPay/lowContractPay/otherReason
- *   三个文本域误挂 is_positive，旧 validator.js:84-86 语义下须为非负数字才能提交，原样保留）
- * - 万元金额五位数提示 watch：:386-439（6 处）
- * - 六状态量：:467-492；init（branch 仅读取未使用）：:511-526
- * - getDetail（扁平回填 + applyMonth 格式化 yyyy-MM）：:548-568
- * - initformInfo（扁平表单 + wfBaseMsg 四键，剔除 applyMan，applyMonth 转时间戳）：:640-658
- * - 保存（无校验）/ 提交（先查项目再 validateForm）：:660-720
+ * 对照旧前端 FinMonthPlan.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -39,7 +32,7 @@ import { mergeDeclaredValues, toLegacyTimestamp } from '../utils/projectBidPure'
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
 /** 自营项目月底资金使用计划申请表模型（旧 FinMonthPlan.vue:246-370 data.form 扁平化） */
-export interface FinMonthPlanFormModel {
+export type FinMonthPlanFormModel = {
   wfInstId: string | number
   wfId: string | number
   wfTitle: string
@@ -62,7 +55,6 @@ export interface FinMonthPlanFormModel {
   otherReason: string
 }
 
-/** 旧 watch 万元提示字段（FinMonthPlan.vue:386-439） */
 const WAN_AMOUNT_KEYS = [
   'proContractPrice',
   'proRealPrice',
@@ -151,12 +143,22 @@ export function useFinMonthPlanForm() {
   })
   const isFormEdit = computed(() => flowState.value.isFormEdit)
 
-  // 旧 FinMonthPlan.vue:13 打印按钮常显（不在 !isH 模板内），动作栏展示打印
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
-
   const actionController = useFlowActionController({ onNavigateBack: () => router.back() })
 
-  const defaultWfTitle = computed(() => buildFinMonthWfTitle(form.applyManName, form.projectName))
+  const defaultWfTitle = computed(() =>
+    buildFinMonthWfTitle(form.applyManName || authStore.userInfo?.userName, form.projectName)
+  )
+
+  watch(
+    defaultWfTitle,
+    (val) => {
+      if (isFormEdit.value || !route.query.wfInstId || !form.wfTitle) {
+        form.wfTitle = val
+      }
+    },
+    { immediate: true }
+  )
 
   watch(
     WAN_AMOUNT_KEYS.map((key) => () => form[key]),
@@ -168,14 +170,20 @@ export function useFinMonthPlanForm() {
   )
 
   async function initForm() {
+    Object.assign(form, createForm())
+    attachs.value = []
+    opinion.value = ''
+    switchType.value = 1
+    wanPrompt.reset()
+
     const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = String(instId)
       try {
         const detail = await getFinMonthApi({ wfInstId: String(instId) })
-        const data = (detail || {}) as Record<string, unknown>
-        mergeDeclaredValues(form as unknown as Record<string, unknown>, data.wfBaseMsg)
-        mergeDeclaredValues(form as unknown as Record<string, unknown>, data)
+        const data = detail || {}
+        mergeDeclaredValues(form, data.wfBaseMsg)
+        mergeDeclaredValues(form, data)
         attachs.value = (data.attachs as UploadedFileItem[]) || []
         form.applyMonth = formatMonthText(form.applyMonth)
       } catch {
@@ -185,6 +193,7 @@ export function useFinMonthPlanForm() {
       form.wfId = (route.query.wfId as string) || ''
       form.applyManName = authStore.userInfo?.userName || ''
       form.applyMan = (authStore.userInfo?.userId as string) || ''
+      form.wfTitle = defaultWfTitle.value
     }
   }
 
@@ -193,16 +202,14 @@ export function useFinMonthPlanForm() {
     showProjectModal.value = true
   }
 
-  /** 旧 onProjectOk：仅回填 projectId/projectName（:578-582） */
   function handleProjectConfirm(project: BuildProjectSelectItem) {
     showProjectModal.value = false
     form.projectId = project.projectId ?? ''
     form.projectName = project.projectName ?? ''
   }
 
-  /** 旧 initformInfo：扁平表单 + wfBaseMsg 四键，剔除 applyMan，applyMonth 转时间戳（:640-658） */
   function buildPayload(nextStaffId?: string | number | null): ProjectBidFlowPayload {
-    const wfTitle = defaultWfTitle.value
+    const wfTitle = isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value
     const resolvedNextStaffId = nextStaffId ?? form.nextStaffId ?? ''
     const wfBaseMsg: ProjectBidWfBaseMsg = {
       wfId: form.wfId,
@@ -235,16 +242,12 @@ export function useFinMonthPlanForm() {
     }
   }
 
-  /** 旧 onSubmit：先查项目再表单校验（:660-675）；保存不校验（:706-720） */
   function checkBeforeSubmit(): boolean {
     if (!form.projectName) {
       ElMessage.warning('请选择项目！')
       return false
     }
-    const result = validateProjectBidForm(
-      FIN_MONTH_RULES,
-      form as unknown as Record<string, unknown>
-    )
+    const result = validateProjectBidForm(FIN_MONTH_RULES, form)
     if (!result.valid) {
       ElMessage.warning(result.message || '信息有误，请检查。')
       return false
@@ -286,6 +289,13 @@ export function useFinMonthPlanForm() {
       taskId: route.query.taskId as string
     })
   const handlePrint = () => printWithFallback()
+
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
 
   onMounted(() => {
     initForm()

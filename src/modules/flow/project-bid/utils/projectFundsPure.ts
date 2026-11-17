@@ -41,10 +41,10 @@ export interface ProjectBidFieldRule {
  */
 export function validateProjectBidForm(
   rules: ProjectBidFieldRule[],
-  values: Record<string, unknown>
+  values: object
 ): { valid: boolean; message: string } {
   for (const rule of rules) {
-    const value = values[rule.key]
+    const value = Reflect.get(values, rule.key)
     if (rule.required && !isRequiredFilled(value)) {
       return { valid: false, message: rule.message }
     }

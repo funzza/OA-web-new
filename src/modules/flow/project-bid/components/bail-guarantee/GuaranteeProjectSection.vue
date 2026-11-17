@@ -16,7 +16,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'update-form', val: Record<string, unknown>): void
+  (e: 'update-form', val: object): void
   (e: 'field-change', key: string, value: unknown): void
   (e: 'select-project'): void
 }>()

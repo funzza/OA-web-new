@@ -1,12 +1,10 @@
 <template>
   <!--
     开销续户业务信息字段区
-    对照旧前端 AccountBusi.vue:73-196 表单区：
-    流程类型(多选) / 项目名称(选单) / 中标时间 / 中标价格 / 项目所在地 /
-    开户银行所在地 / 承包责任人 / 电话 / 开户类型(多选) / 所需资料(多选) / 理由
+    对照旧前端 AccountBusi.vue:73-196 表单区
   -->
   <FlowFieldGrid
-    :model-value="props.form as Record<string, unknown>"
+    :model-value="props.form"
     :fields="fields"
     :is-form-edit="props.isFormEdit"
     @change="onFieldChange"
@@ -60,11 +58,6 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 开销续户业务信息字段区组件
- * 字段清单、必填规则与只读/可编辑态逐项对照旧前端 AccountBusi.vue:73-196、:307-452
- */
-
 import { computed } from 'vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import DictCheckboxGroup from './DictCheckboxGroup.vue'
@@ -119,10 +112,13 @@ const fields = computed<FlowFieldSchema[]>(() => [
   }
 ])
 
-/** 多选字典值转中文名拼接（只读态展示） */
 function joinNames(values: string[], options: ProjectBidDictItem[]): string {
   return (values || [])
-    .map((val) => options.find((item) => String(item.keyValue) === String(val))?.valueName ?? val)
+    .map(
+      (val) =>
+        options.find((item) => String(item.keyValue).trim() === String(val).trim())?.valueName ??
+        val
+    )
     .join('、')
 }
 

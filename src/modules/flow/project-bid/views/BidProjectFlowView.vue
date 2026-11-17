@@ -134,19 +134,20 @@ const projectFields = computed<FlowFieldSchema[]>(() => [
 ])
 
 const outfeeFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'ohterFee', label: '其他费用' },
+  { key: 'ohterFee', label: '其他费用', required: true, maxlength: 30 },
   { key: 'costIncome', label: '费用收入（万元）', type: 'number', required: true, unit: '万元' },
   {
     key: 'partnerType',
     label: '合作方类型',
     type: 'select',
+    required: true,
     options: [
       { label: '个人', value: '1' },
       { label: '单位', value: '2' }
     ]
   },
   { key: 'partnerUnit', label: '合作方名称', required: true },
-  { key: 'partnerRela', label: '合作方联系人', required: true },
+  { key: 'partnerRela', label: '合作方联系人', required: true, maxlength: 128 },
   { key: 'partnerDesc', label: '合作方说明', type: 'textarea', span: 2, required: true, rows: 3 }
 ])
 </script>
@@ -329,12 +330,7 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
     </FlowSection>
 
     <!-- 区块 03: 资质信息 -->
-    <FlowSection
-      id="section-aptitude"
-      number="03"
-      title="资质信息"
-      subtitle="投标资质条件（最多 4 条）"
-    >
+    <FlowSection id="section-aptitude" number="03" title="资质信息" subtitle="投标资质条件">
       <BidAptitudeRows
         :rows="info"
         :big-cates="qualBigCate"
@@ -346,12 +342,7 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
     </FlowSection>
 
     <!-- 区块 04: 附件区域 -->
-    <FlowSection
-      id="section-attach"
-      number="04"
-      title="附件区域"
-      subtitle="招标公告截图、招标文件与清单文件"
-    >
+    <FlowSection id="section-attach" number="04" title="附件区域" subtitle="公告、招标与清单文件">
       <CategorizedAttachGroups v-model="attachs" :groups="attachGroups" :readonly="!isFormEdit" />
     </FlowSection>
 

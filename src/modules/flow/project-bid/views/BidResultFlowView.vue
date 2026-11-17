@@ -96,7 +96,13 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
 const bidFields = computed<FlowFieldSchema[]>(() => [
   { key: 'projectName', label: '项目名称', required: true, span: 2, slotName: 'field-projectName' },
   { key: 'projectCode', label: '项目编号', readonly: true },
-  { key: 'isBided', label: '是否为本公司中标', required: true, slotName: 'field-isBided' },
+  {
+    key: 'isBided',
+    label: '是否为本公司中标',
+    required: true,
+    slotName: 'field-isBided',
+    displayKey: 'isBidedName'
+  },
   { key: 'bidedOrg', label: '中标单位', required: true },
   { key: 'bidPrice', label: '中标价格（万元）', type: 'number', required: true, unit: '万元' },
   { key: 'controlPrice', label: '控制价（万元）', type: 'number', readonly: true, unit: '万元' },

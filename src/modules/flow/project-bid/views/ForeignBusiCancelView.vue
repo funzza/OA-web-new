@@ -1,11 +1,8 @@
 <script setup lang="ts">
 /**
  * 外地经营证明注销申请流程视图组件
- * 对照旧前端：ForeignBusiCancel.vue（664 行，与 ForeignBusiCert.vue 逐行同构）
+ * 对照旧前端：ForeignBusiCancel.vue（664 行）
  * 路由：/flow/foreignbusicancel（meta.skipMenuAuth=true，标题「外地经营证明注销审批申请」）
- * 接口：/busi/furtherOper/{info,save,submit}、/project/build/get（恒带 isH:0）
- * 与开具视图的实质差异：页面标题、defWfTitle 后缀、furtherOper.wfCode='furtherOperCancel'
- * （详见 composables/useForeignBusiCancelForm.ts 注释）
  */
 
 import { computed } from 'vue'
@@ -16,6 +13,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
 import ForeignOperFormFields from '../components/cert-progress/ForeignOperFormFields.vue'
 import { useForeignBusiCancelForm } from '../composables/useForeignBusiCancelForm'
+import { setFormField } from '../utils/projectBidPure'
 import type { FlowFieldSchema } from '@/flow/types'
 
 const route = useRoute()
@@ -42,12 +40,10 @@ const {
   handlePrint
 } = useForeignBusiCancelForm()
 
-/** 字段回写：合并进响应式表单，保持表单对象引用不变（FlowFieldGrid 回传全新扁平对象） */
 function onFieldUpdate(key: string, value: unknown) {
-  ;(form as Record<string, unknown>)[key] = value
+  setFormField(form, key, value)
 }
 
-/** 流程标题恒只读（旧 :42 defWfTitle 只读文本域） */
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
 ])
@@ -83,25 +79,19 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     @cancel="handleCancel"
     @print="handlePrint"
   >
-    <!-- 区块 01: 流程基础信息 -->
     <FlowSection
       id="section-base"
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统按规则自动生成"
     >
-      <FlowFieldGrid
-        :model-value="form as Record<string, unknown>"
-        :fields="baseFields"
-        :is-form-edit="isFormEdit"
-      >
+      <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
         <template #field-wfTitle-readonly>
-          <span>{{ defaultWfTitle }}</span>
+          <span>{{ isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
 
-    <!-- 区块 02: 项目信息 -->
     <FlowSection
       id="section-project"
       number="02"
@@ -116,7 +106,6 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       />
     </FlowSection>
 
-    <!-- 在建项目选单（旧 build-modal flag=3 外地经营） -->
     <BuildProjectSelectModal
       v-model:visible="projectSelectVisible"
       :flag="3"

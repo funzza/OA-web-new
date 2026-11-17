@@ -1,12 +1,6 @@
 /**
  * 检测采购申请表单状态与流程动作编排（/flow/detectionPurchase）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/detection/detectionPurchase.vue:239-291（表单字段声明）
- * - :404-420（init：新建默认值）、:441-462（getDetail 详情回填）
- * - :338-344（ok computed：标题 = 当前用户名_检测采购申请_采购原因:_原因）
- * - :354-361（totalMoney computed：逐行累加 account 保留 2 位小数）
- * - :463-524（明细新增/修改/删除）、:603-620（initformInfo 提交体）
- * - :622-652（onSubmit 校验）、:665-676（onSave 免校验直存）、:422-440（打印）
+ * 对照旧前端 detectionPurchase.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -25,7 +19,12 @@ import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
 import type { UploadedFileItem } from '@/api/file'
-import { formatDateText, mergeDeclaredValues, todayDateText } from '../utils/projectBidPure'
+import {
+  assignFormValues,
+  formatDateText,
+  mergeDeclaredValues,
+  todayDateText
+} from '../utils/projectBidPure'
 import {
   DETECTION_FIELD_RULES,
   buildDetectionPurchasePayload,
@@ -35,16 +34,15 @@ import {
 } from '../utils/bidDetectionPure'
 
 /** 采购明细行（旧 osList 元素：purchaseName/price/num/account） */
-export interface DetectionOsItem {
+export type DetectionOsItem = {
   purchaseName: string
   price: string
   num: string
   account: string
-  [key: string]: unknown
 }
 
 /** 检测采购表单模型（字段与旧 data.form 逐字对齐） */
-export interface DetectionPurchaseFormModel {
+export type DetectionPurchaseFormModel = {
   nextStaffId: string
   wfInstId: string
   wfId: string
@@ -56,19 +54,10 @@ export interface DetectionPurchaseFormModel {
   applyManName: string
   applyDate: string
   orgName: string
-  [key: string]: unknown
 }
 
-export function useDetectionPurchaseForm() {
-  const route = useRoute()
-  const router = useRouter()
-  const authStore = useAuthStore()
-
-  const switchType = ref(1)
-  const opinion = ref('')
-  const osList = ref<DetectionOsItem[]>([])
-
-  const form = reactive<DetectionPurchaseFormModel>({
+function createDefaultForm(): DetectionPurchaseFormModel {
+  return {
     nextStaffId: '',
     wfInstId: '',
     wfId: '',
@@ -80,7 +69,19 @@ export function useDetectionPurchaseForm() {
     applyManName: '',
     applyDate: '',
     orgName: ''
-  })
+  }
+}
+
+export function useDetectionPurchaseForm() {
+  const route = useRoute()
+  const router = useRouter()
+  const authStore = useAuthStore()
+
+  const switchType = ref(1)
+  const opinion = ref('')
+  const osList = ref<DetectionOsItem[]>([])
+
+  const form = reactive<DetectionPurchaseFormModel>(createDefaultForm())
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -93,41 +94,47 @@ export function useDetectionPurchaseForm() {
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
   const actionController = useFlowActionController({ onNavigateBack: () => router.back() })
 
-  /** 明细合计（旧 totalMoney computed，逐行累加保留 2 位小数） */
   const totalMoney = computed(() => calcDetectionTotalMoney(osList.value))
 
-  /** 默认流程标题（旧 ok computed：当前登录用户名_检测采购申请_采购原因:_原因） */
+  /** 默认流程标题（优先使用单据申请人姓名，回退当前登录用户名，防止审批人覆盖申请人标题） */
   const defWfTitle = computed(() =>
-    buildDetectionWfTitle(authStore.userInfo?.userName, form.reason)
+    buildDetectionWfTitle(form.applyManName || authStore.userInfo?.userName, form.reason)
   )
 
-  // 旧 ok computed 在每次渲染时覆写 form.wfTitle（非归档态），此处以侦听等价实现
+  // 仅在编辑态、新建态或库内标题为空时同步默认标题，防止审批态覆盖已存 wfTitle
   watch(
-    () => [form.reason, authStore.userInfo?.userName] as const,
+    () => [form.reason, form.applyManName, authStore.userInfo?.userName] as const,
     () => {
-      if (!flowState.value.isH) form.wfTitle = defWfTitle.value
+      if (isFormEdit.value || !route.query.wfInstId || !form.wfTitle) {
+        form.wfTitle = defWfTitle.value
+      }
     },
     { immediate: true }
   )
 
-  /* ---------------- 详情回填 ---------------- */
-
   async function loadDetail() {
-    const res = await getDetectionPurchaseApi({ wfInstId: form.wfInstId as string })
-    osList.value = (res.osList || []) as DetectionOsItem[]
-    // wfBaseMsg 键合并进表单（旧 :447-451，检测采购无独立 wfBaseMsg 子对象）
-    mergeDeclaredValues(
-      form as unknown as Record<string, unknown>,
-      res.wfBaseMsg as Record<string, unknown>
-    )
-    // 顶层声明键合并（旧 :452-456，wfBaseMsg/osList 等非声明键自然跳过）
-    mergeDeclaredValues(form as unknown as Record<string, unknown>, res as Record<string, unknown>)
+    const res = await getDetectionPurchaseApi({ wfInstId: form.wfInstId })
+    osList.value = (res.osList || []).map((item) => ({
+      purchaseName: String(Reflect.get(item, 'purchaseName') ?? ''),
+      price: String(Reflect.get(item, 'price') ?? ''),
+      num: String(Reflect.get(item, 'num') ?? ''),
+      account: String(Reflect.get(item, 'account') ?? '')
+    }))
+    mergeDeclaredValues(form, res.wfBaseMsg)
+    mergeDeclaredValues(form, res)
     form.attachs = (form.attachs as UploadedFileItem[]) || []
     if (form.applyDate) form.applyDate = formatDateText(form.applyDate)
-    if (!flowState.value.isH) form.wfTitle = defWfTitle.value
+    if (isFormEdit.value || !form.wfTitle) {
+      form.wfTitle = defWfTitle.value
+    }
   }
 
   async function initForm() {
+    Object.assign(form, createDefaultForm())
+    osList.value = []
+    opinion.value = ''
+    switchType.value = 1
+
     const wfInstId = route.query.wfInstId
     if (wfInstId && Number(wfInstId) > 0) {
       form.wfInstId = String(wfInstId)
@@ -138,12 +145,10 @@ export function useDetectionPurchaseForm() {
       form.applyManName = authStore.userInfo?.userName ?? ''
       form.applyMan = authStore.userInfo?.userId ?? ''
       form.orgName = authStore.userInfo?.orgName ?? ''
+      form.wfTitle = defWfTitle.value
     }
   }
 
-  /* ---------------- 明细操作 ---------------- */
-
-  /** 明细新增/修改确认（旧 onEditOk :487-496：修改行原位更新，新增 push） */
   function handleItemConfirm(payload: { index: number | null; values: DetectionOsItem }) {
     if (payload.index === null) {
       osList.value.push({ ...payload.values })
@@ -157,31 +162,20 @@ export function useDetectionPurchaseForm() {
     osList.value.splice(index, 1)
   }
 
-  /** FlowFieldGrid 内置控件回写 */
-  function handleFormUpdate(next: Record<string, unknown>) {
-    Object.assign(form, next)
+  function handleFormUpdate(next: object) {
+    assignFormValues(form, next)
   }
-
-  /* ---------------- 保存 / 提交 ---------------- */
 
   function buildPayload(): ProjectBidFlowPayload {
-    return buildDetectionPurchasePayload(
-      form as unknown as Record<string, unknown>,
-      osList.value as unknown as Array<Record<string, unknown>>,
-      totalMoney.value
-    ) as ProjectBidFlowPayload
+    return buildDetectionPurchasePayload(form, osList.value, totalMoney.value)
   }
 
-  /** 提交前完整校验（旧 onSubmit :622-635） */
   function checkSubmit(): boolean {
     if (!osList.value.length) {
       ElMessage.warning('请添加采购明细')
       return false
     }
-    const formCheck = validateLegacyForm(
-      DETECTION_FIELD_RULES,
-      form as unknown as Record<string, unknown>
-    )
+    const formCheck = validateLegacyForm(DETECTION_FIELD_RULES, form)
     if (!formCheck.valid) {
       ElMessage.warning(formCheck.message)
       return false
@@ -191,7 +185,6 @@ export function useDetectionPurchaseForm() {
 
   const handleSave = () =>
     actionController.saveProcess({
-      // 旧 onSave 无校验直接保存（:665-676）
       onSave: async () => {
         const newInstId = await saveDetectionPurchaseApi(buildPayload())
         if (newInstId) form.wfInstId = String(newInstId)
@@ -220,11 +213,18 @@ export function useDetectionPurchaseForm() {
   const handleRecall = () => actionController.recallProcess(route.query.taskId as string)
   const handleCancel = () =>
     actionController.cancelProcess({
-      wfInstId: form.wfInstId as string,
+      wfInstId: form.wfInstId,
       note: opinion.value,
       taskId: route.query.taskId as string
     })
   const handlePrint = () => printWithFallback()
+
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
 
   onMounted(() => {
     initForm()

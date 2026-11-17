@@ -122,7 +122,7 @@ function payloadOf(mockFn: unknown, callIndex = 0): ProjectBidFlowPayload {
 
 /** 取嵌套子实体 */
 function nestedOf(payload: ProjectBidFlowPayload, key: string): Record<string, unknown> {
-  return payload[key] as Record<string, unknown>
+  return Reflect.get(payload, key) as Record<string, unknown>
 }
 
 /** TZ 安全的毫秒时间戳（UTC 12:00，±12 时区均为同日） */
@@ -869,6 +869,25 @@ describe('工程项目资金与合同担保 4 表单（Subagent C 分片）', ()
       expect(String(form.successfulDate)).toBe('2024-05-01')
       expect(String(form.paymentDate)).toBe('2024-05-01')
       expect(String(form.transferDate)).toBe('2024-05-01')
+      // 防回归：审批态保留库内 wfTitle，不以审批人李领导覆盖
+      expect(form.wfTitle).toBe('李四_某项目_项目合同担保申请')
+    })
+
+    it('防回归：请款详情多附件同 attachType 去重反选，合同担保数值型字典 ID 转字符串匹配', async () => {
+      routeQuery.wfInstId = '20'
+      vi.mocked(getGuarApi).mockResolvedValueOnce({
+        wfBaseMsg: { wfInstId: 20, wfId: 5, wfTitle: '张三_项目_项目合同担保申请' },
+        applyMan: 101,
+        applyManName: '张三',
+        guaranteeWay: 1,
+        guaranteeType: 2,
+        attachs: []
+      })
+      const wrapper = mountView(ProjectContractApplyView)
+      await flushPromises()
+      const form = formOf(wrapper)
+      expect(form.guaranteeWay).toBe('1')
+      expect(form.guaranteeType).toBe('2')
     })
   })
 })

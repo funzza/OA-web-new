@@ -1,13 +1,6 @@
 /**
  * 工程项目请款申请表单状态与流程动作编排
- * 对照旧前端 ProjectFundsApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - data.form 字段与校验规则：:340-523
- * - 万元金额五位数提示 watch：:537-588（6 处）
- * - 六状态量：:621-646；init（含 attachType 字典）：:663-685
- * - getDetail（wfBaseMsg + projectFunds 双层回填、附件类型反选）：:761-798
- * - onProjectOk（bidDate/contractPeriod 回填）：:808-814
- * - initformInfo（projectFunds 嵌套 + attachs + wfBaseMsg 五键）：:840-864
- * - 保存（无校验）/ 提交（先查项目再 validateForm）：:866-933
+ * 对照旧前端 ProjectFundsApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -41,7 +34,7 @@ import { PROJECT_FUNDS_RULES, validateProjectBidForm } from '../utils/projectFun
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
 /** 工程项目请款申请表单模型（旧 ProjectFundsApply.vue:340-523 data.form 扁平化） */
-export interface ProjectFundsFormModel {
+export type ProjectFundsFormModel = {
   wfInstId: string | number
   wfId: string | number
   wfTitle: string
@@ -72,7 +65,6 @@ export interface ProjectFundsFormModel {
   useDesc: string
 }
 
-/** 旧 watch 万元提示字段（ProjectFundsApply.vue:537-588） */
 const WAN_AMOUNT_KEYS = [
   'oldPrice',
   'newPrice',
@@ -158,7 +150,6 @@ export function useProjectFundsForm() {
   const form = reactive<ProjectFundsFormModel>(createForm())
   const wanPrompt = useWanAmountPrompt()
 
-  /** 旧 init:679 页面标题前缀企业名（userInfo.entName） */
   const entName = computed(() => authStore.userInfo?.entName || '')
 
   const flowState = useFlowState({
@@ -170,13 +161,25 @@ export function useProjectFundsForm() {
   })
   const isFormEdit = computed(() => flowState.value.isFormEdit)
 
-  // 旧 ProjectFundsApply.vue:16 打印按钮为注释状态，动作栏不展示打印
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: false }))
-
   const actionController = useFlowActionController({ onNavigateBack: () => router.back() })
 
   const defaultWfTitle = computed(() =>
-    buildDefaultWfTitle(form.applyManName, form.projectName, '工程项目请款申请')
+    buildDefaultWfTitle(
+      form.applyManName || authStore.userInfo?.userName,
+      form.projectName,
+      '工程项目请款申请'
+    )
+  )
+
+  watch(
+    defaultWfTitle,
+    (val) => {
+      if (isFormEdit.value || !route.query.wfInstId || !form.wfTitle) {
+        form.wfTitle = val
+      }
+    },
+    { immediate: true }
   )
 
   watch(
@@ -188,7 +191,6 @@ export function useProjectFundsForm() {
     }
   )
 
-  /** 旧 getDictValByKeyCode('attachType')：附件类型字典（:664-667） */
   async function loadAttachTypes() {
     try {
       const list = await getDictValuesApi('attachType')
@@ -198,24 +200,36 @@ export function useProjectFundsForm() {
     }
   }
 
-  /** 旧 getDetail:776-788 按已上传附件的 attachType 反选附件类型分组 */
+  /** 按已上传附件的 attachType 去重反选附件类型分组 */
   function rebuildSelectedAttachTypes() {
-    const usedKeys = new Set(
-      attachs.value.map((item) => String((item as { attachType?: unknown }).attachType))
-    )
-    selAttaList.value = attachTypeList.value.filter((type) => usedKeys.has(String(type.keyValue)))
+    const usedKeys = new Set(attachs.value.map((item) => String(item.attachType ?? '')))
+    const unique: ProjectBidDictItem[] = []
+    for (const type of attachTypeList.value) {
+      const k = String(type.keyValue ?? '')
+      if (usedKeys.has(k) && !unique.some((item) => String(item.keyValue ?? '') === k)) {
+        unique.push(type)
+      }
+    }
+    selAttaList.value = unique
   }
 
   async function initForm() {
+    Object.assign(form, createForm())
+    attachs.value = []
+    selAttaList.value = []
+    opinion.value = ''
+    switchType.value = 1
+    wanPrompt.reset()
+
     await loadAttachTypes()
     const instId = route.query.wfInstId
     if (instId && Number(instId) > 0) {
       form.wfInstId = String(instId)
       try {
         const detail = await getProjectFundsInfoApi({ wfInstId: String(instId) })
-        const data = (detail || {}) as Record<string, unknown>
-        mergeDeclaredValues(form as unknown as Record<string, unknown>, data.wfBaseMsg)
-        mergeDeclaredValues(form as unknown as Record<string, unknown>, data.projectFunds)
+        const data = detail || {}
+        mergeDeclaredValues(form, data.wfBaseMsg)
+        mergeDeclaredValues(form, data.projectFunds)
         attachs.value = (data.attachs as UploadedFileItem[]) || []
         rebuildSelectedAttachTypes()
         form.applyDate = formatDateText(form.applyDate)
@@ -227,6 +241,7 @@ export function useProjectFundsForm() {
       form.applyDate = todayDateText()
       form.applyManName = authStore.userInfo?.userName || ''
       form.applyMan = (authStore.userInfo?.userId as string) || ''
+      form.wfTitle = defaultWfTitle.value
     }
   }
 
@@ -235,7 +250,6 @@ export function useProjectFundsForm() {
     showProjectModal.value = true
   }
 
-  /** 旧 onProjectOk：回填 projectId/projectName/bidDate/contractPeriod（:808-814） */
   function handleProjectConfirm(project: BuildProjectSelectItem) {
     showProjectModal.value = false
     form.projectId = project.projectId ?? ''
@@ -244,9 +258,8 @@ export function useProjectFundsForm() {
     form.contractPeriod = project.contractPeriod ?? ''
   }
 
-  /** 旧 initformInfo：projectFunds 嵌套体 + 顶层 attachs + wfBaseMsg 五键（:840-864） */
   function buildPayload(nextStaffId?: string | number | null): ProjectBidFlowPayload {
-    const wfTitle = defaultWfTitle.value
+    const wfTitle = isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value
     const resolvedNextStaffId = nextStaffId ?? form.nextStaffId ?? ''
     const wfBaseMsg: ProjectBidWfBaseMsg = {
       wfId: form.wfId,
@@ -290,16 +303,12 @@ export function useProjectFundsForm() {
     }
   }
 
-  /** 旧 onSubmit：先查项目再表单校验（:866-879）；保存不校验（:908-921 已注释） */
   function checkBeforeSubmit(): boolean {
     if (!form.projectName) {
       ElMessage.warning('请选择项目')
       return false
     }
-    const result = validateProjectBidForm(
-      PROJECT_FUNDS_RULES,
-      form as unknown as Record<string, unknown>
-    )
+    const result = validateProjectBidForm(PROJECT_FUNDS_RULES, form)
     if (!result.valid) {
       ElMessage.warning(result.message || '信息有误，请检查。')
       return false
@@ -341,6 +350,13 @@ export function useProjectFundsForm() {
       taskId: route.query.taskId as string
     })
   const handlePrint = () => printWithFallback()
+
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
 
   onMounted(() => {
     initForm()

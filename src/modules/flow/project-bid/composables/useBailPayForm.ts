@@ -1,12 +1,6 @@
 /**
  * 保证金支付申请表单状态与流程动作编排
- * 对照旧前端 BailPayApply.vue（907 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - data.form 字段与校验规则：:287-456（outName/outAccount/outBank 必填；inName/inAccount/inBank
- *   的 required 被注释保持非必填；depositDesc 仅 branch==2 展示且必填）
- * - 万元金额五位数提示 watch：:459-483（deposit/bidAmount/transferAmount 三处）
- * - 六状态量：:511-536；init/getDetail/选单回填：:555-644
- * - initformInfo 载荷：:702-723；onSubmit（先查项目、branch==1 跳过 depositDesc）：:725-761；
- *   onSave（校验全注释直接保存）：:775-801；打印：:578-596
+ * 对照旧前端 BailPayApply.vue（907 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -30,6 +24,7 @@ import { useFlowActionController } from '@/flow/composables/useFlowActionControl
 import { printWithFallback } from '@/core/lodop'
 import type { ProjectBidDictItem } from '../types'
 import {
+  assignFormValues,
   buildDefaultWfTitle,
   formatDateText,
   mergeDeclaredValues,
@@ -44,7 +39,7 @@ import {
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
 /** 保证金支付申请表单模型（旧 BailPayApply.vue:287-438 data.form 扁平化） */
-export interface BailPayFormModel {
+export type BailPayFormModel = {
   wfInstId: string | number
   wfId: string | number
   wfTitle: string
@@ -61,7 +56,6 @@ export interface BailPayFormModel {
   deposit: string | number
   bidAmount: string | number
   transferAmount: string | number
-  /** 编辑态为 Date（旧 vue-datepicker-local 绑定），只读态为 yyyy-MM-dd 文本 */
   endDate: string | Date
   inName: string
   inAccount: string
@@ -71,10 +65,8 @@ export interface BailPayFormModel {
   outBank: string
   remark: string
   depositDesc: string
-  [key: string]: unknown
 }
 
-/** 旧 watch 万元提示字段（BailPayApply.vue:459-483） */
 const WAN_AMOUNT_KEYS = ['deposit', 'bidAmount', 'transferAmount'] as const
 
 function createForm(): BailPayFormModel {
@@ -117,12 +109,10 @@ export function useBailPayForm() {
   const attachs = ref<UploadedFileItem[]>([])
   const depositTypeList = ref<ProjectBidDictItem[]>([])
   const showProjectModal = ref(false)
-  /** 旧 data.oldViewMode（:455）：true 为万元旧视图，false 为元口径 */
   const oldViewMode = ref(false)
   const form = reactive<BailPayFormModel>(createForm())
   const wanPrompt = useWanAmountPrompt()
 
-  /** 总/分公司区分（旧 init :556 读取 $route.query.branch） */
   const branch = computed(() => route.query.branch)
 
   const flowState = useFlowState({
@@ -135,12 +125,14 @@ export function useBailPayForm() {
   const isFormEdit = computed(() => flowState.value.isFormEdit)
 
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
-
   const actionController = useFlowActionController({ onNavigateBack: () => router.back() })
 
-  /** 旧 ok computed（:495-498）：申请人_项目名_保证金支付申请，编辑态实时覆盖 wfTitle */
   const defWfTitle = computed(() =>
-    buildDefaultWfTitle(authStore.userInfo?.userName, form.bidName, '保证金支付申请')
+    buildDefaultWfTitle(
+      form.applyManName || authStore.userInfo?.userName,
+      form.bidName,
+      '保证金支付申请'
+    )
   )
   const resolvedWfTitle = computed(() => (isFormEdit.value ? defWfTitle.value : form.wfTitle))
 
@@ -160,7 +152,6 @@ export function useBailPayForm() {
         subtitle: '转出账户名称、账号与开户行'
       }
     ]
-    // 保证金配比情况说明：仅总公司（branch==2）展示（旧 :165-171）
     if (String(branch.value) === '2') {
       items.push({
         id: 'section-deposit-desc',
@@ -186,7 +177,6 @@ export function useBailPayForm() {
     return items
   })
 
-  // 旧 watch 语义：任一万元字段变更且处于编辑态时提示一次（:459-483）
   watch(
     WAN_AMOUNT_KEYS.map((key) => () => form[key]),
     (values) => {
@@ -196,7 +186,6 @@ export function useBailPayForm() {
     }
   )
 
-  // 旧 ok computed（:495-498）副作用：编辑态实时生成流程标题并写回表单；只读态保留后端标题
   watch(resolvedWfTitle, (title) => {
     if (isFormEdit.value) {
       form.wfTitle = title
@@ -204,7 +193,13 @@ export function useBailPayForm() {
   })
 
   async function initForm() {
-    // 获取保证金类型字典值（旧 :559-561）
+    Object.assign(form, createForm())
+    attachs.value = []
+    oldViewMode.value = false
+    opinion.value = ''
+    switchType.value = 1
+    wanPrompt.reset()
+
     try {
       const dictRes = await getDictValuesApi('depositType')
       depositTypeList.value = dictRes || []
@@ -217,16 +212,18 @@ export function useBailPayForm() {
       form.wfInstId = String(instId)
       try {
         const detail = await getDepPayApi({ wfInstId: String(instId) })
-        const data = (detail || {}) as Record<string, unknown>
-        // 旧 getDetail：先回填 wfBaseMsg，再回填 data（均只覆盖表单已声明键）
-        mergeDeclaredValues(form, data.wfBaseMsg as Record<string, unknown>)
+        const data = detail || {}
+        mergeDeclaredValues(form, data.wfBaseMsg)
         mergeDeclaredValues(form, data)
+        form.depositType =
+          form.depositType === null || form.depositType === undefined || form.depositType === ''
+            ? ''
+            : String(form.depositType)
         oldViewMode.value = isOldViewMode(data.transferAmountType)
         attachs.value = (data.attachs as UploadedFileItem[]) || []
         form.applyDate = formatDateText(form.applyDate)
         form.openDate = formatDateText(form.openDate)
         if (form.endDate) {
-          // 旧 :618-624：编辑态转 Date 供日期控件，只读态格式化为文本
           form.endDate = isFormEdit.value
             ? toLegacyEditDate(form.endDate)
             : formatDateText(form.endDate)
@@ -242,13 +239,11 @@ export function useBailPayForm() {
     }
   }
 
-  /** 旧 doSelectProject（:629-634）：仅编辑态可打开选单 */
   function openProjectModal() {
     if (!isFormEdit.value) return
     showProjectModal.value = true
   }
 
-  /** 旧 onProjectOk（:638-644）：回填 bidId/bidName/bidAmount/openDate */
   function handleProjectConfirm(project: BidProjectSelectItem) {
     showProjectModal.value = false
     form.bidId = project.bidId ?? ''
@@ -257,21 +252,14 @@ export function useBailPayForm() {
     form.openDate = formatDateText(project.bidOpenDate)
   }
 
-  /** 旧 initformInfo（:702-723） */
   function buildPayload(): ProjectBidFlowPayload {
-    return buildBailPayPayload(form, attachs.value, resolvedWfTitle.value) as ProjectBidFlowPayload
+    return buildBailPayPayload(form, attachs.value, resolvedWfTitle.value)
   }
 
-  /**
-   * FlowFieldGrid 编辑值合并（原地写入 reactive 表单，保持 composable 闭包内同一对象引用）
-   * 说明：FlowFieldGrid 以整件快照方式 emit update:modelValue，若由模板 v-model 直接改写
-   * 绑定会断开 composable 内部引用，故显式合并（详见任务汇报「共享层改进建议」）
-   */
-  function mergeFormUpdate(next: Record<string, unknown>) {
-    Object.assign(form, next)
+  function mergeFormUpdate(next: object) {
+    assignFormValues(form, next)
   }
 
-  /** 旧 onSave（:775-801）：校验全注释，直接保存，保存后回写 wfInstId */
   const handleSave = () =>
     actionController.saveProcess({
       onSave: async () => {
@@ -282,7 +270,6 @@ export function useBailPayForm() {
       }
     })
 
-  /** 旧 onSubmit（:725-761）：先查项目 → branch==1 跳过 depositDesc → validateForm → 选人/提交 */
   const handleSubmit = () =>
     actionController.submitProcess({
       taskId: route.query.taskId as string,
@@ -296,7 +283,6 @@ export function useBailPayForm() {
         return true
       },
       onSubmit: (staffId) => {
-        // 旧 selDealManOk（:835-844）：选人后写 nextStaffId 再提交
         if (staffId !== undefined && staffId !== null) {
           form.nextStaffId = staffId
         }
@@ -320,6 +306,19 @@ export function useBailPayForm() {
       taskId: route.query.taskId as string
     })
   const handlePrint = () => printWithFallback()
+
+  watch(
+    () => [
+      route.query.wfInstId,
+      route.query.wfId,
+      route.query.isH,
+      route.query.taskId,
+      route.query.branch
+    ],
+    () => {
+      initForm()
+    }
+  )
 
   onMounted(() => {
     initForm()

@@ -13,6 +13,7 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import { setFormField } from '../utils/projectBidPure'
 import { useProjectPayForm } from '../composables/useProjectPayForm'
 const route = useRoute()
 const {
@@ -44,7 +45,7 @@ const { visible: wanAmountVisible, confirm: confirmWanAmount } = wanPrompt
 
 /** FlowFieldGrid 字段变更：直接写回响应式表单（旧 formatField 的 field.value = value） */
 function handleFieldChange(key: string, value: unknown) {
-  ;(form as Record<string, unknown>)[key] = value
+  setFormField(form, key, value)
 }
 
 const baseFields = computed<FlowFieldSchema[]>(() => [

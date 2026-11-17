@@ -168,10 +168,12 @@ function handleConfirm() {
 }
 
 function onCancel() {
+  emit('update:visible', false)
   emit('cancel')
 }
 
 function onVisibleChange(val: boolean) {
+  emit('update:visible', val)
   if (!val) emit('cancel')
 }
 
@@ -179,6 +181,8 @@ watch(
   () => props.visible,
   (val) => {
     if (val) {
+      keyword.value = ''
+      registrant.value = ''
       selectedBidId.value = ''
       selectedProject.value = null
       pageNo.value = 1

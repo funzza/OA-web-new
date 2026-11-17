@@ -109,8 +109,8 @@ const depositDescFields = computed<FlowFieldSchema[]>(() => [
 ])
 
 /** 分节编号与显隐统一取自 composable 的 sections（branch==2 时插入保证金配比分节） */
-const sectionNumbers = computed<Record<string, string>>(() => {
-  const map: Record<string, string> = {}
+const sectionNumbers = computed<{ [sectionId: string]: string }>(() => {
+  const map: { [sectionId: string]: string } = {}
   sections.value.forEach((item) => {
     map[item.id] = item.number
   })

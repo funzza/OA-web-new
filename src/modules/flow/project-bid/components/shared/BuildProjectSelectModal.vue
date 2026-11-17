@@ -208,6 +208,8 @@ watch(
   () => props.visible,
   (val) => {
     if (val) {
+      keyword.value = ''
+      registrant.value = ''
       selectedProjectId.value = ''
       selectedProject.value = null
       pageNo.value = 1

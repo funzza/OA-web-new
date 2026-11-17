@@ -118,12 +118,14 @@ export function isRequiredFilled(value: unknown): boolean {
  * 扁平化 { value } 包装的表单对象（旧 initformInfo/getUploadData 公共首步）
  * 例：BailPayApply.vue:702-708、ForeignBusiCert.vue:430-437
  */
-export function flattenWrappedForm<T extends Record<string, { value?: unknown }>>(
-  form: T
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
+export function flattenWrappedForm<T extends object>(form: T): { [K in keyof T]: unknown } {
+  const result = {} as { [K in keyof T]: unknown }
   for (const [key, field] of Object.entries(form || {})) {
-    result[key] = field?.value
+    const val =
+      field && typeof field === 'object' && 'value' in field
+        ? Reflect.get(field, 'value')
+        : undefined
+    Reflect.set(result, key, val)
   }
   return result
 }
@@ -132,21 +134,35 @@ export function flattenWrappedForm<T extends Record<string, { value?: unknown }>
  * 「仅回填表单已声明键」合并（旧 getDetail 公共模式）
  * 例：BailPayApply.vue:609-613（res.data 覆盖 this.form 已声明键）
  * 注意：旧代码用 hasOwnProperty 判定，未声明的响应字段直接丢弃，行为原样保留。
- * source 容错为 unknown：各表单详情响应子实体（wfBaseMsg/业务体）为松散类型，
- * 非对象入参按无数据跳过，避免消费方重复强转。
  */
-export function mergeDeclaredValues<T extends Record<string, unknown>>(
-  target: T,
-  source: unknown
-): T {
+export function mergeDeclaredValues<T extends object>(target: T, source: unknown): T {
   if (!source || typeof source !== 'object') return target
-  const bag = target as Record<string, unknown>
-  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(source)) {
     if (Object.prototype.hasOwnProperty.call(target, key)) {
-      bag[key] = value
+      Reflect.set(target, key, value)
     }
   }
   return target
+}
+
+/**
+ * 安全写入表单单个已声明字段（供 FlowFieldGrid @change 单键写回使用）
+ */
+export function setFormField<T extends object>(target: T, key: string, value: unknown): void {
+  if (Object.prototype.hasOwnProperty.call(target, key)) {
+    Reflect.set(target, key, value)
+  }
+}
+
+/**
+ * 安全合并已声明字段补丁（供 FlowFieldGrid @update:model-value 或联动 patch 使用）
+ */
+export function assignFormValues<T extends object>(target: T, patch: object): void {
+  for (const [key, value] of Object.entries(patch)) {
+    if (Object.prototype.hasOwnProperty.call(target, key)) {
+      Reflect.set(target, key, value)
+    }
+  }
 }
 
 /**

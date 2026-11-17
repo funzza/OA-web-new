@@ -1,10 +1,6 @@
 /**
  * 投标立项表单状态与流程动作编排（/flow/bidproject）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/bid_manage/BidProject.vue:402-616（表单字段与校验声明）
- * - :750-796（init 字典/省份/资质大类/新建默认值）、:816-907（getProject 详情回填）
- * - :909-996（资质四级联动 /sys/aptitude/listByUp）、:1033-1069（getUploadData）
- * - :1091-1172（onSubmit 校验）、:1174-1240（onSave 免校验直存）、:1374-1392（打印）
+ * 对照旧前端 BidProject.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -28,7 +24,12 @@ import { useWanAmountPrompt } from './useWanAmountPrompt'
 import { printWithFallback } from '@/core/lodop'
 import type { UploadedFileItem } from '@/api/file'
 import type { ProjectBidFormWfBaseMsg, ProjectBidDictItem } from '../types'
-import { withAttachFileType, formatDateText, buildDefaultWfTitle } from '../utils/projectBidPure'
+import {
+  assignFormValues,
+  withAttachFileType,
+  formatDateText,
+  buildDefaultWfTitle
+} from '../utils/projectBidPure'
 import {
   BID_PROJECT_FIELD_RULES,
   BID_PROJECT_PARTNER_KEYS,
@@ -44,8 +45,8 @@ import {
   type BidAptitudeRow
 } from '../utils/bidDetectionPure'
 
-/** 投标立项表单模型（字段与旧 data.form 逐字对齐，附件外均为字符串标量） */
-export interface BidProjectFormModel {
+/** 投标立项表单模型（字段与旧 data.form 逐字对齐） */
+export type BidProjectFormModel = {
   attachs: UploadedFileItem[]
   bidId: string
   wfInstId: string
@@ -79,32 +80,10 @@ export interface BidProjectFormModel {
   partnerRela: string
   partnerType: string
   partnerDesc: string
-  [key: string]: unknown
 }
 
-export function useBidProjectFlowForm() {
-  const route = useRoute()
-  const router = useRouter()
-  const authStore = useAuthStore()
-
-  const switchType = ref(1)
-  const opinion = ref('')
-  const attachs = ref<UploadedFileItem[]>([])
-  const info = ref<BidAptitudeRow[]>([createBidAptitudeRow(true)])
-  const provinces = ref<AreaItem[]>([])
-  const cities = ref<AreaItem[]>([])
-  const qualBigCate = ref<QualInfoItem[]>([])
-  const tenderMethodOptions = ref<ProjectBidDictItem[]>([])
-  const projectCateOptions = ref<ProjectBidDictItem[]>([])
-  const otherProjectCate = ref('')
-  const isOtherProject = ref(false)
-  const branch = ref<string | number>('')
-
-  /** 万元金额五位数提示（旧 :651-666 projectCost/costIncome 双 watch） */
-  const wanAmount = useWanAmountPrompt()
-
-  // 表单默认值（旧 BidProject.vue:402-616 data.form，逐字段对齐；费用类旧默认 '0'）
-  const form = reactive<BidProjectFormModel>({
+function createDefaultForm(): BidProjectFormModel {
+  return {
     attachs: [],
     bidId: '',
     wfInstId: '',
@@ -138,7 +117,29 @@ export function useBidProjectFlowForm() {
     partnerRela: '',
     partnerType: '',
     partnerDesc: ''
-  })
+  }
+}
+
+export function useBidProjectFlowForm() {
+  const route = useRoute()
+  const router = useRouter()
+  const authStore = useAuthStore()
+
+  const switchType = ref(1)
+  const opinion = ref('')
+  const attachs = ref<UploadedFileItem[]>([])
+  const info = ref<BidAptitudeRow[]>([createBidAptitudeRow(true)])
+  const provinces = ref<AreaItem[]>([])
+  const cities = ref<AreaItem[]>([])
+  const qualBigCate = ref<QualInfoItem[]>([])
+  const tenderMethodOptions = ref<ProjectBidDictItem[]>([])
+  const projectCateOptions = ref<ProjectBidDictItem[]>([])
+  const otherProjectCate = ref('')
+  const isOtherProject = ref(false)
+  const branch = ref<string | number>('')
+
+  const wanAmount = useWanAmountPrompt()
+  const form = reactive<BidProjectFormModel>(createDefaultForm())
   const wfBaseMsg = reactive<ProjectBidFormWfBaseMsg>({
     importance: '1',
     wfTitle: '',
@@ -161,8 +162,6 @@ export function useBidProjectFlowForm() {
     buildDefaultWfTitle(form.applyManName, form.projectName, '项目登记申请')
   )
 
-  /* ---------------- 基础数据加载 ---------------- */
-
   async function loadDicts() {
     const [tenderMethod, projectCate] = await Promise.all([
       getDictValuesApi('tenderMethod'),
@@ -173,41 +172,25 @@ export function useBidProjectFlowForm() {
   }
 
   async function loadProvinces() {
-    try {
-      provinces.value = await listProvinceApi()
-    } catch {
-      provinces.value = []
-    }
+    provinces.value = await listProvinceApi().catch(() => [])
   }
 
-  /** 资质大类（旧 getInfoList(0)，/sys/aptitude/listByUp） */
   async function loadBigCates() {
-    try {
-      qualBigCate.value = await listQualInfoByUpApi({ upAptitudeId: 0 })
-    } catch {
-      qualBigCate.value = []
-    }
+    qualBigCate.value = await listQualInfoByUpApi({ upAptitudeId: 0 }).catch(() => [])
   }
 
   async function loadCities(upAreaId: unknown) {
-    try {
-      cities.value = await listSubAreaApi(upAreaId as string | number)
-    } catch {
+    if (upAreaId === null || upAreaId === undefined || upAreaId === '') {
       cities.value = []
+      return
     }
+    cities.value = await listSubAreaApi(upAreaId as string | number).catch(() => [])
   }
 
   async function loadQualOptions(upAptitudeId: string | number) {
-    try {
-      return await listQualInfoByUpApi({ upAptitudeId })
-    } catch {
-      return []
-    }
+    return listQualInfoByUpApi({ upAptitudeId }).catch(() => [])
   }
 
-  /* ---------------- 资质四级联动 ---------------- */
-
-  /** 详情回填后按行级联加载（旧 getProject 的 setTimeout 0/1000/2000 错峰加载，此处按序 await 等效） */
   async function loadQualCascade(idx: number) {
     const row = info.value[idx]
     if (!row) return
@@ -216,11 +199,10 @@ export function useBidProjectFlowForm() {
       const upId = row[field]
       if (!upId) continue
       const options = await loadQualOptions(upId)
-      Object.assign(row, buildAptitudeCascadePatch(field, options))
+      Object.assign(row, buildAptitudeCascadePatch(field, options, true))
     }
   }
 
-  /** 行字段变更（旧 selBigCate/selQualType/selQualType1；第四级为叶子无联动） */
   async function handleRowChange(payload: {
     index: number
     field: BidAptitudeField
@@ -230,8 +212,8 @@ export function useBidProjectFlowForm() {
     if (!row) return
     row[payload.field] = payload.value
     if (payload.field === 'aptitudeLevel1') return
-    const options = await loadQualOptions(payload.value)
-    Object.assign(row, buildAptitudeCascadePatch(payload.field, options))
+    const options = payload.value ? await loadQualOptions(payload.value) : []
+    Object.assign(row, buildAptitudeCascadePatch(payload.field, options, false))
   }
 
   function handleAddAptitude() {
@@ -242,9 +224,6 @@ export function useBidProjectFlowForm() {
     info.value.splice(index, 1)
   }
 
-  /* ---------------- 字段联动 ---------------- */
-
-  /** 项目类别选择（旧 selProjectCate：回填名称并判定“其他”类别） */
   function handleProjectCateChange(value: string | number | null) {
     const val = value === null ? '' : String(value)
     form.projectCate = val
@@ -253,46 +232,53 @@ export function useBidProjectFlowForm() {
     isOtherProject.value = match ? isOtherProjectCateName(match.valueName) : false
   }
 
-  /** 省份切换联动城市（旧 getCurCities） */
+  /** 省份切换联动城市（旧 getCurCities，切换省份时同步清空旧城市 ID 与名称） */
   function handleProvinceChange(value: string | number | null) {
     form.province = value === null ? '' : String(value)
+    form.city = ''
+    form.cityName = ''
     loadCities(form.province)
   }
 
-  /** FlowFieldGrid 内置控件回写（保持同一响应式表单对象，供 composable 闭包读取） */
-  function handleFormUpdate(next: Record<string, unknown>) {
-    Object.assign(form, next)
+  function handleFormUpdate(next: object) {
+    assignFormValues(form, next)
   }
 
-  /* ---------------- 详情回填 ---------------- */
-
   async function loadDetail() {
-    const res = await getBidProjectByWfInstIdApi({ wfInstId: form.wfInstId as string })
+    const res = await getBidProjectByWfInstIdApi({ wfInstId: form.wfInstId })
     await loadCities(res.province)
     attachs.value = withAttachFileType((res.attachs || []) as UploadedFileItem[])
-    const backfill = backfillBidProjectDetail(
-      res,
-      form as unknown as Record<string, unknown>,
-      wfBaseMsg as unknown as Record<string, unknown>
-    )
-    info.value = backfill.info as unknown as BidAptitudeRow[]
+    const backfill = backfillBidProjectDetail(res, form, wfBaseMsg)
+    info.value = backfill.info
     await Promise.all(backfill.info.map((_row, idx) => loadQualCascade(idx)))
-    // 开标时间：编辑态转 Date 供日期选择器，只读态格式化文本（旧 :889-895）
     if (form.bidOpenDate) {
       form.bidOpenDate = isFormEdit.value
         ? new Date(form.bidOpenDate as string)
         : formatDateText(form.bidOpenDate)
     }
-    // 项目类别“其他”拆分（旧 :896-904）
     if (backfill.isOtherProject) {
       isOtherProject.value = true
       otherProjectCate.value = backfill.otherProjectCate
       form.projectCate = backfill.projectCateCode
       form.projectCateName = '其他类别'
+    } else {
+      isOtherProject.value = false
+      otherProjectCate.value = ''
     }
   }
 
   async function initForm() {
+    Object.assign(form, createDefaultForm())
+    Object.assign(wfBaseMsg, { importance: '1', wfTitle: '', wfId: '', nextStaffId: '' })
+    attachs.value = []
+    info.value = [createBidAptitudeRow(true)]
+    cities.value = []
+    otherProjectCate.value = ''
+    isOtherProject.value = false
+    opinion.value = ''
+    switchType.value = 1
+    wanAmount.reset()
+
     branch.value = (route.query.branch as string) ?? ''
     await Promise.all([loadDicts(), loadProvinces(), loadBigCates()])
     const wfInstId = route.query.wfInstId
@@ -303,47 +289,37 @@ export function useBidProjectFlowForm() {
       const user = authStore.userInfo
       form.applyManName = user?.userName ?? ''
       form.applyMan = user?.userId ?? ''
-      form.province = (user?.provinceId as string) ?? ''
+      form.province =
+        user?.provinceId !== undefined && user?.provinceId !== null && user?.provinceId !== ''
+          ? String(user.provinceId)
+          : ''
       await loadCities(form.province)
-      wfBaseMsg.wfId = route.query.wfId as string
+      wfBaseMsg.wfId = (route.query.wfId as string) || ''
     }
   }
 
-  /* ---------------- 保存 / 提交 ---------------- */
-
   function buildPayload(withCateName: boolean): BidProjectSavePayload {
-    return buildBidProjectPayload(
-      form as unknown as Record<string, unknown>,
-      wfBaseMsg as unknown as Record<string, unknown>,
-      info.value as unknown as Array<Record<string, unknown>>,
-      {
-        defWfTitle: defWfTitle.value,
-        isOtherProject: isOtherProject.value,
-        otherProjectCate: otherProjectCate.value,
-        withCateName,
-        // 附件列表（旧 getUploadData 的 params.attachs = form.attachs.value，:1038-1039）
-        attachs: attachs.value as Array<Record<string, unknown>>
-      }
-    ) as BidProjectSavePayload
+    return buildBidProjectPayload(form, wfBaseMsg, info.value, {
+      defWfTitle: defWfTitle.value,
+      isOtherProject: isOtherProject.value,
+      otherProjectCate: otherProjectCate.value,
+      withCateName,
+      attachs: attachs.value
+    })
   }
 
-  /** 提交前完整校验（旧 onSubmit :1091-1172） */
   function checkSubmit(): boolean {
     const warn = (msg: string) => {
       ElMessage.warning(msg)
       return false
     }
     const partnerSkip = Number(branch.value) === 1 ? BID_PROJECT_PARTNER_KEYS : []
-    const formCheck = validateLegacyForm(
-      BID_PROJECT_FIELD_RULES,
-      form as unknown as Record<string, unknown>,
-      partnerSkip
-    )
+    const formCheck = validateLegacyForm(BID_PROJECT_FIELD_RULES, form, partnerSkip)
     if (!formCheck.valid) return warn(formCheck.message)
     if (!hasAttachType(attachs.value, 1)) return warn('请上传招标公告截图！')
     if (!hasAttachType(attachs.value, 2)) return warn('请上传招标文件！')
     if (!hasAttachType(attachs.value, 3)) return warn('请上传清单文件！')
-    if (!isBidAptitudeComplete(info.value as unknown as Array<Record<string, unknown>>)) {
+    if (!isBidAptitudeComplete(info.value)) {
       return warn('请将资质信息填写完整！')
     }
     if (isOtherProject.value && !otherProjectCate.value) {
@@ -355,7 +331,6 @@ export function useBidProjectFlowForm() {
 
   const handleSave = () =>
     actionController.saveProcess({
-      // 旧 onSave 校验全部注释仅直存，保留“其他项目类别”必填（:1174-1240）
       validate: () => {
         if (isOtherProject.value && !otherProjectCate.value) {
           ElMessage.error('您选择的其他项目，请填写项目类别')
@@ -394,7 +369,7 @@ export function useBidProjectFlowForm() {
   const handleRecall = () => actionController.recallProcess(route.query.taskId as string)
   const handleCancel = () =>
     actionController.cancelProcess({
-      wfInstId: form.wfInstId as string,
+      wfInstId: form.wfInstId,
       note: opinion.value,
       taskId: route.query.taskId as string
     })
@@ -402,20 +377,17 @@ export function useBidProjectFlowForm() {
 
   watch(
     () => form.projectCost,
-    (val) => {
-      wanAmount.checkAmount('projectCost', val, isFormEdit.value)
-    }
+    (val) => wanAmount.checkAmount('projectCost', val, isFormEdit.value)
   )
   watch(
     () => form.costIncome,
-    (val) => {
-      wanAmount.checkAmount('costIncome', val, isFormEdit.value)
-    }
+    (val) => wanAmount.checkAmount('costIncome', val, isFormEdit.value)
   )
-
-  onMounted(() => {
-    initForm()
-  })
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => initForm()
+  )
+  onMounted(() => initForm())
 
   return {
     form,

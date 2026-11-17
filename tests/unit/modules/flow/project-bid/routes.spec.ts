@@ -60,4 +60,11 @@ describe('T-0051 路由表：D17.1 重名修复回归', () => {
     // 两者不是同一条路由记录
     expect(funds.matched[0]).not.toBe(cert.matched[0])
   })
+
+  it('全部 14 条流程路由均配置 meta.skipMenuAuth = true（防止直接跳 /auth/noauth）', () => {
+    expect(flowProjectBidRoutes).toHaveLength(14)
+    for (const route of flowProjectBidRoutes) {
+      expect(route.meta?.skipMenuAuth, `route ${route.path} 缺少 skipMenuAuth: true`).toBe(true)
+    }
+  })
 })

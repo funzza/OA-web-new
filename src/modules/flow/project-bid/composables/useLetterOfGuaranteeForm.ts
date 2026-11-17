@@ -1,12 +1,6 @@
 /**
  * 项目保函开具申请表单状态与流程动作编排
- * 对照旧前端 LetterOfGuaranteeApply.vue（1382 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - data.form 字段：:676-813（保函要素、费用、开具要求三组；validityType 初始 null）
- * - 亿元金额提示 watch（单位为元）：:836-845；选单回填 onProjectOk：:1070-1078
- * - getDetail（projectGuaranteeApplicationExtend + attachList + 日期格式化）：:1027-1059
- * - initformInfo（空串转 null + 日期转毫秒 + extend/attachList/wfBaseMsg 五键）：:1126-1161
- * - onSubmit（先查项目；时长/截止日期二选一与转开银行拦截已被旧代码移除）：:1163-1197
- * - onSave 直接保存：:1212-1224；打印：:1012-1025
+ * 对照旧前端 LetterOfGuaranteeApply.vue（1382 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -28,10 +22,12 @@ import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
 import {
+  assignFormValues,
   buildDefaultWfTitle,
   formatDateText,
   joinProvinceCity,
   mergeDeclaredValues,
+  setFormField,
   todayDateText
 } from '../utils/projectBidPure'
 import {
@@ -44,7 +40,7 @@ import {
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
 /** 项目保函开具申请表单模型（旧 LetterOfGuaranteeApply.vue:676-813 data.form 扁平化） */
-export interface LetterOfGuaranteeFormModel {
+export type LetterOfGuaranteeFormModel = {
   wfInstId: string | number
   wfId: string | number
   wfTitle: string
@@ -80,7 +76,6 @@ export interface LetterOfGuaranteeFormModel {
   desiredIssuanceDate: string
   requiresTransferIssuance: boolean | ''
   remark: string
-  [key: string]: unknown
 }
 
 function createForm(): LetterOfGuaranteeFormModel {
@@ -169,16 +164,17 @@ export function useLetterOfGuaranteeForm() {
   const isFormEdit = computed(() => flowState.value.isFormEdit)
 
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
-
   const actionController = useFlowActionController({ onNavigateBack: () => router.back() })
 
-  /** 旧 ok computed（:857-860）：申请人_项目名_项目保函开具申请，编辑态实时覆盖 wfTitle */
   const defWfTitle = computed(() =>
-    buildDefaultWfTitle(authStore.userInfo?.userName, form.projectName, '项目保函开具申请')
+    buildDefaultWfTitle(
+      form.applyManName || authStore.userInfo?.userName,
+      form.projectName,
+      '项目保函开具申请'
+    )
   )
   const resolvedWfTitle = computed(() => (isFormEdit.value ? defWfTitle.value : form.wfTitle))
 
-  // 旧 watch：保函开具金额单位为元，达 1 亿元（100000000）且编辑态时提示一次（:836-845）
   watch(
     () => form.guaranteeAmountYuan,
     (val) => {
@@ -188,7 +184,6 @@ export function useLetterOfGuaranteeForm() {
     }
   )
 
-  // 旧 ok computed（:857-860）副作用：编辑态实时生成流程标题并写回表单；只读态保留后端标题
   watch(resolvedWfTitle, (title) => {
     if (isFormEdit.value) {
       form.wfTitle = title
@@ -196,17 +191,24 @@ export function useLetterOfGuaranteeForm() {
   })
 
   async function initForm() {
+    Object.assign(form, createForm())
+    attachs.value = []
+    opinion.value = ''
+    switchType.value = 1
+    wanPrompt.reset()
+
     const instId = route.query.wfInstId
     if (instId) {
       form.wfInstId = String(instId)
       try {
         const detail = await getProjectGuaranteeInfoApi({ wfInstId: String(instId) })
-        const data = (detail || {}) as Record<string, unknown>
-        // 旧 getDetail：先回填 wfBaseMsg，再回填 projectGuaranteeApplicationExtend
-        mergeDeclaredValues(form, data.wfBaseMsg as Record<string, unknown>)
-        mergeDeclaredValues(form, data.projectGuaranteeApplicationExtend as Record<string, unknown>)
+        const data = detail || {}
+        mergeDeclaredValues(form, data.wfBaseMsg)
+        mergeDeclaredValues(form, data.projectGuaranteeApplicationExtend)
         attachs.value = (data.attachList as UploadedFileItem[]) || []
-        // 旧 :1048-1054：日期字段统一格式化为 yyyy-MM-dd（validityStartDate 旧表单未声明，原样丢弃）
+        // 兼容后端 Jackson2Object null -> "" 空串回填
+        form.requiresTransferIssuance = Boolean(form.requiresTransferIssuance)
+        if (form.validityType === '') form.validityType = null
         form.applyDate = formatDateText(form.applyDate)
         form.validityEndDate = formatDateText(form.validityEndDate)
         form.desiredIssuanceDate = formatDateText(form.desiredIssuanceDate)
@@ -221,16 +223,11 @@ export function useLetterOfGuaranteeForm() {
     }
   }
 
-  /** 旧 doSelectProject（:1061-1066）：仅编辑态可打开选单 */
   function openProjectModal() {
     if (!isFormEdit.value) return
     showProjectModal.value = true
   }
 
-  /**
-   * 旧 onProjectOk（:1070-1078）：回填 projectId/projectName/projectAddress(省市拼接)/
-   * bidDate/bidPrice/period（后三项为选单原始值，旧代码不做格式化，提交侧亦不转换）
-   */
   function handleProjectConfirm(project: BuildProjectSelectItem) {
     showProjectModal.value = false
     form.projectId = project.projectId ?? ''
@@ -241,41 +238,28 @@ export function useLetterOfGuaranteeForm() {
     form.period = project.period ?? ''
   }
 
-  /** 旧 initformInfo（:1126-1161） */
   function buildPayload(): ProjectBidFlowPayload {
-    return buildGuaranteePayload(
-      form,
-      attachs.value,
-      resolvedWfTitle.value
-    ) as ProjectBidFlowPayload
+    return buildGuaranteePayload(form, attachs.value, resolvedWfTitle.value)
   }
 
-  /** FlowFieldGrid 编辑值合并（原地写入 reactive 表单，保持 composable 闭包内同一对象引用） */
-  function mergeFormUpdate(next: Record<string, unknown>) {
-    Object.assign(form, next)
+  function mergeFormUpdate(next: object) {
+    assignFormValues(form, next)
   }
 
-  /**
-   * 字段变更联动（旧各字段 @input/@change 处理器）
-   * 顺序：先 checkProjectIdAndWarn 守卫（:943-952），再写入表单值，最后执行字段自身联动
-   * 兼容两条入口：FlowFieldGrid 内建控件（update 事件已合并，此处重复赋值等价）与
-   * 自定义插槽控件（插槽直接派发本事件完成赋值）
-   */
   function handleFieldChange(key: string, value: unknown) {
     let nextValue = value
     if (GUARANTEE_PROJECT_GUARD_KEYS.includes(key) && !form.projectId) {
       ElMessage.warning('请先选择保函开具的相关项目')
-      nextValue = ''
+      nextValue = key === 'requiresTransferIssuance' ? false : ''
     }
-    form[key] = nextValue
+    setFormField(form, key, nextValue)
     const effect = resolveGuaranteeFieldEffects(key, form)
     if (effect.warning) {
       ElMessage.warning(effect.warning)
     }
-    Object.assign(form, effect.patch)
+    assignFormValues(form, effect.patch)
   }
 
-  /** 旧 onSave（:1212-1224）：直接保存，保存后回写 wfInstId */
   const handleSave = () =>
     actionController.saveProcess({
       onSave: async () => {
@@ -286,7 +270,6 @@ export function useLetterOfGuaranteeForm() {
       }
     })
 
-  /** 旧 onSubmit（:1163-1197）：先查项目，再选人/提交 */
   const handleSubmit = () =>
     actionController.submitProcess({
       taskId: route.query.taskId as string,
@@ -323,6 +306,13 @@ export function useLetterOfGuaranteeForm() {
       taskId: route.query.taskId as string
     })
   const handlePrint = () => printWithFallback()
+
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
 
   onMounted(() => {
     initForm()

@@ -1,9 +1,7 @@
 /**
  * 项目开销续户申请表单 composable
- * 对照旧前端 AccountBusi.vue（963 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * 接口：/busi/accoutbusi/{info,save,submit}（旧后端路径拼写少一个 n，契约零改动原样保留）
- * 落实：万元金额五位数提示（旧 :544-551 watch bidPrice）、多选字典三组
- * （accountDatum/openType/accountType）、保存后回写 wfInstId（旧 :852）
+ * 对照旧前端 AccountBusi.vue（963 行）
+ * 接口：/busi/accoutbusi/{info,save,submit}
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'
@@ -33,7 +31,7 @@ import {
 import type { ProjectBidDictItem } from '../types'
 import type { FlowSectionItem } from '@/flow/types'
 
-/** 开销续户表单模型（旧 data.form 扁平化；type 别名以获得隐式索引签名） */
+/** 开销续户表单模型 */
 export type AccountBusiFormModel = {
   nextStaffId: string | number | null
   wfInstId: string | number | null
@@ -65,7 +63,6 @@ function createInitialForm(): AccountBusiFormModel {
     wfInstId: '',
     wfId: '',
     wfTitle: '',
-    // 旧 data.form 两个多选默认空数组（AccountBusi.vue:334-355）
     accoutTypeList: [],
     openTypeList: [],
     importance: '1',
@@ -97,7 +94,6 @@ export function useAccountBusiForm() {
   const attachs = ref<UploadedFileItem[]>([])
   const projectSelectVisible = ref(false)
 
-  // 三组字典：所需资料 / 开户类型 / 流程类型（旧 init:567-577）
   const accountDatumOptions = ref<ProjectBidDictItem[]>([])
   const openTypeOptions = ref<ProjectBidDictItem[]>([])
   const accoutTypeOptions = ref<ProjectBidDictItem[]>([])
@@ -113,34 +109,31 @@ export function useAccountBusiForm() {
   })
 
   const isFormEdit = computed(() => flowState.value.isFormEdit)
-
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
 
   const actionController = useFlowActionController({
     onNavigateBack: () => router.back()
   })
 
-  // 旧 ok computed（:479-500）：wfTitle = 用户名_项目名_类型名拼接申请（纯函数化）
   const defaultWfTitle = computed(() =>
     buildAccountBusiWfTitle(
-      form.applyManName,
+      form.applyManName || authStore.userInfo?.userName || '',
       form.projectName,
       form.accoutTypeList,
       accoutTypeOptions.value
     )
   )
 
-  // 旧 ok computed 副作用：模板渲染即把生成标题写回 form.wfTitle（旧 :498），
-  // 因此详情回填的 wfTitle 会被覆盖；此处以 watch 原样复刻该行为
   watch(
     defaultWfTitle,
     (val) => {
-      form.wfTitle = val
+      if (isFormEdit.value || !route.query.wfInstId || !form.wfTitle) {
+        form.wfTitle = val
+      }
     },
     { immediate: true }
   )
 
-  // 万元金额五位数提示（旧 :544-551 watch + :242-244 b-modal）
   const wanAmount = useWanAmountPrompt()
   watch(
     () => form.bidPrice,
@@ -165,7 +158,6 @@ export function useAccountBusiForm() {
     { id: 'section-attach', number: '03', title: '附件区域', subtitle: '相关证明材料上传与查看' }
   ]
 
-  /** 旧 init（:566-594）：三组字典 + 详情/新建分支 */
   async function loadDicts() {
     const [datum, openType, accoutType] = await Promise.all([
       getDictValuesApi('accountDatum'),
@@ -177,41 +169,57 @@ export function useAccountBusiForm() {
     accoutTypeOptions.value = accoutType || []
   }
 
-  /** 旧 getDetail（:615-654）：wfBaseMsg/accoutBusi 回填 + attaches + 多选 split */
   async function loadDetail() {
     if (form.wfInstId && Number(form.wfInstId) > 0) {
-      const detail = await getAccountBusiInfoApi({ wfInstId: form.wfInstId as string })
-      applyWfBaseMsgValues(
-        form as unknown as Record<string, unknown>,
-        detail?.wfBaseMsg as Record<string, unknown> | undefined
-      )
-      mergeDeclaredValues(
-        form as unknown as Record<string, unknown>,
-        detail?.accoutBusi as Record<string, unknown> | undefined
-      )
-      // 旧代码附件读取键为 attaches（:621），与提交键一致
-      attachs.value = (detail?.attaches as UploadedFileItem[]) || []
+      const detail = await getAccountBusiInfoApi({ wfInstId: String(form.wfInstId) })
+      applyWfBaseMsgValues(form, detail?.wfBaseMsg)
+      mergeDeclaredValues(form, detail?.accoutBusi)
+      attachs.value = (detail?.attaches || []).map((item) => ({
+        fileId: item.fileId ?? '',
+        fileName: String(item.fileName ?? ''),
+        filePath: item.filePath,
+        url: item.url
+      }))
 
-      // 所需资料多选统一规整为字符串（旧 getDetail:632-637 parseInt 后回填；
-      // 新实现提交侧统一转数字，见 buildAccountBusiPayload）
-      form.accountDatumList = (form.accountDatumList || []).map((item) => String(item))
+      // 规整后端 StmAccountBusiServiceImpl List.toString() 拆分产生的首尾空格
+      form.accountDatumList = (form.accountDatumList || [])
+        .map((item) => String(item).trim())
+        .filter(Boolean)
 
-      // 流程类型/开户类型多选 split（旧 :640-649）
-      const accoutType = (detail?.accoutBusi as Record<string, unknown> | undefined)?.accoutType
+      const accoutType = detail?.accoutBusi?.accoutType
       if (accoutType !== undefined && accoutType !== null && accoutType !== '') {
-        form.accoutTypeList = String(accoutType).split(',')
+        form.accoutTypeList = String(accoutType)
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
       }
-      const openType = (detail?.accoutBusi as Record<string, unknown> | undefined)?.openType
+      const openType = detail?.accoutBusi?.openType
       if (openType !== undefined && openType !== null && openType !== '') {
-        form.openTypeList = String(openType).split(',')
+        form.openTypeList = String(openType)
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
       }
     } else {
       form.wfId = (route.query.wfId as string) || ''
       form.applyDate = todayDateText()
       form.applyManName = authStore.userInfo?.userName || ''
-      form.applyMan = (authStore.userInfo?.userId as string) || ''
+      form.applyMan = authStore.userInfo?.userId ?? ''
       form.orgName = authStore.userInfo?.orgName || ''
+      form.wfTitle = defaultWfTitle.value
     }
+  }
+
+  async function initForm() {
+    Object.assign(form, createInitialForm())
+    attachs.value = []
+    opinion.value = ''
+    switchType.value = 1
+    projectSelectVisible.value = false
+    wanAmount.reset()
+    form.wfInstId = (route.query.wfInstId as string) || ''
+    await loadDicts()
+    await loadDetail()
   }
 
   function openProjectSelect() {
@@ -219,25 +227,23 @@ export function useAccountBusiForm() {
     projectSelectVisible.value = true
   }
 
-  /** 旧 onProjectOk（:699-708）：项目所在地 = provinceName + cityName */
   function handleProjectConfirm(project: BuildProjectSelectItem) {
     projectSelectVisible.value = false
-    form.projectId = (project.projectId ?? '') as string | number
-    form.projectName = (project.projectName ?? '') as string
-    form.bidDate = (project.bidDate ?? '') as string | number
-    form.bidPrice = (project.bidPrice ?? '') as string | number
+    form.projectId = project.projectId ?? ''
+    form.projectName = project.projectName ?? ''
+    form.bidDate = project.bidDate ?? ''
+    form.bidPrice = project.bidPrice ?? ''
     form.projectAddress = joinProvinceCity(project.provinceName, project.cityName)
-    form.contractor = (project.contractor ?? '') as string
-    form.contractorPhone = (project.contractorPhone ?? '') as string | number
+    form.contractor = project.contractor ?? ''
+    form.contractorPhone = project.contractorPhone ?? ''
   }
 
   function handleProjectCancel() {
     projectSelectVisible.value = false
   }
 
-  /** 旧 onSubmit（:772-831）：validateForm + 注销分公司分支三项补充校验 */
   function checkBeforeSubmit(): boolean {
-    const res = validateAccountBusiForm(form as unknown as Record<string, unknown>)
+    const res = validateAccountBusiForm(form)
     if (!res.valid) {
       ElMessage.warning(res.message)
       return false
@@ -247,11 +253,10 @@ export function useAccountBusiForm() {
 
   const handleSave = () =>
     actionController.saveProcess({
-      // 旧 onSave（:843-856）保存前不校验，原样保留
       onSave: async () => {
         const newInstId = await saveAccountBusiApi(
           buildAccountBusiPayload({
-            form: form as unknown as Record<string, unknown>,
+            form,
             attachs: attachs.value,
             wfTitle: defaultWfTitle.value
           })
@@ -268,13 +273,12 @@ export function useAccountBusiForm() {
       wfId: form.wfId,
       validate: checkBeforeSubmit,
       onSubmit: async (staffId) => {
-        // 旧 selDealManOk:894 选中人写回 form.nextStaffId（业务体与 wfBaseMsg 两处均携带）
         if (staffId !== undefined && staffId !== null) {
           form.nextStaffId = staffId
         }
         await submitAccountBusiApi(
           buildAccountBusiPayload({
-            form: form as unknown as Record<string, unknown>,
+            form,
             attachs: attachs.value,
             wfTitle: defaultWfTitle.value,
             nextStaffId: staffId
@@ -300,10 +304,15 @@ export function useAccountBusiForm() {
     })
   const handlePrint = () => printWithFallback()
 
-  onMounted(async () => {
-    form.wfInstId = (route.query.wfInstId as string) || ''
-    await loadDicts()
-    await loadDetail()
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
+
+  onMounted(() => {
+    initForm()
   })
 
   return {

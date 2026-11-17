@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
-import type { Ref } from 'vue'
+import { reactive, type Ref } from 'vue'
 import ForeignBusiCertView from '@/modules/flow/project-bid/views/ForeignBusiCertView.vue'
 import ForeignBusiCancelView from '@/modules/flow/project-bid/views/ForeignBusiCancelView.vue'
 import AccountBusiView from '@/modules/flow/project-bid/views/AccountBusiView.vue'
@@ -25,7 +25,7 @@ interface ViewVm {
   projectSelectVisible: boolean
 }
 
-const routeQuery: Record<string, string> = {}
+const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
@@ -286,10 +286,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitFurtherOperApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock.calls[0][0] as Record<
-        string,
-        Record<string, unknown>
-      >
+      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock
+        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
       expect(payload.furtherOper.wfCode).toBe('furtherOper')
       expect(payload.furtherOper.projectId).toBe(7)
       expect(payload.furtherOper.applyPrice).toBe('1000')
@@ -315,10 +313,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.saveFurtherOperApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.saveFurtherOperApi).mock.calls[0][0] as Record<
-        string,
-        Record<string, unknown>
-      >
+      const payload = vi.mocked(projectBidApi.saveFurtherOperApi).mock
+        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
       expect(payload.furtherOper.wfCode).toBe('furtherOper')
       expect(payload.wfBaseMsg.wfTitle).toContain('外地经营证明审批申请')
 
@@ -455,10 +451,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitFurtherOperApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock.calls[0][0] as Record<
-        string,
-        Record<string, unknown>
-      >
+      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock
+        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
       expect(payload.furtherOper.wfCode).toBe('furtherOperCancel')
       expect(typeof payload.furtherOper.bidDate).toBe('number')
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_测试项目_外地经营证明注销审批申请')
@@ -588,10 +582,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitAccountBusiApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock.calls[0][0] as Record<
-        string,
-        Record<string, unknown>
-      >
+      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock
+        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
       expect(payload.accoutBusi.accoutType).toBe('1,3')
       expect(payload.accoutBusi.openType).toBe('1')
       expect(payload.accoutBusi.accountDatumList).toEqual([1, 2])
@@ -743,10 +735,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitAccountBusiApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock.calls[0][0] as Record<
-        string,
-        Record<string, unknown>
-      >
+      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock
+        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
       expect(payload.accoutBusi.nextStaffId).toBe(202)
       expect(payload.wfBaseMsg.nextStaffId).toBe(202)
     })
@@ -853,10 +843,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitProjectProgressApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitProjectProgressApi).mock.calls[0][0] as Record<
-        string,
-        Record<string, unknown>
-      >
+      const payload = vi.mocked(projectBidApi.submitProjectProgressApi).mock
+        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
       expect(payload.stmProjectProgressExtend.wfCode).toBe('ProjectProgressRegistration')
       expect(payload.stmProjectProgressExtend.projectName).toBe('测试项目')
       expect(payload.stmProjectProgressExtend.completeProducation).toBe('1000')
@@ -983,6 +971,37 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
 
       expect(ElMessageBox.confirm).toHaveBeenCalled()
       expect(instApi.recallProcessApi).toHaveBeenCalledWith({ taskId: '99' })
+    })
+
+    it('防回归：开销续户回填去除后端 List.toString() 空格，跨单切换重置旧单状态', async () => {
+      const authStore = useAuthStore()
+      authStore.userInfo = makeUser()
+      routeQuery.wfInstId = '88'
+      vi.spyOn(projectBidApi, 'getAccountBusiInfoApi').mockResolvedValueOnce({
+        wfBaseMsg: { wfInstId: 88, wfId: 6, wfTitle: '张三_项目A_开户申请' },
+        accoutBusi: {
+          applyMan: 101,
+          applyManName: '张三',
+          projectName: '项目A',
+          accoutType: '1, 3',
+          openType: '1, 2',
+          accountDatumList: ['1', ' 2']
+        },
+        attaches: []
+      })
+
+      const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
+      await flushPromises()
+      const vm = wrapper.vm as unknown as ViewVm
+      expect(vm.form.accoutTypeList).toEqual(['1', '3'])
+      expect(vm.form.openTypeList).toEqual(['1', '2'])
+      expect(vm.form.accountDatumList).toEqual(['1', '2'])
+
+      // 切换至新建态（清空 wfInstId）：旧单数据完整重置
+      delete routeQuery.wfInstId
+      await flushPromises()
+      expect(vm.form.projectName).toBe('')
+      expect(vm.form.accoutTypeList).toEqual([])
     })
   })
 })

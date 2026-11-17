@@ -1019,5 +1019,47 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_检测采购申请_采购原因:_')
       expect(payload.osList.length).toBe(1)
     })
+
+    it('防回归：审批人打开检测采购不覆盖申请人 wfTitle，中标结果实时计算本公司下浮率，切换省份清空旧城市', async () => {
+      // 1. 审批人（李四）打开张三创建的检测采购，wfTitle 保持张三标题不被覆盖
+      routeQuery.wfInstId = '30'
+      routeQuery.procInstId = '50'
+      routeQuery.tacheCode = 'leaderCheck'
+      routeQuery.userId = '202'
+      routeQuery.taskId = '99'
+      vi.mocked(projectBidApi.getDetectionPurchaseApi).mockResolvedValueOnce({
+        wfBaseMsg: { wfId: '8', wfTitle: '张三_检测采购申请_采购原因:_校准设备' },
+        applyMan: '101',
+        applyManName: '张三',
+        reason: '校准设备',
+        osList: [{ purchaseName: '探伤仪', price: '100', num: '2', account: '200' }]
+      })
+      const detWrapper = mountView(DetectionPurchaseView, LEADER)
+      await flushPromises()
+      const detVm = detWrapper.vm as unknown as ViewVm
+      expect(detVm.form.wfTitle).toBe('张三_检测采购申请_采购原因:_校准设备')
+
+      // 2. 中标结果反馈：修改 companyBidPrice 与 controlPrice 实时计算 companyLowerRate，且兼容后端小写 lowerRate
+      for (const k of Object.keys(routeQuery)) delete routeQuery[k]
+      const resWrapper = mountView(BidResultFlowView, CREATOR)
+      await flushPromises()
+      const resVm = resWrapper.vm as unknown as ViewVm
+      resVm.form.controlPrice = '1000'
+      resVm.form.companyBidPrice = '850'
+      await flushPromises()
+      expect(resVm.form.companyLowerRate).toBe('0.8500')
+
+      // 3. 投标立项：切换省份时清空旧城市 ID
+      const bidWrapper = mountView(BidProjectFlowView, CREATOR)
+      await flushPromises()
+      const bidVm = bidWrapper.vm as unknown as {
+        handleProvinceChange: (v: string) => void
+      } & ViewVm
+      bidVm.form.city = '350200'
+      bidVm.form.cityName = '厦门市'
+      bidVm.handleProvinceChange('330000')
+      expect(bidVm.form.city).toBe('')
+      expect(bidVm.form.cityName).toBe('')
+    })
   })
 })

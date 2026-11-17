@@ -1,11 +1,9 @@
 /**
  * 外地经营证明开具/注销申请表单（共享工厂 + 开具入口）
- * 对照旧前端 ForeignBusiCert.vue 与 ForeignBusiCancel.vue（两文件逐行同构，差异仅
- * 页面标题、defWfTitle 后缀与 furtherOper.wfCode；注销入口见 useForeignBusiCancelForm.ts）
- * 依据：T-0051 §2.2 第 4 条、D15 六状态、D18 门禁
+ * 对照旧前端 ForeignBusiCert.vue 与 ForeignBusiCancel.vue
  */
 
-import { reactive, ref, computed, onMounted } from 'vue'
+import { reactive, ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -33,15 +31,13 @@ import {
 } from '../utils/certProgressPure'
 import type { FlowSectionItem } from '@/flow/types'
 
-/** 开具/注销差异化配置（旧两文件仅有的实质差异） */
+/** 开具/注销差异化配置 */
 export interface ForeignOperFormConfig {
-  /** 旧 getUploadData:448 furtherOper.wfCode */
   wfCode: string
-  /** 旧 defWfTitle 后缀（页面标题） */
   wfTitleSuffix: string
 }
 
-/** 外经证表单模型（旧 data.form 扁平化；type 别名以获得隐式索引签名） */
+/** 外经证表单模型 */
 export type ForeignOperFormModel = {
   importance: string | number
   wfTitle: string
@@ -63,7 +59,6 @@ export type ForeignOperFormModel = {
 
 function createInitialForm(): ForeignOperFormModel {
   return {
-    // 旧 form.wfBaseMsg.importance 默认 '1'（ForeignBusiCert.vue:185-187）
     importance: '1',
     wfTitle: '',
     wfId: '',
@@ -83,11 +78,6 @@ function createInitialForm(): ForeignOperFormModel {
   }
 }
 
-/**
- * 外经证开具/注销共享表单编排
- * 对照旧前端 ForeignBusiCert.vue:362-520（init/getBusiCert/getProjectMsg/onProjectOk/
- * getUploadData/onSubmit/doSubmit/onSave）
- */
 export function useForeignOperForm(config: ForeignOperFormConfig) {
   const route = useRoute()
   const router = useRouter()
@@ -108,16 +98,28 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
   })
 
   const isFormEdit = computed(() => flowState.value.isFormEdit)
-
   const flowActions = computed(() => resolveFlowActions(flowState.value, { canPrint: true }))
 
   const actionController = useFlowActionController({
     onNavigateBack: () => router.back()
   })
 
-  // 旧 defWfTitle computed（:338-340）
   const defaultWfTitle = computed(() =>
-    buildDefaultWfTitle(form.applyManName, form.projectName, config.wfTitleSuffix)
+    buildDefaultWfTitle(
+      form.applyManName || authStore.userInfo?.userName || '',
+      form.projectName,
+      config.wfTitleSuffix
+    )
+  )
+
+  watch(
+    defaultWfTitle,
+    (val) => {
+      if (isFormEdit.value || !route.query.wfInstId || !form.wfTitle) {
+        form.wfTitle = val
+      }
+    },
+    { immediate: true }
   )
 
   const sections: FlowSectionItem[] = [
@@ -135,37 +137,40 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
     }
   ]
 
-  /** 旧 getProjectMsg（:402-411）：project/build/get 恒带 isH:0，回填 5 项 */
   async function loadProjectMsg(projectId: string | number) {
     if (projectId === '' || projectId === null || projectId === undefined) return
     const detail = await getBuildProjectDetailApi(projectId)
-    const base = detail?.projectBase || {}
-    form.bidDate = (base.bidDate ?? '') as string | number
-    form.bidPrice = (base.bidPrice ?? '') as string | number
-    form.contractor = (base.contractor ?? '') as string
-    form.contractorPhone = (base.contractorPhone ?? '') as string | number
+    const base = detail?.projectBase
+    if (!base) return
+    form.bidDate = base.bidDate ?? ''
+    form.bidPrice = base.bidPrice ?? ''
+    form.contractor = base.contractor ?? ''
+    form.contractorPhone = base.contractorPhone ?? ''
     form.address = joinProvinceCity(base.provinceName, base.cityName)
   }
 
-  /** 旧 init + getBusiCert（:362-400） */
   async function loadDetail() {
     if (form.wfInstId && Number(form.wfInstId) > 0) {
-      const detail = await getFurtherOperInfoApi({ wfInstId: form.wfInstId as string })
-      applyWfBaseMsgValues(
-        form as unknown as Record<string, unknown>,
-        detail?.wfBaseMsg as Record<string, unknown> | undefined
-      )
-      mergeDeclaredValues(
-        form as unknown as Record<string, unknown>,
-        detail?.furtherOper as Record<string, unknown> | undefined
-      )
+      const detail = await getFurtherOperInfoApi({ wfInstId: String(form.wfInstId) })
+      applyWfBaseMsgValues(form, detail?.wfBaseMsg)
+      mergeDeclaredValues(form, detail?.furtherOper)
       await loadProjectMsg(form.projectId)
     } else {
       form.wfId = (route.query.wfId as string) || ''
       form.applyDate = todayDateText()
       form.applyManName = authStore.userInfo?.userName || ''
-      form.applyMan = (authStore.userInfo?.userId as string) || ''
+      form.applyMan = authStore.userInfo?.userId ?? ''
+      form.wfTitle = defaultWfTitle.value
     }
+  }
+
+  async function initForm() {
+    Object.assign(form, createInitialForm())
+    opinion.value = ''
+    switchType.value = 1
+    projectSelectVisible.value = false
+    form.wfInstId = (route.query.wfInstId as string) || ''
+    await loadDetail()
   }
 
   function openProjectSelect() {
@@ -173,15 +178,14 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
     projectSelectVisible.value = true
   }
 
-  /** 旧 onProjectOk（:417-426） */
   function handleProjectConfirm(project: BuildProjectSelectItem) {
     projectSelectVisible.value = false
-    form.projectId = (project.projectId ?? '') as string | number
-    form.projectName = (project.projectName ?? '') as string
-    form.bidDate = (project.bidDate ?? '') as string | number
-    form.bidPrice = (project.bidPrice ?? '') as string | number
-    form.contractor = (project.contractor ?? '') as string
-    form.contractorPhone = (project.contractorPhone ?? '') as string | number
+    form.projectId = project.projectId ?? ''
+    form.projectName = project.projectName ?? ''
+    form.bidDate = project.bidDate ?? ''
+    form.bidPrice = project.bidPrice ?? ''
+    form.contractor = project.contractor ?? ''
+    form.contractorPhone = project.contractorPhone ?? ''
     form.address = joinProvinceCity(project.provinceName, project.cityName)
   }
 
@@ -189,13 +193,12 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
     projectSelectVisible.value = false
   }
 
-  /** 旧 onSubmit（:457-487）：projectName 必选拦截 + validateForm */
   function checkBeforeSubmit(): boolean {
     if (!form.projectName) {
       ElMessage.warning('请选择项目！')
       return false
     }
-    const res = validateForeignOperForm(form as unknown as Record<string, unknown>)
+    const res = validateForeignOperForm(form)
     if (!res.valid) {
       ElMessage.warning(res.message)
       return false
@@ -205,11 +208,10 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
 
   const handleSave = () =>
     actionController.saveProcess({
-      // 旧 onSave（:498-520）保存前不校验（校验代码被注释），原样保留
       onSave: async () => {
         const newInstId = await saveFurtherOperApi(
           buildForeignOperPayload({
-            form: form as unknown as Record<string, unknown>,
+            form,
             wfCode: config.wfCode,
             defaultWfTitle: defaultWfTitle.value
           })
@@ -217,7 +219,6 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
         if (newInstId !== null && newInstId !== undefined && newInstId !== '') {
           form.wfInstId = String(newInstId)
         }
-        // 旧 onSave:517 保存后 getBusiCert 重取
         await loadDetail()
       }
     })
@@ -230,13 +231,12 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
       onSubmit: async (staffId) => {
         await submitFurtherOperApi(
           buildForeignOperPayload({
-            form: form as unknown as Record<string, unknown>,
+            form,
             wfCode: config.wfCode,
             defaultWfTitle: defaultWfTitle.value,
             nextStaffId: staffId
           })
         )
-        // 旧 doSubmit:492 提交后清空 wfInstId
         form.wfInstId = ''
       }
     })
@@ -258,9 +258,15 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
     })
   const handlePrint = () => printWithFallback()
 
+  watch(
+    () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
+    () => {
+      initForm()
+    }
+  )
+
   onMounted(() => {
-    form.wfInstId = (route.query.wfInstId as string) || ''
-    loadDetail()
+    initForm()
   })
 
   return {
@@ -287,7 +293,6 @@ export function useForeignOperForm(config: ForeignOperFormConfig) {
   }
 }
 
-/** 外地经营证明开具申请（wfCode: 'furtherOper'，旧 ForeignBusiCert.vue:448） */
 export function useForeignBusiCertForm() {
   return useForeignOperForm({
     wfCode: 'furtherOper',

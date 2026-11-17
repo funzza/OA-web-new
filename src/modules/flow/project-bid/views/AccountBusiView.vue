@@ -1,10 +1,8 @@
 <script setup lang="ts">
 /**
  * 项目开销续户申请流程视图组件
- * 对照旧前端：AccountBusi.vue（963 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：AccountBusi.vue（963 行）
  * 路由：/flow/accountbusi（meta.skipMenuAuth=true，标题「项目开销续户申请」）
- * 接口：/busi/accoutbusi/{info,save,submit}（旧后端路径拼写少一个 n，契约零改动原样保留）
- * 附件读取/提交键名均为 attaches（旧 getDetail:621 / initformInfo:767）
  */
 
 import { computed } from 'vue'
@@ -17,6 +15,7 @@ import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModa
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
 import AccountBusiFormFields from '../components/cert-progress/AccountBusiFormFields.vue'
 import { useAccountBusiForm } from '../composables/useAccountBusiForm'
+import { setFormField } from '../utils/projectBidPure'
 import type { FlowFieldSchema } from '@/flow/types'
 
 const route = useRoute()
@@ -48,12 +47,10 @@ const {
   handlePrint
 } = useAccountBusiForm()
 
-/** 字段回写：合并进响应式表单，保持表单对象引用不变（FlowFieldGrid 回传全新扁平对象） */
 function onFieldUpdate(key: string, value: unknown) {
-  ;(form as Record<string, unknown>)[key] = value
+  setFormField(form, key, value)
 }
 
-/** 流程标题恒只读（旧 :41 form.wfTitle 只读文本域，实际展示 ok computed 生成的标题） */
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
 ])
@@ -89,25 +86,19 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     @cancel="handleCancel"
     @print="handlePrint"
   >
-    <!-- 区块 01: 流程基础信息 -->
     <FlowSection
       id="section-base"
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统按规则自动生成"
     >
-      <FlowFieldGrid
-        :model-value="form as Record<string, unknown>"
-        :fields="baseFields"
-        :is-form-edit="isFormEdit"
-      >
+      <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
         <template #field-wfTitle-readonly>
-          <span>{{ defaultWfTitle }}</span>
+          <span>{{ isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
 
-    <!-- 区块 02: 开销续户信息 -->
     <FlowSection
       id="section-busi"
       number="02"
@@ -125,12 +116,10 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       />
     </FlowSection>
 
-    <!-- 区块 03: 附件区域 -->
     <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
 
-    <!-- 在建项目选单（旧 build-modal flag=6） -->
     <BuildProjectSelectModal
       v-model:visible="projectSelectVisible"
       :flag="6"
@@ -138,7 +127,6 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       @cancel="handleProjectCancel"
     />
 
-    <!-- 万元金额五位数提示（旧 :242-244 b-modal，ok-only） -->
     <WanAmountTipDialog
       :visible="wanAmount.visible.value"
       @update:visible="(val) => (wanAmount.visible.value = val)"

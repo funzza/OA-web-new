@@ -17,7 +17,6 @@ export interface ProjectBidRouteQuery {
   userId?: string | number | null
   /** 总/分公司区分：1 分公司（跳过合作方/保证金描述等校验），2 总公司 */
   branch?: string | number | null
-  [key: string]: unknown
 }
 
 /** 14 条流程表单的公共字段基座（旧代码每个表单 data.form 均含的同名字段） */
@@ -32,7 +31,6 @@ export interface ProjectBidFlowFormBase {
   applyManName?: string
   applyDate?: string
   attachs?: unknown[]
-  [key: string]: unknown
 }
 
 /** 流程基础信息（wfBaseMsg，旧 initformInfo 统一构造的四键结构） */
@@ -47,13 +45,14 @@ export interface ProjectBidFormWfBaseMsg {
 export interface ProjectBidDictItem {
   keyValue?: string | number
   valueName?: string
-  [key: string]: unknown
+  keyCode?: string
+  dictId?: string | number
 }
 
 /** 万元金额五位数提示状态（旧各表单 watch + hasShowX 标志位模式） */
 export interface WanAmountPromptState {
   visible: boolean
-  shownKeys: Record<string, boolean>
+  shownKeys: { [fieldKey: string]: boolean }
 }
 
 /** 表单字段值容器（旧 data.form 每个字段的 { value, state, feedback, ruleTexts, rules } 结构） */
@@ -63,5 +62,4 @@ export interface ProjectBidFormField {
   feedback?: string
   ruleTexts?: string
   rules?: string
-  [key: string]: unknown
 }
