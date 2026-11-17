@@ -40,6 +40,9 @@ const imgPath = computed(() =>
 </script>
 
 <template>
+  <!-- DEFECT-04（T-0058）：纯展示二维码弹窗，公共层 OaDialog 的 onConfirm 只派发
+       confirm 事件不自动关窗（表单弹窗依赖该校验/保存成功后手动关窗，严禁改公共层），
+       故此处补绑 @confirm 让「关闭」按钮关闭弹窗。 -->
   <OaDialog
     v-model="visible"
     :title="goodsName"
@@ -47,6 +50,7 @@ const imgPath = computed(() =>
     :show-cancel="false"
     confirm-text="关闭"
     :append-to-body="false"
+    @confirm="visible = false"
   >
     <div class="qr-body">
       <img v-if="imgPath" :src="imgPath" :alt="goodsName" class="qr-img" />

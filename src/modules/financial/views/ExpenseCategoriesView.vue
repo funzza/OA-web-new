@@ -62,6 +62,11 @@ async function loadData() {
     const list = await fetchAllExpenseCategoriesApi()
     allCategories.value = list || []
     categoryTree.value = buildExpenseCategoryTree(allCategories.value)
+  } catch {
+    // DEFECT-02（T-0058）：数据接口业务异常时安全置空并交由 http 拦截器统一弹错，
+    // 避免未捕获 Promise 拒绝成为 pageerror。
+    allCategories.value = []
+    categoryTree.value = []
   } finally {
     loading.value = false
   }

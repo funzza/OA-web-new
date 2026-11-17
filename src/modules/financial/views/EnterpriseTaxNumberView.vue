@@ -48,6 +48,11 @@ async function loadData() {
     const res = await pageTaxpayerApi(buildEnterpriseTaxQuery(query))
     taxpayerList.value = res.list || []
     total.value = res.total || 0
+  } catch {
+    // DEFECT-02（T-0058）：数据接口业务异常时安全置空并交由 http 拦截器统一弹错，
+    // 避免未捕获 Promise 拒绝成为 pageerror。
+    taxpayerList.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

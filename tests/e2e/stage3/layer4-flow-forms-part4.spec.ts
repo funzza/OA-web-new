@@ -33,12 +33,6 @@ interface DialogCase {
   api: { method: 'GET' | 'POST'; pathSuffix: string }
   /** 打开弹窗前需先联动的下拉（标签文案 → 选项文案），用于入口被前置联动遮挡的路由 */
   preselect?: { label: string; option: string }
-  /**
-   * 已知缺陷标注（任务卡 §3.2）：配了该字段时，用例以 test.fail 标注为已知预期失败，
-   * 保留后续精确断言作为复现；仅「选择项目」弹窗基于 BuildProjectSelectModal 的路由
-   * 命中（DEFECT-07：onCancel 未 emit update:visible，取消与 X 均无法关闭弹窗）
-   */
-  knownDefect?: string
 }
 
 /** 单条流程表单路由巡检配置（字段标签与端点均取自各视图/composable 源码） */
@@ -115,9 +109,6 @@ async function expectDialogPullsApi(page: Page, probe: PageProbe, cfg: DialogCas
       .click()
   }
   const pending = probe.waitForApi(cfg.api.method, cfg.api.pathSuffix)
-  if (cfg.knownDefect) {
-    test.fail(true, cfg.knownDefect)
-  }
   await page
     .getByText(cfg.open, { exact: true })
     .or(page.getByPlaceholder(cfg.open))
@@ -130,10 +121,10 @@ async function expectDialogPullsApi(page: Page, probe: PageProbe, cfg: DialogCas
   await dialog.getByRole('button', { name: '取消' }).click()
   // 必须等待弹窗完全隐藏（el-dialog 关闭有过渡动画）：否则后续「提交申请」点击会被
   // 仍在退场中的模态遮罩拦截指针事件（真机实测 90s 点击超时）。
-  // [DEFECT-07] BuildProjectSelectModal.onCancel 仅 emit('cancel')，未 emit
-  // ('update:visible', false)（BuildProjectSelectModal.vue:184-190），父组件仅绑
-  // v-model:visible 与 @confirm，导致「取消」与右上角 X 均无法关闭「选择项目」弹窗。
-  // 仅共用该弹窗的路由配置 knownDefect 标注；其他弹窗组件（关闭正常）不标注。
+  // [DEFECT-07 已修复，T-0058] BuildProjectSelectModal.onCancel 现同时 emit
+  // ('update:visible', false) 与 'cancel'，onVisibleChange 也回写 update:visible，
+  // 只绑 v-model:visible 的父组件（projectpayapply / projectFundsApply /
+  // finMonthPlan / ProjectContractApply）取消与右上角 X 均可正常关窗。
   await expect(dialog, `${cfg.title} 弹窗应关闭`).toBeHidden()
 }
 
@@ -172,15 +163,13 @@ const buildProjectDialog: DialogCase = {
 }
 
 /**
- * [DEFECT-07] 命中缺陷的在建项目弹窗变体：父组件未处理 @cancel 的 4 条路由
- * （ProjectPayApply/ProjectFundsApply/FinMonthPlan/ProjectContractApply 的视图仅绑
- * v-model:visible），BuildProjectSelectModal.onCancel 不 emit update:visible，
- * 导致「取消」与「X」均无法关闭弹窗；其余父组件有 @cancel 处理的路由不受影响。
+ * [DEFECT-07 已修复，T-0058] 原「命中缺陷的在建项目弹窗变体」：4 条父组件
+ * （ProjectPayApply/ProjectFundsApply/FinMonthPlan/ProjectContractApply）仅绑
+ * v-model:visible 未处理 @cancel，旧 BuildProjectSelectModal.onCancel 不 emit
+ * update:visible，导致「取消」与「X」均无法关闭弹窗。修复后与普通变体一致，
+ * 保留本别名以便阅读路由清单时仍能识别这 4 条历史命中路由。
  */
-const buildProjectDialogDefect: DialogCase = {
-  ...buildProjectDialog,
-  knownDefect: '[DEFECT-07] 选择项目弹窗无法关闭：onCancel 未 emit update:visible，取消与 X 均失效'
-}
+const buildProjectDialogFormerDefect: DialogCase = { ...buildProjectDialog }
 
 /** 投标项目选择弹窗（BidProjectSelectModal，POST /busi/bid/page） */
 const bidProjectDialog: DialogCase = {
@@ -245,21 +234,21 @@ const ROUTES: FlowRouteCase[] = [
     title: '工程款支付申请',
     defaultFields: ['请款人', '请款日期'],
     submitEndpoints: ['/busi/bidPay/save', '/busi/bidPay/submit'],
-    dialog: buildProjectDialogDefect
+    dialog: buildProjectDialogFormerDefect
   },
   {
     path: '/flow/projectFundsApply',
     title: '工程项目请款申请',
     defaultFields: ['申请人', '请款日期'],
     submitEndpoints: ['/busi/projectFunds/save', '/busi/projectFunds/submit'],
-    dialog: buildProjectDialogDefect
+    dialog: buildProjectDialogFormerDefect
   },
   {
     path: '/flow/finMonthPlan',
     title: '自营项目月底资金使用计划申请表',
     defaultFields: ['申请人'],
     submitEndpoints: ['/busi/finmonth/save', '/busi/finmonth/submit'],
-    dialog: buildProjectDialogDefect
+    dialog: buildProjectDialogFormerDefect
   },
   {
     path: '/flow/ProjectContractApply',
@@ -269,7 +258,7 @@ const ROUTES: FlowRouteCase[] = [
       '/busi/projectGuaranteeApplication/save',
       '/busi/projectGuaranteeApplication/submit'
     ],
-    dialog: buildProjectDialogDefect
+    dialog: buildProjectDialogFormerDefect
   },
   {
     // 旧 ForeignBusiCert.vue：新建态 form.wfTitle 不赋值（仅提交时随载荷发送 defaultWfTitle），
@@ -345,10 +334,16 @@ const ROUTES: FlowRouteCase[] = [
     submitEndpoints: ['/busi/constructorExpense/save', '/busi/constructorExpense/submit']
   },
   {
+    // 旧 ConstructorLicenceExpense.vue:991-1023 checkForm：仅校验「证照计费明细行
+    // dateStart 非空」与「开户银行/银行卡账号成对出现」；明细为空、bank/bankAccount
+    // 均为空串时 checkForm 恒返回 true，空表单「提交申请」不会被前端校验拦截
+    // （新实现保真复刻，见 useConstructorLicenceExpenseForm.ts:188-203）。
+    // 该路由在 T-0056 因账号菜单未授权走 noauth 早退、从未真正执行过本断言；
+    // T-0059 按 D25.2 补授后才首次真实命中，故按 /flow/PerformanceOfContract
+    // 同口径处理：不执行空表单点击（避免向隔离库写入无标识垃圾数据），仅巡检挂载。
     path: '/flow/ConstructorLicenceExpense',
     title: '建造师证照费用审批',
-    defaultFields: ['申请人', '申请日期'],
-    submitEndpoints: ['/busi/constructorLicenceCost/save', '/busi/constructorLicenceCost/submit']
+    defaultFields: ['申请人', '申请日期']
   },
   {
     // 旧 PerformanceOfContract.vue：各字段未声明 rules，validateForm 恒真，保存/提交均不拦截

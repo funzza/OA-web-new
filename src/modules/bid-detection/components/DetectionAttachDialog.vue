@@ -28,12 +28,16 @@ const visible = computed({
 </script>
 
 <template>
+  <!-- DEFECT-04（T-0058）：纯展示附件列表弹窗，公共层 OaDialog 的 onConfirm 只派发
+       confirm 事件不自动关窗（表单弹窗依赖该校验/保存成功后手动关窗，严禁改公共层），
+       故此处补绑 @confirm 让「确定」关闭弹窗。 -->
   <OaDialog
     v-model="visible"
     title="报告附件"
     width="720px"
     confirm-text="确定"
     :show-cancel="false"
+    @confirm="visible = false"
   >
     <div class="report-attach-body">
       <div v-for="(item, index) in attaches" :key="index" class="file-item">

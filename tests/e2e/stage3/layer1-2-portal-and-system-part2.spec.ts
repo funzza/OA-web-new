@@ -316,10 +316,9 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system-part2
     await expect(page.getByRole('tab', { name: '规则组配置' })).toBeVisible()
     await expect(page.getByText('流程名称：')).toBeVisible()
     // 配置说明弹窗：打开后可见，点「我知道了」应关闭
-    // [DEFECT-04] OaDialog.onConfirm 仅发 confirm 事件不置 visible=false（OaDialog.vue:57-59），
-    // FlowApplyView 只绑 v-model 未处理 @confirm， informational 弹窗无法经确认键关闭（只能点 X）。
-    // 真机实测：点击「我知道了」后弹窗仍可见。保留精确复现断言，待修复后本标注一并移除。
-    test.fail(true, '[DEFECT-04] OaDialog 确认键不关闭弹窗：onConfirm 未置 visible=false')
+    // [DEFECT-04 已修复，T-0058] FlowApplyView 的两处纯展示弹窗（配置说明 / 查看流程图）
+    // 已补绑 @confirm 关闭。公共层 OaDialog.onConfirm 仍只派发 confirm 事件不自动关窗
+    // （91 处表单编辑弹窗依赖该校验与保存成功后手动关窗），故修复落在调用方而非公共层。
     await page.getByRole('button', { name: '配置说明' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByRole('heading', { name: '配置说明' })).toBeVisible()

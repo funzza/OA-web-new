@@ -4,7 +4,8 @@ import {
   attachPageProbe,
   gotoStage3Route,
   fallbackHeading,
-  type PageProbe
+  type PageProbe,
+  type ExpectCleanOptions
 } from '../helpers/pageProbe'
 
 /**
@@ -18,13 +19,8 @@ async function assertMounted(
   routePath: string,
   title: string,
   expectText?: string,
-  knownDefect?: string
+  cleanOptions?: ExpectCleanOptions
 ): Promise<void> {
-  // knownDefect：真机实测捕获的待修真实缺陷（任务卡 §3.2），保留精确断言并以
-  // test.fail 标注为已知预期失败；缺陷修复后连同该参数一并移除
-  if (knownDefect) {
-    test.fail(true, knownDefect)
-  }
   const outcome = await gotoStage3Route(page, routePath, { title })
   if (outcome === 'noauth') {
     await expect(page.getByRole('heading', { name: '抱歉，暂无访问权限' })).toBeVisible()
@@ -36,7 +32,7 @@ async function assertMounted(
   if (expectText) {
     await expect(page.locator('.content')).toContainText(expectText)
   }
-  await probe.expectClean()
+  await probe.expectClean(cleanOptions)
 }
 
 test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-part2.spec.ts，part2：考勤假期/财务/签章）', () => {
@@ -176,17 +172,18 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
 
   test('路由挂载：/financialManagement/BankAccounts（银行账户信息管理）', async ({ page }) => {
     const probe = attachPageProbe(page)
-    // [DEFECT-02] 真机实测：隔离栈 AES 密钥配置非法（后端 BankAccountsServiceImpl.decryptAccountNumber
-    // 抛 IllegalArgumentException），接口错误经拦截器变为 BusinessError，而 BankAccountsView.vue:38
-    // 的 loadData 未 try/catch，成为未捕获 pageerror「未知错误」。根因触发为隔离栈配置（环境项），
-    // 暴露的前端健壮性缺陷（数据接口业务错误未捕获）为前端待修项。
+    // [DEFECT-02 已修复，T-0058] 旧实现 BankAccountsView.loadData 仅有 try/finally 无 catch，
+    // 隔离栈 AES 密钥长度配置异常（LI-171）致 /bankAccount/pageAccounts 返回业务错误，
+    // 被 http 拦截器转成 BusinessError 后成为未捕获 pageerror「未知错误」。
+    // 现视图已补 catch 安全置空：仍如实记录隔离栈该接口的非 0 code（环境项），
+    // 但硬断言页面正常渲染且全程零未捕获 pageerror。
     await assertMounted(
       page,
       probe,
       '/financialManagement/BankAccounts',
       '银行账户信息管理',
       '银行账号：',
-      '[DEFECT-02] 银行账户页数据接口业务错误未捕获：loadData 无 try/catch 致未捕获 pageerror'
+      { allowedNonZeroEndpoints: ['/bankAccount/pageAccounts'] }
     )
   })
 
@@ -254,9 +251,8 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
     page
   }) => {
     const probe = attachPageProbe(page)
-    // [DEFECT-02] 同挂载用例：loadData 未捕获数据接口业务错误（隔离栈 AES 密钥配置触发），
-    // 新增弹窗可正常打开关闭，但页面已因未捕获 pageerror 处于已知缺陷状态
-    test.fail(true, '[DEFECT-02] 银行账户页数据接口业务错误未捕获致未捕获 pageerror（DEFECT-02）')
+    // [DEFECT-02 已修复，T-0058] loadData 已补 catch：数据接口业务错误不再成为
+    // 未捕获 pageerror，新增弹窗可正常打开关闭，页面全程零未捕获错误。
     const outcome = await gotoStage3Route(page, '/financialManagement/BankAccounts', {
       title: '银行账户信息管理'
     })
@@ -271,7 +267,7 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
     await expect(dialog).toContainText('开户行：')
     await dialog.locator('.cancel-btn').click()
     await expect(dialog).toBeHidden()
-    await probe.expectClean()
+    await probe.expectClean({ allowedNonZeroEndpoints: ['/bankAccount/pageAccounts'] })
   })
 
   test('页签交互：/vacation/MyVacation 切换销假记录页签后表格刷新', async ({ page }) => {

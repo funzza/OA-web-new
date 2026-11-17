@@ -46,6 +46,12 @@ async function loadData() {
     const res = await pageBankAccountsApi(buildBankAccountsQuery(search, page))
     bankAccountList.value = res.list || []
     total.value = res.total || 0
+  } catch {
+    // DEFECT-02（T-0058）：数据接口业务异常（如后端解密失败返回非 0 code 被拦截器
+    // 转成 BusinessError）时安全降级为空列表。错误提示由 http 拦截器统一弹出，
+    // 此处不再向外抛出，避免 void loadData() 产生未捕获 Promise 拒绝成为 pageerror。
+    bankAccountList.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

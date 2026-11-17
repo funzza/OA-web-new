@@ -243,6 +243,9 @@ const diagramVisible = ref(false)
     </div>
 
     <!-- 配置说明（旧 ConfigHelp.vue 三段说明文字） -->
+    <!-- DEFECT-04（T-0058）：纯展示弹窗需自行处理 @confirm 关闭。公共层 OaDialog
+         的 onConfirm 只派发 confirm 事件（91 处表单弹窗依赖该校验/保存成功后手动关窗），
+         严禁改为自动关窗；此处补绑 @confirm 让「我知道了」关闭弹窗。 -->
     <OaDialog
       v-model="helpVisible"
       title="配置说明"
@@ -250,6 +253,7 @@ const diagramVisible = ref(false)
       :append-to-body="false"
       :show-cancel="false"
       confirm-text="我知道了"
+      @confirm="helpVisible = false"
     >
       <div class="help-section">
         <h4 class="help-title">关联模板</h4>
@@ -291,6 +295,7 @@ const diagramVisible = ref(false)
     </OaDialog>
 
     <!-- 查看流程图（任务卡要求的新入口：选中流程模板应用后查看） -->
+    <!-- DEFECT-04（T-0058）：同上，纯展示弹窗补绑 @confirm 关闭（「关闭」按钮） -->
     <OaDialog
       v-model="diagramVisible"
       title="查看流程图"
@@ -298,6 +303,7 @@ const diagramVisible = ref(false)
       :append-to-body="false"
       :show-cancel="false"
       confirm-text="关闭"
+      @confirm="diagramVisible = false"
     >
       <WfDiagramPreview
         :wf-id="selectedProcApp ? selectedProcApp.wfId : null"

@@ -24,6 +24,26 @@ const PHP_PROXY_EXEMPT: ExpectCleanOptions = {
 }
 
 /**
+ * 隔离栈数据/schema 前置受限端点放行（T-0058 补授菜单后真机查明，均为后端/隔离库问题，
+ * 非新前端缺陷，本项目按 D17 不改后端与库结构，前端已做异常降级）：
+ * - `/materialSuppliers/pageList`、`/materialSuppliers/editSave`：隔离库缺
+ *   `material_suppliers` 表，后端 MaterialSuppliersMapper 抛 BadSqlGrammarException；
+ * - `/project/conbook/pageConbook`、`/project/conbook/addConbook`：隔离库 `stm_conbook`
+ *   既有真实数据行的 `contract_price` 为自由文本（如「以实际提货结算为准」、
+ *   「7,520,000.00 \n2,856,000.00」），后端映射 BigDecimal 抛
+ *   TransientDataAccessResourceException。
+ * 放行仅作用于上述端点，挂载/渲染/pageerror 断言一律不放宽。
+ */
+const ISOLATED_SCHEMA_GAP_EXEMPT: ExpectCleanOptions = {
+  allowedNonZeroEndpoints: [
+    '/materialSuppliers/pageList',
+    '/materialSuppliers/editSave',
+    '/project/conbook/pageConbook',
+    '/project/conbook/addConbook'
+  ]
+}
+
+/**
  * 紧凑挂载断言（任务卡 §3.1）：导航落定 → 未落入「功能模块建设中」兜底 →
  * 页面级稳定文案 → 探针健康度。outcome 为 noauth 时如实记录 D15 软拦截
  * （测试账号无该菜单权限，后端 code=2 跳 /auth/noauth），不伪造 mounted（§3.2）。
@@ -176,7 +196,15 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
 
   test('路由挂载：/material/suppliers（供应商目录，行内编辑）', async ({ page }) => {
     const probe = attachPageProbe(page)
-    await assertMounted(page, probe, '/material/suppliers', '供应商目录', '添加供应商')
+    // [D25.2 补授后真实 mounted] 账号原无 /material/* 菜单授权被 D15 软拦截至 /auth/noauth，
+    // 本卡在 13307 隔离库补授后真实挂载（侧栏「物资管理 → 供应商目录」与面包屑均已可见）。
+    // 数据前置受限（隔离栈 schema 缺口，非前端缺陷，见文件头说明）：隔离库缺
+    // `material_suppliers` 表，后端 MaterialSuppliersMapper 抛 BadSqlGrammarException，
+    // `/materialSuppliers/pageList` 返回 code=-1。此时如实放行该端点非 0 code，
+    // 仍硬断言挂载、无兜底、页面级稳定文案与零未捕获 pageerror。
+    await assertMounted(page, probe, '/material/suppliers', '供应商目录', '添加供应商', {
+      allowedNonZeroEndpoints: ['/materialSuppliers/pageList']
+    })
   })
 
   test('路由挂载：/material/decompose（材料分解表，配比编辑）', async ({ page }) => {
@@ -381,6 +409,8 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
     page
   }) => {
     const probe = attachPageProbe(page)
+    // 列表接口在挂载时即发出，先登记等待再导航，保证能取到响应体
+    const listWait = probe.waitForApi('POST', '/materialSuppliers/pageList')
     const outcome = await gotoStage3Route(page, '/material/suppliers', { title: '供应商目录' })
     if (outcome === 'noauth') {
       // 权限受限（账号菜单未授权 /material/suppliers，非白名单路由）：如实断言拦截态，
@@ -391,6 +421,22 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
     }
     expect(outcome, '/material/suppliers 挂载结局').toBe('mounted')
     await expect(fallbackHeading(page)).toHaveCount(0)
+
+    const listRes = await listWait
+    const listBody = (await listRes.json()) as { code?: number }
+    if (listBody.code !== 0) {
+      // 数据前置受限（隔离栈 schema 缺口，非新前端缺陷）：隔离库缺 `material_suppliers`
+      // 表，后端抛 BadSqlGrammarException，写库闭环在本环境无法执行。
+      // 此处如实断言前端的真实降级行为（异常提示由 http 拦截器统一弹出 + 空态渲染 +
+      // 零未捕获 pageerror），严禁伪造闭环成功；补表后本分支自动走完整闭环。
+      await expect(page.locator('.el-message')).toContainText('未知错误')
+      await expect(page.locator('.material-suppliers-view .el-table')).toContainText('暂无数据')
+      await expect(page.locator('.material-suppliers-view .page-toolbar')).toContainText(
+        '添加供应商'
+      )
+      await probe.expectClean(ISOLATED_SCHEMA_GAP_EXEMPT)
+      return
+    }
 
     const marker = `[E2E-AUTO] 供应商闭环-${Date.now()}`
     // 1) 新增：添加供应商 → 末行进入行内编辑态 → 填公司名称 → 完成（消息框确定，POST /materialSuppliers/editSave）

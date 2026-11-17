@@ -181,11 +181,26 @@ function handleConfirm() {
   }
 }
 
+/**
+ * 取消（DEFECT-07 修复，T-0058）：
+ * 旧实现仅 emit('cancel')，对只绑 v-model:visible 未处理 @cancel 的 4 张流程表单
+ * （ProjectPayApply / ProjectFundsApply / FinMonthPlan / ProjectContractApply）
+ * 「取消」与右上角「X」均无法关闭弹窗，遮罩还会拦截后续「提交申请」点击。
+ * 现同时派发 update:visible(false) 与 cancel：前者让 v-model 父组件关窗，
+ * 后者保持与既有 7 个已处理 @cancel 的父组件契约兼容（其处理均为幂等置 false）。
+ */
 function onCancel() {
+  emit('update:visible', false)
   emit('cancel')
 }
 
+/**
+ * el-dialog 的 model-value 变更（右上角 X、遮罩点击、ESC 及关闭动画结束后的回吐）：
+ * 旧实现仅在不传 false 时 emit('cancel')，未回写 update:visible，X 关窗对
+ * v-model 父组件同样失效。现原样回写 update:visible(val)，val 为 false 时补发 cancel。
+ */
 function onVisibleChange(val: boolean) {
+  emit('update:visible', val)
   if (!val) emit('cancel')
 }
 
