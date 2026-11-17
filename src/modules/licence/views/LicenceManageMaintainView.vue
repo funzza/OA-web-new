@@ -21,6 +21,9 @@ import LicenceManEditDialog from '../components/LicenceManEditDialog.vue'
 import LicenceEditLicenceDialog from '../components/LicenceEditLicenceDialog.vue'
 import LicenceAttachDialog from '../components/LicenceAttachDialog.vue'
 
+/** 过滤掉首项 { key: 'licenceId', label: '勾选' } 占位列（修复 P0-4） */
+const companyTableFields = LICENCE_MAINTAIN_COMPANY_FIELDS.slice(1)
+
 const {
   licenceType,
   isHolderViewType,
@@ -63,10 +66,12 @@ const {
   handleManEditOk,
   handleDelete,
   handleShowAttach,
+  handleAttachSaved,
   handleCertificateEdit,
   handleHolderAddLicence,
   handleEditLicenceSaved,
   handleEditHolder,
+  handleCancelHolder,
   handleSaveHolder,
   handleCertificateDelete,
   handleAttachDelete,
@@ -136,7 +141,10 @@ onMounted(init)
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="handleSearch">查询</el-button>
-              <el-button v-if="!isHolderViewType" type="warning" @click="reloadData"
+              <el-button
+                v-if="licenceType == 1 || !isHolderViewType"
+                type="warning"
+                @click="reloadData"
                 >重置</el-button
               >
             </el-form-item>
@@ -148,7 +156,7 @@ onMounted(init)
             <div class="toolbar-left">
               <el-button type="success" @click="handleAdd">添加</el-button>
               <el-button
-                v-if="!isHolderViewType"
+                v-if="licenceType == 1 || !isHolderViewType"
                 type="danger"
                 :disabled="selectedLicenceIds.length === 0"
                 @click="handleDelete(0)"
@@ -175,6 +183,7 @@ onMounted(init)
             :company-list="companyList"
             :holder-id-card="holderInfo.idCard"
             @edit-holder="handleEditHolder"
+            @cancel-holder="handleCancelHolder"
             @save-holder="handleSaveHolder"
             @add-licence="handleHolderAddLicence"
             @certificate-upload="handleShowAttach"
@@ -197,15 +206,18 @@ onMounted(init)
             @pagination-change="handlePaginationChange"
             @selection-change="handleSelectionChange"
           >
-            <el-table-column type="selection" width="45" reserve-selection />
+            <el-table-column type="selection" width="45" />
             <el-table-column type="index" label="序号" width="60" align="center" />
             <el-table-column
               v-for="field in personalListFields"
               :key="field.key"
               :prop="field.key"
               :label="field.label"
-              min-width="110"
-              show-overflow-tooltip
+              :fixed="field.key === 'oprate' ? 'right' : false"
+              :width="field.key === 'oprate' ? 160 : undefined"
+              :min-width="field.key === 'oprate' ? undefined : 110"
+              :align="field.key === 'oprate' ? 'center' : undefined"
+              :show-overflow-tooltip="field.key !== 'oprate'"
             >
               <template v-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
@@ -240,15 +252,18 @@ onMounted(init)
             @pagination-change="handlePaginationChange"
             @selection-change="handleSelectionChange"
           >
-            <el-table-column type="selection" width="45" reserve-selection />
+            <el-table-column type="selection" width="45" />
             <el-table-column type="index" label="序号" width="60" align="center" />
             <el-table-column
-              v-for="field in LICENCE_MAINTAIN_COMPANY_FIELDS"
+              v-for="field in companyTableFields"
               :key="field.key"
               :prop="field.key"
               :label="field.label"
-              min-width="110"
-              show-overflow-tooltip
+              :fixed="field.key === 'oprate' ? 'right' : false"
+              :width="field.key === 'oprate' ? 160 : undefined"
+              :min-width="field.key === 'oprate' ? undefined : 110"
+              :align="field.key === 'oprate' ? 'center' : undefined"
+              :show-overflow-tooltip="field.key !== 'oprate'"
             >
               <template v-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
@@ -302,7 +317,7 @@ onMounted(init)
       :licence-type="licenceType"
       @preview="preview"
       @download="download"
-      @saved="reloadData"
+      @saved="handleAttachSaved"
     />
   </div>
 </template>
@@ -317,6 +332,10 @@ onMounted(init)
   @media (max-width: 992px) {
     grid-template-columns: 1fr;
   }
+}
+
+.content-column {
+  min-width: 0;
 }
 
 .type-switch {

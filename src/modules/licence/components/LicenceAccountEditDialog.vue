@@ -7,6 +7,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import type { LicenceAccountItem } from '@/api/licence'
 import {
   ACCOUNT_IS_FREE_OPTIONS,
   IS_STAFF_OPTIONS,
@@ -24,14 +25,16 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     /** 编辑的台账行 */
-    account?: Record<string, unknown> | null
+    account?: LicenceAccountItem | null
+    /** 保存请求进行中状态（由父组件异步请求周期驱动） */
+    saving?: boolean
   }>(),
-  { account: null }
+  { account: null, saving: false }
 )
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'saved', payload: Record<string, unknown>): void
+  (e: 'saved', payload: LicenceAccountItem): void
 }>()
 
 const visible = computed({
@@ -51,21 +54,29 @@ const form = reactive<LicenceAccountEditModel>({
   realAmount: '',
   payRemark: ''
 })
-const saving = ref(false)
+/** 回填守卫（修复 P0-2：打开弹窗 Object.assign 回填期间抑制 isFree watch 覆盖原有 payRemark） */
+const isFilling = ref(false)
 
-/** 不计费时计费说明固定为“不计费”（旧 Account.vue:361-364 watch） */
+/** 不计费时计费说明固定为“不计费”（旧 Account.vue:361-364 watch；修复 P0-2：仅用户主动切换时触发） */
 watch(
   () => form.isFree,
   (val) => {
+    if (isFilling.value) return
     form.payRemark = String(val) === '1' ? '不计费' : ''
-  }
+  },
+  { flush: 'sync' }
 )
 
 watch(
-  () => props.modelValue,
-  (val) => {
+  () => [props.modelValue, props.account],
+  ([val]) => {
     if (val && props.account) {
-      Object.assign(form, fillAccountEditModel(props.account))
+      isFilling.value = true
+      try {
+        Object.assign(form, fillAccountEditModel(props.account))
+      } finally {
+        isFilling.value = false
+      }
     }
   },
   { immediate: true }
@@ -83,13 +94,16 @@ function handleConfirm() {
     ElMessage.warning({ message: addItemsCheck.message, duration: 1500 })
     return
   }
-  saving.value = true
-  try {
-    emit('saved', buildAccountSavePayload(props.account ?? {}, form))
-    visible.value = false
-  } finally {
-    saving.value = false
+  const realAmountText = String(form.realAmount ?? '').trim()
+  if (
+    String(form.isFree) !== '1' &&
+    realAmountText !== '' &&
+    (Number.isNaN(Number(realAmountText)) || Number(realAmountText) < 0)
+  ) {
+    ElMessage.warning({ message: '实际计费金额格式不正确，请填写非负数字！', duration: 1500 })
+    return
   }
+  emit('saved', buildAccountSavePayload(props.account ?? {}, form))
 }
 </script>
 
@@ -98,8 +112,7 @@ function handleConfirm() {
     v-model="visible"
     title="证书计费明细"
     width="720px"
-    :confirm-loading="saving"
-    :append-to-body="false"
+    :confirm-loading="props.saving"
     @confirm="handleConfirm"
   >
     <div class="dialog-subtitle">{{ account?.ownerName }} {{ account?.cateName }}</div>

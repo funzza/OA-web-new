@@ -9,7 +9,7 @@
  * - 模板下载改 Blob 鉴权下载（LI-103，旧 window.open + ?token=）。
  */
 import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import OaTable from '@/components/table/OaTable.vue'
 import {
   inputLicenceInfoApi,
@@ -21,14 +21,21 @@ import { LICENCE_INPUT_COMPANY_FIELDS, LICENCE_INPUT_PERSONAL_FIELDS } from '../
 import { toTimestamp } from '../composables/licencePure'
 import LicenceManEditDialog from '../components/LicenceManEditDialog.vue'
 
+interface LocalLicenceInfoRow extends LicenceInfoItem {
+  _localKey: number
+}
+
 /** 证照类别：1 公司证照 / 2 个人证照（旧 licenceType 默认 1） */
 const licenceType = ref(1)
 
+/** 本地行自增唯一键（修复 P0-5：避免未落库行 licenceId 同为 undefined 导致勾选与删除联动错乱） */
+let localKeySeed = 0
+
 /** 本地待保存列表（旧 list） */
-const list = ref<LicenceInfoItem[]>([])
+const list = ref<LocalLicenceInfoRow[]>([])
 
 /** 勾选的行（旧 indexs：勾选项集合） */
-const selectedRows = ref<LicenceInfoItem[]>([])
+const selectedRows = ref<LocalLicenceInfoRow[]>([])
 
 /** 录入弹窗 */
 const dialogVisible = ref(false)
@@ -50,7 +57,7 @@ function handleTypeChange(val?: string | number | boolean) {
 
 /** 勾选变化 */
 function handleSelectionChange(rows: unknown[]) {
-  selectedRows.value = rows as LicenceInfoItem[]
+  selectedRows.value = rows as LocalLicenceInfoRow[]
 }
 
 /** 添加：打开录入弹窗（旧 onAdd） */
@@ -58,30 +65,49 @@ function handleAdd() {
   dialogVisible.value = true
 }
 
-/** 弹窗确定：本地追加一行（旧 doLicenceOk：this.list.push(data)） */
-function handleDialogOk(payload: Record<string, unknown>) {
-  list.value.push(payload as LicenceInfoItem)
+/** 弹窗确定：本地追加一行（旧 doLicenceOk：this.list.push(data)；修复 P0-5：分配唯一 _localKey） */
+function handleDialogOk(payload: LicenceInfoItem) {
+  localKeySeed += 1
+  list.value.push({
+    ...payload,
+    _localKey: localKeySeed
+  })
   dialogVisible.value = false
 }
 
-/** 删除：移除勾选行（旧 onDelete：过滤掉 checked 项） */
-function handleDelete() {
+/** 删除：二次确认后移除勾选行（对齐旧 Edit.vue:200-217 onDelete 二次确认） */
+async function handleDelete() {
   if (selectedRows.value.length === 0) return
-  list.value = list.value.filter((item) => !selectedRows.value.includes(item))
+  try {
+    await ElMessageBox.confirm('您确认删除选中数据吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  const selectedKeys = new Set(selectedRows.value.map((row) => row._localKey))
+  list.value = list.value.filter((item) => !selectedKeys.has(item._localKey))
   selectedRows.value = []
 }
 
-/** 保存：勾选行提交录入（旧 onSave） */
+/** 保存：勾选行提交录入（旧 onSave；修复 P0-5：剥离前端本地 _localKey 后提交） */
 async function handleSave() {
   if (selectedRows.value.length === 0) return
-  const data = selectedRows.value.map((item) => ({
-    ...item,
-    issuing: toTimestamp(item.issuing),
-    yearlyInspection: toTimestamp(item.yearlyInspection)
-  }))
+  const data: LicenceInfoItem[] = selectedRows.value.map((item) => {
+    const { _localKey: _unused, ...rest } = item
+    void _unused
+    return {
+      ...rest,
+      issuing: toTimestamp(rest.issuing),
+      yearlyInspection: toTimestamp(rest.yearlyInspection)
+    }
+  })
   try {
     await inputLicenceInfoApi(data)
-    list.value = list.value.filter((item) => !selectedRows.value.includes(item))
+    const selectedKeys = new Set(selectedRows.value.map((row) => row._localKey))
+    list.value = list.value.filter((item) => !selectedKeys.has(item._localKey))
     selectedRows.value = []
     ElMessage.success({ message: '保存成功！', duration: 1500 })
   } catch {
@@ -128,7 +154,7 @@ async function handleImportChange(event: Event) {
       :list="list"
       :total="list.length"
       :show-pagination="false"
-      row-key="licenceId"
+      row-key="_localKey"
       @selection-change="handleSelectionChange"
     >
       <template #toolbar-left>
@@ -148,7 +174,7 @@ async function handleImportChange(event: Event) {
           >
         </div>
       </template>
-      <el-table-column type="selection" width="45" reserve-selection />
+      <el-table-column type="selection" width="45" />
       <el-table-column
         v-for="field in fields.slice(1)"
         :key="field.key"

@@ -3,7 +3,7 @@
  * 证件费用台账（T-0028，/licencemanage/account）
  * 对照旧前端：src/views/licenceManage/Account.vue:1-620
  * 拆分说明（LI-103）：旧 620 行单文件拆分编辑弹窗（LicenceAccountEditDialog.vue）
- * 与纯函数校验（licencePure.ts validateStandardValue）；
+ * 与纯函数校验（licenceCostPure.ts validateStandardValue）；
  * 导出费用明细改 Blob 鉴权下载（LI-103，旧 window.open + ?token=）。
  * 行为对齐：
  * - 查询 POST /licence/cost/accountList，下拉筛选为空串时不带条件（旧 search）；
@@ -21,6 +21,7 @@ import {
   pageLicenceAccountApi,
   saveLicenceAccountApi
 } from '@/api/licence'
+import type { LicenceAccountItem } from '@/api/licence'
 import {
   ADD_ITEMS_FILTER_OPTIONS,
   IS_COMPANY_FILTER_OPTIONS,
@@ -49,13 +50,14 @@ const selectIsFree = ref<number | string>('')
 const selectIsCompany = ref<number | string>('')
 const selectAddItems = ref<number | string>('')
 
-const accountList = ref<Record<string, unknown>[]>([])
+const accountList = ref<LicenceAccountItem[]>([])
 const total = ref(0)
 const loading = ref(false)
 
 /** 编辑弹窗 */
 const dialogVisible = ref(false)
-const currentAccount = ref<Record<string, unknown> | null>(null)
+const saving = ref(false)
+const currentAccount = ref<LicenceAccountItem | null>(null)
 
 /** 查询（旧 loadData：行数据做百分数/金额回填预处理） */
 async function loadData() {
@@ -70,9 +72,7 @@ async function loadData() {
         addItems: selectAddItems.value
       })
     )
-    accountList.value = (res.list || []).map((item) =>
-      normalizeAccountRow(item as Record<string, unknown>)
-    )
+    accountList.value = (res.list || []).map((item) => normalizeAccountRow(item))
     total.value = res.total || 0
   } finally {
     loading.value = false
@@ -104,17 +104,25 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
 }
 
 /** 编辑（旧 onEdit：百分数串原样回填弹窗） */
-function handleEdit(row: Record<string, unknown>) {
+function handleEdit(row: LicenceAccountItem) {
   currentAccount.value = row
   dialogVisible.value = true
 }
 
-/** 保存（旧 onEditOk → saveAccount） */
-async function handleSaved(payload: Record<string, unknown>) {
-  await saveLicenceAccountApi(payload)
-  ElMessage.success({ message: '保存成功 ！', duration: 1500 })
-  currentAccount.value = null
-  void loadData()
+/** 保存（旧 onEditOk → saveAccount；修复 P1-7：异步请求周期绑定 saving，成功后关窗，异常保留弹窗） */
+async function handleSaved(payload: LicenceAccountItem) {
+  saving.value = true
+  try {
+    await saveLicenceAccountApi(payload)
+    dialogVisible.value = false
+    ElMessage.success({ message: '保存成功 ！', duration: 1500 })
+    currentAccount.value = null
+    void loadData()
+  } catch {
+    // 接口失败时保留弹窗与用户输入，错误提示由 http 拦截器统一弹出
+  } finally {
+    saving.value = false
+  }
 }
 
 /** 导出费用明细（LI-103：Blob 鉴权下载） */
@@ -131,8 +139,8 @@ async function handleExport() {
 }
 
 /** 发起流程审批（旧 launchProcess） */
-function handleLaunchProcess(row: Record<string, unknown>) {
-  router.push(buildAccountFlowUrl(row.licenceId as number | string))
+function handleLaunchProcess(row: LicenceAccountItem) {
+  router.push(buildAccountFlowUrl(row.licenceId ?? ''))
 }
 
 onMounted(() => {
@@ -280,6 +288,7 @@ onMounted(() => {
     <LicenceAccountEditDialog
       v-model="dialogVisible"
       :account="currentAccount"
+      :saving="saving"
       @saved="handleSaved"
     />
   </div>
@@ -287,11 +296,11 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .query-input {
-  width: 200px;
+  width: 170px;
 }
 
 .query-select {
-  width: 180px;
+  width: 160px;
 }
 
 .row-actions {

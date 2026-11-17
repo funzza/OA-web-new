@@ -14,6 +14,15 @@ import { filterCateTreeByKeyword, formatCateTreeNodes, type LicenceTreeNode } fr
 /** 证照类别：1 公司证照 / 2 个人证照（旧页面 licenceType 语义） */
 export type LicenceType = 1 | 2
 
+/** 顶层「全部」节点（对齐旧 Search.vue:515-520、Maintain.vue:676-681 cateId='0'，点击可清空分类筛选） */
+const ALL_CATE_NODE: LicenceTreeNode = {
+  cateId: 0,
+  cateName: '',
+  title: '全部',
+  upCateId: 0,
+  children: []
+}
+
 export function useLicenceCateTree() {
   /** 当前证照类别页签 */
   const licenceType = ref<LicenceType>(1)
@@ -28,12 +37,13 @@ export function useLicenceCateTree() {
   /** 过滤后的类别树（旧 TypeSetting.vue:281-283 searchNodes 语义） */
   const filteredTreeNodes = computed(() => filterCateTreeByKeyword(treeNodes.value, keyword.value))
 
-  /** 查询证照类别树（旧 Search.vue:597-610 getCateList） */
+  /** 查询证照类别树（旧 Search.vue:597-610 getCateList；附带顶层「全部」节点支持解除类别过滤） */
   async function loadCateTree() {
     loading.value = true
     try {
       const res = await getLicenceCateTreeApi({ licenceType: licenceType.value })
-      treeNodes.value = formatCateTreeNodes(res?.subCates)
+      const children = formatCateTreeNodes(res?.subCates)
+      treeNodes.value = children.length > 0 ? [{ ...ALL_CATE_NODE }, ...children] : []
     } finally {
       loading.value = false
     }

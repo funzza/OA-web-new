@@ -10,19 +10,20 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getLicenceWarnInfoApi, saveLicenceWarnApi } from '@/api/licence'
+import type { LicenceBackWarnItem } from '@/api/licence'
 import {
   buildLicenceWarnPayload,
   createLicenceWarnForm,
   fillLicenceWarnForm,
-  validateLicenceWarnForm
+  resolveLicenceWarnErrorMessage
 } from '../composables/licenceWarnPure'
 import type { LicenceWarnFormModel } from '../types'
 
 /** 表单（旧 form：三个天数 + seqId） */
 const form = reactive<LicenceWarnFormModel>(createLicenceWarnForm())
 
-/** 后端原始配置（旧 licenceWarn，保存时合并其余字段） */
-const warnInfo = ref<Record<string, unknown> | null>(null)
+/** 后端原始配置（旧 licenceWarn，保存时合并其余字段；防御 Jackson2Object 空串 ""） */
+const warnInfo = ref<LicenceBackWarnItem | null>(null)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -32,18 +33,18 @@ async function getInfo() {
   loading.value = true
   try {
     const res = await getLicenceWarnInfoApi()
-    warnInfo.value = (res ?? {}) as Record<string, unknown>
+    warnInfo.value = res && typeof res === 'object' ? res : null
     Object.assign(form, fillLicenceWarnForm(warnInfo.value))
   } finally {
     loading.value = false
   }
 }
 
-/** 保存（旧 onSave） */
+/** 保存（旧 onSave；修复 P1-8：按值是否为空精确提示“不能为空”或“不可为负”） */
 async function handleSave() {
-  const check = validateLicenceWarnForm(form)
-  if (!check.valid) {
-    ElMessage.warning({ message: check.message.split('|')[0], duration: 1500 })
+  const errMsg = resolveLicenceWarnErrorMessage(form)
+  if (errMsg) {
+    ElMessage.warning({ message: errMsg, duration: 1500 })
     return
   }
   saving.value = true
@@ -64,7 +65,7 @@ onMounted(() => {
 <template>
   <div class="licence-back-warn-view">
     <div v-loading="loading" class="card warn-card">
-      <el-form label-width="360px">
+      <el-form label-width="320px" class="warn-form">
         <el-form-item label="省内项目证照归还提前预警天数(天)：" required>
           <el-input v-model="form.inDays" placeholder="请输入天数" class="warn-input" />
         </el-form-item>
@@ -99,5 +100,26 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 8px;
+}
+
+@media (max-width: 767px) {
+  .warn-form :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .warn-form :deep(.el-form-item__label) {
+    width: auto !important;
+    text-align: left;
+  }
+
+  .warn-form :deep(.el-form-item__content) {
+    width: 100%;
+  }
+
+  .warn-input {
+    max-width: 100%;
+  }
 }
 </style>

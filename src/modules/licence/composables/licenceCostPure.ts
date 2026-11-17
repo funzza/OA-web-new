@@ -10,6 +10,11 @@
  */
 
 import type {
+  LicenceAccountItem,
+  LicenceAccountQueryParams,
+  LicenceCateCostItem
+} from '@/api/licence'
+import type {
   LicenceAccountEditModel,
   LicenceAccountQueryModel,
   LicenceBillQueryModel,
@@ -32,10 +37,10 @@ export function createLicenceExpenseQuery(): LicenceExpenseQueryModel {
 
 /** 组装费用登记保存载荷（旧 Expense.vue:203-207：年金额与折价比例写回整行） */
 export function buildCateCostSavePayload(
-  row: Record<string, unknown>,
+  row: LicenceCateCostItem,
   price: number | string,
   discount: number | string
-): Record<string, unknown> {
+): LicenceCateCostItem {
   return { ...row, price, discount }
 }
 
@@ -58,16 +63,34 @@ export function createLicenceAccountQuery(): LicenceAccountQueryModel {
   }
 }
 
-/** 小数转百分数（旧 Account.vue:587-591 toPercent：保留 1 位小数） */
+/**
+ * 小数转百分数（旧 Account.vue:587-591 toPercent：默认保留 1 位小数；
+ * 修复 P1-6：当存在第 4 位非零小数如 0.7555 -> 75.55% 时保留 2 位小数，避免回填再保存截断第 4 位小数）
+ */
 export function toPercent(value: number | string): string {
-  return `${(Number(value) * 100).toFixed(1)}%`
+  const num = Number(value)
+  if (Number.isNaN(num)) return '0.0%'
+  const scaledInt = Math.round(num * 10000)
+  const scaled = scaledInt / 100
+  if (scaledInt % 10 !== 0) {
+    return `${scaled.toFixed(2)}%`
+  }
+  return `${scaled.toFixed(1)}%`
 }
 
-/** 百分数字符串转小数（旧 Account.vue:568-581 formatStandard：含 % 则除以 100） */
+/**
+ * 百分数字符串转小数（旧 Account.vue:568-581 formatStandard：含 % 则除以 100）
+ * 修复 P1-6：按原始小数位数 + 2 做十进制精度对齐，消除 IEEE-754 浮点除法尾差（如 '0.7%' -> 0.007 而非 0.006999999999999999）
+ */
 export function parseStandardValue(value: number | string): number {
-  const text = String(value)
+  const text = String(value).trim()
   if (text.indexOf('%') !== -1) {
-    return parseFloat(text.replace('%', '')) / 100
+    const rawNumText = text.replace('%', '').trim()
+    const num = parseFloat(rawNumText)
+    if (Number.isNaN(num)) return NaN
+    const dotIdx = rawNumText.indexOf('.')
+    const decPlaces = dotIdx === -1 ? 0 : rawNumText.length - dotIdx - 1
+    return Number((num / 100).toFixed(Math.min(decPlaces + 2, 12)))
   }
   return parseFloat(text)
 }
@@ -83,30 +106,31 @@ export function validateStandardValue(
 ): LicenceFormCheckResult {
   const regPoint = /^\d+(\.\d+)?$/
   const regPercent = /^\d+(\.\d+)?%$/
-  const text = String(value)
+  const text = String(value).trim()
   if (!regPoint.test(text) && !regPercent.test(text)) {
     return { valid: false, message: `${label}只能为浮点数或百分数 ！` }
   }
-  const standard = parseStandardValue(value)
-  if (standard < 0 || standard > 1) {
+  const standard = parseStandardValue(text)
+  if (Number.isNaN(standard) || standard < 0 || standard > 1) {
     return { valid: false, message: `${label}范围：0 ~ 1 ！` }
   }
   // 旧 :551-558：对还原后的小数做精度校验（String(standard) 小数点后位数 > 4 即拦截）
   const standardText = String(standard)
-  if (standardText.length - (standardText.indexOf('.') + 1) > 4) {
+  const dotIndex = standardText.indexOf('.')
+  if (dotIndex !== -1 && standardText.length - (dotIndex + 1) > 4) {
     return { valid: false, message: `${label}数值精度为4位小数` }
   }
   return { valid: true, message: '' }
 }
 
 /** 台账行展示预处理（旧 Account.vue:400-408：标准列转百分数、实际金额空则取参考金额） */
-export function normalizeAccountRow(row: Record<string, unknown>): Record<string, unknown> {
-  const next = { ...row }
+export function normalizeAccountRow(row: LicenceAccountItem): LicenceAccountItem {
+  const next: LicenceAccountItem = { ...row }
   if (next.companyStandard !== undefined && next.companyStandard !== null) {
-    next.companyStandard = toPercent(next.companyStandard as number)
+    next.companyStandard = toPercent(next.companyStandard)
   }
   if (next.addItemsStandard !== undefined && next.addItemsStandard !== null) {
-    next.addItemsStandard = toPercent(next.addItemsStandard as number)
+    next.addItemsStandard = toPercent(next.addItemsStandard)
   }
   if (next.realAmount === '' || next.realAmount === null || next.realAmount === undefined) {
     next.realAmount = next.amount
@@ -120,10 +144,10 @@ export function normalizeAccountRow(row: Record<string, unknown>): Record<string
  * 后端 LicenceAccountDto 两字段为 BigDecimal，不接受带 % 的字符串）
  */
 export function buildAccountSavePayload(
-  row: Record<string, unknown>,
+  row: LicenceAccountItem,
   edit: LicenceAccountEditModel
-): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
+): LicenceAccountItem {
+  const payload: LicenceAccountItem = {
     ...row,
     isStaff: edit.isStaff,
     isFree: edit.isFree,
@@ -142,23 +166,29 @@ export function buildAccountSavePayload(
   return payload
 }
 
-/** 编辑弹窗回填（旧 Account.vue:468-482 onEdit） */
-export function fillAccountEditModel(row: Record<string, unknown>): LicenceAccountEditModel {
+/**
+ * 编辑弹窗回填（旧 Account.vue:468-482 onEdit）
+ * 修复 P1-7：对后端 Jackson2Object 将 null 序列化为 "" 的枚举字段赋予默认计费枚举（对齐 DefLicenceInfoServiceImpl.java:231-243），
+ * 防止空串提交导致后端 genAmount 拆箱 Integer 抛 NullPointerException
+ */
+export function fillAccountEditModel(row: LicenceAccountItem): LicenceAccountEditModel {
+  const normalizeEnum = (val: number | string | undefined, fallback: number): number | string =>
+    val === '' || val === null || val === undefined ? fallback : val
   return {
-    isStaff: row.isStaff as number | string,
-    isFree: row.isFree as number | string,
-    payMode: row.payMode as number | string,
-    isCompany: row.isCompany as number | string,
+    isStaff: normalizeEnum(row.isStaff, 0),
+    isFree: normalizeEnum(row.isFree, 0),
+    payMode: normalizeEnum(row.payMode, 0),
+    isCompany: normalizeEnum(row.isCompany, 0),
     companyStandard: String(row.companyStandard ?? ''),
-    addItems: row.addItems as number | string,
+    addItems: normalizeEnum(row.addItems, 1),
     addItemsStandard: String(row.addItemsStandard ?? ''),
-    realAmount: row.realAmount as number | string,
-    payRemark: (row.payRemark as string) ?? ''
+    realAmount: row.realAmount ?? '',
+    payRemark: row.payRemark ?? ''
   }
 }
 
 /** 是否可发起流程审批（旧 Account.vue:108：不计费禁用） */
-export function canLaunchAccountFlow(row: Record<string, unknown>): boolean {
+export function canLaunchAccountFlow(row: LicenceAccountItem): boolean {
   return row.isFree !== 1 && String(row.isFree) !== '1'
 }
 
@@ -172,7 +202,7 @@ export function buildAccountQuery(
     isCompany?: number | string | null
     addItems?: number | string | null
   }
-): Record<string, unknown> {
+): LicenceAccountQueryParams {
   const resolve = (value: number | string | null | undefined) =>
     value == null || value === '' ? '' : value
   return {

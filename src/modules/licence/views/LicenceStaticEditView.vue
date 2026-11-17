@@ -141,7 +141,6 @@ function handleDialogConfirm() {
       v-model="dialogVisible"
       title="证件办理录入"
       width="560px"
-      :append-to-body="false"
       @confirm="handleDialogConfirm"
     >
       <el-form label-width="100px">

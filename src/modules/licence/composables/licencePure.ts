@@ -11,7 +11,15 @@
  * licenceCostPure.ts 与 licenceWarnPure.ts
  */
 
-import type { LicenceCateNode, LicenceHolderInfo, LicenceInfoItem } from '@/api/licence'
+import type {
+  LicenceAttachFileInfo,
+  LicenceCateNode,
+  LicenceEditLicenceV2Payload,
+  LicenceHolderInfo,
+  LicenceInfoItem,
+  LicencePageQueryParams,
+  LicenceUpdateHolderParams
+} from '@/api/licence'
 import type {
   LicenceEditLicenceModel,
   LicenceHolderSummaryModel,
@@ -33,8 +41,8 @@ export interface LicenceTreeNode {
   isLeaf?: number | string
   isFree?: number | string
   price?: number | string
+  expanded?: boolean
   children: LicenceTreeNode[]
-  [key: string]: unknown
 }
 
 /**
@@ -64,7 +72,12 @@ export function formatCateTreeNodes(list?: LicenceCateNode[] | null): LicenceTre
 export function buildCateTreeLabel(node: LicenceCateNode): string {
   const cateName = node.cateName ?? ''
   if (Number(node.licenceType) === 2 && Number(node.isLeaf) === 1) {
-    if (Number(node.isFree) === 0) {
+    if (
+      Number(node.isFree) === 0 &&
+      node.isFree !== '' &&
+      node.isFree !== undefined &&
+      node.isFree !== null
+    ) {
       return `${cateName}(${node.price})`
     }
     if (Number(node.isFree) === 1) {
@@ -114,7 +127,7 @@ export function setCateTreeExpanded(
   expanded: boolean
 ): LicenceTreeNode[] {
   return nodes.map((node) => {
-    const next = { ...node, expanded }
+    const next: LicenceTreeNode = { ...node, expanded }
     if (node.children.length > 0) {
       next.children = setCateTreeExpanded(node.children, expanded)
     }
@@ -302,13 +315,13 @@ export function validateLicenceInputForm(
  */
 export function buildLicenceInputPayload(
   form: LicenceInputFormModel,
-  attachs: { fileId?: number | string; fileName?: string; url?: string }[]
-): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
+  attachs: LicenceAttachFileInfo[]
+): LicenceInfoItem {
+  return {
     licenceId: form.licenceId,
     ownerName: form.ownerName,
     sex: form.sex,
-    gender: form.gender,
+    gender: form.sex == 1 || form.sex == '1' ? '男' : '女',
     idCard: form.idCard,
     cateName: form.cateName,
     cateId: form.cateId,
@@ -321,28 +334,38 @@ export function buildLicenceInputPayload(
     dayFee: form.dayFee,
     remark: form.remark,
     cateByCompany: form.cateByCompany,
-    fileInfos: attachs,
+    fileInfos: [...attachs],
     checked: false
   }
-  payload.gender = form.sex == 1 || form.sex == '1' ? '男' : '女'
-  return payload
 }
 
-/** 编辑态回填（旧 LicenceManEdit.vue:469-492 editorModal get：editForm 值覆盖 + 日期格式化） */
+/**
+ * 编辑态回填（旧 LicenceManEdit.vue:469-492 editorModal get：editForm 值覆盖 + 日期格式化）
+ * 修复 P1-1：后端 LicenceInfo.sex 为 Integer (0/1)，归一化为字符串 '0'/'1' 以严格匹配 SEX_OPTIONS
+ */
 export function fillLicenceInputForm(editForm: LicenceInfoItem): LicenceInputFormModel {
-  const form = createLicenceInputForm()
-  const source = editForm as unknown as Record<string, unknown>
-  const target = form as unknown as Record<string, unknown>
-  const keys = Object.keys(form) as (keyof LicenceInputFormModel)[]
-  for (const key of keys) {
-    const value = source[key]
-    if (value !== undefined && value !== null) {
-      target[key] = value
-    }
+  const base = createLicenceInputForm()
+  return {
+    licenceId: editForm.licenceId ?? base.licenceId,
+    ownerName: editForm.ownerName ?? base.ownerName,
+    sex:
+      editForm.sex !== undefined && editForm.sex !== null && editForm.sex !== ''
+        ? String(editForm.sex)
+        : base.sex,
+    gender: editForm.gender ?? base.gender,
+    idCard: editForm.idCard ?? base.idCard,
+    cateName: editForm.cateName ?? base.cateName,
+    cateId: editForm.cateId ?? base.cateId,
+    ssId: editForm.ssId ?? base.ssId,
+    professionalName: editForm.professionalName ?? base.professionalName,
+    grade: editForm.grade ?? base.grade,
+    licenceNo: editForm.licenceNo ?? base.licenceNo,
+    issuing: formatDateText(editForm.issuing),
+    yearlyInspection: formatDateText(editForm.yearlyInspection),
+    dayFee: editForm.dayFee ?? base.dayFee,
+    remark: editForm.remark ?? base.remark,
+    cateByCompany: editForm.cateByCompany ?? base.cateByCompany
   }
-  form.issuing = formatDateText(editForm.issuing as string)
-  form.yearlyInspection = formatDateText(editForm.yearlyInspection as string)
-  return form
 }
 
 /** 由表单值生成性别中文（旧 LicenceManEdit.vue:639） */
@@ -371,7 +394,7 @@ export function createLicencePageQuery(): LicencePageQueryModel {
 export function buildLicencePageQuery(
   query: LicencePageQueryModel,
   licenceType: number | string
-): Record<string, unknown> {
+): LicencePageQueryParams {
   return { ...query, licenceType }
 }
 
@@ -398,7 +421,7 @@ export function buildUpdateHolderPayload(params: {
   licenceList: LicenceInfoItem[]
   holderInfo: LicenceHolderSummaryModel
   companyId: number | string
-}): Record<string, unknown> {
+}): LicenceUpdateHolderParams {
   return {
     licenceIdList: params.licenceList.map((item) => item.licenceId ?? ''),
     ownerName: params.holderInfo.ownerName,
@@ -408,10 +431,14 @@ export function buildUpdateHolderPayload(params: {
   }
 }
 
-/** V2 编辑弹窗默认值（旧 Maintain.vue:585-593 curEditLicence） */
+/**
+ * V2 编辑弹窗默认值（旧 Maintain.vue:585-593 curEditLicence）
+ * 修复 P0-1：无参时显式携带 licenceId: undefined，防止 Object.assign 重置 reactive 表单时残留上次编辑的 licenceId
+ */
 export function createLicenceEditLicence(row?: LicenceInfoItem | null): LicenceEditLicenceModel {
   if (!row) {
     return {
+      licenceId: undefined,
       licenceNo: '',
       cateId: '',
       cateName: '',
@@ -427,10 +454,8 @@ export function createLicenceEditLicence(row?: LicenceInfoItem | null): LicenceE
     cateId: row.cateId ?? '',
     cateName: row.cateName ?? '',
     professionalName: row.professionalName ?? '',
-    issuing: row.issuing ? formatDateTimeText(row.issuing as string) : '',
-    yearlyInspection: row.yearlyInspection
-      ? formatDateTimeText(row.yearlyInspection as string)
-      : '',
+    issuing: row.issuing ? formatDateTimeText(row.issuing) : '',
+    yearlyInspection: row.yearlyInspection ? formatDateTimeText(row.yearlyInspection) : '',
     remark: row.remark ?? ''
   }
 }
@@ -446,10 +471,18 @@ export function validateLicenceEditLicence(model: LicenceEditLicenceModel): Lice
 /** V2 保存前日期格式化（旧 Maintain.vue:1354-1355 editLicenceOk） */
 export function buildLicenceEditLicencePayload(
   model: LicenceEditLicenceModel
-): Record<string, unknown> {
-  return {
-    ...model,
+): LicenceEditLicenceV2Payload {
+  const payload: LicenceEditLicenceV2Payload = {
+    licenceNo: model.licenceNo,
+    cateId: model.cateId,
+    cateName: model.cateName,
+    professionalName: model.professionalName,
     issuing: formatDateTimeText(model.issuing),
-    yearlyInspection: formatDateTimeText(model.yearlyInspection)
+    yearlyInspection: formatDateTimeText(model.yearlyInspection),
+    remark: model.remark
   }
+  if (model.licenceId !== undefined && model.licenceId !== null && model.licenceId !== '') {
+    payload.licenceId = model.licenceId
+  }
+  return payload
 }

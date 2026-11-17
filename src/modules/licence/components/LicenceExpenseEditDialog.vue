@@ -7,19 +7,22 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import type { LicenceCateCostItem } from '@/api/licence'
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
     /** 编辑的类别行 */
-    cateInfo?: Record<string, unknown> | null
+    cateInfo?: LicenceCateCostItem | null
+    /** 保存请求进行中状态（由父组件异步请求周期驱动） */
+    saving?: boolean
   }>(),
-  { cateInfo: null }
+  { cateInfo: null, saving: false }
 )
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'saved', payload: Record<string, unknown>): void
+  (e: 'saved', payload: LicenceCateCostItem): void
 }>()
 
 const visible = computed({
@@ -33,8 +36,8 @@ const currentPrice = ref<number | string>('')
 const currentDiscount = ref<number | string>('')
 
 watch(
-  () => props.modelValue,
-  (val) => {
+  () => [props.modelValue, props.cateInfo],
+  ([val]) => {
     if (val) {
       currentPrice.value = ''
       currentDiscount.value = ''
@@ -43,18 +46,30 @@ watch(
   { immediate: true }
 )
 
-/** 确定（旧 onEditOk：年金额必填 → saveCost） */
+/** 确定（旧 onEditOk：年金额必填数值校验 + 折价比例校验 → saveCost；修复 P1-7） */
 function handleConfirm() {
-  if (currentPrice.value === '') {
+  const priceText = String(currentPrice.value ?? '').trim()
+  const priceNum = Number(priceText)
+  if (!priceText || Number.isNaN(priceNum) || priceNum <= 0) {
     ElMessage.warning({ message: '请正确输入金额 ！', duration: 1500 })
     return
+  }
+  const discountText = String(currentDiscount.value ?? '').trim()
+  if (discountText !== '') {
+    const discountNum = Number(discountText)
+    if (Number.isNaN(discountNum) || discountNum <= 0 || discountNum > 1) {
+      ElMessage.warning({
+        message: '折价比例须为大于0且不超过1的小数（例：0.9）！',
+        duration: 1500
+      })
+      return
+    }
   }
   emit('saved', {
     ...(props.cateInfo ?? {}),
     price: currentPrice.value,
     discount: currentDiscount.value
   })
-  visible.value = false
 }
 </script>
 
@@ -63,7 +78,7 @@ function handleConfirm() {
     v-model="visible"
     title="编辑费用信息"
     width="640px"
-    :append-to-body="false"
+    :confirm-loading="props.saving"
     @confirm="handleConfirm"
   >
     <div class="dialog-subtitle">{{ cateInfo?.cateName }}</div>

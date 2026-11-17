@@ -7,6 +7,7 @@
  * - src/common/js/utils/validator.js:54,84-86（positive 规则）
  */
 
+import type { LicenceBackWarnItem } from '@/api/licence'
 import type { LicenceWarnFormModel } from '../types'
 
 export interface LicenceFormCheckResult {
@@ -48,19 +49,34 @@ export function validateLicenceWarnForm(form: LicenceWarnFormModel): LicenceForm
   return { valid: true, message: '' }
 }
 
-/** 回填预警表单（旧 BackWarnSet.vue:162-166：后端配置逐项覆盖同名字段） */
+/**
+ * 解析预警表单校验失败时的精确提示文案（修复 P1-8，对齐旧 validator.js:388,447 按失败规则下标取文案）：
+ * 字段为空时取第 1 段「xxx不能为空」，字段非空但格式非法（负数/小数/字符）时取第 2 段「xxx不可为负」
+ */
+export function resolveLicenceWarnErrorMessage(form: LicenceWarnFormModel): string {
+  const check = validateLicenceWarnForm(form)
+  if (check.valid) return ''
+  const [emptyMsg, invalidMsg] = check.message.split('|')
+  const firstInvalidVal = !isNonNegativeInteger(form.inDays)
+    ? form.inDays
+    : !isNonNegativeInteger(form.outDays)
+      ? form.outDays
+      : form.days
+  const isEmpty =
+    firstInvalidVal === '' || firstInvalidVal === null || firstInvalidVal === undefined
+  return isEmpty ? emptyMsg : invalidMsg || emptyMsg
+}
+
+/** 回填预警表单（旧 BackWarnSet.vue:162-166：后端配置逐项覆盖同名字段；兼容 Jackson2Object null->""） */
 export function fillLicenceWarnForm(
-  info: Record<string, unknown> | null | undefined
+  info: LicenceBackWarnItem | null | undefined | string
 ): LicenceWarnFormModel {
   const form = createLicenceWarnForm()
-  if (info) {
-    const target = form as unknown as Record<string, unknown>
-    for (const key of Object.keys(form) as (keyof LicenceWarnFormModel)[]) {
-      const value = info[key]
-      if (value !== undefined && value !== null) {
-        target[key] = value
-      }
-    }
+  if (info && typeof info === 'object') {
+    if (info.seqId !== undefined && info.seqId !== null) form.seqId = info.seqId
+    if (info.inDays !== undefined && info.inDays !== null) form.inDays = info.inDays
+    if (info.outDays !== undefined && info.outDays !== null) form.outDays = info.outDays
+    if (info.days !== undefined && info.days !== null) form.days = info.days
   }
   return form
 }
@@ -68,15 +84,10 @@ export function fillLicenceWarnForm(
 /** 组装预警保存载荷（旧 BackWarnSet.vue:198-207：表单值 + 原配置其余字段） */
 export function buildLicenceWarnPayload(
   form: LicenceWarnFormModel,
-  warnInfo: Record<string, unknown> | null | undefined
-): Record<string, unknown> {
-  const payload: Record<string, unknown> = { ...form }
-  if (warnInfo) {
-    for (const [key, value] of Object.entries(warnInfo)) {
-      if (!(key in payload)) {
-        payload[key] = value
-      }
-    }
+  warnInfo: LicenceBackWarnItem | null | undefined | string
+): LicenceBackWarnItem {
+  if (warnInfo && typeof warnInfo === 'object') {
+    return { ...warnInfo, ...form }
   }
-  return payload
+  return { ...form }
 }

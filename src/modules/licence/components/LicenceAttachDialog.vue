@@ -77,9 +77,31 @@ async function handleUploadSuccess(items: UploadedFileItem[]) {
   emit('saved')
 }
 
-/** 删除勾选附件（旧 deleteFile(0)：removeAttachs 批量删除） */
+/** 单行删除附件（修复 P1-4：对齐旧 Maintain.vue:474,1091-1115 deleteFile(seqId) 单行删除入口） */
+async function handleDeleteSingle(seqId: number | string) {
+  if (seqId === '' || seqId == null) return
+  try {
+    await ElMessageBox.confirm('您确认要删除该条数据？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  await removeAttachsApi([seqId])
+  ElMessage.success({ message: '删除成功！', duration: 1500 })
+  seqIds.value = seqIds.value.filter((id) => id !== seqId)
+  await loadAttachs()
+  emit('saved')
+}
+
+/** 删除勾选附件（旧 deleteFile(0)：removeAttachs 批量删除；修复 P1-4：未勾选时给出提示） */
 async function handleDeleteChecked() {
-  if (seqIds.value.length === 0) return
+  if (seqIds.value.length === 0) {
+    ElMessage.warning({ message: '请先勾选要删除的附件', duration: 1500 })
+    return
+  }
   try {
     await ElMessageBox.confirm('您确认要删除选中的数据？', '提示', {
       confirmButtonText: '确定',
@@ -97,10 +119,11 @@ async function handleDeleteChecked() {
 }
 
 watch(
-  () => props.modelValue,
-  (val) => {
+  () => [props.modelValue, props.licence],
+  ([val]) => {
     if (val) {
       seqIds.value = []
+      attachs.value = []
       void loadAttachs()
     }
   },
@@ -116,7 +139,6 @@ watch(
     :confirm-text="props.readonly ? '关闭' : '删除选中'"
     :show-cancel="!props.readonly"
     :confirm-loading="loading"
-    :append-to-body="false"
     @confirm="props.readonly ? (visible = false) : handleDeleteChecked()"
     @cancel="visible = false"
   >
@@ -141,7 +163,7 @@ watch(
       row-key="seqId"
       @selection-change="handleSelectionChange"
     >
-      <el-table-column v-if="!props.readonly" type="selection" width="45" reserve-selection />
+      <el-table-column v-if="!props.readonly" type="selection" width="45" />
       <el-table-column label="附件名称" min-width="220">
         <template #default="{ row }">
           <span class="file-name" @click="emit('preview', row.attInfo?.fileId ?? '')">
@@ -149,13 +171,20 @@ watch(
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="160" align="center">
+      <el-table-column label="操作" width="180" align="center">
         <template #default="{ row }">
           <el-button link type="primary" @click="emit('preview', row.attInfo?.fileId ?? '')"
             >预览</el-button
           >
           <el-button link type="primary" @click="emit('download', row.attInfo?.fileId ?? '')"
             >下载</el-button
+          >
+          <el-button
+            v-if="!props.readonly"
+            link
+            type="danger"
+            @click="handleDeleteSingle(row.seqId ?? '')"
+            >删除</el-button
           >
         </template>
       </el-table-column>

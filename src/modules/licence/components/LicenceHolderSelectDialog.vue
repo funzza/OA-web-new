@@ -41,7 +41,6 @@ function selectHolder(index: number) {
     :show-cancel="true"
     cancel-text="取 消"
     confirm-text="确 定"
-    :append-to-body="false"
     @confirm="emit('confirm')"
   >
     <el-alert

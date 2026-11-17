@@ -25,6 +25,7 @@ const loading = ref(false)
 
 /** 编辑弹窗 */
 const dialogVisible = ref(false)
+const saving = ref(false)
 const currentCateInfo = ref<LicenceCateCostItem | null>(null)
 
 /** 查询（旧 loadData） */
@@ -65,12 +66,20 @@ function handleEdit(row: LicenceCateCostItem) {
   dialogVisible.value = true
 }
 
-/** 保存（旧 onEditOk → saveCost） */
-async function handleSaved(payload: Record<string, unknown>) {
-  await saveCateCostApi(payload)
-  ElMessage.success({ message: '保存成功 ！', duration: 1500 })
-  currentCateInfo.value = null
-  void loadData()
+/** 保存（旧 onEditOk → saveCost；修复 P1-7：异步请求周期绑定 saving，成功后关窗，异常保留弹窗） */
+async function handleSaved(payload: LicenceCateCostItem) {
+  saving.value = true
+  try {
+    await saveCateCostApi(payload)
+    dialogVisible.value = false
+    ElMessage.success({ message: '保存成功 ！', duration: 1500 })
+    currentCateInfo.value = null
+    void loadData()
+  } catch {
+    // 接口失败时保留弹窗与用户输入，错误提示由 http 拦截器统一弹出
+  } finally {
+    saving.value = false
+  }
 }
 
 onMounted(() => {
@@ -117,6 +126,7 @@ onMounted(() => {
     <LicenceExpenseEditDialog
       v-model="dialogVisible"
       :cate-info="currentCateInfo"
+      :saving="saving"
       @saved="handleSaved"
     />
   </div>

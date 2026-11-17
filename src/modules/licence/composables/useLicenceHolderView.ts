@@ -52,10 +52,15 @@ export function useLicenceHolderView() {
     }
   }
 
-  /** 确认选择持证人（旧 Search.vue:693-698） */
+  /** 确认选择持证人（旧 Search.vue:693-698；修复 P1-9：未选择候选人时提示拦截） */
   function confirmHolderSelect() {
-    if (selectedHolderIndex.value != null) {
-      processHolderData(candidateHolders.value[selectedHolderIndex.value])
+    if (selectedHolderIndex.value == null) {
+      ElMessage.warning({ message: '请先选择需要查看的人员', duration: 1500 })
+      return
+    }
+    const chosen = candidateHolders.value[selectedHolderIndex.value]
+    if (chosen) {
+      processHolderData(chosen)
       holderDialogVisible.value = false
     }
   }

@@ -21,30 +21,42 @@ import { http, downloadAndSaveBlob, uploadFiles } from '@/core/http'
 import type { PageResult } from '@/types/api'
 import type {
   LicenceAccountItem,
+  LicenceAccountQueryParams,
   LicenceAttachItem,
   LicenceBackWarnItem,
+  LicenceBillItem,
+  LicenceBillQueryParams,
   LicenceCateCostItem,
+  LicenceCateCostQueryParams,
   LicenceCateNode,
   LicenceCateTree,
   LicenceCompanyOption,
+  LicenceEditLicenceV2Payload,
   LicenceHolderInfo,
   LicenceInfoItem,
-  LicenceBillItem
+  LicencePageQueryParams,
+  LicenceUpdateHolderParams
 } from './types'
 
 /** 接口契约类型对外再导出（页面与 composable 统一从 @/api/licence 引入） */
 export type {
   LicenceAccountItem,
+  LicenceAccountQueryParams,
   LicenceAttachFileInfo,
   LicenceAttachItem,
   LicenceBackWarnItem,
+  LicenceBillItem,
+  LicenceBillQueryParams,
   LicenceCateCostItem,
+  LicenceCateCostQueryParams,
   LicenceCateNode,
   LicenceCateTree,
   LicenceCompanyOption,
+  LicenceEditLicenceV2Payload,
   LicenceHolderInfo,
   LicenceInfoItem,
-  LicenceBillItem
+  LicencePageQueryParams,
+  LicenceUpdateHolderParams
 } from './types'
 
 /* ------------------------------------------------------------------ */
@@ -140,7 +152,7 @@ export function getHolderByCompanyListApi(): Promise<LicenceCompanyOption[]> {
  * 对照旧 Search.vue:410-418,624-627、后端 LicenceInfoController.java:77-78
  */
 export function pageLicenceInfoApi(
-  params: Record<string, unknown>
+  params: LicencePageQueryParams
 ): Promise<PageResult<LicenceInfoItem>> {
   return http.get<PageResult<LicenceInfoItem>>('/licence/info/page', params)
 }
@@ -177,7 +189,9 @@ export function updateLicenceInfoApi(info: LicenceInfoItem): Promise<unknown> {
  * 路径：POST /licence/info/updateLicenceInfoV2
  * 对照旧 Maintain.vue:1373、后端 LicenceInfoController.java:588-589
  */
-export function updateLicenceInfoV2Api(info: LicenceInfoItem): Promise<unknown> {
+export function updateLicenceInfoV2Api(
+  info: LicenceEditLicenceV2Payload | LicenceInfoItem
+): Promise<unknown> {
   return http.post<unknown>('/licence/info/updateLicenceInfoV2', info)
 }
 
@@ -186,13 +200,7 @@ export function updateLicenceInfoV2Api(info: LicenceInfoItem): Promise<unknown> 
  * 路径：POST /licence/info/updateHolder，请求体 { licenceIdList, ownerName, sex, idCard, companyId }
  * 对照旧 Maintain.vue:1265-1273、后端 LicenceInfoController.java:553-554
  */
-export function updateHolderApi(params: {
-  licenceIdList: (number | string)[]
-  ownerName: string
-  sex: number | string
-  idCard: string
-  companyId: number | string
-}): Promise<unknown> {
+export function updateHolderApi(params: LicenceUpdateHolderParams): Promise<unknown> {
   return http.post<unknown>('/licence/info/updateHolder', params)
 }
 
@@ -272,7 +280,7 @@ export async function importLicenceInfoApi(file: File): Promise<unknown> {
  * 对照旧 Search.vue:585-588、后端 LicenceInfoController.java:119-120
  */
 export function exportLicenceCompanyApi(
-  params: Record<string, unknown>
+  params: LicencePageQueryParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/licence/info/outPutLicenceCompany', params, '公司证照导出.xls')
 }
@@ -283,7 +291,7 @@ export function exportLicenceCompanyApi(
  * 对照旧 Search.vue:590-592、后端 LicenceInfoController.java:151-152
  */
 export function exportLicencePersonalApi(
-  params: Record<string, unknown>
+  params: LicencePageQueryParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/licence/info/outPutLicence', params, '个人证照导出.xls')
 }
@@ -297,8 +305,8 @@ export function exportLicencePersonalApi(
  * 路径：GET /licence/warn/info（无参数）
  * 对照旧 BackWarnSet.vue:158-170、后端 LicenceBackWarnController.java:62-63
  */
-export function getLicenceWarnInfoApi(): Promise<LicenceBackWarnItem> {
-  return http.get<LicenceBackWarnItem>('/licence/warn/info')
+export function getLicenceWarnInfoApi(): Promise<LicenceBackWarnItem | null | string> {
+  return http.get<LicenceBackWarnItem | null | string>('/licence/warn/info')
 }
 
 /**
@@ -306,7 +314,7 @@ export function getLicenceWarnInfoApi(): Promise<LicenceBackWarnItem> {
  * 路径：POST /licence/warn/save
  * 对照旧 BackWarnSet.vue:196-218、后端 LicenceBackWarnController.java:39-40
  */
-export function saveLicenceWarnApi(payload: Record<string, unknown>): Promise<unknown> {
+export function saveLicenceWarnApi(payload: LicenceBackWarnItem): Promise<unknown> {
   return http.post<unknown>('/licence/warn/save', payload)
 }
 
@@ -320,7 +328,7 @@ export function saveLicenceWarnApi(payload: Record<string, unknown>): Promise<un
  * 对照旧 Expense.vue:167、后端 LicenceCostController.java:57-58
  */
 export function pageCateCostApi(
-  params: Record<string, unknown>
+  params: LicenceCateCostQueryParams
 ): Promise<PageResult<LicenceCateCostItem>> {
   return http.post<PageResult<LicenceCateCostItem>>('/licence/cost/cateList', params)
 }
@@ -330,7 +338,7 @@ export function pageCateCostApi(
  * 路径：POST /licence/cost/saveCost，请求体为整行类别
  * 对照旧 Expense.vue:207、后端 LicenceCostController.java:65-66
  */
-export function saveCateCostApi(item: Record<string, unknown>): Promise<unknown> {
+export function saveCateCostApi(item: LicenceCateCostItem): Promise<unknown> {
   return http.post<unknown>('/licence/cost/saveCost', item)
 }
 
@@ -340,7 +348,7 @@ export function saveCateCostApi(item: Record<string, unknown>): Promise<unknown>
  * 对照旧 Account.vue:394、后端 LicenceCostController.java:96-97
  */
 export function pageLicenceAccountApi(
-  params: Record<string, unknown>
+  params: LicenceAccountQueryParams
 ): Promise<PageResult<LicenceAccountItem>> {
   return http.post<PageResult<LicenceAccountItem>>('/licence/cost/accountList', params)
 }
@@ -350,7 +358,7 @@ export function pageLicenceAccountApi(
  * 路径：POST /licence/cost/saveAccount，请求体为整行台账
  * 对照旧 Account.vue:509、后端 LicenceCostController.java:119-120
  */
-export function saveLicenceAccountApi(item: Record<string, unknown>): Promise<unknown> {
+export function saveLicenceAccountApi(item: LicenceAccountItem): Promise<unknown> {
   return http.post<unknown>('/licence/cost/saveAccount', item)
 }
 
@@ -360,7 +368,7 @@ export function saveLicenceAccountApi(item: Record<string, unknown>): Promise<un
  * 对照旧 Bill.vue:186、后端 LicenceCostController.java:139-140
  */
 export function pageLicenceBillApi(
-  params: Record<string, unknown>
+  params: LicenceBillQueryParams
 ): Promise<PageResult<LicenceBillItem>> {
   return http.post<PageResult<LicenceBillItem>>('/licence/cost/bill', params)
 }
@@ -371,7 +379,7 @@ export function pageLicenceBillApi(
  * 对照旧 Bill.vue:204-211（window.open + ?token=）、后端 LicenceCostController.java:161-162
  */
 export function downloadLicenceBillApi(
-  params: Record<string, unknown>
+  params: LicenceBillQueryParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/licence/cost/downBill', params, '证照费用账单.xls')
 }
@@ -382,7 +390,7 @@ export function downloadLicenceBillApi(
  * 对照旧 Account.vue:593-600（window.open + ?token=）、后端 LicenceCostController.java:204-205
  */
 export function downloadLicenceAccountApi(
-  params: Record<string, unknown>
+  params: LicenceAccountQueryParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/licence/cost/downAccount', params, '证照费用明细表.xls')
 }

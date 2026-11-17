@@ -2,180 +2,55 @@
 /**
  * 证照查询（T-0028，/licencemanage/search）
  * 对照旧前端：src/views/licenceManage/Search.vue:1-939
- * 拆分说明（LI-103）：旧 939 行单文件拆分为本视图 + 类别树面板 + 持证人视图组件 +
- * 附件弹窗 + 持证人选择弹窗 + 共享 composable；
+ * 拆分说明（LI-103）：旧 939 行单文件拆分为本视图 + composables/useLicenceSearch.ts +
+ * 类别树面板 + 持证人视图组件 + 附件弹窗 + 持证人选择弹窗；
  * 导出统一改 Blob 鉴权下载（LI-103，旧 outputLicences 直拼 URL token）。
- * 视图模式：个人证照支持「持有人视图/证照列表视图」切换（旧 switchCateType/isHolderViewType）。
- * 旧 Search.vue:462-479 的 fields（个人证照简表）在旧模板中未被引用（死数据），按 D17 不迁移。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
-import {
-  exportLicenceCompanyApi,
-  exportLicencePersonalApi,
-  pageLicenceInfoApi
-} from '@/api/licence'
-import type { LicenceInfoItem } from '@/api/licence'
-import type { PageResult } from '@/types/api'
-import { LICENCE_SEARCH_ALL_FIELDS, LICENCE_SEARCH_COMPANY_FIELDS } from '../types'
-import {
-  buildLicencePageQuery,
-  createLicencePageQuery,
-  formatDateText
-} from '../composables/licencePure'
-import { useLicenceCateTree } from '../composables/useLicenceCateTree'
-import { useLicenceHolderView } from '../composables/useLicenceHolderView'
+import { LICENCE_SEARCH_COMPANY_FIELDS } from '../types'
+import { formatDateText } from '../composables/licencePure'
+import { useLicenceSearch } from '../composables/useLicenceSearch'
 import { useLicenceFileActions } from '../composables/useLicenceFileActions'
 import LicenceCateTreePanel from '../components/LicenceCateTreePanel.vue'
 import LicenceHolderCards from '../components/LicenceHolderCards.vue'
 import LicenceHolderSelectDialog from '../components/LicenceHolderSelectDialog.vue'
 import LicenceAttachDialog from '../components/LicenceAttachDialog.vue'
 
-/* ---------------- 共享状态 ---------------- */
 const {
   licenceType,
   isHolderViewType,
   keyword,
   treeNodes,
-  loadCateTree,
-  loadCompanyCateTree,
-  resetKeyword
-} = useLicenceCateTree()
-const {
+  showHolderView,
+  param,
+  licencePage,
+  loading,
+  isShowDetails,
+  personalListFields,
   personLicenceParams,
   holderInfo,
   holderLicenceList,
   candidateHolders,
   selectedHolderIndex,
   holderDialogVisible,
-  fetchLicenceByHolder,
+  attachVisible,
+  currentLicence,
+  init,
+  handleTypeChange,
+  handleTreeNodeClick,
+  handleSearch,
+  handleReset,
+  handlePaginationChange,
+  handleSwitchView,
+  handleToggleDetails,
+  handleExport,
+  handleShowAttach,
   confirmHolderSelect
-} = useLicenceHolderView()
+} = useLicenceSearch()
 const { preview, download } = useLicenceFileActions()
 
-/* ---------------- 列表状态 ---------------- */
-const param = reactive(createLicencePageQuery())
-const licencePage = ref<PageResult<LicenceInfoItem>>({ list: [], total: 0, pageSize: 10, pages: 0 })
-const loading = ref(false)
-const isShowDetails = ref(false)
-
-/** 是否持有人视图（旧 isHolderViewType 且为个人证照） */
-const showHolderView = computed(() => licenceType.value === 2 && isHolderViewType.value)
-
-/** 个人证照列表列（旧 computedFields：isShowDetails 控制详情列显隐） */
-const personalListFields = computed(() => {
-  const filtered = LICENCE_SEARCH_ALL_FIELDS.filter(
-    (field) => isShowDetails.value || !field.isDetail
-  )
-  return filtered.map(({ key, label }) => ({ key, label }))
-})
-
-/* ---------------- 数据加载 ---------------- */
-async function getLicencePage() {
-  loading.value = true
-  try {
-    licencePage.value = await pageLicenceInfoApi(buildLicencePageQuery(param, licenceType.value))
-  } finally {
-    loading.value = false
-  }
-}
-
-/** 重置（旧 reloadData） */
-function reloadData() {
-  if (licenceType.value === 2 && isHolderViewType.value) {
-    void loadCompanyCateTree()
-    return
-  }
-  Object.assign(param, createLicencePageQuery())
-  resetKeyword()
-  void loadCateTree()
-  void getLicencePage()
-}
-
-/** 页签切换（旧 doSelectItem） */
-function handleTypeChange(val?: string | number | boolean) {
-  licenceType.value = Number(val) === 2 ? 2 : 1
-  reloadData()
-}
-
-/** 树节点点击（旧 treeSel） */
-function handleTreeNodeClick(node: {
-  cateId?: number | string
-  cateName?: string
-  upCateId?: number | string
-}) {
-  if (licenceType.value === 2 && isHolderViewType.value) {
-    if (node.upCateId === 0) return
-    personLicenceParams.idCard = String(node.cateId ?? '')
-    void fetchLicenceByHolder()
-    return
-  }
-  param.cateId = node.cateId ?? 0
-  param.pageNo = 1
-  void getLicencePage()
-  param.cateName = node.cateName ?? ''
-}
-
-/** 查询（旧 onSearch） */
-function handleSearch() {
-  if (licenceType.value === 2 && isHolderViewType.value) {
-    void fetchLicenceByHolder()
-    return
-  }
-  param.pageNo = 1
-  void getLicencePage()
-}
-
-/** 重置按钮（旧 reloadData） */
-function handleReset() {
-  reloadData()
-}
-
-/** 分页变化（旧 changeCurrPage） */
-function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  param.pageNo = params.pageNo
-  param.pageSize = params.pageSize
-  void getLicencePage()
-}
-
-/** 切换视图（旧 switchCateType） */
-function handleSwitchView() {
-  isHolderViewType.value = !isHolderViewType.value
-  if (isHolderViewType.value) {
-    void loadCompanyCateTree()
-  } else {
-    reloadData()
-  }
-}
-
-/** 显示/隐藏详细信息（旧 toggleDetails） */
-function handleToggleDetails() {
-  isShowDetails.value = !isShowDetails.value
-}
-
-/** 导出（旧 outputLicences：公司/个人两个导出端点） */
-async function handleExport() {
-  const params = buildLicencePageQuery(param, licenceType.value)
-  if (licenceType.value === 1) {
-    await exportLicenceCompanyApi(params)
-  } else {
-    await exportLicencePersonalApi(params)
-  }
-}
-
-/* ---------------- 附件弹窗 ---------------- */
-const attachVisible = ref(false)
-const currentLicence = ref<LicenceInfoItem | null>(null)
-
-function handleShowAttach(row: LicenceInfoItem) {
-  currentLicence.value = row
-  attachVisible.value = true
-}
-
-onMounted(() => {
-  void loadCateTree()
-  void getLicencePage()
-})
+onMounted(init)
 </script>
 
 <template>
@@ -235,9 +110,20 @@ onMounted(() => {
                 @keyup.enter="handleSearch"
               />
             </el-form-item>
+            <el-form-item v-if="licenceType == 1" label="证书编号/名称：">
+              <el-input
+                v-model="param.keyword"
+                placeholder=""
+                clearable
+                @keyup.enter="handleSearch"
+              />
+            </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="handleSearch">查询</el-button>
-              <el-button v-if="!isHolderViewType" type="warning" @click="handleReset"
+              <el-button
+                v-if="licenceType == 1 || !isHolderViewType"
+                type="warning"
+                @click="handleReset"
                 >重置</el-button
               >
             </el-form-item>
@@ -284,8 +170,11 @@ onMounted(() => {
               :key="field.key"
               :prop="field.key"
               :label="field.label"
-              min-width="110"
-              show-overflow-tooltip
+              :fixed="field.key === 'attach' ? 'right' : false"
+              :width="field.key === 'attach' ? 100 : undefined"
+              :min-width="field.key === 'attach' ? undefined : 110"
+              :align="field.key === 'attach' ? 'center' : undefined"
+              :show-overflow-tooltip="field.key !== 'attach'"
             >
               <template v-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
@@ -321,8 +210,11 @@ onMounted(() => {
               :key="field.key"
               :prop="field.key"
               :label="field.label"
-              min-width="110"
-              show-overflow-tooltip
+              :fixed="field.key === 'attach' ? 'right' : false"
+              :width="field.key === 'attach' ? 100 : undefined"
+              :min-width="field.key === 'attach' ? undefined : 110"
+              :align="field.key === 'attach' ? 'center' : undefined"
+              :show-overflow-tooltip="field.key !== 'attach'"
             >
               <template v-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
@@ -372,6 +264,10 @@ onMounted(() => {
   @media (max-width: 992px) {
     grid-template-columns: 1fr;
   }
+}
+
+.content-column {
+  min-width: 0;
 }
 
 .type-switch {

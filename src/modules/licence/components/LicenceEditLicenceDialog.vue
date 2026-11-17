@@ -10,7 +10,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { getLicenceCateTreeApi } from '@/api/licence'
-import type { LicenceInfoItem } from '@/api/licence'
+import type { LicenceEditLicenceV2Payload, LicenceInfoItem } from '@/api/licence'
 import type { LicenceEditLicenceModel } from '../types'
 import {
   buildLicenceEditLicencePayload,
@@ -32,13 +32,15 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'update:modelValue', val: boolean): void
-  (e: 'saved', payload: Record<string, unknown>): void
+  (e: 'saved', payload: LicenceEditLicenceV2Payload): void
 }>()
 
 const visible = computed({
   get: () => props.modelValue,
   set: (val: boolean) => emit('update:modelValue', val)
 })
+
+const dialogTitle = computed(() => (props.licence ? '编辑证照' : '添加证照'))
 
 /** 编辑表单（旧 curEditLicence） */
 const form = reactive<LicenceEditLicenceModel>(createLicenceEditLicence())
@@ -48,7 +50,12 @@ const cateNodes = ref<ReturnType<typeof formatCateTreeNodes>>([])
 const cateTreeVisible = ref(false)
 
 /** 输入字段配置（旧 Maintain.vue:720-737 inputFields） */
-const inputFields = [
+const inputFields: {
+  label: string
+  key: 'licenceNo' | 'professionalName' | 'remark'
+  placeholder: string
+  max?: number
+}[] = [
   { label: '证照编号', key: 'licenceNo', placeholder: '请输入编号（例：赣A0123456789）', max: 20 },
   { label: '专业名词', key: 'professionalName', placeholder: '请输入专业领域（例：市政、建筑）' },
   { label: '备注信息', key: 'remark', placeholder: '可输入其他补充说明' }
@@ -57,15 +64,19 @@ const inputFields = [
 /** 日期字段配置（旧 Maintain.vue:739-750 dateFields：颁发不超过今日、年检最多 10 年） */
 const today = new Date()
 const tenYearsLater = new Date(new Date().setFullYear(today.getFullYear() + 10))
-const dateFields = [
+const dateFields: {
+  label: string
+  key: 'issuing' | 'yearlyInspection'
+  maxDate: Date
+}[] = [
   { label: '颁发日期', key: 'issuing', maxDate: today },
   { label: '年检到期日', key: 'yearlyInspection', maxDate: tenYearsLater }
 ]
 
-/** 懒加载证照类别树（旧 toggleCateTree(true) → getOldCateList） */
+/** 懒加载个人证照类别树（旧 toggleCateTree(true) → getOldCateList；修复 P1-2：限定 licenceType: 2） */
 async function openCateTree() {
   cateTreeVisible.value = true
-  const res = await getLicenceCateTreeApi()
+  const res = await getLicenceCateTreeApi({ licenceType: 2 })
   cateNodes.value = formatCateTreeNodes(res?.subCates)
 }
 
@@ -76,7 +87,7 @@ function handleTreeNodeClick(node: { cateId?: number | string; cateName?: string
   cateTreeVisible.value = false
 }
 
-/** 保存（旧 editLicenceOk：确认 → V2 保存 → 刷新） */
+/** 保存（旧 editLicenceOk：确认 → V2 保存 → 父组件成功后关窗并刷新） */
 async function handleConfirm() {
   const check = validateLicenceEditLicence(form)
   if (!check.valid) {
@@ -97,12 +108,11 @@ async function handleConfirm() {
     payload.idCard = props.holderIdCard
   }
   emit('saved', payload)
-  visible.value = false
 }
 
 watch(
-  () => props.modelValue,
-  (val) => {
+  () => [props.modelValue, props.licence],
+  ([val]) => {
     if (val) {
       Object.assign(form, createLicenceEditLicence(props.licence))
       cateTreeVisible.value = false
@@ -113,24 +123,18 @@ watch(
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    title="编辑证照"
-    width="720px"
-    :append-to-body="false"
-    @confirm="handleConfirm"
-  >
+  <OaDialog v-model="visible" :title="dialogTitle" width="720px" @confirm="handleConfirm">
     <el-form :model="form" label-width="120px">
       <el-form-item v-for="field in inputFields" :key="field.key" :label="`${field.label}：`">
         <el-input
-          v-model="(form as Record<string, unknown>)[field.key] as string"
+          v-model="form[field.key]"
           :maxlength="field.max || 50"
           :placeholder="field.placeholder"
         />
       </el-form-item>
       <el-form-item v-for="field in dateFields" :key="field.key" :label="`${field.label}：`">
         <el-date-picker
-          v-model="(form as Record<string, unknown>)[field.key] as string"
+          v-model="form[field.key]"
           type="date"
           value-format="YYYY-MM-DD HH:mm:ss"
           :disabled-date="(date: Date) => date > field.maxDate"
@@ -171,7 +175,7 @@ watch(
 
 .cate-picker-text {
   display: block;
-  padding: 0.375rem 0.75rem;
+  padding: 6px 12px;
   font-size: var(--font-size-small);
   color: var(--text);
   background-color: var(--card);
@@ -185,10 +189,9 @@ watch(
 }
 
 .tree-box {
-  position: absolute;
-  z-index: 10;
+  margin-top: 6px;
   width: 100%;
-  max-height: 320px;
+  max-height: 220px;
   overflow: auto;
   background-color: var(--card);
   border: 1px solid var(--input-border);

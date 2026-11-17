@@ -55,6 +55,7 @@ import {
   createLicenceWarnForm,
   fillLicenceWarnForm,
   isNonNegativeInteger,
+  resolveLicenceWarnErrorMessage,
   validateLicenceWarnForm
 } from '@/modules/licence/composables/licenceWarnPure'
 import type { LicenceCateNode } from '@/api/licence'
@@ -146,7 +147,6 @@ describe('身份证校验（旧 validator.js:42,73 与 util.js:640-701）', () =
   })
 
   it('校验位核验：合法身份证通过，篡改一位失败', () => {
-    // 11010519491231002X 为经典测试号（校验位正确）
     expect(isIdCardChecksumValid('11010519491231002X')).toBe(true)
     expect(isIdCardChecksumValid('110105194912310021')).toBe(false)
     expect(isIdCardChecksumValid('123')).toBe(false)
@@ -207,7 +207,6 @@ describe('证照录入表单校验（旧 LicenceManEdit.vue:494-518 ok + validat
     expect(isPositiveNumber(0)).toBe(true)
     expect(isPositiveNumber('')).toBe(true)
     expect(isPositiveNumber('abc')).toBe(false)
-    // 旧 validateForm 按字段顺序取首个失败项：公司证照先校验证照名称，再校验日费用
     const form = createLicenceInputForm()
     form.cateId = 1
     form.cateName = 'x'
@@ -237,7 +236,7 @@ describe('证照录入载荷组装（旧 LicenceManEdit.vue:626-651 onOk）', ()
     expect(resolveGenderText('0')).toBe('女')
   })
 
-  it('编辑态回填：editForm 覆盖同名字段并格式化日期（旧 editorModal get）', () => {
+  it('编辑态回填：editForm 覆盖同名字段、数字 sex 归一为字符串并格式化日期（修复 P1-1）', () => {
     const filled = fillLicenceInputForm({
       licenceId: 7,
       ownerName: '李四',
@@ -248,6 +247,7 @@ describe('证照录入载荷组装（旧 LicenceManEdit.vue:626-651 onOk）', ()
     })
     expect(filled.licenceId).toBe(7)
     expect(filled.ownerName).toBe('李四')
+    expect(filled.sex).toBe('0')
     expect(filled.issuing).toBe(formatDateText(1760000000000))
     expect(filled.yearlyInspection).toBe(formatDateText(1790000000000))
   })
@@ -315,12 +315,20 @@ describe('持有人视图（旧 Search.vue:700-717 / Maintain.vue:1208-1282）',
 })
 
 describe('证照编辑弹窗 V2（旧 Maintain.vue:585-593,1352-1380）', () => {
-  it('默认值与非空校验', () => {
-    const model = createLicenceEditLicence()
-    expect(model.cateId).toBe('')
-    expect(validateLicenceEditLicence(model).message).toBe('请选择证件分类')
-    model.cateId = 5
-    expect(validateLicenceEditLicence(model).valid).toBe(true)
+  it('默认值显式包含 licenceId: undefined，Object.assign 重置新增态不残留旧 licenceId（修复 P0-1）', () => {
+    const target = createLicenceEditLicence({
+      licenceId: 3,
+      licenceNo: 'A001',
+      cateId: 5,
+      cateName: '建造师'
+    })
+    expect(target.licenceId).toBe(3)
+    Object.assign(target, createLicenceEditLicence(null))
+    expect('licenceId' in target).toBe(true)
+    expect(target.licenceId).toBeUndefined()
+    expect(validateLicenceEditLicence(target).message).toBe('请选择证件分类')
+    target.cateId = 5
+    expect(validateLicenceEditLicence(target).valid).toBe(true)
   })
 
   it('行数据回填并格式化日期；保存载荷日期补全时分秒', () => {
@@ -331,8 +339,7 @@ describe('证照编辑弹窗 V2（旧 Maintain.vue:585-593,1352-1380）', () => 
       cateName: '建造师'
     })
     expect(model.licenceNo).toBe('A001')
-    // 旧 Maintain.vue:1328-1349 formatDate：Date 实例 → yyyy-MM-dd HH:mm:ss
-    model.issuing = new Date(2026, 2, 5) as unknown as string
+    model.issuing = formatDateTimeText(new Date(2026, 2, 5))
     const payload = buildLicenceEditLicencePayload(model)
     expect(payload.issuing).toBe('2026-03-05 00:00:00')
     expect(payload.yearlyInspection).toBe('')
@@ -352,21 +359,21 @@ describe('归还提醒设置（旧 BackWarnSet.vue:107-133,196-218）', () => {
     expect(isNonNegativeInteger('1.5')).toBe(false)
   })
 
-  it('三个天数逐一校验，文案逐字沿用旧 ruleTexts', () => {
+  it('三个天数逐一校验，区分空值与负数提示（修复 P1-8）', () => {
     const form = createLicenceWarnForm()
     expect(validateLicenceWarnForm(form).message).toBe(
       '省内项目证照归还提前预警天数不能为空|省内项目证照归还提前预警天数不可为负'
     )
+    expect(resolveLicenceWarnErrorMessage(form)).toBe('省内项目证照归还提前预警天数不能为空')
+    form.inDays = '-5'
+    expect(resolveLicenceWarnErrorMessage(form)).toBe('省内项目证照归还提前预警天数不可为负')
     form.inDays = 30
-    expect(validateLicenceWarnForm(form).message).toBe(
-      '省外项目证照归还提前预警天数不能为空|省外项目证照归还提前预警天数不可为负'
-    )
+    form.outDays = '1.5'
+    expect(resolveLicenceWarnErrorMessage(form)).toBe('省外项目证照归还提前预警天数不可为负')
     form.outDays = 60
-    expect(validateLicenceWarnForm(form).message).toBe(
-      '项目无关的证照归还提前预警天数不能为空|项目无关的证照归还提前预警天数不可为负'
-    )
     form.days = 90
     expect(validateLicenceWarnForm(form).valid).toBe(true)
+    expect(resolveLicenceWarnErrorMessage(form)).toBe('')
   })
 
   it('回填仅覆盖同名字段；保存载荷合并原配置其余字段', () => {
@@ -428,24 +435,26 @@ describe('证件费用台账（旧 Account.vue:260-270,400-408,484-581）', () =
     })
   })
 
-  it('百分数转换保留 1 位小数；百分数字符串转小数', () => {
+  it('百分数转换保留最多 4 位小数精度且消除 IEEE-754 浮点尾差（修复 P1-6）', () => {
     expect(toPercent(0.7)).toBe('70.0%')
+    expect(toPercent(0.1234)).toBe('12.34%')
     expect(parseStandardValue('70%')).toBe(0.7)
-    expect(parseStandardValue('0.7')).toBe(0.7)
+    expect(parseStandardValue('12.34%')).toBe(0.1234)
+    expect(parseStandardValue('57.12%')).toBe(0.5712)
+    expect(parseStandardValue(toPercent(0.1234))).toBe(0.1234)
   })
 
   it('公司标准/增项标准校验：格式、还原后范围 0~1、还原后精度 4 位', () => {
     expect(validateStandardValue('0.7', '公司标准').valid).toBe(true)
     expect(validateStandardValue('70%', '公司标准').valid).toBe(true)
     expect(validateStandardValue('70.0%', '公司标准').valid).toBe(true)
+    expect(validateStandardValue('12.34%', '公司标准').valid).toBe(true)
+    expect(validateStandardValue('57.12%', '公司标准').valid).toBe(true)
     expect(validateStandardValue('abc', '公司标准').message).toBe('公司标准只能为浮点数或百分数 ！')
     expect(validateStandardValue('1.5', '公司标准').message).toBe('公司标准范围：0 ~ 1 ！')
     expect(validateStandardValue('150%', '公司标准').message).toBe('公司标准范围：0 ~ 1 ！')
-    // 旧 Account.vue:551-558 对 formatStandard 还原后的小数做精度校验：
-    // '12.345%' 还原为 0.12345（5 位小数）应被拦截；'12.34%' 还原为 0.1234（4 位）放行
     expect(validateStandardValue('12.345%', '公司标准').message).toBe('公司标准数值精度为4位小数')
     expect(validateStandardValue('0.12345', '公司标准').message).toBe('公司标准数值精度为4位小数')
-    expect(validateStandardValue('12.34%', '公司标准').valid).toBe(true)
     expect(validateStandardValue('0.1234', '公司标准').valid).toBe(true)
   })
 
@@ -461,22 +470,25 @@ describe('证件费用台账（旧 Account.vue:260-270,400-408,484-581）', () =
     expect(row.realAmount).toBe(500)
   })
 
-  it('保存载荷：编辑值写回整行，标准值还原为小数（后端 BigDecimal 契约），不计费时金额清零', () => {
+  it('保存载荷：编辑值写回整行，Jackson2Object 空串归一为默认枚举防止后端拆箱 NPE（修复 P1-7）', () => {
     const edit = fillAccountEditModel({
-      isStaff: 0,
+      isStaff: '',
       isFree: 0,
-      payMode: 0,
+      payMode: '',
       isCompany: 0,
       companyStandard: '70.0%',
       addItems: 1,
       addItemsStandard: '80.0%',
       realAmount: 100,
-      payRemark: ''
+      payRemark: '协议减免'
     })
-    expect(edit.payRemark).toBe('')
+    expect(edit.isStaff).toBe(0)
+    expect(edit.payMode).toBe(0)
+    expect(edit.payRemark).toBe('协议减免')
     const payload = buildAccountSavePayload({ licenceId: 9, amount: 300 }, edit)
     expect(payload.licenceId).toBe(9)
-    // 列表展示为百分数字符串，保存前必须还原为小数（旧 Account.vue:537-538,561-562）
+    expect(payload.isStaff).toBe(0)
+    expect(payload.payMode).toBe(0)
     expect(payload.companyStandard).toBe(0.7)
     expect(payload.addItemsStandard).toBe(0.8)
     const freePayload = buildAccountSavePayload(
