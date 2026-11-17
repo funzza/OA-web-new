@@ -20,7 +20,7 @@ import {
   cleanOpts,
   mountStage3Route,
   V2_SPECS_EXPORT,
-  V2_PAGEERROR_DEFECT_PATHS,
+  FINAL_RATING_PATH,
   V2_DATA_LIMITED_ENDPOINTS
 } from '../helpers/perfV2'
 
@@ -35,12 +35,6 @@ test.describe('阶段 3 第三层绩效管理 V2 巡检（layer3-stat-and-perfor
   for (const spec of V2_SPECS_EXPORT) {
     test(`绩效 V2 巡检：${spec.path}（${spec.title}）`, async ({ page }) => {
       const probe = attachPageProbe(page)
-      if (V2_PAGEERROR_DEFECT_PATHS.has(spec.path)) {
-        test.fail(
-          true,
-          '[DEFECT-03] 部门最终评定页入口业务错误未捕获：loadData 无 try/catch 致未捕获 pageerror'
-        )
-      }
       const listPending = spec.listApi ? probe.waitForApi('GET', spec.listApi) : null
       const state = await openV2Page(page, probe, spec)
       if (!state.mounted) return
@@ -56,6 +50,19 @@ test.describe('阶段 3 第三层绩效管理 V2 巡检（layer3-stat-and-perfor
             page.locator('.el-alert, .el-empty, .error-alert, .el-result__title').first(),
             `${spec.path} 列表业务错误的文档化降级态`
           ).toBeVisible()
+        }
+      }
+      if (spec.path === FINAL_RATING_PATH) {
+        // [DEFECT-03] T-0057 修复后显式断言：账号非任何部门最终评定人时，入口业务
+        // 错误（PERF_DATA_SCOPE）必须优雅渲染错误态（el-alert + 重试）或正常
+        // 列表/空态，绝不泄漏未捕获 pageerror（由末尾 expectClean 收口）
+        await see(
+          page.locator('.el-alert, .el-empty, .el-table').first(),
+          '部门最终评定错误/空态/列表落定（DEFECT-03 优雅降级）'
+        )
+        const alert = page.locator('.final-rating-page .el-alert').first()
+        if ((await alert.count()) > 0) {
+          await see(alert.getByRole('button', { name: '重试' }), '错误态重试按钮')
         }
       }
       const tolerated = V2_DATA_LIMITED_ENDPOINTS[spec.path]

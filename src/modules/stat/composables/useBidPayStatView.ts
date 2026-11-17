@@ -55,6 +55,10 @@ export function useBidPayStatView() {
       list.value = res?.list || []
       total.value = res?.total || 0
       if (res?.pageNum != null) state.pageNo = res.pageNum
+    } catch {
+      // DEFECT-06（T-0057）：明细失败落安全空列表并收 loading，不泄漏未捕获拒绝
+      list.value = []
+      total.value = 0
     } finally {
       loading.value = false
     }
@@ -83,6 +87,8 @@ export function useBidPayStatView() {
     exporting.value = true
     try {
       await exportBidPayApi(withStatDetailDates(rawParam()))
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

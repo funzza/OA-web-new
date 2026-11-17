@@ -283,6 +283,8 @@ export function useConstructorLicenceCost() {
     exporting.value = true
     try {
       await exportConstructorLicenceCostApi(currentParam())
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

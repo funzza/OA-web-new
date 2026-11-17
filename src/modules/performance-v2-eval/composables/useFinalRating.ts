@@ -11,6 +11,11 @@
  *   加载时 periodGeneration 复核，过期响应一律丢弃；
  * - 按钮门与只读判定全部走 finalRatingGates 纯函数（接口契约零改动，
  *   expectedVersion/draftVersion 来源见 finalRatingGates 头注）。
+ * - 入口链路异常降级（T-0057 · DEFECT-03）：周期发现与目标列表的 fire-and-forget
+ *   调用一律 `.catch` 收敛——业务错误（如账号非任何部门最终评定人的
+ *   PERF_DATA_SCOPE）落页面错误态（el-alert + 重试）而绝不泄漏为未捕获
+ *   pageerror；loadTargets 的 reject 语义保持不变（保存/提交成功后的刷新失败
+ *   仍需进入命令层 catch 做未知结果冻结，见 useFinalRatingCommands）。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -98,7 +103,11 @@ export function useFinalRating() {
     state.drawerError = null
     state.reviewRequired = false
     if (period.hasValidPeriod.value) {
-      loadTargets()
+      // DEFECT-03（T-0057）：失败态已由 targetsError 承载，此处仅止住未捕获拒绝，
+      // 避免入口业务错误（PERF_DATA_SCOPE 等）成为 pageerror
+      loadTargets().catch(function (error) {
+        console.warn('[perf-v2-final] 目标列表读取失败:', error)
+      })
     }
   }
 
@@ -273,9 +282,35 @@ export function useFinalRating() {
     }
   }
 
-  /** 周期发现失败「重试」（旧 :533-535） */
+  /**
+   * 周期发现失败页面级兜底（T-0057 · DEFECT-03，对齐 useOfficialResultPage
+   * recoverDiscoveryFailure）：T-0035 共享适配器成功处理器内的解析异常不进入其
+   * 失败处理器（页面会卡「加载周期信息...」），此兜底对齐旧 mixin catch 行为
+   * （旧 periodDiscoveryMixin.js:212-278：loading 复位、discovered 置真、error
+   * 落地）；共享层已正确落 error 态时为幂等重设。
+   */
+  function recoverDiscoveryFailure(error: unknown) {
+    const discovery = period.periodDiscovery
+    if (!discovery.error) {
+      discovery.loading = false
+      discovery.discovered = true
+      discovery.error = messageOf(error, '周期发现失败，请稍后重试')
+    }
+    console.warn('[perf-v2-final] 周期发现失败:', error)
+  }
+
+  /** 周期发现失败「重试」（旧 :533-535）：同样收敛未捕获拒绝 */
   function retryDiscovery(): void {
-    period.loadDiscoveredPeriods()
+    period.loadDiscoveredPeriods().catch(function (error: unknown) {
+      recoverDiscoveryFailure(error)
+    })
+  }
+
+  /** 目标列表失败「重试/刷新」（DEFECT-03）：错误态由 targetsError 承载，止住未捕获拒绝 */
+  function retryLoadTargets(): void {
+    loadTargets().catch(function (error) {
+      console.warn('[perf-v2-final] 目标列表重试失败:', error)
+    })
   }
 
   /** 同页月/季切换（旧 :536-545）：失败映射权限文案或页面兜底文案 */
@@ -346,8 +381,12 @@ export function useFinalRating() {
   })
 
   // 旧 created：仅当 canRead 才发起周期发现（无权限不发任何周期请求）
+  // DEFECT-03（T-0057）：入口发现失败（如账号数据范围拒绝）落页面错误态 + 重试，
+  // 绝不泄漏为未捕获 pageerror
   if (state.canRead) {
-    period.loadDiscoveredPeriods()
+    period.loadDiscoveredPeriods().catch(function (error: unknown) {
+      recoverDiscoveryFailure(error)
+    })
   }
 
   return {
@@ -362,6 +401,7 @@ export function useFinalRating() {
     reviewConfirmEnabled: reviewConfirmEnabled,
     periodLabel: periodLabel,
     loadTargets: loadTargets,
+    retryLoadTargets: retryLoadTargets,
     openTargetDetail: openTargetDetail,
     reloadOpenDraft: reloadOpenDraft,
     refreshTargetsAndOpenDraft: refreshTargetsAndOpenDraft,

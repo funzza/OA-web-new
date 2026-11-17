@@ -129,6 +129,10 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
       // 明细成功后链式发起走势与占比（旧 getBarDate(1) + getPieData(1)）
       void loadTrend(1)
       void loadPie(1)
+    } catch {
+      // DEFECT-06（T-0057）：明细失败落安全空态并收 loading，不泄漏未捕获拒绝
+      list.value = []
+      total.value = 0
     } finally {
       loading.value = false
     }
@@ -148,6 +152,9 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
         [{ name: def.name ?? '', field: def.field as string }],
         isPay ? undefined : { unknownLabel: TREND_UNKNOWN_LABEL }
       )
+    } catch {
+      // DEFECT-06（T-0057）：走势失败落空输入，不泄漏未捕获拒绝
+      trendInput.value = { labels: [], series: [] }
     } finally {
       trendLoading.value = false
     }
@@ -163,6 +170,9 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
         Record<string, unknown>
       >
       pieInput.value = buildStatPieInput(items, 'depositTypeName', def.field as string)
+    } catch {
+      // DEFECT-06（T-0057）：占比失败落空输入，不泄漏未捕获拒绝
+      pieInput.value = { labels: [], data: [] }
     } finally {
       pieLoading.value = false
     }
@@ -191,6 +201,8 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
     exporting.value = true
     try {
       await apis.export(withStatDetailDates(rawParam()))
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

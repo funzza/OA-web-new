@@ -109,7 +109,9 @@ export function buildStayRptQuery(
 
 /** 列表装饰（旧④:436-446：ordNum 前端序号 + inOutStay 严格 switch 文案） */
 export function decorateStayRptRows(list: StayRptItem[] | null | undefined): StayRptRow[] {
-  return (list ?? []).map((item, index) => ({
+  // 空串 data 归一（DEFECT-01）：非数组一律按空列表，杜绝 `"".map` TypeError
+  const rows = Array.isArray(list) ? list : []
+  return rows.map((item, index) => ({
     ...item,
     ordNum: index + 1,
     inOutStayName: item.inOutStay === 1 ? '入宿' : item.inOutStay === 0 ? '退宿' : ''
@@ -189,9 +191,16 @@ export function useAdministrativeStay() {
     loading.value = true
     try {
       const res = await pageStayRptApi(buildStayRptQuery(filter, pageNo.value, pageSize.value))
-      rows.value = decorateStayRptRows(res.list)
-      total.value = res.total ?? 0
-      pages.value = res.pages ?? 0
+      // 空串/异常 data 归一（DEFECT-01）：非数组按空列表，杜绝 `"".map` TypeError
+      rows.value = decorateStayRptRows(Array.isArray(res?.list) ? res.list : [])
+      total.value = res?.total ?? 0
+      pages.value = res?.pages ?? 0
+    } catch {
+      // DEFECT-06（T-0057）：查询失败落安全空列表并收 loading，不泄漏未捕获拒绝
+      // （void getDetail() 会变成 pageerror）；提示由 HTTP 拦截器统一弹出
+      rows.value = []
+      total.value = 0
+      pages.value = 0
     } finally {
       loading.value = false
     }
@@ -270,6 +279,10 @@ export function useAdministrativeStay() {
       showModal.value = false
       await getDetail()
       return true
+    } catch {
+      // DEFECT-06（T-0057）：保存失败不泄漏为未捕获拒绝（@ok 处理器忽略返回值），
+      // 弹窗保持打开供修改；提示由 HTTP 拦截器统一弹出
+      return false
     } finally {
       saving.value = false
     }

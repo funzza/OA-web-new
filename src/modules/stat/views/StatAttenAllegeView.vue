@@ -104,9 +104,10 @@ async function getPageInfo() {
     detailPage.value = page
     pageNo.value = page?.pageNum ?? pageNo.value
     const trend = await attenAllegeStatTrendApi(param)
-    trendList.value = trend ?? []
+    // 空串 data 归一（DEFECT-01：Result.success() 无 data 序列化为 data: ""）
+    trendList.value = Array.isArray(trend) ? trend : []
     const orgs = await attenAllegeStatTimesApi(param)
-    orgList.value = orgs ?? []
+    orgList.value = Array.isArray(orgs) ? orgs : []
   } catch {
     // 错误提示由 http 统一拦截器弹出；旧 catch 仅关闭全局 loading
   } finally {
@@ -141,6 +142,8 @@ async function onOutput() {
   exporting.value = true
   try {
     await exportAttenAllegeApi(buildAttenAllegeExportParam(collectInput()))
+  } catch {
+    // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
   } finally {
     exporting.value = false
   }

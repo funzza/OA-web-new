@@ -94,7 +94,8 @@ async function getPageInfo() {
     detailPage.value = page
     pageNo.value = page?.pageNum ?? pageNo.value
     const stat = await outStatApi(param)
-    statList.value = stat?.list ?? []
+    // 空串 data 归一（DEFECT-01）：防止空串流入表格数据
+    statList.value = Array.isArray(stat?.list) ? stat.list : []
   } catch {
     // 错误提示由 http 统一拦截器弹出；旧 catch 仅关闭全局 loading
   } finally {
@@ -128,6 +129,8 @@ async function onOutput() {
   exporting.value = true
   try {
     await exportOutApi(buildOutExportParam(collectInput()))
+  } catch {
+    // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
   } finally {
     exporting.value = false
   }

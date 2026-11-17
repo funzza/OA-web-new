@@ -6,6 +6,14 @@
  * /stat/* 额外断言表格/ECharts 容器、时间段/统计年份筛选交互、查询与导出接口探针
  * （导出为 Blob，不断言文件本体）；V1 绩效页断言 D13 渲染层（.vfj-renderer）容器；
  * 账号无菜单权限被 D15 软拦截时如实走 noauth 分支并放行 code=2。
+ *
+ * T-0057 消缺记录（DEFECT-01 / DEFECT-06，test.fail 已全部移除）：
+ * - DEFECT-01（8 页图表装配）：后端无数据时 Result.success() 序列化为 data:""（空串），
+ *   statChartAssembly 已改 Array.isArray 归一，切「统计图表」页签不再抛
+ *   rows.map TypeError；/stat/projectsealuse 已按 D25.2 补授菜单，随主循环真实挂载；
+ * - DEFECT-06（/stat/licenceback）：useLicenceBackStat 查询/导出已补 try/catch 降级，
+ *   后端 LI-171 缺列（stm_licence_back_list 无 sll.ent_id）仍致接口非 0 code，
+ *   按任务卡放行 page/export 两个端点，但硬断言页面正常渲染且零未捕获 pageerror。
  */
 
 import { test, expect, type Page } from '@playwright/test'
@@ -65,36 +73,6 @@ interface StatSpec {
   nameFilter: boolean
   chartTab: boolean
 }
-
-/**
- * [DEFECT-01] 真机实测命中的含图表统计页（dc 页）：按「按年份查询」选中无数据年份时，
- * 后端 Result.success() 将 null data 序列化为 data:""（空字符串），前端走势/占比装配
- * buildTrendBarInput/buildStatPieInput 仅以 `items ?? []` 兜底（statChartAssembly.ts:57,84），
- * `"" ?? []` 不生效 → 切「统计图表」页签渲染求值 trendOption 时抛
- * `TypeError: rows.map is not a function`，中断本次 DOM patch，.el-radio-button 的
- * is-active 类未落上。sealUse / attenAllege / holiday 的 trendOption 为 computed，
- * 切页签时同步抛；bid / bidResult / depositPay / depositBack 在 loadTrend/loadPie
- * 内异步抛，经未捕获 pageerror 收敛。修复建议：buildTrendBarInput /
- * buildStatPieInput 改 Array.isArray(items) ? items : [] 归一。
- *
- * projectsealuse 特例（真机取证，本文件主循环挂载断言收口）：E2E 账号菜单树
- * （GET /sm/menu/nav，165 项，与验收报告第六节口径一致）不含 /stat/projectsealuse
- * （项目章使用统计）menuUrl，IGNORE_AUTH_PAGES 白名单亦只含 /flow/projectsealuse
- * （流程表单路由，src/core/permission/whitelist.ts:64），守卫按 D15 软拦截至
- * /auth/noauth，页面永不挂载、该缺陷在此账号下不可复现。标注保留（任务卡要求），
- * 主循环对标注页的 noauth 早退增加「应已挂载」显式断言，使权限边界成为显式的
- * 如期失败，而非静默假通过（Expected to fail, but passed）。
- */
-const TREND_DEFECT_PATHS = new Set([
-  '/stat/projectsealuse',
-  '/stat/sealuse',
-  '/stat/attenallege',
-  '/stat/holiday',
-  '/stat/bid',
-  '/stat/bidresult',
-  '/stat/depositpay',
-  '/stat/depositback'
-])
 
 /**
  * 统计报表规格紧凑表，字段序（| 分隔）：
@@ -299,47 +277,15 @@ test.describe('阶段 3 第三层统计报表巡检（layer3-stat-and-performanc
     const spec = parseStatSpec(line)
     test(`统计报表巡检：${spec.path}（${spec.title}）`, async ({ page }) => {
       const probe = attachPageProbe(page)
-      // [DEFECT-01] 标注的 dc 页：按无数据年份查询时后端 Result.success() 序列化出
-      // data:""（空字符串），buildTrendBarInput/buildStatPieInput 仅 `items ?? []` 兜底，
-      // `"" ?? []` 不生效 → 切「统计图表」页签渲染求值 trendOption 时抛
-      // `TypeError: rows.map is not a function`（sealUse/attenAllege/holiday 为
-      // computed 同步抛、中断 DOM patch 致 is-active 未落上；bid/bidResult/depositPay/
-      // depositBack 为 loadTrend/loadPie 异步抛、经未捕获 pageerror 收敛）。修复建议：
-      // 改 Array.isArray(items) ? items : [] 归一（statChartAssembly.ts）。
-      // 例外：/stat/projectsealuse 账号菜单未授权（noauth 早退），缺陷不可复现，
-      // 由下方挂载断言将权限边界收敛为显式如期失败，详见文件头 TREND_DEFECT_PATHS 注释。
-      if (TREND_DEFECT_PATHS.has(spec.path)) {
-        test.fail(
-          true,
-          '[DEFECT-01] 走势装配未归一空串 data：后端 Result.success() 序列化为 data:"" 致 rows.map TypeError'
-        )
-      }
-      // stat/licenceback：隔离库 stm_licence_back_list 缺 sll.ent_id 列，后端 listLicenceBack
-      // SQL 语法错误（MySQLSyntaxError，后端 schema 与 mapper 不一致）。
-      // [DEFECT-06] 前端健壮性缺陷：业务错误反复触发未捕获 pageerror（真机实测 25 次），
-      // 视图 loadData 无 try/catch 且错误态反复重查。根因触发为后端 schema（报告 §四
-      // 后端既有缺陷项），未捕获 pageerror 为前端待修项。保留精确断言待修复后移除。
+      // stat/licenceback：隔离库 stm_licence_back_list 缺 sll.ent_id 列，后端
+      // listLicenceBack SQL 语法错误（MySQLSyntaxError，后端 schema 与 mapper
+      // 不一致，LI-171，不在本项目改后端）。[DEFECT-06] 已于 T-0057 修复：
+      // useLicenceBackStat 查询/导出补 try/catch 降级，页面正常渲染且零未捕获
+      // pageerror；接口非 0 code 按任务卡放行（page 与 export 同源同一 SQL）。
       const listTolerant = spec.path === '/stat/licenceback'
-      if (listTolerant) {
-        test.fail(
-          true,
-          '[DEFECT-06] 证照返还统计页后端 SQL 错误未捕获：业务错误反复触发未捕获 pageerror'
-        )
-      }
       const mounted = await mountStage3Route(page, probe, spec.path, spec.title)
       if (!mounted) {
-        // [DEFECT-01] 标注页必须真机挂载才能复现图表装配缺陷。真机实测：E2E 账号菜单树
-        // 不含 /stat/projectsealuse（项目章使用统计），守卫按 D15 软拦截至 /auth/noauth，
-        // 页面永不挂载、缺陷不可复现；此时若静默早退，标注页会变成
-        // 「Expected to fail, but passed」而导致套件失败。对标注页显式断言应已挂载，
-        // 使该账号权限边界成为显式失败（test.fail 标注下计为如期失败）；
-        // 未标注页维持 noauth 文档化分支（D15 权限受限，如实放行）。
-        if (TREND_DEFECT_PATHS.has(spec.path)) {
-          expect(
-            mounted,
-            `${spec.path} DEFECT-01 标注页应挂载（账号菜单未授权被 D15 软拦截至 /auth/noauth，缺陷无法复现；详见文件头 TREND_DEFECT_PATHS 注释）`
-          ).toBe(true)
-        }
+        // 未标注页维持 noauth 文档化分支（D15 权限受限，如实放行）
         return
       }
       await expect(
@@ -350,11 +296,15 @@ test.describe('阶段 3 第三层统计报表巡检（layer3-stat-and-performanc
       // 若先切图表页签会导致导出按钮隐藏、导出巡检被误判为权限门禁而静默跳过
       await probeStatExport(page, probe, spec)
       await exerciseStatFilters(page, probe, spec, listTolerant)
-      // 图表页签最后切换：查询已落定（含无数据年份的空串 data），切页签即确定性触发
-      // DEFECT-01（trendOption 求值抛 rows.map TypeError）
+      // 图表页签最后切换：查询已落定（含无数据年份的空串 data），切页签即覆盖
+      // DEFECT-01 场景（trendOption 求值，T-0057 已归一不再抛错）
       await assertChartTab(page, spec)
       if (listTolerant) {
-        await probe.expectClean({ allowedNonZeroEndpoints: ['/rpt/licenceBack/page'] })
+        // 探针记录全路径（/oa/rpt/licenceBack/pageLicenceBack）；page 与 export 同源
+        // 同一后端 listLicenceBack SQL（LI-171 缺列），均放行非 0 code
+        await probe.expectClean({
+          allowedNonZeroEndpoints: ['/rpt/licenceBack/pageLicenceBack', '/rpt/licenceBack/export']
+        })
       } else {
         await probe.expectClean()
       }

@@ -195,6 +195,17 @@ export function useLicenceBackStat() {
       // 响应取 res.data.pageInfo（旧③:382-383）；pageNo 回写 pageNum
       page.value = res.pageInfo
       pageNo.value = res.pageInfo.pageNum ?? pageNo.value
+    } catch {
+      // DEFECT-06（T-0057）：旧实现仅 try/finally，业务错误（如隔离库 stm_licence_back_list
+      // 缺 sll.ent_id 列致后端 SQL 报错，LI-171）经 void getPageInfo() 成为未捕获
+      // pageerror 并反复触发。此处失败即落安全空列表并落定 loading（错误提示由 HTTP
+      // 拦截器统一弹出，业务层不再向上抛未处理的 Promise rejection）
+      page.value = {
+        list: [],
+        total: 0,
+        pageSize: LICENCE_BACK_PAGE_SIZE,
+        pages: 0
+      }
     } finally {
       loading.value = false
     }
@@ -209,7 +220,7 @@ export function useLicenceBackStat() {
         // 故不传参数与其产生完全相同的请求（键集一致，契约不变）
         getLicenceCateTreeApi()
       ])
-      dateTypeList.value = dateRes ?? []
+      dateTypeList.value = Array.isArray(dateRes) ? dateRes : []
       cateTreeOptions.value = buildLicenceBackCateTreeOptions(treeRes?.subCates)
     } catch {
       // 与旧页一致：加载失败静默
@@ -263,6 +274,9 @@ export function useLicenceBackStat() {
           { pageNo: pageNo.value, pageSize: pageSize.value }
         )
       )
+    } catch {
+      // DEFECT-06（T-0057）：导出与明细同源（后端 listLicenceBack SQL，LI-171 缺列），
+      // 失败同样不得泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

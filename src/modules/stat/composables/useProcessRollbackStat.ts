@@ -289,6 +289,8 @@ export function useProcessRollbackStat(kind: ProcStatKind) {
     exporting.value = true
     try {
       await exportProcStatApi(PROC_STAT_FROM_FLAG[kind], buildProcStatExportParams(param))
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

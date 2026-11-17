@@ -125,7 +125,8 @@
         show-icon
         class="page-alert"
       >
-        <el-button size="small" @click="page.loadTargets">重试</el-button>
+        <!-- DEFECT-03（T-0057）：重试/刷新改指 retryLoadTargets（内部收敛未捕获拒绝） -->
+        <el-button size="small" @click="page.retryLoadTargets">重试</el-button>
       </el-alert>
 
       <div v-else-if="page.state.targets.length === 0" class="state-block">
@@ -141,7 +142,7 @@
         :targets="page.state.targets"
         :targets-loading="page.state.targetsLoading"
         :unknown-command="page.state.unknownCommand"
-        @refresh="page.loadTargets"
+        @refresh="page.retryLoadTargets"
         @open="page.openTargetDetail"
       ></FinalTargetsTable>
     </template>

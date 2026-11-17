@@ -13,9 +13,26 @@
  * - 空数组/空值数据点旧页以 v-if 长度判断整图不渲染，装配函数只负责形状转换，
  *   null 值点按 chartPresets 契约以 null 占位。
  * 全部为纯函数：不注入颜色（色盘由 OaChart 按令牌统一注入），无副作用，可单测。
+ *
+ * 空串 data 归一（T-0057 · DEFECT-01 真机消缺）：后端 `Result.success()` 无 data 时
+ * 序列化为 `data: ""`（空字符串，T-0056 fetch 矩阵实证），旧 `items ?? []` 兜底不拦截
+ * 空串（`"" ?? []` 仍为 `""`），致 `rows.map is not a function` TypeError——sealUse/
+ * attenAllege/holiday 为 computed 同步抛（中断 DOM patch），bid/bidResult/depositPay/
+ * depositBack 为 loadTrend/loadPie 异步抛（未捕获 pageerror）。三个装配函数统一以
+ * `Array.isArray(items) ? items : []` 归一，入参类型同步放宽兼容空串。
  */
 
 import type { ChartSeriesItem } from '@/components/charts/chartPresets'
+
+/**
+ * 后端无数据响应的空串形态（DEFECT-01）：`Result.success()` 序列化出 `data: ""`。
+ * `string & Record<never, never>` 在允许任意字符串通过类型面的同时不破坏联合类型中
+ * 数组入参的泛型推断（T 仍由 items 实参推导）。
+ */
+type EmptyDataString = string & Record<never, never>
+
+/** 图表装配入参：数组 / null / undefined / 后端空串 data（归一后一律按空序列处理） */
+type ChartAssemblyItems<T> = T[] | null | undefined | EmptyDataString
 
 /** buildBarOption 入参形状（对齐 ChartAxisPresetOptions 的 labels + series 两字段） */
 export interface TrendBarInput {
@@ -50,11 +67,12 @@ function toNumberOrNull(value: unknown): number | null {
  *   页行为）；缺省直接取 xAxis（sealUse/attenAllege/holiday/bid/depositPay 页行为）
  */
 export function buildTrendBarInput<T extends Record<string, unknown>>(
-  items: T[] | null | undefined,
+  items: ChartAssemblyItems<T>,
   seriesDefs: Array<TrendSeriesDef<T>>,
   options?: { unknownLabel?: string }
 ): TrendBarInput {
-  const rows = items ?? []
+  // DEFECT-01 归一：空串/非数组 data 一律按安全空序列处理
+  const rows: T[] = Array.isArray(items) ? items : []
   const xAxisOf = (item: T): string => {
     const raw = item.xAxis
     const text = raw === null || raw === undefined ? '' : String(raw)
@@ -77,11 +95,12 @@ export function buildTrendBarInput<T extends Record<string, unknown>>(
  * labels 恒 `item[labelField] || '未知'`（旧行为统一兜底）
  */
 export function buildStatPieInput<T extends Record<string, unknown>>(
-  items: T[] | null | undefined,
+  items: ChartAssemblyItems<T>,
   labelField: keyof T & string,
   valueField: keyof T & string
 ): StatPieInput {
-  const rows = items ?? []
+  // DEFECT-01 归一：空串/非数组 data 一律按安全空序列处理
+  const rows: T[] = Array.isArray(items) ? items : []
   return {
     labels: rows.map((item) => {
       const raw = item[labelField]
@@ -97,11 +116,12 @@ export function buildStatPieInput<T extends Record<string, unknown>>(
  * （供 statType 维度切换、休假日类别统计表等场景复用；纯形状转换）
  */
 export function toStatOptionList<T extends Record<string, unknown>>(
-  items: T[] | null | undefined,
+  items: ChartAssemblyItems<T>,
   labelField: keyof T & string,
   valueField: keyof T & string
 ): Array<{ label: string; value: number | string | null }> {
-  const rows = items ?? []
+  // DEFECT-01 归一：空串/非数组 data 一律按安全空序列处理
+  const rows: T[] = Array.isArray(items) ? items : []
   return rows.map((item) => ({
     label: String(item[labelField] ?? ''),
     value: (item[valueField] ?? null) as number | string | null

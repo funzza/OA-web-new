@@ -370,11 +370,12 @@ export function buildTripExportParam(input: TripFilterInput): TripStatParams {
 /**
  * 考勤异常走势柱图（旧 attenAllege/Index.vue:113-118,304-309：
  * 单序列「异常次数(次)」，labels=item.xAxis；数据为空返回 undefined 走空态）
+ * 空串 data 由 statChartAssembly 的 Array.isArray 守卫归一（T-0057/DEFECT-01）
  */
 export function buildAttenAllegeTrendOption(
   items: AttenAllegeTrendItem[] | null | undefined
 ): ReportChartOption | undefined {
-  const input = buildTrendBarInput(items ?? [], [{ field: 'yAxis', name: '异常次数(次)' }])
+  const input = buildTrendBarInput(items, [{ field: 'yAxis', name: '异常次数(次)' }])
   return input.labels.length > 0 ? buildBarOption(input) : undefined
 }
 
@@ -382,7 +383,7 @@ export function buildAttenAllegeTrendOption(
 export function buildAttenAllegeOrgPieOption(
   items: AttenAllegeTimesItem[] | null | undefined
 ): ReportChartOption | undefined {
-  const input = buildStatPieInput(items ?? [], 'orgName', 'times')
+  const input = buildStatPieInput(items, 'orgName', 'times')
   return input.labels.length > 0 ? buildPieOption(input) : undefined
 }
 
@@ -393,7 +394,7 @@ export function buildAttenAllegeOrgPieOption(
 export function buildHolidayTrendOption(
   items: HolidayTrendItem[] | null | undefined
 ): ReportChartOption | undefined {
-  const input = buildTrendBarInput(items ?? [], [
+  const input = buildTrendBarInput(items, [
     { field: 'yAxisTimes', name: '休假次数(次)' },
     { field: 'yAxisTotalDays', name: '休假天数(天)' }
   ])
@@ -411,7 +412,8 @@ export function useAttendanceDateModDict() {
   onMounted(() => {
     getSmDictValByKeyCodeApi('dateMod')
       .then((res) => {
-        dateTypeList.value = res ?? []
+        // 空串 data 归一（DEFECT-01）：防止空串流入 v-for 逐字符渲染
+        dateTypeList.value = Array.isArray(res) ? res : []
       })
       .catch(() => {
         dateTypeList.value = []

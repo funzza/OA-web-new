@@ -127,23 +127,29 @@ export function v2Spec(path: string): V2Spec {
 }
 
 /**
- * [DEFECT-03] 真机实测：/performance/department/final 的入口接口返回后端业务错误
- * （"the current final-evaluator scope does not cover the requested resource"，
- * 账号非该资源最终评定人），拦截器抛 BusinessError 而视图 loadData 未 try/catch，
- * 成为未捕获 pageerror。根因触发为账号数据范围（环境项），暴露的前端健壮性缺陷
- * （业务错误未捕获）为前端待修项；修复后连同本集合一并移除。
+ * 部门最终评定路由（T-0057 · DEFECT-03 消缺后显式断言用）：账号非任何部门最终
+ * 评定人时入口业务错误（PERF_DATA_SCOPE）必须落为页面错误态（el-alert + 重试）
+ * 或正常列表/空态，绝不泄漏未捕获 pageerror（修复前为未捕获 pageerror）。
  */
-export const V2_PAGEERROR_DEFECT_PATHS = new Set(['/performance/department/final'])
+export const FINAL_RATING_PATH = '/performance/department/final'
 
 /**
  * 数据前置受限路由（隔离库无开放考核周期/无对应任务数据）：入口或列表接口返回
  * code=-1 属后端业务拒绝，页面走文档化降级态（错误提示/空态），真机实测已见
- * （my/report「本人任务加载失败」、mutual 互评数据为空）。验收报告 §六 单列；
- * 对这些端点放行非零 code，不断言业务成功，也不伪造数据。
+ * （my/report「本人任务加载失败」、mutual 互评数据为空、department/final 账号
+ * 非最终评定人的 PERF_DATA_SCOPE）。验收报告 §六 单列；对这些端点放行非零
+ * code，不断言业务成功，也不伪造数据。
  */
 export const V2_DATA_LIMITED_ENDPOINTS: Record<string, string[]> = {
   '/performance/my/report': ['/performance/appraisal/v2/forms/me/entries'],
-  '/performance/department/mutual': ['/performance/appraisal/v2/mutual/evaluations']
+  '/performance/department/mutual': ['/performance/appraisal/v2/mutual/evaluations'],
+  // 部门最终评定：入口 discover 或目标列表 final-targets 任一承载账号数据范围
+  // 拒绝（真机实测 PERF_DATA_SCOPE），均属文档化降级（T-0057/DEFECT-03 修复后
+  // 页面渲染错误态 + 重试且零 pageerror）
+  [FINAL_RATING_PATH]: [
+    '/performance/appraisal/v2/departments/final-targets',
+    '/performance/appraisal/v2/periods/discover'
+  ]
 }
 
 /** V2 落定标记（任一可见即落定）：周期选择区/空态/权限块/错误提示/各页主内容容器 */

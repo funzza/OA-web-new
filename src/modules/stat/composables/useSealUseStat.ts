@@ -174,19 +174,20 @@ export function buildSealUseExportParams(
 
 /** 走势柱图 option（旧①:123-125,328-332：labels=xAxis、单序列 yAxis） */
 export function buildSealUseTrendOption(rows: SealUseTrendItem[] | null): EChartsOption {
+  // 空串归一由 statChartAssembly 的 Array.isArray 守卫负责（DEFECT-01）
   return buildBarOption(
-    buildTrendBarInput(rows ?? [], [{ field: 'yAxis', name: SEAL_USE_TREND_SERIES_NAME }])
+    buildTrendBarInput(rows, [{ field: 'yAxis', name: SEAL_USE_TREND_SERIES_NAME }])
   )
 }
 
 /** 部门用章占比饼图 option（旧①:127-131,336-340：orgName||'未知' + times） */
 export function buildSealUseOrgPieOption(rows: SealUseTimesItem[] | null): EChartsOption {
-  return buildPieOption(buildStatPieInput(rows ?? [], 'orgName', 'times'))
+  return buildPieOption(buildStatPieInput(rows, 'orgName', 'times'))
 }
 
 /** 公章占比饼图 option（旧①:132-136,344-348：sealName||'未知' + times） */
 export function buildSealUseSealPieOption(rows: SealUseTimesItem[] | null): EChartsOption {
-  return buildPieOption(buildStatPieInput(rows ?? [], 'sealName', 'times'))
+  return buildPieOption(buildStatPieInput(rows, 'sealName', 'times'))
 }
 
 /**
@@ -250,13 +251,19 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
       const pageRes = await pageSealUseApi(base)
       page.value = pageRes
       pageNo.value = pageRes.pageNum ?? pageNo.value
-      // 走势（旧①:325-332）
-      trendRows.value = (await sealStatTrendApi(base)) ?? []
+      // 走势（旧①:325-332）；空串 data 归一（DEFECT-01：Result.success() 无 data
+      // 序列化为 data: ""，旧 `?? []` 不拦截空串）
+      const trend = await sealStatTrendApi(base)
+      trendRows.value = Array.isArray(trend) ? trend : []
       // 占比一鱼两吃：statType=1 按部门、=2 按公章（旧①:334-348）
       const orgRes = await sealStatTimesApi({ ...base, statType: 1 })
-      orgRows.value = orgRes.list ?? []
+      orgRows.value = Array.isArray(orgRes?.list) ? orgRes.list : []
       const sealRes = await sealStatTimesApi({ ...base, statType: 2 })
-      sealRows.value = sealRes.list ?? []
+      sealRows.value = Array.isArray(sealRes?.list) ? sealRes.list : []
+    } catch {
+      // DEFECT-06（T-0057）：任一环失败即保持 initData 已落定的安全空态并收 loading，
+      // 绝不向上抛未处理的 Promise rejection（void getPageInfo() 会变成 pageerror）；
+      // 错误提示由 HTTP 拦截器统一弹出（旧 catch 亦仅收 loading）
     } finally {
       loading.value = false
     }
@@ -269,8 +276,8 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
         getSmDictValByKeyCodeApi('dateMod'),
         getCustomDictValByKeyCodeApi('sealDesc')
       ])
-      dateTypeList.value = dateRes ?? []
-      sealDescList.value = sealRes ?? []
+      dateTypeList.value = Array.isArray(dateRes) ? dateRes : []
+      sealDescList.value = Array.isArray(sealRes) ? sealRes : []
     } catch {
       // 与旧页一致：字典失败静默（旧 then 无 catch，仅不回填）
     }
@@ -325,6 +332,8 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
           wfCode
         )
       )
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

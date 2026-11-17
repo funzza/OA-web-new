@@ -1,9 +1,12 @@
 /**
- * 统计报表图表数据装配纯函数单元测试（任务卡 T-0036 · LI-118④）
+ * 统计报表图表数据装配纯函数单元测试（任务卡 T-0036 · LI-118④；T-0057 · DEFECT-01 增补）
  * 覆盖 buildTrendBarInput / buildStatPieInput / toStatOptionList 的形状转换与边界：
  * - 单序列（公章/考勤走势 `{xAxis, yAxis}`）与双序列（休假 `{yAxisTimes, yAxisTotalDays}`）
  * - '未知' 兜底（bidResult/depositBack 走势与全部占比 labels，旧行为 `|| '未知'`）
  * - 空数组 / null 响应、空值与非法数值点 → null 占位、字符串数字强转
+ * - DEFECT-01（T-0057）：后端 `Result.success()` 无 data 序列化为 `data: ""`（空串），
+ *   旧 `items ?? []` 不拦截空串致 `rows.map is not a function`；三函数统一
+ *   `Array.isArray(items) ? items : []` 归一，空串/非数组一律返回空序列且不抛错
  * 对照旧前端（文件:行 相对旧仓 D:/hf-project/oa/frontend/src/）：
  * projectSealUse/Index.vue:325-348、holiday/Index.vue:315-333、bidResult/Index.vue:423-461
  */
@@ -158,5 +161,47 @@ describe('toStatOptionList 分类统计选项列表', () => {
   it('空字段值兜底空串/null，不抛错', () => {
     const list = toStatOptionList([{}] as Array<Record<string, unknown>>, 'name', 'num')
     expect(list).toEqual([{ label: '', value: null }])
+  })
+})
+
+/* ==================== DEFECT-01（T-0057）：空串 data 归一 ==================== */
+
+describe('DEFECT-01 空串/非数组 data 归一（后端 Result.success() 序列化为 data: ""）', () => {
+  it('buildTrendBarInput：空串入参 → 空 labels 与空 data，不抛错', () => {
+    const input = buildTrendBarInput('', [{ field: 'yAxis', name: 'n' }])
+    expect(input.labels).toEqual([])
+    expect(input.series).toEqual([{ name: 'n', data: [] }])
+  })
+
+  it('buildStatPieInput：空串入参 → 空 labels 与空 data，不抛错', () => {
+    const input = buildStatPieInput('', 'orgName', 'times')
+    expect(input).toEqual({ labels: [], data: [] })
+  })
+
+  it('toStatOptionList：空串入参 → 空列表，不抛错', () => {
+    expect(toStatOptionList('', 'name', 'num')).toEqual([])
+  })
+
+  it('三函数：null / undefined / 非数组对象入参均归一为空序列', () => {
+    const oddInputs: Array<unknown> = [null, undefined, {}, 42, true]
+    for (const items of oddInputs) {
+      const trend = buildTrendBarInput(items as never, [{ field: 'yAxis', name: 'n' }])
+      expect(trend.labels).toEqual([])
+      expect(trend.series[0].data).toEqual([])
+      expect(buildStatPieInput(items as never, 'orgName', 'times')).toEqual({
+        labels: [],
+        data: []
+      })
+      expect(toStatOptionList(items as never, 'name', 'num')).toEqual([])
+    }
+  })
+
+  it('数组入参行为不变（归一不破坏正常装配）', () => {
+    const input = buildTrendBarInput(
+      [{ xAxis: '2026-01', yAxis: 3 }],
+      [{ field: 'yAxis', name: '公章使用次数(次)' }]
+    )
+    expect(input.labels).toEqual(['2026-01'])
+    expect(input.series[0].data).toEqual([3])
   })
 })

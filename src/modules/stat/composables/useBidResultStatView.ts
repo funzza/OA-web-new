@@ -103,6 +103,11 @@ export function useBidResultStatView() {
       // 明细成功后链式发起走势与开标人员统计（旧 :417-420）
       void loadTrend(1)
       void loadStat()
+    } catch {
+      // DEFECT-06（T-0057）：明细失败落安全空态并收 loading，不泄漏未捕获拒绝
+      list.value = []
+      total.value = 0
+      sumBidPrice.value = 0
     } finally {
       loading.value = false
     }
@@ -118,6 +123,9 @@ export function useBidResultStatView() {
       trendInput.value = buildTrendBarInput(items, [{ name: def.name ?? '', field: def.field }], {
         unknownLabel: TREND_UNKNOWN_LABEL
       })
+    } catch {
+      // DEFECT-06（T-0057）：走势失败落空输入，不泄漏未捕获拒绝
+      trendInput.value = { labels: [], series: [] }
     } finally {
       trendLoading.value = false
     }
@@ -128,8 +136,13 @@ export function useBidResultStatView() {
     statLoading.value = true
     try {
       const items = await bidResultStatApi(withStatTrendDates(rawParam()))
-      listOpenBid.value = items || []
+      // 空串 data 归一（DEFECT-01）
+      listOpenBid.value = Array.isArray(items) ? items : []
       pieInput.value = buildStatPieInput(items, 'bidOpenManName', 'num')
+    } catch {
+      // DEFECT-06（T-0057）：统计失败落空输入，不泄漏未捕获拒绝
+      listOpenBid.value = []
+      pieInput.value = { labels: [], data: [] }
     } finally {
       statLoading.value = false
     }
@@ -170,6 +183,8 @@ export function useBidResultStatView() {
     exporting.value = true
     try {
       await exportBidResultApi(withStatDetailDates(rawParam()))
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }

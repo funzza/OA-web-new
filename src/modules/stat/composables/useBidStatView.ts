@@ -100,6 +100,11 @@ export function useBidStatView() {
       // 明细成功后链式发起走势与占比（旧 getBarDate(1) + getPieDate()）
       void loadTrend(1)
       void loadPie()
+    } catch {
+      // DEFECT-06（T-0057）：明细失败即落安全空列表并收 loading，不泄漏未捕获拒绝
+      // （void loadDetail() 会变成 pageerror）；提示由 HTTP 拦截器负责
+      list.value = []
+      total.value = 0
     } finally {
       loading.value = false
     }
@@ -113,6 +118,9 @@ export function useBidStatView() {
     try {
       const items = await bidStatTrendApi(withStatTrendDates(rawParam()))
       trendInput.value = buildTrendBarInput(items, [{ name: def.name ?? '', field: def.field }])
+    } catch {
+      // DEFECT-06（T-0057）：走势失败落空输入（hasTrendData=false 走空态），不泄漏未捕获拒绝
+      trendInput.value = { labels: [], series: [] }
     } finally {
       trendLoading.value = false
     }
@@ -125,6 +133,9 @@ export function useBidStatView() {
     try {
       const items = await bidStatApi(withStatTrendDates(rawParam()))
       pieInput.value = buildStatPieInput(items, def.field, 'num')
+    } catch {
+      // DEFECT-06（T-0057）：占比失败落空输入，不泄漏未捕获拒绝
+      pieInput.value = { labels: [], data: [] }
     } finally {
       pieLoading.value = false
     }
@@ -171,6 +182,8 @@ export function useBidStatView() {
     exporting.value = true
     try {
       await exportBidStatApi(withStatDetailDates(rawParam()))
+    } catch {
+      // DEFECT-06（T-0057）：导出失败不泄漏为未捕获 pageerror；提示由 HTTP 拦截器负责
     } finally {
       exporting.value = false
     }
