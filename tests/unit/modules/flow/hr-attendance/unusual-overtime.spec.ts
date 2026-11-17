@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
@@ -494,6 +494,18 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
   /* ---------------- 视图：考勤异常申诉 ---------------- */
 
   describe('视图：考勤异常申诉 (AttendanceUnusualView.vue)', () => {
+    beforeEach(() => {
+      // 固定“现在”为 2026-11-16 10:00（周一），保证新建态默认申请日期（当天）断言确定性，
+      // 消除跨零点/跨月日期漂移（对齐 travel-out.spec.ts 标准做法；仅伪造 Date，
+      // setTimeout 保持真实，避免 flushPromises 微任务等待死锁）
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 10, 16, 10, 0, 0))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     it('新建态：填写中徽标、保存/提交按钮、拉取节假日与补班日', async () => {
       const wrapper = mountUnusual()
       await flushPromises()
@@ -678,6 +690,18 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
   /* ---------------- 视图：加班申请 ---------------- */
 
   describe('视图：加班申请 (WorkOvertimeView.vue)', () => {
+    beforeEach(() => {
+      // 固定“现在”为 2026-11-16 10:00（周一），保证新建态默认申请日期（当天）断言确定性，
+      // 消除跨零点/跨月日期漂移（对齐 travel-out.spec.ts 标准做法；仅伪造 Date，
+      // setTimeout 保持真实，避免 flushPromises 微任务等待死锁）
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 10, 16, 10, 0, 0))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
     it('新建态：填写中徽标、保存/提交按钮、无附件区域', async () => {
       const wrapper = mountOvertime()
       await flushPromises()

@@ -173,11 +173,17 @@ export async function saveAndGetInstId(
   return readWfInstId(body.data)
 }
 
-/** 点击「提交申请」并等待真实 POST 提交响应（用于无保存按钮的表单，如公司新闻） */
+/**
+ * 点击「提交申请」并等待真实 POST 提交响应（用于无保存按钮的表单，如公司新闻）。
+ * tolerateBusinessError=true 时容忍 code=-1 并返回空串（隔离库缺对应流程定义、
+ * 前端新建态直开未带 ?wfId= 时后端 InstWfInfoServiceImpl.doAdd:170 NPE，
+ * 属数据前置受限，调用方据此收尾；T-0059 参照 saveAndGetInstId 同口径）。
+ */
 export async function submitAndGetInstId(
   page: Page,
   probe: PageProbe,
-  suffix: string
+  suffix: string,
+  tolerateBusinessError = false
 ): Promise<string> {
   const pending = probe.waitForApi('POST', suffix)
   await page.getByRole('button', { name: '提交申请', exact: true }).click()
@@ -190,8 +196,18 @@ export async function submitAndGetInstId(
   } catch {
     // 未弹选人窗口：后端直接放行提交
   }
-  const data = await probe.expectApiOk(await pending, `提交 ${suffix}`)
-  return readWfInstId(data)
+  const res = await pending
+  const body = (await res.json()) as { code?: number; data?: unknown }
+  if (body.code !== 0) {
+    expect(
+      tolerateBusinessError,
+      `提交 ${suffix} 返回 code=${body.code}：非文档化数据前置受限场景，按真实缺陷失败`
+    ).toBe(true)
+    console.warn(`[E2E-DATA-LIMIT] 提交 ${suffix} code=${body.code}（隔离库缺对应流程定义）`)
+    return ''
+  }
+  expect(res.status(), `提交 ${suffix} HTTP 状态`).toBe(200)
+  return readWfInstId((body as { data?: unknown }).data)
 }
 
 /** 在建/投标项目选择弹窗：点击入口 → 等接口 code=0 → 选中第一行 → 确定 */

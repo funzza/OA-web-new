@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
@@ -388,6 +388,12 @@ describe('提前返岗纯函数 (useReturnToWorkEarlyForm)', () => {
 
 describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
   beforeEach(() => {
+    // 固定“现在”为 2026-11-16 10:00（周一），保证新建态默认申请日期（当天）断言确定性，
+    // 消除跨零点/跨月日期漂移（对齐 travel-out.spec.ts 标准做法；仅伪造 Date，
+    // setTimeout 保持真实，避免 flushPromises 微任务等待死锁）
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 16, 10, 0, 0))
+
     setActivePinia(createPinia())
     vi.clearAllMocks()
     for (const key of Object.keys(routeQuery)) delete routeQuery[key]
@@ -425,6 +431,10 @@ describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
       pageSize: 10,
       pages: 0
     })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('新建态：填写中徽标、保存/提交按钮与 20 项时刻下拉', async () => {

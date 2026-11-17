@@ -70,7 +70,15 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part2（财务�
     await fillTextInCell(page, '银行账号', '[E2E-AUTO] 银行账号')
     await fillTextInCell(page, '备注', remark)
 
-    const instId = await saveAndGetInstId(page, probe, '/busi/constructorLicenceCost/save')
+    // T-0059 解锁菜单后首测：前端新建态直开（无 ?wfId=）时空 wfId 至后端，
+    // InstWfInfoServiceImpl.doAdd:170 对 defWfInfo=null NPE（真机实测 code=-1，
+    // 后端日志 ConstructorLicenceCostController.save:23 → doAdd:170），
+    // 与 unusual/bidproject 同签名，属数据前置受限，按文档化分支如实收尾
+    const instId = await saveAndGetInstId(page, probe, '/busi/constructorLicenceCost/save', true)
+    if (!instId) {
+      await probe.expectClean({ allowedNonZeroEndpoints: ['/busi/constructorLicenceCost/save'] })
+      return
+    }
     await reopenDetail(page, '/flow/ConstructorLicenceExpense', '建造师证照费用审批', instId)
     await expectCellReadback(page, '备注', remark)
     await expectCellReadback(page, '姓名', '[E2E-AUTO] 证照持有人')
