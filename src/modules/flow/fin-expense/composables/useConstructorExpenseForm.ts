@@ -166,11 +166,7 @@ export function useConstructorExpenseForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload,
-      saveApi: saveConstructorExpenseApi,
-      onSaved: (res) => {
-        const wfInstId = (res as { wfInstId?: number | string } | null)?.wfInstId
-        if (wfInstId) form.wfInstId = String(wfInstId)
-      }
+      saveApi: saveConstructorExpenseApi
     })
 
   /** 提交（旧 onSubmit :676-715：checkForm → 检查选人 → doSubmit） */

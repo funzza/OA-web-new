@@ -273,11 +273,7 @@ export function usePerformanceOfContractForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload: () => buildSavePayload(),
-      saveApi: savePerformanceOfContractApi,
-      onSaved: (res) => {
-        const wfInstId = (res as { wfInstId?: number | string } | null)?.wfInstId
-        if (wfInstId !== undefined && wfInstId !== null) form.wfInstId = wfInstId
-      }
+      saveApi: savePerformanceOfContractApi
     })
 
   /** 提交（旧 onSubmit :709-735 → doSubmit :791-799） */

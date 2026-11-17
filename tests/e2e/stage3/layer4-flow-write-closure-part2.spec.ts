@@ -3,6 +3,7 @@
  * 依据：docs/tasks/T-0056.md §2.2（Subagent D 分片）
  * 10 张跨业务域代表性表单中的后 2 张：/flow/finexpense、/flow/ConstructorLicenceExpense。
  * 闭环链路与共享助手同 part1（tests/e2e/helpers/flowClosure.ts；单文件 ≤ 400 行自律规范）。
+ * T-0060 升级：openNewForm 经 listCateWf 解析真实 wfId 后以 `?wfId=` 打开新建页。
  */
 
 import { test } from '@playwright/test'
@@ -43,8 +44,8 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part2（财务�
     await fillTextInCell(page, '收款单位开户行', '[E2E-AUTO] 收款单位开户行')
     await fillTextInCell(page, '备注', remark)
 
-    // 同 projectFundsApply：隔离库缺对应流程定义时后端 doAdd NPE（code=-1），
-    // 属数据前置受限（报告 §六），容忍并收尾
+    // T-0060 起携带真实 ?wfId=；若隔离库确无对应流程定义，
+    // 后端 doAdd NPE（code=-1），属数据前置受限（报告 §六），容忍并收尾
     const instId = await saveAndGetInstId(page, probe, '/busi/expapproval/save', true)
     if (!instId) {
       await probe.expectClean({ allowedNonZeroEndpoints: ['/busi/expapproval/save'] })
@@ -70,7 +71,7 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part2（财务�
     await fillTextInCell(page, '银行账号', '[E2E-AUTO] 银行账号')
     await fillTextInCell(page, '备注', remark)
 
-    // T-0059 解锁菜单后首测：前端新建态直开（无 ?wfId=）时空 wfId 至后端，
+    // T-0060 起携带 listCateWf 解析的真实 ?wfId=；若隔离库确无该表单 def_wf_info 定义，
     // InstWfInfoServiceImpl.doAdd:170 对 defWfInfo=null NPE（真机实测 code=-1，
     // 后端日志 ConstructorLicenceCostController.save:23 → doAdd:170），
     // 与 unusual/bidproject 同签名，属数据前置受限，按文档化分支如实收尾

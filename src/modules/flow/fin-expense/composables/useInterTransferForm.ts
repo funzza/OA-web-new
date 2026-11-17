@@ -137,11 +137,7 @@ export function useInterTransferForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload,
-      saveApi: saveInterTransferApi,
-      onSaved: (res) => {
-        const wfInstId = (res as { wfInstId?: number | string } | null)?.wfInstId
-        if (wfInstId !== undefined && wfInstId !== null) form.wfInstId = wfInstId
-      }
+      saveApi: saveInterTransferApi
     })
 
   const handleSubmit = () =>

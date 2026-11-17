@@ -18,7 +18,6 @@ import {
   getHotelExpenseApi,
   saveHotelExpenseApi,
   submitHotelExpenseApi,
-  type FinExpenseSaveResult,
   type HotelExpenseEntity,
   type HotelExpenseSavePayload
 } from '@/api/flow/fin-expense'
@@ -202,11 +201,7 @@ export function useHotelExpenseForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload,
-      saveApi: saveHotelExpenseApi,
-      onSaved: (res) => {
-        const result = res as FinExpenseSaveResult
-        if (result?.wfInstId) form.wfInstId = String(result.wfInstId)
-      }
+      saveApi: saveHotelExpenseApi
     })
 
   const handleSubmit = () =>

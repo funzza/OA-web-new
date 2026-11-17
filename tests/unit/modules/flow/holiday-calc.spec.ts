@@ -56,7 +56,7 @@ describe('请假工时折算与纯函数逻辑 (useHolidayCalc)', () => {
       const d2 = new Date('2026-05-11 12:30:00')
       const adj2 = adjustToValidWorkTime(d2, 'start')
       expect(adj2.getHours()).toBe(13)
-      expect(adj2.getMinutes()).toBe(30)
+      expect(adj2.getMinutes()).toBe(0)
 
       const d3 = new Date('2026-05-11 18:00:00')
       const adj3 = adjustToValidWorkTime(d3, 'start')
@@ -70,7 +70,7 @@ describe('请假工时折算与纯函数逻辑 (useHolidayCalc)', () => {
       const adj1 = adjustToValidWorkTime(d1, 'end')
       expect(adj1.getDate()).toBe(10)
       expect(adj1.getHours()).toBe(17)
-      expect(adj1.getMinutes()).toBe(30)
+      expect(adj1.getMinutes()).toBe(0)
 
       const d2 = new Date('2026-05-11 12:30:00')
       const adj2 = adjustToValidWorkTime(d2, 'end')
@@ -80,7 +80,7 @@ describe('请假工时折算与纯函数逻辑 (useHolidayCalc)', () => {
       const d3 = new Date('2026-05-11 18:00:00')
       const adj3 = adjustToValidWorkTime(d3, 'end')
       expect(adj3.getHours()).toBe(17)
-      expect(adj3.getMinutes()).toBe(30)
+      expect(adj3.getMinutes()).toBe(0)
     })
   })
 
@@ -90,8 +90,8 @@ describe('请假工时折算与纯函数逻辑 (useHolidayCalc)', () => {
       const mEnd = new Date('2026-05-11 12:00:00')
       expect(isHalfDayBeginEnd(mStart, mEnd)).toBe(true)
 
-      const aStart = new Date('2026-05-11 13:30:00')
-      const aEnd = new Date('2026-05-11 17:30:00')
+      const aStart = new Date('2026-05-11 13:00:00')
+      const aEnd = new Date('2026-05-11 17:00:00')
       expect(isHalfDayBeginEnd(aStart, aEnd)).toBe(true)
 
       const nonHalf = new Date('2026-05-11 10:00:00')
@@ -124,13 +124,13 @@ describe('请假工时折算与纯函数逻辑 (useHolidayCalc)', () => {
       })
       expect(resMorning.totalDays).toBe('0.50')
 
-      // 全天 (08:30 - 17:30，扣除午休 1.5h 后为 7.5h) -> 1.00 天
+      // 全天 (08:30 - 17:00，扣除午休 1h 后为 7.5h) -> 1.00 天
       const resFull = calculateHolidayTotalDays({
         holidayType: '2',
         beginDate: '2026-05-11',
         beginHour: '08:30时',
         endDate: '2026-05-11',
-        endHour: '17:30时',
+        endHour: '17:00时',
         isExpatriate: 1
       })
       expect(resFull.totalDays).toBe('1.00')

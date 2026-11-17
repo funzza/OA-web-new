@@ -194,11 +194,7 @@ export function usePrivateCarUseForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload: () => buildPayload(),
-      saveApi: savePrivateCarUseApi,
-      onSaved: (res) => {
-        const wfInstId = (res as { wfInstId?: number | string } | null)?.wfInstId
-        if (wfInstId !== undefined && wfInstId !== null) form.wfInstId = wfInstId
-      }
+      saveApi: savePrivateCarUseApi
     })
 
   /** 提交（旧 onSubmit :878-918 → doSubmit :909-918） */

@@ -261,14 +261,11 @@ export function useExpenseApprovalForm() {
 
   // 保存不执行业务校验（对齐旧 ExpenseApproval.vue:732-743 onSave 直接 initformInfo→save；
   // 保存按钮 :disabled='!ok' 中 ok 恒 true）。校验仅在提交前执行。
+  // wfInstId 回写由 useFinExpenseBase.handleSave 统一处理（T-0060：后端返回裸 Long）。
   const handleSave = () =>
     base.handleSave({
       buildPayload,
-      saveApi: saveExpApprovalApi,
-      onSaved: (res) => {
-        const wfInstId = (res as { wfInstId?: number | string } | null)?.wfInstId
-        if (wfInstId !== undefined && wfInstId !== null) form.wfInstId = wfInstId
-      }
+      saveApi: saveExpApprovalApi
     })
 
   const handleSubmit = () =>

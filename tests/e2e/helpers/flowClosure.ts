@@ -2,9 +2,12 @@
  * T-0056 第四层流程表单写库闭环共享助手（layer4-flow-write-closure[-part2].spec.ts 共用）
  * 依据：docs/tasks/T-0056.md §2.2（Subagent D 分片）
  * 从原单文件 spec 抽取（单文件 ≤ 400 行自律规范），仅本目录写库闭环用例使用。
+ * T-0060 升级：openNewForm 经 /oa/wf/listCateWf 解析真实 wfId 后以 ?wfId= 打开新建页。
  */
 
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, type Locator, type Page } from '@playwright/test'
+import { AUTH_STATE_FILE } from './authSession'
 import { gotoStage3Route, type PageProbe } from './pageProbe'
 
 /** 日期格式化为 yyyy-MM */
@@ -35,9 +38,124 @@ export function cell(page: Page, label: string): Locator {
   return page.locator('.field, .field-cell, .field-group').filter({ has: byLabel }).first()
 }
 
+/**
+ * 路由路径规范化：小写、去首尾斜杠、去 hash 前缀与 query，用于与 listCateWf 的
+ * baseUrl 做忽略大小写的等值匹配（对齐旧前端 buildFlowLaunchPath 的 baseUrl 口径）。
+ */
+function normalizeRoutePath(path: string): string {
+  return path
+    .toLowerCase()
+    .trim()
+    .replace(/^#/, '')
+    .replace(/[?#].*$/, '')
+    .replace(/^\/+|\/+$/g, '')
+}
+
+/**
+ * 读取 authSession 磁盘会话缓存中的 token（tests/e2e/helpers/authSession.ts 写入）。
+ * token 仅经内存传递至请求头，严禁打印、严禁写入任何报告。
+ */
+function readCachedSessionToken(): string {
+  try {
+    if (!existsSync(AUTH_STATE_FILE)) return ''
+    const parsed = JSON.parse(readFileSync(AUTH_STATE_FILE, 'utf8')) as { token?: unknown }
+    return typeof parsed.token === 'string' ? parsed.token : ''
+  } catch {
+    return ''
+  }
+}
+
+/** listCateWf 响应中的流程定义项（仅取映射所需字段） */
+interface CateWfGroupLike {
+  wfInfos?: Array<{ wfId?: unknown; baseUrl?: unknown }>
+}
+
+/** 模块级缓存：workers:1 下整套运行只解析一次（与 FlowNewView 一次性拉取同构） */
+let wfIdMapCache: Map<string, string> | null = null
+
+/**
+ * 经 GET /oa/wf/listCateWf?wfFlag=0 构建「路由路径 → wfId」映射。
+ * 与真实用户入口完全同源：src/modules/flow/center/views/FlowNewView.vue 的
+ * listCateWfApi({ wfFlag: 0 })（后端 WfController.listCateWf，def_wf_info 中
+ * state=1 且未删除、且账号有发起授权的流程定义）。带 token 头经 Vite 代理访问
+ * 隔离后端（D19；后端 OAuth2Filter 仅识别小写 token 头，与 src/core/http 同口径）。
+ * 任何失败都降级为空映射（调用方保持原无参打开），严禁伪造数据。
+ */
+async function loadFlowWfIdMap(page: Page): Promise<Map<string, string>> {
+  if (wfIdMapCache) return wfIdMapCache
+  const map = new Map<string, string>()
+  try {
+    const token = readCachedSessionToken()
+    if (token) {
+      const res = await page.request.get('/oa/wf/listCateWf?wfFlag=0', { headers: { token } })
+      if (res.ok()) {
+        const body = (await res.json()) as { code?: number; data?: CateWfGroupLike[] }
+        if (body.code === 0 && Array.isArray(body.data)) {
+          for (const group of body.data) {
+            for (const wf of group?.wfInfos ?? []) {
+              const baseUrl = typeof wf.baseUrl === 'string' ? wf.baseUrl : ''
+              const wfId = wf.wfId
+              if (baseUrl && (typeof wfId === 'string' || typeof wfId === 'number')) {
+                map.set(normalizeRoutePath(baseUrl), String(wfId))
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // 解析失败：降级为空映射，按无参打开兼容分支收尾
+  }
+  wfIdMapCache = map
+  return map
+}
+
+/**
+ * 解析指定路由对应的真实 wfId；隔离库无该表单流程定义（或账号无发起授权）时返回空串。
+ */
+export async function resolveFormWfId(page: Page, routePath: string): Promise<string> {
+  const map = await loadFlowWfIdMap(page)
+  const wfId = map.get(normalizeRoutePath(routePath)) ?? ''
+  if (wfId) {
+    console.log(`[E2E-WFID] ${routePath} → wfId=${wfId}（listCateWf 解析）`)
+  } else {
+    console.warn(`[E2E-DATA-LIMIT] ${routePath} 未解析到 wfId（隔离库无流程定义或无发起授权）`)
+  }
+  return wfId
+}
+
+/** 当前 URL 是否处于应用内 hash 路由（非 about:blank / 外部文档） */
+function isInAppRoute(page: Page): boolean {
+  return /#\/(?!auth\/).+/.test(page.url())
+}
+
+/**
+ * 保证页面处于应用内路由：新建表单前若页面不在应用内（如 /flow/news 提交成功后
+ * navigateBack 退回 about:blank），先经中继页 /#/flow/new 进入应用。
+ * 这样表单页背后恒有应用内历史条目，提交/撤销成功后的 navigateBack() 只在应用内
+ * 跳转（同文档 hash 变化），响应体与「取消成功！」提示不随文档卸载丢失
+ * （真机实测：跨文档跳转时 Network.getResponseBody 失效、卸载期读 localStorage
+ * 还会抛 SecurityError pageerror）。
+ */
+async function ensureInAppRoute(page: Page): Promise<void> {
+  if (isInAppRoute(page)) return
+  await page.goto('/#/flow/new')
+  // 必须等中继页初始路由导航落定再继续：应用启动时的初始导航是异步的
+  // （守卫可能先补拉会话），若在落定前改写 hash，初始导航完成时会把路由
+  // 覆盖回中继页（真机实测：目标页 25s 未落定且 URL 停在中继页）。
+  await page.waitForSelector('.flow-category-launch-grid', { timeout: 25000 })
+}
+
 /** 打开新建态流程表单并断言挂载与创建人默认值口径；noauth（账号菜单未授权）时返回 false */
 export async function openNewForm(page: Page, path: string, title: string): Promise<boolean> {
-  const outcome = await gotoStage3Route(page, path, { title })
+  // T-0060：像真实用户从 /flow/new 点击发起一样先解析真实 wfId，再以
+  // buildFlowLaunchPath 同口径 `?wfId=<真实ID>&tacheCode=wfApply` 打开新建页，
+  // 规避后端 InstWfInfoServiceImpl.doAdd 对 defWfInfo=null 的 NPE（T-0059 实测）；
+  // 未解析到 wfId（如 stay）时保持原无参打开，由调用方走数据前置受限分支。
+  await ensureInAppRoute(page)
+  const wfId = await resolveFormWfId(page, path)
+  const launchPath = wfId ? `${path}?wfId=${wfId}&tacheCode=wfApply` : path
+  const outcome = await gotoStage3Route(page, launchPath, { title })
   if (outcome === 'noauth') {
     // 权限受限（账号菜单未授权且非白名单路由）：如实断言拦截态，
     // 写库闭环无法执行，验收报告 §六 单列（任务卡 §3.2 第三子项）
@@ -56,8 +174,31 @@ export async function reopenDetail(
   title: string,
   id: string
 ): Promise<void> {
-  const outcome = await gotoStage3Route(page, `${path}?wfInstId=${id}`, { title })
+  const target = `${path}?wfInstId=${id}`
+  const outcome = await gotoStage3Route(page, target, { title })
   expect(outcome, `${path} 保存后按 wfInstId 重新打开详情页`).toBe('mounted')
+  // T-0060：hash 仅 query 变化时 Vue Router 复用组件实例（onMounted 不重跑、
+  // init() 不重跑），此时页面显示的仍是保存前的内存态，"读回断言"名不副实
+  // （真机实测佐证：财务费用类表单因此态未重新初始化，撤销请求 wfInstId 为空）。
+  // 整页刷新强制重新挂载并重跑 init()，使读回断言真正验证数据库落库结果。
+  await page.reload()
+  const deadline = Date.now() + 25000
+  let settled = false
+  while (Date.now() < deadline) {
+    const url = page.url()
+    if (/#\/auth\/noauth/.test(url)) {
+      throw new Error(`${target} 刷新后被拦截至无权限页（系统性失败）`)
+    }
+    if (/#\/auth\/login/.test(url)) {
+      throw new Error(`${target} 刷新后会话失效被弹回登录页（系统性失败）`)
+    }
+    if ((await page.title()).includes(title) && (await page.locator('.flow-shell').count()) > 0) {
+      settled = true
+      break
+    }
+    await page.waitForTimeout(150)
+  }
+  expect(settled, `${target} 刷新后 25s 内未重新落定（标题/流程外壳未就绪）`).toBe(true)
 }
 
 /** 容器内文本/多行输入框填写 */
@@ -147,8 +288,9 @@ export function readWfInstId(data: unknown): string {
 
 /**
  * 点击「保存」并等待真实 POST 保存响应，返回新流程实例 ID。
- * tolerateBusinessError=true 时容忍 code=-1 并返回空串（隔离库缺对应流程定义
- * def_wf_info 时后端 doAdd 抛 NPE，属数据前置受限，报告 §六 单列；调用方据此收尾）。
+ * tolerateBusinessError=true 时容忍 code=-1 并返回空串（T-0060 起 openNewForm 已携带
+ * 真实 ?wfId=，此时 code=-1 仅表示隔离库确无该表单 def_wf_info 定义致后端 doAdd NPE，
+ * 属数据前置受限，报告 §六 单列；调用方据此收尾）。
  */
 export async function saveAndGetInstId(
   page: Page,
@@ -175,9 +317,10 @@ export async function saveAndGetInstId(
 
 /**
  * 点击「提交申请」并等待真实 POST 提交响应（用于无保存按钮的表单，如公司新闻）。
- * tolerateBusinessError=true 时容忍 code=-1 并返回空串（隔离库缺对应流程定义、
- * 前端新建态直开未带 ?wfId= 时后端 InstWfInfoServiceImpl.doAdd:170 NPE，
- * 属数据前置受限，调用方据此收尾；T-0059 参照 saveAndGetInstId 同口径）。
+ * tolerateBusinessError=true 时容忍 code=-1 并返回空串（T-0060 起 openNewForm 已携带
+ * 真实 ?wfId=，此时 code=-1 仅表示隔离库确无该表单 def_wf_info 定义致后端
+ * InstWfInfoServiceImpl.doAdd NPE，属数据前置受限，调用方据此收尾；
+ * T-0059 参照 saveAndGetInstId 同口径）。
  */
 export async function submitAndGetInstId(
   page: Page,
@@ -185,6 +328,20 @@ export async function submitAndGetInstId(
   suffix: string,
   tolerateBusinessError = false
 ): Promise<string> {
+  // T-0060：提交成功后前端立即 navigateBack() 跳离表单页
+  // （useFlowActionController.submitProcess），响应体随跳转失效
+  // （真机实测 /flow/news：Network.getResponseBody "No resource with
+  // given identifier found"，先于跳转读取仍会输在竞态）。
+  // 改用 page.route 拦截提交请求：由测试侧先读响应体、再原样 fulfill 给页面，
+  // 页面行为与真实提交完全一致，wfInstId 获取与跳转彻底解耦。
+  let captured: { code?: number; data?: unknown } | null = null
+  const suffixPattern = new RegExp(`${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\?|$)`)
+  await page.route(suffixPattern, async (route) => {
+    const response = await route.fetch()
+    captured = (await response.json().catch(() => null)) as { code?: number; data?: unknown } | null
+    await route.fulfill({ response })
+  })
+
   const pending = probe.waitForApi('POST', suffix)
   await page.getByRole('button', { name: '提交申请', exact: true }).click()
   // checkManTask 命中「需人工指定下一环节处理人」时弹选人窗口：选第一人后确认
@@ -197,7 +354,13 @@ export async function submitAndGetInstId(
     // 未弹选人窗口：后端直接放行提交
   }
   const res = await pending
-  const body = (await res.json()) as { code?: number; data?: unknown }
+  // 回调内赋值的变量不被控制流分析跟踪（TS 仍窄为 null），显式断言读取类型
+  const body = captured as { code?: number; data?: unknown } | null
+  if (!body) {
+    // 拦截读取失败：按真实缺陷失败，严禁伪造闭环
+    expect(res.status(), `提交 ${suffix} HTTP 状态`).toBe(200)
+    throw new Error(`提交 ${suffix} 响应体读取失败（已脱敏）`)
+  }
   if (body.code !== 0) {
     expect(
       tolerateBusinessError,
@@ -227,7 +390,7 @@ export async function selectFirstProject(
   await expect(dialog).toBeHidden()
 }
 
-/** 撤销清理：确认弹窗 → 等待撤销接口 code=0 → 断言成功；无撤销入口时注释登记残留 */
+/** 撤销清理：确认弹窗 → 等待撤销接口 code=0 → 断言成功；无撤销入口或接口失败时登记残留 */
 export async function cleanupByCancel(page: Page, probe: PageProbe, instId: string): Promise<void> {
   const cancelBtn = page.getByRole('button', { name: '撤销', exact: true })
   if (!(await cancelBtn.count())) {
@@ -240,6 +403,12 @@ export async function cleanupByCancel(page: Page, probe: PageProbe, instId: stri
   const box = page.locator('.el-message-box')
   await expect(box).toBeVisible()
   await box.getByRole('button', { name: '确定' }).click()
-  await probe.expectApiOk(await pending, '撤销清理 /process/inst/cancelProcess')
+  const res = await pending
+  const body = (await res.json().catch(() => null)) as { code?: number } | null
+  if (!body || body.code !== 0) {
+    // 撤销接口未返回 code=0：先登记残留 wfInstId 供人工清理，再由 expectApiOk 按真实缺陷失败
+    console.warn(`[E2E-RESIDUE] 撤销接口 code=${body?.code ?? 'N/A'}，残留 wfInstId=${instId}`)
+  }
+  await probe.expectApiOk(res, '撤销清理 /process/inst/cancelProcess')
   await expect(page.getByText('取消成功！')).toBeVisible()
 }

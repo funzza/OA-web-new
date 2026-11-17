@@ -1,6 +1,8 @@
 /**
  * 请假计算与校验纯函数集合
  * 对照旧前端：HolidayApply.vue:326-332,387-389,416-531,618-1013,1055-1064,1169-1276
+ * 冬令时同步（T-0060，阶段 4 增量清零）：旧前端 PR #137（f0c619f）将下午作息由
+ * 13:30-17:30 / 午休 1.5h 调整为 13:00-17:00 / 午休 1h，本文件常数已同步对齐。
  * 落实决策：LI-060（不可变类型过滤）、单文件 ≤ 400 行
  */
 
@@ -14,13 +16,13 @@ import type {
   VacationResidues
 } from '../types'
 
-/** 工作时刻与常量 */
+/** 工作时刻与常量（冬令时口径，对照旧前端 HolidayApply.vue:326-332，PR #137 f0c619f） */
 export const MORNING_START = '08:30'
 export const MORNING_END = '12:00'
-export const AFTERNOON_START = '13:30'
-export const AFTERNOON_END = '17:30'
+export const AFTERNOON_START = '13:00'
+export const AFTERNOON_END = '17:00'
 export const WORK_HOURS_PER_DAY = 7.5
-export const LUNCH_BREAK_HOURS = 1.5
+export const LUNCH_BREAK_HOURS = 1
 export const MATERNITY_LEAVE_MAX_DAYS = 75
 
 /**
@@ -67,7 +69,7 @@ export function parseTimeString(timeString: string): { hours: number; minutes: n
 }
 
 /**
- * 构建日期当天 4 个关键时刻点 (08:30, 12:00, 13:30, 17:30)
+ * 构建日期当天 4 个关键时刻点 (08:30, 12:00, 13:00, 17:00)
  */
 export function setWorkTimePoints(date: Date) {
   const mStart = new Date(date)
@@ -75,9 +77,9 @@ export function setWorkTimePoints(date: Date) {
   const mEnd = new Date(date)
   mEnd.setHours(12, 0, 0, 0)
   const aStart = new Date(date)
-  aStart.setHours(13, 30, 0, 0)
+  aStart.setHours(13, 0, 0, 0)
   const aEnd = new Date(date)
-  aEnd.setHours(17, 30, 0, 0)
+  aEnd.setHours(17, 0, 0, 0)
   return { morningStart: mStart, morningEnd: mEnd, afternoonStart: aStart, afternoonEnd: aEnd }
 }
 
@@ -108,7 +110,7 @@ export function adjustToValidWorkTime(date: Date, type: 'start' | 'end'): Date {
 }
 
 /**
- * 判断是否恰好为完整半天 (08:30-12:00 或 13:30-17:30)
+ * 判断是否恰好为完整半天 (08:30-12:00 或 13:00-17:00)
  */
 export function isHalfDayBeginEnd(beginDate: Date, endDate: Date): boolean {
   const bH = String(beginDate.getHours()).padStart(2, '0')

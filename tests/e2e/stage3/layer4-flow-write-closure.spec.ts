@@ -9,6 +9,9 @@
  *      从响应取 wfInstId → 以 ?wfInstId=<返回ID> 重新打开流程详情页 → 硬断言 [E2E-AUTO]
  *      字段值真实从数据库读回 → 支持撤销则执行撤销清理并断言成功（不支持则注释登记残留 wfInstId）。
  * 共享助手已抽取至 tests/e2e/helpers/flowClosure.ts（单文件 ≤ 400 行自律规范）。
+ * T-0060 升级：openNewForm 先经 GET /oa/wf/listCateWf?wfFlag=0 解析真实 wfId，
+ * 以 `?wfId=<真实ID>&tacheCode=wfApply` 打开新建页，使具备流程定义的表单真正跑穿
+ * 「保存/提交真实落库 → ?wfInstId= 详情读回逐字段断言 → 撤销清理」全链路。
  */
 
 import { test, expect } from '@playwright/test'
@@ -52,7 +55,8 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
     await fillDateInCell(page, '请假开始时间', leaveDay)
     await selectInCell(page, '请假开始时间', '08:30时')
     await fillDateInCell(page, '请假结束时间', leaveDay)
-    await selectInCell(page, '请假结束时间', '17:30时')
+    // 冬令时下班时间 17:00（T-0060 同步 PR #137：下午 13:00-17:00、午休 1h）
+    await selectInCell(page, '请假结束时间', '17:00时')
     await selectInCell(page, '岗位类别', '外派人员(单休/大小周)')
     await fieldById(page, 'tripReason').fill(reason)
     // 前端联动折算天数应为 1.00 天（否则保存会被 validateHolidayForm 拦截）
@@ -85,10 +89,11 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
     await selectInCell(page, '是否长期入住', '是')
     await fieldById(page, 'remark').fill(remark)
 
-    // T-0059 解锁菜单后首测：隔离库无 wf_code='stay' 的 def_wf_info 定义，且前端新建态
-    // 直开（无 ?wfId=）时后端 InstWfInfoServiceImpl.doAdd:170 对 defWfInfo=null NPE
-    // （真机实测 code=-1，后端日志 StmStayApplyServiceImpl.doSave:70 → doAdd:170），
-    // 与 unusual/bidproject 同签名，属数据前置受限，按文档化分支如实收尾
+    // T-0060 起 openNewForm 携带 listCateWf 解析的真实 ?wfId=；若隔离库确无
+    // wf_code='stay' 的 def_wf_info 定义（前端入口同样解析不到 wfId），后端
+    // InstWfInfoServiceImpl.doAdd:170 对 defWfInfo=null NPE（真机实测 code=-1，
+    // 后端日志 StmStayApplyServiceImpl.doSave:70 → doAdd:170），属数据前置受限，
+    // 按文档化分支如实收尾
     const instId = await saveAndGetInstId(page, probe, '/busi/stay/save', true)
     if (!instId) {
       await probe.expectClean({ allowedNonZeroEndpoints: ['/busi/stay/save'] })
@@ -112,7 +117,7 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
     await fieldById(page, 'outBank').fill('[E2E-AUTO] 转出开户行')
     await fieldById(page, 'remark').fill(remark)
 
-    // T-0059 解锁菜单后首测：前端新建态直开（无 ?wfId=）时空 wfId 至后端，
+    // T-0060 起携带真实 ?wfId=；若隔离库确无该表单 def_wf_info 定义，
     // InstWfInfoServiceImpl.doAdd:170 对 defWfInfo=null NPE（真机实测 code=-1，
     // 后端日志 StmFinPayServiceImpl.doSave:84 → doAdd:170），属数据前置受限，
     // 与 unusual/bidproject 同签名，按文档化分支如实收尾
@@ -156,10 +161,9 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
 
     // 旧 NewsContent.vue:48-50 保存按钮整段被注释，新实现 showSave:false 无「保存」入口；
     // 后端 POST /busi/info/submit 的 doSave(next=true) 同样先落库并返回 wfInstId，故走提交申请。
-    // T-0059 真机实测：前端新建态直开（无 ?wfId=）时空 wfId 至后端，
+    // T-0060 起携带 listCateWf 解析的真实 ?wfId=：若隔离库确无该表单 def_wf_info 定义，
     // InstWfInfoServiceImpl.doAdd:170 对 defWfInfo=null NPE（code=-1，
-    // 后端日志 StmInfoServiceImpl.doSave:95 → doAdd:170），属数据前置受限
-    // （隔离库 def_wf_info 366 条定义，但前端直开路径不发送 wfId），
+    // 后端日志 StmInfoServiceImpl.doSave:95 → doAdd:170），属数据前置受限，
     // 与 unusual/bidproject 已验证的数据前置受限分支同口径如实收尾；
     // DEFECT-05 核心（v5 编辑区定位与真实填写）由上方的可见/高度/输入断言覆盖。
     const instId = await submitAndGetInstId(page, probe, '/busi/info/submit', true)
@@ -170,7 +174,15 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
     await reopenDetail(page, '/flow/news', '公司新闻', instId)
     await expectReadback(page, 'infoTitle', title)
     await expectReadback(page, 'remark', remark)
-    await expect(page.locator('.publish-rich-body'), '信息内容从数据库读回').toContainText(content)
+    // 富文本正文读回（T-0060 实测口径）：?wfInstId= 单独打开时 URL 不含
+    // procInstId/tacheCode，按旧前端六状态量公式创建人视角仍是编辑态
+    // （isFormEdit=true，徽标“填写中”），页面渲染可编辑区而非只读
+    // .publish-rich-body（只读分支需流程列表带完整 query 进入，且由组件单测
+    // publish-info-common.spec.ts ② 的 .oa-rich-text-readonly/.publish-rich-body
+    // 断言覆盖）。reopenDetail 已整页刷新重挂载，编辑区内容由详情接口从
+    // 数据库读回后灌入，故断言可编辑区包含数据库正文（真实读回，非内存态）。
+    const readbackEditor = page.locator('.w-e-text-container [contenteditable="true"]').first()
+    await expect(readbackEditor, '信息内容从数据库读回').toContainText(content)
     await cleanupByCancel(page, probe, instId)
     await probe.expectClean()
   })
@@ -188,8 +200,9 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
     // 未打卡原因为自定义插槽 el-input textarea（无 field- id），按占位符定位
     await page.getByPlaceholder('请输入未打卡原因..').fill(reason)
 
-    // 同 projectFundsApply：隔离库缺该表单对应流程定义（def_wf_info）时后端 doAdd 抛 NPE
-    // （真机实测 code=-1，后端日志 InstWfInfoServiceImpl.doAdd:170），属数据前置受限
+    // T-0060 起携带真实 ?wfId=；若隔离库确无该表单 def_wf_info 定义，
+    // 后端 doAdd 抛 NPE（真机实测 code=-1，后端日志 InstWfInfoServiceImpl.doAdd:170），
+    // 属数据前置受限
     const instId = await saveAndGetInstId(page, probe, '/busi/atten/save', true)
     if (!instId) {
       await probe.expectClean({ allowedNonZeroEndpoints: ['/busi/atten/save'] })
@@ -254,8 +267,9 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
       await urlField.fill('http://www.example.com/[E2E-AUTO]')
     }
 
-    // 同 projectFundsApply：隔离库缺该表单对应流程定义（def_wf_info）时后端 doAdd 抛 NPE
-    // （真机实测 code=-1，后端日志 InstWfInfoServiceImpl.doAdd:170），属数据前置受限
+    // T-0060 起携带真实 ?wfId=；若隔离库确无该表单 def_wf_info 定义，
+    // 后端 doAdd 抛 NPE（真机实测 code=-1，后端日志 InstWfInfoServiceImpl.doAdd:170），
+    // 属数据前置受限
     const instId = await saveAndGetInstId(page, probe, '/busi/bid/save', true)
     if (!instId) {
       await probe.expectClean({ allowedNonZeroEndpoints: ['/busi/bid/save'] })
@@ -295,8 +309,9 @@ test.describe('阶段 3 第四层流程表单真机写库闭环 part1（8 张跨
       await fieldById(page, key).fill(value)
     }
 
-    // 隔离库缺该表单对应流程定义（def_wf_info）时后端 doAdd 抛 NPE（真机实测 code=-1）：
-    // 属数据前置受限（报告 §六），容忍并收尾；非该场景时按真实缺陷失败
+    // T-0060 起携带真实 ?wfId=；若隔离库确无该表单 def_wf_info 定义，
+    // 后端 doAdd 抛 NPE（真机实测 code=-1）：属数据前置受限（报告 §六），
+    // 容忍并收尾；非该场景时按真实缺陷失败
     const instId = await saveAndGetInstId(page, probe, '/busi/projectFunds/save', true)
     if (!instId) {
       await probe.expectClean({ allowedNonZeroEndpoints: ['/busi/projectFunds/save'] })

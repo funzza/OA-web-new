@@ -22,7 +22,7 @@ import { pageProcTaskLogApi, type FlowTaskLogItem } from '@/api/flow/inst'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
 import type { FinExpenseDetailEnvelope } from '@/api/flow/fin-expense'
 import type { FinExpenseFormBase } from '../types'
-import { getNowDate } from '../utils/finExpensePure'
+import { getNowDate, readSavedWfInstId } from '../utils/finExpensePure'
 
 /** useFinExpenseBase 配置项 */
 export interface UseFinExpenseBaseOptions {
@@ -43,7 +43,10 @@ export interface FinExpenseSaveOptions<TPayload> {
   buildPayload: () => TPayload
   /** 保存接口 */
   saveApi: (payload: TPayload) => Promise<unknown>
-  /** 保存成功回调（如回写 wfInstId） */
+  /**
+   * 保存成功附加回调（wfInstId 回写已由本 base 的 handleSave 统一处理，
+   * 兼容后端裸数字响应；此处仅用于各表单的额外副作用，默认无）。
+   */
   onSaved?: (res: unknown) => void
 }
 
@@ -191,6 +194,12 @@ export function useFinExpenseBase<TForm extends FinExpenseFormBase>(
       validate: opts.validate,
       onSave: async () => {
         const res = await opts.saveApi(opts.buildPayload())
+        // T-0060 修复：后端 save/submit 返回裸 wfInstId（Result.success(Long)），
+        // 统一在此回写 form.wfInstId，保证保存后「撤销 / 再次保存」携带正确实例 ID
+        // （修复前各表单按 { wfInstId } 对象形状读取，回写恒为空致撤销报
+        // 「业务流程实例ID不能为空」；真机写库闭环实测暴露）
+        const savedId = readSavedWfInstId(res)
+        if (savedId !== '') form.wfInstId = savedId
         opts.onSaved?.(res)
         return res
       }

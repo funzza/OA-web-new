@@ -306,3 +306,25 @@ export function amountToChinese(amount: number | string | null | undefined): str
   if (!decStr) return `${head}${intStr}元整`
   return `${head}${intStr}元${decStr}`
 }
+
+/**
+ * 读取保存/提交响应中的 wfInstId，按原值类型归一（T-0060 修复）。
+ *
+ * 背景（真机写库闭环实测暴露）：财务费用类 8 张表单的后端 save/submit
+ * （StmExpApprovalController / ConstructorLicenceCostController 等）均返回
+ * `Result.success(Long wfInstId)`，经 src/core/http 剥壳后即为**裸数字**；
+ * 而各表单 onSaved 长期按 `{ wfInstId }` 对象形状读取，导致保存后
+ * form.wfInstId 恒为空——用户保存后直接点「撤销」时请求体缺 wfInstId，
+ * 后端 ProcessTaskController.cancelProcess:857 抛「业务流程实例ID不能为空」。
+ * 此处兼容裸数字与对象两种形状，与 tests/e2e/helpers/flowClosure.ts 的
+ * readWfInstId 同口径；保留原值类型（数字/字符串，对齐其余流程模块
+ * `newInstId as string` 的运行时语义），无法识别时返回空串。
+ */
+export function readSavedWfInstId(res: unknown): number | string {
+  if (typeof res === 'string') return res.trim()
+  if (typeof res === 'number') return Number.isFinite(res) ? res : ''
+  const id = (res as { wfInstId?: unknown } | null | undefined)?.wfInstId
+  if (typeof id === 'string') return id.trim()
+  if (typeof id === 'number') return Number.isFinite(id) ? id : ''
+  return ''
+}

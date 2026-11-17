@@ -289,7 +289,13 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     expect((orgTextarea.element as HTMLTextAreaElement).value).toBe('【总经办】')
     expect(wrapper.text()).toContain('已选部门')
     expect(wrapper.text()).toContain('【李四】')
-    expect(wrapper.find('.oa-rich-text-readonly').html()).toContain('正文内容')
+    // 只读富文本容器双类名（.oa-rich-text-readonly .publish-rich-body，v-html 渲染）
+    const richBody = wrapper.find('.publish-rich-body')
+    expect(richBody.exists()).toBe(true)
+    expect(richBody.classes()).toContain('oa-rich-text-readonly')
+    expect(richBody.html()).toContain('正文内容')
+    // 只读态不渲染可编辑富文本（编辑/只读二态互斥，T-0060 E2E 闭环依赖该互斥性）
+    expect(wrapper.find('.rich-editor-stub').exists()).toBe(false)
   })
 
   it('③ 提交载荷形状：wfBaseMsg/info/receives/fileInfos、promPlatform 拼接、defWfTitle、不含 orgs', async () => {

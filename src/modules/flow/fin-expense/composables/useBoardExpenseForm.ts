@@ -17,8 +17,7 @@ import {
   saveBoardExpenseApi,
   submitBoardExpenseApi,
   type BoardExpenseEntity,
-  type BoardExpenseSavePayload,
-  type FinExpenseSaveResult
+  type BoardExpenseSavePayload
 } from '@/api/flow/fin-expense'
 import type { BoardExpenseFormModel } from '../types'
 import { formatDateDisplay, formatDateToTimeStamp, isRequiredEmpty } from '../utils/finExpensePure'
@@ -175,11 +174,7 @@ export function useBoardExpenseForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload,
-      saveApi: saveBoardExpenseApi,
-      onSaved: (res) => {
-        const result = res as FinExpenseSaveResult
-        if (result?.wfInstId) form.wfInstId = String(result.wfInstId)
-      }
+      saveApi: saveBoardExpenseApi
     })
 
   const handleSubmit = () =>

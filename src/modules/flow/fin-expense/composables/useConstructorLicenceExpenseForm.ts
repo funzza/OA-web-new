@@ -302,11 +302,7 @@ export function useConstructorLicenceExpenseForm() {
   const handleSave = () =>
     base.handleSave({
       buildPayload,
-      saveApi: saveConstructorLicenceExpenseApi,
-      onSaved: (res) => {
-        const wfInstId = (res as { wfInstId?: number | string } | null)?.wfInstId
-        if (wfInstId) form.wfInstId = String(wfInstId)
-      }
+      saveApi: saveConstructorLicenceExpenseApi
     })
 
   /** 提交（旧 onSubmit :943-974：checkForm → 检查选人 → doSubmit） */

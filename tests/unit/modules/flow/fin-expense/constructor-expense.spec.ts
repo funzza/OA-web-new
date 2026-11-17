@@ -192,7 +192,9 @@ describe('建造师费用审批 · 组合式函数 (useConstructorExpenseForm)',
     await flushPromises()
 
     expect(finExpenseApi.saveConstructorExpenseApi).toHaveBeenCalledTimes(1)
-    expect(hook.form.wfInstId).toBe('123')
+    // T-0060：统一由 useFinExpenseBase.handleSave 回写，保留后端原值类型（数字），
+    // 与详情回填 assignFinExpenseDetail 写入的 wfInstId（数字）口径一致
+    expect(hook.form.wfInstId).toBe(123)
   })
 })
 
@@ -415,7 +417,8 @@ describe('建造师证照费用审批 · 组合式函数 (useConstructorLicenceE
     await flushPromises()
 
     expect(finExpenseApi.saveConstructorLicenceExpenseApi).toHaveBeenCalledTimes(1)
-    expect(hook.form.wfInstId).toBe('456')
+    // T-0060：统一由 useFinExpenseBase.handleSave 回写，保留后端原值类型（数字）
+    expect(hook.form.wfInstId).toBe(456)
   })
 })
 

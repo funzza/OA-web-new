@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   addAmount,
   subtractAmount,
@@ -19,7 +20,8 @@ import {
   mapCarTypeName,
   mapPublicTransportName,
   formatAmountDisplay,
-  amountToChinese
+  amountToChinese,
+  readSavedWfInstId
 } from '@/modules/flow/fin-expense/utils/finExpensePure'
 import {
   assignFinExpenseDetail,
@@ -281,6 +283,30 @@ describe('详情回填 assignFinExpenseDetail', () => {
   })
 })
 
+describe('readSavedWfInstId 保存响应归一（T-0060 修复）', () => {
+  it('兼容后端裸数字响应（Result.success(Long)，经 http 剥壳后的真实形状）', () => {
+    expect(readSavedWfInstId(753243902255104)).toBe(753243902255104)
+    expect(readSavedWfInstId('753243902255104')).toBe('753243902255104')
+    expect(readSavedWfInstId(' 88 ')).toBe('88')
+  })
+
+  it('兼容 { wfInstId } 对象形状（历史假设，双口径防御）', () => {
+    expect(readSavedWfInstId({ wfInstId: 88 })).toBe(88)
+    expect(readSavedWfInstId({ wfInstId: '88' })).toBe('88')
+  })
+
+  it('空值与无法识别的形状返回空串（调用方保持原值）', () => {
+    expect(readSavedWfInstId(null)).toBe('')
+    expect(readSavedWfInstId(undefined)).toBe('')
+    expect(readSavedWfInstId({})).toBe('')
+    expect(readSavedWfInstId({ wfInstId: null })).toBe('')
+    expect(readSavedWfInstId({ wfInstId: undefined })).toBe('')
+    expect(readSavedWfInstId('   ')).toBe('')
+    expect(readSavedWfInstId(NaN)).toBe('')
+    expect(readSavedWfInstId({ wfInstId: 'abc' })).toBe('abc')
+  })
+})
+
 describe('useFinExpenseBase 公共编排', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -446,5 +472,58 @@ describe('useFinExpenseBase 公共编排', () => {
       showCancel: false,
       showPrint: true
     })
+  })
+
+  it('handleSave 保存返回裸数字时回写 form.wfInstId（T-0060：修复前按 { wfInstId } 对象读取恒为空）', async () => {
+    const successSpy = vi
+      .spyOn(ElMessage, 'success')
+      .mockImplementation(() => ({ close: () => {} }) as never)
+    routeQuery.wfId = 'wf-1'
+    routeQuery.tacheCode = 'wfApply'
+    const form = reactive({ ...createForm(), applyMan: '1001' })
+    let base!: ReturnType<typeof useFinExpenseBase>
+    mount({
+      setup() {
+        base = useFinExpenseBase(form)
+        return () => null
+      }
+    })
+    await flushPromises()
+
+    // 后端 save/submit 均返回 Result.success(Long wfInstId)，http 层剥壳后为裸数字
+    await base.handleSave({
+      buildPayload: () => ({}),
+      saveApi: async () => 753243902255104
+    })
+
+    expect(form.wfInstId).toBe(753243902255104)
+    // 回写后撤销分支成立（isCancel），用户保存即可直接撤销
+    expect(base.shellActions.value.showCancel).toBe(true)
+    successSpy.mockRestore()
+  })
+
+  it('handleSave 保存返回 { wfInstId } 对象时同样回写（双口径兼容）', async () => {
+    const successSpy = vi
+      .spyOn(ElMessage, 'success')
+      .mockImplementation(() => ({ close: () => {} }) as never)
+    routeQuery.wfId = 'wf-1'
+    routeQuery.tacheCode = 'wfApply'
+    const form = reactive({ ...createForm(), applyMan: '1001' })
+    let base!: ReturnType<typeof useFinExpenseBase>
+    mount({
+      setup() {
+        base = useFinExpenseBase(form)
+        return () => null
+      }
+    })
+    await flushPromises()
+
+    await base.handleSave({
+      buildPayload: () => ({}),
+      saveApi: async () => ({ wfInstId: 995253183455232 })
+    })
+
+    expect(form.wfInstId).toBe(995253183455232)
+    successSpy.mockRestore()
   })
 })
