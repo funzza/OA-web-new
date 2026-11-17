@@ -473,3 +473,20 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
   1. **`/next/` 同域灰度构建与演练**：新增 `pnpm build:gray`、`scripts/preview-gray-next.mjs` 与 `tests/e2e/stage4-gray-subpath.spec.ts`，验证 `/next/assets/*` 零 404、`D8` 同域 `_SW_PRODUCTION_*` 信封结构兼容、整页刷新会话恢复及 `D15` 登出仅清自身前缀，并出具阶段 5 Nginx 灰度与一键回退参考配置（`docs/checklists/stage4-gray-and-regression.md`）；
   2. **全量终极回归全绿**：`pnpm verify` 六段 exit 0（264 文件 / 5105 条单测全绿），真机 Playwright E2E **22 个 spec / 349 条用例 100% passed（0 failed / 0 skipped / 0 flaky / 0 `test.fail`）**。
 
+---
+
+## 上线前深度梳理（Stage 1～3）三方穿透核对新发现旧系统与后端问题登记（2026-11-18）
+
+> 本节汇总 Swarm 通宵深度梳理期间在**已验收合入 `main` 的 Stage 1～3 模块**（打样三域 + 公共底座 + 全部流程表单与流程引擎）中，通过 `oa-web` ↔ 旧前端（`D:\hf-project\oa\frontend`）↔ 后端 Java（`D:\hf-project\oa\backend`）三方逐行穿透核对发现的旧系统/后端固有问题。按 `D17` 口径均保持前后端接口契约与业务规则零擅改，并在前端侧完成空串/异常安全降级防御。
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-173** | 证照管理（`licence`） | ① `DefLicenceInfoMapper.xml:361` `concat('%', #{ownerName} '%')` 漏逗号致按持有人模糊查询 SQL 语法报错；② `DefLicenceInfoServiceImpl.java:375` `outAccount` 误传键 `"ent"` 致按公司导出筛选失效，`:458` 误判 `isDiscount` 替代 `isCompany`；③ `LicenceInfoController.java:236-274` `/licence/info/input` 注释循环致批量录入第 2 行起 `licence_type=NULL`；④ `DefLicenceInfoServiceImpl.java:73-117` `saveLicenceInfo` 漏存 `cateByCompany`、`:368` 导入漏 `genCostByCateId`；⑤ `LicenceInfo.java:2057-2080` 缺 `warningDays`、`CompanyLicenceInfo.java:1556` 表头「证书编号」实导 `licenceId`；⑥ 旧 `Expense.vue:67` / `DefLicenceCateServiceImpl.java:180-187` 折扣留空置 `NULL`（与 UI 提示「默认0.9」不符）；⑦ `Licence*Controller` 部分写接口缺 `@RequiresPermissions` 及残留 `/test` 接口 | **已裁定（D17 后端/旧规则备案）**：前后端保持原契约与查询参数兼容，后端缺陷待后端排期统一修复 |
+| **LI-174** | 报销与财务费用流程（`flow-fin`） | ① `ReimburseRuleServiceImpl.java:139-260` 后端强校验的 3 项规则（总额 `> 0`、差旅费必绑出差/驻外流程、附件非空）旧前端选办理人前未预检，且 `isProject == 1` 未强校验 `projectId`；② 旧 `ConstructorLicenceExpense.vue:493` 硬编码 `wfId="995253183455232"`；③ 旧 `PerformanceOfContract.vue:446` 硬编码白名单 `userId="424209072271360"` 且删行不重算 `totalCost`；④ `BackupServiceImpl.java:510-513` 撤销未绑卡报销草稿时 `getAccountNumber()` 空指针 NPE（HTTP 500） | **已裁定（D17 后端/旧规则备案）**：前端保留原业务校验逻辑与硬编码白名单兼容；撤销草稿 NPE 须后端判空修复 |
+| **LI-175** | 绩效 V2 考评（`performance-v2-eval`） | `PerformanceV2ObjectionService.java:183-195` `GET /oa/performance/appraisal/v2/objections` 对非考评人角色仅返回 `{ objectionProgress }` 无 `items` 数组，导致异议处理页在无列表数据时提示错误 | **已裁定（D17 后端接口结构备案）**：新旧前端统一以提示横幅稳健兜底，不抛未捕获异常 |
+| **LI-176** | 流程引擎管理（`flow-engine`） | ① `TacheRuleController.java:136-147` 新增唯一性校验漏判 `state=1`；② `TacheRuleController.java:298-307` 启用校验漏传 `modId`/`appId`；③ `ProcessModController.java:152-158` 新增模板硬编码 `state=1`；④ `DefFlowGroupController.java:285-295` `virtualOrg/update` 以旧值反向覆盖 `upOrgId`/`orgCode`/`state` | **已裁定（D17 后端缺陷备案）**：前端调用参数严格对齐后端 DTO 契约，后端逻辑待后端排期修复 |
+| **LI-177** | 行政印章证照与信息发布流程（`flow-admin-pub`） | ① `StmInfoServiceImpl.java:169-209` `(Long)` 强转及注释掉 `orgs` 落库；② `StmPurchaseApplyServiceImpl.java:88` `doSave` 返回 `null`；③ `StmFinPayServiceImpl.java:63,113` `getDepositDisplay().divide` 空值 NPE 及硬编码 `attachType="5"`；④ 旧 `UseCarApply.vue:341`、`ProjectCachetSubjectReport.vue:757` 历史提示文案保真 | **已裁定（D17 后端/旧文案备案）**：保持原提交/保存容错及历史提示文案一致，后端 NPE 与落库问题待后端修复 |
+| **LI-178** | 工程与投标流程（`flow-proj-bid`） | ① 旧 `LetterOfGuaranteeApply.vue:1005-1010` 担保比例计算在元/元基础上额外除以 `100`；② 旧 `FinMonthPlan.vue:346`、`ProjectContractApply.vue:535` 文本字段沿用 `is_positive` 规则；③ `StmAccountBusiServiceImpl.java:59,110` `List.toString()` 序列化带前导空格；④ `StmBidResult.java:56` 小写 `lowerRate` 对比旧前端 `LowerRate` | **已裁定（D17 兼容+前端防御）**：前端计算/校验按旧行为保真；`StmAccountBusi` 回填已做 `.trim()` 防御、`lowerRate`/`LowerRate` 已实现双键兼容回填 |
+| **LI-179** | 人事与考勤流程（`flow-hr`） | ① 旧 `OutApply.vue:561-562` 必填提示沿用「休假开始/结束时间」；② 旧 `ReturnToWorkEarlyApply.vue:795` 提示文案「当前没有可处理的处理流程」；③ 旧 `AttendanceUnusual.vue:458-478` 周末命中补班日未计入 `count++`；④ 旧 `ResignApply.vue:1249-1276` 字符串大小比较遮蔽空值提示；⑤ `JobApply.java:53` 最高学历字段名拼写 `maxEducatiom` | **已裁定（D17 旧文案与字段契约备案）**：前后端字段名 `maxEducatiom` 与历史校验顺序/提示文案严格保真 |
+
+
