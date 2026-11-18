@@ -11,15 +11,16 @@ import { Plus } from '@element-plus/icons-vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { formatDateSafe } from '../composables/crmHrPure'
 import type { EduFormModel, ExperienceMode, PrecvFormModel, ProjectFormModel } from '../types'
+import type { StaffEducationItem, StaffPrecvItem, StaffProjectItem } from '@/api/crm/hr'
 
 const props = withDefaults(
   defineProps<{
     mode: ExperienceMode
     /** 页签标题 */
     label: string
-    precvs: Array<Record<string, unknown>>
-    projects: Array<Record<string, unknown>>
-    educations: Array<Record<string, unknown>>
+    precvs: StaffPrecvItem[]
+    projects: StaffProjectItem[]
+    educations: StaffEducationItem[]
     precvForm: PrecvFormModel
     projectForm: ProjectFormModel
     eduForm: EduFormModel
@@ -41,7 +42,7 @@ const emit = defineEmits<{
 }>()
 
 /** 当前模式的本地行数据 */
-const rows = computed<Array<Record<string, unknown>>>(() => {
+const rows = computed<Array<StaffPrecvItem | StaffProjectItem | StaffEducationItem>>(() => {
   if (props.mode === 'precv') {
     return props.precvs
   }

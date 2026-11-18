@@ -17,7 +17,12 @@ import {
 import StaffAttachmentPanel from './StaffAttachmentPanel.vue'
 import StaffExperiencePanel from './StaffExperiencePanel.vue'
 import StaffExperienceDialog from './StaffExperienceDialog.vue'
-import type { StaffFileAttachItem } from '@/api/crm/hr'
+import type {
+  StaffEducationItem,
+  StaffFileAttachItem,
+  StaffPrecvItem,
+  StaffProjectItem
+} from '@/api/crm/hr'
 
 const props = withDefaults(
   defineProps<{
@@ -26,9 +31,9 @@ const props = withDefaults(
     attachTypeItems: Array<{ keyValue?: string | number; valueName?: string }>
     usedAttachTypes: Array<{ keyValue: string; valueName: string }>
     attachs: StaffFileAttachItem[]
-    precvs: Array<Record<string, unknown>>
-    projects: Array<Record<string, unknown>>
-    educations: Array<Record<string, unknown>>
+    precvs: StaffPrecvItem[]
+    projects: StaffProjectItem[]
+    educations: StaffEducationItem[]
     precvForm: PrecvFormModel
     projectForm: ProjectFormModel
     eduForm: EduFormModel
@@ -50,7 +55,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'save-detail'): void
   (e: 'add-types', keys: string[]): void
-  (e: 'update-attachs', typeKey: string, items: unknown[]): void
+  (e: 'update-attachs', typeKey: string, items: StaffFileAttachItem[]): void
   (e: 'save-attachments'): void
   (e: 'experience-add', mode: ExperienceMode): void
   (e: 'experience-edit', mode: ExperienceMode, index: number): void
@@ -196,7 +201,8 @@ const detailForm = reactive(props.detailForm)
           :attachs="attachs"
           @add-types="(keys: string[]) => emit('add-types', keys)"
           @update-attachs="
-            (typeKey: string, items: unknown[]) => emit('update-attachs', typeKey, items)
+            (typeKey: string, items: StaffFileAttachItem[]) =>
+              emit('update-attachs', typeKey, items)
           "
           @save="emit('save-attachments')"
         />

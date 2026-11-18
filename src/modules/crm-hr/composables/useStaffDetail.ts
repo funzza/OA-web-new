@@ -20,7 +20,10 @@ import {
   saveStaffFileApi,
   saveStaffPrecvApi,
   saveStaffProjectApi,
-  type StaffFileAttachItem
+  type StaffEducationItem,
+  type StaffFileAttachItem,
+  type StaffPrecvItem,
+  type StaffProjectItem
 } from '@/api/crm/hr'
 import { useDict } from '@/components/dict/useDict'
 import type {
@@ -30,11 +33,12 @@ import type {
   ProjectFormModel,
   StaffDetailFormModel
 } from '../types'
-import { validateIdCard, toDateInputValue } from './crmHrPure'
+import { validateIdCard, toDateInputValue, toOptionNumber } from './crmHrPure'
 import {
   buildEduPayload,
   buildPrecvPayload,
   buildProjectPayload,
+  buildStaffDetailForm,
   buildStaffDetailPayload,
   createEduForm,
   createPrecvForm,
@@ -58,9 +62,9 @@ export function useStaffDetail() {
 
   /* ------------------------------ 三类经历 ------------------------------ */
   const { items: educationItems } = useDict('custom', () => 'education')
-  const precvs = ref<Array<Record<string, unknown>>>([])
-  const projects = ref<Array<Record<string, unknown>>>([])
-  const educations = ref<Array<Record<string, unknown>>>([])
+  const precvs = ref<StaffPrecvItem[]>([])
+  const projects = ref<StaffProjectItem[]>([])
+  const educations = ref<StaffEducationItem[]>([])
 
   /** 经历弹窗状态 */
   const experienceDialogVisible = ref(false)
@@ -85,12 +89,8 @@ export function useStaffDetail() {
     detailLoading.value = true
     try {
       const res = await getStaffInfoDetailApi({ staffId })
-      Object.assign(detailForm, createStaffDetailForm(), res || {})
-      detailForm.staffId = staffId
-      // 后端 Date 字段返回 "yyyy-MM-dd HH:mm:ss"，归一化为日期选择器输入值
-      detailForm.inTime = toDateInputValue(res?.inTime)
-      detailForm.departureTime = toDateInputValue(res?.departureTime)
-      detailForm.nextDate = toDateInputValue(res?.nextDate)
+      // 铁律④⑤：白名单装配，杜绝响应里的非表单键（假期/*Name 等）挂到 detailForm 后残留写穿库表
+      Object.assign(detailForm, buildStaffDetailForm(res, staffId))
     } catch {
       Object.assign(detailForm, createStaffDetailForm())
       detailForm.staffId = staffId
@@ -245,7 +245,9 @@ export function useStaffDetail() {
       Object.assign(eduForm, createEduForm())
       if (index >= 0) {
         const row = educations.value[index]
-        eduForm.education = (row.education ?? '') as number | string
+        // 后端 DefStaffEducation.java:52 education 为 Integer（返回数字），
+        // 经 toOptionNumber 归一化以匹配数字选项值，编辑已存记录不再显裸数字
+        eduForm.education = toOptionNumber(row.education, '')
         eduForm.mode = String(row.mode ?? '')
         // 教育经历日期为 VARCHAR，按毫秒串存储，toDateInputValue 已兼容
         eduForm.beginDate = toDateInputValue(row.beginDate)
@@ -289,7 +291,9 @@ export function useStaffDetail() {
       }
     } else {
       if (
-        !eduForm.education ||
+        // 学历为数字型选项值，0 是合法字典项，必须显式判空而非假值判断
+        eduForm.education === '' ||
+        eduForm.education == null ||
         !eduForm.mode.trim() ||
         !String(eduForm.beginDate ?? '').trim() ||
         !String(eduForm.endDate ?? '').trim() ||
@@ -299,11 +303,12 @@ export function useStaffDetail() {
         return false
       }
       // 旧 onEduOk:965-970：按字典反查 educationName
-      const row = fillEducationName({ ...eduForm }, educationItems.value) as Record<string, unknown>
+      const row: StaffEducationItem = { ...eduForm }
+      const filled = fillEducationName(row, educationItems.value)
       if (experienceEditingIndex.value >= 0) {
-        educations.value.splice(experienceEditingIndex.value, 1, row)
+        educations.value.splice(experienceEditingIndex.value, 1, filled)
       } else {
-        educations.value.push(row)
+        educations.value.push(filled)
       }
     }
     experienceDialogVisible.value = false

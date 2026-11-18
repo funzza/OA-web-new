@@ -66,6 +66,14 @@ function attachsFor(typeKey: string): UploadedFileItem[] {
       filePath: item.filePath
     }))
 }
+
+/**
+ * 上传回填 → 人员附件契约（旧 Staff.vue:1236-1238 onImportFileInfo 原样 push 上传结果对象后补 attachType）
+ * 按后端 StaffFileAttachDto（FileInfo + attachType/attachTypeName）保留同构字段，不做任何强制类型转换
+ */
+function toAttachItems(items: UploadedFileItem[]): StaffFileAttachItem[] {
+  return items.map((item) => ({ ...item }))
+}
 </script>
 
 <template>
@@ -88,9 +96,7 @@ function attachsFor(typeKey: string): UploadedFileItem[] {
         :model-value="attachsFor(sub.keyValue)"
         :title="`${sub.valueName}附件`"
         upload-tip="点击或选择文件上传，支持按住 Ctrl 多选"
-        @update:model-value="
-          (items) => emit('update-attachs', sub.keyValue, items as unknown as StaffFileAttachItem[])
-        "
+        @update:model-value="(items) => emit('update-attachs', sub.keyValue, toAttachItems(items))"
       />
     </div>
 

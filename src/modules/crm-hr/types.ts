@@ -4,6 +4,8 @@
  * 默认值工厂统一放在 composables/（crmHrPure.ts、staffPure.ts），本文件只声明契约。
  */
 
+import type { StaffPartTimeInfo } from '@/api/crm/hr'
+
 /* ------------------------------------------------------------------ */
 /* 员工管理 /crm/staff                                                 */
 /* ------------------------------------------------------------------ */
@@ -78,7 +80,8 @@ export interface StaffDetailFormModel {
   idTerm: string
   maritalStatus: number | string
   politicalStatus: number | string
-  partTimeList: unknown[]
+  /** 兼职信息（GET /staff/base/infoDetail 的 StaffDetailExtend.partTimeList，后端 StaffPartTimeDto 行） */
+  partTimeList: StaffPartTimeInfo[]
 }
 
 /** 工作经历表单模型（旧 Staff.vue:460-489 fromPrecv） */

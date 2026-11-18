@@ -4,8 +4,16 @@
  * - src/views/crm/state/StaffState.vue（/crm/staffstate）
  * - src/views/crm/duty_manage/Duty.vue（/crm/duty）
  * - src/views/crm/post_manage/Post.vue（/crm/post）
- * 后端对照：StaffStateController.java（/staff/state）、PostController.java（/staff/post）、
- *           StationController.java（/staff/station）
+ * 后端对照（字段逐项核对，严禁瞎编）：
+ * - StaffStateController.java（/staff/state）+ domain/DefStaffState.java
+ *   （stateId/entId/stateName/isDisable/remark/sort/state/createTime/createManId/modifyTime/modifyManId/deleteMark）
+ * - PostController.java（/staff/post）+ domain/DefPostCate.java、domain/DefPostInfo.java、dto/PostExtend.java
+ *   （DefPostInfo：postId/entId/shortName/fullName/pinyin/initial/postCateId/sort/state/审计四字段；
+ *     PostExtend 追加 postCateName；DefPostCate：postCateId/entId/shortName/fullName/sort/state/审计四字段）
+ * - StationController.java（/staff/station）+ domain/DefStationInfo.java、dto/StationExtend.java
+ *   （DefStationInfo：stationId/stationCode/entId/shortName/fullName/pinyin/initial/postId/stationDuty/
+ *     qualifications/remark/sort/state/type/审计四字段；StationExtend 追加 postName/postCateName）
+ * - resources/mapper/staff/DefStaffStateMapper.xml、DefPostCateMapper.xml、DefPostInfoMapper.xml、DefStationInfoMapper.xml
  * 接口契约零改动：含 deleteCate 的裸 Long body、delete/enableBatch 等裸 id 数组 body 形态。
  */
 
@@ -16,21 +24,26 @@ import type { PageResult } from '@/types/api'
 /* 员工状态 /staff/state                                                */
 /* ------------------------------------------------------------------ */
 
-/** 员工状态分页行（后端 DefStaffState） */
+/** 员工状态分页行（后端 DefStaffState，全字段真实声明） */
 export interface StaffStateItem {
   stateId: number | string
   entId?: number | string
-  stateCode?: string
   stateName?: string
-  state?: number | string
+  /** 是否禁用账号 1 是 0 否 */
   isDisable?: number | string
   remark?: string
   sort?: number | string
-  [key: string]: unknown
+  state?: number | string
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /**
- * 员工状态分页查询参数（旧 StaffState.vue:172-177 filter 恒为空串 + 分页）
+ * 员工状态分页查询参数（旧 StaffState.vue:172-177 filter 恒为空串 + 分页；
+ * 后端 page 为 @RequestParam Map，六参恒传）
  */
 export interface StaffStateQueryParams {
   pageNo?: number
@@ -39,10 +52,9 @@ export interface StaffStateQueryParams {
   state?: number | string
   deleteMark?: number | string
   stateName?: string
-  [key: string]: unknown
 }
 
-/** 员工状态新增/修改请求体（旧 StaffState.vue:437-443 展平值，布尔转 1/0） */
+/** 员工状态新增/修改请求体（旧 StaffState.vue:437-443 展平值，布尔转 1/0；state/isDisable 提交为数字） */
 export interface StaffStateSavePayload {
   stateId?: number | string
   entId?: number | string
@@ -51,7 +63,6 @@ export interface StaffStateSavePayload {
   isDisable?: number
   remark?: string
   sort?: number | string
-  [key: string]: unknown
 }
 
 /** 分页查询员工状态：GET /staff/state/page */
@@ -105,7 +116,7 @@ export function disableStaffStateBatchApi(stateIds: Array<number | string>): Pro
 /* 职务类型 /staff/post（pageCate 系列）                                */
 /* ------------------------------------------------------------------ */
 
-/** 职务类型分页行（后端 DefPostCate：postCateId/entId/shortName/fullName/sort/state） */
+/** 职务类型分页行（后端 DefPostCate 全字段真实声明） */
 export interface PostCateItem {
   postCateId: number | string
   entId?: number | string
@@ -113,18 +124,21 @@ export interface PostCateItem {
   fullName?: string
   sort?: number | string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /**
- * 职务类型分页查询参数（旧 Duty.vue:500-504）
+ * 职务类型分页查询参数（旧 Duty.vue:500-504：entId 恒空串 + deleteMark + 分页）
  */
 export interface PostCateQueryParams {
   pageNo?: number
   pageSize?: number
   entId?: number | string
   deleteMark?: number
-  [key: string]: unknown
 }
 
 /** 职务类型新增/修改请求体（旧 Duty.vue:528-532 展平值） */
@@ -134,7 +148,6 @@ export interface PostCateSavePayload {
   shortName?: string
   fullName?: string
   sort?: number | string
-  [key: string]: unknown
 }
 
 /** 分页查询职务类型：GET /staff/post/pageCate */
@@ -169,17 +182,24 @@ export function deletePostCateBatchApi(postCateIds: Array<number | string>): Pro
 /* 职务 /staff/post（page 系列）                                        */
 /* ------------------------------------------------------------------ */
 
-/** 职务分页行（后端 DefPostInfo + join 的 postCateName） */
+/** 职务分页行（后端 DefPostInfo + PostExtend.postCateName，全字段真实声明） */
 export interface PostItem {
   postId: number | string
   postCateId?: number | string
+  /** 职务类别名称（PostExtend，DefPostInfoMapper.xml:25 join pc.full_name） */
   postCateName?: string
   entId?: number | string
   shortName?: string
   fullName?: string
+  pinyin?: string
+  initial?: string
   sort?: number | string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /**
@@ -190,7 +210,6 @@ export interface PostQueryParams {
   pageSize?: number
   deleteMark?: number
   postCateId?: number | string
-  [key: string]: unknown
 }
 
 /** 职务新增/修改请求体（旧 Duty.vue:682-688 展平值 + 新增时补 postCateId） */
@@ -201,7 +220,6 @@ export interface PostSavePayload {
   shortName?: string
   fullName?: string
   sort?: number | string
-  [key: string]: unknown
 }
 
 /** 分页查询职务：GET /staff/post/page */
@@ -248,21 +266,32 @@ export function disablePostBatchApi(postIds: Array<number | string>): Promise<un
 /* 岗位 /staff/station                                                  */
 /* ------------------------------------------------------------------ */
 
-/** 岗位分页行（后端 DefStationInfo + join 的 postName） */
+/** 岗位分页行（后端 DefStationInfo + StationExtend.postName/postCateName，全字段真实声明） */
 export interface StationItem {
   stationId: number | string
+  stationCode?: string
   postId?: number | string
+  /** 职务名称（StationExtend，DefStationInfoMapper.xml:30 join pi.full_name） */
   postName?: string
+  /** 职务类别名称（StationExtend，DefStationInfoMapper.xml:30 join pc.full_name） */
+  postCateName?: string
   entId?: number | string
   shortName?: string
   fullName?: string
-  type?: number | string
-  sort?: number | string
+  pinyin?: string
+  initial?: string
   stationDuty?: string
   qualifications?: string
   remark?: string
+  sort?: number | string
+  /** 岗位类别 0 基层员工 / 1 管理层员工（DefStationInfo.java:114 type） */
+  type?: number | string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /**
@@ -273,7 +302,6 @@ export interface StationQueryParams {
   pageSize?: number
   deleteMark?: number
   postId?: number | string
-  [key: string]: unknown
 }
 
 /** 岗位新增/修改请求体（旧 Post.vue:461-465 展平值） */
@@ -288,7 +316,6 @@ export interface StationSavePayload {
   remark?: string
   sort?: number | string
   type?: number | string
-  [key: string]: unknown
 }
 
 /** 分页查询岗位：GET /staff/station/page */

@@ -97,7 +97,6 @@ describe('HolidayApplyView FlowFieldGrid 内置控件写回回归 (T-0053)', () 
     vi.spyOn(instApi, 'listBidProcApi').mockResolvedValue([])
     const mockStaffDetail: StaffDetailInfo = {
       staffId: 1001,
-      staffName: '张三',
       haveAnnualVacation: 1
     }
     vi.spyOn(staffApi, 'getStaffInfoDetailApi').mockResolvedValue(mockStaffDetail)

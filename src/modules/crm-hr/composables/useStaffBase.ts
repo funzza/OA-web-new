@@ -34,6 +34,7 @@ import { checkBatchSelection, extractBatchIds } from './crmHrPure'
 import {
   buildStaffSavePayload,
   createStaffQuery,
+  isCrmStaffRows,
   mergeStaffEditRow,
   validateStaffSubmit
 } from './staffPure'
@@ -175,8 +176,9 @@ export function useStaffBase() {
     tableRef.value?.clearSelection()
   }
 
+  /** 表格勾选变化（OaTable 出参为 unknown[]，经契约守卫收窄为员工行，杜绝 as 强转） */
   function handleSelectionChange(rows: unknown[]) {
-    selectedRows.value = rows as CrmStaffItem[]
+    selectedRows.value = isCrmStaffRows(rows) ? rows : []
   }
 
   function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
@@ -297,11 +299,7 @@ export function useStaffBase() {
 
   /** 批量操作（旧 StaffGrid.vue:261-305 batchOption） */
   async function handleBatch(op: 'delete' | 'enable' | 'disable') {
-    const check = checkBatchSelection(
-      selectedRows.value as unknown as Array<Record<string, unknown>>,
-      op,
-      'staffId'
-    )
+    const check = checkBatchSelection(selectedRows.value, op, 'staffId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
@@ -321,10 +319,7 @@ export function useStaffBase() {
     } catch {
       return
     }
-    const ids = extractBatchIds(
-      selectedRows.value as unknown as Array<Record<string, unknown>>,
-      'staffId'
-    )
+    const ids = extractBatchIds(selectedRows.value, 'staffId')
     if (op === 'delete') {
       await deleteStaffApi(ids)
       ElMessage.success('删除成功！')

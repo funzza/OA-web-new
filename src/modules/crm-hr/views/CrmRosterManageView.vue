@@ -8,9 +8,10 @@
  */
 import { onMounted, ref } from 'vue'
 import { Download, Upload } from '@element-plus/icons-vue'
+import type { UploadFile, UploadInstance } from 'element-plus'
 import OaTable from '@/components/table/OaTable.vue'
 import { useRosterManage } from '../composables/useRosterManage'
-import { ROSTER_COLUMNS } from '../composables/rosterColumns'
+import { ROSTER_COLUMNS, readRosterCell } from '../composables/rosterColumns'
 import { formatDateSafe } from '../composables/crmHrPure'
 
 const {
@@ -30,6 +31,21 @@ const {
 /** 页码跳转输入 */
 const toPage = ref<number>()
 
+/** el-upload 实例（导入后必须清空内部文件列表，否则 :limit="1" 满额后再次选文件不再触发 on-change） */
+const uploadRef = ref<UploadInstance>()
+
+/**
+ * 选择文件变化：先执行导入（含扩展名校验/无 raw 文件等分支），结束后无论成功失败都清空内部文件列表。
+ * 对照旧前端 RosterManage.vue:385-389（每次 onImport 后 `fs[0].value = null`，否则重选同一文件不触发 change）。
+ */
+async function onUploadChange(file: UploadFile) {
+  try {
+    await handleImport(file)
+  } finally {
+    uploadRef.value?.clearFiles()
+  }
+}
+
 onMounted(() => {
   loadData()
 })
@@ -41,11 +57,12 @@ onMounted(() => {
       <p class="roster-tip">上传花名册Excel,同步更新至系统:</p>
       <div class="roster-actions">
         <el-upload
+          ref="uploadRef"
           :auto-upload="false"
           :limit="1"
           accept=".xlsx , .xls"
           :show-file-list="false"
-          :on-change="(file) => handleImport(file)"
+          :on-change="onUploadChange"
         >
           <el-button :icon="Upload" :loading="uploading">选择文件</el-button>
         </el-upload>
@@ -75,7 +92,11 @@ onMounted(() => {
         show-overflow-tooltip
       >
         <template #default="{ row }">
-          {{ col.format ? formatDateSafe(row[col.key], col.format) : (row[col.key] ?? '') }}
+          {{
+            col.format
+              ? formatDateSafe(readRosterCell(row, col), col.format)
+              : (readRosterCell(row, col) ?? '')
+          }}
         </template>
       </el-table-column>
       <template #empty>

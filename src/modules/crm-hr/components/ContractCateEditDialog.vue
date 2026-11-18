@@ -10,7 +10,7 @@ import { computed, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { IS_JOIN_OPTIONS, type ContractCateFormModel } from '../types'
-import { safeString } from '../composables/crmHrPure'
+import { safeString, toOptionNumber } from '../composables/crmHrPure'
 import type { ContractCateItem, ContractCateSavePayload } from '@/api/crm/hr'
 
 const props = withDefaults(
@@ -38,30 +38,42 @@ const visible = computed({
 
 const title = computed(() => (props.editingRow ? '编辑合同种类' : '添加合同种类'))
 
-/** 旧 cateData：isJoin 默认 '1'、remindDay 必填正整数 */
-function createForm() {
+/** 旧 cateData：isJoin 默认「是」(1)、remindDay 必填正整数 */
+function createInitialForm() {
   return {
     contractCateId: '',
     cateName: '',
-    isJoin: '1' as number | string,
+    // IS_JOIN_OPTIONS 选项值为数字 1/0（旧 Contract.vue:211-217），默认值必须同为数字
+    isJoin: 1,
     remindDay: 0
   }
 }
 
-const form = reactive<ContractCateFormModel>(createForm())
+/**
+ * Jackson2Object 空串防御：后端全局把 null 序列化为 ''，
+ * 严禁裸写 Number('')（会得 0）或仅用 ??（'' 不触发 ??）
+ */
+function toRemindDay(value: number | string | undefined): number {
+  return value !== '' && value != null && Number.isFinite(Number(value)) ? Number(value) : 0
+}
+
+const form = reactive<ContractCateFormModel>(createInitialForm())
 
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editingRow) {
-        form.contractCateId = props.editingRow.contractCateId ?? ''
-        form.cateName = safeString(props.editingRow.cateName)
-        form.isJoin = safeString(props.editingRow.isJoin)
-        form.remindDay = Number(props.editingRow.remindDay ?? 0)
-      } else {
-        Object.assign(form, createForm())
-      }
+    if (!val) {
+      return
+    }
+    // 铁律5：弹窗重开先全量重置，杜绝残留上一条记录主键 ID
+    Object.assign(form, createInitialForm())
+    if (props.editingRow) {
+      form.contractCateId = props.editingRow.contractCateId ?? ''
+      form.cateName = safeString(props.editingRow.cateName)
+      // 后端 is_join 为 Integer（DefStaffContractCate.java:36-37），选项值为数字 1/0，
+      // 编辑回填归一为数字，否则新增/编辑态均显裸 '1'/'0'
+      form.isJoin = toOptionNumber(props.editingRow.isJoin, 1)
+      form.remindDay = toRemindDay(props.editingRow.remindDay)
     }
   },
   { immediate: true }

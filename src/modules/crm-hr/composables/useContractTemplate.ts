@@ -200,11 +200,7 @@ export function useContractTemplate() {
 
   /** 左栏批量操作（删除后回第 1 页） */
   async function handleTplBatch(op: 'delete' | 'enable' | 'disable') {
-    const check = checkBatchSelection(
-      selectedTplRows.value as unknown as Array<Record<string, unknown>>,
-      op,
-      'tplId'
-    )
+    const check = checkBatchSelection(selectedTplRows.value, op, 'tplId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
@@ -224,10 +220,7 @@ export function useContractTemplate() {
     } catch {
       return
     }
-    const ids = extractBatchIds(
-      selectedTplRows.value as unknown as Array<Record<string, unknown>>,
-      'tplId'
-    )
+    const ids = extractBatchIds(selectedTplRows.value, 'tplId')
     if (op === 'delete') {
       await deleteContractTplBatchApi(ids)
       ElMessage.success('删除成功！')
@@ -291,11 +284,7 @@ export function useContractTemplate() {
   }
 
   async function handleCateBatchDelete() {
-    const check = checkBatchSelection(
-      selectedCateRows.value as unknown as Array<Record<string, unknown>>,
-      'delete',
-      'contractCateId'
-    )
+    const check = checkBatchSelection(selectedCateRows.value, 'delete', 'contractCateId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
@@ -309,12 +298,7 @@ export function useContractTemplate() {
     } catch {
       return
     }
-    await deleteContractCateBatchApi(
-      extractBatchIds(
-        selectedCateRows.value as unknown as Array<Record<string, unknown>>,
-        'contractCateId'
-      )
-    )
+    await deleteContractCateBatchApi(extractBatchIds(selectedCateRows.value, 'contractCateId'))
     ElMessage.success('删除成功！')
     clearCateSelection()
     loadCateData()

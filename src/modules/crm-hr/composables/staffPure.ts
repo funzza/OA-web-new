@@ -16,11 +16,18 @@ import type {
   StaffFormModel,
   StaffQueryModel
 } from '../types'
-import { isValidEmail, toTimestamp, validateIdCard } from './crmHrPure'
+import {
+  isValidEmail,
+  pickNonEmpty,
+  safeString,
+  toDateInputValue,
+  toOptionNumber,
+  toTimestamp,
+  validateIdCard
+} from './crmHrPure'
 import type {
   StaffDetailItem,
   StaffEducationItem,
-  StaffPartTimeInfo,
   StaffPrecvItem,
   StaffProjectItem,
   StaffSavePayload,
@@ -66,7 +73,9 @@ export function createStaffForm(): StaffFormModel {
     staffId: '',
     staffState: 1,
     staffName: '',
-    sex: '0',
+    // 后端 DefStaffBase.java:58 sex 为 Integer（返回数字），选项 :value 亦为数字，
+    // 必须同为数字类型，否则 el-select 按 === 匹配不上而显示裸编码（旧前端 "0" 字符串行为不再保留）
+    sex: 0,
     staffNo: '',
     orgId: 0,
     orgName: '',
@@ -149,21 +158,50 @@ export interface StaffFormCheckResult {
 }
 
 /**
- * 兼职信息是否整体为空（旧 StaffEdit.vue:629-643 partTimeInfoIsNull）
+ * el-table 勾选行契约守卫（OaTable selection-change 出参为 unknown[]）
+ * 逐行校验主键与姓名字段存在，通过后按员工行契约收窄，杜绝 as 强转
  */
-export function isPartTimeAllNull(rows: PartTimeRowModel[]): boolean {
-  return rows.every((row) =>
-    Object.values(row).every((value) => value === '' || value === null || value === undefined)
+export function isCrmStaffRows(rows: unknown[]): rows is CrmStaffItem[] {
+  return rows.every(
+    (row) => typeof row === 'object' && row !== null && 'staffId' in row && 'staffName' in row
   )
 }
 
 /**
+ * 兼职行表单字段键（旧 StaffEdit.vue:417-426 partTimeInfoList 行的 8 个表单字段）
+ * 后端 StaffPartTimeDto 的 seqId/staffId/stationName/deleteMark 为服务端字段，
+ * 严禁进入判空集合，否则空串 stationName 会被误判为「未填完整」而死锁保存
+ */
+export const PART_TIME_FORM_KEYS: ReadonlyArray<keyof PartTimeRowModel> = [
+  'orgId',
+  'orgName',
+  'superiorId',
+  'superior',
+  'postId',
+  'stationId',
+  'company',
+  'project'
+]
+
+/** 兼职行单字段判空（旧语义：''/null/undefined 均视为空） */
+function isPartTimeFieldEmpty(value: number | string): boolean {
+  return value === '' || value === null || value === undefined
+}
+
+/**
+ * 兼职信息是否整体为空（旧 StaffEdit.vue:629-643 partTimeInfoIsNull）
+ * 仅按 PART_TIME_FORM_KEYS 的 8 个表单键判空，杜绝后端 DTO 扩展属性污染
+ */
+export function isPartTimeAllNull(rows: PartTimeRowModel[]): boolean {
+  return rows.every((row) => PART_TIME_FORM_KEYS.every((key) => isPartTimeFieldEmpty(row[key])))
+}
+
+/**
  * 兼职信息是否存在未填完整的行（旧 StaffEdit.vue:645-660 partTimeContentCheck）
+ * 仅按 PART_TIME_FORM_KEYS 的 8 个表单键判空，杜绝后端 DTO 扩展属性污染
  */
 export function hasPartTimeEmptyField(rows: PartTimeRowModel[]): boolean {
-  return rows.some((row) =>
-    Object.values(row).some((value) => value === '' || value === null || value === undefined)
-  )
+  return rows.some((row) => PART_TIME_FORM_KEYS.some((key) => isPartTimeFieldEmpty(row[key])))
 }
 
 /**
@@ -239,15 +277,50 @@ export function buildStaffSavePayload(params: {
     idCard: form.idCard,
     jobLevel: form.jobLevel,
     imageId: form.imageId,
-    partTimeInfoList: isPartTimeAllNull(partTimeInfoList)
-      ? []
-      : (partTimeInfoList as unknown as StaffPartTimeInfo[])
+    partTimeInfoList: isPartTimeAllNull(partTimeInfoList) ? [] : partTimeInfoList
   }
   return payload
 }
 
 /**
+ * 装配员工详细信息表单（铁律④⑤：白名单装配，严禁裸 assign 响应任意键）
+ * GET /staff/base/infoDetail 返回后端 StaffDetailExtend，含 haveAnnualVacation/
+ * workYearHoliday/expatriateHoliday/maritalStatusName 等非表单键；一旦挂到
+ * detailForm，切到无详情员工时只会残留并被 buildStaffDetailPayload 写穿库表。
+ * 以 createStaffDetailForm() 的 14 键为白名单逐键装配，Date 字段归一化为日期选择器输入值。
+ */
+export function buildStaffDetailForm(
+  res: StaffDetailItem | null | undefined,
+  staffId: number | string
+): StaffDetailFormModel {
+  const form = createStaffDetailForm()
+  form.staffId = staffId
+  if (!res) {
+    return form
+  }
+  // 后端 Date 字段返回 "yyyy-MM-dd HH:mm:ss"，归一化为 el-date-picker 输入值
+  form.inTime = toDateInputValue(res.inTime)
+  form.departureTime = toDateInputValue(res.departureTime)
+  form.nextDate = toDateInputValue(res.nextDate)
+  form.startWorkDate = safeString(res.startWorkDate)
+  form.idCard = safeString(res.idCard)
+  form.departureReason = safeString(res.departureReason)
+  form.idTerm = safeString(res.idTerm)
+  form.professionWorkYear = safeString(res.professionWorkYear)
+  form.professionManageYear = safeString(res.professionManageYear)
+  // workYear 为 Integer 列但表单是文本输入：先显式判空回落空串，再收敛为字符串
+  form.workYear = safeString(pickNonEmpty(res.workYear, ''))
+  // 婚姻/政治面貌为 Integer 列，经 toOptionNumber 归一化以匹配数字选项值
+  form.maritalStatus = toOptionNumber(res.maritalStatus, '')
+  form.politicalStatus = toOptionNumber(res.politicalStatus, '')
+  form.partTimeList = Array.isArray(res.partTimeList) ? res.partTimeList : []
+  return form
+}
+
+/**
  * 组装员工详细信息保存载荷（旧 Staff.vue:1179-1203）
+ * 仅提交 DefStaffDetail 落库字段（后端 StaffHandler.saveDetail 按 selective 更新非空列），
+ * 显式剔除 *Name 展示扩展与 partTimeList 明细，杜绝残留字段写穿库表；
  * departureTime/nextDate/inTime 转 epoch 毫秒；身份证不合法由调用方阻断
  */
 export function buildStaffDetailPayload(
@@ -255,18 +328,26 @@ export function buildStaffDetailPayload(
   staffId: number | string
 ): StaffDetailItem {
   return {
-    ...form,
     staffId,
-    departureTime: toTimestamp(form.departureTime),
+    inTime: toTimestamp(form.inTime),
+    startWorkDate: form.startWorkDate,
+    idCard: form.idCard,
+    maritalStatus: form.maritalStatus,
+    politicalStatus: form.politicalStatus,
     nextDate: toTimestamp(form.nextDate),
-    inTime: toTimestamp(form.inTime)
+    workYear: form.workYear,
+    professionWorkYear: form.professionWorkYear,
+    professionManageYear: form.professionManageYear,
+    departureTime: toTimestamp(form.departureTime),
+    departureReason: form.departureReason,
+    idTerm: form.idTerm
   }
 }
 
 /** 组装工作经历保存载荷（旧 Staff.vue:1086-1099，日期转毫秒） */
 export function buildPrecvPayload(
   staffId: number | string,
-  precvs: Array<Record<string, unknown>>
+  precvs: StaffPrecvItem[]
 ): { staffId: number | string; precvs: StaffPrecvItem[] } {
   return {
     staffId,
@@ -274,14 +355,14 @@ export function buildPrecvPayload(
       ...item,
       beginDate: toTimestamp(item.beginDate),
       endDate: toTimestamp(item.endDate)
-    })) as StaffPrecvItem[]
+    }))
   }
 }
 
 /** 组装项目经历保存载荷（旧 Staff.vue:1072-1085，日期转毫秒） */
 export function buildProjectPayload(
   staffId: number | string,
-  projects: Array<Record<string, unknown>>
+  projects: StaffProjectItem[]
 ): { staffId: number | string; projects: StaffProjectItem[] } {
   return {
     staffId,
@@ -289,7 +370,7 @@ export function buildProjectPayload(
       ...item,
       beginDate: toTimestamp(item.beginDate),
       endDate: toTimestamp(item.endDate)
-    })) as StaffProjectItem[]
+    }))
   }
 }
 
@@ -298,7 +379,7 @@ export function buildProjectPayload(
  */
 export function buildEduPayload(
   staffId: number | string,
-  educations: Array<Record<string, unknown>>
+  educations: StaffEducationItem[]
 ): { entId: number | string; staffId: number | string; educations: StaffEducationItem[] } {
   return {
     entId: '',
@@ -307,7 +388,7 @@ export function buildEduPayload(
       ...item,
       beginDate: toTimestamp(item.beginDate),
       endDate: toTimestamp(item.endDate)
-    })) as StaffEducationItem[]
+    }))
   }
 }
 
@@ -333,11 +414,12 @@ export function mergeStaffEditRow(row: CrmStaffItem, info?: CrmStaffItem | null)
 
 /**
  * 教育经历学历名称反查（旧 Staff.vue:965-970,1044-1051：按 education 匹配字典 keyValue 补 educationName）
+ * 泛型约束入参含可选 education 字段；未命中字典时原样返回（不补 educationName），返回值保持入参类型
  */
-export function fillEducationName(
-  item: Record<string, unknown>,
+export function fillEducationName<T extends { education?: number | string }>(
+  item: T,
   educationList: Array<{ keyValue?: string | number; valueName?: string }>
-): Record<string, unknown> {
+): T {
   const matched = educationList.find(
     (dict) => String(dict.keyValue ?? '') === String(item.education ?? '')
   )

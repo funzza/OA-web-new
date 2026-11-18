@@ -5,7 +5,7 @@
  * src/views/flow/manage/ruleGroup/StaffRuleGroupTab.vue（加入/移除规则组）
  * 复用 T-0019 已交付的 @/api/flow/engineManage（/flowGroup/*、/wf/list），只读 import 不修改。
  */
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   addFlowGroupStaffApi,
@@ -125,6 +125,9 @@ async function handleLeave(row: FlowGroupItem) {
 onMounted(() => {
   loadStaffRuleGroups()
 })
+
+// 组件复用时 staffId 变化需重新拉取，避免残留上一员工的规则组归属
+watch(() => props.staffId, loadStaffRuleGroups)
 </script>
 
 <template>

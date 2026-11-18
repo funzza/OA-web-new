@@ -13,9 +13,15 @@ import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import type { UploadedFileItem } from '@/api/file'
+import type { StaffItem } from '@/api/staff'
 import { STAFF_CONTRACT_TYPE_OPTIONS, type StaffContractFormModel } from '../types'
 import { toAttachPayload } from '../composables/useStaffContract'
-import { toDateInputValue, toTimestamp, validateDateRange } from '../composables/crmHrPure'
+import {
+  toDateInputValue,
+  toOptionNumber,
+  toTimestamp,
+  validateDateRange
+} from '../composables/crmHrPure'
 import type { StaffContractItem, StaffContractSavePayload } from '@/api/crm/hr'
 import type { StaffContractAttachItem } from '@/api/crm/hr'
 
@@ -47,7 +53,7 @@ const activeTab = ref('form')
 const staffPickerVisible = ref(false)
 
 /** 旧 formData：companyState 默认 1、其余默认 '' */
-function createForm() {
+function createInitialForm() {
   return {
     staffContractId: '',
     staffId: '' as number | string,
@@ -61,31 +67,34 @@ function createForm() {
   }
 }
 
-const form = reactive<StaffContractFormModel>(createForm())
+const form = reactive<StaffContractFormModel>(createInitialForm())
 const attachList = ref<UploadedFileItem[]>([])
 
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      activeTab.value = 'form'
-      if (props.editingRow) {
-        // LI-094：编辑直接用行数据回填
-        form.staffContractId = props.editingRow.staffContractId ?? ''
-        form.staffId = props.editingRow.staffId ?? ''
-        form.staffName = props.editingRow.staffName ?? ''
-        form.orgId = props.editingRow.orgId ?? ''
-        form.orgName = props.editingRow.orgName ?? ''
-        form.contractType = props.editingRow.contractType ?? ''
-        form.startDate = toDateInputValue(props.editingRow.startDate)
-        form.endDate = toDateInputValue(props.editingRow.endDate)
-        form.remark = props.editingRow.remark ?? ''
-        attachList.value = []
-        emit('load-attachments', form.staffContractId)
-      } else {
-        Object.assign(form, createForm())
-        attachList.value = []
-      }
+    if (!val) {
+      return
+    }
+    activeTab.value = 'form'
+    // 铁律5：弹窗重开先全量重置表单与附件，杜绝残留上一条记录主键 ID 或附件列表
+    Object.assign(form, createInitialForm())
+    attachList.value = []
+    if (props.editingRow) {
+      // LI-094：编辑直接用行数据回填
+      form.staffContractId = props.editingRow.staffContractId ?? ''
+      form.staffId = props.editingRow.staffId ?? ''
+      form.staffName = props.editingRow.staffName ?? ''
+      form.orgId = props.editingRow.orgId ?? ''
+      form.orgName = props.editingRow.orgName ?? ''
+      // 后端 contract_type 为 VARCHAR（StmStaffContract.java:44-45），列表返回 "1"~"10"/""，
+      // 而 STAFF_CONTRACT_TYPE_OPTIONS 选项值为数字（旧 StaffContract.vue:288-299），
+      // el-select 按 === 严格匹配，必须归一为数字，否则编辑态恒显裸编码
+      form.contractType = toOptionNumber(props.editingRow.contractType, '')
+      form.startDate = toDateInputValue(props.editingRow.startDate)
+      form.endDate = toDateInputValue(props.editingRow.endDate)
+      form.remark = props.editingRow.remark ?? ''
+      emit('load-attachments', form.staffContractId)
     }
   },
   { immediate: true }
@@ -112,17 +121,16 @@ defineExpose({
   }
 })
 
-function handleStaffPicked(row: unknown) {
-  const staff = row as {
-    staffId: number | string
-    staffName?: string
-    orgId?: number | string
-    orgName?: string
+/** 选人回调：OaStaffPickerDialog confirm 载荷为 StaffItem | StaffItem[]（单选取首个，旧 onUserRowClick 语义） */
+function handleStaffPicked(selection: StaffItem | StaffItem[]) {
+  const picked = Array.isArray(selection) ? selection[0] : selection
+  if (!picked) {
+    return
   }
-  form.staffId = staff.staffId
-  form.staffName = staff.staffName ?? ''
-  form.orgId = staff.orgId ?? ''
-  form.orgName = staff.orgName ?? ''
+  form.staffId = picked.staffId
+  form.staffName = picked.staffName
+  form.orgId = picked.orgId ?? ''
+  form.orgName = picked.orgName ?? ''
   staffPickerVisible.value = false
   activeTab.value = 'form'
 }

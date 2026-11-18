@@ -11,52 +11,18 @@
  */
 
 import { http } from '@/core/http'
-import type { StaffItem } from '@/api/staff'
+import type { StaffItem, StaffPartTimeInfo, StaffDetailInfo as StaffDetailItem } from '@/api/staff'
+
+/** 兼职信息行契约（DefStaffPartTime + StaffPartTimeDto）由 src/api/staff 统一定义并再导出 */
+export type { StaffPartTimeInfo } from '@/api/staff'
 
 /**
- * 员工列表行（在通用 StaffItem 上补充本页编辑回填使用的全字段）
- * 字段来源：后端 DefStaffBaseMapper.xml staffInfo SQL 片段 + DefStaffBase/DefStaffDetail
+ * 员工列表行（crm-hr 员工管理页行契约）
+ * 通用 StaffItem 已按后端 DefStaffBase + StaffBaseExtend 完整声明全字段
+ * （含本页编辑回填使用的 staffState/sex/birthday/officeDate/partTimeInfoList 等），
+ * 此处保留类型名以稳定本页与分片外引用方，避免重复声明导致与基类漂移
  */
-export interface CrmStaffItem extends StaffItem {
-  staffState?: number | string
-  sex?: number | string
-  staffNo?: string
-  superiorId?: number | string
-  superiorName?: string
-  superior?: string
-  postId?: number | string
-  stationId?: number | string
-  company?: string
-  project?: string
-  birthday?: string
-  birthdayMonth?: string
-  age?: number | string
-  officeDate?: string
-  email?: string
-  emergency?: string
-  emergencyPhone?: string
-  province?: string
-  county?: string
-  address?: string
-  idCard?: string
-  jobLevel?: number | string
-  imageId?: number | string
-  imagePath?: string
-  partTimeInfoList?: StaffPartTimeInfo[]
-}
-
-/** 兼职信息行（后端 StaffPartTimeDto：orgId/superiorId/postId/stationId/company/project） */
-export interface StaffPartTimeInfo {
-  orgId?: number | string
-  orgName?: string
-  superiorId?: number | string
-  superior?: string
-  postId?: number | string
-  stationId?: number | string
-  company?: string
-  project?: string
-  [key: string]: unknown
-}
+export type CrmStaffItem = StaffItem
 
 /** 员工新增/修改请求体（旧 Staff.vue staffSaveHandler 提交的 form 全字段 + 兼职 + 头像） */
 export interface StaffSavePayload {
@@ -89,58 +55,58 @@ export interface StaffSavePayload {
   imageId?: number | string
   entId?: number | string
   partTimeInfoList?: StaffPartTimeInfo[]
-  [key: string]: unknown
 }
 
-/** 员工详细信息（旧 Staff.vue:435-458 formData，GET /staff/base/infoDetail 响应） */
-export interface StaffDetailItem {
-  staffId?: number | string
-  inTime?: number | string
-  nextDate?: number | string
-  workYear?: number | string
-  idCard?: string
-  startWorkDate?: string
-  professionWorkYear?: string
-  professionManageYear?: string
-  departureTime?: number | string
-  departureReason?: string
-  idTerm?: string
-  maritalStatus?: number | string
-  politicalStatus?: number | string
-  partTimeList?: unknown[]
-  [key: string]: unknown
-}
+/**
+ * 员工详细信息（旧 Staff.vue:435-458 formData，GET /staff/base/infoDetail 响应）
+ * 与 src/api/staff 的 StaffDetailInfo 同源再导出：后端 StaffHandler.java:255-266 对同一接口
+ * （infoDetail）只返回 StaffDetailExtend（DefStaffDetail 全列 + 字典名 + partTimeList，不含基表列），
+ * 两处定义必须单一来源，避免与 def_staff_base 字段漂移；既有导入方（getStaffInfoDetailApi /
+ * saveStaffDetailApi / staffPure.ts 等）零改动。
+ */
+export type { StaffDetailInfo as StaffDetailItem } from '@/api/staff'
 
-/** 人员附件项（旧 Staff.vue atts 元素：上传结果 + attachType） */
+/** 人员附件项（后端 StaffFileAttachDto = FileInfo + attachType/attachTypeName；旧 Staff.vue atts 元素） */
 export interface StaffFileAttachItem {
   fileId: number | string
   fileName?: string
   filePath?: string
   attachType?: number | string
   attachTypeName?: string
-  [key: string]: unknown
 }
 
-/** 工作经历项（旧 Staff.vue:460-489 fromPrecv 展平值） */
+/** 工作经历项（后端 DefStaffPrecv：seqId/staffId/entId/companyName/beginDate/endDate/post/workDesc/leaveReason） */
 export interface StaffPrecvItem {
+  seqId?: number | string
+  staffId?: number | string
+  entId?: number | string
   companyName?: string
   post?: string
   beginDate?: number | string
   endDate?: number | string
-  [key: string]: unknown
+  workDesc?: string
+  leaveReason?: string
 }
 
-/** 项目经历项（旧 Staff.vue:536-566 formProjectData 展平值） */
+/** 项目经历项（后端 DefStaffProject：seqId/staffId/entId/beginDate/endDate/scale/post） */
 export interface StaffProjectItem {
+  seqId?: number | string
+  staffId?: number | string
+  entId?: number | string
   beginDate?: number | string
   endDate?: number | string
   scale?: string
   post?: string
-  [key: string]: unknown
 }
 
-/** 教育经历项（旧 Staff.vue:493-535 formEducation 展平值 + educationName 反查） */
+/**
+ * 教育经历项（后端 DefStaffEducation：seqId/staffId/entId/school/major/beginDate/endDate/education/mode）
+ * educationName 为前端按学历字典反查的展示名（旧 Staff.vue:1044-1051），非后端字段
+ */
 export interface StaffEducationItem {
+  seqId?: number | string
+  staffId?: number | string
+  entId?: number | string
   education?: number | string
   educationName?: string
   mode?: string
@@ -148,7 +114,6 @@ export interface StaffEducationItem {
   endDate?: number | string
   school?: string
   major?: string
-  [key: string]: unknown
 }
 
 /**
@@ -243,11 +208,10 @@ export function saveStaffDetailApi(data: StaffDetailItem): Promise<unknown> {
 
 /**
  * 查询员工人员附件
- * 路径：GET /staff/contract/getStaffFile
+ * 路径：GET /staff/contract/getStaffFile（响应 { atts }，StmStaffFileAttachServiceImpl.java:47-72）
  */
 export function getStaffFileApi(params: { staffId: number | string }): Promise<{
   atts: StaffFileAttachItem[]
-  [key: string]: unknown
 }> {
   return http.get('/staff/contract/getStaffFile', params)
 }
@@ -264,12 +228,39 @@ export function saveStaffFileApi(data: {
 }
 
 /**
+ * 入职前奖惩项（后端 DefStaffPrereward；GET /staff/pre/get 随 staffPreDto 返回，本页不消费）
+ */
+export interface StaffPrerewardItem {
+  seqId?: number | string
+  staffId?: number | string
+  entId?: number | string
+  rewardName?: string
+  rewardDate?: number | string
+  remark?: string
+}
+
+/**
+ * 入职前培训项（后端 DefStaffPretrain；GET /staff/pre/get 随 staffPreDto 返回，本页不消费）
+ */
+export interface StaffPretrainItem {
+  seqId?: number | string
+  staffId?: number | string
+  entId?: number | string
+  trainName?: string
+  beginDate?: number | string
+  endDate?: number | string
+  trainUnit?: string
+  remark?: string
+}
+
+/**
  * 查询员工工作经历
- * 路径：GET /staff/pre/get（响应 { precvs }）
+ * 路径：GET /staff/pre/get（响应 staffPreDto：precvs/prerewards/pretrains，StaffPerServiceImpl.java:118-127）
  */
 export function getStaffPrecvApi(params: { staffId: number | string }): Promise<{
   precvs: StaffPrecvItem[]
-  [key: string]: unknown
+  prerewards: StaffPrerewardItem[]
+  pretrains: StaffPretrainItem[]
 }> {
   return http.get('/staff/pre/get', params)
 }
@@ -308,11 +299,10 @@ export function saveStaffProjectApi(data: {
 
 /**
  * 查询员工教育经历
- * 路径：GET /staff/edu/get（响应 { educations }）
+ * 路径：GET /staff/edu/get（响应 StaffInfoDto：staffId/entId/educations，DefStaffOtherInfoServiceImpl.java:40-46）
  */
 export function getStaffEduApi(params: { staffId: number | string }): Promise<{
   educations: StaffEducationItem[]
-  [key: string]: unknown
 }> {
   return http.get('/staff/edu/get', params)
 }

@@ -121,10 +121,20 @@ function fileDownloadUrl(row: ContractTplItem): string {
       </el-table-column>
       <el-table-column label="操作" width="220" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="emit('edit', row as ContractTplItem)"
+          <!-- LI-094：行内操作显式传行数据，@click.stop 阻断冒泡触发表格 @row-click
+               （旧依赖行点击冒泡填充表单，会误切左栏选中模板并联动右栏种类） -->
+          <el-button
+            link
+            type="primary"
+            size="small"
+            @click.stop="emit('edit', row as ContractTplItem)"
             >编辑</el-button
           >
-          <el-button link type="danger" size="small" @click="emit('delete', row as ContractTplItem)"
+          <el-button
+            link
+            type="danger"
+            size="small"
+            @click.stop="emit('delete', row as ContractTplItem)"
             >删除</el-button
           >
           <el-button
@@ -132,7 +142,7 @@ function fileDownloadUrl(row: ContractTplItem): string {
             link
             type="warning"
             size="small"
-            @click="emit('disable', row as ContractTplItem)"
+            @click.stop="emit('disable', row as ContractTplItem)"
           >
             停用
           </el-button>
@@ -141,7 +151,7 @@ function fileDownloadUrl(row: ContractTplItem): string {
             link
             type="success"
             size="small"
-            @click="emit('enable', row as ContractTplItem)"
+            @click.stop="emit('enable', row as ContractTplItem)"
           >
             启用
           </el-button>

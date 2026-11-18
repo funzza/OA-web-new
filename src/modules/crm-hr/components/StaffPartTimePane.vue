@@ -23,6 +23,16 @@ const emit = defineEmits<{
   (e: 'pick-superior', index: number): void
   (e: 'post-change', index: number, postId: number | string): void
 }>()
+
+/**
+ * 兼职职务切换（旧 StaffEdit.vue:218-219：v-model="partTime.postId" + @change="partTimePostChange"）
+ * 先原地写回行模型，再清空已选岗位（避免残留与新职务不匹配的旧岗位），最后上报父级刷新岗位下拉
+ */
+function onPostChange(row: PartTimeRowModel, index: number, postId: number | string) {
+  row.postId = postId
+  row.stationId = ''
+  emit('post-change', index, postId)
+}
 </script>
 
 <template>
@@ -61,7 +71,7 @@ const emit = defineEmits<{
             :model-value="row.postId"
             placeholder="请选择职务"
             class="full-width"
-            @update:model-value="(val) => emit('post-change', index, val as number | string)"
+            @update:model-value="(val) => onPostChange(row, index, val as number | string)"
           >
             <el-option
               v-for="item in dutyList"

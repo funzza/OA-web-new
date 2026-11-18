@@ -150,19 +150,12 @@ export function useStaffState() {
 
   /** 批量操作（复刻旧 checkBatchOption 前置校验；删除后回第 1 页，启停保持当前页） */
   async function handleBatch(op: 'delete' | 'enable' | 'disable') {
-    const check = checkBatchSelection(
-      selectedRows.value as unknown as Array<Record<string, unknown>>,
-      op,
-      'stateId'
-    )
+    const check = checkBatchSelection(selectedRows.value, op, 'stateId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
     }
-    const ids = extractBatchIds(
-      selectedRows.value as unknown as Array<Record<string, unknown>>,
-      'stateId'
-    )
+    const ids = extractBatchIds(selectedRows.value, 'stateId')
     const confirmText =
       op === 'delete'
         ? '您确认删除选中的信息吗？'

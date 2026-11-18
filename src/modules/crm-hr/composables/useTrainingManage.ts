@@ -1,9 +1,11 @@
 /**
- * 培训管理页状态与动作（T-0022：/crm/training，左栏培训安排 + 右栏培训记录）
+ * 培训管理页状态与动作（T-0022：/crm/training，左栏培训安排 + 右栏培训记录联动）
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
  * src/views/crm/training/Training.vue（分页/增改删/组织人下拉）
  * 落实 LI-094：① onRecordOk 变量先声明后使用（旧 :554-563 data TDZ 致保存崩溃）；
  *              ② 左栏行点击按 trainName 联动过滤右栏（旧两表无行点击、右栏全量）。
+ * T-0064：组织人下拉空串守卫、左栏选中高亮同步、计划增删后按最新列表重对齐联动过滤
+ * （严防旧快照反向覆盖：选中行改名/删除后不得沿用过期 trainName）。
  */
 
 import { reactive, ref } from 'vue'
@@ -34,6 +36,12 @@ function createPlanQuery(): TrainPlanQueryModel {
 /** 右栏查询默认值（旧 Training.vue:261-265 + LI-094 联动过滤字段） */
 function createRecordQuery(): TrainRecordQueryModel {
   return { pageNo: 1, pageSize: 10, trainNameFilter: '' }
+}
+
+/** 左/右栏分页参数（后端 BaseQuery.pageNo/pageSize） */
+interface PaginationParams {
+  pageNo: number
+  pageSize: number
 }
 
 export function useTrainingManage() {
@@ -80,6 +88,7 @@ export function useTrainingManage() {
         pageNo: recordQuery.pageNo,
         pageSize: recordQuery.pageSize
       }
+      // LI-094：空串表示全量（不带 filter）；非空才按 trainName 精确过滤
       if (recordQuery.trainNameFilter) {
         params.filter = { trainName: recordQuery.trainNameFilter }
       }
@@ -97,22 +106,25 @@ export function useTrainingManage() {
   async function loadOrganizerOptions() {
     try {
       const res = await pageStaffApi({ pageNo: 1, pageSize: 100000 })
-      organizerOptions.value = (res.list || []).map((item: StaffItem) => ({
-        value: item.staffId,
-        label: item.staffName ?? ''
-      }))
+      // Jackson2Object null->"" 防御：staff_id 为空的脏行严禁进下拉（否则 option value 为空串）
+      organizerOptions.value = (res.list || [])
+        .filter((item: StaffItem) => item.staffId !== '' && item.staffId != null)
+        .map((item: StaffItem) => ({
+          value: item.staffId,
+          label: item.staffName ?? ''
+        }))
     } catch {
       organizerOptions.value = []
     }
   }
 
-  function handlePlanPaginationChange(params: { pageNo: number; pageSize: number }) {
+  function handlePlanPaginationChange(params: PaginationParams) {
     planQuery.pageNo = params.pageNo
     planQuery.pageSize = params.pageSize
     loadPlanData()
   }
 
-  function handleRecordPaginationChange(params: { pageNo: number; pageSize: number }) {
+  function handleRecordPaginationChange(params: PaginationParams) {
     recordQuery.pageNo = params.pageNo
     recordQuery.pageSize = params.pageSize
     loadRecordData()
@@ -125,6 +137,8 @@ export function useTrainingManage() {
   function handlePlanRowClick(row: TrainPlanItem) {
     const isSame = selectedPlan.value && String(selectedPlan.value.seqId) === String(row.seqId)
     selectedPlan.value = isSame ? null : row
+    // 同步 el-table 当前行：选中高亮、取消选中时清除高亮（配合左栏选中标记列）
+    planTableRef.value?.setCurrentRow(isSame ? undefined : row)
     recordQuery.trainNameFilter = isSame ? '' : (row.trainName ?? '')
     recordQuery.pageNo = 1
     loadRecordData()
@@ -137,6 +151,31 @@ export function useTrainingManage() {
     recordQuery.trainNameFilter = ''
     recordQuery.pageNo = 1
     loadRecordData()
+  }
+
+  /**
+   * 左栏增删改后重对齐联动过滤（T-0064：防旧快照反向覆盖）
+   * 选中行以最新列表数据为准：行已改名则用新 trainName，行已删除则整体清除过滤；
+   * 过滤条件确实变化才刷新右栏，未选中时右栏保持原状（与旧系统删除安排不动右栏一致）。
+   */
+  async function reloadPlanWithLinkage() {
+    const previousFilter = recordQuery.trainNameFilter
+    await loadPlanData()
+    const selected = selectedPlan.value
+    if (selected) {
+      const fresh = planList.value.find((item) => String(item.seqId) === String(selected.seqId))
+      if (fresh) {
+        selectedPlan.value = fresh
+        recordQuery.trainNameFilter = fresh.trainName ?? ''
+      } else {
+        selectedPlan.value = null
+        recordQuery.trainNameFilter = ''
+      }
+    }
+    if (recordQuery.trainNameFilter !== previousFilter) {
+      recordQuery.pageNo = 1
+      await loadRecordData()
+    }
   }
 
   /* ------------------------------ 左栏动作 ------------------------------ */
@@ -152,6 +191,7 @@ export function useTrainingManage() {
   }
 
   async function handlePlanSubmit(payload: TrainPlanSavePayload) {
+    // Jackson 空串防御：seqId 为 ''/null/undefined 走新增，否则走修改（旧 Training.vue:440 params.seqId == ''）
     if (payload.seqId === '' || payload.seqId === undefined || payload.seqId === null) {
       await saveTrainPlanApi(payload)
     } else {
@@ -159,7 +199,7 @@ export function useTrainingManage() {
     }
     ElMessage.success('保存成功！')
     planDialogVisible.value = false
-    loadPlanData()
+    await reloadPlanWithLinkage()
   }
 
   /** 删除培训安排（旧 deleteTrainPlan:476-485 无确认弹窗，原样保留；删后回第 1 页） */
@@ -167,7 +207,7 @@ export function useTrainingManage() {
     await deleteTrainPlanApi(row.seqId)
     ElMessage.success('删除成功！')
     planQuery.pageNo = 1
-    loadPlanData()
+    await reloadPlanWithLinkage()
   }
 
   /* ------------------------------ 右栏动作 ------------------------------ */
@@ -230,6 +270,7 @@ export function useTrainingManage() {
     init,
     loadPlanData,
     loadRecordData,
+    loadOrganizerOptions,
     handlePlanPaginationChange,
     handleRecordPaginationChange,
     handlePlanRowClick,

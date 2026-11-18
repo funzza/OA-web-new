@@ -52,6 +52,19 @@ const avatarList = computed<UploadedFileItem[]>({
 })
 
 const avatarPreviewUrl = computed(() => buildFileUrlById(form.imageId, authStore?.token ?? null))
+
+/**
+ * 主表职务切换（旧 StaffEdit.vue:63,578-588 postChange：v-model="form.postId" 天然写回所选职务，
+ * @change 仅按新职务拉取岗位下拉；本组件为清空联动岗位改用 :model-value 单向绑定后失去自动写回，
+ * 必须在此显式写回 form.postId，否则所选职务静默丢失、提交载荷丢失职务字段）
+ * 执行顺序对齐兼职行 StaffPartTimePane.vue:31-35：先写回职务，再清空岗位，最后上报父级刷新岗位下拉；
+ * 编辑回填路径由 StaffEditDialog 直接 emit（不经本 handler），已有 stationId 不会被误清
+ */
+function onPostChange(postId: number | string) {
+  form.postId = postId
+  form.stationId = ''
+  emit('post-change', postId)
+}
 </script>
 
 <template>
@@ -126,10 +139,10 @@ const avatarPreviewUrl = computed(() => buildFileUrlById(form.imageId, authStore
       <el-col :span="12">
         <el-form-item label="职务：">
           <el-select
-            v-model="form.postId"
+            :model-value="form.postId"
             placeholder="请选择职务"
             class="full-width"
-            @update:model-value="(val) => emit('post-change', val as number | string)"
+            @update:model-value="(val) => onPostChange(val as number | string)"
           >
             <el-option
               v-for="item in dutyList"

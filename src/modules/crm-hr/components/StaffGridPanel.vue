@@ -130,12 +130,13 @@ defineExpose({ tableRef })
       <el-table-column prop="orgName" label="机构" min-width="160" show-overflow-tooltip />
       <el-table-column label="操作" width="220" align="center" fixed="right">
         <template #default="{ row }">
+          <!-- @click.stop：阻止冒泡触发表格 @row-click 改变选中员工（LI-024 行内操作不依赖冒泡） -->
           <el-button
             link
             type="primary"
             size="small"
             :disabled="crossEnterprise"
-            @click="emit('edit', row as CrmStaffItem)"
+            @click.stop="emit('edit', row as CrmStaffItem)"
           >
             编辑
           </el-button>
@@ -144,7 +145,7 @@ defineExpose({ tableRef })
             type="danger"
             size="small"
             :disabled="crossEnterprise"
-            @click="emit('delete', row as CrmStaffItem)"
+            @click.stop="emit('delete', row as CrmStaffItem)"
           >
             删除
           </el-button>
@@ -154,7 +155,7 @@ defineExpose({ tableRef })
             type="warning"
             size="small"
             :disabled="crossEnterprise"
-            @click="emit('disable', row as CrmStaffItem)"
+            @click.stop="emit('disable', row as CrmStaffItem)"
           >
             停用
           </el-button>
@@ -164,7 +165,7 @@ defineExpose({ tableRef })
             type="success"
             size="small"
             :disabled="crossEnterprise"
-            @click="emit('enable', row as CrmStaffItem)"
+            @click.stop="emit('enable', row as CrmStaffItem)"
           >
             启用
           </el-button>

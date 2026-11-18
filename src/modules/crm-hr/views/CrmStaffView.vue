@@ -17,6 +17,9 @@ import type { PartTimeRowModel, StaffFormModel } from '../types'
 const staffBase = useStaffBase()
 const staffDetail = useStaffDetail()
 
+/** 员工列表面板实例（取其 expose 的 tableRef，供批量操作后清空勾选） */
+const staffGridPanelRef = ref<InstanceType<typeof StaffGridPanel> | null>(null)
+
 /** 页签：基本信息 / 详细信息【姓名】 */
 const activeTab = ref('base')
 const personInfoTitle = computed(() =>
@@ -91,6 +94,8 @@ async function handleStaffSubmit(params: {
 }
 
 onMounted(() => {
+  // 员工列表子组件 expose 的 tableRef 交给 useStaffBase，保证批量操作后 clearSelection() 真正生效
+  staffBase.tableRef.value = staffGridPanelRef.value?.tableRef ?? null
   staffBase.init()
 })
 </script>
@@ -110,6 +115,7 @@ onMounted(() => {
         <el-tabs v-model="activeTab" class="staff-tabs">
           <el-tab-pane label="基本信息" name="base">
             <StaffGridPanel
+              ref="staffGridPanelRef"
               :list="staffBase.list.value"
               :total="staffBase.total.value"
               :loading="staffBase.loading.value"

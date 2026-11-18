@@ -149,11 +149,7 @@ export function useStationManage() {
 
   /** 批量操作（删除后保持当前页，旧 Post.vue:357-361 不重置 pageNo） */
   async function handleBatch(op: 'delete' | 'enable' | 'disable') {
-    const check = checkBatchSelection(
-      selectedRows.value as unknown as Array<Record<string, unknown>>,
-      op,
-      'stationId'
-    )
+    const check = checkBatchSelection(selectedRows.value, op, 'stationId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
@@ -173,10 +169,7 @@ export function useStationManage() {
     } catch {
       return
     }
-    const ids = extractBatchIds(
-      selectedRows.value as unknown as Array<Record<string, unknown>>,
-      'stationId'
-    )
+    const ids = extractBatchIds(selectedRows.value, 'stationId')
     if (op === 'delete') {
       await deleteStationBatchApi(ids)
       ElMessage.success('删除成功！')

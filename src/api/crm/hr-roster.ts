@@ -9,7 +9,12 @@
 import { http, uploadFiles, downloadAndSaveBlob } from '@/core/http'
 import type { PageResult } from '@/types/api'
 
-/** 花名册分页行（后端 roster 表全字段，87 列展示） */
+/**
+ * 花名册分页行（后端 roster 表全字段，87 列展示）
+ * 字段来源：Roster.java（roster 表全列）与 RosterMapper.xml:4-97 BaseResultMap；
+ * 分页/导出走后端 queryRoster（RosterMapper.xml:312-317 `select * from roster where ent_id = #{entId}`），
+ * 故 deleteMark/entId 等基础列同样随行返回，一并声明避免伪造或漏字段。
+ */
 export interface RosterItem {
   id: number | string
   company?: string
@@ -98,14 +103,16 @@ export interface RosterItem {
   contractPeriod3?: string
   contractStartDate3?: number | string
   contractEndDate3?: number | string
-  [key: string]: unknown
+  /** 删除标志（Roster.java:725-726 delete_mark；RosterMapper.xml:95 BaseResultMap 显式映射） */
+  deleteMark?: number | string
+  /** 所属企业ID（Roster.java:728-729 ent_id；RosterMapper.xml:96 BaseResultMap 显式映射） */
+  entId?: number | string
 }
 
 /** 花名册分页参数（旧 RosterManage.vue:173-176 仅 pageNo/pageSize） */
 export interface RosterQueryParams {
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /** 分页查询花名册：POST /roster/pageRoster */

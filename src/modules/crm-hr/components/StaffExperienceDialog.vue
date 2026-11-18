@@ -7,6 +7,7 @@
  */
 import { computed, reactive } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import { toOptionNumber } from '../composables/crmHrPure'
 import type { EduFormModel, ExperienceMode, PrecvFormModel, ProjectFormModel } from '../types'
 
 const props = withDefaults(
@@ -135,7 +136,7 @@ const eduForm = reactive(props.eduForm)
             v-for="item in educationItems"
             :key="String(item.keyValue)"
             :label="item.valueName"
-            :value="String(item.keyValue ?? '')"
+            :value="toOptionNumber(item.keyValue, '')"
           />
         </el-select>
       </el-form-item>

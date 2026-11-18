@@ -72,10 +72,20 @@ defineExpose({ tableRef })
       <el-table-column prop="sort" label="排序" width="90" align="center" />
       <el-table-column label="操作" width="140" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="emit('edit', row as PostCateItem)"
+          <!-- LI-094：行内操作显式传行数据，@click.stop 阻断冒泡触发表格 @row-click
+               （避免误切左栏选中职务类型并联动右栏查询） -->
+          <el-button
+            link
+            type="primary"
+            size="small"
+            @click.stop="emit('edit', row as PostCateItem)"
             >编辑</el-button
           >
-          <el-button link type="danger" size="small" @click="emit('delete', row as PostCateItem)"
+          <el-button
+            link
+            type="danger"
+            size="small"
+            @click.stop="emit('delete', row as PostCateItem)"
             >删除</el-button
           >
         </template>

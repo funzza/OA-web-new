@@ -22,6 +22,16 @@ export interface RosterColumnConfig {
   minWidth?: number
 }
 
+/**
+ * 按列配置读取花名册单元格值（87 列动态渲染，列 key 为运行时字符串）
+ * 入参为对象（运行期为 RosterItem；el-table 插槽行类型为 DefaultRow，二者均为对象），
+ * 经 Reflect.get 取值并标注 unknown，供 formatDateSafe / 空串兜底消费，
+ * 避免为动态列访问给 RosterItem 加字符串索引签名或写 as 强转
+ */
+export function readRosterCell(row: object, col: RosterColumnConfig): unknown {
+  return Reflect.get(row, col.key)
+}
+
 /** 左侧固定列（旧 stickyColumn: true 的 6 列） */
 const FIXED_COLUMNS: RosterColumnConfig[] = [
   { key: 'id', label: '序号', fixed: true, minWidth: 70 },

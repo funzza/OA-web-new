@@ -3,7 +3,14 @@
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
  * - src/views/crm/contract_manage/Contract.vue（左栏合同模板 + 右栏合同种类）
  * - src/views/crm/contract_manage/StaffContract.vue（员工合同）
- * 后端对照：StaffContractTplController.java（/staff/finance）、StmStaffContractController.java（/staff/contract）
+ * 后端对照（字段逐项核对，严禁瞎编）：
+ * - StaffContractTplController.java（/staff/finance）+ domain/DefStaffContractTpl.java、
+ *   dto/ContractTpl.java（page 返回 ContractTpl = DefStaffContractTpl + fileName/filePath/tplTypeName）、
+ *   domain/DefStaffContractCate.java（listcate 返回全字段）
+ * - StmStaffContractController.java（/staff/contract）+ domain/StmStaffContract.java、
+ *   dto/StaffContractDto.java（pageContract 返回 a.* + fileName/staffName/orgName/filePath）、
+ *   dto/StaffContractAttachDto.java / dto/FileInfo.java（getAttachById 返回 fileId/fileName/filePath）
+ * - resources/mapper/staff/DefStaffContractTplMapper.xml、DefStaffContractCateMapper.xml、StmStaffContractMapper.xml
  * 接口契约零改动：含后端原有拼写 enableipl/disableipl 与删除入参 staffContactId，严禁“修正”。
  */
 
@@ -14,17 +21,25 @@ import type { PageResult } from '@/types/api'
 /* 合同模板 /staff/finance                                              */
 /* ------------------------------------------------------------------ */
 
-/** 合同模板分页行（后端 ContractTpl：DefStaffContractTpl + fileName/filePath/tplTypeName） */
+/** 合同模板分页行（后端 ContractTpl = DefStaffContractTpl + fileName/filePath/tplTypeName） */
 export interface ContractTplItem {
   tplId: number | string
+  entId?: number | string
   tplName?: string
   tplType?: number | string
+  /** 模板类型字典值名（ContractTpl.java:13） */
   tplTypeName?: string
   tplFileId?: number | string
+  /** 合同模板附件名（ContractTpl.java:11） */
   fileName?: string
+  /** 合同模板附件路径（ContractTpl.java:12） */
   filePath?: string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /** 合同模板分页参数（旧 Contract.vue:598-600，tplName 恒传空串） */
@@ -32,7 +47,6 @@ export interface ContractTplQueryParams {
   pageNo?: number
   pageSize?: number
   tplName?: string
-  [key: string]: unknown
 }
 
 /** 合同模板新增/修改请求体（旧 Contract.vue:701-714；新增时 tplFileId 取上传文件 id） */
@@ -42,7 +56,6 @@ export interface ContractTplSavePayload {
   tplName?: string
   tplType?: number | string
   tplFileId?: number | string
-  [key: string]: unknown
 }
 
 /** 分页查询合同模板：POST /staff/finance/page */
@@ -96,15 +109,22 @@ export function disableContractTplBatchApi(tplIds: Array<number | string>): Prom
 /* 合同种类 /staff/finance（cate 系列）                                 */
 /* ------------------------------------------------------------------ */
 
-/** 合同种类行（后端 DefStaffContractCate） */
+/** 合同种类行（后端 DefStaffContractCate 全字段真实声明） */
 export interface ContractCateItem {
   contractCateId: number | string
+  entId?: number | string
   tplId?: number | string
   cateName?: string
+  /** 是否为入职合同 1 是 0 否 */
   isJoin?: number | string
+  /** 合同到期提醒提前天数 */
   remindDay?: number | string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /** 合同种类新增/修改请求体（旧 Contract.vue:542,549；新增时 tplId 取左栏选中行） */
@@ -114,7 +134,6 @@ export interface ContractCateSavePayload {
   cateName?: string
   isJoin?: number | string
   remindDay?: number | string
-  [key: string]: unknown
 }
 
 /** 查询合同种类列表：GET /staff/finance/listcate（tplId 为空串时后端返回空列表） */
@@ -150,29 +169,40 @@ export function deleteContractCateBatchApi(
 /* 员工合同 /staff/contract                                             */
 /* ------------------------------------------------------------------ */
 
-/** 员工合同附件项（后端 StaffContractAttachDto：fileId/fileName/filePath） */
+/** 员工合同附件项（后端 FileInfo：fileId/fileName/filePath；StmStaffContractAttachMapper.xml 序列化同构） */
 export interface StaffContractAttachItem {
   fileId: number | string
   fileName?: string
   filePath?: string
-  [key: string]: unknown
 }
 
-/** 员工合同分页行（后端 StaffContractDto） */
+/**
+ * 员工合同分页行（后端 StaffContractDto = StmStaffContract + staffName/orgName；
+ * StmStaffContractMapper.xml:20-45 pageContract 返回 a.* + fileName/staffName/orgName/filePath）
+ */
 export interface StaffContractItem {
   staffContractId: number | string
-  staffId?: number | string
-  staffName?: string
+  entId?: number | string
   orgId?: number | string
+  staffId?: number | string
+  /** 签署人姓名（join sm_user.user_name） */
+  staffName?: string
+  /** 部门名称（join sm_org.full_name） */
   orgName?: string
   contractName?: string
+  /** 合同类型（后端列为 VARCHAR，旧页面选项值为数字，提交时按数字序列化） */
   contractType?: number | string
+  stFileId?: number | string
+  /** 主附件名（join sm_file.file_name） */
+  fileName?: string
+  /** 主附件路径（join sm_file.file_path） */
+  filePath?: string
   startDate?: number | string
   endDate?: number | string
-  signTime?: number | string
-  remark?: string
   state?: number | string
-  [key: string]: unknown
+  remark?: string
+  deleteMark?: number | string
+  wfInstId?: number | string
 }
 
 /**
@@ -187,7 +217,6 @@ export interface StaffContractQueryParams {
   remark?: string
   startTime?: string
   endTime?: string
-  [key: string]: unknown
 }
 
 /** 员工合同新增/修改请求体（旧 StaffContract.vue:464-470；日期毫秒、附件数组） */
@@ -201,13 +230,12 @@ export interface StaffContractSavePayload {
   contractType?: number | string
   startDate?: number | string
   endDate?: number | string
-  signTime?: number | string
-  remark?: string
   state?: number | string
+  remark?: string
+  /** 总公司分公司区别 1 总公司 0 分公司（旧 formData 默认 1） */
   companyState?: number | string
   stFileId?: number | string
   staffContractAttachList?: StaffContractAttachItem[]
-  [key: string]: unknown
 }
 
 /** 分页查询员工合同：POST /staff/contract/pageContract */

@@ -12,7 +12,7 @@ import StaffContractEditDialog from '../components/StaffContractEditDialog.vue'
 import { useStaffContract } from '../composables/useStaffContract'
 import { STAFF_CONTRACT_TYPE_OPTIONS } from '../types'
 import { formatContractTypeName, formatDateSafe } from '../composables/crmHrPure'
-import type { StaffContractItem } from '@/api/crm/hr'
+import type { StaffContractAttachItem, StaffContractItem } from '@/api/crm/hr'
 
 const {
   query,
@@ -33,12 +33,16 @@ const {
   loadAttachments
 } = useStaffContract()
 
-/** 弹窗引用（编辑态装载附件） */
-const dialogRef = ref<{ setAttachments: (items: unknown[]) => void } | null>(null)
+/** 弹窗引用（编辑态装载附件；载荷元素为 StaffContractAttachItem，禁留 unknown[]） */
+const dialogRef = ref<{ setAttachments: (items: StaffContractAttachItem[]) => void } | null>(null)
 
 async function handleLoadAttachments(staffContractId: number | string) {
   const items = await loadAttachments(staffContractId)
-  dialogRef.value?.setAttachments(items)
+  // 附件异步竞态守卫：慢响应返回时弹窗可能已关闭、或已切换到其他合同的新增/编辑态，
+  // 仅当仍是同一合同的编辑弹窗才装载，杜绝旧合同附件灌入新弹窗
+  if (dialogVisible.value && editingRow.value?.staffContractId === staffContractId) {
+    dialogRef.value?.setAttachments(items)
+  }
 }
 
 onMounted(() => {

@@ -4,6 +4,8 @@
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
  * src/views/crm/training/Training.vue:71-92（弹窗字段）、:126-154（formData）、
  * :280-286（okTrain 要求组织人非空）、:457-475（打开/回填）
+ * T-0064（LI-094）：重开/切换记录先走 createInitialForm() 全量重置再回填，
+ * 杜绝残留上一条记录的主键 ID 与字段；ID 回填走 toFormIdValue 显式空串守卫。
  */
 import { computed, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -11,7 +13,7 @@ import OaDialog from '@/components/dialog/OaDialog.vue'
 import type { TrainPlanItem, TrainPlanSavePayload } from '@/api/crm/hr'
 import type { TrainPlanFormModel } from '../types'
 import { toDateInputValue, validateDateRange } from '../composables/crmHrPure'
-import { buildTrainPlanPayload } from '../composables/trainingPure'
+import { buildTrainPlanPayload, toFormIdValue } from '../composables/trainingPure'
 
 const props = withDefaults(
   defineProps<{
@@ -37,26 +39,29 @@ const visible = computed({
 
 const title = computed(() => (props.editingRow ? '修改培训安排' : '添加培训安排'))
 
-function createForm() {
-  return { seqId: '', trainName: '', orgMan: '' as number | string, beginDate: '', endDate: '' }
+/** 全量初始表单（LI-094：重开必须整体重置，严禁残留上一条记录 seqId/字段） */
+function createInitialForm(): TrainPlanFormModel {
+  return { seqId: '', trainName: '', orgMan: '', beginDate: '', endDate: '' }
 }
 
-const form = reactive<TrainPlanFormModel>(createForm())
+const form = reactive<TrainPlanFormModel>(createInitialForm())
 
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editingRow) {
-        form.seqId = props.editingRow.seqId ?? ''
-        form.trainName = props.editingRow.trainName ?? ''
-        form.orgMan = props.editingRow.orgMan ?? ''
-        form.beginDate = toDateInputValue(props.editingRow.beginDate)
-        form.endDate = toDateInputValue(props.editingRow.endDate)
-      } else {
-        Object.assign(form, createForm())
-      }
+    if (!val) {
+      return
     }
+    // 先全量重置为初始态，再按编辑行回填：新增无残留，切换记录不串值
+    const initial = createInitialForm()
+    if (props.editingRow) {
+      initial.seqId = toFormIdValue(props.editingRow.seqId)
+      initial.trainName = props.editingRow.trainName ?? ''
+      initial.orgMan = toFormIdValue(props.editingRow.orgMan)
+      initial.beginDate = toDateInputValue(props.editingRow.beginDate)
+      initial.endDate = toDateInputValue(props.editingRow.endDate)
+    }
+    Object.assign(form, initial)
   },
   { immediate: true }
 )

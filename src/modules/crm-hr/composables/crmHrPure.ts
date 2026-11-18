@@ -173,18 +173,28 @@ export interface BatchCheckResult {
 }
 
 /**
+ * 读取行对象上指定字段的值（Reflect.get 安全访问，返回值标注为 unknown 防止 any 扩散）
+ * 泛型函数无法用字面量默认参数限定键名，故经本辅助函数按字符串键取值
+ */
+function readRowField(row: object, key: string): unknown {
+  return Reflect.get(row, key)
+}
+
+/**
  * 批量勾选前置校验：未选行 / 批量启用要求 state==0 / 批量停用要求 state==1
  * 复刻旧 util.js:594-627（删除不校验 state）
+ * 泛型签名：调用方直接传入具名实体数组（如 CrmStaffItem[]/PostItem[]）与真实主键名，
+ * 彻底告别「先强转成松散的字符串索引记录数组」的旧写法
  */
-export function checkBatchSelection(
-  rows: Array<Record<string, unknown>>,
+export function checkBatchSelection<T extends { state?: number | string | null }>(
+  rows: T[],
   op: BatchOp,
-  idName = 'id'
+  idName?: keyof T & string
 ): BatchCheckResult {
   if (!rows || rows.length === 0) {
     return { isOk: false, error: '请选择需要操作的信息！' }
   }
-  const ids = extractBatchIds(rows, idName)
+  const ids = extractBatchIds(rows, idName ?? 'id')
   if (ids.length === 0) {
     return { isOk: false, error: '请选择需要操作的信息！' }
   }
@@ -203,14 +213,26 @@ export function checkBatchSelection(
   return { isOk: true, error: '' }
 }
 
-/** 从选中行提取 id 数组并滤空（旧 util.checkBatchOption 的 param 部分） */
-export function extractBatchIds(
-  rows: Array<Record<string, unknown>>,
-  idName = 'id'
-): Array<number | string> {
-  return rows
-    .map((row) => row[idName])
-    .filter((id) => id !== undefined && id !== null && id !== '') as Array<number | string>
+/**
+ * 从选中行提取 id 数组并滤空（旧 util.checkBatchOption 的 param 部分）
+ * 重载①：调用方知晓真实主键名（keyof T & string），享受键名编译期校验；
+ * 重载②：兼容历史 object[] 调用点（idName 缺省为 'id'）
+ */
+export function extractBatchIds<T extends object>(
+  rows: T[],
+  idName: keyof T & string
+): Array<number | string>
+export function extractBatchIds(rows: object[], idName?: string): Array<number | string>
+export function extractBatchIds(rows: object[], idName = 'id'): Array<number | string> {
+  const ids: Array<number | string> = []
+  for (const row of rows) {
+    const id = readRowField(row, idName)
+    // 复刻旧 filter 语义：剔除 undefined / null / 空串（空串不触发 ??，必须显式判定）
+    if ((typeof id === 'number' || typeof id === 'string') && id !== '') {
+      ids.push(id)
+    }
+  }
+  return ids
 }
 
 /** 1/0 布尔标志展示（合同种类 isJoin 等） */
@@ -246,4 +268,30 @@ export function formatStationType(value: unknown): string {
 /** 字符串安全转换（LI-094：旧 v.toString() 在 null 时崩溃） */
 export function safeString(value: unknown): string {
   return value === null || value === undefined ? '' : String(value)
+}
+
+/**
+ * 非空取值（后端 Jackson2Object 全局 null -> "" 陷阱防御）
+ * 后端把 JSON null 序列化为空串，`val ?? fallback` 不会作用于空串、
+ * 裸 `Number('')` 更会变成 0；枚举/ID/主键回填一律经本函数显式判空后取兜底值
+ */
+export function pickNonEmpty<T>(value: T | '' | null | undefined, fallback: T): T {
+  return value !== '' && value != null ? value : fallback
+}
+
+/**
+ * 枚举/ID 下拉值归一化（el-select 按 === 严格匹配 v-model 与 :value）
+ * 后端 Integer 列经 Jackson 反序列化为数字、选项 :value 亦为数字，
+ * 历史字符串 "1" 与空串 "" 必须归一，否则编辑回显裸编码。
+ * 空串/null/undefined → fallback；有限数字 → 原样；纯整数字串 → Number；其余 → fallback
+ */
+export function toOptionNumber(value: unknown, fallback: number | ''): number | '' {
+  if (value === '' || value === null || value === undefined) {
+    return fallback
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : fallback
+  }
+  const text = String(value).trim()
+  return /^-?\d+$/.test(text) ? Number(text) : fallback
 }

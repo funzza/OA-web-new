@@ -176,11 +176,7 @@ export function useDutyManage() {
 
   /** 左栏批量删除（旧 batchDeleteType(1)：成功后同时刷新左右栏并清空两栏选中） */
   async function handleCateBatchDelete() {
-    const check = checkBatchSelection(
-      selectedCateRows.value as unknown as Array<Record<string, unknown>>,
-      'delete',
-      'postCateId'
-    )
+    const check = checkBatchSelection(selectedCateRows.value, 'delete', 'postCateId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
@@ -194,12 +190,7 @@ export function useDutyManage() {
     } catch {
       return
     }
-    await deletePostCateBatchApi(
-      extractBatchIds(
-        selectedCateRows.value as unknown as Array<Record<string, unknown>>,
-        'postCateId'
-      )
-    )
+    await deletePostCateBatchApi(extractBatchIds(selectedCateRows.value, 'postCateId'))
     ElMessage.success('删除成功！')
     clearCateSelection()
     clearPostSelection()
@@ -249,9 +240,7 @@ export function useDutyManage() {
     } catch {
       return
     }
-    await deletePostApi(
-      extractBatchIds(selectedPostRows.value as unknown as Array<Record<string, unknown>>, 'postId')
-    )
+    await deletePostApi(extractBatchIds(selectedPostRows.value, 'postId'))
     ElMessage.success('删除成功！')
     postQuery.pageNo = 1
     loadPostData()
@@ -259,11 +248,7 @@ export function useDutyManage() {
 
   /** 右栏批量启用/停用（旧 batchDeleteType(2)(3)，经 enablePostBatch/disablePostBatch） */
   async function handlePostBatch(op: 'enable' | 'disable') {
-    const check = checkBatchSelection(
-      selectedPostRows.value as unknown as Array<Record<string, unknown>>,
-      op,
-      'postId'
-    )
+    const check = checkBatchSelection(selectedPostRows.value, op, 'postId')
     if (!check.isOk) {
       ElMessage.warning(check.error)
       return
@@ -278,10 +263,7 @@ export function useDutyManage() {
     } catch {
       return
     }
-    const ids = extractBatchIds(
-      selectedPostRows.value as unknown as Array<Record<string, unknown>>,
-      'postId'
-    )
+    const ids = extractBatchIds(selectedPostRows.value, 'postId')
     if (op === 'enable') {
       await enablePostBatchApi(ids)
       ElMessage.success('启用成功！')

@@ -6,12 +6,14 @@
  * :287-289（okActv）、:520-538,554-585（打开/回填/保存）
  * LI-094 ①：旧 onRecordOk:554-563 在 `let data` 声明前调用 validateForm(data) 抛 ReferenceError，
  * 培训记录新增/修改完全不可用；新实现先组装载荷再校验/提交，保存链路正常。
+ * T-0064：重开/切换记录先走 createInitialForm() 全量重置再回填，
+ * 杜绝残留上一条记录的主键 ID 与字段；ID 回填走 toFormIdValue 显式空串守卫。
  */
 import { computed, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { toDateInputValue, validateDateRange } from '../composables/crmHrPure'
-import { buildTrainRecordPayload } from '../composables/trainingPure'
+import { buildTrainRecordPayload, toFormIdValue } from '../composables/trainingPure'
 import type { TrainRecordItem, TrainRecordSavePayload } from '@/api/crm/hr'
 import type { TrainRecordFormModel } from '../types'
 
@@ -37,8 +39,8 @@ const visible = computed({
 
 const title = computed(() => (props.editingRow ? '修改培训记录' : '添加培训记录'))
 
-/** 旧 recordData：5 个必填字段 */
-function createForm() {
+/** 全量初始表单（LI-094：重开必须整体重置，严禁残留上一条记录 seqId/字段） */
+function createInitialForm(): TrainRecordFormModel {
   return {
     seqId: '',
     trainName: '',
@@ -49,23 +51,25 @@ function createForm() {
   }
 }
 
-const form = reactive<TrainRecordFormModel>(createForm())
+const form = reactive<TrainRecordFormModel>(createInitialForm())
 
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editingRow) {
-        form.seqId = props.editingRow.seqId ?? ''
-        form.trainName = props.editingRow.trainName ?? ''
-        form.beginDate = toDateInputValue(props.editingRow.beginDate)
-        form.endDate = toDateInputValue(props.editingRow.endDate)
-        form.checkResult = props.editingRow.checkResult ?? ''
-        form.appraisalResult = props.editingRow.appraisalResult ?? ''
-      } else {
-        Object.assign(form, createForm())
-      }
+    if (!val) {
+      return
     }
+    // 先全量重置为初始态，再按编辑行回填：新增无残留，切换记录不串值
+    const initial = createInitialForm()
+    if (props.editingRow) {
+      initial.seqId = toFormIdValue(props.editingRow.seqId)
+      initial.trainName = props.editingRow.trainName ?? ''
+      initial.beginDate = toDateInputValue(props.editingRow.beginDate)
+      initial.endDate = toDateInputValue(props.editingRow.endDate)
+      initial.checkResult = props.editingRow.checkResult ?? ''
+      initial.appraisalResult = props.editingRow.appraisalResult ?? ''
+    }
+    Object.assign(form, initial)
   },
   { immediate: true }
 )
@@ -86,7 +90,7 @@ function handleSubmit() {
     ElMessage.warning('请完整填写必填项')
     return
   }
-  // 旧 Training.vue:388-420：开始时间不能大于结束时间
+  // 旧 Training.vue:388-420：开始时间不能大于结束日期
   const rangeCheck = validateDateRange(form.beginDate, form.endDate)
   if (!rangeCheck.isOk) {
     ElMessage.warning(rangeCheck.error)

@@ -33,24 +33,33 @@ const visible = computed({
 const title = computed(() => (props.editingRow ? '编辑职务类型' : '添加职务类型'))
 
 /** 旧 typeData：sort 默认 '10' */
-function createForm() {
+function createInitialForm() {
   return { postCateId: '', shortName: '', fullName: '', sort: 10 }
 }
 
-const form = reactive<PostCateFormModel>(createForm())
+/**
+ * Jackson2Object 空串防御：后端全局把 null 序列化为 ''，
+ * 严禁裸写 Number('')（会得 0）或仅用 ??（'' 不触发 ??）
+ */
+function toSortNumber(value: number | string | undefined): number {
+  return value !== '' && value != null && Number.isFinite(Number(value)) ? Number(value) : 10
+}
+
+const form = reactive<PostCateFormModel>(createInitialForm())
 
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editingRow) {
-        form.postCateId = props.editingRow.postCateId ?? ''
-        form.shortName = props.editingRow.shortName ?? ''
-        form.fullName = props.editingRow.fullName ?? ''
-        form.sort = Number(props.editingRow.sort ?? 10)
-      } else {
-        Object.assign(form, createForm())
-      }
+    if (!val) {
+      return
+    }
+    // 铁律5：弹窗重开先全量重置，杜绝残留上一条记录主键 ID
+    Object.assign(form, createInitialForm())
+    if (props.editingRow) {
+      form.postCateId = props.editingRow.postCateId ?? ''
+      form.shortName = props.editingRow.shortName ?? ''
+      form.fullName = props.editingRow.fullName ?? ''
+      form.sort = toSortNumber(props.editingRow.sort)
     }
   },
   { immediate: true }

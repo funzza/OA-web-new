@@ -33,7 +33,7 @@ const visible = computed({
 const title = computed(() => (props.editingRow ? '编辑员工状态' : '添加员工状态'))
 
 /** 表单默认值（旧 formData：state 默认开、isDisable 默认关、sort 默认 '0'） */
-function createForm(): StaffStateFormModel {
+function createInitialForm(): StaffStateFormModel {
   return {
     stateId: '',
     stateName: '',
@@ -44,22 +44,31 @@ function createForm(): StaffStateFormModel {
   }
 }
 
-const form = reactive<StaffStateFormModel>(createForm())
+/**
+ * Jackson2Object 空串防御：后端全局把 null 序列化为 ''，
+ * 严禁裸写 Number('')（会得 0）或仅用 ??（'' 不触发 ??）
+ */
+function toSortNumber(value: number | string | undefined): number {
+  return value !== '' && value != null && Number.isFinite(Number(value)) ? Number(value) : 0
+}
+
+const form = reactive<StaffStateFormModel>(createInitialForm())
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editingRow) {
-        form.stateId = props.editingRow.stateId ?? ''
-        form.stateName = props.editingRow.stateName ?? ''
-        form.sort = Number(props.editingRow.sort ?? 0)
-        form.remark = props.editingRow.remark ?? ''
-        // 旧 editState:387-399：state 1→true 否则 false；isDisable 0→false 否则 true
-        form.state = String(props.editingRow.state ?? '') === '1'
-        form.isDisable = String(props.editingRow.isDisable ?? '0') !== '0'
-      } else {
-        Object.assign(form, createForm())
-      }
+    if (!val) {
+      return
+    }
+    // 铁律5：弹窗重开先全量重置，杜绝残留上一条记录主键 ID 与开关态
+    Object.assign(form, createInitialForm())
+    if (props.editingRow) {
+      form.stateId = props.editingRow.stateId ?? ''
+      form.stateName = props.editingRow.stateName ?? ''
+      form.sort = toSortNumber(props.editingRow.sort)
+      form.remark = props.editingRow.remark ?? ''
+      // 旧 editState:387-399：state 1→true 否则 false；isDisable 0→false 否则 true
+      form.state = String(props.editingRow.state ?? '') === '1'
+      form.isDisable = String(props.editingRow.isDisable ?? '0') !== '0'
     }
   },
   { immediate: true }

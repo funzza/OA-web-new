@@ -69,7 +69,6 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     vi.spyOn(instApi, 'listBidProcApi').mockResolvedValue([])
     const mockStaffDetail: StaffDetailInfo = {
       staffId: 1001,
-      staffName: '张三',
       haveAnnualVacation: 1
     }
     vi.spyOn(staffApi, 'getStaffInfoDetailApi').mockResolvedValue(mockStaffDetail)

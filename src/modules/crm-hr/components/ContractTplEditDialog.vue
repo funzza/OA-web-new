@@ -12,7 +12,7 @@ import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { UploadedFileItem } from '@/api/file'
-import { safeString } from '../composables/crmHrPure'
+import { safeString, toOptionNumber } from '../composables/crmHrPure'
 import type { ContractTplItem, ContractTplSavePayload } from '@/api/crm/hr'
 import type { ContractTplFormModel } from '../types'
 
@@ -41,7 +41,7 @@ const visible = computed({
 const title = computed(() => (props.editingRow ? '修改合同模板' : '添加合同模板'))
 
 /** 旧 templetData + files{filePath,fileId,fileName} */
-function createForm() {
+function createInitialForm() {
   return {
     tplId: '',
     tplName: '',
@@ -52,23 +52,26 @@ function createForm() {
   }
 }
 
-const form = reactive<ContractTplFormModel>(createForm())
+const form = reactive<ContractTplFormModel>(createInitialForm())
 
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editingRow) {
-        // LI-094：null 安全转换（旧 editTemplet:648-654 对 null 调 toString 崩溃）
-        form.tplId = props.editingRow.tplId ?? ''
-        form.tplName = safeString(props.editingRow.tplName)
-        form.tplType = safeString(props.editingRow.tplType)
-        form.tplFileId = props.editingRow.tplFileId ?? ''
-        form.fileName = safeString(props.editingRow.fileName)
-        form.filePath = safeString(props.editingRow.filePath)
-      } else {
-        Object.assign(form, createForm())
-      }
+    if (!val) {
+      return
+    }
+    // 铁律5：弹窗重开先全量重置，杜绝残留上一条记录主键 ID 或附件态
+    Object.assign(form, createInitialForm())
+    if (props.editingRow) {
+      // LI-094：null 安全转换（旧 editTemplet:648-654 对 null 调 toString 崩溃）
+      form.tplId = props.editingRow.tplId ?? ''
+      form.tplName = safeString(props.editingRow.tplName)
+      // 后端 tpl_type 为 Integer（DefStaffContractTpl.java:30-31），字典 keyValue 可能为
+      // 字符串（旧 Contract.vue:95 裸用 item.keyValue），两侧统一归一为数字后才能命中
+      form.tplType = toOptionNumber(props.editingRow.tplType, '')
+      form.tplFileId = props.editingRow.tplFileId ?? ''
+      form.fileName = safeString(props.editingRow.fileName)
+      form.filePath = safeString(props.editingRow.filePath)
     }
   },
   { immediate: true }
@@ -128,7 +131,7 @@ function handleSubmit() {
             v-for="item in tplTypeOptions"
             :key="String(item.value)"
             :label="item.label"
-            :value="item.value"
+            :value="toOptionNumber(item.value, '')"
           />
         </el-select>
       </el-form-item>
