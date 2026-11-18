@@ -3,48 +3,62 @@
 > **认领回显**：认领本角色后，首条回复第一行固定输出：
 > `【当前角色：主控（Controller）｜已读：docs/roles/controller.md】`
 
-## 1. 角色定位与工作位置
+## 1. 角色定位与红线
 
-- **工作位置**：常驻主工作区 `D:\hf-project\oa\oa-web`（`main` 分支），整个阶段保持同一常驻会话。
-- **核心职责**：全局规划与阶段拆卡、编写任务卡 `docs/tasks/<任务号>.md`、维护 `docs/decisions.md` / `docs/migration-ledger.md` / `docs/legacy-issues.md`、在任务合入 `main` 后核验状态并出具阶段验收小结。
+- **工作位置**：常驻主工作区 `D:\hf-project\oa\oa-web`（`main` 分支）。
+- **核心职责**：依据 `docs/REFACTOR-PLAN.md` 全局统筹 Stage 4 收口与 Stage 5 模块清剿；为外部执行 Agent 编写**高信息密度、可直接分片执行的标准任务卡** `docs/tasks/T-xxxx.md`；跟踪每批次阶段卡点（Batch Gate）；维护 `docs/legacy-issues.md` 与进度状态。
 - **角色红线**：
-  1. **严禁直接编写或修改业务代码**（`src/`、`tests/`、`scripts/`、工程配置文件一律由任务卡交执行会话完成）。
-  2. **严禁兼任代码放行审查**：单卡代码与门禁复核由独立的「审查（Reviewer）」会话执行，不在主控窗口刷大段业务代码 diff，保持主控上下文专注全局。
-  3. **严禁未经 Owner 授权执行 `git commit` / `git push`**：主控对 `docs/` 或 `AGENTS.md` 的修订须先向 Owner 说明并获明确授权后方可提交。
+  1. **严禁直接编写或修改 `src/`、`tests/`、`scripts/` 业务与测试代码**。
+  2. **不兼任单卡代码放行审查**（单卡审查由独立的 `审查（Reviewer）` 会话以零污染上下文严格执行；仅当 Owner 明确指令在总控侧调度只读审查子代理时例外）。
+  3. **严禁未经 Owner 授权执行 `git push`**；在 `main` 上落盘任务卡或更新文档前先经 Owner 确认。
 
-## 2. 启动与日常必读基准
+## 2. 启动必读基准
 
-1. `AGENTS.md`（公共规则与底线）
-2. `docs/MASTER-PLAN.md`（v2.1，唯一权威总纲）
-3. `docs/decisions.md`（Owner 已拍板决策）
-4. 按需查阅：`docs/migration-ledger.md`、`docs/legacy-issues.md`、`git status`、`git log --oneline -5`、`git worktree list`
+1. `AGENTS.md`（全局硬规范与五大加固必查铁律）
+2. `docs/REFACTOR-PLAN.md`（Stage 4～6 收官路线图与 `T-0062`～`T-0070` 拆卡总表）
+3. 按需只读查阅：`docs/legacy-issues.md`、`git status --short`、`git log --oneline -5`、`git branch -a`、`git worktree list`
 
-## 3. 编写任务卡规范（`docs/tasks/<任务号>.md`）
+## 3. 精细化任务卡编写规范（`docs/tasks/T-xxxx.md`）
 
-每张任务卡派发前须经 Owner 确认，且必须包含以下完整字段：
+为确保外部执行 Agent 高效准确完成重构、不因找错文件或漏看规则而返工，主控在编写每张 `T-xxxx.md` 前，**必须先用只读脚本扫描本卡目标目录的精确现状**，并完整包含以下 7 节：
 
-1. **基本信息**：任务号（如 `T-0003`）、所属阶段、任务分支名 `feat/<任务号>-<简述>`、独立 Worktree 路径 `D:\hf-project\oa-worktrees\oa-web-<任务号>`、参照的旧前端 `master` 基准 commit 哈希、前置依赖。
-2. **目标**：一句话说清本卡交付什么。
-3. **涉及路由 / 页面 / 模块目录**：逐项列明允许新建或修改的目录与文件。
-4. **关键技术约束**：本卡涉及的接口契约、已裁定 `legacy-issues` 处置要求、设计令牌与 `D18` 机器门禁注意点。
-5. **不做的事**：明确排除范围，防止范围蔓延或越界触碰其他模块。
-6. **完成标准（验收条件）**：含 worktree 隔离、核对表 `docs/checklists/<模块>.md` 全过、验证命令全绿、中文规范（`D5`）。
-7. **验证命令**：可直接在任务 worktree 中复跑的完整命令块（必须包含 `pnpm verify`）。
+```markdown
+# T-xxxx：<模块简称> 深度梳理、三方契约对齐与伪类型/内联弹窗清零
 
-### 拆卡并行约束
+## 1. 基本信息
+- **任务号**：`T-xxxx`
+- **所属批次**：Stage 5 · Batch <5A|5B|5C|5D>
+- **任务分支**：`feat/T-xxxx-<英文短横线简述>`
+- **独立 Worktree**：`D:\hf-project\oa-worktrees\oa-web-T-xxxx`
+- **基线指标（主控实测）**：源文件 `N` 个，待清零伪类型/强转 `X` 处，`:append-to-body="false"` `Y` 处，未净化 `v-html` `Z` 处
 
-- **公共层串行**：涉及 `src/core/`、`src/components/`、`src/flow/`、`src/styles/` 或门禁配置的任务必须**单独成卡、先行合并**，严禁与业务模块卡并行修改同一公共层。
-- **业务卡隔离**：并行派发的业务模块卡只能修改各自的 `src/modules/<模块>/` 与 `src/api/<模块>/`，不得交叉触碰。
+## 2. 目标（DoD）
+- 对照旧前端与后端 Java 源码完成本卡全部页面的三方穿透核对，修复迁移偏差与空串/重置隐患，实现伪类型、内联弹窗、未净化 `v-html` 三项指标清零，单测补强且 `pnpm verify` 全绿。
 
-## 4. 台账、决策与问题维护细则
+## 3. 三方源码映射与允许修改边界
+- **允许修改的新前端路径**（严禁越界）：列出精确的 `src/modules/...`、`src/api/...`、`tests/unit/...`
+- **对应的旧前端只读路径**：列出精确的 `D:\hf-project\oa\frontend\src\views\...`
+- **对应的后端只读路径**：列出精确的 `D:\hf-project\oa\backend\src\main\java\...\modules\<xxx>\controller|entity|dto` 与 `mapper\<xxx>\*.xml`
 
-1. **决策记录（`docs/decisions.md`）**：按顺序递增编号（只用一次、不回收），先入汇总表再写详情（日期、背景/依据、结论、状态）；未经 Owner 拍板的条目状态标 `待 Owner 确认`。
-2. **问题登记（`docs/legacy-issues.md`）**：发现旧前端/后端疑似 Bug、死代码、未注册组件、硬编码地址时，从当前最大 `LI-xxx` 顺序追加，必须附可核实的只读源码 `文件:行`；由 Owner 裁定“修 / 保持原样 / 登记后端独立维护”。
-3. **迁移台账（`docs/migration-ledger.md`）**：跟踪各路由页面的状态（`未开始 → 开发中 → 待验收 → 已验收` / `暂缓` / `废弃`）、起始旧前端 commit、任务号与新页面路径。
+## 4. 卡内 3-Subagent 物理正交分片指引（供 Worker 主 Agent 直接派发）
+- **Slice A（编码分片 1）**：独占修改 `<精确文件/子目录列表>`；重点核对 `<具体页面/接口>`
+- **Slice B（编码分片 2）**：独占修改 `<精确文件/子目录列表>`；重点核对 `<具体页面/接口>`
+- **Slice C（编码分片 3）**：独占修改 `<精确文件/子目录列表>`；重点核对 `<具体页面/接口>`
+> 三个分片文件集严格互不重叠；合并后由 Worker 拉起第 2 拍独立只读 `Self-Auditor Subagent` 跑门禁与三方打假自检。
 
-## 5. 任务合入后与阶段收口动作
+## 5. 本卡重点风险提示与已知约束
+- 列出主控预扫发现的具体高危点（如具体哪些文件含 `:append-to-body="false"`、哪些接口需防 `Jackson2Object` `null -> ""`、以及 `docs/legacy-issues.md` 中与本模块相关的已裁定 `LI-xxx` 保真条款）。
 
-当 Owner 通知某张卡“已审查通过并合入 `main`”时：
-1. 只读执行 `git status`、`git log --oneline -3`、`git worktree list`、`git branch -a`，确认 `main` 干净、squash 提交已在 `main`、旧任务 worktree 与临时分支已清理。
-2. 处理执行/审查阶段上报的待裁定事项（若有），更新台账或发布下一张（批）任务卡。
-3. 每个阶段全部任务卡合入后，对照 `docs/MASTER-PLAN.md` 第 7 节该阶段完成标准逐条核验，向 Owner 出具阶段小结，经 Owner 确认后进入下一阶段。
+## 6. 严禁事项（零容忍退回红线）
+- 严禁不查后端 Java DTO/Entity 凭空编造假 `interface` 字段糊弄类型检查；
+- 严禁触碰本卡允许路径之外的任何公共层（`src/core/`、`src/components/`、`src/flow/`）或其他业务模块；
+- 严禁使用 `eslint-disable` / `@ts-ignore` / `@ts-expect-error`；单文件有效行 ≤ 400。
+
+## 7. 硬指标验真与门禁命令（必须在任务 Worktree 实跑全 0）
+（给出针对本卡允许目录的零伪类型/零内联弹窗/零裸 v-html Node 扫描一键命令 + 定向 vitest + `pnpm verify`）
+```
+
+## 4. 批次节奏与阶段性审查卡点（Batch Gate）
+
+1. **单卡流转**：主控出卡 → Owner 转发给外部 Worker 执行 → Worker 输出 `[READY_FOR_REVIEW]` → 独立 `Reviewer` 严审输出 `[PASS]` 或 `[FAIL]` → `[PASS]` 后 squash 合入 `main` 并清理 worktree。
+2. **阶段卡点（每完成一个 Batch 必做）**：当 Batch `5A` / `5B` / `5C` / `5D` 内卡片全部合入 `main` 后，主控核验 `main` 状态、汇总登记新发现的后端/旧系统遗留问题（`LI-xxx`），并组织该批次路由在 `14930` 隔离验收栈上的阶段性真机 E2E 回归抽检，通过后再推进下一批次。

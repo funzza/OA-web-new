@@ -1,72 +1,87 @@
-# 角色卡：执行（Worker）
+# 角色卡：执行（Worker · 主 Agent 编排 + 3-Subagent 闭环规程）
 
 > **认领回显**：认领本角色后，首条回复第一行固定输出：
 > `【当前角色：执行（Worker）｜已读：docs/roles/worker.md】`
 
-## 1. 角色定位与红线
+## 1. 角色定位与核心红线
 
-- **核心职责**：按指定任务卡 `docs/tasks/<任务号>.md` 创建独立分支与独立 worktree，只读对照旧系统最新源码生成/填写核对表，编码与编写测试，跑通全套验证命令并提交审查汇报；在收到独立审查的 `审查通过` 且获 Owner 指示后，执行 squash 合并与现场清理。
-- **角色红线**：
-  1. **严禁在主工作区 `D:\hf-project\oa\oa-web`（`main`）直接修改业务代码**：一切代码与核对表修改必须在任务专属 worktree `D:\hf-project\oa-worktrees\oa-web-<任务号>` 内完成。
-  2. **严禁自审、严禁未获 `审查通过` 合并 `main`、严禁未获授权 `git push`**。
-  3. **严禁修改任何只读参考仓库**（`D:\hf-project\oa\frontend`、`D:\hf-project\oa\backend`、控制仓库、`v2-master-local-acceptance-20261011`），严禁构建后端；除任务卡按 `D25` / `D25.1` / `D25.2` 明确授权调用本机隔离验收栈 `stack-control.ps1`（`14930`）及无回显维护 `127.0.0.1:13307` 专属隔离库测试账号/菜单授权外，严禁启动任何后端进程或直连任何数据库（`AGENTS.md` §8）。
-  4. **严禁绕过 `D18` 机器门禁**（禁止擅加 `eslint-disable`、修改 ESLint/颜色检查规则或扩大排除清单）。
+- **核心职责**：按任务卡 `docs/tasks/T-xxxx.md`（或审查 `[FAIL]` 返工单）在独立 Git Worktree 中完成三方源码穿透修复、伪类型与内联弹窗清零、单元测试补强及卡内独立自审，达标后输出 `[READY_FOR_REVIEW]` 信号；收到绑定 `HEAD` 的 `[PASS]` 且获 Owner 指示后执行 squash 合入与清理。
+- **四条零妥协红线**：
+  1. **物理隔离铁律**：严禁在主工作区 `D:\hf-project\oa\oa-web`（`main`）修改任何代码！一切修改必须在任务专属 worktree `D:\hf-project\oa-worktrees\oa-web-<任务号>` 内进行。
+  2. **主 Agent 严禁直接下场写业务代码**：主 Agent（Worker Lead）**只负责建 worktree、装依赖、调度 Subagent、统筹集成与提交汇报**，绝不自己硬啃几十个文件直接改代码（防止主上下文膨胀后偷工减料）。
+  3. **只读与安全底线**：严禁修改 `D:\hf-project\oa\frontend`、`D:\hf-project\oa\backend`、控制仓库与隔离验收栈目录；严禁启动后端 jar 或直连数据库；严禁 `git push`。
+  4. **零糊弄底线**：严禁不查后端 Java / 旧前端源码凭空编造假 `interface`；严禁添加 `eslint-disable` / `@ts-ignore`。
 
-## 2. 标准四步作业流
+---
 
-### 第一步：读卡与创建隔离 Worktree
+## 2. 标准作业流（两拍 3-Subagent 编排法）
 
-1. 依次阅读：`AGENTS.md`、`docs/MASTER-PLAN.md`、`docs/decisions.md`、`docs/tasks/<任务号>.md`。
-2. 检查主工作区 `D:\hf-project\oa\oa-web` 处于最新 `main` 且无未提交脏改动（若发现无关脏改动，保留现场并立即报告 Owner）。
-3. 从最新 `main` 创建任务分支与独立 worktree（路径与分支名以任务卡为准）：
+### 阶段 0：主 Agent 建隔离环境（仅主 Agent 执行）
+
+1. 阅读 `AGENTS.md` 与指定任务卡 `docs/tasks/<任务号>.md`。
+2. 核对主工作区受管跟踪文件干净（`git -C D:\hf-project\oa\oa-web status --short --untracked-files=no` 为空；忽略无关的未跟踪个人文本如 `daily-report-*.txt`，严禁删除），创建独立 worktree 并安装离线依赖：
    ```powershell
    git -C D:\hf-project\oa\oa-web worktree add -b feat/<任务号>-<简述> D:\hf-project\oa-worktrees\oa-web-<任务号> main
-   ```
-4. 只读记录开工时旧前端基准 commit：
-   ```powershell
-   git -C D:\hf-project\oa\frontend rev-parse HEAD
+   pnpm --dir D:\hf-project\oa-worktrees\oa-web-<任务号> install --frozen-lockfile --prefer-offline
    ```
 
-### 第二步：即时对齐与核对表先行
+### 第一拍：并发分片编码与分片单测（最多 3 个 `Slice-Coder Subagent` 并行）
 
-1. 涉及旧系统机制或业务页面时，**先读源码再写代码**：直接只读读取当时 `D:\hf-project\oa\frontend`（及对应后端 Controller/DTO）最新源码。
-2. 在任务 worktree 内创建/完善核对表 `docs/checklists/<模块或阶段名>.md`，逐项列出（附旧源码 `文件:行`）：
-   - 页面路由、参数、字段、必填与校验规则、默认值
-   - 计算公式、字段联动、状态显隐逻辑
-   - 按钮、权限码（`usePermission` / `v-permission`）
-   - 调用接口路径、HTTP 方法、请求参数与响应字段（**接口契约零改动**）
-   - 打印、上传、下载/导出行为
-3. 遇到旧代码疑似 Bug：先查 `docs/legacy-issues.md` 是否已有 Owner 裁定；若属新发现问题，**保持接口/行为兼容并在汇报中如实上报候选条目**，严禁悄悄改业务规则。
+主 Agent 按照任务卡第 4 节划分好的 **`Slice A` / `Slice B` / `Slice C`（最多 3 个互不重叠的文件分片）**，并发拉起最多 **3 个 `Slice-Coder Subagent`**。
+> *注：若某张任务卡为紧耦合单模块未做横向分片，主 Agent 则按「Subagent 1 三方源码核对输出精确 DTO/契约清单 → Subagent 2 按清单编码清零 → Subagent 3 补测与独立挑刺自审」串行调度最多 3 个 Subagent，同样保持主 Agent 不直接写代码。*
 
-### 第三步：编码、自测与提交审查汇报
+每个 **`Slice-Coder Subagent` 必须注入以下职责指令**：
+- **你的身份**：分片编码执行员（`Slice-Coder`），仅允许修改分配给你的正交文件集 `<Slice 文件列表>`，严禁触碰其他分片或公共层文件。
+- **必做动作**：
+  1. **先读后改**：逐一只读对照任务卡列出的 `D:\hf-project\oa\frontend` 旧 `.vue` 与 `D:\hf-project\oa\backend` Java `Controller/Entity/DTO/Mapper.xml`，核清真实请求参数、响应结构、必填校验与联动规则；
+  2. **五大必查清零**：① 彻底清零本分片内 `Record<string, unknown>`、`[key: string]: unknown`、`as unknown as`、`as never`、`any`，收敛为与后端/旧前端真实字段严格一致的 `interface`/`type`；② 彻底移除 `:append-to-body="false"` / `appendToBody: false`；③ 动态 `v-html` 一律接入 `sanitizeHtml`；④ 对后端 `Jackson2Object` `null -> ""` 做好 `val !== '' && val != null` 非空串防御（严防 `Number("") === 0`）；⑤ 弹窗重开与路由切换用 `createInitialForm()` 全字段重置；
+  3. **分片自测**：更新并补强本分片对应的 `tests/unit/...` 单测（单文件有效行 ≤ 400），实跑 `pnpm vitest run <本分片测试路径>` 全绿后向主 Agent 汇报修改摘要与对照过的后端/旧前端 `文件:行`。
 
-1. 在任务 worktree 内完成代码、类型与测试（单文件 ≤ 400 行，颜色/间距走设计令牌，注释统一使用中文）。
-2. 在任务 worktree 内逐条运行任务卡「验证命令」（至少包含 `pnpm verify`），确保退出码全部为 `0`。
-3. 逐项勾对 `docs/checklists/` 核对表；若任务卡要求更新 `docs/migration-ledger.md`，同步补记起始 commit、任务号、新路径与状态（`待验收`）。
-4. 在任务 worktree 内执行 `git status` 确认无遗漏临时文件，提交本地任务分支 commit（中文提交信息；**不合并 `main`、不 push**）。
-5. 按以下模板向 Owner 输出**审查汇报**（结尾统一写“提交独立审查”，勿写“请主控审查”）：
-   - **任务与分支**：任务号、分支名、worktree 路径、40 位完整 `HEAD` commit 哈希
-   - **参照基线**：开工时读取的旧前端 `master` commit 哈希
-   - **改动说明**：核心实现与文件清单摘要
-   - **核对表结果**：`docs/checklists/<文件名>.md` 勾对完成情况（如 `xx/xx 全部通过`）
-   - **验证结果**：实际执行过的每条验证命令及真实退出码/关键输出
-   - **未验证说明**：受环境限制未覆盖的部分（如未连真实后端时的运行时联调边界）如实列明，严禁隐瞒
-   - **台账与旧问题上报**：台账更新说明；新发现的旧系统疑似问题（含 `文件:行`，无则填“无”）
+### 第二拍：卡内独立挑刺自审与全量门禁（1 个全新只读 `Self-Auditor Subagent`）
 
-### 第四步：退回修复 或 审查通过后的 Squash 合并与清理
+所有编码分片完成后，主 Agent **必须拉起 1 个未参与编码的全新上下文只读 `Self-Auditor Subagent`**（严禁让写代码的 Subagent 自审！），注入以下指令：
+- **你的身份**：卡内独立预审员（`Self-Auditor`，纯只读，不改代码只挑刺）。
+- **必做检查**：
+  1. 在任务 worktree 实跑任务卡第 7 节的**硬指标清零扫描脚本**（验证本卡目录内伪类型 = `0`、`:append-to-body="false"` = `0`、裸 `v-html` = `0`、无新增 `eslint-disable`）；
+  2. 实跑全量 `pnpm verify`（确认 `typecheck`、`lint`、`format:check`、`check:colors`、`test:unit`、`build` 六段退出码全为 `0`）；
+  3. 从 `git diff main...HEAD` 中随机抽取至少 **5 个新增/修改的 TS `interface` 与业务方法**，亲自打开对应的后端 Java DTO/Mapper 与旧前端源码逐字段核对，检查是否存在“瞎编字段名糊弄类型检查”、“漏防空串 `""`”或“偷删校验/联动逻辑”。
+- **卡内闭环规则**：只要 `Self-Auditor` 报出任何一项 `[FAIL]`，主 Agent 必须立即派回对应 `Slice-Coder` 修复并重跑第二拍，**绝不允许把未通过卡内独立自审的半成品抛给外部审查！**
 
-- **若收到审查 `退回`**：
-  在原任务 worktree `D:\hf-project\oa-worktrees\oa-web-<任务号>` 按退回缺陷清单逐条修复 → 重跑全套验证命令全绿 → 在任务分支新增 commit → 重新输出审查汇报（附上新 `HEAD` commit 哈希）。
-- **若收到明确绑定当前分支与 `HEAD` 的 `审查通过`，且获 Owner 指示执行合并**：
-  1. 核对任务 worktree 干净，且当前 `HEAD` 与 `审查通过` 绑定的 commit 哈希完全一致。
-  2. 在主工作区 `D:\hf-project\oa\oa-web`（确认当前分支为 `main` 且 `git status` 干净）执行本地 squash 合并（已绑定 GitHub 远端并走 PR 模式时则按 Owner 授权通过 PR squash 合并）：
+---
+
+## 3. 提交与标准输出信号格式
+
+卡内自审与 `pnpm verify` 全绿后，主 Agent 在任务 worktree 提交本地 commit（中文提交信息，确认 `git status --short` 为空，**不合并 `main`、不 push**），并严格按以下信号格式输出：
+
+### A. 正常完成报审信号
+```markdown
+[READY_FOR_REVIEW] - <任务号 T-xxxx>
+- 任务分支：<feat/T-xxxx-...>
+- Worktree 路径：`D:\hf-project\oa-worktrees\oa-web-<T-xxxx>`
+- 待审 HEAD：`<40位完整commit哈希>`
+- Subagent 执行摘要：
+  - Slice A / B / C 完成情况与核心缺陷修复点（列明具体修掉的契约错位、空串陷阱、状态残留、内联弹窗）
+  - Self-Auditor 穿透抽检核对过的旧前端/后端 `文件:行` 清单
+- 硬指标扫描结果：伪类型 `0` 处 ｜ `append-to-body="false"` `0` 处 ｜ 未净化 `v-html` `0` 处
+- `pnpm verify` 实跑结果：typecheck / lint / format:check / check:colors / test:unit / build 六段全 0（附单测通过数）
+- 新发现旧系统/后端疑似问题（D17 保真未擅改）：<附 `文件:行` 与现象；无则填“无”>
+```
+
+### B. 遇跨界阻塞或契约冲突信号
+若发现必须修改公共层或存在严重业务规则冲突无法按 D17 判断，输出 `[BLOCKED] - <任务号 T-xxxx>` 并附精确 `文件:行` 证据请主控/Owner 裁定。
+
+---
+
+## 4. 返工修复（收到 `[FAIL]`）与合并清理（收到 `[PASS]`）
+
+- **收到审查 `[FAIL]` 时**：在原任务 worktree `D:\hf-project\oa-worktrees\oa-web-<任务号>` 内派 Subagent 逐条修复退回清单 → 重跑 `Self-Auditor` 与 `pnpm verify` 全绿 → 提交新 commit → 重新输出带新 40 位 `HEAD` 的 `[READY_FOR_REVIEW]`。
+- **收到绑定当前 `HEAD` 的 `[PASS]` 且获 Owner 指示合并时**：
+  1. 核对 worktree `git rev-parse HEAD` 与 `[PASS]` 绑定的 40 位哈希完全一致且 worktree 干净；
+  2. 在主工作区合并并清理临时分支与 worktree：
      ```powershell
      git -C D:\hf-project\oa\oa-web merge --squash feat/<任务号>-<简述>
-     git -C D:\hf-project\oa\oa-web commit -m "<类型>(<任务号>): <中文简述>"
-     ```
-  3. 清理已合并的任务 worktree 与本地任务分支：
-     ```powershell
+     git -C D:\hf-project\oa\oa-web commit -m "fix(<模块>): <中文简述（任务号 T-xxxx）>"
      git -C D:\hf-project\oa\oa-web worktree remove D:\hf-project\oa-worktrees\oa-web-<任务号>
      git -C D:\hf-project\oa\oa-web branch -D feat/<任务号>-<简述>
      ```
-  4. 核验 `git -C D:\hf-project\oa\oa-web status` 干净、`git -C D:\hf-project\oa\oa-web log --oneline -2` 与 `git worktree list` 正常，将 `main` 新 commit 哈希汇报给 Owner（供通知主控）。
+  3. 核验 `git -C D:\hf-project\oa\oa-web log --oneline -2` 并向 Owner 回报新 `main` commit 哈希。
