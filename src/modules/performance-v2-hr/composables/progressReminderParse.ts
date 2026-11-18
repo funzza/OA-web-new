@@ -74,9 +74,29 @@ export function isProgressResponseError(error: unknown): boolean {
   )
 }
 
-/** 可空服务端编号：null 或十进制字符串（旧 :487-489） */
+/** 催办异常对象明细线结构 */
+interface ReminderFailedSubjectWire {
+  rootId?: unknown
+  subjectId?: unknown
+  subjectType?: unknown
+  code?: unknown
+  message?: unknown
+}
+
+/** POST /reminders/dispatch data 线结构 */
+export interface ReminderDispatchDataWire {
+  businessDate?: unknown
+  actualPendingCount?: unknown
+  createdOutboxCount?: unknown
+  existingSameDayCount?: unknown
+  skippedCompletedCount?: unknown
+  failedSubjectCount?: unknown
+  failedSubjects?: unknown
+}
+
+/** 可空服务端编号：null、Jackson2Object 空串或十进制字符串（旧 :487-489） */
 function isReminderSubjectId(value: unknown): value is string | null {
-  return value === null || (typeof value === 'string' && /^\d+$/.test(value))
+  return value === null || value === '' || (typeof value === 'string' && /^\d+$/.test(value))
 }
 
 function isCanonicalReminderSubjectType(value: unknown): value is string {
@@ -105,13 +125,21 @@ export function reminderFailedSubjectReason(code: unknown): string {
  * 成员测试：hasOwnProperty 会把键参数字符串化，['PERF_..._UNREADABLE']
  * 数组否则会蒙混过关。
  */
-function parseReminderFailedSubjects(data: Record<string, unknown>): {
+function parseReminderFailedSubjects(data: ReminderDispatchDataWire): {
   failedSubjectCount: number
   failedSubjects: ReminderFailedSubject[]
 } {
   const seen: ReminderFailedSubject[] = []
-  const hasCount = Object.prototype.hasOwnProperty.call(data, 'failedSubjectCount')
-  const hasSubjects = Object.prototype.hasOwnProperty.call(data, 'failedSubjects')
+  const hasCount =
+    Object.prototype.hasOwnProperty.call(data, 'failedSubjectCount') &&
+    data.failedSubjectCount !== undefined &&
+    data.failedSubjectCount !== null &&
+    data.failedSubjectCount !== ''
+  const hasSubjects =
+    Object.prototype.hasOwnProperty.call(data, 'failedSubjects') &&
+    data.failedSubjects !== undefined &&
+    data.failedSubjects !== null &&
+    data.failedSubjects !== ''
   if (!hasCount && !hasSubjects) {
     return { failedSubjectCount: 0, failedSubjects: [] }
   }
@@ -132,7 +160,7 @@ function parseReminderFailedSubjects(data: Record<string, unknown>): {
     throw invalidEnvelope('催办响应的异常对象计数与明细不一致')
   }
   for (let index = 0; index < data.failedSubjects.length; index++) {
-    const subject = data.failedSubjects[index] as Record<string, unknown> | null
+    const subject = data.failedSubjects[index] as ReminderFailedSubjectWire | null
     if (!subject || typeof subject !== 'object' || Array.isArray(subject)) {
       throw invalidEnvelope('催办响应的异常对象明细项无效')
     }
@@ -152,11 +180,11 @@ function parseReminderFailedSubjects(data: Record<string, unknown>): {
       throw invalidEnvelope('催办响应的异常对象编号无效')
     }
     seen.push({
-      rootId: subject.rootId,
-      subjectId: subject.subjectId,
-      subjectType: subject.subjectType as string,
-      code: subject.code as string,
-      message: subject.message as string
+      rootId: subject.rootId === '' ? null : subject.rootId,
+      subjectId: subject.subjectId === '' ? null : subject.subjectId,
+      subjectType: subject.subjectType,
+      code: subject.code,
+      message: subject.message
     })
   }
   return { failedSubjectCount: data.failedSubjectCount, failedSubjects: seen }
@@ -169,12 +197,16 @@ function parseReminderFailedSubjects(data: Record<string, unknown>): {
  * 非独占视图（五计数不是它的划分），已知落定的写入结果不因带异常而翻案。
  */
 export function parseReminderDispatchEnvelope(
-  envelope: ApiResult<unknown> | null | undefined
+  envelope: ApiResult<unknown> | ReminderDispatchDataWire | null | undefined
 ): ReminderDispatchResult {
-  const data = envelope?.data as Record<string, unknown> | null | undefined
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  const rawData =
+    envelope && typeof envelope === 'object' && 'data' in envelope
+      ? (envelope as ApiResult<unknown>).data
+      : envelope
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
     throw invalidEnvelope('催办响应无效，请稍后重试')
   }
+  const data = rawData as ReminderDispatchDataWire
   if (typeof data.businessDate !== 'string' || !data.businessDate) {
     throw invalidEnvelope('催办结果缺少业务日期，请稍后重试')
   }

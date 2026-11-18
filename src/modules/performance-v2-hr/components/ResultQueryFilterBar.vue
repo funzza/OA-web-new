@@ -4,7 +4,7 @@
       <span class="filter-label">部门</span>
       <el-cascader
         :model-value="org"
-        :options="orgTreeOptions as unknown as CascaderOption[]"
+        :options="cascaderOptions"
         :props="orgCascaderProps"
         :disabled="disabled"
         size="small"
@@ -95,11 +95,13 @@
  * 空则整个参数不发）、总分排序（DEFAULT 省略 sort 参数）。所有变更统一由
  * 父级回第 1 页重查。
  */
-import type { CascaderOption } from 'element-plus'
+import { computed } from 'vue'
+import type { CascaderOption, CascaderProps } from 'element-plus'
 import type { OrgCascaderNode } from '@/modules/performance-shared/orgCascaderTree'
 import type { ResultQuerySort } from '@/api/performance-v2-hr/result-query'
+import type { ResultQueryStaffSuggestion } from '../composables/useResultQuery'
 
-defineProps<{
+const props = defineProps<{
   /** 部门筛选值（orgId） */
   org: number | string | null
   /** 员工联想输入文本 */
@@ -113,19 +115,31 @@ defineProps<{
   /** 部门级联树选项 */
   orgTreeOptions: OrgCascaderNode[]
   /** 部门级联 props（checkStrictly + emitPath:false，值即 orgId） */
-  orgCascaderProps: Record<string, unknown>
+  orgCascaderProps: CascaderProps
   /** 结果状态选项（剔除 INVALIDATED） */
   statusOptions: Array<{ value: string; label: string }>
   /** 总分排序选项 */
   sortOptions: Array<{ value: ResultQuerySort; label: string }>
   /** 列表加载中禁用全部筛选 */
   disabled: boolean
-  /** 员工联想请求函数（cb 载荷与 Element Plus 联想项结构对齐，条目为宽松记录） */
+  /** 员工联想请求函数 */
   fetchStaffCandidates: (
     queryString: string,
-    cb: (results: Array<Record<string, unknown>>) => void
+    cb: (results: ResultQueryStaffSuggestion[]) => void
   ) => void
 }>()
+
+function mapCascaderOptions(nodes: OrgCascaderNode[]): CascaderOption[] {
+  return nodes.map((node) => ({
+    orgId: node.orgId,
+    orgName: node.orgName,
+    ...(node.children ? { children: mapCascaderOptions(node.children) } : {})
+  }))
+}
+
+const cascaderOptions = computed<CascaderOption[]>(() =>
+  mapCascaderOptions(props.orgTreeOptions || [])
+)
 
 const emit = defineEmits<{
   'update:org': [value: number | string | null]

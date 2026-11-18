@@ -76,6 +76,7 @@ export interface PreviewAuthorityWire {
   ref?: string | null
   action?: string
   enterpriseId?: number | string | null
+  actorUserId?: number | string | null
   actorStaffId?: number | string | null
   period?: unknown
   requestHash?: string | null
@@ -84,17 +85,60 @@ export interface PreviewAuthorityWire {
   expiresAt?: string | null
 }
 
+/** 预览返回的带版本选择器投影 */
+export interface ScoreWithdrawSelectorWithVersionsWire {
+  scoreCopyId?: number | null
+  expectedScoreCopyVersion?: number | null
+  submissionBatchId?: number | null
+  expectedBatchVersion?: number | null
+  expectedAssignmentSetVersion?: string | null
+  expectedAffectedSetHash?: string | null
+  formId?: number | null
+  expectedFormVersion?: number | null
+}
+
+/** 预览受影响条目线结构 */
+export interface ScoreWithdrawPreviewItemWire {
+  staffId?: number | null
+  scoreCopyId?: number | null
+  assignmentNo?: number | null
+  currentScoreVersion?: number | null
+  scoreCopyRowVersion?: number | null
+  status?: string | null
+}
+
+/** 预览撤回后安全状态摘要（对齐 PerformanceV2ScoreWithdrawalProjection.safePostStateSummary） */
+export interface ScoreWithdrawSafePostStateSummaryWire {
+  scope?: ScoreWithdrawScope | string | null
+  withdrawnCopyCount?: number | null
+  formStateAfter?: string | null
+  invalidatedResultCount?: number | null
+  obligationGenerationAction?: string | null
+  /** ONE_COPY 分支键 */
+  withdrawnCopyStateAfter?: string | null
+  submissionBatchStateAfter?: string | null
+  /** BATCH_BY_EVALUATOR 分支键 */
+  batchStateAfter?: string | null
+  /** WHOLE_EMPLOYEE 分支键 */
+  allCopyStateAfter?: string | null
+  affectedBatchStatesAfter?: Array<{
+    submissionBatchId?: number | string | null
+    state?: string | null
+  }> | null
+}
+
 /** POST /scores/withdraw/preview 的 data 载荷 */
 export interface ScoreWithdrawPreviewData {
   executable: boolean
   reasonCode?: string | null
   scope?: ScoreWithdrawScope | null
-  selectorWithVersions?: Record<string, unknown> | null
+  selectorWithVersions?: ScoreWithdrawSelectorWithVersionsWire | null
   scopeRoot?: { id?: number; version?: number } | null
+  assignmentSetVersion?: string | null
   affectedSetHash?: string | null
-  items?: Array<Record<string, unknown>>
+  items?: ScoreWithdrawPreviewItemWire[]
   previewAuthority?: PreviewAuthorityWire | string | null
-  safePostStateSummary?: Record<string, unknown> | null
+  safePostStateSummary?: ScoreWithdrawSafePostStateSummaryWire | null
 }
 
 /** 预览 commandDraft：判别式 selector（ONE_COPY→scoreCopyId / BATCH→submissionBatchId / WHOLE→formId） */
@@ -206,6 +250,20 @@ export async function discoverScoreWithdrawPeriods(
   return { data: result }
 }
 
+/** GET /scores/withdrawal-targets 查询参数 */
+interface ScoreWithdrawTargetQueryParams {
+  periodType: string
+  periodKey: string
+  scoreCopyId?: number
+  submissionBatchId?: number
+  staffId?: number
+}
+
+/** 选择器入参（含防御性拒绝的 evaluatorId 候选键） */
+export interface ScoreWithdrawSelectorCandidate extends ScoreWithdrawLookupSelector {
+  evaluatorId?: unknown
+}
+
 /**
  * 查询一条精确的撤回目标。
  * GET /performance/appraisal/v2/scores/withdrawal-targets
@@ -216,7 +274,7 @@ export async function discoverScoreWithdrawPeriods(
  */
 export async function getScoreWithdrawalTarget(
   period: ScoreWithdrawPeriod | null,
-  selector: ScoreWithdrawLookupSelector | null
+  selector: ScoreWithdrawSelectorCandidate | null
 ): Promise<WithdrawalTargetDataWire> {
   let presentCount = 0
   if (
@@ -228,7 +286,7 @@ export async function getScoreWithdrawalTarget(
   ) {
     throw selectorInvalidError('撤回候选查询需要显式考核周期 (periodType, periodKey)')
   }
-  const params: Record<string, unknown> = {
+  const params: ScoreWithdrawTargetQueryParams = {
     periodType: period.periodType,
     periodKey: period.periodKey
   }
@@ -236,8 +294,7 @@ export async function getScoreWithdrawalTarget(
     throw selectorInvalidError()
   }
   // 防御 evaluatorId 批次猜测：出现即显式拒绝
-  const selectorRecord = selector as Record<string, unknown>
-  if (selectorRecord.evaluatorId != null) {
+  if (selector.evaluatorId != null) {
     throw selectorInvalidError(
       '撤回候选不支持按 evaluatorId 查询批次，请使用明确的 submissionBatchId'
     )
@@ -245,14 +302,15 @@ export async function getScoreWithdrawalTarget(
   ;(
     ['scoreCopyId', 'submissionBatchId', 'staffId'] as Array<keyof ScoreWithdrawLookupSelector>
   ).forEach(function (key) {
-    if (selectorRecord[key] != null) {
+    const val = selector[key]
+    if (val != null) {
       presentCount += 1
-      if (!isPositiveInteger(selectorRecord[key])) {
+      if (!isPositiveInteger(val)) {
         throw selectorInvalidError(
           `撤回选择无效：${key} 只能是正整数的单目标选择器，不得发送 0 或负值`
         )
       }
-      params[key] = selectorRecord[key]
+      params[key] = val
     }
   })
   if (presentCount !== 1) {

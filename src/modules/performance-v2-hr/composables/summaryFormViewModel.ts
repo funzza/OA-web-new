@@ -19,6 +19,7 @@ import {
   parseSnapshotDocument,
   prepareRuntimeDocument,
   type EvaluatorDraftInput,
+  type EvaluatorRuntimeFormData,
   type SelfContentInput,
   type SummaryScoreFact
 } from './evaluatorScoreSubset'
@@ -73,7 +74,38 @@ export interface SummaryFormView {
   evaluators: FormViewEvaluator[]
 }
 
-export type SummaryFormViewEnvelope = ApiResult<Record<string, unknown>>
+/** 模板快照线结构 */
+export interface FormViewTemplateSnapshotWire {
+  id?: number | string | null
+  templateCode?: string | null
+  templateName?: unknown
+  templateVersion?: unknown
+  document?: unknown
+}
+
+/** 内容线结构（自评/考核人共用） */
+interface FormViewContentWire {
+  kpiItems?: unknown
+  bonus?: unknown
+  bonusReason?: unknown
+  deduction?: unknown
+  deductionReason?: unknown
+  remark?: unknown
+}
+
+/** GET /summaries/form-view 的 data 线结构 */
+export interface SummaryFormViewDataWire {
+  period?: unknown
+  staffId?: unknown
+  staffName?: unknown
+  formState?: unknown
+  templateSnapshot?: unknown
+  selfContent?: unknown
+  selfScore?: unknown
+  evaluators?: unknown
+}
+
+export type SummaryFormViewEnvelope = ApiResult<SummaryFormViewDataWire>
 
 function formViewError(message: string): Error {
   const error = new Error(message) as Error & { code: string }
@@ -87,7 +119,7 @@ function nullableText(value: unknown): string | null {
 }
 
 function nullableIntegerFact(value: unknown): number | null {
-  if (value === null || value === undefined) return null
+  if (value === null || value === undefined || value === '') return null
   if (typeof value === 'number' && isFinite(value) && Math.floor(value) === value) return value
   return null
 }
@@ -103,7 +135,7 @@ function isPeriodIdentity(value: unknown): value is SummaryPeriodRef {
 }
 
 function parseFormViewScore(raw: unknown): FormViewScore | null {
-  if (raw === null || raw === undefined) return null
+  if (raw === null || raw === undefined || raw === '') return null
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   return {
     kpiScore: nullableIntegerFact((raw as SummaryScoreFact).kpiScore),
@@ -114,9 +146,9 @@ function parseFormViewScore(raw: unknown): FormViewScore | null {
 }
 
 function parseFormViewSelfContent(raw: unknown): FormViewSelfContent | null {
-  if (raw === null || raw === undefined) return null
+  if (raw === null || raw === undefined || raw === '') return null
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const source = raw as Record<string, unknown>
+  const source = raw as FormViewContentWire
   const kpiItems: Array<{ key: string; score: number | null; completion: string | null }> = []
   if (Array.isArray(source.kpiItems)) {
     ;(source.kpiItems as unknown[]).forEach((item) => {
@@ -141,9 +173,9 @@ function parseFormViewSelfContent(raw: unknown): FormViewSelfContent | null {
 }
 
 function parseFormViewEvaluatorContent(raw: unknown): FormViewEvaluatorContent | null {
-  if (raw === null || raw === undefined) return null
+  if (raw === null || raw === undefined || raw === '') return null
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const source = raw as Record<string, unknown>
+  const source = raw as FormViewContentWire
   const kpiItems: Array<{ key: string; score: number | null; remark: string | null }> = []
   if (Array.isArray(source.kpiItems)) {
     ;(source.kpiItems as unknown[]).forEach((item) => {
@@ -173,7 +205,10 @@ function parseFormViewEvaluators(raw: unknown): FormViewEvaluator[] {
   raw.forEach((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return
     evaluators.push({
-      evaluatorId: typeof item.evaluatorId === 'number' ? item.evaluatorId : null,
+      evaluatorId:
+        typeof item.evaluatorId === 'number' && Number.isFinite(item.evaluatorId)
+          ? item.evaluatorId
+          : null,
       evaluatorName: nullableText(item.evaluatorName),
       submitted: item.submitted === true,
       score: parseFormViewScore(item.score),
@@ -185,13 +220,19 @@ function parseFormViewEvaluators(raw: unknown): FormViewEvaluator[] {
 
 /**
  * 解析 GET /summaries/form-view 信封（旧 :456-482）。
- * 信封级严格：无 data / 非正整数 staffId 即抛错（弹窗中文错误态）。
+ * 信封级严格：无 data / 非正整数 staffId 即抛错（弹窗中文错误态）；兼容完整信封与已剥壳 data。
  */
 export function parseSummaryFormViewEnvelope(envelope: unknown): SummaryFormView {
-  const data = (envelope as SummaryFormViewEnvelope | null)?.data
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     throw formViewError('考核表查看响应无效，请稍后重试')
   }
+  const candidate = envelope as { data?: unknown; staffId?: unknown }
+  const rawData =
+    'data' in candidate ? candidate.data : 'staffId' in candidate ? candidate : undefined
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    throw formViewError('考核表查看响应无效，请稍后重试')
+  }
+  const data = rawData as SummaryFormViewDataWire
   if (
     typeof data.staffId !== 'number' ||
     !isFinite(data.staffId) ||
@@ -204,7 +245,7 @@ export function parseSummaryFormViewEnvelope(envelope: unknown): SummaryFormView
     data.templateSnapshot &&
     typeof data.templateSnapshot === 'object' &&
     !Array.isArray(data.templateSnapshot)
-      ? (data.templateSnapshot as Record<string, unknown>)
+      ? (data.templateSnapshot as FormViewTemplateSnapshotWire)
       : null
   return {
     period: isPeriodIdentity(data.period)
@@ -216,8 +257,13 @@ export function parseSummaryFormViewEnvelope(envelope: unknown): SummaryFormView
     templateSnapshot: {
       templateName: snapshot ? nullableText(snapshot.templateName) : null,
       templateVersion:
-        snapshot && snapshot.templateVersion != null ? snapshot.templateVersion : null,
-      document: snapshot && snapshot.document !== undefined ? snapshot.document : null
+        snapshot && snapshot.templateVersion != null && snapshot.templateVersion !== ''
+          ? snapshot.templateVersion
+          : null,
+      document:
+        snapshot && snapshot.document !== undefined && snapshot.document !== ''
+          ? snapshot.document
+          : null
     },
     selfContent: parseFormViewSelfContent(data.selfContent),
     selfScore: parseFormViewScore(data.selfScore),
@@ -238,13 +284,13 @@ export function formViewRuntimeDocument(formView: SummaryFormView | null): VForm
 }
 
 /** 员工自评运行时数据：自评绑定 + 服务端参照总分（旧 :498-501） */
-export function formViewSelfFormData(formView: SummaryFormView | null): Record<string, unknown> {
+export function formViewSelfFormData(formView: SummaryFormView | null): EvaluatorRuntimeFormData {
   if (!formView) return {}
   return mergeSelfReference({}, formView.selfContent, formView.selfScore)
 }
 
 /** 考核人运行时数据：其内容绑定 + 服务端评分总分（旧 :504-515） */
-export function formViewEvaluatorFormData(evaluator: FormViewEvaluator): Record<string, unknown> {
+export function formViewEvaluatorFormData(evaluator: FormViewEvaluator): EvaluatorRuntimeFormData {
   const content = evaluator && evaluator.content
   if (!content) return {}
   const draft: EvaluatorDraftInput = {
@@ -272,8 +318,9 @@ export function formViewEvaluatorTitle(evaluator: unknown): string {
 
 /** 考核人分组 key（旧 Summary.vue:543-546） */
 export function formViewEvaluatorKey(evaluator: unknown, index: number): string {
-  if (evaluator && (evaluator as FormViewEvaluator).evaluatorId != null) {
-    return 'form-evaluator-' + (evaluator as FormViewEvaluator).evaluatorId
+  const id = evaluator && (evaluator as { evaluatorId?: unknown }).evaluatorId
+  if (id != null && id !== '') {
+    return 'form-evaluator-' + id
   }
   return 'form-evaluator-index-' + index
 }

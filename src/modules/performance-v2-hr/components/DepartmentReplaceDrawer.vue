@@ -4,6 +4,7 @@
     :model-value="visible"
     size="560px"
     direction="rtl"
+    append-to-body
     class="department-replace-drawer"
     @update:model-value="emitVisible"
   >

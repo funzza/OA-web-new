@@ -218,14 +218,14 @@ const departmentFinalGradeDisplay = computed(() => {
 })
 
 /** 部门字段缺省暂无（旧 departmentField :504-508） */
-function departmentField(name: string): unknown {
+function departmentField(name: 'orgName' | 'finalGrade'): unknown {
   const department = props.detail && props.detail.department
   if (!department || department[name] == null || department[name] === '') return '暂无'
   return department[name]
 }
 
 /** 综合参考字段：displayValue 走 absentDisplay，其余缺省暂无（旧 referenceField :509-514） */
-function referenceField(name: string): unknown {
+function referenceField(name: 'displayValue' | 'formula' | 'value'): unknown {
   const reference = props.detail && props.detail.comprehensiveReference
   if (name === 'displayValue') return absentDisplay(reference)
   if (!reference || reference[name] == null || reference[name] === '') return '暂无'

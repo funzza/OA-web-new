@@ -143,7 +143,12 @@ import {
   selfAssessmentStateTagEffect,
   selfAssessmentStateTagType
 } from '../composables/progressLabels'
-import type { EmployeeProgressRow, EvaluatorProgressEntry } from '../composables/progressParse'
+import type {
+  DepartmentMutualSection,
+  EmployeeProgressRow,
+  EvaluatorProgressEntry,
+  FinalResultSection
+} from '../composables/progressParse'
 
 const props = defineProps<{
   row: EmployeeProgressRow
@@ -179,12 +184,12 @@ function evaluatorNameDisplay(entry: { evaluatorName: string | null }): string {
 }
 
 /** 部门互评阶段状态（空=「暂无」，旧 :353-356） */
-function mutualStage(section: Record<string, unknown>): unknown {
+function mutualStage(section: DepartmentMutualSection | null): unknown {
   return section ? section.stageState : null
 }
 
 /** 最终结果状态（空=「暂无」，旧 :359） */
-function finalStatus(section: Record<string, unknown>): unknown {
+function finalStatus(section: FinalResultSection | null): unknown {
   return section ? section.status : null
 }
 

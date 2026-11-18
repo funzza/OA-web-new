@@ -22,7 +22,8 @@ import {
   envelopeData,
   isNonblankString,
   isNonNegativeInteger,
-  isPositiveInteger
+  isPositiveInteger,
+  type PublicationCapabilityCarrier
 } from './publicationGuards'
 
 export { PublicationCodedError, PublicationResponseError }
@@ -166,13 +167,28 @@ function isReadyItem(value: unknown): value is PublicationReadyItem {
   )
 }
 
+interface PublicationReadySetDataWire extends PublicationCapabilityCarrier {
+  publisherGroupId?: unknown
+  publisherGroupVersion?: unknown
+  publishGroupRootVersion?: unknown
+  readySetVersion?: unknown
+  readySetHash?: unknown
+  items?: unknown
+}
+
+interface PublicationGroupCandidatesDataWire {
+  schemaVersion?: unknown
+  period?: unknown
+  items?: unknown
+}
+
 /**
  * 解析 GET /publication-groups/{groupId}/ready-set 信封（旧 :190-223）。
  * 仅渲染冻结 B-class 面；能力字段缺失/畸形保持诚实的不可用投影
  * （buildReadySetProjection 旧 :316-329）。
  */
 export function parseReadySetEnvelope(envelope: unknown): PublicationReadySet {
-  const data = envelopeData(envelope)
+  const data = envelopeData<PublicationReadySetDataWire>(envelope)
   if (!isPositiveInteger(data.publisherGroupId)) {
     throw new PublicationResponseError('发布候选缺少有效的发布组标识')
   }
@@ -206,8 +222,9 @@ export function parseReadySetEnvelope(envelope: unknown): PublicationReadySet {
   const publicationEnabled = capabilityValueOf(data, 'publicationEnabled') as boolean | null
   return {
     publisherGroupId: data.publisherGroupId,
-    publisherGroupVersion:
-      typeof data.publisherGroupVersion === 'number' ? data.publisherGroupVersion : null,
+    publisherGroupVersion: isNonNegativeInteger(data.publisherGroupVersion)
+      ? data.publisherGroupVersion
+      : null,
     publishGroupRootVersion: data.publishGroupRootVersion,
     readySetVersion: data.readySetVersion,
     readySetHash: data.readySetHash,
@@ -227,7 +244,7 @@ export function parseReadySetEnvelope(envelope: unknown): PublicationReadySet {
  * 保持服务端顺序（名先于 id），绝不合并同名组；id 仅为内部参数。
  */
 export function parseGroupCandidatesEnvelope(envelope: unknown): PublicationGroupCandidates {
-  const data = envelopeData(envelope)
+  const data = envelopeData<PublicationGroupCandidatesDataWire>(envelope)
   const period = data.period as PublicationPeriodIdentity | null | undefined
   if (data.schemaVersion !== PUBLICATION_GROUP_CANDIDATES_SCHEMA_VERSION) {
     throw new PublicationResponseError('发布组候选响应版本无法识别，请刷新后重试')

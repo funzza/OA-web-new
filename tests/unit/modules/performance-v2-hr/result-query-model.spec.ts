@@ -7,6 +7,11 @@
  * 未发布行诚实字段集与互评键剥离、mappedScore 丢弃、展示辅助函数。
  */
 import { describe, it, expect } from 'vitest'
+import type {
+  ResultQueryDepartment,
+  ResultQueryEvaluatorScore,
+  ResultQueryRow
+} from '@/api/performance-v2-hr/result-query'
 import {
   RESULT_QUERY_SORT,
   RESULT_QUERY_SORT_OPTIONS,
@@ -195,9 +200,145 @@ describe('T-0040 result-query model：行分类与诚实字段集', () => {
     expect(display?.period).toBeNull()
   })
 
-  it('空串计算分归一为 null（calculatedFact）', () => {
-    const display = unpublishedRowDisplay({ ...baseRow, weightedRawScore: '' })
+  it('空串计算分及 Jackson2Object 空串字段归一为 null，兼容包装信封', () => {
+    const display = unpublishedRowDisplay({
+      ...baseRow,
+      resultId: '',
+      resultVersion: '',
+      resultRowVersion: '',
+      weightedRawScore: ''
+    })
+    expect(display?.resultId).toBeNull()
+    expect(display?.resultVersion).toBeNull()
+    expect(display?.resultRowVersion).toBeNull()
     expect(display?.weightedRawScore).toBeNull()
+
+    const pubDisplay = publishedRowDisplay({
+      ...baseRow,
+      published: true,
+      department: '',
+      comprehensiveReference: '',
+      publishedAt: ''
+    })
+    expect(pubDisplay?.department).toBeNull()
+    expect(pubDisplay?.comprehensiveReference).toBeNull()
+    expect(pubDisplay?.publishedAt).toBeNull()
+
+    expect(parseResultQueryListEnvelope({ code: 0, data: validList() }, 1)).toEqual(validList())
+    expect(parseResultQueryDetailEnvelope({ code: 0, data: { resultId: 9 } })).toEqual({
+      resultId: 9
+    })
+  })
+
+  it('ResultQueryDepartment：四互评键全剥离，orgId/calculationCoefficient/reason 保留', () => {
+    const department: ResultQueryDepartment = {
+      linked: false,
+      orgId: 12,
+      orgName: '研发部',
+      finalGrade: 'A',
+      coefficient: { value: 1, displayValue: '1.0' },
+      calculationCoefficient: '1.0000',
+      reason: '未关联部门默认中性',
+      mutualComments: '互评1',
+      namedMutualComments: '互评2',
+      departmentMutualComments: '互评3',
+      mutualEvaluations: [{ comment: '互评4' }]
+    }
+    const display = publishedRowDisplay({
+      ...baseRow,
+      status: 'PUBLISHED',
+      published: true,
+      department
+    })
+    expect(display?.department).toEqual({
+      linked: false,
+      orgId: 12,
+      orgName: '研发部',
+      finalGrade: 'A',
+      coefficient: { value: 1, displayValue: '1.0' },
+      calculationCoefficient: '1.0000',
+      reason: '未关联部门默认中性'
+    })
+    expect(display?.department).not.toHaveProperty('mutualComments')
+    expect(display?.department).not.toHaveProperty('namedMutualComments')
+    expect(display?.department).not.toHaveProperty('departmentMutualComments')
+    expect(display?.department).not.toHaveProperty('mutualEvaluations')
+  })
+
+  it('ResultQueryEvaluatorScore 与 ResultQueryRow：考核人评分详情及 personalScheme/calculationBasis/confirmation/objection 兼容', () => {
+    const evaluators: ResultQueryEvaluatorScore[] = [
+      {
+        evaluatorId: 201,
+        displayName: '王五',
+        weight: 0.6,
+        totalScore: 92,
+        status: 'SUBMITTED',
+        kpiItems: [{ key: 'evaluator_kpi_1_score', score: 90, remark: '表现优异' }],
+        bonus: 5,
+        bonusReason: '专项加分',
+        deduction: 3,
+        deductionReason: '轻微扣分',
+        remark: '综合评语'
+      },
+      {
+        evaluatorId: '',
+        displayName: '赵六',
+        weight: 0.4,
+        totalScore: 86,
+        status: '',
+        kpiItems: '',
+        bonus: '',
+        bonusReason: '',
+        deduction: '',
+        deductionReason: '',
+        remark: ''
+      }
+    ]
+    const row: ResultQueryRow = {
+      ...baseRow,
+      status: 'PUBLISHED',
+      published: true,
+      evaluators,
+      personalScheme: {
+        schemeName: '研发方案',
+        schemeVersion: 3,
+        rangeMin: 0,
+        rangeMax: 100
+      },
+      calculationBasis: '1.0000 + 1.0000 - 2',
+      confirmation: null,
+      objection: null
+    }
+    const parsedDetail = parseResultQueryDetailEnvelope(row)
+    expect(parsedDetail.personalScheme).toEqual({
+      schemeName: '研发方案',
+      schemeVersion: 3,
+      rangeMin: 0,
+      rangeMax: 100
+    })
+    expect(parsedDetail.calculationBasis).toBe('1.0000 + 1.0000 - 2')
+    expect(parsedDetail.confirmation).toBeNull()
+    expect(parsedDetail.objection).toBeNull()
+
+    const pubDisplay = publishedRowDisplay(row)
+    expect(pubDisplay?.evaluators).toEqual(evaluators)
+    expect(pubDisplay?.evaluators?.[0]?.status).toBe('SUBMITTED')
+    expect(pubDisplay?.evaluators?.[0]?.kpiItems).toEqual([
+      { key: 'evaluator_kpi_1_score', score: 90, remark: '表现优异' }
+    ])
+    expect(pubDisplay?.evaluators?.[0]?.bonusReason).toBe('专项加分')
+    expect(pubDisplay?.evaluators?.[0]?.deductionReason).toBe('轻微扣分')
+    expect(pubDisplay?.evaluators?.[0]?.remark).toBe('综合评语')
+
+    const unpubDisplay = unpublishedRowDisplay({
+      ...row,
+      published: false,
+      status: 'CALCULATED_PENDING_PUBLICATION'
+    })
+    expect(unpubDisplay?.view).toBe(ROW_VIEWS.UNPUBLISHED)
+    expect(unpubDisplay).not.toHaveProperty('evaluators')
+    expect(unpubDisplay).not.toHaveProperty('confirmation')
+    expect(unpubDisplay).not.toHaveProperty('objection')
   })
 })
 

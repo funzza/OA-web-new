@@ -140,7 +140,9 @@
             show-icon
             class="page-alert"
           >
-            <el-button size="small" @click="loadGroupCandidates">重试</el-button>
+            <el-button size="small" @click="loadGroupCandidates().catch(() => null)"
+              >重试</el-button
+            >
           </el-alert>
           <el-form v-else label-position="top" size="small" :inline="false">
             <el-row :gutter="12">
@@ -182,7 +184,7 @@
                       state.previewing ||
                       state.executing
                     "
-                    @click="loadReadySet()"
+                    @click="loadReadySet().catch(() => null)"
                     >加载就绪结果</el-button
                   >
                   <el-button
@@ -221,7 +223,7 @@
         @mode-change="onModeChanged"
         @selection-change="onSelectionChange"
         @preview="openConfirmDialog"
-        @retry="loadReadySet()"
+        @retry="loadReadySet().catch(() => null)"
       />
     </template>
 
@@ -336,7 +338,7 @@ function goBack() {
 onMounted(function onPublicationMounted() {
   // 旧 created（:600-605）：无读权限不发周期发现
   if (canRead) {
-    void period.loadDiscoveredPeriods()
+    void period.loadDiscoveredPeriods().catch(() => undefined)
   }
 })
 </script>

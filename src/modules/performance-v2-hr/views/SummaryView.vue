@@ -193,6 +193,7 @@
       :data="formViewState.data"
       :period-label="assessmentContextLabel"
       @retry="retryFormView"
+      @close="resetFormViewSurface"
     />
   </div>
 </template>

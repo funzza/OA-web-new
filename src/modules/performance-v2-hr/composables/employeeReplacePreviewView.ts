@@ -11,8 +11,100 @@
  *   缺名行显示 未知，绝不用 id 充当姓名。
  */
 
-import { isNonNegativeInteger } from './employeeReplaceModel'
 import type { EmployeeEvaluatorSnapshot, ReplacePreview } from './employeeReplaceModel'
+
+export function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
+}
+
+export function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
+}
+
+export function isPeriodIdentity(
+  value: unknown
+): value is { periodType: string; periodKey: string } {
+  return Boolean(
+    value &&
+    typeof (value as { periodType?: unknown }).periodType === 'string' &&
+    (value as { periodType: string }).periodType &&
+    typeof (value as { periodKey?: unknown }).periodKey === 'string' &&
+    (value as { periodKey: string }).periodKey
+  )
+}
+
+export function isNonblankString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+export function trimNonblank(value: unknown): string {
+  if (value == null) return ''
+  return String(value).trim()
+}
+
+/** 读取预览授权 ref（字符串或 {ref} 两种投影，旧 :123-132） */
+export function extractPreviewAuthorityRef(preview: unknown): string | null {
+  const record = preview as { previewAuthority?: unknown } | null
+  if (!record) return null
+  const auth = record.previewAuthority
+  if (typeof auth === 'string' && auth.trim()) return auth.trim()
+  if (
+    auth &&
+    typeof auth === 'object' &&
+    typeof (auth as { ref?: unknown }).ref === 'string' &&
+    (auth as { ref: string }).ref.trim()
+  ) {
+    return (auth as { ref: string }).ref.trim()
+  }
+  return null
+}
+
+/** reason 非空判定（trim 后非空，旧 :182-184） */
+export function isReplaceReasonPresent(reason: unknown): boolean {
+  return trimNonblank(reason).length > 0
+}
+
+/** 预览受影响待办条目线结构 */
+export interface EmployeeAffectedOpenItem {
+  staffId?: number
+  staffName?: string
+  name?: string
+  employeeName?: string
+  scoreCopyId?: number
+  assignmentNo?: number
+  status?: string
+}
+
+/** 快照考评人行线结构 */
+export interface SnapshotEvaluatorRowWire {
+  evaluatorId?: unknown
+  evaluatorName?: unknown
+  assignmentNo?: unknown
+  weight?: unknown
+  scoreCopyId?: unknown
+  status?: unknown
+  operable?: unknown
+}
+
+/** 预览版本线结构 */
+export interface EmployeePreviewSourceVersionsWire {
+  formVersion?: unknown
+  assignmentVersion?: unknown
+}
+
+/** 预览响应 data 线结构 */
+export interface EmployeePreviewDataWire {
+  executable?: unknown
+  reasonCode?: unknown
+  scope?: unknown
+  sourceVersions?: unknown
+  inheritWeight?: unknown
+  affectedCount?: unknown
+  affectedSetHash?: unknown
+  affectedOpenItems?: unknown
+  previewAuthority?: unknown
+  safePostStateSummary?: unknown
+}
 
 /** 影响口径缺失时的诚实提示（旧 :326-328） */
 export function missingEmployeeImpactSummary(): string {
@@ -29,14 +121,17 @@ export function displayBusinessName(name: unknown): string {
 }
 
 /** 数组内某 key 的去重正整数计数；无有效项返回 null（旧 :344-370） */
-function uniquePositiveIntegerCount(items: unknown, key: string): number | null {
+function uniquePositiveIntegerCount(
+  items: unknown,
+  key: keyof EmployeeAffectedOpenItem
+): number | null {
   if (!Array.isArray(items)) return null
   const seen: Record<number, boolean> = {}
   let count = 0
   let found = false
   items.forEach(function (item) {
     if (!item || typeof item !== 'object') return
-    const raw = (item as Record<string, unknown>)[key]
+    const raw = (item as EmployeeAffectedOpenItem)[key]
     if (typeof raw !== 'number') return
     if (!Number.isInteger(raw) || raw <= 0) return
     found = true
@@ -79,11 +174,14 @@ export function formatEmployeeReplaceImpactSummary(preview: unknown): string | n
  * 受影响行标签（旧 :425-446）：预览真正带名字段才产出标签；缺名行为 未知，
  * 仅 id 的行不产出任何标签（绝不用 id 充当姓名）。
  */
-export function formatAffectedBusinessLabels(items: unknown, nameKeys: string[]): string[] {
+export function formatAffectedBusinessLabels(
+  items: unknown,
+  nameKeys: Array<keyof EmployeeAffectedOpenItem>
+): string[] {
   let hasNameField = false
   const labels: string[] = []
   if (!Array.isArray(items) || !Array.isArray(nameKeys) || nameKeys.length === 0) return []
-  ;(items as Record<string, unknown>[]).forEach(function (item) {
+  ;(items as EmployeeAffectedOpenItem[]).forEach(function (item) {
     let name = ''
     if (!item || typeof item !== 'object') return
     nameKeys.forEach(function (key) {

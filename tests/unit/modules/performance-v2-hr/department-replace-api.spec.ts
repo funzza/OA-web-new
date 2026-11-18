@@ -55,6 +55,11 @@ function jsonResponse(data: unknown, code = 0): AxiosResponse {
   }
 }
 
+function headerOf(config: InternalAxiosRequestConfig, name: string): string | undefined {
+  const headers = config.headers as Record<string, string | undefined> | undefined
+  return headers?.[name]
+}
+
 beforeEach(() => {
   vi.restoreAllMocks()
 })
@@ -112,7 +117,7 @@ describe('部门考评人替换接口层 (department-replace-api.spec.ts)', () =
       useAdapterQueue(() => jsonResponse({}))
       await expect(getDepartmentAssignmentTargets(null)).rejects.toThrow('显式考核周期')
       await expect(
-        getDepartmentAssignmentTargets({ periodType: '', periodKey: '2026-10' } as never)
+        getDepartmentAssignmentTargets({ periodType: '', periodKey: '2026-10' })
       ).rejects.toThrow('显式考核周期')
     })
   })
@@ -228,22 +233,34 @@ describe('部门考评人替换接口层 (department-replace-api.spec.ts)', () =
           reason: '岗位调动'
         }
       })
-      expect((seen[0].headers as Record<string, unknown>)['Idempotency-Key']).toBeUndefined()
+      expect(headerOf(seen[0], 'Idempotency-Key')).toBeUndefined()
     })
 
     it('预览参数非法（orgId/草稿缺项）客户端拒绝', async () => {
       useAdapterQueue(() => jsonResponse({}))
-      await expect(previewDepartmentReplace(0, {} as never)).rejects.toThrow('orgId')
-      await expect(previewDepartmentReplace(11, { period: null } as never)).rejects.toThrow(
-        '显式考核周期'
-      )
+      await expect(
+        previewDepartmentReplace(0, {
+          period: PERIOD,
+          fromEvaluatorId: 7,
+          toEvaluatorId: 9,
+          reason: '原因'
+        })
+      ).rejects.toThrow('orgId')
+      await expect(
+        previewDepartmentReplace(11, {
+          period: { periodType: '', periodKey: '' },
+          fromEvaluatorId: 7,
+          toEvaluatorId: 9,
+          reason: '原因'
+        })
+      ).rejects.toThrow('显式考核周期')
       await expect(
         previewDepartmentReplace(11, {
           period: { periodType: 'MONTHLY', periodKey: '2026-10' },
           fromEvaluatorId: 7,
           toEvaluatorId: 9,
           reason: ' '
-        } as never)
+        })
       ).rejects.toThrow('替换原因')
     })
 
@@ -261,7 +278,7 @@ describe('部门考评人替换接口层 (department-replace-api.spec.ts)', () =
       await executeDepartmentReplace(11, body, 'replay-key-1')
       expect(seen[0].url).toBe('/performance/appraisal/v2/departments/11/evaluators/replace')
       expect(JSON.parse(seen[0].data as string)).toEqual(body)
-      expect((seen[0].headers as Record<string, unknown>)['Idempotency-Key']).toBe('replay-key-1')
+      expect(headerOf(seen[0], 'Idempotency-Key')).toBe('replay-key-1')
     })
 
     it('未传键时自动生成 UUID v4 形状幂等键', async () => {
@@ -275,7 +292,7 @@ describe('部门考评人替换接口层 (department-replace-api.spec.ts)', () =
         expectedAssignmentVersion: 3,
         previewAuthority: { ref: 'r' }
       })
-      const key = (seen[0].headers as Record<string, unknown>)['Idempotency-Key'] as string
+      const key = headerOf(seen[0], 'Idempotency-Key') ?? ''
       expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
       expect(generateDepartmentReplaceIdempotencyKey()).not.toBe(key)
     })

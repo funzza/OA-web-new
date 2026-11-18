@@ -41,15 +41,30 @@ function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
 }
 
+interface DepartmentOrgIdCarrier {
+  evaluatedOrgId?: unknown
+  targetOrgId?: unknown
+}
+
+interface DepartmentNameCarrier {
+  evaluatedOrgName?: unknown
+  targetOrgName?: unknown
+  orgName?: unknown
+  name?: unknown
+}
+
 /** items 内正整数唯一键计数（旧 :420-442）；出现过的键缺失时为 null */
-function uniquePositiveIntegerCount(items: unknown, key: string): number | null {
+function uniquePositiveIntegerCount(
+  items: unknown,
+  key: keyof DepartmentOrgIdCarrier
+): number | null {
   const seen: Record<number, boolean> = {}
   let count = 0
   let found = false
   if (!Array.isArray(items)) return null
   ;(items as unknown[]).forEach((raw) => {
     if (!raw || typeof raw !== 'object') return
-    const value = (raw as Record<string, unknown>)[key]
+    const value = (raw as DepartmentOrgIdCarrier)[key]
     if (!isPositiveInteger(value)) return
     found = true
     if (!seen[value]) {
@@ -114,7 +129,10 @@ export function formatDepartmentReplaceImpactSummary(
 }
 
 /** 命中任一名字段才算有名称面（旧 :531-552）；未解析名诚实为「未知」 */
-function formatAffectedBusinessLabels(items: unknown, nameKeys: string[]): string[] {
+function formatAffectedBusinessLabels(
+  items: unknown,
+  nameKeys: Array<keyof DepartmentNameCarrier>
+): string[] {
   let hasNameField = false
   const labels: string[] = []
   if (!Array.isArray(items) || nameKeys.length === 0) return []
@@ -125,7 +143,7 @@ function formatAffectedBusinessLabels(items: unknown, nameKeys: string[]): strin
       if (name) return
       if (!Object.prototype.hasOwnProperty.call(raw as object, key)) return
       hasNameField = true
-      const value = (raw as Record<string, unknown>)[key]
+      const value = (raw as DepartmentNameCarrier)[key]
       if (typeof value === 'string' && value.trim()) name = value.trim()
     })
     labels.push(name)

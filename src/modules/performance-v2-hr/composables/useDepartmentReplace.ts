@@ -191,7 +191,7 @@ export function useDepartmentReplace(options: UseDepartmentReplaceOptions) {
   function onPeriodChanged(): void {
     resetReplaceContext()
     if (options.hasValidPeriod()) {
-      void loadCandidates()
+      void loadCandidates().catch(() => null)
     }
   }
 
@@ -212,8 +212,10 @@ export function useDepartmentReplace(options: UseDepartmentReplaceOptions) {
   })
 
   function handleToSelect(item: { staffId: number; staffName: string } | null): void {
-    if (!item || item.staffId == null) return
-    toEvaluatorId.value = Number(item.staffId)
+    if (!item || item.staffId == null || (item.staffId as unknown) === '') return
+    const nextId = Number(item.staffId)
+    if (!Number.isFinite(nextId) || nextId <= 0) return
+    toEvaluatorId.value = nextId
     toEvaluatorName.value = item.staffName || ''
     toQuery.value = toEvaluatorName.value
     abandonPreviewRequest()

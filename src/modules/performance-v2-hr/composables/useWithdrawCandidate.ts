@@ -111,10 +111,10 @@ export function useWithdrawCandidate(options: UseWithdrawCandidateOptions) {
         return parsed
       },
       function (error) {
-        if (seq !== candidateRequestSeq) return Promise.reject(error)
-        if (periodChanged(periodType, periodKey)) return Promise.reject(error)
+        if (seq !== candidateRequestSeq) return null
+        if (periodChanged(periodType, periodKey)) return null
         recordCandidateError(error)
-        return Promise.reject(error)
+        return null
       }
     )
   }

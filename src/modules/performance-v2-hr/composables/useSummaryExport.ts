@@ -9,6 +9,10 @@
  */
 import { reactive } from 'vue'
 import { exportSummaries, type SummaryPeriodInput } from '@/api/performance-v2-hr/summary'
+import {
+  carriesResultBody,
+  failedResultRecordOf
+} from '@/modules/performance-shared/resultEnvelope'
 import { pageErrorText, reasonOf } from '@/modules/performance-shared/resultReasons'
 import {
   blockerLinesOf,
@@ -53,9 +57,10 @@ export function useSummaryExport(options: UseSummaryExportOptions) {
   /** 失败文案：映射 reason 显示冻结文案，其余以后端 message 兜底（旧 :776-783） */
   function showExportFailure(result: unknown): void {
     state.exportError = pageErrorText(result, EXPORT_ERROR_TEXTS, EXPORT_UNREACHABLE_MESSAGE)
+    const record = failedResultRecordOf(result)
     state.exportBlockerLines =
       reasonOf(result) === 'PERF_EXPORT_NOT_READY'
-        ? blockerLinesOf((result as { data?: unknown })?.data)
+        ? blockerLinesOf(record?.data ?? (result as { data?: unknown })?.data)
         : []
   }
 
@@ -81,12 +86,8 @@ export function useSummaryExport(options: UseSummaryExportOptions) {
         if (seq !== state.exportRequestSeq) return
         state.exportLoading = false
         if (isPlatformFailure(error)) return
-        if (
-          error &&
-          typeof error === 'object' &&
-          typeof (error as { code?: unknown }).code === 'number'
-        ) {
-          // 业务失败 Result（含从 Blob 解析出的导出拒绝）
+        if (carriesResultBody(error)) {
+          // 业务失败 Result（含从 Blob 解析出的导出拒绝或 BusinessError.raw.data）
           showExportFailure(error)
           return
         }

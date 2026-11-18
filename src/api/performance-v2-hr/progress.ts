@@ -166,10 +166,28 @@ function requireExplicitPeriod(period: unknown): ProgressPeriodIdentity {
   return { periodType: candidate.periodType, periodKey: candidate.periodKey }
 }
 
+/** 周期发现可选过滤（仅转发 entryClass / periodType） */
+export interface ProgressDiscoverPeriodsParams {
+  entryClass?: string
+  periodType?: string
+}
+
+/** GET /progress/employees 实际下发的查询参数 */
+interface EmployeeProgressQueryParams {
+  periodType: string
+  periodKey: string
+  currentOrgId?: number
+  evaluatorId?: number
+  staffId?: number
+  progressStatus?: EmployeeProgressStatus
+  page?: number
+  pageSize?: number
+}
+
 /** 追加正整数筛选：空=全集哨兵不发，0/负数/非整数客户端拒绝（旧 :117-123） */
 function appendPositiveIdFilter(
-  params: Record<string, unknown>,
-  name: string,
+  params: EmployeeProgressQueryParams,
+  name: 'currentOrgId' | 'evaluatorId' | 'staffId',
   value: unknown
 ): void {
   if (value == null || value === '') return
@@ -217,7 +235,7 @@ async function requestResult<T = unknown>(config: OaRequestConfig): Promise<ApiR
  * 失败 Result 保留（preserveResultError）供共享层与页面 retryDiscovery 分类。
  */
 export function discoverProgressPeriods(
-  params?: Record<string, unknown>
+  params?: ProgressDiscoverPeriodsParams
 ): Promise<ApiResult<unknown>> {
   const query: Record<string, string> = {}
   const entryClass = params?.entryClass
@@ -245,7 +263,7 @@ export function listEmployeeProgress(
   options?: EmployeeProgressFilterOptions
 ): Promise<ApiResult<unknown>> {
   const explicit = requireExplicitPeriod(period)
-  const params: Record<string, unknown> = {
+  const params: EmployeeProgressQueryParams = {
     periodType: explicit.periodType,
     periodKey: explicit.periodKey
   }

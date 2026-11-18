@@ -4,8 +4,10 @@
     title="查看考核表"
     width="880px"
     top="6vh"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="emit('update:visible', $event)"
+    @close="emit('close')"
   >
     <div v-loading="loading" class="form-view-body">
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon>
@@ -141,6 +143,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update:visible', value: boolean): void
   (e: 'retry'): void
+  (e: 'close'): void
 }>()
 
 const runtimeDocument = computed(() => formViewRuntimeDocument(props.data))

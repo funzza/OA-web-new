@@ -124,7 +124,7 @@ export function generatePublicationIdempotencyKey(): string {
 async function requestEnvelope<T = unknown>(config: {
   method: 'GET' | 'POST'
   url: string
-  params?: Record<string, unknown>
+  params?: { entryClass?: string; periodType?: string; periodKey?: string }
   data?: unknown
   headers?: Record<string, string>
 }): Promise<ApiResult<T>> {
@@ -151,7 +151,7 @@ async function requestEnvelope<T = unknown>(config: {
 export function discoverPublicationPeriods(
   params?: PublicationDiscoverParams
 ): Promise<ApiResult<unknown>> {
-  const query: Record<string, unknown> = {}
+  const query: { entryClass?: string; periodType?: string } = {}
   if (params && params.entryClass) query.entryClass = params.entryClass
   if (params && params.periodType) query.periodType = params.periodType
   return requestEnvelope({

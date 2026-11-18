@@ -51,7 +51,7 @@ export function useSummaryFormView(options: UseSummaryFormViewOptions) {
   /** 展开区「查看考核表」（旧 :554-558） */
   function openFormView(row: { staffId?: unknown } | null): Promise<unknown> {
     const staffId = row && row.staffId
-    if (!options.hasValidPeriod() || staffId == null) return Promise.resolve()
+    if (!options.hasValidPeriod() || staffId == null || staffId === '') return Promise.resolve()
     return loadFormView(staffId as number)
   }
 
@@ -61,7 +61,7 @@ export function useSummaryFormView(options: UseSummaryFormViewOptions) {
     return loadFormView(state.staffId)
   }
 
-  /** 周期切换作废在途请求与已渲染弹窗体（旧 :620-630） */
+  /** 周期切换或关闭弹窗时作废在途请求与已渲染弹窗体（旧 :620-630） */
   function resetFormViewSurface(): void {
     state.requestSeq += 1
     state.visible = false

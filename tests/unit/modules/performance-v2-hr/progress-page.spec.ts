@@ -31,7 +31,7 @@ interface CapturedRequest {
   url: string
   params?: unknown
   data?: unknown
-  headers?: Record<string, unknown>
+  headers?: Record<string, string | undefined>
 }
 
 const captured: CapturedRequest[] = []
@@ -48,7 +48,7 @@ function resetAdapter(): void {
       url: config.url || '',
       params: config.params,
       data: typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
-      headers: config.headers as Record<string, unknown>
+      headers: config.headers as Record<string, string | undefined>
     }
     captured.push(request)
     const hit = respondBy.find((item) => item.match(request))
@@ -265,7 +265,7 @@ describe('T-0040 催办 API：body/幂等键/事件枚举（progressApi.js:309-3
       period: { periodType: 'MONTHLY', periodKey: '2026-09' },
       eventType: 'PENDING_SELF_SUBMISSION'
     })
-    expect((req.headers as Record<string, unknown>)['Idempotency-Key']).toBe('key-0001')
+    expect(req.headers?.['Idempotency-Key']).toBe('key-0001')
     // 无 businessDate/obligation/recipient 字段
     expect(JSON.stringify(req.data)).not.toContain('businessDate')
   })
@@ -276,9 +276,7 @@ describe('T-0040 催办 API：body/幂等键/事件枚举（progressApi.js:309-3
       body: REMINDER_BODY
     })
     await dispatchReminder(PERIOD, 'PENDING_PUBLICATION')
-    const key = (lastRequest('/reminders/dispatch').headers as Record<string, unknown>)[
-      'Idempotency-Key'
-    ] as string
+    const key = lastRequest('/reminders/dispatch').headers?.['Idempotency-Key'] ?? ''
     expect(key).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     expect(generateProgressIdempotencyKey()).not.toBe(generateProgressIdempotencyKey())
   })
@@ -446,8 +444,13 @@ describe('T-0040 useReminderDispatch：确认后生成键、未知保留原键�
     }
   }
 
+  const CONFIRM_DATA = Object.assign('confirm' as const, {
+    value: '',
+    action: 'confirm' as const
+  })
+
   it('成功流：确认弹窗文案含事件类型与周期，dispatch 以确认后生成的键提交并清命令', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(CONFIRM_DATA)
     const dispatchSpy = vi.spyOn(progressApi, 'dispatchReminder').mockResolvedValue(REMINDER_BODY)
     const { controller, reload } = setupReminder()
     controller.reminderEventType = 'PENDING_SELF_SUBMISSION'
@@ -469,7 +472,7 @@ describe('T-0040 useReminderDispatch：确认后生成键、未知保留原键�
   })
 
   it('未选事件类型：警告且不弹确认（旧 :867-871）', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(CONFIRM_DATA)
     const { controller } = setupReminder()
     await controller.requestReminderDispatch()
     expect(confirmSpy).not.toHaveBeenCalled()
@@ -477,7 +480,7 @@ describe('T-0040 useReminderDispatch：确认后生成键、未知保留原键�
   })
 
   it('传输结果未知：冻结提示并保留命令，重试仅同键原 body 重放（旧 :945-947,904-914）', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(CONFIRM_DATA)
     const dispatchSpy = vi
       .spyOn(progressApi, 'dispatchReminder')
       .mockRejectedValueOnce(new Error('Network Error'))
@@ -498,7 +501,7 @@ describe('T-0040 useReminderDispatch：确认后生成键、未知保留原键�
   })
 
   it('已知失败（PERF_REMINDER_EVENT_INVALID）：清命令、展示文案并刷新读取，绝不虚报成功（旧 :918-953）', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(CONFIRM_DATA)
     vi.spyOn(progressApi, 'dispatchReminder').mockRejectedValue({
       code: -1,
       message: '事件类型失效',
@@ -514,10 +517,10 @@ describe('T-0040 useReminderDispatch：确认后生成键、未知保留原键�
   })
 
   it('确认期间周期切换：警告并放弃本次催办（旧 :885-891）', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockImplementation((async () => {
+    vi.spyOn(ElMessageBox, 'confirm').mockImplementation(async () => {
       switchPeriod()
-      return 'confirm'
-    }) as never)
+      return CONFIRM_DATA
+    })
     const dispatchSpy = vi.spyOn(progressApi, 'dispatchReminder')
     const { controller, switchPeriod } = setupReminder()
     controller.reminderEventType = 'PENDING_PUBLICATION'

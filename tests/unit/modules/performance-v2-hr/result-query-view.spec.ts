@@ -82,29 +82,19 @@ const DETAIL_DATA = {
   comprehensiveReference: { value: 1.05, displayValue: '1.05', formula: '个人×部门' }
 }
 
-type ListImpl = (
-  period: unknown,
-  options: unknown
-) => Promise<{ items: unknown[]; total: number; page: number; hasNext: boolean }>
+type ListImpl = typeof resultQueryApi.listResultQueryResultsApi
+type DetailImpl = typeof resultQueryApi.getResultQueryDetailApi
 
-function setupSpies(listImpl?: ListImpl, detailImpl?: (resultId: number) => Promise<unknown>) {
+function setupSpies(listImpl?: ListImpl, detailImpl?: DetailImpl) {
   const discover = vi
     .spyOn(resultQueryApi, 'discoverResultQueryPeriodsApi')
     .mockResolvedValue({ data: DISCOVER_DATA })
   const list = vi
     .spyOn(resultQueryApi, 'listResultQueryResultsApi')
-    .mockImplementation(
-      (listImpl ??
-        (() =>
-          Promise.resolve(LIST_DATA))) as unknown as typeof resultQueryApi.listResultQueryResultsApi
-    )
+    .mockImplementation(listImpl ?? (() => Promise.resolve(LIST_DATA)))
   const detail = vi
     .spyOn(resultQueryApi, 'getResultQueryDetailApi')
-    .mockImplementation(
-      (detailImpl ??
-        (() =>
-          Promise.resolve(DETAIL_DATA))) as unknown as typeof resultQueryApi.getResultQueryDetailApi
-    )
+    .mockImplementation(detailImpl ?? (() => Promise.resolve(DETAIL_DATA)))
   const orgTree = vi.spyOn(directoryApi, 'getOrgTreeApi').mockResolvedValue([])
   return { discover, list, detail, orgTree }
 }
@@ -128,6 +118,7 @@ afterEach(() => {
     getPermissions: () => [],
     getMenuList: () => []
   })
+  document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
   document.body.innerHTML = ''
 })
 
@@ -234,11 +225,8 @@ describe('T-0040 ResultQueryView：筛选变更与详情弹窗', () => {
     const selects = wrapper.findAllComponents({ name: 'ElSelect' })
     const sortSelect = selects[selects.length - 1]
     expect(sortSelect).toBeTruthy()
-    const sortVm = sortSelect.vm as unknown as {
-      $emit: (event: string, ...args: unknown[]) => void
-    }
-    sortVm.$emit('update:modelValue', 'WEIGHTED_RAW_SCORE_DESC')
-    sortVm.$emit('change', 'WEIGHTED_RAW_SCORE_DESC')
+    sortSelect.vm.$emit('update:modelValue', 'WEIGHTED_RAW_SCORE_DESC')
+    sortSelect.vm.$emit('change', 'WEIGHTED_RAW_SCORE_DESC')
     await flushPromises()
     expect(spies.list).toHaveBeenCalledTimes(2)
     const [, secondOptions] = spies.list.mock.calls[1]

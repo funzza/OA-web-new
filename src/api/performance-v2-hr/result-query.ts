@@ -59,21 +59,49 @@ export interface ListResultQueryResultsOptions {
   pageSize?: number
 }
 
+/** 考核人 KPI 单项评分与备注（发布后投影） */
+export interface ResultQueryEvaluatorKpiItem {
+  key?: string | null
+  score?: number | string | null
+  remark?: string | null
+}
+
 /** 考核人评分行（发布后投影，服务端权威） */
 export interface ResultQueryEvaluatorScore {
   displayName?: string | null
   weight?: string | number | null
   totalScore?: string | number | null
-  [key: string]: unknown
+  evaluatorId?: number | string | null
+  status?: string | null
+  kpiItems?: ResultQueryEvaluatorKpiItem[] | string | null
+  bonus?: number | string | null
+  bonusReason?: string | null
+  deduction?: number | string | null
+  deductionReason?: string | null
+  remark?: string | null
 }
 
 /** 部门联动投影（互评键由页面 model 剥离后消费） */
 export interface ResultQueryDepartment {
   linked?: boolean | null
+  orgId?: number | string | null
   orgName?: string | null
   finalGrade?: string | null
   coefficient?: { value?: unknown; displayValue?: unknown } | null
-  [key: string]: unknown
+  calculationCoefficient?: string | number | null
+  reason?: string | null
+  mutualComments?: unknown
+  namedMutualComments?: unknown
+  departmentMutualComments?: unknown
+  mutualEvaluations?: unknown
+}
+
+/** 个人绩效方案投影 */
+export interface ResultQueryPersonalScheme {
+  schemeName?: string | null
+  schemeVersion?: number | string | null
+  rangeMin?: number | string | null
+  rangeMax?: number | string | null
 }
 
 /** 综合参考投影 */
@@ -81,7 +109,6 @@ export interface ResultQueryComprehensiveReference {
   value?: unknown
   displayValue?: unknown
   formula?: unknown
-  [key: string]: unknown
 }
 
 /** 服务端结果行投影（宽松透传，投影是权威；多余字段由页面 model 丢弃） */
@@ -101,11 +128,15 @@ export interface ResultQueryRow {
   weightedKpiScore?: unknown
   weightedAppliedAdjustment?: unknown
   personalGrade?: unknown
+  personalScheme?: ResultQueryPersonalScheme | string | null
   personalCoefficient?: unknown
   department?: ResultQueryDepartment | null
   comprehensiveReference?: ResultQueryComprehensiveReference | null
+  calculationBasis?: string | null
   publishedAt?: unknown
-  [key: string]: unknown
+  confirmation?: unknown
+  objection?: unknown
+  mappedScore?: unknown
 }
 
 /** GET /results 的 data 形状（新封装已解包 Result.data；页面严格校验） */
@@ -150,6 +181,25 @@ function rejectAsPreservedResult(error: unknown): unknown {
   return error
 }
 
+/** 周期发现可选过滤 */
+export interface DiscoverResultQueryPeriodsParams {
+  entryClass?: string
+  periodType?: string
+}
+
+/** GET /results 实际下发的查询参数 */
+interface ResultQueryRequestParams {
+  periodType?: string | null
+  periodKey?: string | null
+  staffId?: number
+  orgId?: number
+  status?: string
+  grade?: string
+  sort?: string
+  page?: number
+  pageSize?: number
+}
+
 /**
  * 周期发现（对照旧 schemeApi.discoverPeriods，schemeApi.js:39-55）
  * 路径：GET /performance/appraisal/v2/periods/discover
@@ -158,7 +208,7 @@ function rejectAsPreservedResult(error: unknown): unknown {
  * envelope 形状（usePeriodDiscovery.parsePeriodDiscovery 读 result.data）。
  */
 export async function discoverResultQueryPeriodsApi(
-  params?: Record<string, unknown>
+  params?: DiscoverResultQueryPeriodsParams
 ): Promise<PeriodDiscoverEnvelope> {
   try {
     const data = await http.get<PeriodDiscoveryData>(V2_BASE_PATH + '/periods/discover', params, {
@@ -184,7 +234,7 @@ export async function listResultQueryResultsApi(
   period: ResultQueryPeriod | null,
   options?: ListResultQueryResultsOptions
 ): Promise<ResultQueryListData> {
-  const params: Record<string, unknown> = {
+  const params: ResultQueryRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
   }

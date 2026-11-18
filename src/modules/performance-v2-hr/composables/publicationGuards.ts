@@ -59,20 +59,43 @@ export function isPeriodIdentity(value: unknown): value is PublicationPeriodIden
   )
 }
 
-/** 读取信封 data（旧 parse 均读 envelope.data；缺 data 即解析失败） */
-export function envelopeData(envelope: unknown): Record<string, unknown> {
-  const record = envelope as { data?: unknown } | null | undefined
-  const data = record && record.data
+/** 携带能力字段的响应对象 */
+export interface PublicationCapabilityCarrier {
+  publicationContractVersion?: unknown
+  publicationEnabled?: unknown
+}
+
+/** 读取信封 data（旧 parse 均读 envelope.data；兼容已剥壳对象，缺有效对象即解析失败） */
+export function envelopeData<T extends object = object>(envelope: unknown): T {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
+    throw new PublicationResponseError('发布响应无效，请稍后重试')
+  }
+  const record = envelope as {
+    data?: unknown
+    publisherGroupId?: unknown
+    schemaVersion?: unknown
+    executable?: unknown
+    committed?: unknown
+  }
+  const data =
+    'data' in record
+      ? record.data
+      : 'publisherGroupId' in record ||
+          'schemaVersion' in record ||
+          'executable' in record ||
+          'committed' in record
+        ? record
+        : undefined
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new PublicationResponseError('发布响应无效，请稍后重试')
   }
-  return data as Record<string, unknown>
+  return data as T
 }
 
 /** 能力字段宽松读取（旧 :225-235 capabilityValueOf） */
 export function capabilityValueOf(
-  data: Record<string, unknown>,
-  key: string
+  data: PublicationCapabilityCarrier,
+  key: 'publicationContractVersion' | 'publicationEnabled'
 ): string | boolean | null {
   if (!Object.prototype.hasOwnProperty.call(data, key)) return null
   const value = data[key]

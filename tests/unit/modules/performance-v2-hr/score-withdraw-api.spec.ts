@@ -12,12 +12,16 @@ import {
   getScoreWithdrawalTarget,
   previewScoreWithdraw
 } from '@/api/performance-v2-hr/score-withdraw'
-import type { ScoreWithdrawLookupSelector } from '@/api/performance-v2-hr/score-withdraw'
 import { httpClient } from '@/core/http'
 import { isUnknownResultError, reasonOf } from '@/modules/performance-shared/resultReasons'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-10' }
+
+function headerOf(config: InternalAxiosRequestConfig | null, name: string): string | undefined {
+  const headers = config?.headers as Record<string, string | undefined> | undefined
+  return headers?.[name]
+}
 
 /** 成功 Result 载荷适配器 */
 function okAdapter(data: unknown): (config: InternalAxiosRequestConfig) => Promise<AxiosResponse> {
@@ -85,9 +89,9 @@ describe('T-0040 getScoreWithdrawalTarget：恰一选择器校验', () => {
     await expect(getScoreWithdrawalTarget(PERIOD, {})).rejects.toMatchObject({
       data: { reasonCode: 'PERF_WITHDRAW_SELECTOR_INVALID' }
     })
-    await expect(
-      getScoreWithdrawalTarget(PERIOD, { evaluatorId: 5 } as unknown as ScoreWithdrawLookupSelector)
-    ).rejects.toThrowError(/不支持按 evaluatorId 查询批次/)
+    await expect(getScoreWithdrawalTarget(PERIOD, { evaluatorId: 5 })).rejects.toThrowError(
+      /不支持按 evaluatorId 查询批次/
+    )
     await expect(getScoreWithdrawalTarget(null, { scoreCopyId: 88 })).rejects.toThrowError(
       /需要显式考核周期/
     )
@@ -112,9 +116,7 @@ describe('T-0040 preview / execute：幂等键与请求体', () => {
     expect(captured!.url).toBe('/performance/appraisal/v2/scores/withdraw/preview')
     // axios transformRequest 已把 data 序列化为 JSON 字符串，解析后比对
     expect(JSON.parse(captured!.data as string)).toEqual({ commandDraft })
-    expect(
-      captured!.headers && (captured!.headers as Record<string, unknown>)['Idempotency-Key']
-    ).toBeUndefined()
+    expect(headerOf(captured, 'Idempotency-Key')).toBeUndefined()
   })
 
   it('execute 注入 Idempotency-Key 请求头；缺省键自动生成 UUIDv4', async () => {
@@ -132,10 +134,10 @@ describe('T-0040 preview / execute：幂等键与请求体', () => {
     }
     await executeScoreWithdraw(body, 'key-kept-1')
     expect(captured!.url).toBe('/performance/appraisal/v2/scores/withdraw')
-    expect((captured!.headers as Record<string, unknown>)['Idempotency-Key']).toBe('key-kept-1')
+    expect(headerOf(captured, 'Idempotency-Key')).toBe('key-kept-1')
 
     await executeScoreWithdraw(body)
-    const generated = (captured!.headers as Record<string, unknown>)['Idempotency-Key'] as string
+    const generated = headerOf(captured, 'Idempotency-Key') ?? ''
     expect(generated).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     )

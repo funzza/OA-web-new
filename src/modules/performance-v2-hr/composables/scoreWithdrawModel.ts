@@ -23,7 +23,10 @@ import { reasonOf } from '@/modules/performance-shared/resultReasons'
 import type {
   PreviewAuthorityWire,
   ScoreWithdrawPreviewData,
+  ScoreWithdrawPreviewItemWire,
+  ScoreWithdrawSafePostStateSummaryWire,
   ScoreWithdrawScope,
+  ScoreWithdrawSelectorWithVersionsWire,
   WithdrawalTargetDataWire
 } from '@/api/performance-v2-hr/score-withdraw'
 
@@ -59,6 +62,7 @@ export interface ParsedPreviewAuthority {
   ref: string | null
   action: string
   enterpriseId: number | string | null
+  actorUserId: number | string | null
   actorStaffId: number | string | null
   period: unknown
   requestHash: string | null
@@ -72,12 +76,12 @@ export interface ParsedScoreWithdrawPreview {
   executable: boolean
   reasonCode: string | null
   scope: ScoreWithdrawScope | null
-  selectorWithVersions: Record<string, unknown> | null
+  selectorWithVersions: ScoreWithdrawSelectorWithVersionsWire | null
   scopeRoot: { id?: number; version?: number } | null
   affectedSetHash: string | null
-  items: Array<Record<string, unknown>>
+  items: ScoreWithdrawPreviewItemWire[]
   previewAuthority: ParsedPreviewAuthority
-  safePostStateSummary: Record<string, unknown> | null
+  safePostStateSummary: ScoreWithdrawSafePostStateSummaryWire | null
 }
 
 /** 模型侧结构化失败（旧 codedError/invalidWithdrawResponse：字符串 code，无 data） */
@@ -140,8 +144,13 @@ export function isValidScope(value: unknown): value is ScoreWithdrawScope {
  * assignmentSetVersion 与 items。
  */
 export function parseWithdrawalTargetEnvelope(data: unknown): ParsedWithdrawalTarget {
-  const payload = data as WithdrawalTargetDataWire | null
-  if (!payload || typeof payload !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw invalidWithdrawResponse('撤回候选响应无效，请稍后重试')
+  }
+  const candidate = data as { data?: unknown; scope?: unknown }
+  const rawPayload = !('scope' in candidate) && 'data' in candidate ? candidate.data : candidate
+  const payload = rawPayload as WithdrawalTargetDataWire | null
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw invalidWithdrawResponse('撤回候选响应无效，请稍后重试')
   }
   const scope = payload.scope
@@ -215,9 +224,14 @@ export function parseWithdrawalTargetEnvelope(data: unknown): ParsedWithdrawalTa
       staffId: selector.staffId || null
     },
     scopeRoot: { id: scopeRoot.id, version: scopeRoot.version },
-    batchState: payload.batchState != null ? payload.batchState : null,
+    batchState:
+      typeof payload.batchState === 'string' && payload.batchState !== ''
+        ? payload.batchState
+        : null,
     assignmentSetVersion:
-      payload.assignmentSetVersion != null ? payload.assignmentSetVersion : null,
+      typeof payload.assignmentSetVersion === 'string' && payload.assignmentSetVersion !== ''
+        ? payload.assignmentSetVersion
+        : null,
     items
   }
 }
@@ -241,8 +255,14 @@ export function extractPreviewAuthorityRef(
  * executable 缺失即拒；executable=false 时 scope 允许缺省。
  */
 export function parsePreviewEnvelope(data: unknown): ParsedScoreWithdrawPreview {
-  const payload = data as ScoreWithdrawPreviewData | null
-  if (!payload || typeof payload !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw invalidWithdrawResponse('撤回预览响应无效，请稍后重试')
+  }
+  const candidate = data as { data?: unknown; executable?: unknown }
+  const rawPayload =
+    !('executable' in candidate) && 'data' in candidate ? candidate.data : candidate
+  const payload = rawPayload as ScoreWithdrawPreviewData | null
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     throw invalidWithdrawResponse('撤回预览响应无效，请稍后重试')
   }
   if (payload.executable !== true && payload.executable !== false) {
@@ -261,6 +281,10 @@ export function parsePreviewEnvelope(data: unknown): ParsedScoreWithdrawPreview 
       ref: rawAuthority.ref || null,
       action: rawAuthority.action || '',
       enterpriseId: rawAuthority.enterpriseId || null,
+      actorUserId:
+        rawAuthority.actorUserId != null && rawAuthority.actorUserId !== ''
+          ? rawAuthority.actorUserId
+          : null,
       actorStaffId: rawAuthority.actorStaffId || null,
       period: rawAuthority.period || null,
       requestHash: rawAuthority.requestHash || null,
@@ -270,9 +294,10 @@ export function parsePreviewEnvelope(data: unknown): ParsedScoreWithdrawPreview 
     }
   } else if (typeof rawAuthority === 'string') {
     previewAuthority = {
-      ref: rawAuthority,
+      ref: rawAuthority || null,
       action: '',
       enterpriseId: null,
+      actorUserId: null,
       actorStaffId: null,
       period: null,
       requestHash: null,
@@ -285,6 +310,7 @@ export function parsePreviewEnvelope(data: unknown): ParsedScoreWithdrawPreview 
       ref: null,
       action: '',
       enterpriseId: null,
+      actorUserId: null,
       actorStaffId: null,
       period: null,
       requestHash: null,
@@ -295,7 +321,10 @@ export function parsePreviewEnvelope(data: unknown): ParsedScoreWithdrawPreview 
   }
   return {
     executable: payload.executable === true,
-    reasonCode: payload.reasonCode || null,
+    reasonCode:
+      typeof payload.reasonCode === 'string' && payload.reasonCode !== ''
+        ? payload.reasonCode
+        : null,
     scope: isValidScope(payload.scope) ? payload.scope : null,
     selectorWithVersions:
       payload.selectorWithVersions && typeof payload.selectorWithVersions === 'object'
@@ -303,9 +332,17 @@ export function parsePreviewEnvelope(data: unknown): ParsedScoreWithdrawPreview 
         : null,
     scopeRoot:
       payload.scopeRoot && typeof payload.scopeRoot === 'object'
-        ? { id: payload.scopeRoot.id, version: payload.scopeRoot.version }
+        ? {
+            id: isPositiveInteger(payload.scopeRoot.id) ? payload.scopeRoot.id : undefined,
+            version: isNonNegativeInteger(payload.scopeRoot.version)
+              ? payload.scopeRoot.version
+              : undefined
+          }
         : null,
-    affectedSetHash: payload.affectedSetHash != null ? payload.affectedSetHash : null,
+    affectedSetHash:
+      typeof payload.affectedSetHash === 'string' && payload.affectedSetHash !== ''
+        ? payload.affectedSetHash
+        : null,
     items: Array.isArray(payload.items) ? payload.items.slice() : [],
     previewAuthority,
     safePostStateSummary:

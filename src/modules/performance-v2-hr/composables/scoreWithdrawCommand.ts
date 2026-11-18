@@ -275,7 +275,7 @@ export function buildExecuteBody(
   } else {
     // WHOLE_EMPLOYEE
     const formVersion = preview.selectorWithVersions.expectedFormVersion
-    if (!isPositiveInteger(formVersion) && formVersion !== 0) {
+    if (formVersion !== 0 && !isPositiveInteger(formVersion)) {
       // 0 显式合法；负数穿透为旧客户端行为（核对表九-3，原样承接）
       if (formVersion == null) {
         throw codedError(

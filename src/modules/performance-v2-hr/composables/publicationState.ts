@@ -59,7 +59,7 @@ export interface PublicationPageState {
   dialog: { visible: boolean; confirmed: boolean }
 }
 
-export type PublicationPageStateReactive = PublicationPageState & { [key: string]: unknown }
+export type PublicationPageStateReactive = PublicationPageState
 
 /** 创建页面实例专属状态 */
 export function createPublicationPageState(): PublicationPageStateReactive {

@@ -268,7 +268,10 @@ import {
   usePeriodDiscovery
 } from '@/modules/performance-shared'
 import type { UsePeriodDiscoveryReturn } from '@/modules/performance-shared'
-import { discoverDepartmentReplacePeriods } from '@/api/performance-v2-hr/department-replace'
+import {
+  discoverDepartmentReplacePeriods,
+  type DepartmentDiscoverPeriodsQuery
+} from '@/api/performance-v2-hr/department-replace'
 import { useDepartmentReplace } from '../composables/useDepartmentReplace'
 import type { DepartmentReplaceContext } from '../composables/useDepartmentReplace'
 import type { DepartmentReplaceTarget } from '../composables/departmentReplaceModel'
@@ -289,7 +292,7 @@ const ctx: DepartmentReplaceContext = useDepartmentReplace({
   selectedPeriod: () => discovery.selectedPeriod
 })
 discovery = usePeriodDiscovery({
-  discover: (params?: Record<string, unknown>) => discoverDepartmentReplacePeriods(params),
+  discover: (params?: DepartmentDiscoverPeriodsQuery) => discoverDepartmentReplacePeriods(params),
   route,
   beforePeriodChange: () => ctx.beforePeriodChange(),
   onPeriodChanged: () => ctx.onPeriodChanged(),
@@ -346,40 +349,27 @@ const {
   loadDiscoveredPeriods
 } = discovery
 
-function formatPeriodLabel(period: unknown): string {
-  return formatHandlingPeriodLabel(period)
+const formatPeriodLabel = (period: unknown): string => formatHandlingPeriodLabel(period)
+const goBack = (): void => router.back()
+const retryDiscovery = (): void => {
+  void loadDiscoveredPeriods().catch(() => undefined)
 }
-
-function goBack(): void {
-  router.back()
-}
-
-/** 周期发现失败重试（旧 :479-481 原样转发） */
-function retryDiscovery(): void {
-  void loadDiscoveredPeriods()
+const refreshCandidates = (): void => {
+  void loadCandidates().catch(() => undefined)
 }
 
 /** 同页月/季切换失败文案（旧 :482-491） */
 function onHandlingTypeSwitch(periodType: string): void {
   discovery.switchHandlingPeriodType(periodType).catch((error: unknown) => {
-    if (isPermissionError(error)) {
-      discovery.periodDiscovery.error = '无权限访问部门考评人替换周期'
-      return
-    }
-    discovery.periodDiscovery.error = pageErrorText(error, null, '切换考核周期失败，请稍后重试')
+    discovery.periodDiscovery.error = isPermissionError(error)
+      ? '无权限访问部门考评人替换周期'
+      : pageErrorText(error, null, '切换考核周期失败，请稍后重试')
   })
-}
-
-/** 刷新候选（模板重试/刷新按钮共用，失败态已在 loadCandidates 内落定） */
-function refreshCandidates(): void {
-  void loadCandidates()
 }
 
 // 权限判定与首屏周期发现（旧 created :468-473）
 onMounted(() => {
-  if (canReplace) {
-    void loadDiscoveredPeriods()
-  }
+  if (canReplace) retryDiscovery()
 })
 </script>
 

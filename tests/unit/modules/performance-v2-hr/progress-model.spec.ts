@@ -53,8 +53,23 @@ function envelope(data: unknown): ApiResult<unknown> {
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-09' }
 
+interface ProgressRowFixture {
+  staffId?: unknown
+  staffName?: unknown
+  currentOrgId?: unknown
+  currentOrgName?: unknown
+  progressStatus?: unknown
+  configurationComplete?: unknown
+  selfAssessmentState?: unknown
+  selfScore?: unknown
+  evaluatorProgress?: unknown
+  pendingReasons?: unknown
+  departmentMutual?: unknown
+  finalResult?: unknown
+}
+
 /** 构造一行合法 employee-progress.v1 原始行（可覆盖字段） */
-function makeRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function makeRow(overrides: ProgressRowFixture = {}): ProgressRowFixture {
   return {
     staffId: 9001,
     staffName: '张三',
@@ -87,8 +102,18 @@ function makeRow(overrides: Record<string, unknown> = {}): Record<string, unknow
   }
 }
 
+interface ProgressListDataFixture {
+  schemaVersion?: unknown
+  period?: unknown
+  items?: unknown
+  page?: unknown
+  pageSize?: unknown
+  total?: unknown
+  hasNext?: unknown
+}
+
 /** 构造完整列表信封 data（可覆盖字段） */
-function makeListData(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function makeListData(overrides: ProgressListDataFixture = {}): ProgressListDataFixture {
   return {
     schemaVersion: EMPLOYEE_PROGRESS_SCHEMA_VERSION,
     period: PERIOD,
@@ -312,6 +337,47 @@ describe('T-0040 行与列表信封严格解析（旧 :711-843）', () => {
     expect(row?.finalResult?.status).toBe('UNRATED')
   })
 
+  it('Jackson2Object 空串防御：selfScore/score/currentOrg/关联区段为空串或含空串分值时归一为 null', () => {
+    const row = employeeProgressRowDisplay(
+      makeRow({
+        staffName: '',
+        currentOrgId: '',
+        currentOrgName: '',
+        selfScore: { kpiScore: '', bonus: '', deduction: '', totalScore: '' },
+        evaluatorProgress: [
+          {
+            assignmentNo: 1,
+            evaluatorId: 301,
+            evaluatorName: '',
+            state: 'DRAFT',
+            score: { kpiScore: '', bonus: '', deduction: '', totalScore: '', submitted: false }
+          }
+        ],
+        departmentMutual: '',
+        finalResult: ''
+      })
+    )
+    expect(row?.staffName).toBeNull()
+    expect(row?.currentOrgId).toBeNull()
+    expect(row?.currentOrgName).toBeNull()
+    expect(row?.selfScore).toEqual({
+      kpiScore: null,
+      bonus: null,
+      deduction: null,
+      totalScore: null
+    })
+    expect(row?.evaluatorProgress[0].evaluatorName).toBeNull()
+    expect(row?.evaluatorProgress[0].score).toEqual({
+      kpiScore: null,
+      bonus: null,
+      deduction: null,
+      totalScore: null,
+      submitted: false
+    })
+    expect(row?.departmentMutual).toBeNull()
+    expect(row?.finalResult).toBeNull()
+  })
+
   it('非对象行返回 null（列表侧据此整包拒绝）', () => {
     expect(employeeProgressRowDisplay(null)).toBeNull()
     expect(employeeProgressRowDisplay('x')).toBeNull()
@@ -372,7 +438,14 @@ describe('T-0040 行与列表信封严格解析（旧 :711-843）', () => {
 })
 
 describe('T-0040 options 信封严格解析（旧 :882-952,845-869）', () => {
-  function makeOptionsData(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  interface ProgressOptionsDataFixture {
+    schemaVersion?: unknown
+    period?: unknown
+    departments?: unknown
+    evaluators?: unknown
+  }
+
+  function makeOptionsData(overrides: ProgressOptionsDataFixture = {}): ProgressOptionsDataFixture {
     return {
       schemaVersion: EMPLOYEE_PROGRESS_SCHEMA_VERSION,
       period: PERIOD,
@@ -402,14 +475,45 @@ describe('T-0040 options 信封严格解析（旧 :882-952,845-869）', () => {
     }
   }
 
-  it('合法 options：部门含 null 名透传、考核人摘要计数原样（旧 :905-951）', () => {
-    const parsed = parseEmployeeProgressOptionsEnvelope(envelope(makeOptionsData()), PERIOD)
+  it('合法 options：部门含 null/空串名透传为 null、考核人 UNKNOWN 空串计数归一为 null（旧 :905-951）', () => {
+    const parsed = parseEmployeeProgressOptionsEnvelope(
+      envelope(
+        makeOptionsData({
+          departments: [
+            { orgId: 10, orgName: '工程部' },
+            { orgId: 20, orgName: '' }
+          ],
+          evaluators: [
+            {
+              evaluatorId: 301,
+              evaluatorName: '考核人甲',
+              completion: 'COMPLETED',
+              expectedTaskCount: 5,
+              submittedTaskCount: 5,
+              reason: ''
+            },
+            {
+              evaluatorId: 302,
+              evaluatorName: '',
+              completion: 'UNKNOWN',
+              expectedTaskCount: '',
+              submittedTaskCount: '',
+              reason: '服务端投影缺失'
+            }
+          ]
+        })
+      ),
+      PERIOD
+    )
     expect(parsed.departments).toEqual([
       { orgId: 10, orgName: '工程部' },
       { orgId: 20, orgName: null }
     ])
     expect(parsed.evaluators[0].completion).toBe('COMPLETED')
-    expect(parsed.evaluators[1].expectedTaskCount).toBe(4)
+    expect(parsed.evaluators[0].reason).toBeNull()
+    expect(parsed.evaluators[1].evaluatorName).toBeNull()
+    expect(parsed.evaluators[1].expectedTaskCount).toBeNull()
+    expect(parsed.evaluators[1].submittedTaskCount).toBeNull()
   })
 
   it('完成摘要计数不变式：COMPLETED 需相等、INCOMPLETE 需 submitted<expected、UNKNOWN 不带计数（旧 :845-869）', () => {
@@ -496,7 +600,7 @@ describe('T-0040 options 信封严格解析（旧 :882-952,845-869）', () => {
 })
 
 describe('T-0040 催办响应严格解析（旧 :501-604）', () => {
-  it('五计数原样 + 异常对象全有形态（rootId/subjectId 十进制字符串保精度）', () => {
+  it('五计数原样 + 异常对象全有形态（rootId/subjectId 十进制字符串保精度 + Jackson2Object 空串归一为 null）', () => {
     const result = parseReminderDispatchEnvelope(
       envelope({
         businessDate: '2026-11-11',
@@ -504,7 +608,7 @@ describe('T-0040 催办响应严格解析（旧 :501-604）', () => {
         createdOutboxCount: 4,
         existingSameDayCount: 2,
         skippedCompletedCount: 0,
-        failedSubjectCount: 1,
+        failedSubjectCount: 2,
         failedSubjects: [
           {
             rootId: '9003123456789012345',
@@ -512,14 +616,24 @@ describe('T-0040 催办响应严格解析（旧 :501-604）', () => {
             subjectType: 'EMPLOYEE_FORM_SUBMISSION',
             code: 'PERF_REMINDER_RECIPIENT_UNAVAILABLE',
             message: '收件人缺失'
+          },
+          {
+            rootId: '',
+            subjectId: '',
+            subjectType: 'MUTUAL_BATCH',
+            code: 'PERF_REMINDER_SUBJECT_UNREADABLE',
+            message: '待办对象无法读取'
           }
         ]
       })
     )
     expect(result.businessDate).toBe('2026-11-11')
     expect(result.createdOutboxCount).toBe(4)
-    expect(result.failedSubjectCount).toBe(1)
+    expect(result.failedSubjectCount).toBe(2)
     expect(result.failedSubjects[0].rootId).toBe('9003123456789012345')
+    expect(result.failedSubjects[1].rootId).toBeNull()
+    expect(result.failedSubjects[1].subjectId).toBeNull()
+    expect(result.failedSubjects[1].message).toBe('待办对象无法读取')
   })
 
   it('旧后端两诊断字段皆缺 → 0/[]（全有或全无，旧 :506-512）', () => {

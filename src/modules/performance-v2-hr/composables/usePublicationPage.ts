@@ -8,6 +8,7 @@
  * - 视图事件桥（换组/换模式/换选择/改原因/重试周期）。
  */
 import { ElMessage } from 'element-plus'
+import type { LocationQuery } from 'vue-router'
 import {
   discoverPublicationPeriods,
   executePublication,
@@ -37,7 +38,7 @@ import {
 /** usePublicationPage 注入选项 */
 export interface UsePublicationPageOptions {
   /** 当前路由（entryClass 解析：/performance/results/publication → HANDLING） */
-  route: { path?: string; query?: Record<string, unknown> } | null
+  route: { path?: string; query?: LocationQuery } | null
   /** 发布权限 perf:publication:publish（页面经 usePermission 注入） */
   canPublish: () => boolean
   /** 消息通知（缺省 ElMessage） */
@@ -97,7 +98,7 @@ export function usePublicationPage(options: UsePublicationPageOptions) {
     state.readySetRequestSeq += 1
     clearGroupCandidateContext()
     if (period.hasValidPeriod.value) {
-      void loadGroupCandidates()
+      void loadGroupCandidates().catch(() => null)
     }
   }
 

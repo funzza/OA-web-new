@@ -50,7 +50,6 @@ export interface DiscoverPeriodsParams {
 export interface PeriodDiscoveryPayload {
   items?: unknown
   serverDefault?: unknown
-  [key: string]: unknown
 }
 
 /** 完整 Result 信封（旧 resolve 完整 Result 的 data 通道形状） */

@@ -4,8 +4,12 @@
  * （parseSnapshotDocument:625 / prepareRuntimeDocument:736 / buildFormData:769 /
  * mergeSelfReference:805 / formStateLabel:1023，76d3468 基准）。
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import ElementPlus from 'element-plus'
 import type { VFormDocument } from '@/flow/dynamic-form'
+import SummaryFormViewDialog from '@/modules/performance-v2-hr/components/SummaryFormViewDialog.vue'
 import {
   buildFormData,
   formStateLabel,
@@ -21,7 +25,8 @@ import {
   formViewScoreText,
   formViewTemplateLabel,
   formViewStateLabel,
-  parseSummaryFormViewEnvelope
+  parseSummaryFormViewEnvelope,
+  type FormViewTemplateSnapshotWire
 } from '@/modules/performance-v2-hr/composables/summaryFormViewModel'
 
 /** 最小可渲染 KPI_ADJUSTMENT_V1 文档：一个自评绑定输入 + 一个未绑定输入 + 静态文本 */
@@ -131,6 +136,45 @@ describe('T-0040 运行时表单数据（旧 buildFormData:769-795 / mergeSelfRe
     expect(formStateLabel('COMPLETED')).toBe('已完成')
     expect(formStateLabel('WEIRD')).toBe('状态暂无法确认')
   })
+
+  it('Jackson2Object 空串防御：bonus/deduction/computedScore/selfScore 为空串绝不算出 0', () => {
+    const data = buildFormData({
+      kpiItems: [{ key: 'evaluator_kpi_1_score', score: '' }],
+      bonus: '',
+      deduction: '',
+      computedScore: {
+        kpiScore: '',
+        bonus: '',
+        deduction: '',
+        totalScore: ''
+      }
+    })
+    expect(data.evaluator_kpi_1_score).toBe('')
+    expect(data.evaluator_bonus_score).toBe('')
+    expect(data.evaluator_deduction_score).toBe('')
+    expect(data.evaluator_kpi_score_total).toBe('—')
+    expect(data.evaluator_adjustment_score_total).toBe('—')
+    expect(data.evaluator_total_score).toBe('—')
+
+    const merged = mergeSelfReference(
+      {},
+      {
+        kpiItems: [{ key: 'self_kpi_1_score', score: '' }],
+        bonus: '',
+        deduction: ''
+      },
+      {
+        kpiScore: '',
+        bonus: '',
+        deduction: '',
+        totalScore: ''
+      }
+    )
+    expect(merged.self_kpi_1_score).toBe('')
+    expect('self_kpi_score_total' in merged).toBe(false)
+    expect('self_adjustment_score_total' in merged).toBe(false)
+    expect('self_total_score' in merged).toBe(false)
+  })
 })
 
 describe('T-0040 form-view 信封解析（旧 summaryModel.js:456-482）', () => {
@@ -216,5 +260,100 @@ describe('T-0040 form-view 信封解析（旧 summaryModel.js:456-482）', () =>
     expect(view.selfScore).toBeNull()
     expect(formViewScoreText(null)).toBe('—')
     expect(formViewScoreText(88)).toBe('88')
+  })
+
+  it('Jackson2Object 空串与已解包信封兼容：templateVersion/document 空串归一为 null', () => {
+    const view = parseSummaryFormViewEnvelope({
+      staffId: 3001,
+      staffName: '张三',
+      formState: 'SUBMITTED',
+      templateSnapshot: {
+        templateName: '',
+        templateVersion: '',
+        document: ''
+      }
+    })
+    expect(view.staffId).toBe(3001)
+    expect(view.templateSnapshot.templateName).toBeNull()
+    expect(view.templateSnapshot.templateVersion).toBeNull()
+    expect(view.templateSnapshot.document).toBeNull()
+  })
+
+  it('templateSnapshot 携带后端 id 与 templateCode 时兼容解析为三键投影', () => {
+    const snapshot: FormViewTemplateSnapshotWire = {
+      id: 99,
+      templateCode: 'PERF_KPI_V1',
+      templateName: 'KPI 模板',
+      templateVersion: 4,
+      document: JSON.stringify(kpiDocument)
+    }
+    const view = parseSummaryFormViewEnvelope({
+      code: 0,
+      data: {
+        staffId: 3001,
+        staffName: '张三',
+        formState: 'SUBMITTED',
+        templateSnapshot: snapshot
+      }
+    })
+    expect(view.templateSnapshot).toEqual({
+      templateName: 'KPI 模板',
+      templateVersion: 4,
+      document: JSON.stringify(kpiDocument)
+    })
+    expect(formViewTemplateLabel(view)).toBe('KPI 模板（版本 4）')
+    expect(formViewRuntimeDocument(view)?.widgetList?.length).toBeGreaterThan(0)
+
+    const emptyWire: FormViewTemplateSnapshotWire = {
+      id: '',
+      templateCode: '',
+      templateName: 'KPI 模板',
+      templateVersion: 1,
+      document: JSON.stringify(kpiDocument)
+    }
+    const emptyView = parseSummaryFormViewEnvelope({
+      staffId: 3001,
+      templateSnapshot: emptyWire
+    })
+    expect(emptyView.templateSnapshot.templateName).toBe('KPI 模板')
+    expect(emptyView.templateSnapshot.templateVersion).toBe(1)
+  })
+})
+
+describe('T-0040 SummaryFormViewDialog append-to-body 挂载与关闭事件', () => {
+  afterEach(() => {
+    document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
+  })
+
+  it('开启 append-to-body 挂载到 document.body 并在关闭时触发 close 事件', async () => {
+    const wrapper = mount(SummaryFormViewDialog, {
+      props: {
+        visible: true,
+        loading: false,
+        error: null,
+        periodLabel: '2026-09 (月度)',
+        data: parseSummaryFormViewEnvelope({
+          code: 0,
+          data: {
+            staffId: 3001,
+            staffName: '张三',
+            formState: 'SUBMITTED',
+            templateSnapshot: {
+              templateName: 'KPI 模板',
+              templateVersion: 4,
+              document: JSON.stringify(kpiDocument)
+            }
+          }
+        })
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await nextTick()
+    expect(document.body.textContent || '').toContain('查看考核表')
+    expect(document.body.textContent || '').toContain('张三')
+    const dialog = wrapper.findComponent({ name: 'ElDialog' })
+    dialog.vm.$emit('close')
+    expect(wrapper.emitted('close')).toBeTruthy()
+    wrapper.unmount()
   })
 })

@@ -79,8 +79,8 @@ export interface EmployeeProgressRow {
   selfScore: EmployeeScoreProjection | null
   evaluatorProgress: EvaluatorProgressEntry[]
   pendingReasons: string[]
-  departmentMutual: Record<string, unknown> | null
-  finalResult: Record<string, unknown> | null
+  departmentMutual: DepartmentMutualSection | null
+  finalResult: FinalResultSection | null
 }
 
 /** GET /progress/employees 严格解析结果 */
@@ -120,67 +120,27 @@ export interface ParsedProgressOptions {
 
 /** 严格解析失败错误与类型守卫统一由 progressGuards 提供（拆分以满足 400 行门禁） */
 export { isProgressResponseError } from './progressGuards'
+export type { DepartmentMutualSection, FinalResultSection } from './progressGuards'
 import {
   invalidEnvelope,
   isNonNegativeInteger,
-  isNullableScoreInteger,
   isNullableString,
   isPeriodIdentity,
   isPlainObject,
   isPositiveInteger,
-  requireStringEnum
+  normalizeOptionalLegacySection,
+  parseEvaluatorScoreObject,
+  parseOptionalScoreObject,
+  requireStringEnum,
+  type DepartmentMutualSection,
+  type EmployeeProgressListDataWire,
+  type EmployeeProgressOptionsDataWire,
+  type EmployeeProgressRowWire,
+  type EvaluatorProgressItemWire,
+  type FinalResultSection,
+  type ProgressOptionDepartmentWire,
+  type ProgressOptionEvaluatorWire
 } from './progressGuards'
-
-/**
- * 解析加性评分对象（items[].selfScore 或 evaluatorProgress[].score，旧 :650-665）：
- * 缺字段（旧后端无加性字段）与显式 null 都降级为 null、绝不渲染分数；出现的
- * 对象必须携带冻结形状——每个分值是整数或 null，其他形状拒绝整行。
- */
-function parseOptionalScoreObject(
-  value: unknown,
-  description: string
-): EmployeeScoreProjection | null {
-  if (value === null || value === undefined) return null
-  if (!isPlainObject(value)) {
-    throw invalidEnvelope('员工考核进度行的' + description + '无效')
-  }
-  if (
-    !isNullableScoreInteger(value.kpiScore) ||
-    !isNullableScoreInteger(value.bonus) ||
-    !isNullableScoreInteger(value.deduction) ||
-    !isNullableScoreInteger(value.totalScore)
-  ) {
-    throw invalidEnvelope('员工考核进度行的' + description + '无效')
-  }
-  return {
-    kpiScore: value.kpiScore as number | null,
-    bonus: value.bonus as number | null,
-    deduction: value.deduction as number | null,
-    totalScore: value.totalScore as number | null
-  }
-}
-
-/** 考核人评分对象追加布尔 submitted 冻结标记（旧 :672-680） */
-function parseEvaluatorScoreObject(value: unknown): EvaluatorScoreProjection | null {
-  const parsed = parseOptionalScoreObject(value, '考核人评分')
-  if (!parsed) return null
-  if (typeof (value as { submitted?: unknown }).submitted !== 'boolean') {
-    throw invalidEnvelope('员工考核进度行的考核人评分报送标记无效')
-  }
-  return { ...parsed, submitted: (value as { submitted: boolean }).submitted }
-}
-
-/**
- * departmentMutual/finalResult 可选旧版区段（shared SPEC §3）：按旧 /progress
- * 结构原样透传的参考上下文，绝不是员工最终结果（旧 :689-698）。
- */
-function normalizeOptionalLegacySection(section: unknown): Record<string, unknown> | null {
-  if (section === null || section === undefined) return null
-  if (!isPlainObject(section)) {
-    throw invalidEnvelope('员工考核进度关联部门参考区段格式无效')
-  }
-  return section
-}
 
 /**
  * 把一行 employee-progress.v1 归一为展示形态并严格校验全部必填字段/类型/枚举
@@ -188,69 +148,78 @@ function normalizeOptionalLegacySection(section: unknown): Record<string, unknow
  * 内部身份仅用于选择，绝不渲染为用户姓名。
  */
 export function employeeProgressRowDisplay(row: unknown): EmployeeProgressRow | null {
-  if (!isPlainObject(row)) return null
-  if (!isPositiveInteger(row.staffId)) {
-    throw invalidEnvelope('员工考核进度行缺少有效员工编号')
-  }
-  if (!isNullableString(row.staffName)) {
-    throw invalidEnvelope('员工考核进度行的员工姓名无效')
-  }
-  if (!(row.currentOrgId === null || isPositiveInteger(row.currentOrgId))) {
+  if (!isPlainObject<EmployeeProgressRowWire>(row)) return null
+  if (!isPositiveInteger(row.staffId)) throw invalidEnvelope('员工考核进度行缺少有效员工编号')
+  if (!isNullableString(row.staffName)) throw invalidEnvelope('员工考核进度行的员工姓名无效')
+  if (!(
+    row.currentOrgId === null ||
+    row.currentOrgId === '' ||
+    isPositiveInteger(row.currentOrgId)
+  )) {
     throw invalidEnvelope('员工考核进度行的当前部门编号无效')
   }
-  if (!isNullableString(row.currentOrgName)) {
+  if (!isNullableString(row.currentOrgName))
     throw invalidEnvelope('员工考核进度行的当前部门名称无效')
-  }
-  if (!Array.isArray(row.evaluatorProgress)) {
+  if (!Array.isArray(row.evaluatorProgress))
     throw invalidEnvelope('员工考核进度行缺少考核人评分明细')
-  }
   const evaluatorProgress: EvaluatorProgressEntry[] = row.evaluatorProgress.map((item: unknown) => {
-    if (!isPlainObject(item)) {
+    if (!isPlainObject<EvaluatorProgressItemWire>(item)) {
       throw invalidEnvelope('员工考核进度行的考核人评分明细无效')
     }
-    if (!(item.assignmentNo === null || isPositiveInteger(item.assignmentNo))) {
+    if (!(
+      item.assignmentNo === null ||
+      item.assignmentNo === '' ||
+      isPositiveInteger(item.assignmentNo)
+    )) {
       throw invalidEnvelope('员工考核进度行的评分任务编号无效')
     }
-    if (!(item.evaluatorId === null || isPositiveInteger(item.evaluatorId))) {
+    if (!(
+      item.evaluatorId === null ||
+      item.evaluatorId === '' ||
+      isPositiveInteger(item.evaluatorId)
+    )) {
       throw invalidEnvelope('员工考核进度行的考核人编号无效')
     }
-    if (!isNullableString(item.evaluatorName)) {
+    if (!isNullableString(item.evaluatorName))
       throw invalidEnvelope('员工考核进度行的考核人姓名无效')
-    }
     return {
-      assignmentNo: (item.assignmentNo as number | null) ?? null,
-      evaluatorId: (item.evaluatorId as number | null) ?? null,
-      evaluatorName: (item.evaluatorName as string | null) ?? null,
+      assignmentNo: isPositiveInteger(item.assignmentNo) ? item.assignmentNo : null,
+      evaluatorId: isPositiveInteger(item.evaluatorId) ? item.evaluatorId : null,
+      evaluatorName:
+        typeof item.evaluatorName === 'string' && item.evaluatorName !== ''
+          ? item.evaluatorName
+          : null,
       state: requireStringEnum(item.state, EMPLOYEE_EVALUATOR_STATES, '考核人评分状态'),
       score: parseEvaluatorScoreObject(item.score)
     }
   })
-  if (!Array.isArray(row.pendingReasons)) {
-    throw invalidEnvelope('员工考核进度行的尚欠事项无效')
-  }
+  if (!Array.isArray(row.pendingReasons)) throw invalidEnvelope('员工考核进度行的尚欠事项无效')
   row.pendingReasons.forEach((reason: unknown) => {
-    if (typeof reason !== 'string') {
-      throw invalidEnvelope('员工考核进度行的尚欠事项文案无效')
-    }
+    if (typeof reason !== 'string') throw invalidEnvelope('员工考核进度行的尚欠事项文案无效')
   })
   if (
     row.configurationComplete !== true &&
     row.configurationComplete !== false &&
-    row.configurationComplete !== null
+    row.configurationComplete !== null &&
+    row.configurationComplete !== ''
   ) {
     throw invalidEnvelope('员工考核进度行的配置完成标记无效')
   }
   return {
     staffId: row.staffId,
-    staffName: row.staffName ?? null,
-    currentOrgId: (row.currentOrgId as number | null) ?? null,
-    currentOrgName: (row.currentOrgName as string | null) ?? null,
+    staffName: typeof row.staffName === 'string' && row.staffName !== '' ? row.staffName : null,
+    currentOrgId: isPositiveInteger(row.currentOrgId) ? row.currentOrgId : null,
+    currentOrgName:
+      typeof row.currentOrgName === 'string' && row.currentOrgName !== ''
+        ? row.currentOrgName
+        : null,
     progressStatus: requireStringEnum(
       row.progressStatus,
       EMPLOYEE_PROGRESS_STATUSES,
       '员工考核进度'
     ),
-    configurationComplete: row.configurationComplete as boolean | null,
+    configurationComplete:
+      typeof row.configurationComplete === 'boolean' ? row.configurationComplete : null,
     selfAssessmentState: requireStringEnum(
       row.selfAssessmentState,
       EMPLOYEE_SELF_ASSESSMENT_STATES,
@@ -259,8 +228,8 @@ export function employeeProgressRowDisplay(row: unknown): EmployeeProgressRow | 
     selfScore: parseOptionalScoreObject(row.selfScore, '自评分'),
     evaluatorProgress,
     pendingReasons: row.pendingReasons.slice() as string[],
-    departmentMutual: normalizeOptionalLegacySection(row.departmentMutual),
-    finalResult: normalizeOptionalLegacySection(row.finalResult)
+    departmentMutual: normalizeOptionalLegacySection<DepartmentMutualSection>(row.departmentMutual),
+    finalResult: normalizeOptionalLegacySection<FinalResultSection>(row.finalResult)
   }
 }
 
@@ -270,14 +239,18 @@ export function employeeProgressRowDisplay(row: unknown): EmployeeProgressRow | 
  * 校验；任一不符拒绝整包 → 页面 fail-closed。
  */
 export function parseEmployeeProgressListEnvelope(
-  envelope: ApiResult<unknown> | null | undefined,
+  envelope: ApiResult<unknown> | EmployeeProgressListDataWire | null | undefined,
   requestedPeriod: { periodType: string | null; periodKey: string | null },
   requestedPage: number
 ): ParsedEmployeeProgressList {
-  const data = envelope?.data as Record<string, unknown> | null | undefined
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  const rawData =
+    envelope && typeof envelope === 'object' && 'data' in envelope
+      ? (envelope as ApiResult<unknown>).data
+      : envelope
+  if (!isPlainObject<EmployeeProgressListDataWire>(rawData)) {
     throw invalidEnvelope('员工考核进度响应无效，请稍后重试')
   }
+  const data = rawData
   if (data.schemaVersion !== EMPLOYEE_PROGRESS_SCHEMA_VERSION) {
     throw invalidEnvelope('员工考核进度接口版本与当前页面不一致，进度信息暂无法确认')
   }
@@ -373,13 +346,17 @@ function requireCompletionCounts(
  * 携带 reason 文案。
  */
 export function parseEmployeeProgressOptionsEnvelope(
-  envelope: ApiResult<unknown> | null | undefined,
+  envelope: ApiResult<unknown> | EmployeeProgressOptionsDataWire | null | undefined,
   requestedPeriod: { periodType: string | null; periodKey: string | null }
 ): ParsedProgressOptions {
-  const data = envelope?.data as Record<string, unknown> | null | undefined
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  const rawData =
+    envelope && typeof envelope === 'object' && 'data' in envelope
+      ? (envelope as ApiResult<unknown>).data
+      : envelope
+  if (!isPlainObject<EmployeeProgressOptionsDataWire>(rawData)) {
     throw invalidEnvelope('员工考核进度筛选选项响应无效，请稍后重试')
   }
+  const data = rawData
   if (data.schemaVersion !== EMPLOYEE_PROGRESS_SCHEMA_VERSION) {
     throw invalidEnvelope('员工考核进度接口版本与当前页面不一致，进度信息暂无法确认')
   }
@@ -398,14 +375,21 @@ export function parseEmployeeProgressOptionsEnvelope(
     throw invalidEnvelope('员工考核进度筛选选项缺少考核人列表')
   }
   const departments: ProgressOptionDepartment[] = data.departments.map((item: unknown) => {
-    if (!isPlainObject(item) || !isPositiveInteger(item.orgId) || !isNullableString(item.orgName)) {
+    if (
+      !isPlainObject<ProgressOptionDepartmentWire>(item) ||
+      !isPositiveInteger(item.orgId) ||
+      !isNullableString(item.orgName)
+    ) {
       throw invalidEnvelope('员工考核进度筛选选项的部门项无效')
     }
-    return { orgId: item.orgId, orgName: (item.orgName as string | null) ?? null }
+    return {
+      orgId: item.orgId,
+      orgName: typeof item.orgName === 'string' && item.orgName !== '' ? item.orgName : null
+    }
   })
   const evaluators: ProgressOptionEvaluator[] = data.evaluators.map((item: unknown) => {
     if (
-      !isPlainObject(item) ||
+      !isPlainObject<ProgressOptionEvaluatorWire>(item) ||
       !isPositiveInteger(item.evaluatorId) ||
       !isNullableString(item.evaluatorName)
     ) {
@@ -416,17 +400,15 @@ export function parseEmployeeProgressOptionsEnvelope(
       EMPLOYEE_EVALUATOR_COMPLETION,
       '考核人完成状态'
     )
-    if (!(item.expectedTaskCount === null || isNonNegativeInteger(item.expectedTaskCount))) {
+    const rawExpected = item.expectedTaskCount === '' ? null : item.expectedTaskCount
+    const rawSubmitted = item.submittedTaskCount === '' ? null : item.submittedTaskCount
+    if (!(rawExpected === null || isNonNegativeInteger(rawExpected))) {
       throw invalidEnvelope('员工考核进度筛选选项的应评任务计数无效')
     }
-    if (!(item.submittedTaskCount === null || isNonNegativeInteger(item.submittedTaskCount))) {
+    if (!(rawSubmitted === null || isNonNegativeInteger(rawSubmitted))) {
       throw invalidEnvelope('员工考核进度筛选选项的已提交任务计数无效')
     }
-    if (
-      item.expectedTaskCount !== null &&
-      item.submittedTaskCount !== null &&
-      (item.submittedTaskCount as number) > (item.expectedTaskCount as number)
-    ) {
+    if (rawExpected !== null && rawSubmitted !== null && rawSubmitted > rawExpected) {
       throw invalidEnvelope('员工考核进度筛选选项的提交计数超出应评任务计数')
     }
     if (item.reason !== null && item.reason !== undefined && typeof item.reason !== 'string') {
@@ -435,18 +417,17 @@ export function parseEmployeeProgressOptionsEnvelope(
     if (completion !== 'COMPLETED' && (typeof item.reason !== 'string' || !item.reason)) {
       throw invalidEnvelope('员工考核进度筛选选项缺少完成说明')
     }
-    requireCompletionCounts(
-      completion,
-      (item.expectedTaskCount as number | null) ?? null,
-      (item.submittedTaskCount as number | null) ?? null
-    )
+    requireCompletionCounts(completion, rawExpected ?? null, rawSubmitted ?? null)
     return {
       evaluatorId: item.evaluatorId,
-      evaluatorName: (item.evaluatorName as string | null) ?? null,
+      evaluatorName:
+        typeof item.evaluatorName === 'string' && item.evaluatorName !== ''
+          ? item.evaluatorName
+          : null,
       completion,
-      expectedTaskCount: (item.expectedTaskCount as number | null) ?? null,
-      submittedTaskCount: (item.submittedTaskCount as number | null) ?? null,
-      reason: typeof item.reason === 'string' ? item.reason : null
+      expectedTaskCount: rawExpected ?? null,
+      submittedTaskCount: rawSubmitted ?? null,
+      reason: typeof item.reason === 'string' && item.reason !== '' ? item.reason : null
     }
   })
   return {

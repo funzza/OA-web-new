@@ -51,7 +51,7 @@ export interface EvaluatorOptionItem {
 }
 
 /** 列表请求参数（供单测断言参数组装；正值才出现对应键） */
-export interface EmployeeProgressListQuery extends Record<string, unknown> {
+export interface EmployeeProgressListQuery {
   page: number
   pageSize: number
   currentOrgId?: number

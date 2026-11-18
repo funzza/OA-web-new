@@ -99,6 +99,25 @@ describe('T-0040 导出状态机（useSummaryExport，旧 Summary.vue:710-783）
     expect(state.exportBlockerLines).toEqual(['评分未完成 ×2', '结果待发布 ×1'])
   })
 
+  it('NOT_READY 失败：兼容 BusinessError.raw.data.blockers 结构', async () => {
+    vi.mocked(exportSummaries).mockRejectedValue({
+      code: -1,
+      message: 'backend message',
+      raw: {
+        code: -1,
+        message: 'backend message',
+        data: {
+          reasonCode: 'PERF_EXPORT_NOT_READY',
+          blockers: [{ reasonCode: 'SCORE_PENDING', count: 2 }]
+        }
+      }
+    })
+    const { state, handleExportSummaries } = useSummaryExport({ hasValidPeriod: () => true })
+    await handleExportSummaries(() => ({ periodType: 'MONTHLY', periodKey: '2026-09' }))
+    expect(state.exportError).toBe('本期考核尚未全部完成，暂不能导出汇总表')
+    expect(state.exportBlockerLines).toEqual(['评分未完成 ×2'])
+  })
+
   it('平台 code 1/2：不覆盖页面错误面（全局流程已由 api 层触发）', async () => {
     vi.mocked(exportSummaries).mockRejectedValue({ code: 1, message: '登录失效' })
     const { state, handleExportSummaries } = useSummaryExport({ hasValidPeriod: () => true })

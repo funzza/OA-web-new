@@ -238,6 +238,38 @@ describe('T-0040 解析与绑定', () => {
     } catch (error) {
       expect((error as Error).message).toBe('员工考评人信息缺少有效的 staffId')
     }
+
+    const withEmptyStrings = parseSnapshotEnvelope({
+      data: {
+        staffId: 101,
+        form: { id: '', version: '', state: '' },
+        evaluators: [
+          {
+            evaluatorId: 201,
+            evaluatorName: '',
+            assignmentNo: 1,
+            weight: '',
+            scoreCopyId: 9001,
+            status: '',
+            operable: false
+          }
+        ]
+      }
+    })
+    expect(withEmptyStrings.form).toEqual({ id: null, version: null, state: null })
+    expect(withEmptyStrings.evaluators[0].weight).toBeNull()
+    expect(withEmptyStrings.evaluators[0].status).toBeNull()
+    expect(withEmptyStrings.evaluators[0].assignmentNo).toBe(1)
+
+    const previewWithEmptyStrings = parsePreviewEnvelope({
+      data: {
+        ...EXECUTABLE_PREVIEW,
+        inheritWeight: '',
+        affectedCount: ''
+      }
+    })
+    expect(previewWithEmptyStrings.inheritWeight).toBeNull()
+    expect(previewWithEmptyStrings.affectedCount).toBeNull()
   })
 
   it('previewRequestMatchesPage：period/staffId/from/to/reason 任一变化即过期', () => {

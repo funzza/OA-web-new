@@ -54,9 +54,10 @@ export function displayOrDash(value: unknown): string {
 /** 员工单元格：`姓名（staffId）` 拼接（旧 :484-490，与结果查询页只显姓名不同，按源码保留差异） */
 export function staffDisplay(row: SummaryRowDisplay | null): string {
   if (!row) return '暂无'
-  if (row.staffName && row.staffId != null) return row.staffName + '（' + row.staffId + '）'
+  const hasStaffId = row.staffId != null && row.staffId !== ''
+  if (row.staffName && hasStaffId) return row.staffName + '（' + row.staffId + '）'
   if (row.staffName) return String(row.staffName)
-  if (row.staffId != null) return String(row.staffId)
+  if (hasStaffId) return String(row.staffId)
   return '暂无'
 }
 
@@ -99,7 +100,9 @@ export function personalSchemeDisplay(row: SummaryRowDisplay | null): string {
   const scheme = row?.personalScheme
   if (!scheme || !scheme.schemeName) return '暂无'
   let label = String(scheme.schemeName)
-  if (scheme.schemeVersion != null) label += '（配置版本 ' + scheme.schemeVersion + '）'
+  if (scheme.schemeVersion != null && scheme.schemeVersion !== '') {
+    label += '（配置版本 ' + scheme.schemeVersion + '）'
+  }
   return label
 }
 
@@ -119,8 +122,9 @@ export function evaluatorCommentName(comment: { evaluatorName: string | null } |
 
 /** 评语分组 key（旧 :532-535） */
 export function evaluatorCommentKey(comment: unknown, index: number): string {
-  if (comment && (comment as { evaluatorId?: unknown }).evaluatorId != null) {
-    return 'comment-' + (comment as { evaluatorId: unknown }).evaluatorId
+  const id = comment && (comment as { evaluatorId?: unknown }).evaluatorId
+  if (id != null && id !== '') {
+    return 'comment-' + id
   }
   return 'comment-index-' + index
 }

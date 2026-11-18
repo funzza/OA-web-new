@@ -6,7 +6,7 @@
  * 「加载就绪结果」渲染就绪面板：就绪人数/员工编号/发布方式标签/发布预览按钮）。
  * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）。
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import ElementPlus from 'element-plus'
@@ -18,6 +18,7 @@ import PublicationView from '@/modules/performance-v2-hr/views/PublicationView.v
 
 const DISCOVER = {
   code: 0,
+  message: 'success',
   data: {
     items: [{ periodType: 'MONTHLY', periodKey: '2026-10', periodStatus: 'OPEN' }],
     serverDefault: { periodType: 'MONTHLY', periodKey: '2026-10' }
@@ -26,6 +27,7 @@ const DISCOVER = {
 
 const CANDIDATES = {
   code: 0,
+  message: 'success',
   data: {
     schemaVersion: 'publisher-publication-group-candidates.v1',
     period: { periodType: 'MONTHLY', periodKey: '2026-10' },
@@ -35,6 +37,7 @@ const CANDIDATES = {
 
 const READY_SET = {
   code: 0,
+  message: 'success',
   data: {
     publisherGroupId: 7,
     publisherGroupVersion: 3,
@@ -79,6 +82,10 @@ describe('T-0040 PublicationView 挂载', () => {
     vi.restoreAllMocks()
   })
 
+  afterEach(() => {
+    document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
+  })
+
   it('无读权限：整页无访问权限块且不发任何请求（旧 :24-30,600-605）', async () => {
     const discoverSpy = vi.spyOn(publicationApi, 'discoverPublicationPeriods')
     const candidatesSpy = vi.spyOn(publicationApi, 'getPublicationGroupCandidates')
@@ -98,10 +105,8 @@ describe('T-0040 PublicationView 挂载', () => {
       .mockResolvedValue(DISCOVER)
     const candidatesSpy = vi
       .spyOn(publicationApi, 'getPublicationGroupCandidates')
-      .mockResolvedValue(CANDIDATES as never)
-    const readySpy = vi
-      .spyOn(publicationApi, 'getPublicationReadySet')
-      .mockResolvedValue(READY_SET as never)
+      .mockResolvedValue(CANDIDATES)
+    const readySpy = vi.spyOn(publicationApi, 'getPublicationReadySet').mockResolvedValue(READY_SET)
 
     const { wrapper } = await mountView(['perf:publication:read', 'perf:publication:publish'])
     const text = wrapper.text()

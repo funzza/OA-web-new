@@ -54,7 +54,7 @@ function previewFixture(overrides: {
       readySetVersion: 21,
       readySetHash: 'hash-21'
     },
-    items: items.map((item) => ({ ...item })) as Array<Record<string, unknown>>,
+    items: items.map((item) => ({ ...item })),
     affectedSetHash: 'set-hash',
     affectedCount: items.length,
     previewAuthority: {

@@ -19,8 +19,19 @@ import {
   previewMatchesSimplePublication
 } from '@/modules/performance-v2-hr/composables/publicationReceipts'
 
+interface ReadySetFixtureOverrides {
+  publisherGroupId?: unknown
+  publisherGroupVersion?: unknown
+  publishGroupRootVersion?: unknown
+  readySetVersion?: unknown
+  readySetHash?: unknown
+  publicationContractVersion?: unknown
+  publicationEnabled?: unknown
+  items?: unknown
+}
+
 /** ready-set 信封 fixture（三件套 + 能力字段 + 逐条版本） */
-function readySetEnvelope(dataOverrides: Record<string, unknown> = {}) {
+function readySetEnvelope(dataOverrides: ReadySetFixtureOverrides = {}) {
   return {
     code: 0,
     message: 'ok',
@@ -87,11 +98,14 @@ describe('T-0040 parseReadySetEnvelope：版本三件套与逐条映射', () => 
 })
 
 describe('T-0040 组候选解析与同名选项', () => {
-  function candidatesEnvelope(items: unknown[]) {
+  function candidatesEnvelope(
+    items: unknown[],
+    schemaVersion = 'publisher-publication-group-candidates.v1'
+  ) {
     return {
       code: 0,
       data: {
-        schemaVersion: 'publisher-publication-group-candidates.v1',
+        schemaVersion,
         period: { periodType: 'MONTHLY', periodKey: '2026-10' },
         items
       }
@@ -104,8 +118,7 @@ describe('T-0040 组候选解析与同名选项', () => {
         candidatesEnvelope([{ publisherGroupId: 1, publisherGroupName: 'a' }])
       )
     ).not.toThrow()
-    const bad = candidatesEnvelope([{ publisherGroupId: 1, publisherGroupName: 'a' }])
-    ;(bad.data as Record<string, unknown>).schemaVersion = 'other.v1'
+    const bad = candidatesEnvelope([{ publisherGroupId: 1, publisherGroupName: 'a' }], 'other.v1')
     expect(() => parseGroupCandidatesEnvelope(bad)).toThrow(/版本无法识别/)
   })
 
@@ -126,7 +139,19 @@ describe('T-0040 组候选解析与同名选项', () => {
 })
 
 describe('T-0040 预览解析与契约守卫', () => {
-  function previewEnvelope(dataOverrides: Record<string, unknown> = {}) {
+  interface PreviewFixtureOverrides {
+    executable?: unknown
+    reasonCode?: unknown
+    scope?: unknown
+    sourceVersions?: unknown
+    items?: unknown
+    affectedCount?: unknown
+    previewAuthority?: unknown
+    safePostStateSummary?: unknown
+    publicationContractVersion?: unknown
+  }
+
+  function previewEnvelope(dataOverrides: PreviewFixtureOverrides = {}) {
     return {
       code: 0,
       data: {
@@ -145,6 +170,9 @@ describe('T-0040 预览解析与契约守卫', () => {
         affectedCount: 2,
         previewAuthority: {
           ref: 'auth-1',
+          action: 'PUBLICATION_PUBLISH',
+          enterpriseId: 10,
+          actorUserId: 2001,
           period: { periodType: 'MONTHLY', periodKey: '2026-10' }
         },
         safePostStateSummary: {
@@ -170,8 +198,42 @@ describe('T-0040 预览解析与契约守卫', () => {
       readySetHash: 'hash-21'
     })
     expect(preview.items).toHaveLength(2)
-    expect(preview.previewAuthority).toMatchObject({ ref: 'auth-1' })
+    expect(preview.previewAuthority).toMatchObject({
+      ref: 'auth-1',
+      action: 'PUBLICATION_PUBLISH',
+      actorUserId: 2001
+    })
     expect(previewMatchesSimplePublication(preview)).toBe(true)
+  })
+
+  it('previewAuthority.actorUserId：支持数字与非空字符串，空串/缺失/兜底归一为 null', () => {
+    const numPreview = parsePreviewEnvelope(
+      previewEnvelope({ previewAuthority: { ref: 'auth-1', actorUserId: 2001 } })
+    )
+    expect(numPreview.previewAuthority.actorUserId).toBe(2001)
+
+    const strPreview = parsePreviewEnvelope(
+      previewEnvelope({ previewAuthority: { ref: 'auth-1', actorUserId: '2002' } })
+    )
+    expect(strPreview.previewAuthority.actorUserId).toBe('2002')
+
+    const emptyPreview = parsePreviewEnvelope(
+      previewEnvelope({ previewAuthority: { ref: 'auth-1', actorUserId: '' } })
+    )
+    expect(emptyPreview.previewAuthority.actorUserId).toBeNull()
+
+    const missingFieldPreview = parsePreviewEnvelope(
+      previewEnvelope({ previewAuthority: { ref: 'auth-1' } })
+    )
+    expect(missingFieldPreview.previewAuthority.actorUserId).toBeNull()
+
+    const fallbackPreview = parsePreviewEnvelope(previewEnvelope({ previewAuthority: null }))
+    expect(fallbackPreview.previewAuthority).toEqual({
+      ref: null,
+      action: '',
+      actorUserId: null,
+      expiresAt: null
+    })
   })
 
   it('契约不符（statusAfter=PUBLISHED 退役形状 / 计数不自洽）即 mismatch，绝不执行', () => {
@@ -240,16 +302,22 @@ describe('T-0040 执行回执：激活提交与历史幂等重放', () => {
     expect(receipt.publishedCount).toBe(2)
   })
 
-  it('历史幂等重放：旧 PUBLISHED 状态、无能力字段仍是终态成功', () => {
+  it('历史幂等重放与 Jackson2Object 空串防御：confirmDeadline 空串不误判 hasConfirmDeadline', () => {
     const receipt = parseExecuteEnvelope(
       executeEnvelope([
-        { resultId: 101, status: 'PUBLISHED' },
-        { resultId: 102, status: 'PUBLISHED' }
+        { resultId: 101, status: 'PUBLISHED', confirmDeadline: '' },
+        { resultId: 102, status: 'PUBLISHED', confirmDeadline: null }
       ])
     )
     expect(receipt.isSimplePublication).toBe(false)
     expect(receipt.allPublished).toBe(true)
     expect(receipt.allPendingConfirmation).toBe(false)
+    expect(receipt.hasConfirmDeadline).toBe(false)
+
+    const readyWithEmptyVersion = parseReadySetEnvelope(
+      readySetEnvelope({ publisherGroupVersion: '' })
+    )
+    expect(readyWithEmptyVersion.publisherGroupVersion).toBeNull()
   })
 
   it('committed !== true 拒绝解析（fail closed）', () => {

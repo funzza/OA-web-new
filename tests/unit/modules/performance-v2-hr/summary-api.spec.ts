@@ -35,6 +35,7 @@ vi.mock('@/core/http', () => {
   }
 })
 
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { downloadBlob, httpClient, saveBlobAsFile } from '@/core/http'
 import {
   discoverPeriods,
@@ -50,6 +51,16 @@ const mockedGet = vi.mocked(httpClient.get)
 const mockedDownload = vi.mocked(downloadBlob)
 const mockedSave = vi.mocked(saveBlobAsFile)
 
+function axiosOk(data: unknown): AxiosResponse {
+  return {
+    data,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config: {} as InternalAxiosRequestConfig
+  }
+}
+
 beforeEach(() => {
   mockedGet.mockReset()
   mockedDownload.mockReset()
@@ -62,7 +73,7 @@ beforeEach(() => {
 describe('T-0040 listSummaries（旧 summaryApi.js:69-108）', () => {
   it('本页请求只带 periodType/periodKey/page/pageSize，preserveResultError 且不弹全局提示', async () => {
     const envelope = { code: 0, data: { items: [], total: 0, page: 1, hasNext: false } }
-    mockedGet.mockResolvedValue({ data: envelope } as never)
+    mockedGet.mockResolvedValue(axiosOk(envelope))
     await expect(listSummaries(period, { page: 1, pageSize: 10 })).resolves.toBe(envelope)
     expect(mockedGet).toHaveBeenCalledWith('/performance/appraisal/v2/summaries', {
       params: { periodType: 'MONTHLY', periodKey: '2026-09', page: 1, pageSize: 10 },
@@ -95,7 +106,7 @@ describe('T-0040 listSummaries（旧 summaryApi.js:69-108）', () => {
 
 describe('T-0040 fetchSummaryFormView（旧 summaryApi.js:125-150）', () => {
   it('参数恰为 periodType/periodKey/staffId', async () => {
-    mockedGet.mockResolvedValue({ data: { code: 0, data: { staffId: 3001 } } } as never)
+    mockedGet.mockResolvedValue(axiosOk({ code: 0, data: { staffId: 3001 } }))
     await fetchSummaryFormView(period, 3001)
     expect(mockedGet).toHaveBeenCalledWith('/performance/appraisal/v2/summaries/form-view', {
       params: { periodType: 'MONTHLY', periodKey: '2026-09', staffId: 3001 },
@@ -199,7 +210,7 @@ describe('T-0040 exportSummaries 交付分类（旧 summaryApi.js:177-213 + Summ
 describe('T-0040 周期发现与兜底文件名（旧 mixin→schemeApi / summaryExportModel.js:91-96）', () => {
   it('discoverPeriods 返回完整信封并透传 entryClass', async () => {
     const envelope = { code: 0, data: { items: [], serverDefault: null } }
-    mockedGet.mockResolvedValue({ data: envelope } as never)
+    mockedGet.mockResolvedValue(axiosOk(envelope))
     await expect(discoverPeriods({ entryClass: 'HISTORY' })).resolves.toBe(envelope)
     expect(mockedGet).toHaveBeenCalledWith('/performance/appraisal/v2/periods/discover', {
       params: { entryClass: 'HISTORY' },

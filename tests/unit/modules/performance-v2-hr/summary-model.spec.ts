@@ -20,7 +20,10 @@ import {
   SUMMARY_STATUS,
   SUMMARY_STATUS_LABELS,
   SUMMARY_STATUS_TAG_TYPES,
-  unpublishedSummaryRowDisplay
+  unpublishedSummaryRowDisplay,
+  type SummaryDepartmentFact,
+  type SummaryEvaluatorFact,
+  type SummaryRowWire
 } from '@/modules/performance-v2-hr/composables/summaryModel'
 
 describe('T-0040 汇总状态映射（旧 summaryModel.js:34-72）', () => {
@@ -109,7 +112,7 @@ describe('T-0040 行分类（旧 summaryModel.js:220-305）', () => {
       ...baseRow,
       published: true,
       evaluators: [{ displayName: '李四', weight: 0.6, totalScore: 90 }],
-      personalScheme: { schemeName: '方案A', schemeVersion: 2, mutualComments: 'X' },
+      personalScheme: { schemeName: '方案A', schemeVersion: 2, rangeMin: 0, rangeMax: 100 },
       department: { orgName: '工程部', linked: true, finalGrade: 'B', mutualEvaluations: 'Y' },
       comprehensiveReference: { displayValue: '0.95' },
       calculationBasis: '部门联动',
@@ -118,13 +121,110 @@ describe('T-0040 行分类（旧 summaryModel.js:220-305）', () => {
     })
     expect(row?.view).toBe(SUMMARY_ROW_VIEWS.PUBLISHED)
     expect(row?.evaluators).toEqual([{ displayName: '李四', weight: 0.6, totalScore: 90 }])
-    expect(row?.personalScheme?.mutualComments).toBeUndefined()
     expect(row?.personalScheme?.schemeName).toBe('方案A')
+    expect(row?.personalScheme?.schemeVersion).toBe(2)
+    expect(row?.personalScheme?.rangeMin).toBe(0)
+    expect(row?.personalScheme?.rangeMax).toBe(100)
     expect(row?.department?.mutualEvaluations).toBeUndefined()
     expect(row?.department?.finalGrade).toBe('B')
     expect(row?.publishedAt).toBe('2026-10-01')
     // mappedScore 兼容字段一律丢弃（旧 :202-204,232）
     expect(row && 'mappedScore' in row).toBe(false)
+  })
+
+  it('SummaryDepartmentFact copyWithoutMutual：四互评键全部剥离，orgId/calculationCoefficient/reason 保留', () => {
+    const department: SummaryDepartmentFact = {
+      orgId: 10,
+      orgName: '工程部',
+      linked: false,
+      finalGrade: 'B',
+      coefficient: { value: 1.0, displayValue: '1.0' },
+      calculationCoefficient: '1.0000',
+      reason: '未关联部门默认中性',
+      mutualComments: '互评1',
+      namedMutualComments: '互评2',
+      departmentMutualComments: '互评3',
+      mutualEvaluations: '互评4'
+    }
+    const row = publishedSummaryRowDisplay({
+      ...baseRow,
+      published: true,
+      department
+    })
+    expect(row?.department).toEqual({
+      orgId: 10,
+      orgName: '工程部',
+      linked: false,
+      finalGrade: 'B',
+      coefficient: { value: 1.0, displayValue: '1.0' },
+      calculationCoefficient: '1.0000',
+      reason: '未关联部门默认中性'
+    })
+    expect(row?.department?.mutualComments).toBeUndefined()
+    expect(row?.department?.namedMutualComments).toBeUndefined()
+    expect(row?.department?.departmentMutualComments).toBeUndefined()
+    expect(row?.department?.mutualEvaluations).toBeUndefined()
+    expect(row?.department && 'mutualComments' in row.department).toBe(false)
+    expect(row?.department && 'namedMutualComments' in row.department).toBe(false)
+    expect(row?.department && 'departmentMutualComments' in row.department).toBe(false)
+    expect(row?.department && 'mutualEvaluations' in row.department).toBe(false)
+  })
+
+  it('SummaryEvaluatorFact 详情字段与 SummaryRowWire confirmation/objection 兼容', () => {
+    const evaluators: SummaryEvaluatorFact[] = [
+      {
+        evaluatorId: 9,
+        displayName: '李四',
+        weight: 0.6,
+        totalScore: 90,
+        status: 'SUBMITTED',
+        kpiItems: [{ key: 'evaluator_kpi_1_score', score: 88, remark: '达成' }],
+        bonus: 4,
+        bonusReason: '专项加分',
+        deduction: 2,
+        deductionReason: '轻微扣分',
+        remark: '综合评价'
+      },
+      {
+        evaluatorId: '',
+        displayName: '王五',
+        weight: 0.4,
+        totalScore: 85,
+        status: '',
+        kpiItems: '',
+        bonus: '',
+        bonusReason: '',
+        deduction: '',
+        deductionReason: '',
+        remark: ''
+      }
+    ]
+    const wire: SummaryRowWire = {
+      ...baseRow,
+      published: true,
+      evaluators,
+      confirmation: null,
+      objection: ''
+    }
+    const pubRow = publishedSummaryRowDisplay(wire)
+    expect(pubRow?.evaluators).toEqual(evaluators)
+    expect(pubRow?.evaluators?.[0]?.kpiItems).toEqual([
+      { key: 'evaluator_kpi_1_score', score: 88, remark: '达成' }
+    ])
+    expect(pubRow && 'confirmation' in pubRow).toBe(false)
+    expect(pubRow && 'objection' in pubRow).toBe(false)
+
+    const unpubWire: SummaryRowWire = {
+      ...baseRow,
+      published: false,
+      status: 'CALCULATED_PENDING_PUBLICATION',
+      confirmation: null,
+      objection: null
+    }
+    const unpubRow = unpublishedSummaryRowDisplay(unpubWire)
+    expect(unpubRow?.view).toBe(SUMMARY_ROW_VIEWS.UNPUBLISHED)
+    expect(unpubRow && 'confirmation' in unpubRow).toBe(false)
+    expect(unpubRow && 'objection' in unpubRow).toBe(false)
   })
 
   it('evaluators 为原始数组副本：改源不污染展示对象（旧 :284 slice）', () => {
@@ -143,8 +243,20 @@ describe('T-0040 行分类（旧 summaryModel.js:220-305）', () => {
     expect(row?.evaluators).toHaveLength(1)
   })
 
-  it('publishedAt 键缺失时为 null（hasOwnProperty 语义）', () => {
-    const row = publishedSummaryRowDisplay({ ...baseRow, published: true })
+  it('publishedAt 键缺失或 Jackson2Object 空串时为 null，数值版本/参考空串归一为 null', () => {
+    const row = publishedSummaryRowDisplay({
+      ...baseRow,
+      published: true,
+      resultId: '',
+      resultVersion: '',
+      resultRowVersion: '',
+      comprehensiveReference: '',
+      publishedAt: ''
+    })
+    expect(row?.resultId).toBeNull()
+    expect(row?.resultVersion).toBeNull()
+    expect(row?.resultRowVersion).toBeNull()
+    expect(row?.comprehensiveReference).toBeNull()
     expect(row?.publishedAt).toBeNull()
   })
 })

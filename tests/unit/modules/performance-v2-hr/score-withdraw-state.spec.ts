@@ -51,8 +51,23 @@ const PREVIEW_DATA = {
   scopeRoot: { id: 88, version: 3 },
   affectedSetHash: null,
   items: [],
-  previewAuthority: { ref: 'auth-ref-1', action: 'WITHDRAW' },
-  safePostStateSummary: { openItems: 1 }
+  previewAuthority: {
+    ref: 'auth-ref-1',
+    action: 'SCORE_WITHDRAW',
+    enterpriseId: 10,
+    actorUserId: 2001,
+    period: MONTHLY,
+    expiresAt: '2026-10-15T12:00:00Z'
+  },
+  safePostStateSummary: {
+    scope: 'ONE_COPY',
+    withdrawnCopyCount: 1,
+    withdrawnCopyStateAfter: 'WITHDRAWN',
+    formStateAfter: 'WAITING_EVALUATORS',
+    submissionBatchStateAfter: 'PARTIALLY_WITHDRAWN',
+    invalidatedResultCount: 0,
+    obligationGenerationAction: 'REPLACE'
+  }
 }
 
 const EXECUTE_BODY = {

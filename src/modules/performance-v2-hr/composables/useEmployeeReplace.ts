@@ -36,8 +36,17 @@ export interface UseEmployeeReplaceOptions {
   selectedPeriod: () => { periodType: string | null; periodKey: string | null } | null
 }
 
+interface RawEmployeeStaffCandidate {
+  staffId?: number | string | null
+  id?: number | string | null
+  staff_id?: number | string | null
+  staffName?: string | null
+  name?: string | null
+  staff_name?: string | null
+}
+
 /** 旧 :530-545：候选字段宽容映射 + 过滤无效行 */
-function mapStaffCandidate(item: Record<string, unknown>): StaffSuggestItem {
+function mapStaffCandidate(item: RawEmployeeStaffCandidate): StaffSuggestItem {
   return {
     staffId: Number(item.staffId || item.id || item.staff_id),
     staffName: String(item.staffName || item.name || item.staff_name || '')
@@ -55,7 +64,7 @@ function createStaffSuggestHandler() {
     listStaffCandidates({ staffName: kw, pageSize: 20 })
       .then(function (data) {
         const list = data && data.list ? data.list : []
-        const mapped = (list as Record<string, unknown>[])
+        const mapped = (list as RawEmployeeStaffCandidate[])
           .map(mapStaffCandidate)
           .filter(function (item) {
             return item.staffId && item.staffName
@@ -222,8 +231,9 @@ function createEmployeeReplaceState(options: UseEmployeeReplaceOptions) {
   const fetchToCandidates = createStaffSuggestHandler()
 
   function handleStaffSelect(item: StaffSuggestItem | null): void {
-    if (!item || item.staffId == null) return
+    if (!item || item.staffId == null || (item.staffId as unknown) === '') return
     const nextId = Number(item.staffId)
+    if (!Number.isFinite(nextId) || nextId <= 0) return
     if (selectedStaffId.value !== nextId) {
       nextSnapshotSeq()
       snapshotLoading.value = false
@@ -243,15 +253,20 @@ function createEmployeeReplaceState(options: UseEmployeeReplaceOptions) {
   }
 
   function handleToSelect(item: StaffSuggestItem | null): void {
-    if (!item || item.staffId == null) return
-    toEvaluatorId.value = Number(item.staffId)
+    if (!item || item.staffId == null || (item.staffId as unknown) === '') return
+    const nextId = Number(item.staffId)
+    if (!Number.isFinite(nextId) || nextId <= 0) return
+    toEvaluatorId.value = nextId
     toEvaluatorName.value = item.staffName || ''
     toQuery.value = toEvaluatorName.value
     abandonPreviewRequest()
   }
 
   function selectFromEvaluator(id: number): void {
-    fromEvaluatorId.value = Number(id)
+    if (id == null || (id as unknown) === '') return
+    const nextId = Number(id)
+    if (!Number.isFinite(nextId) || nextId <= 0) return
+    fromEvaluatorId.value = nextId
     abandonPreviewRequest()
   }
 

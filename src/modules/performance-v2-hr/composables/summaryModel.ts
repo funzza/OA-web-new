@@ -104,18 +104,32 @@ export interface SummaryDisplayResource {
 
 /** 部门联动事实（发布行） */
 export interface SummaryDepartmentFact {
-  orgName?: unknown
+  orgId?: number | string | null
+  orgName?: string | null
   linked?: unknown
   finalGrade?: unknown
   coefficient?: SummaryDisplayResource
-  [key: string]: unknown
+  calculationCoefficient?: string | number | null
+  reason?: string | null
+  mutualComments?: unknown
+  namedMutualComments?: unknown
+  departmentMutualComments?: unknown
+  mutualEvaluations?: unknown
 }
 
-/** 个人方案事实（发布行，已剥离互评键） */
+/** 个人方案事实（发布行） */
 export interface SummaryPersonalSchemeFact {
-  schemeName?: unknown
-  schemeVersion?: unknown
-  [key: string]: unknown
+  schemeName?: string | null
+  schemeVersion?: number | string | null
+  rangeMin?: number | string | null
+  rangeMax?: number | string | null
+}
+
+/** 考核人 KPI 单项评分与备注（发布行服务端投影） */
+export interface SummaryEvaluatorKpiItem {
+  key?: string | null
+  score?: number | string | null
+  remark?: string | null
 }
 
 /** 考核人评分行（发布行服务端投影原样） */
@@ -123,7 +137,41 @@ export interface SummaryEvaluatorFact {
   displayName?: unknown
   weight?: unknown
   totalScore?: unknown
-  [key: string]: unknown
+  evaluatorId?: unknown
+  status?: string | null
+  kpiItems?: SummaryEvaluatorKpiItem[] | string | null
+  bonus?: number | string | null
+  bonusReason?: string | null
+  deduction?: number | string | null
+  deductionReason?: string | null
+  remark?: string | null
+}
+
+/** 服务端汇总行原始输入结构 */
+export interface SummaryRowWire {
+  resultId?: unknown
+  staffId?: unknown
+  staffName?: unknown
+  orgId?: unknown
+  orgName?: unknown
+  period?: unknown
+  status?: unknown
+  published?: unknown
+  resultVersion?: unknown
+  resultRowVersion?: unknown
+  evaluators?: SummaryEvaluatorFact[] | unknown
+  evaluatorComments?: unknown
+  weightedRawScore?: unknown
+  personalGrade?: unknown
+  personalScheme?: SummaryPersonalSchemeFact | unknown
+  personalCoefficient?: unknown
+  department?: SummaryDepartmentFact | unknown
+  comprehensiveReference?: SummaryDisplayResource | unknown
+  calculationBasis?: unknown
+  publishedAt?: unknown
+  confirmation?: unknown
+  objection?: unknown
+  mappedScore?: unknown
 }
 
 /** 页面行展示对象（unpublished / published 两形态，旧 :246-297） */
@@ -184,14 +232,10 @@ function isPeriodIdentity(value: unknown): value is SummaryPeriodRef {
   )
 }
 
-function copyWithoutMutual<T extends Record<string, unknown>>(source: unknown): T | null {
-  if (!source || typeof source !== 'object') return null
-  const copy: Record<string, unknown> = {}
-  Object.keys(source).forEach((key) => {
-    if (MUTUAL_KEYS[key] === true) return
-    copy[key] = (source as Record<string, unknown>)[key]
-  })
-  return copy as T
+function copyWithoutMutual<T extends object>(source: unknown): T | null {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null
+  const entries = Object.entries(source).filter(([key]) => MUTUAL_KEYS[key] !== true)
+  return Object.fromEntries(entries) as T
 }
 
 function parseCommentEntries(raw: unknown): EvaluatorCommentEntry[] {
@@ -253,10 +297,16 @@ export function parseSummaryListEnvelope(
   envelope: unknown,
   requestedPage: number
 ): SummaryListData {
-  const data = (envelope as SummaryListEnvelope | null)?.data
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     throw invalidEnvelope('当期结果汇总响应无效，请稍后重试')
   }
+  const candidate = envelope as { data?: unknown; items?: unknown }
+  const rawData =
+    'data' in candidate ? candidate.data : 'items' in candidate ? candidate : undefined
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    throw invalidEnvelope('当期结果汇总响应无效，请稍后重试')
+  }
+  const data = rawData as SummaryListData
   if (!Array.isArray(data.items)) {
     throw invalidEnvelope('当期结果汇总响应缺少 items')
   }
@@ -298,22 +348,20 @@ function calculatedFact(value: unknown): unknown {
  * 未发布行展示（旧 :246-263）：身份/周期/状态/版本与已持久化计算分；评语为
  * Owner 放宽项；命名考核人明细、部门联动、综合参考、计算依据等永不出现。
  */
-export function unpublishedSummaryRowDisplay(
-  row: Record<string, unknown>
-): SummaryRowDisplay | null {
+export function unpublishedSummaryRowDisplay(row: SummaryRowWire): SummaryRowDisplay | null {
   if (isAbsentSummaryRow(row)) return null
   return {
     view: SUMMARY_ROW_VIEWS.UNPUBLISHED,
-    resultId: row.resultId,
-    staffId: row.staffId,
-    staffName: row.staffName,
+    resultId: row.resultId === '' ? null : row.resultId,
+    staffId: row.staffId === '' ? null : row.staffId,
+    staffName: row.staffName === '' ? null : row.staffName,
     period: isPeriodIdentity(row.period)
       ? { periodType: row.period.periodType, periodKey: row.period.periodKey }
       : null,
-    status: row.status,
+    status: row.status === '' ? null : row.status,
     published: false,
-    resultVersion: row.resultVersion,
-    resultRowVersion: row.resultRowVersion,
+    resultVersion: row.resultVersion === '' ? null : row.resultVersion,
+    resultRowVersion: row.resultRowVersion === '' ? null : row.resultRowVersion,
     evaluatorComments: parseEvaluatorComments(row.evaluatorComments),
     weightedRawScore: calculatedFact(row.weightedRawScore),
     personalGrade: calculatedFact(row.personalGrade),
@@ -325,20 +373,20 @@ export function unpublishedSummaryRowDisplay(
  * 发布行展示（旧 :272-297）：服务端投影原样（含命名考核人权重/评分）；缺失
  * 事实保持缺席，绝不发明；mappedScore 兼容字段在此丢弃。
  */
-export function publishedSummaryRowDisplay(row: Record<string, unknown>): SummaryRowDisplay | null {
+export function publishedSummaryRowDisplay(row: SummaryRowWire): SummaryRowDisplay | null {
   if (isAbsentSummaryRow(row)) return null
   return {
     view: SUMMARY_ROW_VIEWS.PUBLISHED,
-    resultId: row.resultId,
-    staffId: row.staffId,
-    staffName: row.staffName,
+    resultId: row.resultId === '' ? null : row.resultId,
+    staffId: row.staffId === '' ? null : row.staffId,
+    staffName: row.staffName === '' ? null : row.staffName,
     period: isPeriodIdentity(row.period)
       ? { periodType: row.period.periodType, periodKey: row.period.periodKey }
       : null,
-    status: row.status,
+    status: row.status === '' ? null : row.status,
     published: true,
-    resultVersion: row.resultVersion,
-    resultRowVersion: row.resultRowVersion,
+    resultVersion: row.resultVersion === '' ? null : row.resultVersion,
+    resultRowVersion: row.resultRowVersion === '' ? null : row.resultRowVersion,
     evaluators: Array.isArray(row.evaluators)
       ? (row.evaluators as SummaryEvaluatorFact[]).slice()
       : [],
@@ -348,16 +396,22 @@ export function publishedSummaryRowDisplay(row: Record<string, unknown>): Summar
     personalScheme: copyWithoutMutual<SummaryPersonalSchemeFact>(row.personalScheme),
     personalCoefficient: calculatedFact(row.personalCoefficient),
     department: copyWithoutMutual<SummaryDepartmentFact>(row.department),
-    comprehensiveReference: (row.comprehensiveReference as SummaryDisplayResource) || null,
+    comprehensiveReference:
+      row.comprehensiveReference && typeof row.comprehensiveReference === 'object'
+        ? (row.comprehensiveReference as SummaryDisplayResource)
+        : null,
     calculationBasis: calculatedFact(row.calculationBasis),
-    publishedAt: Object.prototype.hasOwnProperty.call(row, 'publishedAt') ? row.publishedAt : null
+    publishedAt:
+      Object.prototype.hasOwnProperty.call(row, 'publishedAt') && row.publishedAt !== ''
+        ? row.publishedAt
+        : null
   }
 }
 
 /** 行分类入口：缺席行返回 null 由页面过滤（旧 :300-305） */
 export function summaryRowDisplay(row: unknown): SummaryRowDisplay | null {
   if (isAbsentSummaryRow(row)) return null
-  const record = row as Record<string, unknown>
+  const record = row as SummaryRowWire
   return classifySummaryRow(row) === SUMMARY_ROW_VIEWS.PUBLISHED
     ? publishedSummaryRowDisplay(record)
     : unpublishedSummaryRowDisplay(record)

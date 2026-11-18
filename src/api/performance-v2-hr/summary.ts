@@ -57,11 +57,40 @@ export interface SummaryListData {
 /** 导出交付结果：workbook=已触发另存为；unreachable=异常响应体，一律不落盘 */
 export type SummaryExportDelivery = { kind: 'workbook'; filename: string } | { kind: 'unreachable' }
 
+/** 周期发现可选参数 */
+export interface SummaryDiscoverPeriodsParams {
+  entryClass?: string
+  periodType?: string
+}
+
+/** GET /summaries/form-view 的 data 载荷形状（由 summaryFormViewModel 解析） */
+export interface SummaryFormViewDataWire {
+  period?: unknown
+  staffId?: number
+  staffName?: string | null
+  formState?: string | null
+  templateSnapshot?: unknown
+  selfContent?: unknown
+  selfScore?: unknown
+  evaluators?: unknown
+}
+
+/** GET /summaries 实际下发的查询参数 */
+interface SummaryListQueryParams {
+  periodType?: string | null
+  periodKey?: string | null
+  staffId?: number
+  orgId?: number
+  status?: string
+  page?: number
+  pageSize?: number
+}
+
 /** 保留失败 Result 的宽松形状（resultReasons 谓词消费口径） */
 interface PreservedResultShape {
   code?: unknown
   message?: unknown
-  [key: string]: unknown
+  data?: { reasonCode?: unknown; details?: unknown; blockers?: unknown } | null
 }
 
 function isPositiveInteger(value: unknown): value is number {
@@ -129,7 +158,7 @@ function rejectPreserved(error: unknown): never {
  * 返回完整信封（performance-shared/periodDiscovery.parsePeriodDiscovery 读 result.data）。
  */
 export async function discoverPeriods(
-  params?: Record<string, unknown>
+  params?: SummaryDiscoverPeriodsParams
 ): Promise<ApiResult<unknown>> {
   try {
     // 旧契约（schemeApi.js:39-55）：preserveResultError + showError:false，
@@ -153,7 +182,7 @@ export async function listSummaries(
   period: SummaryPeriodInput,
   options?: SummaryListOptions
 ): Promise<ApiResult<SummaryListData>> {
-  const params: Record<string, unknown> = {
+  const params: SummaryListQueryParams = {
     periodType: period?.periodType,
     periodKey: period?.periodKey
   }
@@ -189,7 +218,7 @@ export async function listSummaries(
 export async function fetchSummaryFormView(
   period: SummaryPeriodInput,
   staffId: number
-): Promise<ApiResult<Record<string, unknown>>> {
+): Promise<ApiResult<SummaryFormViewDataWire>> {
   const periodType = period?.periodType
   const periodKey = period?.periodKey
   if (
@@ -205,7 +234,7 @@ export async function fetchSummaryFormView(
   }
   if (!isPositiveInteger(staffId)) throw refuseNonPositiveSelectorError('staffId')
   try {
-    const response = await httpClient.get<ApiResult<Record<string, unknown>>>(
+    const response = await httpClient.get<ApiResult<SummaryFormViewDataWire>>(
       V2_BASE_PATH + '/summaries/form-view',
       {
         params: { periodType, periodKey, staffId },
@@ -242,7 +271,7 @@ export async function exportSummaries(
   period: SummaryPeriodInput,
   options?: { orgId?: number }
 ): Promise<SummaryExportDelivery> {
-  const params: Record<string, unknown> = {
+  const params: { periodType?: string | null; periodKey?: string | null; orgId?: number } = {
     periodType: period?.periodType,
     periodKey: period?.periodKey
   }

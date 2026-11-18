@@ -312,7 +312,7 @@ function progressStatusLabel(status: unknown): string {
 
 /** 可空分值事实展示：缺值显示「—」（旧 :1178-1180） */
 export function scoreValueDisplay(value: unknown): string {
-  return value == null ? '—' : String(value)
+  return value == null || value === '' ? '—' : String(value)
 }
 
 /** 「总分 X」注记：无评分对象时为空串（旧 :1183-1186） */

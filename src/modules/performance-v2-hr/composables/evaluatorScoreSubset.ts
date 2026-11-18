@@ -33,28 +33,28 @@ const EVALUATOR_FIXED_EDITABLE: Record<string, boolean> = {
 
 /** 服务端评分四项（KPI 分/加分/减分/总分） */
 export interface SummaryScoreFact {
-  kpiScore?: number | null
-  bonus?: number | null
-  deduction?: number | null
-  totalScore?: number | null
+  kpiScore?: number | string | null
+  bonus?: number | string | null
+  deduction?: number | string | null
+  totalScore?: number | string | null
 }
 
 /** 考核人草稿输入（buildFormData 入参形状） */
 export interface EvaluatorDraftInput {
-  kpiItems?: Array<{ key: string; score?: number | null; remark?: string | null }>
-  bonus?: number | null
+  kpiItems?: Array<{ key: string; score?: number | string | null; remark?: string | null }>
+  bonus?: number | string | null
   bonusReason?: string | null
-  deduction?: number | null
+  deduction?: number | string | null
   deductionReason?: string | null
   computedScore?: SummaryScoreFact | null
 }
 
 /** 员工自评内容（mergeSelfReference 入参形状） */
 export interface SelfContentInput {
-  kpiItems?: Array<{ key: string; score?: number | null; completion?: string | null }>
-  bonus?: number | null
+  kpiItems?: Array<{ key: string; score?: number | string | null; completion?: string | null }>
+  bonus?: number | string | null
   bonusReason?: string | null
-  deduction?: number | null
+  deduction?: number | string | null
   deductionReason?: string | null
   remark?: string | null
 }
@@ -135,24 +135,32 @@ export function prepareRuntimeDocument(
   return clone
 }
 
+/** 运行时只读表单数据映射（键值均为文本或数值展示值） */
+export type EvaluatorRuntimeFormData = Record<string, string | number>
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
 function integerOrEmpty(value: unknown): number | '' {
-  return value == null ? '' : (value as number)
+  return isFiniteNumber(value) ? value : ''
 }
 
 function textOrEmpty(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-function displayOrDash(value: unknown): unknown {
-  return value == null ? '—' : value
+function displayOrDash(value: unknown): string | number {
+  if (value == null || value === '') return '—'
+  return isFiniteNumber(value) ? value : String(value)
 }
 
 /**
  * 考核人运行时表单数据（旧 :769-795）：自评绑定留空，三行总分常驻（缺失服务端
  * 总分显示「—」）；总分为纯展示，保存体从不读取这些键（本页只读展示）。
  */
-export function buildFormData(currentDraft: EvaluatorDraftInput | null): Record<string, unknown> {
-  const data: Record<string, unknown> = {}
+export function buildFormData(currentDraft: EvaluatorDraftInput | null): EvaluatorRuntimeFormData {
+  const data: EvaluatorRuntimeFormData = {}
   if (currentDraft && Array.isArray(currentDraft.kpiItems)) {
     currentDraft.kpiItems.forEach((item) => {
       if (!item || !item.key) return
@@ -169,7 +177,7 @@ export function buildFormData(currentDraft: EvaluatorDraftInput | null): Record<
   const deduction = currentDraft?.computedScore?.deduction
   data.evaluator_kpi_score_total = displayOrDash(currentDraft?.computedScore?.kpiScore)
   data.evaluator_adjustment_score_total =
-    bonus != null && deduction != null ? (bonus as number) - (deduction as number) : '—'
+    isFiniteNumber(bonus) && isFiniteNumber(deduction) ? bonus - deduction : '—'
   data.evaluator_total_score = displayOrDash(currentDraft?.computedScore?.totalScore)
   return data
 }
@@ -179,11 +187,11 @@ export function buildFormData(currentDraft: EvaluatorDraftInput | null): Record<
  * 缺失事实不写入键，绝不以本地推算覆盖。
  */
 export function mergeSelfReference(
-  formData: Record<string, unknown> | null,
+  formData: EvaluatorRuntimeFormData | null,
   selfContent: SelfContentInput | null,
   selfReferenceScore: SummaryScoreFact | null
-): Record<string, unknown> {
-  const data = { ...(formData || {}) }
+): EvaluatorRuntimeFormData {
+  const data: EvaluatorRuntimeFormData = { ...(formData || {}) }
   if (selfContent && Array.isArray(selfContent.kpiItems)) {
     selfContent.kpiItems.forEach((item) => {
       if (!item || !item.key) return
@@ -196,14 +204,15 @@ export function mergeSelfReference(
     data.self_deduction_score = integerOrEmpty(selfContent.deduction)
     data.self_deduction_reason = textOrEmpty(selfContent.deductionReason)
   }
-  if (selfReferenceScore) {
-    if (selfReferenceScore.kpiScore != null) data.self_kpi_score_total = selfReferenceScore.kpiScore
-    if (selfReferenceScore.totalScore != null) {
+  if (selfReferenceScore && typeof selfReferenceScore === 'object') {
+    if (isFiniteNumber(selfReferenceScore.kpiScore)) {
+      data.self_kpi_score_total = selfReferenceScore.kpiScore
+    }
+    if (isFiniteNumber(selfReferenceScore.totalScore)) {
       data.self_total_score = selfReferenceScore.totalScore
     }
-    if (selfReferenceScore.bonus != null && selfReferenceScore.deduction != null) {
-      data.self_adjustment_score_total =
-        (selfReferenceScore.bonus as number) - (selfReferenceScore.deduction as number)
+    if (isFiniteNumber(selfReferenceScore.bonus) && isFiniteNumber(selfReferenceScore.deduction)) {
+      data.self_adjustment_score_total = selfReferenceScore.bonus - selfReferenceScore.deduction
     }
   }
   return data

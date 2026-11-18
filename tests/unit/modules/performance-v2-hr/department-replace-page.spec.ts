@@ -1,10 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, Teleport } from 'vue'
+import { mount } from '@vue/test-utils'
+import ElementPlus, { ElMessage } from 'element-plus'
 import { useDepartmentReplace } from '@/modules/performance-v2-hr/composables/useDepartmentReplace'
 import type { DeptStaffSuggestItem } from '@/modules/performance-v2-hr/composables/useDepartmentReplace'
 import { parsePreviewEnvelope } from '@/modules/performance-v2-hr/composables/departmentReplaceModel'
 import type { DepartmentReplaceTarget } from '@/modules/performance-v2-hr/composables/departmentReplaceModel'
+import DepartmentReplaceDrawer from '@/modules/performance-v2-hr/components/DepartmentReplaceDrawer.vue'
+import {
+  buildDepartmentReplacePreviewView,
+  missingDepartmentImpactSummary
+} from '@/modules/performance-v2-hr/composables/departmentReplacePreview'
 import {
   executeDepartmentReplace,
   generateDepartmentReplaceIdempotencyKey,
@@ -12,9 +18,15 @@ import {
 } from '@/api/performance-v2-hr/department-replace'
 import { listStaffCandidates } from '@/api/performance-v2-hr/directory'
 
-vi.mock('element-plus', () => ({
-  ElMessage: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() }
-}))
+type TargetsEnvelope = Awaited<ReturnType<typeof getAllDepartmentAssignmentTargets>>
+
+vi.mock('element-plus', async () => {
+  const actual = await vi.importActual<typeof import('element-plus')>('element-plus')
+  return {
+    ...actual,
+    ElMessage: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() }
+  }
+})
 
 vi.mock('@/api/performance-v2-hr/department-replace', () => ({
   discoverDepartmentReplacePeriods: vi.fn(),
@@ -98,6 +110,10 @@ beforeEach(() => {
   keyMock.mockReturnValue('idem-key-1')
 })
 
+afterEach(() => {
+  document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
+})
+
 describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', () => {
   describe('幂等键保留重试（unknownCommand 冻结）', () => {
     it('传输失败冻结 body+key，重试原样复用同一命令与键', async () => {
@@ -146,7 +162,15 @@ describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', 
         orgId: 11,
         fromEvaluatorId: 7,
         toEvaluatorId: 9,
-        body: EXECUTABLE_PREVIEW as never,
+        body: {
+          period: { periodType: 'MONTHLY', periodKey: '2026-10' },
+          fromEvaluatorId: 7,
+          toEvaluatorId: 9,
+          reason: '岗位调动',
+          expectedVersion: 6,
+          expectedAssignmentVersion: 3,
+          previewAuthority: { ref: 'auth-ref-1' }
+        },
         key: 'k'
       }
       expect(ctx.beforePeriodChange()).toBe(false)
@@ -183,8 +207,10 @@ describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', 
   describe('候选列表加载竞态与错误文案', () => {
     it('过期响应（seq 已推进）不回写候选，最新响应生效', async () => {
       const ctx = createContext()
-      const deferred: Array<(value: unknown) => void> = []
-      getAllMock.mockImplementation(() => new Promise((resolve) => deferred.push(resolve)) as never)
+      const deferred: Array<(value: TargetsEnvelope) => void> = []
+      getAllMock.mockImplementation(
+        () => new Promise<TargetsEnvelope>((resolve) => deferred.push(resolve))
+      )
       const first = ctx.loadCandidates()
       const second = ctx.loadCandidates()
       deferred[0](envelopeOf([ROW]))
@@ -225,8 +251,10 @@ describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', 
           { id: 10, name: '王五' },
           { staffId: 0, staffName: '无效' }
         ],
-        total: 3
-      } as never)
+        total: 3,
+        pageSize: 20,
+        pages: 1
+      })
       const cb = vi.fn()
       ctx.fetchToSuggestions('四', cb)
       await Promise.resolve()
@@ -268,6 +296,65 @@ describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', 
       const ctx = createContext()
       ctx.openExecuteModalAction()
       expect(ctx.executeModal.visible).toBe(false)
+    })
+
+    it('DepartmentReplaceDrawer 开启 append-to-body 挂载到 document.body', async () => {
+      const ElDrawerTeleportStub = defineComponent({
+        name: 'ElDrawer',
+        props: {
+          modelValue: { type: Boolean, default: false },
+          title: { type: String, default: '' },
+          appendToBody: { type: Boolean, default: false }
+        },
+        setup(props, { slots }) {
+          return () =>
+            props.modelValue
+              ? h(Teleport, { to: 'body', disabled: !props.appendToBody }, [
+                  h(
+                    'div',
+                    {
+                      class: 'el-overlay',
+                      'data-append-to-body': String(props.appendToBody)
+                    },
+                    [
+                      h('div', { class: 'drawer-title' }, props.title),
+                      slots.default ? slots.default() : null
+                    ]
+                  )
+                ])
+              : null
+        }
+      })
+      const wrapper = mount(DepartmentReplaceDrawer, {
+        props: {
+          visible: true,
+          title: '部门替换详情',
+          candidate: ROW,
+          preview: null,
+          previewView: buildDepartmentReplacePreviewView(null, {}),
+          toQuery: '',
+          toEvaluatorId: null,
+          toEvaluatorName: '',
+          formReason: '',
+          inputFrozen: false,
+          frozen: false,
+          previewing: false,
+          executing: false,
+          canPreview: false,
+          canExecute: false,
+          missingImpactSummary: missingDepartmentImpactSummary(),
+          fetchSuggestions: () => undefined
+        },
+        global: {
+          plugins: [ElementPlus],
+          stubs: { ElDrawer: ElDrawerTeleportStub }
+        }
+      })
+      await nextTick()
+      const overlay = document.body.querySelector('.el-overlay')
+      expect(overlay?.getAttribute('data-append-to-body')).toBe('true')
+      expect(document.body.textContent || '').toContain('工程管理部')
+      wrapper.unmount()
     })
   })
 })

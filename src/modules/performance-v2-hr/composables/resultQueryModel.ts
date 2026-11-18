@@ -119,13 +119,13 @@ const MUTUAL_KEYS: Record<string, boolean> = {
 /** 行展示对象（视图分类 + 服务端行字段的诚实投影） */
 export interface ResultRowDisplay {
   view: ResultRowView
-  resultId?: number
-  staffId?: number
+  resultId?: number | null
+  staffId?: number | null
   staffName?: string | null
-  orgId?: number | string
+  orgId?: number | string | null
   orgName?: string | null
   period: { periodType: string; periodKey: string } | null
-  status?: string
+  status?: string | null
   published: boolean
   resultVersion?: unknown
   resultRowVersion?: unknown
@@ -172,26 +172,27 @@ function isPeriodIdentity(value: unknown): value is { periodType: string; period
 }
 
 function copyWithoutMutual(source: unknown): ResultQueryDepartment | null {
-  const copy: Record<string, unknown> = {}
-  if (!source || typeof source !== 'object') return null
-  Object.keys(source).forEach((key) => {
-    if (MUTUAL_KEYS[key] === true) return
-    copy[key] = (source as Record<string, unknown>)[key]
-  })
-  return copy as ResultQueryDepartment
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null
+  const entries = Object.entries(source).filter(([key]) => MUTUAL_KEYS[key] !== true)
+  return Object.fromEntries(entries) as ResultQueryDepartment
 }
 
 /**
  * 解析 GET /results 列表 data（旧 :134-160）：普通 page/pageSize 分页对
  * 请求页校验；畸形分页 fail closed。
- * @param data - 已解包的 Result.data（items/total/page/hasNext）
+ * @param data - 已解包的 Result.data（items/total/page/hasNext）或完整信封
  * @param requestedPage - 本次请求的页码
  */
 export function parseResultQueryListEnvelope(
   data: unknown,
   requestedPage: number
 ): ResultQueryListData {
-  const record = data as ResultQueryListData | null
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw invalidEnvelope('员工考核结果列表响应无效，请稍后重试')
+  }
+  const candidate = data as { data?: unknown; items?: unknown }
+  const rawPayload = !('items' in candidate) && 'data' in candidate ? candidate.data : candidate
+  const record = rawPayload as ResultQueryListData | null
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     throw invalidEnvelope('员工考核结果列表响应无效，请稍后重试')
   }
@@ -218,7 +219,12 @@ export function parseResultQueryListEnvelope(
  * 缺失或畸形行 fail closed。
  */
 export function parseResultQueryDetailEnvelope(data: unknown): ResultQueryRow {
-  const record = data as ResultQueryRow | null
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw invalidEnvelope('员工考核结果详情响应无效，请稍后重试')
+  }
+  const candidate = data as { data?: unknown; resultId?: unknown }
+  const rawPayload = !('resultId' in candidate) && 'data' in candidate ? candidate.data : candidate
+  const record = rawPayload as ResultQueryRow | null
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     throw invalidEnvelope('员工考核结果详情响应无效，请稍后重试')
   }
@@ -261,21 +267,21 @@ export function unpublishedRowDisplay(row: unknown): ResultRowDisplay | null {
   const record = row as ResultQueryRow
   return {
     view: ROW_VIEWS.UNPUBLISHED,
-    resultId: record.resultId,
-    staffId: record.staffId,
-    staffName: record.staffName,
-    orgId: record.orgId,
-    orgName: record.orgName,
+    resultId: (record.resultId as unknown) === '' ? null : record.resultId,
+    staffId: (record.staffId as unknown) === '' ? null : record.staffId,
+    staffName: record.staffName === '' ? null : record.staffName,
+    orgId: record.orgId === '' ? null : record.orgId,
+    orgName: record.orgName === '' ? null : record.orgName,
     period: isPeriodIdentity(record.period)
       ? {
           periodType: (record.period as { periodType: string }).periodType,
           periodKey: (record.period as { periodKey: string }).periodKey
         }
       : null,
-    status: record.status,
+    status: record.status === '' ? null : record.status,
     published: false,
-    resultVersion: record.resultVersion,
-    resultRowVersion: record.resultRowVersion,
+    resultVersion: record.resultVersion === '' ? null : record.resultVersion,
+    resultRowVersion: record.resultRowVersion === '' ? null : record.resultRowVersion,
     weightedRawScore: calculatedFact(record.weightedRawScore),
     weightedKpiScore: calculatedFact(record.weightedKpiScore),
     weightedAppliedAdjustment: calculatedFact(record.weightedAppliedAdjustment),
@@ -293,21 +299,21 @@ export function publishedRowDisplay(row: unknown): ResultRowDisplay | null {
   const record = row as ResultQueryRow
   return {
     view: ROW_VIEWS.PUBLISHED,
-    resultId: record.resultId,
-    staffId: record.staffId,
-    staffName: record.staffName,
-    orgId: record.orgId,
-    orgName: record.orgName,
+    resultId: (record.resultId as unknown) === '' ? null : record.resultId,
+    staffId: (record.staffId as unknown) === '' ? null : record.staffId,
+    staffName: record.staffName === '' ? null : record.staffName,
+    orgId: record.orgId === '' ? null : record.orgId,
+    orgName: record.orgName === '' ? null : record.orgName,
     period: isPeriodIdentity(record.period)
       ? {
           periodType: (record.period as { periodType: string }).periodType,
           periodKey: (record.period as { periodKey: string }).periodKey
         }
       : null,
-    status: record.status,
+    status: record.status === '' ? null : record.status,
     published: true,
-    resultVersion: record.resultVersion,
-    resultRowVersion: record.resultRowVersion,
+    resultVersion: record.resultVersion === '' ? null : record.resultVersion,
+    resultRowVersion: record.resultRowVersion === '' ? null : record.resultRowVersion,
     evaluators: Array.isArray(record.evaluators) ? record.evaluators.slice() : [],
     weightedRawScore: calculatedFact(record.weightedRawScore),
     weightedKpiScore: calculatedFact(record.weightedKpiScore),
@@ -315,9 +321,14 @@ export function publishedRowDisplay(row: unknown): ResultRowDisplay | null {
     personalGrade: calculatedFact(record.personalGrade),
     personalCoefficient: calculatedFact(record.personalCoefficient),
     department: copyWithoutMutual(record.department),
-    comprehensiveReference: record.comprehensiveReference || null,
+    comprehensiveReference:
+      record.comprehensiveReference && typeof record.comprehensiveReference === 'object'
+        ? record.comprehensiveReference
+        : null,
     publishedAt: Object.prototype.hasOwnProperty.call(record, 'publishedAt')
-      ? record.publishedAt
+      ? record.publishedAt === ''
+        ? null
+        : record.publishedAt
       : null
   }
 }

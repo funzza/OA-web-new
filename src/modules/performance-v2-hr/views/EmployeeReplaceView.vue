@@ -267,11 +267,11 @@ const {
 // 旧 created（:491-496）：有权限才发起周期发现（retryDiscovery 仅原样转发，
 // 无错误映射，与旧一致——见核对表九-2 登记）
 if (canReplace) {
-  void loadDiscoveredPeriods()
+  void loadDiscoveredPeriods().catch(() => undefined)
 }
 
 function retryDiscovery(): void {
-  void loadDiscoveredPeriods()
+  void loadDiscoveredPeriods().catch(() => undefined)
 }
 
 /** 同页月/季切换（旧 :505-514）：权限失败与普通失败分别落周期错误文案 */

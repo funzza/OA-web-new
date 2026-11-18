@@ -26,8 +26,8 @@ export interface ListStaffCandidatesParams {
   staffName?: string
 }
 
-/** 员工联想候选行：联想下拉消费 staffId / staffName（旧页面取值字段） */
-export type StaffCandidate = Pick<StaffItem, 'staffId' | 'staffName'> & Partial<StaffItem>
+/** 员工联想候选行：联想下拉消费 staffId/id 与 staffName/name（旧页面取值字段） */
+export type StaffCandidate = Partial<StaffItem> & { id?: number; name?: string }
 
 /**
  * 员工联想分页查询（旧 directoryApi.js:21-34 的 listStaffCandidates）

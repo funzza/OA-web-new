@@ -55,7 +55,11 @@ const EXECUTABLE_PREVIEW_ENVELOPE = {
     ],
     sourceVersions: { deptPeriodVersion: 6, assignmentVersion: 3, batchVersion: 2 },
     deptCompletionStateBefore: 'PARTIAL',
-    previewAuthority: { ref: 'auth-ref-1', expiresAt: '2026-11-01T00:00:00Z' },
+    previewAuthority: {
+      ref: 'auth-ref-1',
+      actorUserId: 1001,
+      expiresAt: '2026-11-01T00:00:00Z'
+    },
     safePostStateSummary: { text: '投影' }
   }
 }
@@ -96,11 +100,9 @@ describe('部门考评人替换模型层 (department-replace-model.spec.ts)', ()
     it('分页字段逐项严格校验：缺字段/非法值即拒绝，合法信封逐字段透传', () => {
       const full = { items: [RAW_TARGET], total: 1, page: 1, pageSize: 50, hasNext: false }
       // 缺省分页字段即畸形（与旧宽松兜底口径决裂，对齐 api 侧 assert）
-      const without = (key: string) => {
-        const data: Record<string, unknown> = { ...full }
-        delete data[key]
-        return { data }
-      }
+      const without = (key: string) => ({
+        data: Object.fromEntries(Object.entries(full).filter(([k]) => k !== key))
+      })
       expect(() => parseDepartmentTargetsEnvelope(without('total'))).toThrow('分页总数')
       expect(() => parseDepartmentTargetsEnvelope({ data: { ...full, total: -1 } })).toThrow(
         '分页总数'
@@ -180,6 +182,29 @@ describe('部门考评人替换模型层 (department-replace-model.spec.ts)', ()
       expect(extractPreviewAuthorityRef(parsed)).toBe('auth-ref-1')
     })
 
+    it('previewAuthority.actorUserId 原样透传（含数字与 Jackson2Object 空串兼容）', () => {
+      const parsedNum = parsePreviewEnvelope(EXECUTABLE_PREVIEW_ENVELOPE)
+      expect(parsedNum.previewAuthority).toEqual({
+        ref: 'auth-ref-1',
+        actorUserId: 1001,
+        expiresAt: '2026-11-01T00:00:00Z'
+      })
+      if (parsedNum.previewAuthority && typeof parsedNum.previewAuthority === 'object') {
+        expect(parsedNum.previewAuthority.actorUserId).toBe(1001)
+      }
+
+      const parsedEmpty = parsePreviewEnvelope({
+        data: {
+          ...EXECUTABLE_PREVIEW_ENVELOPE.data,
+          previewAuthority: { ref: 'auth-ref-2', actorUserId: '' }
+        }
+      })
+      expect(parsedEmpty.previewAuthority).toEqual({ ref: 'auth-ref-2', actorUserId: '' })
+      if (parsedEmpty.previewAuthority && typeof parsedEmpty.previewAuthority === 'object') {
+        expect(parsedEmpty.previewAuthority.actorUserId).toBe('')
+      }
+    })
+
     it('executable=true 时缺 sourceVersions/授权/版本任一即拒绝', () => {
       const data = EXECUTABLE_PREVIEW_ENVELOPE.data
       expect(() => parsePreviewEnvelope({ data: { ...data, sourceVersions: undefined } })).toThrow(
@@ -198,13 +223,23 @@ describe('部门考评人替换模型层 (department-replace-model.spec.ts)', ()
       )
     })
 
-    it('不可执行预览允许缺 sourceVersions（reasonCode 透传）', () => {
+    it('不可执行预览允许缺 sourceVersions（reasonCode 透传）及 Jackson2Object 空串归一', () => {
       const parsed = parsePreviewEnvelope({
-        data: { executable: false, reasonCode: 'PERF_STAGE_CLOSED' }
+        data: {
+          executable: false,
+          reasonCode: 'PERF_STAGE_CLOSED',
+          frozenTargetSet: '',
+          affectedCount: '',
+          deptCompletionStateBefore: '',
+          sourceVersions: { deptPeriodVersion: 6, assignmentVersion: 3, batchVersion: '' }
+        }
       })
       expect(parsed.executable).toBe(false)
       expect(parsed.reasonCode).toBe('PERF_STAGE_CLOSED')
-      expect(parsed.sourceVersions).toBeNull()
+      expect(parsed.frozenTargetSet).toBeNull()
+      expect(parsed.affectedCount).toBeNull()
+      expect(parsed.deptCompletionStateBefore).toBeNull()
+      expect(parsed.sourceVersions?.batchVersion).toBeNull()
     })
   })
 

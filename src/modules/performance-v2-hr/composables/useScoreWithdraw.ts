@@ -16,6 +16,7 @@
  */
 
 import { computed, reactive, ref } from 'vue'
+import type { LocationQuery } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   discoverScoreWithdrawPeriods,
@@ -80,7 +81,7 @@ export interface ScoreWithdrawNotify {
 
 export interface UseScoreWithdrawOptions {
   /** 当前路由（共享层按 path 解析 entryClass=HANDLING） */
-  route: { path?: string; query?: Record<string, unknown> } | null
+  route: { path?: string; query?: LocationQuery } | null
   /** 权限判定（usePermission().hasPermission） */
   hasPermission: (code: string | string[]) => boolean
   api?: Partial<ScoreWithdrawApiFacade>
@@ -155,7 +156,10 @@ export function useScoreWithdraw(options: UseScoreWithdrawOptions) {
 
   /** 供 api 调用的当前周期身份（hasValidPeriod 门禁后必为字符串） */
   function currentPeriod(): ScoreWithdrawPeriod {
-    return selectedPeriod as unknown as ScoreWithdrawPeriod
+    return {
+      periodType: selectedPeriod.periodType || '',
+      periodKey: selectedPeriod.periodKey || ''
+    }
   }
 
   // ---- 候选读取层（旧 :486-640） ----

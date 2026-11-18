@@ -16,6 +16,8 @@
  *   → 周期失效块+重新发现；其余 listError（旧 :706-716）
  */
 import { computed, ref } from 'vue'
+import type { LocationQuery } from 'vue-router'
+import type { CascaderProps } from 'element-plus'
 import { usePermission } from '@/core/permission'
 import { usePeriodDiscovery } from '@/modules/performance-shared/usePeriodDiscovery'
 import {
@@ -72,9 +74,25 @@ function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
 }
 
+/** 员工联想候选行（el-autocomplete 下拉项） */
+export interface ResultQueryStaffSuggestion {
+  staffId: number
+  staffName: string
+}
+
+/** 原始员工检索条目兼容形状 */
+interface RawStaffCandidateItem {
+  staffId?: number | string | null
+  id?: number | string | null
+  staff_id?: number | string | null
+  staffName?: string | null
+  name?: string | null
+  staff_name?: string | null
+}
+
 /** 页面注入选项：当前路由（解析 entryClass 与周期还原） */
 export interface UseResultQueryOptions {
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: { path?: string; query?: LocationQuery } | null
 }
 
 export function useResultQuery(options: UseResultQueryOptions) {
@@ -103,7 +121,7 @@ export function useResultQuery(options: UseResultQueryOptions) {
   const orgTreeOptions = ref<OrgCascaderNode[]>([])
   const orgFilterValue = ref<number | string | null>(null)
   const orgOptionsError = ref<string | null>(null)
-  const orgCascaderProps = {
+  const orgCascaderProps: CascaderProps = {
     value: 'orgId',
     label: 'orgName',
     children: 'children',
@@ -230,7 +248,7 @@ export function useResultQuery(options: UseResultQueryOptions) {
   /** 员工联想（旧 :606-628）：listStaffCandidates({staffName, pageSize:20})，映射 {staffId, staffName} */
   function fetchStaffCandidates(
     queryString: string,
-    cb: (results: Array<Record<string, unknown>>) => void
+    cb: (results: ResultQueryStaffSuggestion[]) => void
   ): void {
     const keyword = String(queryString || '').trim()
     if (!keyword) {
@@ -243,7 +261,7 @@ export function useResultQuery(options: UseResultQueryOptions) {
         cb(
           list
             .map((item) => {
-              const record = item as Record<string, unknown>
+              const record = item as RawStaffCandidateItem
               return {
                 staffId: Number(record.staffId || record.id || record.staff_id),
                 staffName: String(record.staffName || record.name || record.staff_name || '')

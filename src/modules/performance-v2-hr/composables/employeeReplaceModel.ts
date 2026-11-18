@@ -23,6 +23,27 @@ import type {
   ReplaceCommandDraft,
   ReplaceExecuteBody
 } from '@/api/performance-v2-hr/employee-replace'
+import {
+  extractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger,
+  isReplaceReasonPresent,
+  trimNonblank,
+  type EmployeeAffectedOpenItem,
+  type EmployeePreviewDataWire,
+  type EmployeePreviewSourceVersionsWire,
+  type SnapshotEvaluatorRowWire
+} from './employeeReplacePreviewView'
+
+export {
+  extractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isPeriodIdentity,
+  isPositiveInteger,
+  isReplaceReasonPresent
+}
 
 /** 快照考评人行（旧 :109-119 投影） */
 export interface SnapshotEvaluatorRow {
@@ -57,7 +78,7 @@ export interface ReplacePreview {
   inheritWeight: number | null
   affectedCount: number | null
   affectedSetHash: string | null
-  affectedOpenItems: Record<string, unknown>[] | null
+  affectedOpenItems: EmployeeAffectedOpenItem[] | null
   previewAuthority: { ref: string } | null
   safePostStateSummary: unknown
 }
@@ -90,113 +111,68 @@ function codedError(code: string, message: string): CodedModelError {
   return error
 }
 
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-export function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-export function isPeriodIdentity(
-  value: unknown
-): value is { periodType: string; periodKey: string } {
-  return Boolean(
-    value &&
-    typeof (value as { periodType?: unknown }).periodType === 'string' &&
-    (value as { periodType: string }).periodType &&
-    typeof (value as { periodKey?: unknown }).periodKey === 'string' &&
-    (value as { periodKey: string }).periodKey
-  )
-}
-
-function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-function trimNonblank(value: unknown): string {
-  if (value == null) return ''
-  return String(value).trim()
-}
-
 /**
  * 解析 GET /employee-configs/{staffId}/evaluators 信封（旧 :68-121）：
  * 冻结 B-class 投影原样渲染 staffId、form、evaluators（权重/scoreCopyId/
  * status/operable），服务端多余字段丢弃。
  */
 export function parseSnapshotEnvelope(envelope: unknown): EmployeeEvaluatorSnapshot {
-  const data = (envelope as { data?: unknown } | null)?.data as {
+  const candidate = envelope as { data?: unknown; staffId?: unknown } | null
+  const rawData =
+    candidate && typeof candidate === 'object'
+      ? 'data' in candidate
+        ? candidate.data
+        : 'staffId' in candidate
+          ? candidate
+          : null
+      : null
+  const data = rawData as {
     staffId?: unknown
     form?: { id?: unknown; version?: unknown; state?: unknown } | null
     evaluators?: unknown
   } | null
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw invalidResponse('员工考评人信息响应无效，请稍后重试')
   }
-  if (!isPositiveInteger(data.staffId)) {
-    throw invalidResponse('员工考评人信息缺少有效的 staffId')
-  }
-  if (!data.form || typeof data.form !== 'object') {
+  if (!isPositiveInteger(data.staffId)) throw invalidResponse('员工考评人信息缺少有效的 staffId')
+  if (!data.form || typeof data.form !== 'object')
     throw invalidResponse('员工考评人信息缺少表单信息')
-  }
-  if (!Array.isArray(data.evaluators)) {
-    throw invalidResponse('员工考评人信息缺少有效的考评人列表')
-  }
-  const rows = data.evaluators as Record<string, unknown>[]
+  if (!Array.isArray(data.evaluators)) throw invalidResponse('员工考评人信息缺少有效的考评人列表')
+  const rows = data.evaluators as SnapshotEvaluatorRowWire[]
   rows.forEach(function (row) {
-    if (!row || typeof row !== 'object') {
-      throw invalidResponse('员工考评人信息包含无效的考评人条目')
-    }
-    if (!isPositiveInteger(row.evaluatorId)) {
+    if (!row || typeof row !== 'object') throw invalidResponse('员工考评人信息包含无效的考评人条目')
+    if (!isPositiveInteger(row.evaluatorId))
       throw invalidResponse('员工考评人信息中的考评人缺少有效的 evaluatorId')
-    }
-    if (!isNonNegativeInteger(row.assignmentNo)) {
+    if (!isNonNegativeInteger(row.assignmentNo))
       throw invalidResponse('员工考评人信息中的考评人缺少有效的 assignmentNo')
-    }
-    if (!isPositiveInteger(row.scoreCopyId)) {
+    if (!isPositiveInteger(row.scoreCopyId))
       throw invalidResponse('员工考评人信息中的考评人缺少有效的 scoreCopyId')
-    }
-    // weight 为 int 1..100；服务端投影 null 视为合法缺省（旧 :95-100）
-    if (row.weight != null && !isPositiveInteger(row.weight)) {
+    if (row.weight != null && row.weight !== '' && !isPositiveInteger(row.weight)) {
       throw invalidResponse('员工考评人信息中的考评人权重无效')
     }
   })
   return {
     staffId: data.staffId,
     form: {
-      id: (data.form.id ?? null) as number | string | null,
-      version: (data.form.version ?? null) as number | string | null,
-      state: (typeof data.form.state === 'string' ? data.form.state : null) as string | null
+      id: data.form.id != null && data.form.id !== '' ? (data.form.id as number | string) : null,
+      version:
+        data.form.version != null && data.form.version !== ''
+          ? (data.form.version as number | string)
+          : null,
+      state: typeof data.form.state === 'string' && data.form.state !== '' ? data.form.state : null
     },
     evaluators: rows.map(function (row) {
       return {
         evaluatorId: row.evaluatorId as number,
         evaluatorName: typeof row.evaluatorName === 'string' ? row.evaluatorName : '',
         assignmentNo: row.assignmentNo as number,
-        weight: row.weight != null ? (row.weight as number) : null,
+        weight: isPositiveInteger(row.weight) ? row.weight : null,
         scoreCopyId: row.scoreCopyId as number,
-        status: typeof row.status === 'string' ? row.status : null,
+        status: typeof row.status === 'string' && row.status !== '' ? row.status : null,
         operable: row.operable === true
       }
     })
   }
-}
-
-/** 读取预览授权 ref（字符串或 {ref} 两种投影，旧 :123-132） */
-export function extractPreviewAuthorityRef(preview: unknown): string | null {
-  const record = preview as { previewAuthority?: unknown } | null
-  if (!record) return null
-  const auth = record.previewAuthority
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  if (
-    auth &&
-    typeof auth === 'object' &&
-    typeof (auth as { ref?: unknown }).ref === 'string' &&
-    (auth as { ref: string }).ref.trim()
-  ) {
-    return (auth as { ref: string }).ref.trim()
-  }
-  return null
 }
 
 /**
@@ -205,55 +181,69 @@ export function extractPreviewAuthorityRef(preview: unknown): string | null {
  * （非负整数）与 previewAuthority.ref。
  */
 export function parsePreviewEnvelope(envelope: unknown): ReplacePreview {
-  const data = (envelope as { data?: unknown } | null)?.data as Record<string, unknown> | null
-  if (!data || typeof data !== 'object') {
+  const candidate = envelope as { data?: unknown; executable?: unknown } | null
+  const rawData =
+    candidate && typeof candidate === 'object'
+      ? 'data' in candidate
+        ? candidate.data
+        : 'executable' in candidate
+          ? candidate
+          : null
+      : null
+  const data = rawData as EmployeePreviewDataWire | null
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw invalidResponse('替换预览响应无效，请稍后重试')
   }
   if (data.executable !== true && data.executable !== false) {
     throw invalidResponse('替换预览响应缺少 executable 标志')
   }
-  const sourceVersions = data.sourceVersions as Record<string, unknown> | null
+  const sourceVersions =
+    data.sourceVersions && typeof data.sourceVersions === 'object'
+      ? (data.sourceVersions as EmployeePreviewSourceVersionsWire)
+      : null
   if (data.executable === true) {
-    if (!sourceVersions || typeof sourceVersions !== 'object') {
-      throw invalidResponse('替换预览缺少有效的 sourceVersions')
-    }
-    if (!isNonNegativeInteger(sourceVersions.formVersion)) {
+    if (!sourceVersions) throw invalidResponse('替换预览缺少有效的 sourceVersions')
+    if (!isNonNegativeInteger(sourceVersions.formVersion))
       throw invalidResponse('替换预览缺少有效的 formVersion')
-    }
-    if (!isNonNegativeInteger(sourceVersions.assignmentVersion)) {
+    if (!isNonNegativeInteger(sourceVersions.assignmentVersion))
       throw invalidResponse('替换预览缺少有效的 assignmentVersion')
-    }
   }
-  const authority = data.previewAuthority as { ref?: unknown } | null
-  if (data.executable === true) {
-    if (!authority || typeof authority !== 'object' || !isNonblankString(authority.ref)) {
-      throw invalidResponse('替换预览缺少有效的预览授权')
-    }
+  const authority =
+    data.previewAuthority && typeof data.previewAuthority === 'object'
+      ? (data.previewAuthority as { ref?: unknown })
+      : null
+  if (data.executable === true && (!authority || !isNonblankString(authority.ref))) {
+    throw invalidResponse('替换预览缺少有效的预览授权')
   }
   return {
     executable: data.executable === true,
-    reasonCode: typeof data.reasonCode === 'string' ? data.reasonCode : null,
-    scope: data.scope ?? null,
-    sourceVersions: sourceVersions
-      ? {
-          formVersion: sourceVersions.formVersion as number,
-          assignmentVersion: sourceVersions.assignmentVersion as number
-        }
-      : null,
-    inheritWeight: data.inheritWeight != null ? (data.inheritWeight as number) : null,
-    affectedCount: data.affectedCount != null ? (data.affectedCount as number) : null,
-    affectedSetHash: typeof data.affectedSetHash === 'string' ? data.affectedSetHash : null,
+    reasonCode:
+      typeof data.reasonCode === 'string' && data.reasonCode !== '' ? data.reasonCode : null,
+    scope: data.scope != null && data.scope !== '' ? data.scope : null,
+    sourceVersions:
+      sourceVersions &&
+      isNonNegativeInteger(sourceVersions.formVersion) &&
+      isNonNegativeInteger(sourceVersions.assignmentVersion)
+        ? {
+            formVersion: sourceVersions.formVersion,
+            assignmentVersion: sourceVersions.assignmentVersion
+          }
+        : null,
+    inheritWeight: isNonNegativeInteger(data.inheritWeight) ? data.inheritWeight : null,
+    affectedCount: isNonNegativeInteger(data.affectedCount) ? data.affectedCount : null,
+    affectedSetHash:
+      typeof data.affectedSetHash === 'string' && data.affectedSetHash !== ''
+        ? data.affectedSetHash
+        : null,
     affectedOpenItems: Array.isArray(data.affectedOpenItems)
-      ? (data.affectedOpenItems as Record<string, unknown>[]).slice()
+      ? (data.affectedOpenItems as EmployeeAffectedOpenItem[]).slice()
       : null,
     previewAuthority: authority ? ({ ...(authority as { ref: string }) } as { ref: string }) : null,
-    safePostStateSummary: data.safePostStateSummary ?? null
+    safePostStateSummary:
+      data.safePostStateSummary != null && data.safePostStateSummary !== ''
+        ? data.safePostStateSummary
+        : null
   }
-}
-
-/** reason 非空判定（trim 后非空，旧 :182-184） */
-export function isReplaceReasonPresent(reason: unknown): boolean {
-  return trimNonblank(reason).length > 0
 }
 
 /**
@@ -320,7 +310,7 @@ export function buildExecuteBody(
   if (!ref) {
     throw codedError('PERF_PREVIEW_STALE', '缺少可用的预览授权')
   }
-  const sourceVersions = previewRecord.sourceVersions as Record<string, unknown> | null
+  const sourceVersions = previewRecord.sourceVersions as EmployeePreviewSourceVersionsWire | null
   if (!sourceVersions || typeof sourceVersions !== 'object') {
     throw codedError('PERF_EXPECTED_VERSION_REQUIRED', '缺少预览返回的版本信息')
   }
@@ -387,7 +377,7 @@ export function canExecuteNow(
   const previewRecord = preview as { executable?: unknown; sourceVersions?: unknown } | null
   if (!previewRecord || previewRecord.executable !== true) return false
   if (!extractPreviewAuthorityRef(previewRecord)) return false
-  const sourceVersions = previewRecord.sourceVersions as Record<string, unknown> | null
+  const sourceVersions = previewRecord.sourceVersions as EmployeePreviewSourceVersionsWire | null
   if (!sourceVersions) return false
   if (!isNonNegativeInteger(sourceVersions.formVersion)) return false
   if (!isNonNegativeInteger(sourceVersions.assignmentVersion)) return false

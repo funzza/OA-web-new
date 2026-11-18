@@ -15,12 +15,45 @@ import {
   capabilityValueOf,
   envelopeData,
   isNonNegativeInteger,
-  isPositiveInteger
+  isPositiveInteger,
+  type PublicationCapabilityCarrier
 } from './publicationGuards'
 import {
   PUBLICATION_CONTRACT_VERSION,
   PUBLICATION_PENDING_CONFIRMATION_STATUS
 } from './publicationModel'
+
+/** 预览条目结构 */
+export interface PublicationPreviewItem {
+  resultId?: number
+  staffId?: number
+  resultRowVersion?: number
+  publicationMode?: string
+}
+
+/** 预览授权结构 */
+export interface PublicationPreviewAuthority {
+  ref: string | null
+  action?: string
+  enterpriseId?: number | null
+  actorUserId?: number | string | null
+  actorStaffId?: number | null
+  period?: PublicationPeriodIdentity | null
+  requestHash?: string | null
+  versions?: unknown
+  affectedSetHash?: string | null
+  expiresAt?: string | null
+}
+
+/** 预览发布后安全状态摘要结构 */
+export interface PublicationSafePostStateSummary {
+  selectedCount?: number
+  normalCount?: number
+  abnormalCount?: number
+  confirmationTaskCount?: number
+  inSiteOutboxCount?: number
+  statusAfter?: string
+}
 
 /** 预览解析投影 */
 export interface PublicationPreview {
@@ -32,11 +65,11 @@ export interface PublicationPreview {
     readySetVersion: number | null
     readySetHash: string | null
   } | null
-  items: Array<Record<string, unknown>>
+  items: PublicationPreviewItem[]
   affectedSetHash: unknown
   affectedCount: number | null
-  previewAuthority: Record<string, unknown>
-  safePostStateSummary: Record<string, unknown> | null
+  previewAuthority: PublicationPreviewAuthority
+  safePostStateSummary: PublicationSafePostStateSummary | null
   publicationContractVersion: string | null
 }
 
@@ -50,6 +83,49 @@ export interface PublicationExecuteReceipt {
   allPublished: boolean
   allPendingConfirmation: boolean
   hasConfirmDeadline: boolean
+}
+
+interface PublicationPreviewSourceVersionsWire {
+  publishGroupRootVersion?: unknown
+  readySetVersion?: unknown
+  readySetHash?: unknown
+}
+
+interface PublicationPreviewAuthorityWire {
+  ref?: unknown
+  action?: unknown
+  enterpriseId?: unknown
+  actorUserId?: unknown
+  actorStaffId?: unknown
+  period?: unknown
+  requestHash?: unknown
+  versions?: unknown
+  affectedSetHash?: unknown
+  expiresAt?: unknown
+}
+
+interface PublicationPreviewDataWire extends PublicationCapabilityCarrier {
+  executable?: unknown
+  reasonCode?: unknown
+  scope?: unknown
+  sourceVersions?: unknown
+  items?: unknown
+  affectedSetHash?: unknown
+  affectedCount?: unknown
+  previewAuthority?: unknown
+  safePostStateSummary?: unknown
+}
+
+interface PublicationExecuteItemWire {
+  resultId?: unknown
+  status?: unknown
+  confirmDeadline?: unknown
+}
+
+interface PublicationExecuteDataWire extends PublicationCapabilityCarrier {
+  committed?: unknown
+  publicationBatchId?: unknown
+  items?: unknown
 }
 
 /** 执行回执可携带的已发布族状态（旧 :62-65）：均为终态事实，绝不重推导 */
@@ -71,54 +147,81 @@ export function extractPreviewAuthorityRef(preview: PublicationPreview | null): 
 
 /** 解析 POST /publications/preview 信封（旧 :348-397） */
 export function parsePreviewEnvelope(envelope: unknown): PublicationPreview {
-  const data = envelopeData(envelope)
+  const data = envelopeData<PublicationPreviewDataWire>(envelope)
   if (data.executable !== true && data.executable !== false) {
     throw new PublicationResponseError('发布预览响应缺少 executable 标志')
   }
-  const sourceVersionsRaw = data.sourceVersions as Record<string, unknown> | null | undefined
+  const sourceVersionsRaw = data.sourceVersions as
+    PublicationPreviewSourceVersionsWire | null | undefined
   const sourceVersions =
     sourceVersionsRaw && typeof sourceVersionsRaw === 'object'
       ? {
-          publishGroupRootVersion:
-            typeof sourceVersionsRaw.publishGroupRootVersion === 'number'
-              ? sourceVersionsRaw.publishGroupRootVersion
-              : null,
-          readySetVersion:
-            typeof sourceVersionsRaw.readySetVersion === 'number'
-              ? sourceVersionsRaw.readySetVersion
-              : null,
+          publishGroupRootVersion: isNonNegativeInteger(sourceVersionsRaw.publishGroupRootVersion)
+            ? sourceVersionsRaw.publishGroupRootVersion
+            : null,
+          readySetVersion: isNonNegativeInteger(sourceVersionsRaw.readySetVersion)
+            ? sourceVersionsRaw.readySetVersion
+            : null,
           readySetHash:
-            typeof sourceVersionsRaw.readySetHash === 'string'
+            typeof sourceVersionsRaw.readySetHash === 'string' &&
+            sourceVersionsRaw.readySetHash !== ''
               ? sourceVersionsRaw.readySetHash
               : null
         }
       : null
-  const authorityRaw = data.previewAuthority as Record<string, unknown> | null | undefined
-  const previewAuthority =
+  const authorityRaw = data.previewAuthority as PublicationPreviewAuthorityWire | null | undefined
+  const previewAuthority: PublicationPreviewAuthority =
     authorityRaw && typeof authorityRaw === 'object'
       ? {
-          ref: (authorityRaw.ref as string) || null,
-          action: (authorityRaw.action as string) || '',
-          enterpriseId: (authorityRaw.enterpriseId as number) || null,
-          actorStaffId: (authorityRaw.actorStaffId as number) || null,
-          period: (authorityRaw.period as PublicationPeriodIdentity) || null,
-          requestHash: (authorityRaw.requestHash as string) || null,
+          ref:
+            typeof authorityRaw.ref === 'string' && authorityRaw.ref !== ''
+              ? authorityRaw.ref
+              : null,
+          action: typeof authorityRaw.action === 'string' ? authorityRaw.action : '',
+          enterpriseId:
+            typeof authorityRaw.enterpriseId === 'number' ? authorityRaw.enterpriseId : null,
+          actorUserId:
+            typeof authorityRaw.actorUserId === 'number' ||
+            (typeof authorityRaw.actorUserId === 'string' && authorityRaw.actorUserId !== '')
+              ? authorityRaw.actorUserId
+              : null,
+          actorStaffId:
+            typeof authorityRaw.actorStaffId === 'number' ? authorityRaw.actorStaffId : null,
+          period:
+            authorityRaw.period && typeof authorityRaw.period === 'object'
+              ? (authorityRaw.period as PublicationPeriodIdentity)
+              : null,
+          requestHash:
+            typeof authorityRaw.requestHash === 'string' && authorityRaw.requestHash !== ''
+              ? authorityRaw.requestHash
+              : null,
           versions: authorityRaw.versions || null,
-          affectedSetHash: (authorityRaw.affectedSetHash as string) || null,
-          expiresAt: (authorityRaw.expiresAt as string) || null
+          affectedSetHash:
+            typeof authorityRaw.affectedSetHash === 'string' && authorityRaw.affectedSetHash !== ''
+              ? authorityRaw.affectedSetHash
+              : null,
+          expiresAt:
+            typeof authorityRaw.expiresAt === 'string' && authorityRaw.expiresAt !== ''
+              ? authorityRaw.expiresAt
+              : null
         }
-      : { ref: null, action: '', expiresAt: null }
-  const summaryRaw = data.safePostStateSummary as Record<string, unknown> | null | undefined
+      : { ref: null, action: '', actorUserId: null, expiresAt: null }
+  const summaryRaw = data.safePostStateSummary as PublicationSafePostStateSummary | null | undefined
   const safePostStateSummary =
     summaryRaw && typeof summaryRaw === 'object' ? { ...summaryRaw } : null
   return {
     executable: data.executable === true,
-    reasonCode: (data.reasonCode as string) || null,
-    scope: (data.scope as { groupId?: number | null } | null) || null,
+    reasonCode:
+      typeof data.reasonCode === 'string' && data.reasonCode !== '' ? data.reasonCode : null,
+    scope:
+      data.scope && typeof data.scope === 'object'
+        ? (data.scope as { groupId?: number | null })
+        : null,
     sourceVersions,
-    items: Array.isArray(data.items) ? (data.items.slice() as Array<Record<string, unknown>>) : [],
-    affectedSetHash: data.affectedSetHash != null ? data.affectedSetHash : null,
-    affectedCount: typeof data.affectedCount === 'number' ? data.affectedCount : null,
+    items: Array.isArray(data.items) ? (data.items.slice() as PublicationPreviewItem[]) : [],
+    affectedSetHash:
+      data.affectedSetHash != null && data.affectedSetHash !== '' ? data.affectedSetHash : null,
+    affectedCount: isNonNegativeInteger(data.affectedCount) ? data.affectedCount : null,
     previewAuthority,
     safePostStateSummary,
     publicationContractVersion:
@@ -170,21 +273,24 @@ export function previewMatchesSimplePublication(preview: PublicationPreview | nu
  * 按匹配文案展示并刷新读取面，绝不向重放伪造新状态、绝不换新 key。
  */
 export function parseExecuteEnvelope(envelope: unknown): PublicationExecuteReceipt {
-  const data = envelopeData(envelope)
+  const data = envelopeData<PublicationExecuteDataWire>(envelope)
   if (data.committed !== true) {
     throw new PublicationResponseError('发布响应未确认提交，请刷新后核对结果')
   }
-  const items = Array.isArray(data.items) ? (data.items as Array<Record<string, unknown>>) : []
+  const items = Array.isArray(data.items) ? (data.items as PublicationExecuteItemWire[]) : []
   items.forEach(function (item) {
     if (!item || typeof item !== 'object' || !isPositiveInteger(item.resultId)) {
       throw new PublicationResponseError('发布响应条目缺少有效的 resultId')
     }
   })
-  const statusOf = (item: Record<string, unknown>) =>
+  const statusOf = (item: PublicationExecuteItemWire) =>
     PUBLISHED_STATUSES[item.status as string] === true
   return {
     committed: true,
-    publicationBatchId: data.publicationBatchId != null ? data.publicationBatchId : null,
+    publicationBatchId:
+      data.publicationBatchId != null && data.publicationBatchId !== ''
+        ? data.publicationBatchId
+        : null,
     itemCount: items.length,
     publishedCount: items.filter(statusOf).length,
     isSimplePublication:
@@ -196,7 +302,7 @@ export function parseExecuteEnvelope(envelope: unknown): PublicationExecuteRecei
         return item.status === PUBLICATION_PENDING_CONFIRMATION_STATUS
       }),
     hasConfirmDeadline: items.some(function (item) {
-      return item && item.confirmDeadline != null
+      return Boolean(item && item.confirmDeadline != null && item.confirmDeadline !== '')
     })
   }
 }

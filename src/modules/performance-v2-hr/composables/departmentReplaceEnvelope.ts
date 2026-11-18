@@ -30,6 +30,20 @@ export interface DepartmentPreviewSourceVersions {
   currentItemVersions: unknown[] | null
 }
 
+/** 预览授权（服务端投影 {ref, actorUserId, expiresAt...}；防御兼容字符串形） */
+export interface DepartmentPreviewAuthority {
+  ref?: unknown
+  expiresAt?: unknown
+  action?: unknown
+  enterpriseId?: unknown
+  actorUserId?: number | string | null
+  actorStaffId?: unknown
+  period?: unknown
+  requestHash?: unknown
+  versions?: unknown
+  affectedSetHash?: unknown
+}
+
 /** 预览信封解析结果（旧 parsePreviewEnvelope :210-230） */
 export interface DepartmentReplacePreview {
   executable: boolean
@@ -41,8 +55,50 @@ export interface DepartmentReplacePreview {
   sourceVersions: DepartmentPreviewSourceVersions | null
   deptCompletionStateBefore: unknown
   /** 预览授权（服务端投影 {ref, expiresAt...} 浅拷贝；防御兼容字符串形） */
-  previewAuthority: { ref?: unknown; expiresAt?: unknown; [key: string]: unknown } | string | null
+  previewAuthority: DepartmentPreviewAuthority | string | null
   safePostStateSummary: unknown
+}
+
+interface DepartmentTargetItemWire {
+  evaluatingOrgId?: unknown
+  evaluatingOrgName?: unknown
+  evaluatorId?: unknown
+  evaluatorName?: unknown
+  assignmentVersion?: unknown
+  batchId?: unknown
+  batchState?: unknown
+  batchVersion?: unknown
+  deptPeriod?: { id?: unknown; version?: unknown } | null
+  stageState?: unknown
+  memberCount?: unknown
+}
+
+interface DepartmentTargetsPageWire {
+  items?: unknown
+  total?: unknown
+  page?: unknown
+  pageSize?: unknown
+  hasNext?: unknown
+}
+
+interface DepartmentPreviewSourceVersionsWire {
+  deptPeriodVersion?: unknown
+  assignmentVersion?: unknown
+  batchVersion?: unknown
+  currentItemVersions?: unknown
+}
+
+interface DepartmentPreviewDataWire {
+  executable?: unknown
+  reasonCode?: unknown
+  frozenTargetSet?: unknown
+  affectedCount?: unknown
+  affectedSetHash?: unknown
+  affectedOpenItems?: unknown
+  sourceVersions?: unknown
+  deptCompletionStateBefore?: unknown
+  previewAuthority?: unknown
+  safePostStateSummary?: unknown
 }
 
 /** 模型层客户端拒绝（旧 codedError：字符串 code，messageOf 兜底展示） */
@@ -89,8 +145,12 @@ export function trimNonblank(value: unknown): string {
  * 实际页面走 getAll 跨页聚合路径）。
  */
 export function parseDepartmentTargetsEnvelope(envelope: unknown): DepartmentTargetsParsed {
-  const data = envelope && (envelope as { data?: unknown }).data
-  if (!data || typeof data !== 'object') {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
+    throw new DepartmentReplaceResponseError('部门替换候选响应无效，请稍后重试')
+  }
+  const candidate = envelope as { data?: unknown; items?: unknown }
+  const data = 'data' in candidate ? candidate.data : 'items' in candidate ? candidate : undefined
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new DepartmentReplaceResponseError('部门替换候选响应无效，请稍后重试')
   }
   if (!Array.isArray((data as DepartmentAssignmentTargetsData).items)) {
@@ -99,7 +159,7 @@ export function parseDepartmentTargetsEnvelope(envelope: unknown): DepartmentTar
   const items: DepartmentReplaceTarget[] = (
     (data as DepartmentAssignmentTargetsData).items as unknown[]
   ).map((raw) => {
-    const item = raw as Record<string, unknown> | null
+    const item = raw as DepartmentTargetItemWire | null
     if (!item || typeof item !== 'object') {
       throw new DepartmentReplaceResponseError('部门替换候选缺少批次信息')
     }
@@ -154,13 +214,7 @@ export function parseDepartmentTargetsEnvelope(envelope: unknown): DepartmentTar
       memberCount: item.memberCount
     }
   })
-  // 分页字段与 api 侧 assertDepartmentTargetsPage 同口径严格校验（LI-142 #8，T-0043
-  // 统一）：任一缺省或类型/取值非法即畸形信封，fail-closed 拒绝，绝不以缺省值伪装
-  // 成合法分页。page 与请求页的相等性需要请求页上下文，留在 api 层 assert 校验。
-  // pageSize 只要求非负整数（api 侧 assert 同此口径）：getAll 跨页聚合对空候选周期
-  // 合成的 pageSize=allItems.length 可为 0（旧前端 departmentReplaceApi.js:216-222
-  // 同行为），仍须放行渲染空态，故不得按正整数收紧。
-  const rawPage = data as Record<string, unknown>
+  const rawPage = data as DepartmentTargetsPageWire
   if (!isNonNegativeInteger(rawPage.total)) {
     throw new DepartmentReplaceResponseError('部门替换候选分页总数无效，请稍后重试')
   }
@@ -209,13 +263,18 @@ export function extractPreviewAuthorityRef(
  * previewAuthority.ref 三者强校验。
  */
 export function parsePreviewEnvelope(envelope: unknown): DepartmentReplacePreview {
-  const data = envelope && (envelope as { data?: unknown }).data
-  const source = data && (data as { sourceVersions?: unknown }).sourceVersions
-  let sourceVersions: DepartmentPreviewSourceVersions | null = null
-  if (!data || typeof data !== 'object') {
+  if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     throw new DepartmentReplaceResponseError('替换预览响应无效，请稍后重试')
   }
-  const record = data as Record<string, unknown>
+  const candidate = envelope as { data?: unknown; executable?: unknown }
+  const data =
+    'data' in candidate ? candidate.data : 'executable' in candidate ? candidate : undefined
+  const source = data && (data as { sourceVersions?: unknown }).sourceVersions
+  let sourceVersions: DepartmentPreviewSourceVersions | null = null
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new DepartmentReplaceResponseError('替换预览响应无效，请稍后重试')
+  }
+  const record = data as DepartmentPreviewDataWire
   if (record.executable !== true && record.executable !== false) {
     throw new DepartmentReplaceResponseError('替换预览响应缺少 executable 标志')
   }
@@ -223,10 +282,11 @@ export function parsePreviewEnvelope(envelope: unknown): DepartmentReplacePrevie
     if (!source || typeof source !== 'object') {
       throw new DepartmentReplaceResponseError('替换预览缺少有效的 sourceVersions')
     }
-    if (!isNonNegativeInteger((source as Record<string, unknown>).deptPeriodVersion)) {
+    const svCheck = source as DepartmentPreviewSourceVersionsWire
+    if (!isNonNegativeInteger(svCheck.deptPeriodVersion)) {
       throw new DepartmentReplaceResponseError('替换预览缺少有效的 deptPeriodVersion')
     }
-    if (!isNonNegativeInteger((source as Record<string, unknown>).assignmentVersion)) {
+    if (!isNonNegativeInteger(svCheck.assignmentVersion)) {
       throw new DepartmentReplaceResponseError('替换预览缺少有效的 assignmentVersion')
     }
     const auth = record.previewAuthority as { ref?: unknown } | null
@@ -235,11 +295,11 @@ export function parsePreviewEnvelope(envelope: unknown): DepartmentReplacePrevie
     }
   }
   if (source && typeof source === 'object') {
-    const sv = source as Record<string, unknown>
+    const sv = source as DepartmentPreviewSourceVersionsWire
     sourceVersions = {
       deptPeriodVersion: isNonNegativeInteger(sv.deptPeriodVersion) ? sv.deptPeriodVersion : null,
       assignmentVersion: isNonNegativeInteger(sv.assignmentVersion) ? sv.assignmentVersion : null,
-      batchVersion: sv.batchVersion != null ? (sv.batchVersion as number) : null,
+      batchVersion: isNonNegativeInteger(sv.batchVersion) ? sv.batchVersion : null,
       currentItemVersions: Array.isArray(sv.currentItemVersions)
         ? (sv.currentItemVersions as unknown[]).slice()
         : null
@@ -247,19 +307,34 @@ export function parsePreviewEnvelope(envelope: unknown): DepartmentReplacePrevie
   }
   return {
     executable: record.executable === true,
-    reasonCode: (record.reasonCode as string) || null,
-    frozenTargetSet: record.frozenTargetSet != null ? record.frozenTargetSet : null,
-    affectedCount: record.affectedCount != null ? (record.affectedCount as number) : null,
-    affectedSetHash: (record.affectedSetHash as string) || null,
+    reasonCode:
+      typeof record.reasonCode === 'string' && record.reasonCode !== '' ? record.reasonCode : null,
+    frozenTargetSet:
+      record.frozenTargetSet != null && record.frozenTargetSet !== ''
+        ? record.frozenTargetSet
+        : null,
+    affectedCount: isNonNegativeInteger(record.affectedCount) ? record.affectedCount : null,
+    affectedSetHash:
+      typeof record.affectedSetHash === 'string' && record.affectedSetHash !== ''
+        ? record.affectedSetHash
+        : null,
     affectedOpenItems: Array.isArray(record.affectedOpenItems)
       ? (record.affectedOpenItems as unknown[]).slice()
       : null,
     sourceVersions,
     deptCompletionStateBefore:
-      record.deptCompletionStateBefore != null ? record.deptCompletionStateBefore : null,
-    previewAuthority: record.previewAuthority
-      ? { ...(record.previewAuthority as Record<string, unknown>) }
-      : null,
-    safePostStateSummary: record.safePostStateSummary || null
+      record.deptCompletionStateBefore != null && record.deptCompletionStateBefore !== ''
+        ? record.deptCompletionStateBefore
+        : null,
+    previewAuthority:
+      record.previewAuthority && typeof record.previewAuthority === 'object'
+        ? { ...(record.previewAuthority as DepartmentPreviewAuthority) }
+        : typeof record.previewAuthority === 'string' && record.previewAuthority !== ''
+          ? record.previewAuthority
+          : null,
+    safePostStateSummary:
+      record.safePostStateSummary && typeof record.safePostStateSummary === 'object'
+        ? record.safePostStateSummary
+        : null
   }
 }

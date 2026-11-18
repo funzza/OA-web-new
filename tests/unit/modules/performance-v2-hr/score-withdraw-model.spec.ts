@@ -20,10 +20,23 @@ import {
   previewRequestMatchesPage
 } from '@/modules/performance-v2-hr/composables/scoreWithdrawCommand'
 import type { PreviewRequestContext } from '@/modules/performance-v2-hr/composables/scoreWithdrawCommand'
+import type { ScoreWithdrawPreviewData } from '@/api/performance-v2-hr/score-withdraw'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-10' }
 
-function makePreview(overrides: Record<string, unknown> = {}): ParsedScoreWithdrawPreview {
+interface PreviewOverrideFixture {
+  executable?: unknown
+  scope?: unknown
+  selectorWithVersions?: unknown
+  scopeRoot?: unknown
+  assignmentSetVersion?: unknown
+  affectedSetHash?: unknown
+  items?: unknown
+  previewAuthority?: unknown
+  safePostStateSummary?: unknown
+}
+
+function makePreview(overrides: PreviewOverrideFixture = {}): ParsedScoreWithdrawPreview {
   return parsePreviewEnvelope({
     executable: true,
     scope: 'ONE_COPY',
@@ -31,8 +44,23 @@ function makePreview(overrides: Record<string, unknown> = {}): ParsedScoreWithdr
     scopeRoot: { id: 88, version: 3 },
     affectedSetHash: null,
     items: [],
-    previewAuthority: { ref: 'auth-ref-1', action: 'WITHDRAW' },
-    safePostStateSummary: { openItems: 1 },
+    previewAuthority: {
+      ref: 'auth-ref-1',
+      action: 'SCORE_WITHDRAW',
+      enterpriseId: 10,
+      actorUserId: 2001,
+      period: PERIOD,
+      expiresAt: '2026-10-15T12:00:00Z'
+    },
+    safePostStateSummary: {
+      scope: 'ONE_COPY',
+      withdrawnCopyCount: 1,
+      withdrawnCopyStateAfter: 'WITHDRAWN',
+      formStateAfter: 'WAITING_EVALUATORS',
+      submissionBatchStateAfter: 'PARTIALLY_WITHDRAWN',
+      invalidatedResultCount: 0,
+      obligationGenerationAction: 'REPLACE'
+    },
     ...overrides
   })
 }
@@ -317,5 +345,177 @@ describe('T-0040 信封解析与门禁', () => {
     expect(withdrawStatusLabel('INVALIDATED')).toBe('已失效')
     expect(withdrawStatusLabel('WEIRD')).toBe('WEIRD')
     expect(withdrawStatusLabel(undefined)).toBe('未知状态')
+  })
+
+  it('Jackson2Object 空串防御：batchState/assignmentSetVersion/affectedSetHash/scopeRoot/actorUserId 空串归一为 null', () => {
+    const batchTarget = parseWithdrawalTargetEnvelope({
+      scope: 'BATCH_BY_EVALUATOR',
+      selector: { submissionBatchId: 66 },
+      scopeRoot: { id: 66, version: 3 },
+      batchState: '',
+      assignmentSetVersion: '',
+      items: []
+    })
+    expect(batchTarget.batchState).toBeNull()
+    expect(batchTarget.assignmentSetVersion).toBeNull()
+
+    const preview = makePreview({
+      affectedSetHash: '',
+      scopeRoot: '',
+      previewAuthority: {
+        ref: 'auth-ref-empty',
+        action: 'SCORE_WITHDRAW',
+        actorUserId: ''
+      }
+    })
+    expect(preview.affectedSetHash).toBeNull()
+    expect(preview.scopeRoot).toBeNull()
+    expect(preview.previewAuthority.actorUserId).toBeNull()
+
+    const stringAuthorityPreview = makePreview({ previewAuthority: 'auth-ref-raw' })
+    expect(stringAuthorityPreview.previewAuthority.ref).toBe('auth-ref-raw')
+    expect(stringAuthorityPreview.previewAuthority.actorUserId).toBeNull()
+
+    const nullAuthorityPreview = makePreview({ previewAuthority: null })
+    expect(nullAuthorityPreview.previewAuthority.ref).toBeNull()
+    expect(nullAuthorityPreview.previewAuthority.actorUserId).toBeNull()
+  })
+
+  it('parsePreviewEnvelope：ONE_COPY / BATCH_BY_EVALUATOR / WHOLE_EMPLOYEE 真实 safePostStateSummary 与 actorUserId 解析', () => {
+    const oneCopyWire: ScoreWithdrawPreviewData = {
+      executable: true,
+      scope: 'ONE_COPY',
+      selectorWithVersions: { scoreCopyId: 88, expectedScoreCopyVersion: 3 },
+      scopeRoot: { id: 88, version: 3 },
+      affectedSetHash: null,
+      items: [],
+      previewAuthority: {
+        ref: 'auth-one-1',
+        action: 'SCORE_WITHDRAW',
+        enterpriseId: 10,
+        actorUserId: 2001,
+        period: PERIOD,
+        expiresAt: '2026-10-15T12:00:00Z'
+      },
+      safePostStateSummary: {
+        scope: 'ONE_COPY',
+        withdrawnCopyCount: 1,
+        withdrawnCopyStateAfter: 'WITHDRAWN',
+        formStateAfter: 'WAITING_EVALUATORS',
+        submissionBatchStateAfter: 'PARTIALLY_WITHDRAWN',
+        invalidatedResultCount: 0,
+        obligationGenerationAction: 'REPLACE'
+      }
+    }
+    const parsedOne = parsePreviewEnvelope(oneCopyWire)
+    expect(parsedOne.previewAuthority.action).toBe('SCORE_WITHDRAW')
+    expect(parsedOne.previewAuthority.actorUserId).toBe(2001)
+    expect(parsedOne.safePostStateSummary).toEqual({
+      scope: 'ONE_COPY',
+      withdrawnCopyCount: 1,
+      withdrawnCopyStateAfter: 'WITHDRAWN',
+      formStateAfter: 'WAITING_EVALUATORS',
+      submissionBatchStateAfter: 'PARTIALLY_WITHDRAWN',
+      invalidatedResultCount: 0,
+      obligationGenerationAction: 'REPLACE'
+    })
+
+    const batchWire: ScoreWithdrawPreviewData = {
+      executable: true,
+      scope: 'BATCH_BY_EVALUATOR',
+      selectorWithVersions: {
+        submissionBatchId: 66,
+        expectedBatchVersion: 7,
+        expectedAssignmentSetVersion: 'asv-batch-1',
+        expectedAffectedSetHash: 'hash-batch-1'
+      },
+      scopeRoot: { id: 66, version: 7 },
+      assignmentSetVersion: 'asv-batch-1',
+      affectedSetHash: 'hash-batch-1',
+      items: [],
+      previewAuthority: {
+        ref: 'auth-batch-1',
+        action: 'SCORE_WITHDRAW',
+        enterpriseId: 10,
+        actorUserId: '2002',
+        period: PERIOD,
+        expiresAt: '2026-10-15T12:00:00Z'
+      },
+      safePostStateSummary: {
+        scope: 'BATCH_BY_EVALUATOR',
+        withdrawnCopyCount: 3,
+        batchStateAfter: 'WITHDRAWN',
+        formStateAfter: 'WAITING_EVALUATORS',
+        invalidatedResultCount: 1,
+        obligationGenerationAction: 'REPLACE'
+      }
+    }
+    const parsedBatch = parsePreviewEnvelope(batchWire)
+    expect(parsedBatch.previewAuthority.actorUserId).toBe('2002')
+    expect(parsedBatch.selectorWithVersions?.expectedAssignmentSetVersion).toBe('asv-batch-1')
+    expect(parsedBatch.safePostStateSummary).toEqual({
+      scope: 'BATCH_BY_EVALUATOR',
+      withdrawnCopyCount: 3,
+      batchStateAfter: 'WITHDRAWN',
+      formStateAfter: 'WAITING_EVALUATORS',
+      invalidatedResultCount: 1,
+      obligationGenerationAction: 'REPLACE'
+    })
+    const batchTarget = parseWithdrawalTargetEnvelope({
+      scope: 'BATCH_BY_EVALUATOR',
+      selector: { submissionBatchId: 66 },
+      scopeRoot: { id: 66, version: 7 },
+      batchState: 'SUBMITTED',
+      assignmentSetVersion: 'asv-batch-1',
+      items: []
+    })
+    expect(batchTarget.assignmentSetVersion).toBe('asv-batch-1')
+
+    const wholeWire: ScoreWithdrawPreviewData = {
+      executable: true,
+      scope: 'WHOLE_EMPLOYEE',
+      selectorWithVersions: {
+        formId: 501,
+        expectedFormVersion: 2,
+        expectedAffectedSetHash: 'hash-whole-1'
+      },
+      scopeRoot: { id: 501, version: 2 },
+      affectedSetHash: 'hash-whole-1',
+      items: [],
+      previewAuthority: {
+        ref: 'auth-whole-1',
+        action: 'SCORE_WITHDRAW',
+        enterpriseId: 10,
+        actorUserId: 2003,
+        period: PERIOD,
+        expiresAt: '2026-10-15T12:00:00Z'
+      },
+      safePostStateSummary: {
+        scope: 'WHOLE_EMPLOYEE',
+        withdrawnCopyCount: 4,
+        allCopyStateAfter: 'WITHDRAWN',
+        formStateAfter: 'DRAFT',
+        affectedBatchStatesAfter: [
+          { submissionBatchId: 66, state: 'WITHDRAWN' },
+          { submissionBatchId: 67, state: 'PARTIALLY_WITHDRAWN' }
+        ],
+        invalidatedResultCount: 2,
+        obligationGenerationAction: 'REPLACE'
+      }
+    }
+    const parsedWhole = parsePreviewEnvelope(wholeWire)
+    expect(parsedWhole.previewAuthority.actorUserId).toBe(2003)
+    expect(parsedWhole.safePostStateSummary).toEqual({
+      scope: 'WHOLE_EMPLOYEE',
+      withdrawnCopyCount: 4,
+      allCopyStateAfter: 'WITHDRAWN',
+      formStateAfter: 'DRAFT',
+      affectedBatchStatesAfter: [
+        { submissionBatchId: 66, state: 'WITHDRAWN' },
+        { submissionBatchId: 67, state: 'PARTIALLY_WITHDRAWN' }
+      ],
+      invalidatedResultCount: 2,
+      obligationGenerationAction: 'REPLACE'
+    })
   })
 })
