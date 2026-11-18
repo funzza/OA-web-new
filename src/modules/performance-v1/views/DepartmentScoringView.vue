@@ -15,7 +15,6 @@ import {
   getAllEvaluatedOrgList,
   getEvaluationContentByOrgId,
   saveDepartmentScore,
-  type DepartmentScoreRow,
   type EvaluationContentItem
 } from '@/api/performance-v1'
 import { useCountdownGuard } from '../composables/useCountdownGuard'
@@ -25,6 +24,9 @@ import {
   DEPARTMENT_SCORE_LEVEL_OPTIONS,
   getDepartmentScoreLevelText,
   isDepartmentEvalEnabled,
+  normalizeDepartmentScoreRow,
+  parseMarkLevelForRadio,
+  type DepartmentScoreFormRow,
   type ScoreSummary
 } from '../composables/departmentEvaluationPure'
 
@@ -37,18 +39,31 @@ const enabled = computed(() =>
   isDepartmentEvalEnabled(settings.value, ['enableDepartmentPerformance'])
 )
 
-const evaluatedOrgList = ref<DepartmentScoreRow[]>([])
+const evaluatedOrgList = ref<DepartmentScoreFormRow[]>([])
 const summary = ref<ScoreSummary | null>(null)
 const isScoring = ref(false)
 const evaluationContentList = ref<EvaluationContentItem[]>([])
 // 与旧一致（Scoring.vue:319）：直接引用列表行对象，编辑直接落在行上，取消不回滚
-const curScoringOrg = ref<DepartmentScoreRow | null>(null)
+const curScoringOrg = ref<DepartmentScoreFormRow | null>(null)
+
+/**
+ * 考核等级单选双向代理：后端返回字符串 '0'/'1'/'2'/'3'（OrgMarkScore.markLevel 为 String），
+ * 而 Element Plus el-radio 的 :value 为数字 0/1/2/3；通过纯函数将字符串转为数字回填，写回原行对象。
+ */
+const selectedMarkLevel = computed<number | undefined>({
+  get: () => parseMarkLevelForRadio(curScoringOrg.value?.markLevel),
+  set: (value) => {
+    if (curScoringOrg.value) {
+      curScoringOrg.value.markLevel = value
+    }
+  }
+})
 
 /** 对照旧 getAllEvaluatedOrgList（:284-308）：加载列表并内联完成汇总装配 */
 async function loadScoreList() {
   try {
     const rows = await getAllEvaluatedOrgList()
-    evaluatedOrgList.value = rows
+    evaluatedOrgList.value = rows.map(normalizeDepartmentScoreRow)
     summary.value = assembleScoreSummary(rows)
   } catch {
     // 与旧一致：列表加载失败时维持现状
@@ -56,7 +71,7 @@ async function loadScoreList() {
 }
 
 /** 对照旧 scoring（:310-321）：进入打分态并拉取考评参考（不等待返回） */
-function scoring(row: DepartmentScoreRow) {
+function scoring(row: DepartmentScoreFormRow) {
   void getEvaluationContentByOrgId({
     // 旧 :313 原样透传 orgId（行数据缺失时 JSON 序列化剔除，与旧一致）
     evaluatedOrgId: row.orgId as number | string
@@ -174,7 +189,7 @@ onMounted(() => {
       <el-card class="block-card">
         <div class="field-row">
           <label class="field-label">请选择考核等级:</label>
-          <el-radio-group v-model="curScoringOrg.markLevel">
+          <el-radio-group v-model="selectedMarkLevel">
             <el-radio
               v-for="option in DEPARTMENT_SCORE_LEVEL_OPTIONS"
               :key="option.value"
@@ -200,7 +215,7 @@ onMounted(() => {
       <el-card>
         <template
           v-for="(content, index) in evaluationContentList"
-          :key="content.evaluationOrgId ?? index"
+          :key="content.evaluationId ?? content.evaluatingOrgId ?? content.evaluationOrgId ?? index"
         >
           <div class="org-header">
             考评部门：<strong>{{ content.evaluatingOrgName }}</strong>

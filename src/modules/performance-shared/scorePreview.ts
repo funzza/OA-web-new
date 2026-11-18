@@ -29,6 +29,19 @@ function toIntegerOrNull(value: unknown): number | null {
   return null
 }
 
+/** 评分表单字段值类型 */
+export type ScoreFormFieldValue =
+  | string
+  | number
+  | boolean
+  | null
+  | undefined
+  | Array<string | number | boolean | null | undefined>
+  | object
+
+/** 评分表单数据映射 */
+export type ScoreFormDataMap = Record<string, ScoreFormFieldValue>
+
 /** computeLiveScoreTotal 入参 */
 export interface LiveScoreTotalOptions {
   /** 快照的分数绑定名集合 */
@@ -36,7 +49,7 @@ export interface LiveScoreTotalOptions {
   /** 固定加减分键前缀：'self_' 或 'evaluator_' */
   keyPrefix?: string
   /** 渲染器实时数据 */
-  formData?: Record<string, unknown> | null
+  formData?: ScoreFormDataMap | null
 }
 
 /** computeLiveScoreTotal 返回（旧 :44-49 注释口径） */

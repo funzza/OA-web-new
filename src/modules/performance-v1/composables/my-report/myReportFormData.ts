@@ -6,6 +6,7 @@
  * （getRegularEmployeeReportData）、`:985-999`（getSupervisionEngineerReportData）、
  * `:504-507`（LI-046 等级 String 回填），行为零改动。
  */
+import type { EvaluationFormDataMap } from '@/api/performance-v1'
 import { buildSupervisorPrefixes } from './myReportPlanFields'
 
 /**
@@ -13,9 +14,9 @@ import { buildSupervisorPrefixes } from './myReportPlanFields'
  * 值原样拷贝（含 null/''，与旧一致——空值由 checkFormData 前置拦截）。
  */
 export function extractRegularEmployeeReportData(
-  formValues: Record<string, unknown>
-): Record<string, unknown> {
-  const employeeReportData: Record<string, unknown> = {}
+  formValues: EvaluationFormDataMap
+): EvaluationFormDataMap {
+  const employeeReportData: EvaluationFormDataMap = {}
   Object.keys(formValues).forEach((key) => {
     if (key.startsWith('employee_')) {
       employeeReportData[key] = formValues[key]
@@ -29,10 +30,10 @@ export function extractRegularEmployeeReportData(
  * 正则顺序沿用旧 supervisorEngineerEvaluationPrefixes。
  */
 export function extractSupervisionEngineerReportData(
-  formValues: Record<string, unknown>
-): Record<string, unknown> {
+  formValues: EvaluationFormDataMap
+): EvaluationFormDataMap {
   const prefixes = buildSupervisorPrefixes()
-  const employeeReportData: Record<string, unknown> = {}
+  const employeeReportData: EvaluationFormDataMap = {}
   Object.keys(formValues).forEach((key) => {
     for (let j = 0; j < prefixes.length; j++) {
       if (prefixes[j].test(key) && formValues[key] != null && formValues[key] != undefined) {
@@ -50,8 +51,8 @@ export function extractSupervisionEngineerReportData(
  * 返回同一对象便于链式 setFormData 与断言。
  */
 export function backfillGradeAsString(
-  contentFormData: Record<string, unknown>
-): Record<string, unknown> {
+  contentFormData: EvaluationFormDataMap
+): EvaluationFormDataMap {
   const grade = contentFormData.performance_evaluation_grade
   if (grade !== undefined && grade !== null && grade !== '') {
     contentFormData.performance_evaluation_grade = String(grade)
@@ -65,7 +66,7 @@ export function backfillGradeAsString(
  * leader_form_fill_in_time。data 为 ''/null 返回 null（无存量数据）。
  */
 export interface ContentFormDataParsed {
-  contentFormData: Record<string, unknown>
+  contentFormData: EvaluationFormDataMap
   employeeFormState: number | string | undefined
   refusalNote: string | null | undefined
   leaderFormFillInTime: string
@@ -73,7 +74,7 @@ export interface ContentFormDataParsed {
 
 export function parseContentFormData(data: string | null): ContentFormDataParsed | null {
   if (data == null || data === '') return null
-  const parsed: Record<string, unknown> = typeof data === 'string' ? JSON.parse(data) : data
+  const parsed: EvaluationFormDataMap = typeof data === 'string' ? JSON.parse(data) : data
   const leaderFormFillInTime = parsed.leader_form_fill_in_time
   return {
     contentFormData: parsed,

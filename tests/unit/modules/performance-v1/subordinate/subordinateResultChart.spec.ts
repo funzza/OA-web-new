@@ -16,13 +16,14 @@ import {
 } from '@/modules/performance-v1/composables/subordinateResultChart'
 import {
   buildAnnualLineSeries,
-  type MonthlyBarDatum
+  MONTH_OPTIONS,
+  type MonthlyBarDatum,
+  type MonthlyItem
 } from '@/modules/performance-v1/composables/subordinateResultPure'
-import { MONTH_OPTIONS } from '@/modules/performance-v1/composables/subordinateResultPure'
 
 const PALETTE = ['#c1', '#c2', '#c3', '#c4', '#c5', '#c6', '#c7', '#c8']
 
-function barInput(row: Record<string, unknown> | undefined): MonthlyBarOptionInput {
+function barInput(row: MonthlyItem | undefined): MonthlyBarOptionInput {
   const seriesData: MonthlyBarDatum[] = [
     { value: 90, itemStyle: { color: PALETTE[1] } },
     { value: 70, itemStyle: { color: PALETTE[3] } }
@@ -153,7 +154,7 @@ describe('buildAnnualLineOption：年度折线图 option（旧 LineChart.vue:40-
 
   it('无 tooltip（旧行为整段注释，保持无 tooltip）、series/color 透传', () => {
     expect(option.tooltip).toBeUndefined()
-    expect(option.series).toEqual(drawSeries as never)
+    expect(option.series).toEqual(drawSeries)
     expect(option.color).toEqual(PALETTE)
     expect(option.toolbox).toBeDefined()
   })

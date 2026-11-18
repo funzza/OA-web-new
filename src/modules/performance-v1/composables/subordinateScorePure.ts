@@ -25,10 +25,10 @@ export interface SubmissionRoster {
 
 /** 名单行形状（宽松口径：仅需 disableAssessment / leaderFormFillInTime / staffName） */
 export interface SubmissionRosterItem {
+  staffId?: unknown
   staffName?: unknown
   disableAssessment?: unknown
   leaderFormFillInTime?: unknown
-  [key: string]: unknown
 }
 
 /**

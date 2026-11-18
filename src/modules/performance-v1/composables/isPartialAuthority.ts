@@ -17,8 +17,9 @@ export const PARTIAL_AUTHORITY_ROLE_NAME = '绩效考核表配置角色'
 
 /** 角色最小结构（兼容 RoleDto，便于纯函数测试） */
 export interface RoleNameLike {
+  roleId?: number | string
   roleName?: string
-  [key: string]: unknown
+  roleCode?: string
 }
 
 /**

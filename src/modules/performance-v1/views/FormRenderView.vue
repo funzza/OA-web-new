@@ -13,12 +13,13 @@
  * 整表只读（setGlobalDisabled(true)，等价旧 v-form-render 渲染态），无保存提交。
  * 页面壳旧样式（宽 90%/白底/内边距 50px/居中，FormRender.vue:2）颜色改设计令牌。
  */
-import { onMounted } from 'vue'
+import { onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { VFormJsonRenderer } from '@/flow/dynamic-form'
 import { useFormRender } from '@/modules/performance-v1/composables/form-editor/useFormRender'
 
 const route = useRoute()
+const ownPath = route.path
 
 /** route.query 值原样透传（string；缺失为 undefined，axios 丢弃该参数，同旧行为） */
 function toQueryParam(value: unknown): string | undefined {
@@ -26,14 +27,23 @@ function toQueryParam(value: unknown): string | undefined {
   return Array.isArray(value) ? String(value[0]) : String(value)
 }
 
-const { rendererRef, formJson, loadFormJson } = useFormRender({
+const { rendererRef, formJson, loadFormJson, resetFormState } = useFormRender(() => ({
   staffId: toQueryParam(route.query.staffId),
   entId: toQueryParam(route.query.entId)
-})
+}))
 
 onMounted(() => {
-  loadFormJson()
+  void loadFormJson()
 })
+
+watch(
+  () => route.query,
+  () => {
+    if (route.path !== ownPath) return
+    resetFormState()
+    void loadFormJson()
+  }
+)
 </script>
 
 <style scoped lang="scss">

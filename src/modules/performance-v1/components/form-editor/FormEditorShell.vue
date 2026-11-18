@@ -118,6 +118,15 @@ if (!query) {
 
 const designer = useFormDesigner(query)
 
+/** 同路径切换人员时全量重置设计器状态并重新拉取考核表与同部门列表 */
+function resetAndReload(): void {
+  designer.resetState()
+  designer.loadForm()
+  designer.loadFormListByOrgId()
+}
+
+defineExpose({ resetAndReload })
+
 onMounted(() => {
   designer.loadForm()
   designer.loadFormListByOrgId()

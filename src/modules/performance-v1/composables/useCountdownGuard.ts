@@ -47,8 +47,9 @@ export function useCountdownGuard(defaultMessage = '绩效功能未启用'): Cou
     if (nextMessage !== undefined) {
       message.value = nextMessage
     }
-    // 先停后启，杜绝旧实现重复调用时的定时器泄漏
+    // 先停后启，重置秒数并杜绝旧实现重复调用时的定时器泄漏
     stopCountdown()
+    seconds.value = PERFORMANCE_COUNTDOWN_SECONDS
     started.value = true
     intervalId = setInterval(() => {
       seconds.value -= 1

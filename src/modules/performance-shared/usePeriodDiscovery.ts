@@ -54,12 +54,26 @@ import type {
 } from './useHandlingTypeSwitch'
 import type { DiscoveredPeriod } from './periodDiscoveryTypes'
 
+/** 路由 query 字段值类型（兼容 vue-router LocationQuery 与测试自定义 query） */
+export type PeriodRouteQueryValue =
+  string | number | boolean | null | undefined | Array<string | null | undefined>
+
+/** 路由 query 映射类型（全部可选字段，兼容 vue-router LocationQuery 与任意路由查询对象） */
+export type PeriodRouteQuery = {
+  periodType?: PeriodRouteQueryValue | unknown
+  periodKey?: PeriodRouteQueryValue | unknown
+  year?: PeriodRouteQueryValue | unknown
+  periodValue?: PeriodRouteQueryValue | unknown
+  cycleType?: PeriodRouteQueryValue | unknown
+  handlingType?: PeriodRouteQueryValue | unknown
+}
+
 /** 页面注入选项（对应旧 mixin 的 this.$route 与页面覆写钩子） */
 export interface UsePeriodDiscoveryOptions {
   /** 周期发现请求函数（业务页注入 `@/api/...` 的 discoverPeriods） */
   discover: DiscoverPeriodsFn
   /** 当前路由（页面传 useRoute()；省略时 entryClass 为 null → 后端 COMPAT） */
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: { path?: string; query?: PeriodRouteQuery } | null
   /** 页面否决钩子（旧 beforePeriodChange 覆写）：false/rejection = 取消 */
   beforePeriodChange?: BeforePeriodChangeHook
   /** 周期选中变更回调（旧 onPeriodChanged 覆写） */

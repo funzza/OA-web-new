@@ -24,6 +24,37 @@ export interface DepartmentScoreLevelOption {
   text: string
 }
 
+/** 部门打分视图表单绑定行（收窄 markLevel/note 供 v-model 绑定，兼容 saveDepartmentScore 入参） */
+export interface DepartmentScoreFormRow extends DepartmentScoreRow {
+  markLevel?: number | string
+  note?: string
+}
+
+function isDepartmentScoreFormRow(row: DepartmentScoreRow): row is DepartmentScoreFormRow {
+  return row.markLevel !== null && row.note !== null
+}
+
+/**
+ * 原地将可空打分行归一为视图表单行（保留原对象引用，满足旧 Scoring.vue:319/329 整行原样提交语义）。
+ * 后端 Jackson2Object 默认把 null 转为 ""，此处仅针对测试或异常 null 值兜底清理。
+ */
+export function normalizeDepartmentScoreRow(row: DepartmentScoreRow): DepartmentScoreFormRow {
+  if (row.markLevel === null) {
+    row.markLevel = undefined
+  }
+  if (row.note === null) {
+    row.note = ''
+  }
+  if (isDepartmentScoreFormRow(row)) {
+    return row
+  }
+  return {
+    ...row,
+    markLevel: row.markLevel ?? undefined,
+    note: row.note ?? ''
+  }
+}
+
 /**
  * 页面本地等级选项（0优秀/1良好/2合格/3需改进，不带系数）。
  * 与 performance-shared 的 DEPARTMENT_LEVEL_OPTIONS（带系数）两套并存，
@@ -125,6 +156,25 @@ export function getDepartmentScoreLevelText(
   }
   const option = DEPARTMENT_SCORE_LEVEL_OPTIONS.find((item) => Number(markLevel) === item.value)
   return option ? option.text : ''
+}
+
+/**
+ * 将后端或表单行上的 markLevel 解析为单选框绑定的数值（0/1/2/3）。
+ * 后端 OrgMarkScore.markLevel 为 String（OrgMarkScore.java:24-25），
+ * 且 Jackson2Object 会把 null 转为 ""；必须先拦截 ""/空白串/null/undefined/非数字，
+ * 严禁 Number("") 误转成 0。
+ */
+export function parseMarkLevelForRadio(
+  markLevel: DepartmentScoreRow['markLevel'] | null
+): number | undefined {
+  if (markLevel === '' || markLevel == null) {
+    return undefined
+  }
+  if (typeof markLevel === 'string' && markLevel.trim() === '') {
+    return undefined
+  }
+  const parsed = Number(markLevel)
+  return Number.isFinite(parsed) ? parsed : undefined
 }
 
 /**

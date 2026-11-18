@@ -11,7 +11,14 @@
  * 依赖说明：无真实后端（D19），fixture 为 POC/旧 spec 静态结构。
  */
 import { describe, expect, it } from 'vitest'
-import { normalizeVFormDocument } from '@/flow/dynamic-form'
+import {
+  normalizeVFormDocument,
+  type VFormFormConfig,
+  type VFormDocument,
+  type VFormTableRow,
+  type VFormWidget,
+  type VFormWidgetOptions
+} from '@/flow/dynamic-form'
 import scaffold from '../../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
 import mixed from '../../../flow/dynamic-form/fixtures/mixed-v1-style.json'
 import {
@@ -102,7 +109,7 @@ describe('jsonContent 序列化（UMD:74413-74417）', () => {
     const doc = normalizeVFormDocument(scaffold)
     const content = serializeFormJsonContent(doc)
     expect(content).toContain('\n  "widgetList"')
-    const parsed = JSON.parse(content) as Record<string, unknown>
+    const parsed = JSON.parse(content) as VFormDocument
     expect(parsed.widgetList).toEqual(doc.widgetList)
     expect(parsed.formConfig).toEqual(doc.formConfig)
   })
@@ -212,21 +219,21 @@ describe('收敛 widget 工厂与文档工厂', () => {
   it('makeFieldWidget：options 补齐 schema 缺省 + label/required 默认，name 唯一非空', () => {
     const widgets = FIELD_WIDGET_TYPES.map((type) => makeFieldWidget(type))
     widgets.forEach((widget) => {
-      const options = widget.options as Record<string, unknown>
+      const options = widget.options as VFormWidgetOptions
       expect(widget.id).toBeTruthy()
       expect(String(options.name)).not.toBe('')
       expect(options.label).toBe('')
       expect(options.required).toBe(false)
     })
     // schema 缺省补齐示例：static-text 的 preWrap、date 的 valueFormat
-    const staticText = widgets[0].options as Record<string, unknown>
+    const staticText = widgets[0].options as VFormWidgetOptions
     expect(staticText.preWrap).toBe(true)
-    const date = widgets[7].options as Record<string, unknown>
+    const date = widgets[7].options as VFormWidgetOptions
     expect(date.valueFormat).toBe('yyyy-MM-dd')
     // id/name 唯一
     const ids = new Set(widgets.map((widget) => widget.id))
     const names = new Set(
-      widgets.map((widget) => String((widget.options as Record<string, unknown>).name))
+      widgets.map((widget) => String((widget.options as VFormWidgetOptions).name))
     )
     expect(ids.size).toBe(8)
     expect(names.size).toBe(8)
@@ -234,11 +241,11 @@ describe('收敛 widget 工厂与文档工厂', () => {
 
   it('checkbox 默认值为数组模型，其余非静态文本为空串', () => {
     const checkbox = makeFieldWidget('checkbox')
-    expect((checkbox.options as Record<string, unknown>).defaultValue).toEqual([])
+    expect((checkbox.options as VFormWidgetOptions).defaultValue).toEqual([])
     const input = makeFieldWidget('input')
-    expect((input.options as Record<string, unknown>).defaultValue).toBe('')
+    expect((input.options as VFormWidgetOptions).defaultValue).toBe('')
     const staticText = makeFieldWidget('static-text')
-    expect('defaultValue' in (staticText.options as Record<string, unknown>)).toBe(false)
+    expect('defaultValue' in (staticText.options as VFormWidgetOptions)).toBe(false)
   })
 
   it('makeEmptyFormDocument：归一可解析，单表格单行单单元格（code=-1 空结构）', () => {
@@ -251,14 +258,13 @@ describe('收敛 widget 工厂与文档工厂', () => {
 
   it('updateWidgetOptions：patch 合并，未编辑键原样保留', () => {
     const doc = normalizeVFormDocument(scaffold)
-    const widget = getByPath(doc, [0, 'rows', 6, 'cols', 0, 'widgetList', 0]) as {
-      options: Record<string, unknown>
-    }
-    const beforeName = widget.options.name
-    updateWidgetOptions(widget as never, { label: '完成情况', required: true })
-    expect(widget.options.name).toBe(beforeName)
-    expect(widget.options.label).toBe('完成情况')
-    expect(widget.options.required).toBe(true)
+    const widget = getByPath(doc, [0, 'rows', 6, 'cols', 0, 'widgetList', 0]) as VFormWidget
+    const options = widget.options as VFormWidgetOptions
+    const beforeName = options.name
+    updateWidgetOptions(widget, { label: '完成情况', required: true })
+    expect(options.name).toBe(beforeName)
+    expect(options.label).toBe('完成情况')
+    expect(options.required).toBe(true)
   })
 })
 
@@ -268,15 +274,11 @@ describe('formJson 生成往返（load → 编辑 → 生成 → 再归一）', 
     const baselineWidgets = collectFields(loaded)
 
     // 结构编辑：新增字段（落行 7 单元格 0）+ 新增行 + 修改既有字段属性
-    const targetCell = getByPath(loaded, [0, 'rows', 6, 'cols', 0]) as {
-      widgetList: Array<Record<string, unknown>>
-    }
-    const added = makeFieldWidget('number') as unknown as Record<string, unknown> & { id: string }
-    targetCell.widgetList.push(added)
-    const edited = getByPath(loaded, [0, 'rows', 1, 'cols', 0, 'widgetList', 0]) as {
-      options: Record<string, unknown>
-    }
-    updateWidgetOptions(edited as never, { textContent: '员工：张三' })
+    const targetCell = getByPath(loaded, [0, 'rows', 6, 'cols', 0]) as VFormWidget
+    const added = makeFieldWidget('number')
+    targetCell.widgetList?.push(added)
+    const edited = getByPath(loaded, [0, 'rows', 1, 'cols', 0, 'widgetList', 0]) as VFormWidget
+    updateWidgetOptions(edited, { textContent: '员工：张三' })
     const rows = getByPath(loaded, [0, 'rows']) as unknown[]
     rows.push(makeTableRow())
 
@@ -319,16 +321,16 @@ describe('formJson 生成往返（load → 编辑 → 生成 → 再归一）', 
 function collectFields(doc: unknown): Array<{
   id: unknown
   type: string
-  options: Record<string, unknown>
+  options: VFormWidgetOptions
 }> {
-  const result: Array<{ id: unknown; type: string; options: Record<string, unknown> }> = []
+  const result: Array<{ id: unknown; type: string; options: VFormWidgetOptions }> = []
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
       node.forEach(visit)
       return
     }
     if (!node || typeof node !== 'object') return
-    const record = node as Record<string, unknown>
+    const record = node as VFormWidget
     if (
       typeof record.type === 'string' &&
       record.type !== 'table' &&
@@ -337,12 +339,12 @@ function collectFields(doc: unknown): Array<{
       result.push({
         id: record.id,
         type: record.type,
-        options: (record.options ?? {}) as Record<string, unknown>
+        options: (record.options ?? {}) as VFormWidgetOptions
       })
     }
     if (record.type === 'table' && Array.isArray(record.rows)) {
-      record.rows.forEach((row) => {
-        const cols = (row as Record<string, unknown>)?.cols
+      record.rows.forEach((row: VFormTableRow) => {
+        const cols = row?.cols
         if (Array.isArray(cols)) visit(cols)
       })
     }
@@ -352,6 +354,6 @@ function collectFields(doc: unknown): Array<{
   return result
 }
 
-function formConfigOf(doc: { formConfig?: unknown }): Record<string, unknown> {
-  return (doc.formConfig ?? {}) as Record<string, unknown>
+function formConfigOf(doc: { formConfig?: unknown }): VFormFormConfig {
+  return (doc.formConfig ?? {}) as VFormFormConfig
 }

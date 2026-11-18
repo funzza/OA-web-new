@@ -16,6 +16,7 @@ import {
   SCORE_MONTH_FIELDS,
   isGradeModeBatch,
   type AnnualLineSeries,
+  type AnnualTableRow,
   type MonthlyBarDatum,
   type MonthlyItem,
   type ResultTableField
@@ -44,9 +45,9 @@ export interface ResultState {
   /** 月度明细列表（filteredMonthItemList 副本，旧 :292 monthlyList） */
   monthlyList: Ref<MonthlyItem[]>
   /** 年度分数制行（旧 :293 annualList） */
-  annualList: Ref<Record<string, unknown>[]>
+  annualList: Ref<AnnualTableRow[]>
   /** 年度等级制行（旧 :294 annualGradeList） */
-  annualGradeList: Ref<Record<string, unknown>[]>
+  annualGradeList: Ref<AnnualTableRow[]>
   /** 总分 ± 差值开关（旧 :295，仅高于/低于平均时 true） */
   showDifference: Ref<boolean>
   /** 年度/月度数据模式（旧 :302 isAnnualDateMode） */
@@ -90,8 +91,8 @@ export function createResultState(): ResultState {
   const staffNumber = ref('')
   const monthItemList = ref<MonthlyItem[]>([])
   const monthlyList = ref<MonthlyItem[]>([])
-  const annualList = ref<Record<string, unknown>[]>([])
-  const annualGradeList = ref<Record<string, unknown>[]>([])
+  const annualList = ref<AnnualTableRow[]>([])
+  const annualGradeList = ref<AnnualTableRow[]>([])
   const showDifference = ref(false)
   const isAnnualDateMode = ref(false)
   const monthlyDrawMode = ref(0)

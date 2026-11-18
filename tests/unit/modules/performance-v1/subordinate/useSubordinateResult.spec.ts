@@ -26,6 +26,7 @@ vi.mock('@/api/performance-v1', () => ({
   downloadEmployeeAnnualPerformance: vi.fn().mockResolvedValue(undefined)
 }))
 
+import { getGradeMonthCellText } from '@/modules/performance-v1/composables/subordinateResultPure'
 import { useSubordinateResult } from '@/modules/performance-v1/composables/useSubordinateResult'
 
 const monthlyMock = vi.mocked(getEmployeeMonthlyPerformanceByExaminer)
@@ -53,9 +54,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   monthlyMock.mockResolvedValue(monthlySummary() as MonthlyPerformanceResult)
   annualMock.mockResolvedValue([])
-  // 调用方仅 await 不读返回体，undefined 为类型层桥接（never 兜底）
-  exportMonthlyMock.mockResolvedValue(undefined as never)
-  exportAnnualMock.mockResolvedValue(undefined as never)
+  const fakeBlobResult = { blob: new Blob(), filename: 'export.xls' }
+  exportMonthlyMock.mockResolvedValue(fakeBlobResult)
+  exportAnnualMock.mockResolvedValue(fakeBlobResult)
 })
 
 describe('getMonthlyData：月度取数（旧 :617-644）', () => {
@@ -85,7 +86,8 @@ describe('getMonthlyData：月度取数（旧 :617-644）', () => {
   })
 
   it('string 分支：toast(type warning)、canExport=false、统计值不清空（保留上月陈旧值，旧 :628-631）', async () => {
-    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation((() => ({})) as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.warning>
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => fakeMsgHandle)
     const view = useSubordinateResult()
     view.initPage()
     await flushPromises()
@@ -166,7 +168,7 @@ describe('getAnnualData：年度取数装配（旧 :668-748）', () => {
         annualAverageScore: 87.5,
         monthlyScores: [0, 90, 85]
       }
-    ] as never)
+    ])
     const view = useSubordinateResult()
     view.initPage()
     await flushPromises()
@@ -195,7 +197,8 @@ describe('getAnnualData：年度取数装配（旧 :668-748）', () => {
   })
 
   it('string 分支：toast 提示且 canExport=false', async () => {
-    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation((() => ({})) as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.warning>
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => fakeMsgHandle)
     annualMock.mockResolvedValueOnce('暂无年度数据')
     const view = useSubordinateResult()
     view.initPage()
@@ -265,7 +268,7 @@ describe('drawAnnual / 图例（旧 :490-516、:750-773、:851-856）', () => {
         disableAssessment: 0,
         monthlyScores: [0, 90, 85]
       }
-    ] as never)
+    ])
     const view = useSubordinateResult()
     view.initPage()
     await flushPromises()
@@ -356,5 +359,21 @@ describe('changeViewMode / changeDateMode（旧 :547-564、:652-666）', () => {
     expect(annualMock).toHaveBeenCalledTimes(1)
     view.changeDateMode()
     expect(view.isAnnualDateMode.value).toBe(false)
+  })
+})
+
+describe('getGradeMonthCellText：Jackson2Object 空串防御（null -> ""）', () => {
+  it('gradeValue 为空串时正确回退 allScoreTotal；双空串显示 "-"', () => {
+    expect(getGradeMonthCellText({ gradeValue: '', allScoreTotal: 2 }, 'gradeName')).toBe('B')
+    expect(getGradeMonthCellText({ gradeValue: '', allScoreTotal: '3' }, 'gradeName')).toBe('C')
+    expect(getGradeMonthCellText({ gradeValue: '', allScoreTotal: '' }, 'gradeName')).toBe('-')
+    expect(getGradeMonthCellText({ gradeValue: null, allScoreTotal: 1 }, 'gradeName')).toBe('A')
+    expect(
+      getGradeMonthCellText(
+        { displayResult: '', gradeName: '', gradeValue: '', allScoreTotal: 4 },
+        'gradeName'
+      )
+    ).toBe('D')
+    expect(getGradeMonthCellText({ gradeValue: 2, allScoreTotal: 1 }, 'gradeName')).toBe('B')
   })
 })

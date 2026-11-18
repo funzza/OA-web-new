@@ -264,7 +264,7 @@ export function shortenedDeadlineFields(
 
 /** 取对象属性（非对象返回 undefined），供错误形态探测使用 */
 function propOf(target: unknown, key: string): unknown {
-  return target && typeof target === 'object' ? (target as Record<string, unknown>)[key] : undefined
+  return target && typeof target === 'object' ? Reflect.get(target, key) : undefined
 }
 
 /**

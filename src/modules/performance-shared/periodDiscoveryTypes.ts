@@ -1,8 +1,7 @@
 /**
  * 绩效 V2 周期发现公共类型（T-0035 移植）
  *
- * 与旧 `periodDiscovery.js` 的宽松入参口径对应：后端契约字段显式声明，
- * 其余元数据经索引签名透传（不收敛旧响应结构）。
+ * 对照后端 PerformanceV2DiscoverPayload.java & PerformanceV2CycleDiscoveryOwner.java。
  */
 
 /** 周期身份：periodType + periodKey 双键唯一确定一个考核周期 */
@@ -11,13 +10,28 @@ export interface PeriodIdentity {
   periodKey: string
 }
 
-/** discover items 项：周期身份 + 服务端周期元数据（label/status/window/configWritable 等） */
+/** discover items 阶段截止时间（PerformanceV2CycleDiscoveryOwner.java:416-425） */
+export interface DiscoveredPeriodDeadlines {
+  selfReport?: string | null
+  evaluator?: string | null
+  mutual?: string | null
+  final?: string | null
+}
+
+/** discover items 项：周期身份 + 服务端周期元数据（严格对齐 PerformanceV2DiscoverPayload.DiscoverItem 14 字段） */
 export interface DiscoveredPeriod extends PeriodIdentity {
   label?: string
+  businessPeriodStart?: string
+  businessPeriodEnd?: string
+  regime?: string
   periodStatus?: string
+  stageStatus?: string | null
+  entryClass?: string
   windowStarted?: boolean
   configWritable?: boolean
-  [key: string]: unknown
+  deadlines?: DiscoveredPeriodDeadlines | null
+  hardLockAt?: string | null
+  version?: number | null
 }
 
 /** GET /periods/discover 的 data 形状（无游标/分页协议） */

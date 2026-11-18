@@ -19,10 +19,15 @@ import {
   discoverPeriods,
   getV2Settings,
   listStaffCandidates,
-  updateV2Settings
+  updateV2Settings,
+  type StaffCandidateItem
 } from '@/api/performance-v1'
 import { usePeriodDiscovery } from '@/modules/performance-shared'
-import type { DiscoveredPeriod, UsePeriodDiscoveryReturn } from '@/modules/performance-shared'
+import type {
+  DiscoveredPeriod,
+  PeriodRouteQuery,
+  UsePeriodDiscoveryReturn
+} from '@/modules/performance-shared'
 import {
   VERSION_CONFLICT_REASONS,
   buildUpdatePayload,
@@ -70,7 +75,9 @@ export interface UseGeneralSettingsReturn {
     queryString: string,
     cb: (items: FinalEvaluatorCandidate[]) => void
   ) => void
-  handleFinalEvaluatorSelect: (item: Record<string, unknown> | null | undefined) => void
+  handleFinalEvaluatorSelect: (
+    item: StaffCandidateItem | FinalEvaluatorCandidate | null | undefined
+  ) => void
 }
 
 /** 错误对象 → 展示文案（旧 :530-534 messageOf） */
@@ -83,7 +90,7 @@ export function messageOf(err: unknown): string {
 
 export function useGeneralSettings(route: {
   path?: string
-  query?: Record<string, unknown>
+  query?: PeriodRouteQuery
 }): UseGeneralSettingsReturn {
   const loading = ref(false)
   const saving = ref(false)
@@ -337,7 +344,9 @@ export function useGeneralSettings(route: {
   }
 
   /** 选中部门考核人（旧 :513-519） */
-  function handleFinalEvaluatorSelect(item: Record<string, unknown> | null | undefined): void {
+  function handleFinalEvaluatorSelect(
+    item: StaffCandidateItem | FinalEvaluatorCandidate | null | undefined
+  ): void {
     if (!item || item.staffId == null) return
     form.value.finalEvaluatorStaffId = Number(item.staffId)
     form.value.finalEvaluatorName = (item.staffName as string) || ''

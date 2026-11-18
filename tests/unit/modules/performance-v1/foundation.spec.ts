@@ -11,7 +11,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { h, type Component } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router'
 import { performanceV1Routes } from '@/modules/performance-v1/routes'
@@ -71,7 +71,7 @@ describe('绩效 V1 路由骨架', () => {
   // Element Plus），jsdom 下单跑约 6.2s、全量并发下 60s 仍超时，属负载敏感
   // flaky，故替换为 stub 导航（断言目标不变）。
   it('vue-router 实际解析：根重定向 / GeneralSettings 别名可达 / Evaluation 重定向', async () => {
-    const stub = defineComponent({ render: () => null })
+    const stub: Component = { render: () => null }
     // 仅替换 component 为同步 stub，其余字段原样保留；运行时结构与原路由表
     // 等价（原本就是合法 RouteRecordRaw），spread 联合类型无法自动窄化故加断言
     const stubComponents = (records: RouteRecordRaw[]): RouteRecordRaw[] =>
@@ -109,16 +109,16 @@ describe('useCountdownGuard（3 秒倒计时守卫）', () => {
   let latestGuard: CountdownGuardReturn | null = null
 
   /** 被守卫页面宿主：经 RouterView 挂载，保证 onBeforeRouteLeave 正常注册 */
-  const GuardedHost = defineComponent({
+  const GuardedHost: Component = {
     setup() {
       latestGuard = useCountdownGuard('绩效考核未启用')
       return () => h('div', latestGuard?.countdown.value ?? '')
     }
-  })
+  }
 
-  const PlainTarget = defineComponent({
+  const PlainTarget: Component = {
     setup: () => () => h('div', 'plain')
-  })
+  }
 
   function buildRouter() {
     return createRouter({
@@ -134,9 +134,12 @@ describe('useCountdownGuard（3 秒倒计时守卫）', () => {
   async function mountGuardedHost() {
     latestGuard = null
     const router = buildRouter()
-    const wrapper = mount(defineComponent({ setup: () => () => h(RouterView) }), {
-      global: { plugins: [router] }
-    })
+    const wrapper = mount(
+      { setup: () => () => h(RouterView) },
+      {
+        global: { plugins: [router] }
+      }
+    )
     // 先进入一页再进入守卫页，保证 back() 有历史可回
     await router.push('/performance/MyPerformanceReport')
     await flushPromises()

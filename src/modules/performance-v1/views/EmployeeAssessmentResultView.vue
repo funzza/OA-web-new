@@ -284,13 +284,13 @@ async function fetchData(): Promise<void> {
 /** 姓名定位回填（旧 syncFiltersFromNameQuery :332-339） */
 function syncFiltersFromNameQuery(list: EmployeeAssessmentResultItem[]): void {
   if (!shouldSyncFiltersFromNameQuery(queryForm.staffName, queryForm.pageNo, list)) return
-  applySyncedFilters(syncFiltersFromRecord(list[0] as Record<string, unknown>))
+  applySyncedFilters(syncFiltersFromRecord(list[0]))
 }
 
 /** 回填补丁写回响应式状态（旧 syncFiltersFromRecord :341-366） */
 function applySyncedFilters(synced: SyncedFilters): void {
-  queryForm.performanceCycle = synced.performanceCycle as number
-  queryForm.evaluationType = synced.evaluationType as number
+  queryForm.performanceCycle = synced.performanceCycle
+  queryForm.evaluationType = synced.evaluationType
   queryForm.year = synced.year
   queryForm.month = synced.month
   queryForm.quarter = synced.quarter

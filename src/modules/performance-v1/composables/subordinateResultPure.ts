@@ -52,8 +52,90 @@ export const MONTH_OPTIONS = [
 /** 年份下拉区间：2024..2050 旧硬编码保留（旧 :374-376） */
 export const YEAR_OPTIONS: number[] = Array.from({ length: 2050 - 2024 + 1 }, (_, i) => 2024 + i)
 
-/** 月度绩效行（宽松口径：字段名动态访问） */
-export type MonthlyItem = Record<string, unknown>
+/** 月度绩效行（完整承接接口 14 字段 + 展示/历史兼容字段） */
+export interface MonthlyItem {
+  index?: number | string | null
+  sortHelp?: number | string | null
+  staffId?: number | string | null
+  orgId?: number | string | null
+  orgName?: string | null
+  stationName?: string | null
+  staffName?: string | null
+  allScoreTotal?: number | string | null
+  kpiScoreTotal?: number | string | null
+  cpiScoreTotal?: number | string | null
+  otherScoreTotal?: number | string | null
+  scoreLevel?: string | null
+  evaluationCoefficient?: number | string | null
+  evaluationType?: number | string | null
+  entId?: number | string | null
+  templateType?: number | string | null
+  contentType?: number | string | null
+  carryForwardEnabled?: number | string | null
+  performanceCycle?: number | string | null
+  disableAssessment?: number | string | null
+  gradeScaleCode?: string | null
+  performanceCoefficient?: number | string | null
+  kpiScore?: number | string | null
+  cpiScore?: number | string | null
+  otherScore?: number | string | null
+  employeeFormState?: number | string | null
+  leaderFormFillInTime?: string | null
+  assessmentFinish?: boolean | number | null
+  voidReason?: string | null
+  totalScore?: number | string | null
+  displayResult?: number | string | null
+  displayCoefficient?: number | string | null
+  gradeName?: string | number | null
+  gradeValue?: number | string | null
+}
+
+/** 年度月份字段键集合 */
+export type MonthColumnKey =
+  | 'January'
+  | 'February'
+  | 'March'
+  | 'April'
+  | 'May'
+  | 'June'
+  | 'July'
+  | 'August'
+  | 'September'
+  | 'October'
+  | 'November'
+  | 'December'
+
+/** 年度绩效表格行（兼容分数制与等级制，承接接口 11 字段 + 12 月/展示派生字段） */
+export interface AnnualTableRow {
+  orgId?: number | string | null
+  orgName?: string | null
+  staffId?: number | string | null
+  staffName?: string | null
+  stationName?: string | null
+  disableAssessment?: number | string | null
+  evaluationType?: number | string | null
+  monthlyScores?: Array<number | string | null>
+  monthlyGradeNames?: Array<string | null>
+  monthlyGradeCoefficients?: Array<number | string | null>
+  annualAverageScore?: number | string | null
+  templateType?: number | string | null
+  gradeName?: string | number | null
+  gradeValue?: number | string | null
+  January?: number | string | null
+  February?: number | string | null
+  March?: number | string | null
+  April?: number | string | null
+  May?: number | string | null
+  June?: number | string | null
+  July?: number | string | null
+  August?: number | string | null
+  September?: number | string | null
+  October?: number | string | null
+  November?: number | string | null
+  December?: number | string | null
+  annualGradeSummary?: string | null
+  checked?: boolean
+}
 
 /** 表格列定义（旧 fields 形状） */
 export interface ResultTableField {
@@ -127,28 +209,34 @@ export const SEMANTIC_PALETTE_INDEX = {
   DEFAULT: 7
 } as const
 
+/** 分数/等级单元格原始输入值域 */
+export type ScoreInputValue = number | string | null | undefined
+
+/** 可格式化展示的基础标量值域 */
+export type DisplayScalarValue = number | string | boolean | null | undefined
+
 /** 月度统计口径（旧 avgScore/maxScore/minScore，可能为后端数字或字符串） */
 export interface MonthStats {
-  avgScore: unknown
-  maxScore: unknown
-  minScore: unknown
+  avgScore: ScoreInputValue
+  maxScore: ScoreInputValue
+  minScore: ScoreInputValue
 }
 
 /** 保留旧页隐式数值转换语义的比较（含字符串字典序分支，与旧 `>=`/`<` 行为逐位一致） */
-function looseGte(a: unknown, b: unknown): boolean {
+export function looseGte(a: ScoreInputValue, b: ScoreInputValue): boolean {
   return (a as number) >= (b as number)
 }
 
-function looseLt(a: unknown, b: unknown): boolean {
+export function looseLt(a: ScoreInputValue, b: ScoreInputValue): boolean {
   return (a as number) < (b as number)
 }
 
-function looseGt(a: unknown, b: unknown): boolean {
+export function looseGt(a: ScoreInputValue, b: ScoreInputValue): boolean {
   return (a as number) > (b as number)
 }
 
 /** 单元格展示文本：null/undefined → '-'（performance-shared escapeHtml 语义），其余 String 化 */
-export function escapeDisplayText(value: unknown): string {
+export function escapeDisplayText(value: DisplayScalarValue): string {
   if (value == null) return '-'
   return String(value)
 }
@@ -196,10 +284,10 @@ export const FILTER_MODE_TO_DRAW_MODE: Record<MonthlyFilterMode, number> = {
  * 视图 CSS 按旧样式类顺序「后定义覆盖」呈现最低分红）。'/' 行恒灰。
  */
 export function getMonthScoreClasses(
-  allScoreTotal: unknown,
-  avgScore: unknown,
-  maxScore: unknown,
-  minScore: unknown
+  allScoreTotal: ScoreInputValue,
+  avgScore: ScoreInputValue,
+  maxScore: ScoreInputValue,
+  minScore: ScoreInputValue
 ): string[] {
   return [
     allScoreTotal == maxScore ? SCORE_SEVERITY_CLASS.HIGH_SCORE : '',
@@ -223,14 +311,14 @@ export interface MonthCellDisplay {
 }
 
 export function getMonthCellDisplay(
-  row: MonthlyItem,
+  row: MonthlyItem | AnnualTableRow,
   field: string,
   stats: MonthStats,
   showDifference: boolean
 ): MonthCellDisplay {
-  const allScoreTotal = row.allScoreTotal
+  const allScoreTotal = (row as MonthlyItem).allScoreTotal
   const result: MonthCellDisplay = {
-    text: escapeDisplayText(row[field]),
+    text: escapeDisplayText(Reflect.get(row, field)),
     classes: getMonthScoreClasses(allScoreTotal, stats.avgScore, stats.maxScore, stats.minScore),
     difference: ''
   }
@@ -244,20 +332,22 @@ export function getMonthCellDisplay(
 }
 
 /** 月度单元格展示（等级制：不应用颜色策略直接渲染，等级列经 resolveGradeDisplay，旧 :384-398） */
-export function getGradeMonthCellText(row: MonthlyItem, field: string): string {
+export function getGradeMonthCellText(row: MonthlyItem | AnnualTableRow, field: string): string {
   if (field === 'gradeName') {
+    const mRow = row as MonthlyItem
     const display = resolveGradeDisplay({
-      displayResult: row.displayResult,
-      gradeName: row.gradeName,
-      gradeValue: row.gradeValue != null ? row.gradeValue : row.allScoreTotal
+      displayResult: mRow.displayResult,
+      gradeName: mRow.gradeName,
+      gradeValue:
+        mRow.gradeValue != null && mRow.gradeValue !== '' ? mRow.gradeValue : mRow.allScoreTotal
     })
-    return escapeDisplayText(display)
+    return display == null ? '-' : String(display)
   }
-  return escapeDisplayText(row[field])
+  return escapeDisplayText(Reflect.get(row, field))
 }
 
 /** 年度禁用灰类（旧 :439-443：disableAssessment == '1' 宽松判定） */
-export function getAnnualScoreClasses(disableAssessment: unknown): string[] {
+export function getAnnualScoreClasses(disableAssessment: ScoreInputValue): string[] {
   return disableAssessment == '1' ? [SCORE_SEVERITY_CLASS.DISABLE] : []
 }
 
@@ -267,11 +357,9 @@ export interface AnnualCellDisplay {
   classes: string[]
 }
 
-export function getAnnualCellDisplay(
-  row: Record<string, unknown>,
-  field: string
-): AnnualCellDisplay {
-  const { disableAssessment, [field]: value } = row
+export function getAnnualCellDisplay(row: AnnualTableRow, field: string): AnnualCellDisplay {
+  const disableAssessment = row.disableAssessment
+  const value = Reflect.get(row, field)
   const classes = getAnnualScoreClasses(disableAssessment)
   let text = escapeDisplayText(value)
   if (value == 0) {
@@ -284,14 +372,11 @@ export function getAnnualCellDisplay(
 }
 
 /** 年度等级表单元格展示（旧 :429-436）：年度汇总列+禁用显示灰文案，其余直接渲染 */
-export function getAnnualGradeCellDisplay(
-  row: Record<string, unknown>,
-  field: string
-): AnnualCellDisplay {
+export function getAnnualGradeCellDisplay(row: AnnualTableRow, field: string): AnnualCellDisplay {
   if (row.disableAssessment == 1 && field === 'annualGradeSummary') {
     return { text: '已禁用绩效考核', classes: [SCORE_SEVERITY_CLASS.DISABLE] }
   }
-  return { text: escapeDisplayText(row[field]), classes: [] }
+  return { text: escapeDisplayText(Reflect.get(row, field)), classes: [] }
 }
 
 /**
@@ -301,14 +386,16 @@ export function getAnnualGradeCellDisplay(
 export function buildAnnualListItem(
   item: AnnualPerformanceItem,
   monthKeys: string[]
-): Record<string, unknown> {
-  const monthlyScoresWithoutFirst = [...(item.monthlyScores as unknown[])].slice(1)
-  const annualListItem = monthKeys.reduce<Record<string, unknown>>((acc, monthName, index) => {
+): AnnualTableRow {
+  const monthlyScoresWithoutFirst = [
+    ...(item.monthlyScores as Array<number | string | null>)
+  ].slice(1)
+  const annualListItem: AnnualTableRow = {}
+  monthKeys.forEach((monthName, index) => {
     if (index < monthlyScoresWithoutFirst.length) {
-      acc[monthName] = monthlyScoresWithoutFirst[index]
+      Reflect.set(annualListItem, monthName, monthlyScoresWithoutFirst[index])
     }
-    return acc
-  }, {})
+  })
   annualListItem.orgName = item.orgName
   annualListItem.stationName = item.stationName
   annualListItem.staffName = item.staffName
@@ -319,154 +406,19 @@ export function buildAnnualListItem(
   return annualListItem
 }
 
-/** 年度折线序列项（echarts line series 形状，旧 :718-742） */
-export interface AnnualLineSeries {
-  type: 'line'
-  data: unknown[]
-  name: string
-  label: Record<string, unknown>
-  endLabel: Record<string, unknown>
-  lineStyle: Record<string, unknown>
-}
-
-/**
- * 年度折线序列（旧 :718-742）：name=orgName_stationName-staffName（undefined 拼入字符串，
- * 与旧 `+` 行为一致）；lineStyle/label/endLabel 色按员工序号令牌色盘循环（替代旧 30 色表）；
- * label.fontSize 20 与颜色上提为 echarts 5 等价写法（旧 label.textStyle 层级写法）。
- */
-export function buildAnnualLineSeries(
-  item: AnnualPerformanceItem,
-  staffPerformanceIndex: number,
-  palette: string[]
-): AnnualLineSeries {
-  const monthlyScoresWithoutFirst = [...(item.monthlyScores as unknown[])].slice(1)
-  const color = paletteColorAt(palette, staffPerformanceIndex)
-  return {
-    type: 'line',
-    data: monthlyScoresWithoutFirst,
-    name: `${item.orgName}_${item.stationName}-${item.staffName}`,
-    label: { show: false, position: 'bottom', fontSize: 20, color },
-    endLabel: {
-      show: false,
-      color,
-      formatter: (params: { seriesName: unknown }) => `${params.seriesName}`
-    },
-    lineStyle: { color }
-  }
-}
-
-/** 按下标循环取色盘色（空色盘返回 undefined，echarts 回退内置默认色） */
-export function paletteColorAt(palette: string[], index: number): string | undefined {
-  if (palette.length === 0) return undefined
-  return palette[index % palette.length]
-}
-
-/**
- * 年度图例过滤（旧 :750-773 setShowAnnualDrawSeries）：按勾选行取 annualDrawSeries[index]
- * 并按开关设置 label/endLabel show。旧直取下标在「无月度分数员工」处错位/越界（越界时旧
- * forEach 中途抛 TypeError；越界后序号必然均越界，跳过与之等价，见核对表差异说明）。
- */
-export function selectAnnualDrawSeries(
-  annualList: Record<string, unknown>[],
-  annualDrawSeries: AnnualLineSeries[],
-  showScore: boolean,
-  showName: boolean
-): AnnualLineSeries[] {
-  const result: AnnualLineSeries[] = []
-  annualList.forEach((item, index) => {
-    if (!item.checked) return
-    const pushItem = annualDrawSeries[index]
-    if (!pushItem) return
-    result.push({
-      ...pushItem,
-      label: { ...pushItem.label, show: showScore },
-      endLabel: { ...pushItem.endLabel, show: showName }
-    })
-  })
-  return result
-}
-
-/** 柱状图单柱数据（含语义着色 itemStyle，旧 :810-814 seriesData 形状） */
-export interface MonthlyBarDatum {
-  value: unknown
-  itemStyle: { color?: string }
-}
-
-/** 柱状图数据（x 轴 staffName 列表 + 柱集合，旧 :809-817 generateChartData） */
-export interface MonthlyBarData {
-  xAxisData: unknown[]
-  seriesData: MonthlyBarDatum[]
-}
-
-/** 柱色语义策略（旧 :798-803 getColorStrategy：严格 === 判 max/min，再 >=avg 分琥珀/紫） */
-export function resolveScoreColor(
-  allScoreTotal: unknown,
-  stats: MonthStats,
-  palette: string[]
-): string | undefined {
-  if (allScoreTotal === stats.maxScore) {
-    return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.HIGH_SCORE)
-  }
-  if (allScoreTotal === stats.minScore) {
-    return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.LOW_SCORE)
-  }
-  if (looseGte(allScoreTotal, stats.avgScore)) {
-    return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.ABOVE_AVERAGE)
-  }
-  return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.BELOW_AVERAGE)
-}
-
-/** 柱状图数据装配（condition 未命中的柱用默认灰，旧 :809-817） */
-export function generateChartData(
-  list: MonthlyItem[],
-  stats: MonthStats,
-  palette: string[],
-  condition: (item: MonthlyItem) => boolean = () => true
-): MonthlyBarData {
-  const xAxisData = list.map((item) => item.staffName)
-  const seriesData = list.map((item) => ({
-    value: item.allScoreTotal,
-    itemStyle: condition(item)
-      ? { color: resolveScoreColor(item.allScoreTotal, stats, palette) }
-      : { color: paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.DEFAULT) }
-  }))
-  return { xAxisData, seriesData }
-}
-
-/** monthlyDrawMode 0-4 分支装配（旧 :775-847 setMonthlyDrawData 五分支） */
-export function buildMonthlyBarData(
-  list: MonthlyItem[],
-  mode: number,
-  stats: MonthStats,
-  palette: string[]
-): MonthlyBarData {
-  switch (mode) {
-    case 1:
-      return generateChartData(
-        list,
-        stats,
-        palette,
-        (item) => item.allScoreTotal === stats.maxScore
-      )
-    case 2:
-      return generateChartData(
-        list,
-        stats,
-        palette,
-        (item) => item.allScoreTotal === stats.minScore
-      )
-    case 3:
-      return generateChartData(list, stats, palette, (item) =>
-        looseGte(item.allScoreTotal, stats.avgScore)
-      )
-    case 4:
-      return generateChartData(list, stats, palette, (item) =>
-        looseLt(item.allScoreTotal, stats.avgScore)
-      )
-    default:
-      return generateChartData(list, stats, palette)
-  }
-}
+export {
+  type AnnualLineSeriesLabel,
+  type AnnualLineSeriesEndLabel,
+  type AnnualLineSeries,
+  buildAnnualLineSeries,
+  paletteColorAt,
+  selectAnnualDrawSeries,
+  type MonthlyBarDatum,
+  type MonthlyBarData,
+  resolveScoreColor,
+  generateChartData,
+  buildMonthlyBarData
+} from './subordinateResultChart'
 
 /**
  * changeDate 年月解析（旧 :520-525 怪异行为原样保留）：
@@ -474,14 +426,14 @@ export function buildMonthlyBarData(
  * 年份仅在 selectedYear != '' 时更新，选回「请选择年份」保持上次年份。
  */
 export function resolveSelectedYearMonth(
-  selectedYear: unknown,
+  selectedYear: number | string,
   selectedMonth: string,
   monthOptions: string[],
-  prevYear: unknown
+  prevYear: number | string
 ): { year: number | string; month: number } {
   const month = monthOptions.indexOf(selectedMonth) + 1
-  // 年份取值来源为年份下拉（number|string），入参宽收 unknown 保运行时透传
-  const year = (selectedYear != '' ? selectedYear : prevYear) as number | string
+  // 年份取值来源为年份下拉（number|string），选回空串时保持上次年份
+  const year = selectedYear != '' ? selectedYear : prevYear
   return { year, month }
 }
 
@@ -490,20 +442,16 @@ export function resolveSelectedYearMonth(
  * 数字按数值比较，其余按 localeCompare(numeric: true)（字符串数字同为数值序）。
  * 旧实现的 Date 分支在绩效数据（数字/字符串数字）中不可达，未复刻。
  */
-export function bTableSortCompare(
-  rowA: Record<string, unknown>,
-  rowB: Record<string, unknown>,
-  key: string
-): number {
-  const aa = rowA[key] ?? null
-  const bb = rowB[key] ?? null
+export function bTableSortCompare(rowA: object, rowB: object, key: string): number {
+  const aa = Reflect.get(rowA, key) ?? null
+  const bb = Reflect.get(rowB, key) ?? null
   if (typeof aa === 'number' && typeof bb === 'number') {
     return aa < bb ? -1 : aa > bb ? 1 : 0
   }
   return stringifySortValue(aa).localeCompare(stringifySortValue(bb), undefined, { numeric: true })
 }
 
-function stringifySortValue(value: unknown): string {
+function stringifySortValue(value: DisplayScalarValue | object): string {
   if (value == null) return ''
   return String(value)
 }

@@ -11,13 +11,18 @@ import { flushPromises } from '@vue/test-utils'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as formBuilderApi from '@/api/performance-v1/form-builder'
 import scaffold from '../../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
-import { useFormDesigner } from '@/modules/performance-v1/composables/form-editor/useFormDesigner'
+import {
+  useFormDesigner,
+  type OrgFormListItem
+} from '@/modules/performance-v1/composables/form-editor/useFormDesigner'
 import {
   BUILTIN_FORM_TEMPLATES,
   type FormDesignerQuery,
+  type SaveFormPayload,
   type TemplateDropdownItem
 } from '@/modules/performance-v1/composables/form-editor/designerDocument'
-import type { FormBuilderFormResult } from '@/api/performance-v1/types'
+import type { FormBuilderFormResult, TemplateTypeResult } from '@/api/performance-v1/types'
+import type { VFormWidgetOptions } from '@/flow/dynamic-form'
 
 const QUERY: FormDesignerQuery = {
   staffId: '101',
@@ -40,10 +45,13 @@ function createDesigner(query: FormDesignerQuery = QUERY) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+  vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'warning').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(
+    'confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>
+  )
 })
 
 afterEach(() => {
@@ -68,9 +76,7 @@ describe('getForm 加载三分支（LI-048）', () => {
   })
 
   it('分支二：裸 formJson → 归一装载，随后 restoreTemplateType String 回填', async () => {
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     const restoreSpy = vi
       .spyOn(formBuilderApi, 'getTemplateTypeByStaffId')
       .mockResolvedValue({ code: 0, data: 2 })
@@ -81,29 +87,25 @@ describe('getForm 加载三分支（LI-048）', () => {
     expect(designer.doc.value.widgetList).toHaveLength(1)
     const firstStatic = designer.doc.value.widgetList?.[0].rows?.[0].cols?.[0].widgetList?.[0]
     expect(firstStatic?.type).toBe('static-text')
-    expect((firstStatic?.options as Record<string, unknown>).preWrap).toBe(true)
+    expect((firstStatic?.options as VFormWidgetOptions).preWrap).toBe(true)
     // templateType 状态 String(2)='2'
     expect(restoreSpy).toHaveBeenCalledWith({ staffId: '101' })
     expect(designer.templateType.value).toBe('2')
   })
 
   it('分支二补充：restoreTemplateType data 为 null 时回填空串、code=-1 时不回填', async () => {
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     vi.spyOn(formBuilderApi, 'getTemplateTypeByStaffId').mockResolvedValue({
       code: 0,
-      data: null as unknown as number
-    })
+      data: undefined
+    } as TemplateTypeResult)
     const designer = createDesigner()
     designer.loadForm()
     await flushPromises()
     expect(designer.templateType.value).toBe('')
 
     const designer2 = createDesigner()
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     vi.spyOn(formBuilderApi, 'getTemplateTypeByStaffId').mockResolvedValue({ code: -1 })
     designer2.loadForm()
     await flushPromises()
@@ -165,7 +167,7 @@ describe('模板加载链路（@loadTemplate 等价）', () => {
   })
 
   it('用户取消确认 → 不发请求、不记状态', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue('cancel' as never)
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValue(new Error('cancel'))
     const grassrootsSpy = vi
       .spyOn(formBuilderApi, 'getNonOwnedGrassrootsEmployeeTemplate')
       .mockResolvedValue(scaffold)
@@ -208,9 +210,10 @@ describe('模板加载链路（@loadTemplate 等价）', () => {
 
 describe('同部门考核表列表与下拉条目', () => {
   it('getFormListByOrg 装载 formList，下拉含 3 内置入口 + 列表项（stationName-staffName）', async () => {
-    vi.spyOn(formBuilderApi, 'getFormListByOrg').mockResolvedValue([
+    const listFixture: OrgFormListItem[] = [
       { formId: '66', stationName: '检测一部', staffName: '李四' }
-    ] as never)
+    ]
+    vi.spyOn(formBuilderApi, 'getFormListByOrg').mockResolvedValue(listFixture)
     const designer = createDesigner()
     designer.loadFormListByOrgId()
     await flushPromises()
@@ -241,7 +244,7 @@ describe('保存（onSaveForm 等价）', () => {
     designer.formId.value = ''
     designer.saveFormToServer()
     await flushPromises()
-    const payload = saveSpy.mock.calls[0][0] as Record<string, unknown>
+    const payload = saveSpy.mock.calls[0][0] as SaveFormPayload
     expect(payload.jsonContent).toContain('"widgetList"')
     expect(payload.staffId).toBe('101')
     expect(payload.createMan).toBe('张三')
@@ -259,7 +262,7 @@ describe('保存（onSaveForm 等价）', () => {
     designer.formId.value = '66'
     designer.saveFormToServer()
     await flushPromises()
-    const payload = saveSpy.mock.calls[0][0] as Record<string, unknown>
+    const payload = saveSpy.mock.calls[0][0] as SaveFormPayload
     expect('templateType' in payload).toBe(false)
     expect(payload.formId).toBe('66')
   })
@@ -277,9 +280,7 @@ describe('保存（onSaveForm 等价）', () => {
 
 describe('收敛结构编辑（变更收口重归一）', () => {
   it('addField 未选中时落首个单元格；结构树与预览文档随之更新', async () => {
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     const designer = createDesigner()
     designer.loadForm()
     await flushPromises()
@@ -294,9 +295,7 @@ describe('收敛结构编辑（变更收口重归一）', () => {
   })
 
   it('addField 选中字段时落同单元格，selectedKey 指向路径解析出字段', async () => {
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     const designer = createDesigner()
     designer.loadForm()
     await flushPromises()
@@ -317,9 +316,7 @@ describe('收敛结构编辑（变更收口重归一）', () => {
   })
 
   it('deleteSelected：字段删除；行级删除清空选中', async () => {
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     const designer = createDesigner()
     designer.loadForm()
     await flushPromises()
@@ -334,15 +331,13 @@ describe('收敛结构编辑（变更收口重归一）', () => {
   })
 
   it('updateSelectedOptions：收敛 patch 生效且其余 options 键保留', async () => {
-    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(
-      scaffold as unknown as FormBuilderFormResult
-    )
+    vi.spyOn(formBuilderApi, 'getForm').mockResolvedValue(scaffold as FormBuilderFormResult)
     const designer = createDesigner()
     designer.loadForm()
     await flushPromises()
     designer.selectedKey.value = '0/rows/6/cols/0/widgetList/0'
     designer.updateSelectedOptions({ name: 'self_kpi_1_score', required: true })
-    const options = designer.selection.value?.widget?.options as Record<string, unknown>
+    const options = designer.selection.value?.widget?.options as VFormWidgetOptions
     expect(options.name).toBe('self_kpi_1_score')
     expect(options.required).toBe(true)
     expect(options.textContent).toBe('') // schema 缺省键未被动过，原样保留

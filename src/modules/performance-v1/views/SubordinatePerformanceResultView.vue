@@ -253,6 +253,8 @@ import {
   getMonthCellDisplay,
   GRADE_YEAR_FIELDS,
   YEAR_FIELDS,
+  type AnnualTableRow,
+  type MonthlyItem,
   type ResultTableField
 } from '../composables/subordinateResultPure'
 import { useSubordinateResult } from '../composables/useSubordinateResult'
@@ -306,7 +308,8 @@ const SORT_ORDERS: Array<'ascending' | 'descending' | null> = ['ascending', 'des
 /** 可排序列的数值感知比较器（bootstrap-vue defaultSortCompare 等价，见 pure 层注释） */
 function sortMethodFor(field: ResultTableField) {
   return field.sortable
-    ? (a: Record<string, unknown>, b: Record<string, unknown>) => bTableSortCompare(a, b, field.key)
+    ? (a: MonthlyItem | AnnualTableRow, b: MonthlyItem | AnnualTableRow) =>
+        bTableSortCompare(a, b, field.key)
     : undefined
 }
 

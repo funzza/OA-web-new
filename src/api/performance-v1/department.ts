@@ -15,6 +15,7 @@ import { http } from '@/core/http'
 import type {
   CompleteContentItem,
   DepartmentScoreRow,
+  EvaluatedOrg,
   EvaluatedOrgItem,
   EvaluationContentByOrgParams,
   EvaluationContentItem,
@@ -38,7 +39,7 @@ export function removeRelation(data: RemoveRelationParams): Promise<unknown> {
 }
 
 /** 获取可选评审部门列表。POST /performance/department/relation/getOptionalList */
-export function getOptionalList(data: OptionalOrgListParams): Promise<OrgSimpleItem[]> {
+export function getOptionalList(data: OptionalOrgListParams): Promise<EvaluatedOrg[]> {
   return http.post('/performance/department/relation/getOptionalList', data)
 }
 
@@ -55,7 +56,7 @@ export function getEvaluatedOrgListByEvaluatingOrgId(): Promise<EvaluatedOrgItem
 }
 
 /** 获取当前部门自评部门列表。GET /performance/department/relation/selfEvaluationOrgList */
-export function selfEvaluationOrgList(): Promise<EvaluatedOrgItem[]> {
+export function selfEvaluationOrgList(): Promise<OrgSimpleItem[]> {
   return http.get('/performance/department/relation/selfEvaluationOrgList')
 }
 

@@ -4,6 +4,7 @@
     title="查看考核明细"
     width="80%"
     center
+    append-to-body
     @update:model-value="onVisibleChange"
     @opened="handleOpened"
     @closed="handleClosed"
@@ -37,10 +38,11 @@ import {
   getNonOwnedProjectTeamEvaluationData,
   getOwnedProjectTeamEvaluationData,
   type EmployeeAssessmentResultItem,
+  type EvaluationFormDataMap,
   type ProjectTeamEvaluationParams
 } from '@/api/performance-v1'
 import { PERFORMANCE_CYCLE } from '@/modules/performance-shared'
-import { normalizeGradeFieldValue } from '../composables/assessmentResultPure'
+import { normalizeEnumNumber, normalizeGradeFieldValue } from '../composables/assessmentResultPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -115,11 +117,11 @@ async function loadFormJson(): Promise<void> {
 /** 旧 loadFormData :504-548（含 LI-046 回填转换与全字段禁用） */
 async function loadFormData(): Promise<void> {
   const item = props.item as EmployeeAssessmentResultItem
-  const cycle = item.performanceCycle
+  const cycle = normalizeEnumNumber(item.performanceCycle, PERFORMANCE_CYCLE.MONTHLY)
   const params: ProjectTeamEvaluationParams = { staffId: item.staffId as number | string }
 
   // 月度模式传 month 参数（yyyy-MM），季度模式不传 month（旧 :509-517）
-  if (cycle === PERFORMANCE_CYCLE.MONTHLY && props.selectedMonth) {
+  if (cycle !== PERFORMANCE_CYCLE.QUARTERLY && props.selectedMonth) {
     params.month = props.selectedMonth
   }
   // 季度模式传 year + quarter（取筛选栏当前值）
@@ -128,16 +130,16 @@ async function loadFormData(): Promise<void> {
     params.quarter = props.quarter as number | string
   }
 
-  // 按员工自己的考核周期取数据（旧 :519-525）
+  // 按员工自己的考核周期取数据，兼容 Jackson2Object 空串与字符串 '0'/'1'（旧 :519-525）
   const res =
-    cycle === PERFORMANCE_CYCLE.MONTHLY
-      ? await getNonOwnedProjectTeamEvaluationData(params)
-      : await getOwnedProjectTeamEvaluationData(params)
+    cycle === PERFORMANCE_CYCLE.QUARTERLY
+      ? await getOwnedProjectTeamEvaluationData(params)
+      : await getNonOwnedProjectTeamEvaluationData(params)
   if (!res) return
 
-  let parsedData: Record<string, unknown>
+  let parsedData: EvaluationFormDataMap
   try {
-    parsedData = JSON.parse(res) as Record<string, unknown>
+    parsedData = JSON.parse(res) as EvaluationFormDataMap
   } catch (parseErr) {
     throw new Error(`数据解析失败: ${(parseErr as Error).message}`)
   }

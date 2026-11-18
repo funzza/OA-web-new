@@ -3,6 +3,7 @@
     :model-value="visible"
     title="请填写驳回意见！"
     width="85%"
+    append-to-body
     :show-close="false"
     :close-on-press-escape="true"
     @update:model-value="emit('update:visible', $event as boolean)"

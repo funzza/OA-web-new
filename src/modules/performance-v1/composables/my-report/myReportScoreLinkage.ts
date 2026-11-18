@@ -7,6 +7,8 @@
  * 仅承载可单测的判定与累计逻辑；渲染器读写与 toast 由 useMyReportFormChange 承接。
  */
 
+import type { EvaluationFormDataMap } from '@/api/performance-v1'
+
 /** 分数联动目标：六前缀之一 → 对应小计字段（旧 Report.vue:712-724 分支表） */
 export interface ScoreTarget {
   /** 分数前缀（employee_kpi_score_ 等） */
@@ -50,7 +52,7 @@ export function isInvalidScoreInput(value: unknown): boolean {
  * Number 累加（'' → 0，非数值 → NaN，与旧一致）。
  */
 export function computePrefixSubtotal(
-  formValues: Record<string, unknown>,
+  formValues: EvaluationFormDataMap,
   target: ScoreTarget
 ): number {
   let subtotal = 0
@@ -81,7 +83,7 @@ const SUBTOTAL_KEYS: Record<ScoreTarget['role'], string[]> = {
  * （旧先写 totalField 再求合计，顺序一致）。
  */
 export function computeAllScoreTotal(
-  list: Record<string, unknown>,
+  list: EvaluationFormDataMap,
   role: ScoreTarget['role']
 ): number {
   let allCount = 0

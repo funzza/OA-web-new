@@ -12,6 +12,7 @@
 import {
   EVALUATION_TYPE,
   isGradeEvaluationType,
+  type EvaluationTypeItemLike,
   type SummaryColumnDef
 } from '@/modules/performance-shared'
 
@@ -38,7 +39,7 @@ export function toSummaryTableColumns(defs: SummaryColumnDef[]): SummaryTableCol
  * 批次主导评价方式（旧 :176-182）：返回数据中存在等级制员工 → 等级制列，
  * 否则（含空数据）回落分数制。
  */
-export function resolveBatchEvaluationType(rows: Array<Record<string, unknown>>): number {
+export function resolveBatchEvaluationType(rows: EvaluationTypeItemLike[]): number {
   if (rows && rows.length > 0 && rows.some((row) => isGradeEvaluationType(row))) {
     return EVALUATION_TYPE.GRADE
   }

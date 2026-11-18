@@ -30,8 +30,14 @@ import type {
 } from './periodDiscoveryState'
 import type { DiscoveredPeriod, PeriodDiscoveryData } from './periodDiscoveryTypes'
 
+/** 周期发现请求入参（使用 type 别名以同时满足具体 Query 接口与 Record 映射的逆变赋值） */
+export type DiscoverPeriodsParams = {
+  entryClass?: PeriodEntryClass | string
+  periodType?: string
+}
+
 /** 周期发现请求函数（业务页注入自身 api 模块的 discoverPeriods） */
-export type DiscoverPeriodsFn = (params?: Record<string, unknown>) => Promise<unknown>
+export type DiscoverPeriodsFn = (params?: DiscoverPeriodsParams) => Promise<unknown>
 
 /** 页面否决钩子：false / rejection = 取消 */
 export type BeforePeriodChangeHook = (period?: unknown) => boolean | Promise<boolean>
@@ -59,7 +65,9 @@ export type SwitchHandlingResult = PeriodDiscoveryData | boolean | null | undefi
 export function handlingTypeAvailable(state: PeriodDiscoveryState, periodType: string): boolean {
   const catalog = state.handlingTypeCatalog as HandlingTypeCatalog | null
   if (!catalog) return false
-  return (catalog as unknown as Record<string, boolean>)[periodType] === true
+  if (periodType === 'MONTHLY') return catalog.MONTHLY === true
+  if (periodType === 'QUARTERLY') return catalog.QUARTERLY === true
+  return false
 }
 
 /**

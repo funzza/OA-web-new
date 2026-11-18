@@ -10,7 +10,16 @@
  * 规则保存不发 gradeScaleCode；考核人成功后仅更新本地 evaluatorStaff 不重拉。
  */
 
-import { computed, reactive, ref, type ComputedRef, type Ref } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  onUnmounted,
+  reactive,
+  ref,
+  watch,
+  type ComputedRef,
+  type Ref
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -22,13 +31,7 @@ import {
   toggleStaffAssessment
 } from '@/api/performance-v1'
 import {
-  CONTENT_TYPE,
-  CONTENT_TYPE_TEXT,
-  CARRY_FORWARD,
-  CARRY_FORWARD_TEXT,
   DEFAULT_GRADE_SCALE_CODE,
-  EVALUATION_TYPE,
-  EVALUATION_TYPE_TEXT,
   resolveGradeScaleName,
   validateAssessmentRule
 } from '@/modules/performance-shared'
@@ -36,14 +39,20 @@ import type { StaffItem } from '@/api/staff'
 import { useAuthStore } from '@/stores/auth'
 import { isPartialAuthority } from './isPartialAuthority'
 import {
+  CARRY_FORWARD_OPTIONS,
+  CONTENT_TYPE_OPTIONS,
+  EVALUATION_TYPE_OPTIONS,
   configStatusTagType,
   configStatusText,
+  createInitialRuleFormDefaults,
+  createInitialStaffInfoDefaults,
   createStaffInfoState,
   cycleSwitchTexts,
   hasRuleChanges,
   isCycleDisabled,
   isScoreTableRule,
   normalizeRuleState,
+  resolveRuleFormFields,
   type AssessmentRuleForm,
   type EmployeeConfigStaffInfo
 } from './employeeConfigPure'
@@ -95,15 +104,11 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
   const staffInfo = createStaffInfoState()
 
   /** 考核规则表单（旧 :187-192，gradeScaleCode 只读展示不入表单） */
-  const ruleForm = reactive<AssessmentRuleForm>({
-    staffId: '',
-    contentType: CONTENT_TYPE.SCORE_TABLE,
-    evaluationType: EVALUATION_TYPE.SCORE,
-    carryForwardEnabled: CARRY_FORWARD.DISABLED
-  })
+  const ruleForm = reactive<AssessmentRuleForm>(createInitialRuleFormDefaults())
   const ruleFormSnapshot = ref<Partial<AssessmentRuleForm> | null>(null)
   const ruleSaving = ref(false)
   const loading = ref(false)
+  let loadSeq = 0
 
   /** 全局设置（旧 :197-198 默认 true；读取失败保持启用假设 :313-321） */
   const enableEmployeePerformance = ref(true)
@@ -118,18 +123,9 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
   const selectedAssessedStaffId = ref<string | number>('')
 
   /** 下拉选项（旧 :210-221） */
-  const contentTypeOptions = [
-    { value: CONTENT_TYPE.SCORE_TABLE, label: CONTENT_TYPE_TEXT[CONTENT_TYPE.SCORE_TABLE] },
-    { value: CONTENT_TYPE.WORK_PLAN, label: CONTENT_TYPE_TEXT[CONTENT_TYPE.WORK_PLAN] }
-  ]
-  const evaluationTypeOptions = [
-    { value: EVALUATION_TYPE.SCORE, label: EVALUATION_TYPE_TEXT[EVALUATION_TYPE.SCORE] },
-    { value: EVALUATION_TYPE.GRADE, label: EVALUATION_TYPE_TEXT[EVALUATION_TYPE.GRADE] }
-  ]
-  const carryForwardOptions = [
-    { value: CARRY_FORWARD.DISABLED, label: CARRY_FORWARD_TEXT[CARRY_FORWARD.DISABLED] },
-    { value: CARRY_FORWARD.ENABLED, label: CARRY_FORWARD_TEXT[CARRY_FORWARD.ENABLED] }
-  ]
+  const contentTypeOptions = CONTENT_TYPE_OPTIONS
+  const evaluationTypeOptions = EVALUATION_TYPE_OPTIONS
+  const carryForwardOptions = CARRY_FORWARD_OPTIONS
 
   const route = useRoute()
   const router = useRouter()
@@ -153,9 +149,10 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
 
   /** query staffId（旧 :288-293 readRouteQuery） */
   function readRouteQuery() {
-    const staffId = route.query.staffId
-    if (staffId) {
-      staffInfo.staffId = staffId as string | number
+    const raw = route.query.staffId
+    const staffId = Array.isArray(raw) ? raw[0] : raw
+    if (staffId != null && staffId !== '') {
+      staffInfo.staffId = staffId
     }
   }
 
@@ -168,9 +165,10 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
   }
 
   /** 全局启用开关（旧 :313-321，失败保持启用假设） */
-  async function getPerformanceSettings() {
+  async function getPerformanceSettings(seq: number) {
     try {
       const data = await getSettingsExtend()
+      if (seq !== loadSeq) return
       enableEmployeePerformance.value = Boolean(data?.enableEmployeePerformance)
       enableManagerPerformance.value = Boolean(data?.enableManagerPerformance)
     } catch {
@@ -178,36 +176,30 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
     }
   }
 
-  /** 从 staffInfo 兜底组装规则表单（旧 :361-368） */
-  function setRuleFormFromStaffInfo() {
-    ruleForm.staffId = staffInfo.staffId
-    ruleForm.contentType =
-      staffInfo.contentType != null ? staffInfo.contentType : CONTENT_TYPE.SCORE_TABLE
-    ruleForm.evaluationType =
-      staffInfo.evaluationType != null ? staffInfo.evaluationType : EVALUATION_TYPE.SCORE
-    ruleForm.carryForwardEnabled =
-      staffInfo.carryForwardEnabled != null ? staffInfo.carryForwardEnabled : CARRY_FORWARD.DISABLED
+  /** 组装规则表单（旧 :361-368） */
+  function applyRuleForm(source: {
+    contentType?: number | string | null
+    evaluationType?: number | string | null
+    carryForwardEnabled?: number | string | null
+  }) {
+    Object.assign(ruleForm, resolveRuleFormFields(staffInfo.staffId, source))
   }
 
   /** 拉取考核规则，失败回退缓存行（旧 :323-342 loadAssessmentRule） */
-  async function loadAssessmentRule() {
+  async function loadAssessmentRule(seq: number) {
     try {
       const rule = await getStaffAssessmentRule({ staffId: staffInfo.staffId })
+      if (seq !== loadSeq) return
       if (rule) {
         Object.assign(staffInfo, rule)
-        ruleForm.staffId = staffInfo.staffId
-        ruleForm.contentType =
-          rule.contentType != null ? rule.contentType : CONTENT_TYPE.SCORE_TABLE
-        ruleForm.evaluationType =
-          rule.evaluationType != null ? rule.evaluationType : EVALUATION_TYPE.SCORE
-        ruleForm.carryForwardEnabled =
-          rule.carryForwardEnabled != null ? rule.carryForwardEnabled : CARRY_FORWARD.DISABLED
+        applyRuleForm(rule)
       } else {
-        setRuleFormFromStaffInfo()
+        applyRuleForm(staffInfo)
       }
     } catch {
+      if (seq !== loadSeq) return
       // 规则接口失败时，回退到列表缓存行数据（旧 :338-341）
-      setRuleFormFromStaffInfo()
+      applyRuleForm(staffInfo)
     }
   }
 
@@ -243,12 +235,12 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
 
   /** 保存考核规则（旧 :380-408；失败提示走统一拦截器，输入不丢弃） */
   async function saveAssessmentRule() {
-    // 枚举字段运行时为数值（后端可能回传数字字符串，校验语义与旧 == 一致）
     const validation = validateAssessmentRule({
       formId: staffInfo.formId,
-      contentType: ruleForm.contentType as number,
-      evaluationType: ruleForm.evaluationType as number,
-      carryForwardEnabled: ruleForm.carryForwardEnabled as number
+      contentType: ruleForm.contentType !== '' ? Number(ruleForm.contentType) : undefined,
+      evaluationType: ruleForm.evaluationType !== '' ? Number(ruleForm.evaluationType) : undefined,
+      carryForwardEnabled:
+        ruleForm.carryForwardEnabled !== '' ? Number(ruleForm.carryForwardEnabled) : undefined
     })
     if (!validation.valid) {
       ElMessage.warning(validation.message)
@@ -283,12 +275,14 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
 
   /** 刷新（旧 :416-425 refreshAll） */
   function refreshAll() {
+    const seq = ++loadSeq
     loading.value = true
-    Promise.all([getPerformanceSettings(), loadAssessmentRule()])
+    Promise.all([getPerformanceSettings(seq), loadAssessmentRule(seq)])
       .catch(() => {
         // 拦截器已提示
       })
       .finally(() => {
+        if (seq !== loadSeq) return
         normalizeState()
         loading.value = false
       })
@@ -402,14 +396,48 @@ export function useEmployeeConfigDetail(): UseEmployeeConfigDetailReturn {
     void saveEvaluatorRelation()
   }
 
+  /** 全量复位详情状态并作废未完成请求 */
+  function resetConfigDetailState() {
+    loadSeq += 1
+    Object.assign(staffInfo, createInitialStaffInfoDefaults())
+    Object.assign(ruleForm, createInitialRuleFormDefaults())
+    ruleFormSnapshot.value = null
+    ruleSaving.value = false
+    loading.value = false
+    showEvaluatorModal.value = false
+    selectedEvaluatorStaff.value = null
+    selectedAssessedStaffId.value = ''
+    enableEmployeePerformance.value = true
+    enableManagerPerformance.value = true
+  }
+
   /** 初始化（旧 :279-286 init 顺序原样） */
   async function init() {
+    const seq = ++loadSeq
     readRouteQuery()
     readCachedRow()
     partialAuthority.value = isPartialAuthority()
-    await getPerformanceSettings()
-    await loadAssessmentRule()
+    await getPerformanceSettings(seq)
+    if (seq !== loadSeq) return
+    await loadAssessmentRule(seq)
+    if (seq !== loadSeq) return
     normalizeState()
+  }
+
+  const ownPath = route.path
+  watch(
+    () => route.query,
+    () => {
+      if (route.path !== ownPath) return
+      resetConfigDetailState()
+      void init()
+    }
+  )
+
+  if (getCurrentInstance()) {
+    onUnmounted(() => {
+      loadSeq += 1
+    })
   }
 
   void init()

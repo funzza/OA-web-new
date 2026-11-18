@@ -80,13 +80,30 @@ export interface AssessmentRuleInput {
 
 /** 规则展示行（getResultStateText/getResultTableColumns 的后端数据行口径） */
 export interface AssessmentRecordLike {
+  id?: number | string | null
+  staffId?: number | string | null
+  staffName?: string | null
+  orgId?: number | string | null
+  orgName?: string | null
+  stationName?: string | null
+  performanceCycle?: number | null
+  contentType?: number | null
+  evaluationType?: number | null
+  resultCategory?: string | null
+  resultCategoryName?: string | null
   voidReason?: string | null
   assessmentFinish?: boolean | null
-  employeeFormState?: number | null
+  employeeFormState?: number | string | null
   leaderFormFillInTime?: string | null
   totalScore?: number | string | null
   gradeValue?: number | string | null
-  [key: string]: unknown
+  gradeName?: string | null
+  displayResult?: string | number | null
+  displayCoefficient?: string | number | null
+  kpiScore?: number | string | null
+  cpiScore?: number | string | null
+  otherScore?: number | string | null
+  scoreLevel?: string | null
 }
 
 /**
@@ -168,8 +185,8 @@ export function getResultStateText(item: AssessmentRecordLike): string {
   // 4. 已评分
   if (
     item.leaderFormFillInTime ||
-    (item.totalScore !== null && item.totalScore !== undefined) ||
-    (item.gradeValue !== null && item.gradeValue !== undefined)
+    (item.totalScore !== null && item.totalScore !== undefined && item.totalScore !== '') ||
+    (item.gradeValue !== null && item.gradeValue !== undefined && item.gradeValue !== '')
   ) {
     return '已评分'
   }
@@ -193,7 +210,9 @@ export function getResultStateText(item: AssessmentRecordLike): string {
 export function canViewResultDetail(item: AssessmentRecordLike): boolean {
   return Boolean(
     item.assessmentFinish ||
-    (item.employeeFormState !== null && item.employeeFormState !== undefined) ||
+    (item.employeeFormState !== null &&
+      item.employeeFormState !== undefined &&
+      item.employeeFormState !== '') ||
     item.leaderFormFillInTime
   )
 }

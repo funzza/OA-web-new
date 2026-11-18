@@ -12,10 +12,26 @@
 import { reactive } from 'vue'
 import {
   CONTENT_TYPE,
+  CONTENT_TYPE_TEXT,
   CARRY_FORWARD,
+  CARRY_FORWARD_TEXT,
   DEFAULT_GRADE_SCALE_CODE,
-  EVALUATION_TYPE
+  EVALUATION_TYPE,
+  EVALUATION_TYPE_TEXT
 } from '@/modules/performance-shared'
+
+export const CONTENT_TYPE_OPTIONS = [
+  { value: CONTENT_TYPE.SCORE_TABLE, label: CONTENT_TYPE_TEXT[CONTENT_TYPE.SCORE_TABLE] },
+  { value: CONTENT_TYPE.WORK_PLAN, label: CONTENT_TYPE_TEXT[CONTENT_TYPE.WORK_PLAN] }
+]
+export const EVALUATION_TYPE_OPTIONS = [
+  { value: EVALUATION_TYPE.SCORE, label: EVALUATION_TYPE_TEXT[EVALUATION_TYPE.SCORE] },
+  { value: EVALUATION_TYPE.GRADE, label: EVALUATION_TYPE_TEXT[EVALUATION_TYPE.GRADE] }
+]
+export const CARRY_FORWARD_OPTIONS = [
+  { value: CARRY_FORWARD.DISABLED, label: CARRY_FORWARD_TEXT[CARRY_FORWARD.DISABLED] },
+  { value: CARRY_FORWARD.ENABLED, label: CARRY_FORWARD_TEXT[CARRY_FORWARD.ENABLED] }
+]
 
 /** 考核规则表单字段（旧 :187-192 ruleForm，gradeScaleCode 不纳入可保存字段） */
 export interface AssessmentRuleForm {
@@ -26,7 +42,7 @@ export interface AssessmentRuleForm {
 }
 
 /** 详情页 staffInfo 形状（旧 :166-184 data 默认值逐项） */
-export type EmployeeConfigStaffInfo = {
+export interface EmployeeConfigStaffInfo {
   staffId: string | number
   staffName: string
   orgName: string
@@ -42,12 +58,12 @@ export type EmployeeConfigStaffInfo = {
   carryForwardEnabled: number | string
   gradeScaleCode: string | null
   evaluatorStaff: string
-  evaluatorStaffIdList: unknown[]
-} & Record<string, unknown>
+  evaluatorStaffIdList: Array<number | string>
+}
 
-/** 详情页 staffInfo 工厂（旧 :167-184 默认值；gradeScaleCode 兜底默认等级方案） */
-export function createStaffInfoState(): EmployeeConfigStaffInfo {
-  return reactive<EmployeeConfigStaffInfo>({
+/** 详情页 staffInfo 默认纯对象工厂（旧 :167-184 默认值；每次返回新对象便于全量重置） */
+export function createInitialStaffInfoDefaults(): EmployeeConfigStaffInfo {
+  return {
     staffId: '',
     staffName: '',
     orgName: '',
@@ -64,7 +80,48 @@ export function createStaffInfoState(): EmployeeConfigStaffInfo {
     gradeScaleCode: DEFAULT_GRADE_SCALE_CODE,
     evaluatorStaff: '',
     evaluatorStaffIdList: []
-  })
+  }
+}
+
+/** 详情页 staffInfo 工厂（旧 :167-184 默认值；gradeScaleCode 兜底默认等级方案） */
+export function createStaffInfoState(): EmployeeConfigStaffInfo {
+  return reactive<EmployeeConfigStaffInfo>(createInitialStaffInfoDefaults())
+}
+
+/** 考核规则表单默认值工厂（旧 :187-192 ruleForm） */
+export function createInitialRuleFormDefaults(): AssessmentRuleForm {
+  return {
+    staffId: '',
+    contentType: CONTENT_TYPE.SCORE_TABLE,
+    evaluationType: EVALUATION_TYPE.SCORE,
+    carryForwardEnabled: CARRY_FORWARD.DISABLED
+  }
+}
+
+/** 从接口或缓存行组装考核规则表单字段（兼容 Jackson null -> '' 空串兜底） */
+export function resolveRuleFormFields(
+  staffId: number | string,
+  source: {
+    contentType?: number | string | null
+    evaluationType?: number | string | null
+    carryForwardEnabled?: number | string | null
+  }
+): AssessmentRuleForm {
+  return {
+    staffId,
+    contentType:
+      source.contentType != null && source.contentType !== ''
+        ? source.contentType
+        : CONTENT_TYPE.SCORE_TABLE,
+    evaluationType:
+      source.evaluationType != null && source.evaluationType !== ''
+        ? source.evaluationType
+        : EVALUATION_TYPE.SCORE,
+    carryForwardEnabled:
+      source.carryForwardEnabled != null && source.carryForwardEnabled !== ''
+        ? source.carryForwardEnabled
+        : CARRY_FORWARD.DISABLED
+  }
 }
 
 /** 是否指标评分表内容结构（旧 :265-267） */
@@ -115,8 +172,8 @@ export function hasRuleChanges(
  */
 export function isCycleDisabled(
   performanceCycle: number | string | null | undefined,
-  enableEmployeePerformance: unknown,
-  enableManagerPerformance: unknown
+  enableEmployeePerformance: boolean,
+  enableManagerPerformance: boolean
 ): boolean {
   if (performanceCycle == 0 && !enableEmployeePerformance) return true
   if (performanceCycle == 1 && !enableManagerPerformance) return true

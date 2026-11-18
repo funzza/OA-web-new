@@ -127,25 +127,26 @@
  * useMyReportFormChange，提交校验纯函数见 myReportValidation。
  * 行为与旧页一致（含导出无、等级制 String/Number 往返、90/95 评分说明门槛等）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { VFormJsonRenderer, type VFormDocument } from '@/flow/dynamic-form'
+import { VFormJsonRenderer } from '@/flow/dynamic-form'
 import {
   CONTENT_TYPE,
   EVALUATION_TYPE,
   STATUS_DISPLAY_TEXT,
-  STATUS_TAG_TYPE,
-  type GradeOptionItem
+  STATUS_TAG_TYPE
 } from '@/modules/performance-shared'
 import {
   marking as markingApi,
   refusal as refusalApi,
-  saveEmployeeReport as saveEmployeeReportApi
+  saveEmployeeReport as saveEmployeeReportApi,
+  type EvaluationFormDataMap
 } from '@/api/performance-v1'
 import { useCountdownGuard } from '@/modules/performance-v1/composables/useCountdownGuard'
 import { usePerformanceSettings } from '@/modules/performance-v1/composables/usePerformanceSettings'
 import {
-  createEmptyReportFormJson,
+  createMyReportBootstrapRefs,
   useMyReportBootstrap,
   type MyReportRendererApi
 } from '@/modules/performance-v1/composables/my-report/useMyReportBootstrap'
@@ -167,46 +168,44 @@ import ReportConfirmDialog from '@/modules/performance-v1/components/my-report/R
 import ReportRefusalDialog from '@/modules/performance-v1/components/my-report/ReportRefusalDialog.vue'
 
 // ---------- 状态量（按旧实际迁移，旧 Report.vue:122-233） ----------
-const isFormMenu = ref(false)
-const staffId = ref('')
-const entId = ref('')
-const mode = ref('')
-const performanceCycle = ref<number | string | undefined>(0)
-const isDisabled = ref(false)
-const ratingFormId = ref<number | string | '' | undefined>('')
-const contentType = ref<number | string>(0)
-const evaluationType = ref<number | string>(0)
-const carryForwardEnabled = ref<number | string>(0)
-const gradeScaleCode = ref('')
-const gradeOptions = ref<GradeOptionItem[]>([])
-const employeeFormState = ref<number | string | '' | undefined>('')
-const leaderFormFillInTime = ref('')
-const refusalNote = ref<string | null | undefined>('')
-const alreadyScored = ref(false)
-const formLock = ref(true)
-const globalReadonly = ref(false)
-const employeeEdit = ref(false)
-const leaderEdit = ref(false)
-const shouldShowAdditionalContent = ref(true)
-const timeOut = ref(false)
-const performanceDisable = ref(false)
-const notConfiguredForm = ref(false)
-const contentFormData = ref<Record<string, unknown>>({})
-const employeeList = ref<Record<string, unknown>>({})
-const leaderList = ref<Record<string, unknown>>({})
+const reportRefs = createMyReportBootstrapRefs()
+const {
+  isFormMenu,
+  staffId,
+  performanceCycle,
+  isDisabled,
+  contentType,
+  evaluationType,
+  gradeOptions,
+  employeeFormState,
+  leaderFormFillInTime,
+  refusalNote,
+  contentFormData,
+  employeeList,
+  globalReadonly,
+  shouldShowAdditionalContent,
+  timeOut,
+  performanceDisable,
+  notConfiguredForm,
+  alreadyScored,
+  formJson,
+  formLock
+} = reportRefs
+const leaderList = ref<EvaluationFormDataMap>({})
 const showModal = ref(false)
 const showRefusal = ref(false)
 const showDescription = ref(false)
-const formJson = ref<VFormDocument>(createEmptyReportFormJson())
 // 旧 :form-data="formData" 绑定值从未被赋值（恒为空对象），数据回填走渲染层
 // setFormData 指令式调用，这里保持同一形态（稳定空对象避免深度 watch 触发）
-const formDataProp: Record<string, unknown> = {}
-const optionData: Record<string, unknown> = {}
+const formDataProp: EvaluationFormDataMap = {}
+const optionData: EvaluationFormDataMap = {}
 
 const formRendererRef = ref<MyReportRendererApi | null>(null)
 const confirmDialogRef = ref<InstanceType<typeof ReportConfirmDialog> | null>(null)
 
-const { seconds: countdownSeconds, startCountdown } = useCountdownGuard()
+const route = useRoute()
+const ownPath = route.path
+const { seconds: countdownSeconds, startCountdown, stopCountdown } = useCountdownGuard()
 const settingsExtend = usePerformanceSettings()
 
 // ---------- 计算属性（旧 computed :237-283 与模板表达式） ----------
@@ -230,51 +229,56 @@ const reportDeadlineText = computed(() =>
     : (settingsExtend.managerReportDeadline.value ?? '')
 )
 const refusalNoteVisible = computed(
-  () => refusalNote.value != '' && refusalNote.value != undefined && employeeFormState.value != 1
+  () => refusalNote.value != '' && refusalNote.value != null && employeeFormState.value != 1
 )
 const leaderActionDisabled = computed(
-  () => globalReadonly.value || (refusalNote.value != '' && employeeFormState.value != 1)
+  () =>
+    globalReadonly.value ||
+    (refusalNote.value != '' && refusalNote.value != null && employeeFormState.value != 1)
 )
 const employeeSubmitted = computed(() => employeeFormState.value == 1)
 const enableEmployeePerformanceFlag = computed(() => settingsExtend.enableEmployeePerformance.value)
 
 // ---------- 初始化链（旧 :300-327，逻辑在 useMyReportBootstrap） ----------
-const { runInitializeChain } = useMyReportBootstrap({
-  isFormMenu,
-  staffId,
-  entId,
-  mode,
-  performanceCycle,
-  isDisabled,
-  ratingFormId,
-  contentType,
-  evaluationType,
-  carryForwardEnabled,
-  gradeScaleCode,
-  gradeOptions,
-  employeeFormState,
-  leaderFormFillInTime,
-  refusalNote,
-  contentFormData,
-  employeeList,
-  globalReadonly,
-  employeeEdit,
-  leaderEdit,
-  shouldShowAdditionalContent,
-  timeOut,
-  performanceDisable,
-  notConfiguredForm,
-  alreadyScored,
-  formJson,
-  formLock,
+const { runInitializeChain, resetBootstrapState } = useMyReportBootstrap({
+  ...reportRefs,
   settingsExtend,
   getRenderer: () => formRendererRef.value,
   startCountdown: () => startCountdown()
 })
 
+/** 同路径 query 切换全量复位状态、停止倒计时并清理渲染器 */
+function resetReportState(): void {
+  stopCountdown()
+  resetBootstrapState()
+  leaderList.value = {}
+  showModal.value = false
+  showRefusal.value = false
+  showDescription.value = false
+  const renderer = formRendererRef.value
+  if (renderer) {
+    renderer.resetForm()
+    renderer.setGlobalDisabled?.(false)
+    const widgets = renderer.getFieldWidgets()
+    if (widgets.length > 0) {
+      renderer.enableWidgets?.(widgets)
+    }
+    renderer.setFormJson(formJson.value)
+  }
+}
+
 onMounted(() => {
   void runInitializeChain()
 })
+
+watch(
+  () => route.query,
+  () => {
+    if (route.path !== ownPath) return
+    resetReportState()
+    void runInitializeChain()
+  }
+)
 
 // ---------- formChange 联动（旧 :576-729，逻辑在 useMyReportFormChange） ----------
 const { handleFormChange } = useMyReportFormChange({
@@ -310,7 +314,7 @@ async function sendEmployeeReport(nextState: number, message: string): Promise<v
   const renderer = formRendererRef.value
   if (!renderer) return
   // 无参/true 形态：el-form 校验通过才继续（与旧 vendored getFormData 一致）
-  const formValues = await renderer.getFormData(true)
+  const formValues = (await renderer.getFormData(true)) as EvaluationFormDataMap
   const employeeReportData = isWorkPlan.value
     ? extractSupervisionEngineerReportData(formValues)
     : extractRegularEmployeeReportData(formValues)
@@ -347,7 +351,7 @@ function checkFormData(): Promise<boolean> {
   if (!renderer) return Promise.resolve(false)
   if (isWorkPlan.value) {
     return renderer.getFormData(true).then((formData) => {
-      const result = checkWorkPlanFormData(formData)
+      const result = checkWorkPlanFormData(formData as EvaluationFormDataMap)
       if (!result.isValid) {
         showModal.value = false
         warningToast(result.message ?? '')
@@ -357,7 +361,7 @@ function checkFormData(): Promise<boolean> {
     })
   }
   return renderer.getFormData(true).then((formData) => {
-    const result = checkRegularFormData(formData)
+    const result = checkRegularFormData(formData as EvaluationFormDataMap)
     if (!result.isValid) {
       showModal.value = false
       warningToast(result.message ?? '')
@@ -376,8 +380,8 @@ function markingAction(): void {
   if (!renderer) return
   void renderer.getFormData(true).then((formData) => {
     const result = isGradeEvaluation.value
-      ? validateGradeSubmission(formData, gradeOptions.value)
-      : validateScoreSubmission(formData)
+      ? validateGradeSubmission(formData as EvaluationFormDataMap, gradeOptions.value)
+      : validateScoreSubmission(formData as EvaluationFormDataMap)
     if (!result.isValid) {
       if (result.message) warningToast(result.message)
       if (result.closeConfirmDialog) showModal.value = false
@@ -388,9 +392,7 @@ function markingAction(): void {
         ElMessage.success({ message: '打分完成!', duration: 1500 })
         history.back()
       })
-      .catch(() => {
-        // 后端错误已由 http 层默认提示（旧 :1016-1018 仅防 unhandled rejection）
-      })
+      .catch(() => {})
   })
 }
 

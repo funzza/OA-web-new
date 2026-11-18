@@ -101,7 +101,7 @@ describe('backfillGradeAsString（LI-046 回填 String(grade)，旧 :504-507）'
     // 模板 radio optionItems 的 value 为字符串（fixture mixed-v1-style.json）
     const gradeWidget = JSON.stringify(mixedV1StyleDoc)
     expect(gradeWidget).toContain('"performance_evaluation_grade"')
-    const doc = mixedV1StyleDoc as unknown as V1StyleFixtureDoc
+    const doc = mixedV1StyleDoc as V1StyleFixtureDoc
     const optionValues: string[] = []
     doc.widgetList.forEach((widget) =>
       widget.rows.forEach((row) =>

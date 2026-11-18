@@ -55,7 +55,7 @@ describe('T-0035 validateAssessmentRule', () => {
 })
 
 describe('T-0035 getResultStateText 优先级链', () => {
-  it('配置类原因 > 语义类未完成 > 已报送 > 已评分 > 已提交 > 草稿 > 未完成', () => {
+  it('配置类原因 > 语义类未完成 > 已报送 > 已评分 > 已提交 > 草稿 > 未完成，且空串不误判为已评分', () => {
     expect(getResultStateText({ voidReason: '未配置考核表' })).toBe('未配置考核表')
     expect(getResultStateText({ voidReason: '未开始' })).toBe('未完成')
     // 暂无评分：残留结果字段（已评分）优先于该 voidReason
@@ -64,6 +64,8 @@ describe('T-0035 getResultStateText 优先级链', () => {
     expect(getResultStateText({ assessmentFinish: true })).toBe('已报送')
     expect(getResultStateText({ totalScore: 80 })).toBe('已评分')
     expect(getResultStateText({ gradeValue: 3 })).toBe('已评分')
+    expect(getResultStateText({ totalScore: '', gradeValue: '' })).toBe('未完成')
+    expect(getResultStateText({ totalScore: '', employeeFormState: 1 })).toBe('已提交')
     expect(getResultStateText({ employeeFormState: 1 })).toBe('已提交')
     expect(getResultStateText({ employeeFormState: 0 })).toBe('草稿')
     expect(getResultStateText({})).toBe('未完成')
@@ -71,12 +73,13 @@ describe('T-0035 getResultStateText 优先级链', () => {
 })
 
 describe('T-0035 canViewResultDetail', () => {
-  it('有填报状态/考核人填写时间/报送结果即可查看', () => {
+  it('有填报状态/考核人填写时间/报送结果即可查看，空串不可查看', () => {
     expect(canViewResultDetail({ assessmentFinish: true })).toBe(true)
     expect(canViewResultDetail({ employeeFormState: 0 })).toBe(true)
     expect(canViewResultDetail({ leaderFormFillInTime: 't' })).toBe(true)
     expect(canViewResultDetail({})).toBe(false)
     expect(canViewResultDetail({ employeeFormState: null })).toBe(false)
+    expect(canViewResultDetail({ employeeFormState: '' })).toBe(false)
   })
 })
 
@@ -183,6 +186,14 @@ describe('T-0035 buildGradeAnnualItem', () => {
       'February'
     ])
     expect(empty.annualGradeSummary).toBe('-')
+  })
+  it('Jackson2Object 空串系数防御：monthlyGradeCoefficients 为 "" 时不拼出 A() / A()×1', () => {
+    const item = buildGradeAnnualItem(
+      { monthlyGradeNames: ['', 'A'], monthlyGradeCoefficients: ['', ''] },
+      ['January']
+    )
+    expect(item.January).toBe('A')
+    expect(item.annualGradeSummary).toBe('A×1')
   })
 })
 

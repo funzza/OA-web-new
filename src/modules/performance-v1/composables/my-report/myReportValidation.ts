@@ -7,6 +7,7 @@
  * `:791-932`（checkFormData 工作计划/评分表分支），行为零改动。
  * toast / 弹窗开关副作用由调用方按返回值执行。
  */
+import type { EvaluationFormDataMap } from '@/api/performance-v1'
 import { LEGACY_PLAN_FIELDS, type GradeOptionItem } from '@/modules/performance-shared'
 
 /** 校验失败结果：message 供 toast；closeConfirmDialog 对应旧 :1090 showModal=false */
@@ -18,7 +19,7 @@ export interface FormDataCheckResult {
 
 /** 打分校验结果：isValid 时 cleanedFormData 为数值化后的提交载荷 */
 export interface MarkingValidationResult extends FormDataCheckResult {
-  cleanedFormData: Record<string, unknown>
+  cleanedFormData: EvaluationFormDataMap
 }
 
 /**
@@ -49,7 +50,7 @@ export function isValidGradeValue(
  * （LI-046 出栈，旧 :1046）与原样意见。
  */
 export function validateGradeSubmission(
-  formData: Record<string, unknown>,
+  formData: EvaluationFormDataMap,
   gradeOptions: GradeOptionItem[]
 ): MarkingValidationResult {
   const evaluationGrade = formData.performance_evaluation_grade
@@ -91,10 +92,8 @@ export function validateGradeSubmission(
  *   并关确认弹窗（旧 :1090 showModal=false 副作用以 closeConfirmDialog 标记）；
  * - score_\d+ 字段校验数值与 -20~100；其余值数值化提交。
  */
-export function validateScoreSubmission(
-  formData: Record<string, unknown>
-): MarkingValidationResult {
-  const cleanedFormData: Record<string, unknown> = {}
+export function validateScoreSubmission(formData: EvaluationFormDataMap): MarkingValidationResult {
+  const cleanedFormData: EvaluationFormDataMap = {}
   const allScoreTotal = Number(formData.leader_all_score_total)
 
   if (allScoreTotal < 90 || allScoreTotal >= 95) {
@@ -157,7 +156,7 @@ export interface WorkPlanIndexes {
  * 按前缀统计已填行序号上限（旧 :817-842）：仅统计值非 undefined/null 的行
  * （严格比较，与旧一致），取最大数字后缀。
  */
-export function computeWorkPlanIndexes(formData: Record<string, unknown>): WorkPlanIndexes {
+export function computeWorkPlanIndexes(formData: EvaluationFormDataMap): WorkPlanIndexes {
   const fields = LEGACY_PLAN_FIELDS
   const indexes: WorkPlanIndexes = {
     mainTasksIndex: 0,
@@ -188,7 +187,7 @@ export function computeWorkPlanIndexes(formData: Record<string, unknown>): WorkP
  * 工作计划表提交校验（旧 :806-904），返回首条违规文案：
  * 下季度计划为空 → 完成情况未勾 → 临时增项时间/情况未选 → 下季完成时间未选。
  */
-export function checkWorkPlanFormData(formData: Record<string, unknown>): FormDataCheckResult {
+export function checkWorkPlanFormData(formData: EvaluationFormDataMap): FormDataCheckResult {
   const fields = LEGACY_PLAN_FIELDS
   const indexes = computeWorkPlanIndexes(formData)
 
@@ -221,7 +220,7 @@ export function checkWorkPlanFormData(formData: Record<string, unknown>): FormDa
  * 「自评部分不得为空，请检查！」（旧失败分支 setTimeout 1500ms 后 resolve(false)
  * 的时延由调用方承接）。
  */
-export function checkRegularFormData(formData: Record<string, unknown>): FormDataCheckResult {
+export function checkRegularFormData(formData: EvaluationFormDataMap): FormDataCheckResult {
   let hasEmptyField = false
   Object.keys(formData).forEach((key) => {
     if (key.startsWith('employee')) {

@@ -3,6 +3,7 @@
     :model-value="visible"
     title="请核对填写内容，提交后不可修改！"
     width="85%"
+    append-to-body
     :show-close="false"
     :close-on-press-escape="true"
     @update:model-value="emit('update:visible', $event as boolean)"
@@ -36,6 +37,7 @@
  * 由 prepareReadOnlyForm 显式写入。
  */
 import { nextTick, ref } from 'vue'
+import type { EvaluationFormDataMap } from '@/api/performance-v1'
 import { VFormJsonRenderer, type VFormDocument } from '@/flow/dynamic-form'
 
 const props = defineProps<{
@@ -48,7 +50,7 @@ const props = defineProps<{
   /** 与主表单同一份归一 formJson */
   formJson: VFormDocument
   /** 联动选项数据源（旧 optionData，恒为空对象） */
-  optionData: Record<string, unknown>
+  optionData: EvaluationFormDataMap
 }>()
 
 const emit = defineEmits<{
@@ -66,7 +68,7 @@ const confirmRendererRef = ref<InstanceType<typeof VFormJsonRenderer> | null>(nu
  * setFormJsonHelper :737-742 + setFormDataHelper :743-748 + disableForm2Helper
  * :750-755）。setFormData 只覆盖渲染层已存在键（渲染层语义，与旧一致）。
  */
-async function prepareReadOnlyForm(employeeList: Record<string, unknown>): Promise<void> {
+async function prepareReadOnlyForm(employeeList: EvaluationFormDataMap): Promise<void> {
   await nextTick()
   const renderer = confirmRendererRef.value
   if (!renderer) return

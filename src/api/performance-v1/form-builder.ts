@@ -124,7 +124,7 @@ export function saveForm(
  * formJson（对照 FormDesigner.vue:98-100 `res.hasOwnProperty('code')` 判别）。
  */
 function unwrapTemplateResponse(res: unknown): PerformanceFormJson | undefined {
-  if (res && typeof res === 'object' && 'code' in (res as Record<string, unknown>)) {
+  if (res && typeof res === 'object' && 'code' in res) {
     return (res as { data?: PerformanceFormJson }).data
   }
   return res as PerformanceFormJson
@@ -133,7 +133,7 @@ function unwrapTemplateResponse(res: unknown): PerformanceFormJson | undefined {
 /** 模板 POST 公共实现（FormDesigner.vue:95 showError=true + skipInterceptor=true） */
 function loadFormTemplate(
   url: string,
-  params: FormTemplateLoadParams & Record<string, unknown>
+  params: FormTemplateLoadParams
 ): Promise<PerformanceFormJson | undefined> {
   return http
     .post<unknown>(url, params, { skipInterceptor: true })

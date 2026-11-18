@@ -6,6 +6,7 @@
  * 不依赖真实后端（D19）。
  */
 import { describe, expect, it } from 'vitest'
+import type { EvaluationFormDataMap } from '@/api/performance-v1'
 import {
   buildCycleSwitchPatch,
   buildQueryParams,
@@ -18,9 +19,11 @@ import {
   getCurrentMonthValue,
   getCurrentQuarter,
   mapSortChange,
+  normalizeEnumNumber,
   normalizeGradeFieldValue,
   shouldSyncFiltersFromNameQuery,
-  syncFiltersFromRecord
+  syncFiltersFromRecord,
+  type ResultQueryForm
 } from '@/modules/performance-v1/composables/assessmentResultPure'
 import { EVALUATION_TYPE, PERFORMANCE_CYCLE } from '@/modules/performance-shared'
 
@@ -101,7 +104,7 @@ describe('查询参数装配（旧 buildQueryParams :294-330）', () => {
   })
 
   it('周期归一一刀切（旧 :302-309）：非季度按月度 0、非等级按分数制 0', () => {
-    const form = { ...base(), performanceCycle: 9, evaluationType: 3 as never }
+    const form: ResultQueryForm = { ...base(), performanceCycle: 9, evaluationType: 3 }
     const params = buildQueryParams(form, '2026-05')
     expect(params.performanceCycle).toBe(PERFORMANCE_CYCLE.MONTHLY)
     expect(params.evaluationType).toBe(EVALUATION_TYPE.SCORE)
@@ -156,6 +159,111 @@ describe('姓名定位回填（旧 :332-366）', () => {
     expect(fallback.year).toBe(2026)
     expect(fallback.month).toBe(5)
     expect(fallback.selectedMonth).toBe('2026-05')
+
+    // Jackson2Object 空串防御：year/month 为 '' 时不产出 0-00，按当前时间兜底
+    const emptyStrFallback = syncFiltersFromRecord(
+      { performanceCycle: 0, evaluationType: 0, year: '', month: '' },
+      new Date(2026, 4, 10)
+    )
+    expect(emptyStrFallback.year).toBe(2026)
+    expect(emptyStrFallback.month).toBe(5)
+    expect(emptyStrFallback.selectedMonth).toBe('2026-05')
+
+    const emptyQtrFallback = syncFiltersFromRecord({
+      performanceCycle: PERFORMANCE_CYCLE.QUARTERLY,
+      evaluationType: EVALUATION_TYPE.GRADE,
+      year: '',
+      quarter: ''
+    })
+    expect(emptyQtrFallback.year).toBeNull()
+    expect(emptyQtrFallback.quarter).toBeNull()
+  })
+
+  it('Jackson2Object 空串与字符串枚举归一：performanceCycle/evaluationType 为 "" | "1" 时精确转数值与分流', () => {
+    // 字符串 '1' 归一为数字 1，精确命中季度分支（不因 '1' !== 1 错落入月度分支）
+    const strQuarterly = syncFiltersFromRecord({
+      performanceCycle: '1',
+      evaluationType: '1',
+      year: '2025',
+      quarter: '3'
+    })
+    expect(strQuarterly).toEqual({
+      performanceCycle: PERFORMANCE_CYCLE.QUARTERLY,
+      evaluationType: EVALUATION_TYPE.GRADE,
+      year: 2025,
+      month: null,
+      quarter: 3,
+      resultCategory: null,
+      selectedMonth: ''
+    })
+    expect(typeof strQuarterly.performanceCycle).toBe('number')
+    expect(typeof strQuarterly.evaluationType).toBe('number')
+
+    // 季度 + evaluationType/year/quarter 为空串：evaluationType 兜底 SCORE(0)，year/quarter 为 null
+    const strQtrEmpty = syncFiltersFromRecord({
+      performanceCycle: '1',
+      evaluationType: '',
+      year: '',
+      quarter: ''
+    })
+    expect(strQtrEmpty).toEqual({
+      performanceCycle: PERFORMANCE_CYCLE.QUARTERLY,
+      evaluationType: EVALUATION_TYPE.SCORE,
+      year: null,
+      month: null,
+      quarter: null,
+      resultCategory: null,
+      selectedMonth: ''
+    })
+
+    // performanceCycle 为空串：兜底 MONTHLY(0)，evaluationType 为 '1' 归一为 GRADE(1)
+    const emptyCycleMonthly = syncFiltersFromRecord(
+      {
+        performanceCycle: '',
+        evaluationType: '1',
+        year: '',
+        month: ''
+      },
+      new Date(2026, 4, 10)
+    )
+    expect(emptyCycleMonthly).toEqual({
+      performanceCycle: PERFORMANCE_CYCLE.MONTHLY,
+      evaluationType: EVALUATION_TYPE.GRADE,
+      year: 2026,
+      month: 5,
+      quarter: null,
+      resultCategory: null,
+      selectedMonth: '2026-05'
+    })
+
+    // performanceCycle/evaluationType 均为空串 + 字符串年月
+    const strMonthly = syncFiltersFromRecord({
+      performanceCycle: '',
+      evaluationType: '',
+      year: '2025',
+      month: '8'
+    })
+    expect(strMonthly).toEqual({
+      performanceCycle: PERFORMANCE_CYCLE.MONTHLY,
+      evaluationType: EVALUATION_TYPE.SCORE,
+      year: 2025,
+      month: 8,
+      quarter: null,
+      resultCategory: null,
+      selectedMonth: '2025-08'
+    })
+  })
+
+  it('normalizeEnumNumber：防御 Number("") === 0 与空白/非法串，非零兜底不被 0 覆盖', () => {
+    expect(normalizeEnumNumber('', 1)).toBe(1)
+    expect(normalizeEnumNumber('   ', 1)).toBe(1)
+    expect(normalizeEnumNumber(null, 1)).toBe(1)
+    expect(normalizeEnumNumber(undefined, 1)).toBe(1)
+    expect(normalizeEnumNumber('abc', 1)).toBe(1)
+    expect(normalizeEnumNumber(0, 1)).toBe(0)
+    expect(normalizeEnumNumber('0', 1)).toBe(0)
+    expect(normalizeEnumNumber('1', 0)).toBe(1)
+    expect(normalizeEnumNumber(1, 0)).toBe(1)
   })
 })
 
@@ -211,19 +319,19 @@ describe('排序映射（旧 onHeadClicked :386-405 → el-table @sort-change）
 
 describe('LI-046 等级回填转换（旧 :540-543）', () => {
   it('int 等级转字符串；字符串/空值不改动', () => {
-    const data: Record<string, unknown> = { performance_evaluation_grade: 2 }
+    const data: EvaluationFormDataMap = { performance_evaluation_grade: 2 }
     normalizeGradeFieldValue(data)
     expect(data.performance_evaluation_grade).toBe('2')
 
-    const strData: Record<string, unknown> = { performance_evaluation_grade: '3' }
+    const strData: EvaluationFormDataMap = { performance_evaluation_grade: '3' }
     normalizeGradeFieldValue(strData)
     expect(strData.performance_evaluation_grade).toBe('3')
 
-    const emptyData: Record<string, unknown> = { performance_evaluation_grade: null, other: 1 }
+    const emptyData: EvaluationFormDataMap = { performance_evaluation_grade: null, other: 1 }
     normalizeGradeFieldValue(emptyData)
     expect(emptyData.performance_evaluation_grade).toBeNull()
 
-    const missing: Record<string, unknown> = {}
+    const missing: EvaluationFormDataMap = {}
     normalizeGradeFieldValue(missing)
     expect(Object.prototype.hasOwnProperty.call(missing, 'performance_evaluation_grade')).toBe(
       false

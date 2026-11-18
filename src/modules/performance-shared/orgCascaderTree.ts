@@ -24,7 +24,6 @@ interface LegacyOrgNode {
   fullName?: string | null
   subOrgs?: unknown
   children?: unknown
-  [key: string]: unknown
 }
 
 export function toOrgCascaderTree(tree: unknown): OrgCascaderNode[] {

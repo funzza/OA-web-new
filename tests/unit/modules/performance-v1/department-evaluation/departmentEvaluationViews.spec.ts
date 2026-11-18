@@ -12,7 +12,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, toRaw, type Component } from 'vue'
+import { h, toRaw, type Component } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
@@ -21,7 +21,11 @@ import MutualEvaluationView from '@/modules/performance-v1/views/MutualEvaluatio
 import SelfEvaluationView from '@/modules/performance-v1/views/SelfEvaluationView.vue'
 import DepartmentScoringView from '@/modules/performance-v1/views/DepartmentScoringView.vue'
 import { buildMutualConfirmMessage } from '@/modules/performance-v1/composables/departmentEvaluationPure'
-import type { DepartmentScoreRow, EvaluatedOrgItem } from '@/api/performance-v1'
+import type {
+  CompleteContentItem,
+  DepartmentScoreRow,
+  EvaluatedOrgItem
+} from '@/api/performance-v1'
 
 const ENABLED_MUTUAL_SETTINGS = {
   enableDepartmentPerformance: true,
@@ -29,17 +33,26 @@ const ENABLED_MUTUAL_SETTINGS = {
   enableDepartmentSelfEvaluation: true
 }
 
-/** 互评待考核列表 fixture（evaluatedOrgName 为数据行实际字段） */
+/** 互评待考核列表 fixture（evaluatedOrgId / evaluatedOrgName 为真实返回字段） */
 function mutualEvaluatedList(): EvaluatedOrgItem[] {
   return [
-    { relationId: 11, orgId: 1, evaluatedOrgName: '综合部', criterion: '', comment: '' },
-    { relationId: 12, orgId: 2, evaluatedOrgName: '财务部', criterion: '', comment: '' }
+    { relationId: 11, evaluatedOrgId: 1, evaluatedOrgName: '综合部', criterion: '', comment: '' },
+    { relationId: 12, evaluatedOrgId: 2, evaluatedOrgName: '财务部', criterion: '', comment: '' }
   ]
 }
 
-/** 互评已完成列表 fixture（旧模板/装配读 evaluatedOrgName） */
-function mutualCompleteList() {
-  return [{ orgId: 3, evaluatedOrgName: '技术部', criterion: '按期交付', comment: '质量良好' }]
+/** 互评已完成列表 fixture（对照 DepartmentEvaluationContent） */
+function mutualCompleteList(): CompleteContentItem[] {
+  return [
+    {
+      evaluationId: 31,
+      relationId: 13,
+      evaluatedOrgId: 3,
+      evaluatedOrgName: '技术部',
+      criterion: '按期交付',
+      comment: '质量良好'
+    }
+  ]
 }
 
 /** 打分列表 fixture（覆盖等级文案映射各分支与 markScoreId 分流） */
@@ -49,7 +62,7 @@ function scoreRows(): DepartmentScoreRow[] {
     {
       orgId: 2,
       orgName: '财务部',
-      markLevel: 1,
+      markLevel: '1',
       note: '已评',
       monthYear: '2026-01',
       markScoreId: 'm2'
@@ -60,9 +73,9 @@ function scoreRows(): DepartmentScoreRow[] {
   ]
 }
 
-const BackTarget = defineComponent({
+const BackTarget: Component = {
   setup: () => () => h('div', 'back-target')
-})
+}
 
 /** 经 RouterView 挂载，保证 useCountdownGuard 的 onBeforeRouteLeave 正常注册 */
 async function mountAt(
@@ -83,9 +96,12 @@ async function mountAt(
   })
   await router.push('/')
   await router.isReady()
-  const wrapper = mount(defineComponent({ setup: () => () => h(RouterView) }), {
-    global: { plugins: [ElementPlus, router] }
-  })
+  const wrapper = mount(
+    { setup: () => () => h(RouterView) },
+    {
+      global: { plugins: [ElementPlus, router] }
+    }
+  )
   await router.push(path)
   await flushPromises()
   expect(wrapper.findComponent(component).exists()).toBe(true)
@@ -110,11 +126,22 @@ async function pickRadio(wrapper: VueWrapper, text: string) {
   await radio?.find('input[type="radio"]').setValue()
 }
 
+/** 读取当前具有 is-checked 类的单选框文案 */
+function checkedRadioTexts(wrapper: VueWrapper): string[] {
+  return wrapper
+    .findAll('.el-radio')
+    .filter((item) => item.classes('is-checked'))
+    .map((item) => item.text().trim())
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+  vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(
+    'confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>
+  )
   vi.spyOn(performanceApi, 'getSettingsExtend').mockResolvedValue(ENABLED_MUTUAL_SETTINGS)
   vi.spyOn(performanceApi, 'getEvaluatedOrgListByEvaluatingOrgId').mockResolvedValue(
     mutualEvaluatedList()
@@ -123,7 +150,13 @@ beforeEach(() => {
   vi.spyOn(performanceApi, 'selfEvaluationOrgList').mockResolvedValue([])
   vi.spyOn(performanceApi, 'getAllEvaluatedOrgList').mockResolvedValue(scoreRows())
   vi.spyOn(performanceApi, 'getEvaluationContentByOrgId').mockResolvedValue([
-    { evaluationOrgId: 8, evaluatingOrgName: '考评甲部', criterion: '条目A', comment: '结果A' }
+    {
+      evaluationId: 801,
+      evaluatingOrgId: 8,
+      evaluatingOrgName: '考评甲部',
+      criterion: '条目A',
+      comment: '结果A'
+    }
   ])
   vi.spyOn(performanceApi, 'saveMutualEvaluationContent').mockResolvedValue(undefined)
   vi.spyOn(performanceApi, 'saveDepartmentScore').mockResolvedValue(undefined)
@@ -258,7 +291,7 @@ describe('DepartmentScoringView（部门考核打分）', () => {
     expect(rows).toHaveLength(5)
     // 综合部：等级空 → 待考核
     expect(rows[0]?.text()).toContain('待考核')
-    // 财务部：等级 1 → 良好；意见/周期有值显示原值
+    // 财务部：等级 '1' → 良好；意见/周期有值显示原值
     expect(rows[1]?.text()).toContain('良好')
     expect(rows[1]?.text()).toContain('已评')
     expect(rows[1]?.text()).toContain('2026-01')
@@ -281,6 +314,39 @@ describe('DepartmentScoringView（部门考核打分）', () => {
     expect(wrapper.text()).toContain('考评部门：考评甲部')
     const radioTexts = wrapper.findAll('.el-radio').map((item) => item.text().trim())
     expect(radioTexts).toEqual(['优秀', '良好', '合格', '需改进'])
+  })
+
+  it('字符串等级回填单选框：markLevel="0" 唯一选中「优秀」、"1" 唯一选中「良好」、空串 "" 全不选中', async () => {
+    const rows: DepartmentScoreRow[] = [
+      { orgId: 10, orgName: '甲部', markLevel: '0', note: '', monthYear: '2026-03' },
+      { orgId: 11, orgName: '乙部', markLevel: '1', note: '', monthYear: '2026-03' },
+      { orgId: 12, orgName: '丙部', markLevel: '', note: '', monthYear: '' }
+    ]
+    const wrapper = await mountScoringWithRows(rows)
+
+    // 进入甲部（markLevel: '0'）打分态：唯一选中「优秀」
+    await wrapper.findAll('.el-table__row')[0]?.findAll('button')[0]?.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.el-radio')).toHaveLength(4)
+    expect(checkedRadioTexts(wrapper)).toEqual(['优秀'])
+    await findButton(wrapper, '取消')?.trigger('click')
+    await flushPromises()
+
+    // 进入乙部（markLevel: '1'）打分态：唯一选中「良好」
+    await wrapper.findAll('.el-table__row')[1]?.findAll('button')[0]?.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.el-radio')).toHaveLength(4)
+    expect(checkedRadioTexts(wrapper)).toEqual(['良好'])
+    await findButton(wrapper, '取消')?.trigger('click')
+    await flushPromises()
+
+    // 进入丙部（markLevel: ''，模拟后端 null -> ""）打分态：四个单选框均无 is-checked
+    await wrapper.findAll('.el-table__row')[2]?.findAll('button')[0]?.trigger('click')
+    await flushPromises()
+    const radios = wrapper.findAll('.el-radio')
+    expect(radios).toHaveLength(4)
+    expect(radios.every((item) => !item.classes('is-checked'))).toBe(true)
+    expect(checkedRadioTexts(wrapper)).toEqual([])
   })
 
   it('取消回列表态：curScoringOrg 引用列表行，等级/意见编辑不回滚（旧行为保留）', async () => {

@@ -10,14 +10,15 @@ import { PERFORMANCE_STATUS } from '@/modules/performance-shared'
 import {
   isDeadlinePassed,
   resolveCurrentStatus,
-  resolveReportGuardState
+  resolveReportGuardState,
+  type ReportGuardInput
 } from '@/modules/performance-v1/composables/my-report/myReportGuardState'
 
 const PAST_DEADLINE = '2020-01-01 00:00:00'
 const FUTURE_DEADLINE = '2999-01-01 00:00:00'
 
 /** 员工模式基础入参（月度启用、未超时、已配置表） */
-function employeeInput(overrides: Record<string, unknown> = {}) {
+function employeeInput(overrides: Partial<ReportGuardInput> = {}): ReportGuardInput {
   return {
     isFormMenu: true,
     performanceCycle: 0,
@@ -192,6 +193,18 @@ describe('resolveCurrentStatus（状态栏状态，旧 :238-263）', () => {
         leaderFormFillInTime: ''
       })
     ).toBe(PERFORMANCE_STATUS.SUBMITTED)
+  })
+
+  it('员工模式：refusalNote 为 null 时按草稿判定而非驳回', () => {
+    expect(
+      resolveCurrentStatus({
+        isFormMenu: true,
+        refusalNote: null,
+        employeeFormState: 0,
+        alreadyScored: false,
+        leaderFormFillInTime: ''
+      })
+    ).toBe(PERFORMANCE_STATUS.DRAFT)
   })
 
   it('领导模式：有打分时间 → 已评分；员工已提交 → 待评分；否则未开始', () => {

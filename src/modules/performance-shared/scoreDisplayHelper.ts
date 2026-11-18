@@ -7,21 +7,40 @@
  * （PLAN Phase 2B 仅限 buildGradeAnnualItem）。
  */
 
-/** 后端返回的单条年度绩效记录（宽松口径） */
+/** 后端返回的单条年度绩效记录（对齐 EmployeeAnnualPerformanceByExaminer.java 与 AnnualPerformanceItem） */
 export interface AnnualGradeRecord {
-  monthlyGradeNames?: unknown[]
-  monthlyGradeCoefficients?: unknown[]
-  orgName?: unknown
-  stationName?: unknown
-  staffName?: unknown
-  staffId?: unknown
-  disableAssessment?: unknown
-  evaluationType?: unknown
-  [key: string]: unknown
+  monthlyGradeNames?: Array<string | null>
+  monthlyGradeCoefficients?: Array<number | string | null>
+  orgName?: string | null
+  stationName?: string | null
+  staffName?: string | null
+  staffId?: number | string | null
+  disableAssessment?: number | string | null
+  evaluationType?: number | string | null
 }
 
 /** 可直接推入 annualGradeList 的年度行对象 */
-export type AnnualGradeItem = Record<string, unknown>
+export interface AnnualGradeItem {
+  orgName?: string | null
+  stationName?: string | null
+  staffName?: string | null
+  staffId?: number | string | null
+  disableAssessment?: number | string | null
+  evaluationType?: number | string | null
+  annualGradeSummary?: string
+  January?: number | string | null
+  February?: number | string | null
+  March?: number | string | null
+  April?: number | string | null
+  May?: number | string | null
+  June?: number | string | null
+  July?: number | string | null
+  August?: number | string | null
+  September?: number | string | null
+  October?: number | string | null
+  November?: number | string | null
+  December?: number | string | null
+}
 
 /**
  * 构建等级制年度结果行（旧 :19-67）。
@@ -53,13 +72,16 @@ export function buildGradeAnnualItem(
       const gradeName = gradeNamesSlice[idx]
       const gradeCoeff = gradeCoeffsSlice[idx]
       if (gradeName != null && gradeName !== '') {
-        annualGradeItem[monthName] =
-          gradeCoeff != null ? gradeName + '(' + gradeCoeff + ')' : gradeName
+        Reflect.set(
+          annualGradeItem,
+          monthName,
+          gradeCoeff != null && gradeCoeff !== '' ? gradeName + '(' + gradeCoeff + ')' : gradeName
+        )
       } else {
-        annualGradeItem[monthName] = '-'
+        Reflect.set(annualGradeItem, monthName, '-')
       }
     } else {
-      annualGradeItem[monthName] = '-'
+      Reflect.set(annualGradeItem, monthName, '-')
     }
   })
 
@@ -68,7 +90,7 @@ export function buildGradeAnnualItem(
   gradeNamesSlice.forEach(function (name, idx) {
     if (name != null && name !== '') {
       const coeff = gradeCoeffsSlice[idx]
-      const key = coeff != null ? name + '(' + coeff + ')' : String(name)
+      const key = coeff != null && coeff !== '' ? name + '(' + coeff + ')' : String(name)
       gradeCountMap[key] = (gradeCountMap[key] || 0) + 1
     }
   })

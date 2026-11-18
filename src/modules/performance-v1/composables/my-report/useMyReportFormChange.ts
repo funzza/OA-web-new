@@ -12,6 +12,7 @@
  */
 import { ElMessage } from 'element-plus'
 import type { Ref } from 'vue'
+import type { EvaluationFormDataMap, EvaluationFormFieldValue } from '@/api/performance-v1'
 import type { MyReportRendererApi } from './useMyReportBootstrap'
 import {
   computeAllScoreTotal,
@@ -34,9 +35,9 @@ export interface MyReportFormChangeDeps {
   formLock: Ref<boolean>
   isWorkPlan: Ref<boolean>
   /** 已存数据（工作计划行序上限的扫描源，旧扫描 contentFormData） */
-  contentFormData: Ref<Record<string, unknown>>
-  employeeList: Ref<Record<string, unknown>>
-  leaderList: Ref<Record<string, unknown>>
+  contentFormData: Ref<EvaluationFormDataMap>
+  employeeList: Ref<EvaluationFormDataMap>
+  leaderList: Ref<EvaluationFormDataMap>
   getRenderer: () => MyReportRendererApi | null
 }
 
@@ -59,7 +60,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
       return
     }
     if (isEmployeeRecordField(fieldName)) {
-      deps.employeeList.value[fieldName] = newValue
+      deps.employeeList.value[fieldName] = newValue as EvaluationFormFieldValue
     } else if (isExplanationField(fieldName)) {
       return
     }
@@ -75,7 +76,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
   function handleScoreChange(fieldName: string, newValue: unknown, target: ScoreTarget): void {
     const renderer = deps.getRenderer()
     if (!renderer) return
-    const patch: Record<string, unknown> = {}
+    const patch: EvaluationFormDataMap = {}
     if (isInvalidScoreInput(newValue)) {
       warningToast('考核分数应为有效数字，请检查!')
       deps.employeeList.value[fieldName] = ''
@@ -97,10 +98,10 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
   async function recalculateScore(
     renderer: MyReportRendererApi,
     target: ScoreTarget,
-    patch: Record<string, unknown>
+    patch: EvaluationFormDataMap
   ): Promise<void> {
     // 旧无参 getFormData：el-form 校验通过才继续
-    const formValues = await renderer.getFormData(true)
+    const formValues = (await renderer.getFormData(true)) as EvaluationFormDataMap
     const subtotal = computePrefixSubtotal(formValues, target)
     patch[target.totalField] = subtotal
     const list = target.role === 'employee' ? deps.employeeList.value : deps.leaderList.value
@@ -132,7 +133,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
     } else {
       handlePreFieldCheck(renderer, fieldName, action.preCheckPrefix)
     }
-    deps.employeeList.value[fieldName] = newValue
+    deps.employeeList.value[fieldName] = newValue as EvaluationFormFieldValue
   }
 
   /** 旧 handleCompletionStatusField :1135-1148：超出已填行数则警告并清空 */
@@ -144,7 +145,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
   ): void {
     const taskIndex = parseFieldIndex(fieldName)
     if (Number(taskIndex) <= Number(mainTasksMaxIndex)) {
-      deps.employeeList.value[fieldName] = newValue
+      deps.employeeList.value[fieldName] = newValue as EvaluationFormFieldValue
     } else {
       warningToast('请汇报计划内的工作，如有其他事项，请填写在"临时增项工作中"')
       clearFormField(renderer, fieldName, '')
@@ -160,7 +161,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
     const preFieldName = previousSequentialField(fieldName)
     if (preFieldName === null) {
       // 首行免校验（旧 :1155-1158）
-      deps.employeeList.value[fieldName] = newValue
+      deps.employeeList.value[fieldName] = newValue as EvaluationFormFieldValue
       return
     }
     void renderer.getFormData(true).then((formData) => {

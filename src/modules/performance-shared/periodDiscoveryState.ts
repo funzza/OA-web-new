@@ -23,7 +23,7 @@ export interface HandlingTypeCatalog {
 }
 
 /** 周期发现状态（选择器数据，非页面授权）（旧 :60-84 data 口径） */
-export interface PeriodDiscoveryState extends Record<string, unknown> {
+export interface PeriodDiscoveryState {
   loading: boolean
   error: string | null
   items: DiscoveredPeriod[]

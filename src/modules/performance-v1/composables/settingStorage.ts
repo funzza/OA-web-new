@@ -11,6 +11,8 @@
  * 存储不可用或内容损坏时静默回落（读返回 null、写忽略），不影响页面主流程。
  */
 
+import type { EmployeeAssessmentConfigItem } from '@/api/performance-v1'
+
 /** 行缓存键前缀（旧 EmployeeConfigDetail.vue:157） */
 export const EMPLOYEE_CONFIG_ROW_KEY_PREFIX = 'performance_employee_config_row_'
 
@@ -65,7 +67,7 @@ export function saveEmployeeConfigRow(
 }
 
 /** 详情页读取列表页缓存的行数据（旧 EmployeeConfigDetail.vue:295-301） */
-export function readEmployeeConfigRow<T = Record<string, unknown>>(
+export function readEmployeeConfigRow<T = EmployeeAssessmentConfigItem>(
   staffId: unknown,
   storage?: SettingStorageLike | null
 ): T | null {

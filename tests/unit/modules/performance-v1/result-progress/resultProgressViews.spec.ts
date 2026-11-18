@@ -7,12 +7,13 @@
  * 缺参保护），以及 MonthlyEvaluation/QuarterlyEvaluation 重定向核对。
  * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）。
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia, type Pinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import * as perfApi from '@/api/performance-v1'
+import type { EvaluationFormDataMap, PerformanceFormJson } from '@/api/performance-v1'
 import { performanceV1Routes } from '@/modules/performance-v1/routes'
 import EmployeeAssessmentResultView from '@/modules/performance-v1/views/EmployeeAssessmentResultView.vue'
 import ResultManagementView from '@/modules/performance-v1/views/ResultManagementView.vue'
@@ -22,6 +23,7 @@ import ProgressDetailView from '@/modules/performance-v1/views/ProgressDetailVie
 import AssessmentDetailDialog from '@/modules/performance-v1/components/AssessmentDetailDialog.vue'
 import VFormJsonRenderer from '@/flow/dynamic-form/VFormJsonRenderer.vue'
 import { useAuthStore } from '@/stores/auth'
+import type { UserInfo } from '@/api/sys/types'
 import {
   getCurrentMonthValue,
   getCurrentQuarter
@@ -30,7 +32,7 @@ import mixedFixture from '../../../flow/dynamic-form/fixtures/mixed-v1-style.jso
 
 /** 渲染器实例上测试关注的最小暴露面 */
 interface RendererVmLike {
-  formDataModel: Record<string, unknown>
+  formDataModel: EvaluationFormDataMap
   getWidgetRef(name: string): { disabled: boolean } | null
 }
 
@@ -69,9 +71,10 @@ function emitTableEvent(wrapper: VueWrapper, event: string, payload: unknown) {
 beforeEach(() => {
   vi.clearAllMocks()
   document.body.innerHTML = ''
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+  const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+  vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'warning').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
   vi.spyOn(perfApi, 'listOrg').mockResolvedValue([
     { orgId: 1, orgName: '总部' },
     { orgId: 2, orgName: '项目部' }
@@ -81,7 +84,7 @@ beforeEach(() => {
     { orgId: 2, orgName: '财务部' }
   ])
   vi.spyOn(perfApi, 'pageEmployeeAssessmentResult').mockResolvedValue(page([]))
-  vi.spyOn(perfApi, 'getJson').mockResolvedValue(mixedFixture as never)
+  vi.spyOn(perfApi, 'getJson').mockResolvedValue(mixedFixture as PerformanceFormJson)
   vi.spyOn(perfApi, 'getNonOwnedProjectTeamEvaluationData').mockResolvedValue(null)
   vi.spyOn(perfApi, 'getOwnedProjectTeamEvaluationData').mockResolvedValue(null)
   vi.spyOn(perfApi, 'getSummaryByOrg').mockResolvedValue([])
@@ -91,6 +94,10 @@ beforeEach(() => {
   })
   vi.spyOn(perfApi, 'getExaminer').mockResolvedValue(page([], 0, 10))
   vi.spyOn(perfApi, 'getSubordinatePerformanceAssessmentList').mockResolvedValue([])
+})
+
+afterEach(() => {
+  document.body.innerHTML = ''
 })
 
 describe('EmployeeAssessmentResultView（含双路由转发）', () => {
@@ -180,7 +187,7 @@ describe('EmployeeAssessmentResultView（含双路由转发）', () => {
     )
     // 显式驱动弹窗加载流程（与 @opened 同一路径），jsdom 下动画事件时序不确定
     const dialog = wrapper.findComponent(AssessmentDetailDialog)
-    await (dialog.vm as unknown as { handleOpened(): Promise<void> }).handleOpened()
+    await (dialog.vm as { handleOpened(): Promise<void> }).handleOpened()
     await flushPromises()
     expect(perfApi.getJson).toHaveBeenCalledWith({ staffId: 11, entId: 1 })
     expect(perfApi.getNonOwnedProjectTeamEvaluationData).toHaveBeenCalledWith({
@@ -190,7 +197,7 @@ describe('EmployeeAssessmentResultView（含双路由转发）', () => {
     expect(perfApi.getOwnedProjectTeamEvaluationData).not.toHaveBeenCalled()
     const renderer = wrapper.findComponent(VFormJsonRenderer)
     expect(renderer.exists()).toBe(true)
-    const vm = renderer.vm as unknown as RendererVmLike
+    const vm = renderer.vm as Partial<RendererVmLike> as RendererVmLike
     expect(vm.formDataModel['performance_evaluation_grade']).toBe('2')
     // 全字段只读（旧 :545-546）
     expect(vm.getWidgetRef('performance_evaluation_grade')?.disabled).toBe(true)
@@ -213,11 +220,76 @@ describe('EmployeeAssessmentResultView（含双路由转发）', () => {
     await findButton(wrapper, '查看')!.trigger('click')
     await flushPromises()
     const dialog = wrapper.findComponent(AssessmentDetailDialog)
-    await (dialog.vm as unknown as { handleOpened(): Promise<void> }).handleOpened()
+    await (dialog.vm as { handleOpened(): Promise<void> }).handleOpened()
     await flushPromises()
     const now = new Date()
     expect(perfApi.getOwnedProjectTeamEvaluationData).toHaveBeenCalledWith({
       staffId: 12,
+      year: now.getFullYear(),
+      quarter: getCurrentQuarter(now)
+    })
+    expect(perfApi.getNonOwnedProjectTeamEvaluationData).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('详情周期兼容 Jackson2Object 空串与字符串（"" / "0" 走月度附 month，"1" 走季度附 year+quarter）', async () => {
+    // 1. performanceCycle: '' -> 月度 getNonOwned 附 month
+    vi.mocked(perfApi.pageEmployeeAssessmentResult).mockResolvedValue(
+      page([{ staffId: 14, staffName: '丁', assessmentFinish: true, performanceCycle: '' }])
+    )
+    let wrapper = await mountView(EmployeeAssessmentResultView)
+    await findButton(wrapper, '查看')!.trigger('click')
+    await flushPromises()
+    let dialog = wrapper.findComponent(AssessmentDetailDialog)
+    await (dialog.vm as { handleOpened(): Promise<void> }).handleOpened()
+    await flushPromises()
+    expect(perfApi.getNonOwnedProjectTeamEvaluationData).toHaveBeenCalledWith({
+      staffId: 14,
+      month: getCurrentMonthValue()
+    })
+    expect(perfApi.getOwnedProjectTeamEvaluationData).not.toHaveBeenCalled()
+    wrapper.unmount()
+
+    // 2. performanceCycle: '0' -> 月度 getNonOwned 附 month
+    vi.mocked(perfApi.getNonOwnedProjectTeamEvaluationData).mockClear()
+    vi.mocked(perfApi.getOwnedProjectTeamEvaluationData).mockClear()
+    vi.mocked(perfApi.pageEmployeeAssessmentResult).mockResolvedValue(
+      page([{ staffId: 15, staffName: '戊', assessmentFinish: true, performanceCycle: '0' }])
+    )
+    wrapper = await mountView(EmployeeAssessmentResultView)
+    await findButton(wrapper, '查看')!.trigger('click')
+    await flushPromises()
+    dialog = wrapper.findComponent(AssessmentDetailDialog)
+    await (dialog.vm as { handleOpened(): Promise<void> }).handleOpened()
+    await flushPromises()
+    expect(perfApi.getNonOwnedProjectTeamEvaluationData).toHaveBeenCalledWith({
+      staffId: 15,
+      month: getCurrentMonthValue()
+    })
+    expect(perfApi.getOwnedProjectTeamEvaluationData).not.toHaveBeenCalled()
+    wrapper.unmount()
+
+    // 3. performanceCycle: '1' -> 季度 getOwned 附 year+quarter
+    vi.mocked(perfApi.getNonOwnedProjectTeamEvaluationData).mockClear()
+    vi.mocked(perfApi.getOwnedProjectTeamEvaluationData).mockClear()
+    wrapper = await mountView(EmployeeAssessmentResultView)
+    const cycleSelect = wrapper.findAllComponents({ name: 'ElSelect' })[0]
+    cycleSelect.vm.$emit('update:modelValue', 1)
+    cycleSelect.vm.$emit('change', 1)
+    await flushPromises()
+    vi.mocked(perfApi.pageEmployeeAssessmentResult).mockResolvedValue(
+      page([{ staffId: 16, staffName: '己', assessmentFinish: true, performanceCycle: '1' }])
+    )
+    await findButton(wrapper, '查询')!.trigger('click')
+    await flushPromises()
+    await findButton(wrapper, '查看')!.trigger('click')
+    await flushPromises()
+    dialog = wrapper.findComponent(AssessmentDetailDialog)
+    await (dialog.vm as { handleOpened(): Promise<void> }).handleOpened()
+    await flushPromises()
+    const now = new Date()
+    expect(perfApi.getOwnedProjectTeamEvaluationData).toHaveBeenCalledWith({
+      staffId: 16,
       year: now.getFullYear(),
       quarter: getCurrentQuarter(now)
     })
@@ -298,10 +370,8 @@ describe('ResultSummaryView', () => {
     const wrapper = await mountView(ResultSummaryView, '/performance/resultSummary')
     await flushPromises()
     const table = wrapper.findComponent({ name: 'ElTable' })
-    ;(table.vm as unknown as { sort(prop: string, order: string): void }).sort(
-      'totalScore',
-      'ascending'
-    )
+    const sortFn = Reflect.get(table.vm, 'sort') as (prop: string, order: string) => void
+    sortFn.call(table.vm, 'totalScore', 'ascending')
     await flushPromises()
     const firstRow = wrapper.find('.el-table__body tbody tr')
     expect(firstRow.text()).toContain('乙')
@@ -329,7 +399,7 @@ describe('ResultSummaryView', () => {
       userId: 'u1',
       userName: '测试HR',
       roleId: '2'
-    } as never
+    } as Partial<UserInfo> as UserInfo
     await flushPromises()
     expect(wrapper.text()).toContain('实发绩效工资（元）')
     wrapper.unmount()
@@ -339,7 +409,7 @@ describe('ResultSummaryView', () => {
       userId: 'u2',
       userName: '普通用户',
       roleId: '3'
-    } as never
+    } as Partial<UserInfo> as UserInfo
     await flushPromises()
     expect(wrapper.text()).not.toContain('实发绩效工资（元）')
     wrapper.unmount()
@@ -425,6 +495,56 @@ describe('ProgressManagementView', () => {
     expect(urgeBtn.attributes('title')).toBe('催办功能暂未开发完成噢! 请耐心等待')
     wrapper.unmount()
   })
+
+  it('「查看」按钮禁用态全分支：undefined / "" / null 不禁用，0 / "0" 禁用', async () => {
+    vi.mocked(perfApi.getExaminer).mockResolvedValue(
+      page(
+        [
+          { examinerId: 11, examinerName: '未传键', performanceEnableCount: 2, state: 1 },
+          {
+            examinerId: 12,
+            examinerName: '空串',
+            performanceEnableCount: 2,
+            enableNumber: '',
+            state: 1
+          },
+          {
+            examinerId: 13,
+            examinerName: '空值',
+            performanceEnableCount: 2,
+            enableNumber: null,
+            state: 1
+          },
+          {
+            examinerId: 14,
+            examinerName: '数字零',
+            performanceEnableCount: 0,
+            enableNumber: 0,
+            state: 0
+          },
+          {
+            examinerId: 15,
+            examinerName: '字符串零',
+            performanceEnableCount: 0,
+            enableNumber: '0',
+            state: 0
+          }
+        ],
+        5,
+        10
+      )
+    )
+    const wrapper = await mountView(ProgressManagementView, '/performance/progressManagement')
+    await flushPromises()
+    const buttons = wrapper.findAll('button').filter((item) => item.text().trim() === '查看')
+    expect(buttons).toHaveLength(5)
+    expect(buttons[0].attributes('disabled')).toBeUndefined()
+    expect(buttons[1].attributes('disabled')).toBeUndefined()
+    expect(buttons[2].attributes('disabled')).toBeUndefined()
+    expect(buttons[3].attributes('disabled')).toBeDefined()
+    expect(buttons[4].attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
 })
 
 describe('ProgressDetailView', () => {
@@ -491,5 +611,73 @@ describe('ProgressDetailView', () => {
     )
     expect(perfApi.getSubordinatePerformanceAssessmentList).not.toHaveBeenCalled()
     wrapper2.unmount()
+  })
+
+  it('同路径 route.query.param 切换（另一考核人 / 空参）与过期响应丢弃', async () => {
+    let resolveFirst: (list: perfApi.SubordinateAssessmentItem[]) => void = () => {}
+    vi.spyOn(perfApi, 'getSubordinatePerformanceAssessmentList').mockImplementation(
+      ({ evaluatorStaffId }) => {
+        if (Number(evaluatorStaffId) === 9) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        return Promise.resolve([
+          {
+            staffName: '丁',
+            disableAssessment: 0,
+            formId: 'f2',
+            employeeFormState: 0,
+            employeeFormFillInTime: '',
+            leaderFormFillInTime: '',
+            performanceCycle: 1
+          }
+        ])
+      }
+    )
+
+    const wrapper = await mountView(
+      ProgressDetailView,
+      '/performance/progressDetail?param=' + encodeURIComponent(JSON.stringify(paramRow))
+    )
+    const nextParam = {
+      examinerId: 10,
+      examinerName: '赵六',
+      performanceEnableCount: 1,
+      state: 0
+    }
+    await router.push(
+      '/performance/progressDetail?param=' + encodeURIComponent(JSON.stringify(nextParam))
+    )
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('考核负责人: 赵六')
+    expect(wrapper.text()).toContain('需考核人数: 1')
+    expect(wrapper.text()).toContain('状态: 未完成')
+    expect(wrapper.text()).toContain('丁')
+
+    resolveFirst([
+      {
+        staffName: '过期员工丙',
+        disableAssessment: 0,
+        formId: 'f1',
+        employeeFormState: 1,
+        employeeFormFillInTime: '2026-01-02',
+        leaderFormFillInTime: '',
+        performanceCycle: 0
+      }
+    ])
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('过期员工丙')
+    expect(wrapper.text()).toContain('丁')
+
+    await router.push('/performance/progressDetail')
+    await flushPromises()
+    expect(wrapper.text()).toContain('考核负责人:')
+    expect(wrapper.text()).toContain('状态: 未完成')
+    expect(wrapper.text()).not.toContain('赵六')
+    expect(wrapper.text()).not.toContain('丁')
+    expect(perfApi.getSubordinatePerformanceAssessmentList).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
   })
 })

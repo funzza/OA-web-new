@@ -5,8 +5,12 @@
  * getPeriodParams 的 pin 语义、页面否决钩子两形态。
  */
 import { describe, expect, it, vi } from 'vitest'
-import { usePeriodDiscovery } from '@/modules/performance-shared/usePeriodDiscovery'
+import {
+  usePeriodDiscovery,
+  type PeriodRouteQuery
+} from '@/modules/performance-shared/usePeriodDiscovery'
 import { PERIOD_AUTHORITY_UNAVAILABLE } from '@/modules/performance-shared/periodDiscovery'
+import type { DiscoverPeriodsParams } from '@/modules/performance-shared/useHandlingTypeSwitch'
 
 /** 发现项集合：2026-09 当期办理（OPEN）、2026-10 可配置（DRAFT+configWritable）、Q3 */
 const items = [
@@ -17,8 +21,8 @@ const items = [
 
 /** 组装被测 composable：discover mock 可编排响应 */
 function setup(options: {
-  discoverImpl: (params?: Record<string, unknown>) => Promise<unknown>
-  route?: { path?: string; query?: Record<string, unknown> }
+  discoverImpl: (params?: DiscoverPeriodsParams) => Promise<unknown>
+  route?: { path?: string; query?: PeriodRouteQuery }
   beforePeriodChange?: (period?: unknown) => boolean | Promise<boolean>
   onPeriodChanged?: () => void
 }) {
@@ -210,7 +214,7 @@ describe('T-0035 switchHandlingPeriodType：同页月/季切换', () => {
       resolveSlow = resolve
     })
     const discover = vi
-      .fn<(params?: Record<string, unknown>) => Promise<unknown>>()
+      .fn<(params?: DiscoverPeriodsParams) => Promise<unknown>>()
       .mockImplementation((params) => {
         if (params && params.periodType === 'QUARTERLY') {
           return slow

@@ -19,6 +19,8 @@ import {
   getDepartmentScoreLevelText,
   hasEvaluationText,
   isDepartmentEvalEnabled,
+  normalizeDepartmentScoreRow,
+  parseMarkLevelForRadio,
   type MutualSummary,
   type ScoreSummary
 } from '@/modules/performance-v1/composables/departmentEvaluationPure'
@@ -30,11 +32,13 @@ import type {
 
 describe('互评汇总装配（旧 MutualEvaluation.vue fillData :237-255）', () => {
   it('需考核=未考核+已完成数量之和，名称按 evaluatedOrgName 空格拼接（尾随空格与旧一致）', () => {
-    const evaluated = [
-      { orgId: 1, evaluatedOrgName: '综合部' },
-      { orgId: 2, evaluatedOrgName: '财务部' }
-    ] as EvaluatedOrgItem[]
-    const complete = [{ orgId: 3, evaluatedOrgName: '技术部' }] as CompleteContentItem[]
+    const evaluated: EvaluatedOrgItem[] = [
+      { relationId: 11, evaluatedOrgId: 1, evaluatedOrgName: '综合部' },
+      { relationId: 12, evaluatedOrgId: 2, evaluatedOrgName: '财务部' }
+    ]
+    const complete: CompleteContentItem[] = [
+      { evaluationId: 31, relationId: 13, evaluatedOrgId: 3, evaluatedOrgName: '技术部' }
+    ]
 
     const summary: MutualSummary = assembleMutualSummary(evaluated, complete)
 
@@ -55,19 +59,19 @@ describe('互评汇总装配（旧 MutualEvaluation.vue fillData :237-255）', (
   })
 
   it('行缺失 evaluatedOrgName 时按旧拼接语义产出 undefined 字样（旧 :252-253 原样保留）', () => {
-    const summary = assembleMutualSummary([{}] as EvaluatedOrgItem[], [])
+    const summary = assembleMutualSummary([{}], [])
     expect(summary.evaluatedOrgNames).toBe('undefined ')
   })
 })
 
 describe('打分汇总装配（旧 Scoring.vue getAllEvaluatedOrgList :284-308）', () => {
   it('总数量=行数，逐行按 markScoreId 真值分流已完成/未完成', () => {
-    const rows = [
+    const rows: DepartmentScoreRow[] = [
       { orgId: 1, orgName: '综合部', markScoreId: 'score-1' },
       { orgId: 2, orgName: '财务部' },
       { orgId: 3, orgName: '技术部', markScoreId: '' },
       { orgId: 4, orgName: '市场部', markScoreId: 0 }
-    ] as DepartmentScoreRow[]
+    ]
 
     const summary: ScoreSummary = assembleScoreSummary(rows)
 
@@ -77,6 +81,21 @@ describe('打分汇总装配（旧 Scoring.vue getAllEvaluatedOrgList :284-308�
     expect(summary.completeMarkOrgNames).toBe('综合部 ')
     expect(summary.unCompleteMarkOrgSize).toBe(3)
     expect(summary.unCompleteMarkOrgNames).toBe('财务部 技术部 市场部 ')
+  })
+
+  it('normalizeDepartmentScoreRow 原地归一可空 markLevel/note 并保留引用一致', () => {
+    const raw: DepartmentScoreRow = {
+      orgId: 9,
+      orgName: '质控部',
+      markLevel: null,
+      note: null,
+      markDate: null,
+      markStaffId: null
+    }
+    const normalized = normalizeDepartmentScoreRow(raw)
+    expect(normalized).toBe(raw)
+    expect(normalized.markLevel).toBeUndefined()
+    expect(normalized.note).toBe('')
   })
 })
 
@@ -104,6 +123,18 @@ describe('打分等级文案映射（旧 Scoring.vue:37-44）', () => {
     expect(getDepartmentScoreLevelText(3)).toBe('需改进')
     expect(getDepartmentScoreLevelText('2')).toBe('合格')
     expect(getDepartmentScoreLevelText(9)).toBe('')
+  })
+
+  it('parseMarkLevelForRadio：字符串与数字等级正常解析；空串/空白/null/undefined/非法串返回 undefined（禁止误转 0）', () => {
+    expect(parseMarkLevelForRadio('0')).toBe(0)
+    expect(parseMarkLevelForRadio('1')).toBe(1)
+    expect(parseMarkLevelForRadio('3')).toBe(3)
+    expect(parseMarkLevelForRadio(0)).toBe(0)
+    expect(parseMarkLevelForRadio('')).toBeUndefined()
+    expect(parseMarkLevelForRadio('  ')).toBeUndefined()
+    expect(parseMarkLevelForRadio(null)).toBeUndefined()
+    expect(parseMarkLevelForRadio(undefined)).toBeUndefined()
+    expect(parseMarkLevelForRadio('abc')).toBeUndefined()
   })
 })
 

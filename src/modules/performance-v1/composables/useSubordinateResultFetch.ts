@@ -23,7 +23,12 @@ import {
 import type { AnnualPerformanceItem } from '@/api/performance-v1'
 import { readChartPalette } from '@/components/charts/chartPalette'
 import { buildGradeAnnualItem, isGradeEvaluationType } from '@/modules/performance-shared'
-import { MONTH_KEYS, buildAnnualListItem, buildAnnualLineSeries } from './subordinateResultPure'
+import {
+  MONTH_KEYS,
+  buildAnnualListItem,
+  buildAnnualLineSeries,
+  type MonthlyItem
+} from './subordinateResultPure'
 import type { ResultState } from './subordinateResultState'
 
 export interface ResultFetchReturn {
@@ -32,7 +37,7 @@ export interface ResultFetchReturn {
   /** 年度取数与装配（旧 :668-748 getAnnualData） */
   getAnnualData: () => Promise<void>
   /** 当前年月（旧 :646-650 getCurYearMonth） */
-  getCurYearMonth: () => void
+  getCurYearMonth: (now?: Date) => void
   /** 月度导出（旧 :455-468，LI-119 改 Blob 鉴权下载） */
   exportMonthlyData: () => Promise<void>
   /** 年度导出（旧 :470-478，LI-119 改 Blob 鉴权下载） */
@@ -41,10 +46,9 @@ export interface ResultFetchReturn {
 
 export function createResultFetch(state: ResultState): ResultFetchReturn {
   /** 旧 :646-650：year=当前年、month=当前月（下拉选中值仍为 ''，怪异行为保留） */
-  function getCurYearMonth(): void {
-    const curDate = new Date()
-    state.year.value = curDate.getFullYear()
-    state.month.value = curDate.getMonth() + 1
+  function getCurYearMonth(now: Date = new Date()): void {
+    state.year.value = now.getFullYear()
+    state.month.value = now.getMonth() + 1
   }
 
   /** 旧 :617-644：先清空数据再请求；string 提示分支保留统计值陈旧行为 */
@@ -164,5 +168,5 @@ export function createResultFetch(state: ResultState): ResultFetchReturn {
   }
 }
 
-/** 月度行宽松别名（employeePerformances 项为动态字段集合） */
-type MonthlyItemRow = Record<string, unknown>
+/** 月度行别名 */
+type MonthlyItemRow = MonthlyItem

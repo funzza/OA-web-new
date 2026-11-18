@@ -118,6 +118,7 @@
  */
 import { computed, reactive, ref, watch } from 'vue'
 import type { VFormWidget } from '@/flow/dynamic-form'
+import type { WidgetOptionsPatch } from '@/modules/performance-v1/composables/form-editor/designerDocument'
 
 interface SelectionLike {
   key: string
@@ -148,7 +149,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'change', patch: Record<string, unknown>): void
+  (e: 'change', patch: WidgetOptionsPatch): void
 }>()
 
 const KIND_LABELS: Record<SelectionLike['kind'], string> = {
@@ -181,7 +182,7 @@ watch(
       optionItems.value = []
       return
     }
-    const options = (widget.options ?? {}) as Record<string, unknown>
+    const options = (widget.options ?? {}) as WidgetOptionsPatch
     draft.value = reactive({
       label: String(options.label ?? ''),
       name: String(options.name ?? ''),

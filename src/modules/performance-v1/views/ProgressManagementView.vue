@@ -44,7 +44,7 @@
           <template #default="{ row }">
             <el-button
               type="primary"
-              :disabled="Number(row.enableNumber) === 0"
+              :disabled="isProgressDetailDisabled(row.enableNumber)"
               @click="detailView(row)"
             >
               查看
@@ -87,14 +87,11 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getExaminer, listOrg } from '@/api/performance-v1'
 import type { ExaminerProgressItem, OrgSimpleItem } from '@/api/performance-v1'
-import { createProgressQueryForm } from '../composables/progressPure'
-
-/** 进度行（enableNumber 由后端返回但旧页不作列展示，仅控制按钮，类型补位） */
-type ExaminerRow = ExaminerProgressItem & { enableNumber?: number | string }
+import { createProgressQueryForm, isProgressDetailDisabled } from '../composables/progressPure'
 
 const router = useRouter()
 const queryForm = reactive(createProgressQueryForm())
-const list = ref<ExaminerRow[]>([])
+const list = ref<ExaminerProgressItem[]>([])
 const total = ref(0)
 const orgList = ref<OrgSimpleItem[]>([])
 const loading = ref(false)
@@ -147,7 +144,7 @@ function onPageChange(page: number): void {
 }
 
 /** 查看跳进度详情（旧 detailView :159-161：query 传整行 JSON，契约保留） */
-function detailView(item: ExaminerRow): void {
+function detailView(item: ExaminerProgressItem): void {
   void router.push({ path: '/performance/progressDetail', query: { param: JSON.stringify(item) } })
 }
 </script>

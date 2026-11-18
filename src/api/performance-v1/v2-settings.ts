@@ -26,10 +26,10 @@ export interface V2PeriodIdentity {
 
 /** V2 截止期限规则：固定 {kind:'NTH_WORKING_DAY', n:正整数, of:'HANDLING_WINDOW'}，旧 {days:N} 形态不再产出 */
 export interface V2DeadlineRule {
-  kind: string
-  n: number
-  of: string
-  [key: string]: unknown
+  kind?: string
+  n?: number | string | null
+  of?: string
+  days?: number | string | null
 }
 
 /** GET /settings 的 data.settings 资源体（generalSettingsModel.js:142-186 逐字段核对） */
@@ -40,14 +40,13 @@ export interface V2SettingsResource {
   evaluatorDeadlineRule?: V2DeadlineRule | null
   mutualDeadlineRule?: V2DeadlineRule | null
   finalDeadlineRule?: V2DeadlineRule | null
-  confirmWorkdays?: number | null
+  confirmWorkdays?: number | string | null
   displayScale?: number | string | null
   finalEvaluatorStaffId?: number | string | null
-  finalEvaluatorName?: string
+  finalEvaluatorName?: string | null
   inSiteRequired?: boolean
   externalChannels?: string[]
-  version?: number
-  [key: string]: unknown
+  version?: number | string
 }
 
 /** GET /performance/appraisal/v2/settings 的 data 载荷 */
@@ -58,28 +57,34 @@ export interface V2SettingsPayload {
   /** 应答配置版本的来源周期（仅展示，严禁作为 PUT 目标） */
   effectiveFromPeriod?: Partial<V2PeriodIdentity> | null
   periodFrozen?: boolean
-  version?: number
-  [key: string]: unknown
+  version?: number | string
 }
 
 /** PUT /settings 请求体（settingsApi.js:64-68） */
 export interface V2UpdateSettingsPayload {
   effectiveFromPeriod: V2PeriodIdentity
-  settings: Record<string, unknown>
+  settings: V2SettingsResource
   /** 并发版本号，首次 PUT 为 0 */
   expectedVersion: number
-  [key: string]: unknown
+}
+
+/** 人员目录候选人项 */
+export interface StaffCandidateItem {
+  staffId?: number | string
+  id?: number | string
+  staff_id?: number | string
+  staffName?: string
+  name?: string
+  staff_name?: string
+  orgId?: number | string
+  orgName?: string
+  stationName?: string
 }
 
 /** GET /staff/base/page 候选人载荷（directoryApi.js:32 兜底 {list,total}） */
 export interface StaffCandidatePage {
-  list?: Array<{
-    staffId?: number | string
-    staffName?: string
-    [key: string]: unknown
-  }>
+  list?: StaffCandidateItem[]
   total?: number
-  [key: string]: unknown
 }
 
 const V2_BASE_PATH = '/performance/appraisal/v2'

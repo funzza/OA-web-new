@@ -151,7 +151,7 @@ export function resolveGradeDisplay(input: GradeDisplayInput = {}): unknown {
   if (gradeName !== null && gradeName !== undefined && gradeName !== '') {
     return gradeName
   }
-  if (gradeValue !== null && gradeValue !== undefined) {
+  if (gradeValue !== null && gradeValue !== undefined && gradeValue !== '') {
     if (gradeOptions && Array.isArray(gradeOptions)) {
       const found = (gradeOptions as GradeOptionItem[]).find(
         (g) => Number(g.value) === Number(gradeValue)
@@ -179,12 +179,32 @@ export function escapeHtml(str: unknown): string {
     .replace(/'/g, '&#39;')
 }
 
+/** 评价方式判定入参 */
+export interface EvaluationTypeItemLike {
+  evaluationType?: unknown
+  templateType?: unknown
+}
+
+/** 评分/等级展示入参 */
+export interface ScoreDisplayItemLike extends EvaluationTypeItemLike {
+  displayResult?: unknown
+  gradeName?: unknown
+  gradeValue?: unknown
+  totalScore?: unknown
+  score?: unknown
+  finalScore?: unknown
+}
+
 /**
  * 判断员工是否为等级制评价方式（旧 :162-168）。
  * 优先 evaluationType 字段，fallback templateType===3（自营项目基层员工等级制）。
  */
-export function isGradeEvaluationType(item: Record<string, unknown>): boolean {
-  if (item.evaluationType !== null && item.evaluationType !== undefined) {
+export function isGradeEvaluationType(item: EvaluationTypeItemLike): boolean {
+  if (
+    item.evaluationType !== null &&
+    item.evaluationType !== undefined &&
+    item.evaluationType !== ''
+  ) {
     return Number(item.evaluationType) === EVALUATION_TYPE.GRADE
   }
   return Number(item.templateType) === TEMPLATE_TYPE.OWNED_GRASSROOTS
@@ -195,17 +215,18 @@ export function isGradeEvaluationType(item: Record<string, unknown>): boolean {
  * 等级制: 优先 displayResult > gradeName > gradeValue(fallback totalScore) > GRADE_OPTIONS > '-'
  * 分数制: 直接展示 totalScore，无值时显示 '-'
  */
-export function getScoreDisplay(item: Record<string, unknown>, scoreField?: string): unknown {
+export function getScoreDisplay(item: ScoreDisplayItemLike, scoreField?: string): unknown {
+  const fieldKey = scoreField || 'totalScore'
+  const fieldVal = Reflect.get(item, fieldKey)
   if (isGradeEvaluationType(item)) {
     const display = resolveGradeDisplay({
       displayResult: item.displayResult,
       gradeName: item.gradeName,
-      gradeValue: item.gradeValue != null ? item.gradeValue : item[scoreField || 'totalScore']
+      gradeValue: item.gradeValue != null && item.gradeValue !== '' ? item.gradeValue : fieldVal
     })
     return display != null && display !== '' ? display : '-'
   }
-  const score = item[scoreField || 'totalScore']
-  return score != null && score !== '' ? score : '-'
+  return fieldVal != null && fieldVal !== '' ? fieldVal : '-'
 }
 
 /** 状态 → 显示文案映射（旧 :192-205） */
@@ -240,8 +261,16 @@ export const STATUS_TAG_TYPE: Record<string, 'info' | 'warning' | 'danger' | 'su
   [PERFORMANCE_STATUS.SUBMITTED_PERIOD]: 'success'
 }
 
+/** 下属考核状态判定入参 */
+export interface SubordinateStatusItemLike {
+  disableAssessment?: unknown
+  formId?: unknown
+  leaderFormFillInTime?: unknown
+  employeeFormState?: unknown
+}
+
 /** 下属考核状态判定（旧 :229-246，从 Score.vue 提取，纯函数无组件 state 依赖）。 */
-export function getSubordinateStatus(item: Record<string, unknown>): PerformanceStatus {
+export function getSubordinateStatus(item: SubordinateStatusItemLike): PerformanceStatus {
   if (item.disableAssessment == 1) {
     return PERFORMANCE_STATUS.DISABLED_STAFF
   }
@@ -309,11 +338,33 @@ export function isSubordinateNotAssessable(params: SubordinateAssessableInput): 
   return false
 }
 
+/** 全局绩效扩展设置最小接口 */
+export interface PerformanceSettingsExtendLike {
+  enableManagerPerformance?: boolean | number | null
+  enableEmployeePerformance?: boolean | number | null
+}
+
+/** 员工个人绩效设置最小接口 */
+export interface PerformancePersonalSettingLike {
+  performanceCycle?: number | null
+  disableAssessment?: number | boolean | null
+  ratingFormId?: number | string | null
+}
+
+/** 考核表单数据状态最小接口 */
+export interface PerformanceFormDataLike {
+  assessment_finish?: boolean | number | null
+  refusal_note?: string | null
+  employee_form_state?: number | null
+  employee_form_fill_in_time?: string | null
+  leader_form_fill_in_time?: string | null
+}
+
 /** determinePerformanceStatus 入参（旧 :314-372） */
 export interface PerformanceStatusInput {
-  settingsExtend?: Record<string, unknown> | null
-  personalSetting?: Record<string, unknown> | null
-  formData?: Record<string, unknown> | null
+  settingsExtend?: PerformanceSettingsExtendLike | null
+  personalSetting?: PerformancePersonalSettingLike | null
+  formData?: PerformanceFormDataLike | null
   isEmployeeMode?: boolean
 }
 

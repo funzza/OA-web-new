@@ -35,7 +35,7 @@ function failedResult(
   reasonCode: string,
   code = -1,
   message = '后端说不行'
-): Record<string, unknown> {
+): { code: number; message: string; data: { reasonCode: string; details: unknown[] } } {
   return { code, message, data: { reasonCode, details: [] } }
 }
 

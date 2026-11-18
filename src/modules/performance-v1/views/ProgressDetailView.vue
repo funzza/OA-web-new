@@ -49,7 +49,7 @@
  * query.param 旧直接 JSON.parse 缺参抛错中断渲染，新仓安全解析失败保持空白展示。
  * 纯逻辑抽至 composables/progressPure.ts（可单测）。
  */
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getSubordinatePerformanceAssessmentList } from '@/api/performance-v1'
 import type { SubordinateAssessmentItem } from '@/api/performance-v1'
@@ -65,6 +65,9 @@ import {
 } from '../composables/progressPure'
 
 const route = useRoute()
+const ownPath = route.path
+let loadSeq = 0
+
 const summary = ref<ExaminerSummary>({
   examinerName: '',
   performanceEnableCount: '',
@@ -74,27 +77,45 @@ const summary = ref<ExaminerSummary>({
 const formList = ref<SubordinateAssessmentItem[]>([])
 const loading = ref(false)
 
-onMounted(() => {
-  // 旧 mounted :114-120：解析 query.param → 组装摘要 → 拉取列表；解析失败则整体中断，
-  // 新仓安全解析失败保持空白展示（差异说明 10）
+/** 解析当前 query.param、全量复位摘要与列表并在有参时发起查询 */
+function loadFromRouteQuery(): void {
+  const seq = ++loadSeq
+  formList.value = []
+  loading.value = false
+  // 旧 mounted :114-120：解析 query.param → 组装摘要 → 拉取列表；解析失败则保持空白展示
   const parsed = parseProgressParam(route.query.param)
   summary.value = resolveExaminerParam(parsed)
   if (!parsed) return
-  void loadData()
+  void loadData(seq)
+}
+
+onMounted(() => {
+  loadFromRouteQuery()
 })
 
+watch(
+  () => route.query,
+  () => {
+    if (route.path !== ownPath) return
+    loadFromRouteQuery()
+  }
+)
+
 /** 列表查询（旧 loadData :132-141）：仅传 evaluatorStaffId + 前端停用过滤 */
-async function loadData(): Promise<void> {
+async function loadData(seq: number): Promise<void> {
   loading.value = true
   try {
     const res = await getSubordinatePerformanceAssessmentList({
       evaluatorStaffId: summary.value.evaluatorStaffId
     })
+    if (seq !== loadSeq) return
     formList.value = filterActiveSubordinates(res)
   } catch {
     // 旧 :138-140：错误由 http 层默认处理器提示，此处静默
   } finally {
-    loading.value = false
+    if (seq === loadSeq) {
+      loading.value = false
+    }
   }
 }
 </script>

@@ -7,7 +7,7 @@
  * - 三组启停（考核打分/自评/互评）：confirm + setDept*StateByOrg + toast + 重查（旧 :280-359）
  * - 添加评审部门弹窗：getOptionalList 多选 → setMutualEvaluationRelation 全量保存（旧 :374-403）
  * 旧可观察缺陷按原样保留：互评启用确认文案残缺（:336）、删除评审部门点击即删无确认无回滚
- * （:361-372）、@cancel 绑定的 onAddCancel 方法未定义（:94）。
+ * （:361-372）；添加评审部门弹窗已在取消/关闭/重开时全量清空选择态并做候选请求序号守卫。
  */
 import { reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -21,7 +21,8 @@ import {
   setDeptPerformanceStateByOrg,
   setDeptSelfEvaluationStateByOrg,
   setMutualEvaluationRelation,
-  type DepartmentRelationItem
+  type DepartmentRelationItem,
+  type EvaluatingOrgRelationTag
 } from '@/api/performance-v1'
 import { useCountdownGuard } from '../composables/useCountdownGuard'
 import {
@@ -102,6 +103,12 @@ function handlePaginationChange(payload: { pageNo: number; pageSize: number }) {
   void getRelationList()
 }
 
+const DEPT_STATE_API = {
+  performance: setDeptPerformanceStateByOrg,
+  selfEvaluation: setDeptSelfEvaluationStateByOrg,
+  mutualEvaluation: setDeptMutualEvaluationStateByOrg
+} as const
+
 /**
  * 三组启停（旧 :280-359 enable/disableXxx + setXxxState）：
  * confirm 二次确认 → POST setDept*StateByOrg {orgId, state} → toast → 重查。
@@ -118,15 +125,9 @@ async function toggleDeptState(kind: DeptStateKind, enable: boolean, item: Depar
   } catch {
     return
   }
-  const request = { orgId: item.evaluatedOrgId as string | number, state: deptStateValue(enable) }
+  const request = { orgId: item.evaluatedOrgId ?? '', state: deptStateValue(enable) }
   try {
-    if (kind === 'performance') {
-      await setDeptPerformanceStateByOrg(request)
-    } else if (kind === 'selfEvaluation') {
-      await setDeptSelfEvaluationStateByOrg(request)
-    } else {
-      await setDeptMutualEvaluationStateByOrg(request)
-    }
+    await DEPT_STATE_API[kind](request)
     ElMessage.success(deptStateToastText(kind, enable, orgName))
     void getRelationList()
   } catch {
@@ -140,30 +141,48 @@ async function toggleDeptState(kind: DeptStateKind, enable: boolean, item: Depar
  * 无失败回滚，「点击即删」交互缺陷按旧可观察行为保留。
  */
 function removeEvaluatingOrgFromList(
-  evaluatingOrg: Record<string, unknown>,
+  evaluatingOrg: EvaluatingOrgRelationTag,
   item: DepartmentRelationItem,
   index: number
 ) {
-  const row = item as DepartmentRelationItem & {
-    evaluatingOrgList?: Array<Record<string, unknown>>
-    evaluatingCount?: number
+  if (Array.isArray(item.evaluatingOrgList)) {
+    const row = {
+      evaluatingOrgList: item.evaluatingOrgList,
+      evaluatingCount: item.evaluatingCount
+    }
+    if (removeEvaluatingOrgLocally(row, index)) {
+      item.evaluatingCount = Number(row.evaluatingCount)
+    }
   }
-  removeEvaluatingOrgLocally(row, index)
   // 旧无条件发起、不 await、不回查（:368-371）
-  void removeRelation({ relationId: evaluatingOrg.relationId as string | number })
+  void removeRelation({ relationId: evaluatingOrg.relationId ?? '' })
+}
+
+let optionalFetchSeq = 0
+
+/** 重置添加评审部门弹窗状态并作废未完成的候选请求 */
+function resetAddEvaluatingDialogState() {
+  optionalFetchSeq += 1
+  evaluatingOrgSelectedList.value = []
+  evaluatingOrgOptionalList.value = []
+  evaluatedOrgIdSelected.value = ''
 }
 
 /**
  * 打开添加评审部门弹窗并拉候选（旧 :374-386 onAddEvaluatingOrg）：
- * 请求发出后立即开弹窗，候选列表在响应返回时填充（旧时序原样）。
+ * 打开前全量重置已选与候选列表，并以单调序号守卫防切部门后迟到响应覆盖。
  */
-function onAddEvaluatingOrg(evaluatedOrgId: unknown) {
-  evaluatedOrgIdSelected.value = (evaluatedOrgId ?? '') as string | number
+function onAddEvaluatingOrg(evaluatedOrgId?: string | number) {
+  const seq = ++optionalFetchSeq
+  evaluatingOrgSelectedList.value = []
+  evaluatingOrgOptionalList.value = []
+  evaluatedOrgIdSelected.value = evaluatedOrgId ?? ''
   getOptionalList({ evaluatedOrgId: evaluatedOrgIdSelected.value })
     .then((list) => {
+      if (seq !== optionalFetchSeq) return
       evaluatingOrgOptionalList.value = (list || []).map((org) => ({
-        id: (org.evaluatedOrgId ?? org.orgId ?? '') as string | number,
-        name: String(org.evaluatedOrgName ?? org.orgName ?? '')
+        id: (org.evaluatedOrgId ?? '') as string | number,
+        name: String(org.evaluatedOrgName ?? '')
       }))
     })
     .catch(() => {
@@ -174,8 +193,7 @@ function onAddEvaluatingOrg(evaluatedOrgId: unknown) {
 
 /**
  * 弹窗确定：全量保存所选评审部门（旧 :388-403 onAddEvaluatingOk）。
- * 成功后清空已选、toast、重查列表；取消仅关弹窗不清已选（旧 onAddCancel
- * 未定义，行为等价保留）。
+ * 成功后全量重置弹窗状态、toast、重查列表；取消与弹窗关闭统一清空状态。
  */
 async function onAddEvaluatingOk() {
   const request = {
@@ -185,8 +203,7 @@ async function onAddEvaluatingOk() {
   relationSaving.value = true
   try {
     await setMutualEvaluationRelation(request)
-    evaluatingOrgSelectedList.value = []
-    evaluatedOrgIdSelected.value = ''
+    resetAddEvaluatingDialogState()
     ElMessage.success('评审部门保存成功')
     isAddEvaluatingOrg.value = false
     void getRelationList()
@@ -197,9 +214,11 @@ async function onAddEvaluatingOk() {
   }
 }
 
+const onAddDialogClose = resetAddEvaluatingDialogState
+
 function onAddCancel() {
-  // 旧 @cancel 绑定的 onAddCancel 未定义（仅关弹窗、不清已选），此处等价保留
   isAddEvaluatingOrg.value = false
+  resetAddEvaluatingDialogState()
 }
 
 /** 初始化（旧 :224-232 init） */
@@ -362,9 +381,11 @@ void init()
       v-model="isAddEvaluatingOrg"
       title="添加评审部门"
       width="720px"
+      append-to-body
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       :show-close="false"
+      @close="onAddDialogClose"
     >
       <div class="optional-org-grid">
         <el-checkbox-group v-model="evaluatingOrgSelectedList">
@@ -421,10 +442,8 @@ void init()
   gap: 4px 8px;
 }
 
-.op-group {
-  .el-button + .el-button {
-    margin-left: 0;
-  }
+.op-group .el-button + .el-button {
+  margin-left: 0;
 }
 
 .evaluating-org-item {

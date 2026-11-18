@@ -9,7 +9,7 @@
  *   周期切换（:324-327）、评分禁用判定（:330-340 isSubordinateNotAssessable）
  * - 旧页表格无加载态（:22 引用的 loading 未在 data 定义，emptyText 恒「没有数据」），保持无 loading
  */
-import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { computed, getCurrentInstance, onUnmounted, ref, type ComputedRef, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -74,34 +74,50 @@ export function useSubordinateScore(): SubordinateScoreViewReturn {
   /** 本期是否已报送（旧 :121 haveSubmitted） */
   const haveSubmitted = ref(false)
 
-  /** 全量刷新（旧 :170-191 init：列表、报送检查、扩展设置） */
+  /** 初始化/刷新序号：防止周期切换或卸载后过期请求回写覆盖 */
+  let initSeq = 0
+  if (getCurrentInstance()) {
+    onUnmounted(() => {
+      initSeq += 1
+    })
+  }
+
+  /** 全量刷新（旧 :170-191 init：列表、报送检查、扩展设置三请求并发） */
   async function init(): Promise<void> {
+    const seq = ++initSeq
     // 旧 :172-175：evaluatorStaffId 取登录用户 staffId；未登录为 undefined（序列化时丢弃，与旧一致）
     const evaluatorStaffId = authStore.userInfo?.staffId as number | string
-    try {
-      formList.value = await getSubordinatePerformanceAssessmentList({
+    const cycle = performanceCycle.value
+
+    await Promise.all([
+      getSubordinatePerformanceAssessmentList({
         evaluatorStaffId,
-        performanceCycle: performanceCycle.value
+        performanceCycle: cycle
       })
-    } catch {
-      // 旧 :180 .catch(() => {}) 吞错，错误提示由 http 拦截器统一弹出
-    }
-
-    try {
-      // 旧 :182-188：报送检查，失败吞错
-      haveSubmitted.value = await checkCurrentDateSubmission({
-        performanceCycle: performanceCycle.value
+        .then((list) => {
+          if (seq === initSeq) {
+            formList.value = list
+          }
+        })
+        .catch(() => {
+          // 旧 :180 .catch(() => {}) 吞错，错误提示由 http 拦截器统一弹出
+        }),
+      checkCurrentDateSubmission({
+        performanceCycle: cycle
       })
-    } catch {
-      // 同上
-    }
-
-    // 旧 :190 getPerformanceSettings；经地基组 usePerformanceSettings 复用
-    try {
-      await settingsComposable.loadPerformanceSettings()
-    } catch {
-      // 同上
-    }
+        .then((submitted) => {
+          if (seq === initSeq) {
+            haveSubmitted.value = submitted
+          }
+        })
+        .catch(() => {
+          // 同上
+        }),
+      // 旧 :190 getPerformanceSettings；经地基组 usePerformanceSettings 复用
+      settingsComposable.loadPerformanceSettings().catch(() => {
+        // 同上
+      })
+    ])
   }
 
   /** 周期切换后全量刷新（旧 :324-327 changePerformanceCycle） */

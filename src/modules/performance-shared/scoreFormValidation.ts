@@ -18,7 +18,10 @@
  */
 import { collectBusinessWidgets } from '@/flow/dynamic-form'
 import { computeLiveScoreTotal, parseScoreInteger } from './scorePreview'
+import type { ScoreFormDataMap, ScoreFormFieldValue } from './scorePreview'
 import type { VFormDocument } from '@/flow/dynamic-form'
+
+export type { ScoreFormDataMap, ScoreFormFieldValue }
 
 const KPI_TOTAL_MAX = 100
 const BONUS_MAX = 20
@@ -41,9 +44,8 @@ export interface ScoreRendererLike {
     setValue?: (v: unknown) => void
   } | null
   setFieldValue?(name: string, value: unknown): void
-  setFormData?(data: Record<string, unknown>): void
+  setFormData?(data: ScoreFormDataMap): void
   getFormData?(needValidation: boolean): unknown
-  [key: string]: unknown
 }
 
 /** locateScoreField 返回 */
@@ -71,7 +73,7 @@ export interface ClassifyScoreFormResult {
 export interface ScoreFormInput {
   scoreKeys?: string[]
   keyPrefix?: string
-  formData?: Record<string, unknown> | null
+  formData?: ScoreFormDataMap | null
   documentJson?: VFormDocument | null
 }
 
@@ -227,7 +229,7 @@ export function classifyScoreForm(options: ScoreFormInput): ClassifyScoreFormRes
 export function documentTotalKeys(documentJson: unknown, keyPrefix: string): string[] {
   const keys: string[] = []
   if (!documentJson || typeof documentJson !== 'object') return keys
-  collectBusinessWidgets(documentJson as never).forEach(function (widget) {
+  collectBusinessWidgets(documentJson as VFormDocument).forEach(function (widget) {
     const name = widget.options && widget.options.name
     if (!name) return
     if (
@@ -246,12 +248,12 @@ export function documentTotalKeys(documentJson: unknown, keyPrefix: string): str
  * 预览非 OK 时每个携带行变为中性 '—'，不完整/无效表单绝不在文档内显示
  * 陈旧或半推导数字。返回 binding → 展示值 patch（可能为空）。
  */
-export function projectDocumentTotals(options: ScoreFormInput): Record<string, unknown> {
+export function projectDocumentTotals(options: ScoreFormInput): ScoreFormDataMap {
   const scoreKeys = (options && options.scoreKeys) || []
   const keyPrefix = (options && options.keyPrefix) || 'self_'
   const data = (options && options.formData) || {}
   const documentJson = options && options.documentJson
-  const patch: Record<string, unknown> = {}
+  const patch: ScoreFormDataMap = {}
   const kpiKey = keyPrefix + 'kpi_score_total'
   const adjustmentKey = keyPrefix + 'adjustment_score_total'
   const totalKey = keyPrefix + 'total_score'
@@ -275,17 +277,19 @@ export function projectDocumentTotals(options: ScoreFormInput): Record<string, u
  * 新对象；无变化返回 null，调用方可跳过渲染器写入，保持编辑反馈环有界。
  */
 export function applyTotalPatch(
-  formData: Record<string, unknown> | null | undefined,
-  patch: Record<string, unknown> | null
-): Record<string, unknown> | null {
+  formData: ScoreFormDataMap | null | undefined,
+  patch: ScoreFormDataMap | null
+): ScoreFormDataMap | null {
   let changed = false
-  const next = Object.assign({}, formData || {})
-  Object.keys(patch || {}).forEach(function (key) {
-    if (next[key] !== (patch as Record<string, unknown>)[key]) {
-      next[key] = (patch as Record<string, unknown>)[key]
-      changed = true
-    }
-  })
+  const next: ScoreFormDataMap = Object.assign({}, formData || {})
+  if (patch) {
+    Object.keys(patch).forEach(function (key) {
+      if (next[key] !== patch[key]) {
+        next[key] = patch[key]
+        changed = true
+      }
+    })
+  }
   return changed ? next : null
 }
 
@@ -309,8 +313,11 @@ function nativeEditorOf(
   element: HTMLElement | undefined | null
 ): HTMLTextAreaElement | HTMLInputElement | null {
   if (!element) return null
+  if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+    return element
+  }
   if (element.tagName === 'TEXTAREA' || element.tagName === 'INPUT')
-    return element as unknown as HTMLTextAreaElement
+    return element as HTMLTextAreaElement | HTMLInputElement
   if (typeof element.querySelector !== 'function') return null
   return (element.querySelector('textarea') || element.querySelector('input')) as
     HTMLTextAreaElement | HTMLInputElement | null
@@ -354,7 +361,7 @@ function writeOneDocumentTotal(
  */
 export function writeDocumentTotals(
   renderer: ScoreRendererLike | null,
-  patch: Record<string, unknown> | null
+  patch: ScoreFormDataMap | null
 ): void {
   let wroteViaField = false
   let current: unknown
@@ -366,7 +373,7 @@ export function writeDocumentTotals(
   })
   if (wroteViaField) return
   if (typeof renderer.setFormData !== 'function') return
-  const data: Record<string, unknown> = {}
+  const data: ScoreFormDataMap = {}
   if (typeof renderer.getFormData === 'function') {
     try {
       current = renderer.getFormData(false)
@@ -378,8 +385,9 @@ export function writeDocumentTotals(
       typeof current === 'object' &&
       typeof (current as Promise<unknown>).then !== 'function'
     ) {
-      Object.keys(current as Record<string, unknown>).forEach(function (key) {
-        data[key] = (current as Record<string, unknown>)[key]
+      const currentMap = current as ScoreFormDataMap
+      Object.keys(currentMap).forEach(function (key) {
+        data[key] = currentMap[key]
       })
     }
   }

@@ -11,14 +11,16 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { ElMessage } from 'element-plus'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
+import type { EvaluationFormDataMap, EvaluationFormFieldValue } from '@/api/performance-v1'
+import type { VFormDataModel } from '@/flow/dynamic-form'
 import { useMyReportFormChange } from '@/modules/performance-v1/composables/my-report/useMyReportFormChange'
 import type { MyReportRendererApi } from '@/modules/performance-v1/composables/my-report/useMyReportBootstrap'
 
 /** 假渲染层：model 为"渲染层已存在键"集合，setFieldValue 保持 hasOwnProperty 守卫语义 */
-function createFakeRenderer(model: Record<string, unknown>): MyReportRendererApi {
+function createFakeRenderer(model: EvaluationFormDataMap): MyReportRendererApi {
   return {
     setFormJson: vi.fn(),
-    setFormData: vi.fn((data: Record<string, unknown> | null | undefined) => {
+    setFormData: vi.fn((data: EvaluationFormDataMap | null | undefined) => {
       if (!data) return
       Object.keys(model).forEach((key) => {
         if (Object.prototype.hasOwnProperty.call(data, key)) {
@@ -26,12 +28,12 @@ function createFakeRenderer(model: Record<string, unknown>): MyReportRendererApi
         }
       })
     }),
-    getFormData: vi.fn(() => Promise.resolve(model)),
+    getFormData: vi.fn(() => Promise.resolve(model as VFormDataModel)),
     getFieldWidgets: vi.fn(() => []),
     disableWidgets: vi.fn(),
     setFieldValue: vi.fn((name: string, value: unknown) => {
       if (Object.prototype.hasOwnProperty.call(model, name)) {
-        model[name] = value
+        model[name] = value as EvaluationFormFieldValue
       }
     }),
     resetForm: vi.fn()
@@ -40,14 +42,14 @@ function createFakeRenderer(model: Record<string, unknown>): MyReportRendererApi
 
 function buildDeps(
   renderer: MyReportRendererApi,
-  contentFormData: Record<string, unknown> = {},
+  contentFormData: EvaluationFormDataMap = {},
   workPlan = false
 ) {
   const formLock = ref(false)
   const isWorkPlan = ref(workPlan)
   const contentFormDataRef = ref(contentFormData)
-  const employeeList = ref<Record<string, unknown>>({})
-  const leaderList = ref<Record<string, unknown>>({})
+  const employeeList = ref<EvaluationFormDataMap>({})
+  const leaderList = ref<EvaluationFormDataMap>({})
   const { handleFormChange } = useMyReportFormChange({
     formLock,
     isWorkPlan,
@@ -64,7 +66,8 @@ describe('useMyReportFormChange——指标评分表分数联动', () => {
 
   beforeEach(() => {
     vi.useFakeTimers()
-    warningSpy = vi.spyOn(ElMessage, 'warning').mockReturnValue(undefined as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.warning>
+    warningSpy = vi.spyOn(ElMessage, 'warning').mockReturnValue(fakeMsgHandle)
   })
 
   afterEach(() => {
@@ -73,7 +76,7 @@ describe('useMyReportFormChange——指标评分表分数联动', () => {
   })
 
   it('合法分数：小计+合计回写渲染层与 employeeList，formLock 计算期间锁定后解锁', async () => {
-    const model: Record<string, unknown> = {
+    const model: EvaluationFormDataMap = {
       employee_kpi_score_1: 15,
       employee_kpi_score_2: 20,
       employee_kpi_score_total: null,
@@ -99,7 +102,7 @@ describe('useMyReportFormChange——指标评分表分数联动', () => {
   })
 
   it('领导侧小计排除 explanation 键，合计写 leader_all_score_total', async () => {
-    const model: Record<string, unknown> = {
+    const model: EvaluationFormDataMap = {
       leader_kpi_score_1: 8,
       leader_kpi_score_1_explanation: '说明',
       leader_kpi_score_total: null,
@@ -116,7 +119,7 @@ describe('useMyReportFormChange——指标评分表分数联动', () => {
   })
 
   it('非法分数（>100）：toast 警告并清空回写，不触发计算', async () => {
-    const model: Record<string, unknown> = { leader_kpi_score_1: 200, leader_kpi_score_total: 0 }
+    const model: EvaluationFormDataMap = { leader_kpi_score_1: 200, leader_kpi_score_total: 0 }
     const renderer = createFakeRenderer(model)
     const { handleFormChange, formLock, employeeList } = buildDeps(renderer)
 
@@ -172,7 +175,8 @@ describe('useMyReportFormChange——工作计划表行序/前置行校验', () 
 
   beforeEach(() => {
     vi.useFakeTimers()
-    warningSpy = vi.spyOn(ElMessage, 'warning').mockReturnValue(undefined as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.warning>
+    warningSpy = vi.spyOn(ElMessage, 'warning').mockReturnValue(fakeMsgHandle)
   })
 
   afterEach(() => {
@@ -181,7 +185,7 @@ describe('useMyReportFormChange——工作计划表行序/前置行校验', () 
   })
 
   it("本季完成情况超出已填行数：警告并清空（setTimeout(0) 后 setFieldValue('')），不写 employeeList", async () => {
-    const model: Record<string, unknown> = {
+    const model: EvaluationFormDataMap = {
       main_tasks_qtr_1: '任务',
       completion_status_qtr_3: 1
     }
@@ -221,7 +225,7 @@ describe('useMyReportFormChange——工作计划表行序/前置行校验', () 
   })
 
   it('前置行未填（本季日期改 planned_completion_date_qtr_2）：警告并置 undefined 清空', async () => {
-    const model: Record<string, unknown> = { planned_completion_date_qtr_2: '2026-09-30' }
+    const model: EvaluationFormDataMap = { planned_completion_date_qtr_2: '2026-09-30' }
     const renderer = createFakeRenderer(model)
     const { handleFormChange, employeeList } = buildDeps(renderer, {}, true)
 

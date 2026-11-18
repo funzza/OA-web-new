@@ -15,7 +15,7 @@
  *   （templateType/formId == null || '' 删除，数值 0 为合法值不得误删）。
  * - 空结构默认 formConfig：setting/FormRender.vue:14。
  */
-import type { InjectionKey } from 'vue'
+import type { InjectionKey, MaybeRefOrGetter } from 'vue'
 import {
   DEFAULT_FORM_CONFIG,
   FIELD_SCHEMAS,
@@ -69,7 +69,8 @@ export interface FormDesignerQuery {
 }
 
 /** provide/inject 键：设计器 query（FormDesignerView → FormEditorShell 子组件） */
-export const DESIGNER_QUERY_KEY: InjectionKey<FormDesignerQuery> = Symbol('formDesignerQuery')
+export const DESIGNER_QUERY_KEY: InjectionKey<MaybeRefOrGetter<FormDesignerQuery>> =
+  Symbol('formDesignerQuery')
 
 /** 模板加载请求（url + params，由 api 层对应函数按 url 分派） */
 export interface TemplateLoadRequest {
@@ -124,7 +125,7 @@ export function resolveTemplateLoadRequest(
 
 /* ============================ saveForm payload 清理 ============================ */
 
-/** 保存请求体（UMD saveFormToServer emit 载荷口径；索引签名对齐 api 层 FormBuilderSavePayload） */
+/** 保存请求体（UMD saveFormToServer emit 载荷口径） */
 export interface SaveFormPayload {
   jsonContent: string
   staffId?: number | string
@@ -133,7 +134,6 @@ export interface SaveFormPayload {
   /** cleanSaveFormPayload 对 null/undefined/'' 一律删键（防御形态纳入类型） */
   templateType?: number | string | null
   formId?: number | string | null
-  [key: string]: unknown
 }
 
 /**
@@ -204,9 +204,29 @@ export const FIELD_TYPE_LABELS: Record<string, string> = {
   date: '日期'
 }
 
+/** 字段选项单项 */
+export interface WidgetOptionItem {
+  label?: string | number
+  value?: string | number
+}
+
+/** 收敛字段属性变更补丁 */
+export interface WidgetOptionsPatch {
+  name?: string
+  label?: string
+  placeholder?: string
+  textContent?: string
+  required?: boolean
+  defaultValue?: unknown
+  min?: number
+  max?: number
+  precision?: number
+  optionItems?: WidgetOptionItem[]
+}
+
 /** 静态文本展示名（textContent 截断），其余字段取 label/name */
 function fieldLabel(widget: VFormWidget): string {
-  const options = (widget.options ?? {}) as Record<string, unknown>
+  const options = (widget.options ?? {}) as WidgetOptionsPatch
   const base = FIELD_TYPE_LABELS[widget.type] ?? widget.type
   if (widget.type === 'static-text') {
     const text = String(options.textContent ?? '').trim()
@@ -291,8 +311,10 @@ export function getByPath(doc: VFormDocument, path: DocPath): unknown {
     if (typeof seg === 'number') {
       if (!Array.isArray(cursor)) return undefined
       cursor = (cursor as unknown[])[seg]
+    } else if (typeof cursor === 'object') {
+      cursor = Reflect.get(cursor, seg)
     } else {
-      cursor = (cursor as Record<string, unknown>)[seg]
+      return undefined
     }
   }
   return cursor
@@ -339,7 +361,7 @@ export function makeFieldWidget(type: FieldWidgetType): VFormWidget {
     options: { label: '', required: false }
   }
   applySchema(widget, FIELD_SCHEMAS[type])
-  const options = widget.options as Record<string, unknown>
+  const options = widget.options as WidgetOptionsPatch
   options.name = `${camelType(type)}_${fieldIdSeq}`
   if (type === 'checkbox') {
     options.defaultValue = []
@@ -365,11 +387,11 @@ export function makeEmptyFormDocument(): VFormDocument {
 }
 
 /** 更新 widget options 的收敛属性（Object.assign 语义：未编辑键原样保留） */
-export function updateWidgetOptions(widget: VFormWidget, patch: Record<string, unknown>): void {
+export function updateWidgetOptions(widget: VFormWidget, patch: WidgetOptionsPatch): void {
   if (!widget.options || typeof widget.options !== 'object') {
     widget.options = {}
   }
-  Object.assign(widget.options as Record<string, unknown>, patch)
+  Object.assign(widget.options, patch)
 }
 
 /** 选中节点描述（属性面板输入）：字段 widget 或结构节点 */

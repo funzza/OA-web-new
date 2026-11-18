@@ -14,6 +14,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { flushPromises } from '@vue/test-utils'
 import { useAuthStore } from '@/stores/auth'
+import type { UserInfo } from '@/api/sys/types'
 import {
   bindOrgPerformance,
   checkCurrentDateSubmission,
@@ -78,7 +79,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   setActivePinia(createPinia())
   const authStore = useAuthStore()
-  authStore.userInfo = { staffId: 7 } as never
+  authStore.userInfo = { staffId: 7 } as Partial<UserInfo> as UserInfo
   listMock.mockResolvedValue([])
   checkMock.mockResolvedValue(false)
   submitMock.mockResolvedValue(null)
@@ -152,8 +153,11 @@ describe('评分按钮禁用判定（旧 :330-340 isSubordinateNotAssessable）'
 
 describe('报送校验链（旧 :262-322）', () => {
   it('存在未打分人员：toast 阻断，不弹 confirm、不报送', async () => {
-    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation((() => ({})) as never)
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValueOnce('confirm' as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.error>
+    const errorSpy = vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
+    const confirmSpy = vi
+      .spyOn(ElMessageBox, 'confirm')
+      .mockResolvedValueOnce('confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>)
     const view = await setupView()
     view.formList.value = [
       sub({ leaderFormFillInTime: '2026-01-02' }),
@@ -170,8 +174,11 @@ describe('报送校验链（旧 :262-322）', () => {
   })
 
   it('全部已打分：confirm 文案含名单与「报送后不可修改」，确认后报送 {staffSize, performanceCycle} 并置已报送', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValueOnce('confirm' as never)
-    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation((() => ({})) as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+    const confirmSpy = vi
+      .spyOn(ElMessageBox, 'confirm')
+      .mockResolvedValueOnce('confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>)
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
     const view = await setupView()
     view.formList.value = [
       sub({ staffId: 1, staffName: '张三', leaderFormFillInTime: '2026-01-02' }),
@@ -180,11 +187,7 @@ describe('报送校验链（旧 :262-322）', () => {
     view.checkSubordinatePerformanceList()
     await flushPromises()
     expect(confirmSpy).toHaveBeenCalledTimes(1)
-    const [message, title, options] = confirmSpy.mock.calls[0] as unknown as [
-      string,
-      string,
-      object
-    ]
+    const [message, title, options] = confirmSpy.mock.calls[0] as [string, string, object]
     expect(title).toBe('提示')
     expect(options).toMatchObject({ type: 'warning' })
     expect(message).toContain('已进行绩效考核打分人员: 张三、李四。')
@@ -198,7 +201,9 @@ describe('报送校验链（旧 :262-322）', () => {
   })
 
   it('全部免考核：仍走 confirm（finish=「无。」、dispense=「无」），报送 staffSize=0', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValueOnce('confirm' as never)
+    const confirmSpy = vi
+      .spyOn(ElMessageBox, 'confirm')
+      .mockResolvedValueOnce('confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>)
     const view = await setupView()
     view.formList.value = [
       sub({ staffId: 1, staffName: '张三', disableAssessment: 1 }),
@@ -206,7 +211,7 @@ describe('报送校验链（旧 :262-322）', () => {
     ]
     view.checkSubordinatePerformanceList()
     await flushPromises()
-    const [message] = confirmSpy.mock.calls[0] as unknown as [string, string, object]
+    const [message] = confirmSpy.mock.calls[0] as [string, string, object]
     expect(message).toContain('已进行绩效考核打分人员: 无。')
     expect(message).toContain('  无需进行绩效考核打分人员: 张三、李四。')
     expect(submitMock).toHaveBeenCalledWith({ staffSize: 0, performanceCycle: 0 })
@@ -227,7 +232,8 @@ describe('报送校验链（旧 :262-322）', () => {
 
 describe('关联/取消关联部门绩效（旧 :214-242）', () => {
   it('评级存在：bindOrgPerformance 收蛇形参数 org_performance_coefficient，成功 toast 并刷新', async () => {
-    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation((() => ({})) as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
     const view = await setupView()
     await view.bindItem(sub({ staffId: 7, orgPerformanceScoreLevel: 0 }))
     await flushPromises()
@@ -238,7 +244,8 @@ describe('关联/取消关联部门绩效（旧 :214-242）', () => {
   })
 
   it('评级不存在（越界值）：toast 阻断，不调用关联接口', async () => {
-    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation((() => ({})) as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.warning>
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => fakeMsgHandle)
     const view = await setupView()
     await view.bindItem(sub({ orgPerformanceScoreLevel: 9 }))
     expect(warningSpy).toHaveBeenCalledWith('部门考核评级不存在，无法关联部门绩效')
@@ -247,7 +254,8 @@ describe('关联/取消关联部门绩效（旧 :214-242）', () => {
   })
 
   it('取消关联：参数 {staffId}，成功 toast 后端文案并刷新', async () => {
-    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation((() => ({})) as never)
+    const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+    const successSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
     const view = await setupView()
     await view.unBindItem(7)
     await flushPromises()

@@ -12,7 +12,8 @@ import {
   locateScoreField,
   projectDocumentTotals,
   scoreFieldLabel,
-  writeDocumentTotals
+  writeDocumentTotals,
+  type ScoreFormDataMap
 } from '@/modules/performance-shared/scoreFormValidation'
 import {
   validateCoefficient,
@@ -153,9 +154,9 @@ describe('T-0035 合计行投影（真实 scaffold fixture）', () => {
     writeDocumentTotals(rendererA, { self_total_score: 99 })
     expect(setFieldValue).toHaveBeenCalledWith('self_total_score', 99)
 
-    const data: Record<string, unknown> = { keep: 1 }
+    const data: ScoreFormDataMap = { keep: 1 }
     const rendererB = {
-      setFormData: vi.fn((d: Record<string, unknown>) => Object.assign(data, d)),
+      setFormData: vi.fn((d: ScoreFormDataMap) => Object.assign(data, d)),
       getFormData: vi.fn(() => ({ keep: 1, self_total_score: 0 }))
     }
     writeDocumentTotals(rendererB, { self_total_score: 99 })
@@ -165,20 +166,17 @@ describe('T-0035 合计行投影（真实 scaffold fixture）', () => {
 
   it('locateScoreField：取 widgetRef 滚动+高亮+聚焦，报告 focused/located', () => {
     const focus = vi.fn()
-    const el = {
-      scrollIntoView: vi.fn(),
-      classList: { add: vi.fn() }
-    } as unknown as HTMLElement
+    const el = document.createElement('div')
+    el.scrollIntoView = vi.fn()
+    const addClassSpy = vi.spyOn(el.classList, 'add')
     const renderer = {
       getWidgetRef: vi.fn(() => ({ $el: el, focus }))
     }
-    const root = {
-      querySelectorAll: vi.fn(() => [] as unknown as NodeListOf<Element>)
-    } as unknown as ParentNode
+    const root = document.createElement('section')
     const result = locateScoreField({ renderer, binding: 'self_kpi_1_score', highlightRoot: root })
     expect(result).toEqual({ focused: true, located: true })
     expect(el.scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
-    expect(el.classList.add).toHaveBeenCalledWith(LOCATE_HIGHLIGHT_CLASS)
+    expect(addClassSpy).toHaveBeenCalledWith(LOCATE_HIGHLIGHT_CLASS)
     expect(focus).toHaveBeenCalled()
     // 未知绑定：未聚焦未定位
     expect(locateScoreField({ renderer: { getWidgetRef: () => null }, binding: 'x' })).toEqual({

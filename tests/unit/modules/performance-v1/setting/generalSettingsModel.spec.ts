@@ -10,6 +10,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
+import type { V2SettingsPayload } from '@/api/performance-v1'
 import {
   DEADLINE_FIELDS,
   SAVE_ERROR_TEXTS,
@@ -33,7 +34,7 @@ import {
 } from '@/modules/performance-v1/composables/generalSettingsModel'
 
 /** 构造 GET /settings 的 data 载荷 */
-function payloadOf(overrides?: Record<string, unknown>): Record<string, unknown> {
+function payloadOf(overrides?: Partial<V2SettingsPayload>): V2SettingsPayload {
   return {
     settings: {
       employeeEnabled: true,
@@ -59,7 +60,7 @@ function payloadOf(overrides?: Record<string, unknown>): Record<string, unknown>
 
 /** 以解析结果派生表单（便于校验/组装用例） */
 function formFromPayload(overrides?: Partial<GeneralSettingsForm>): GeneralSettingsForm {
-  const parsed = parseSettingsResource(payloadOf() as never)
+  const parsed = parseSettingsResource(payloadOf())
   return { ...parsed.form, ...overrides }
 }
 
@@ -118,7 +119,7 @@ describe('resultPublicationChannel / applyResultPublicationChannel', () => {
 
 describe('parseSettingsResource（旧 :140-175）', () => {
   it('逐字段解析：版本/周期回显/来源周期/渠道/periodFrozen/表单', () => {
-    const parsed = parseSettingsResource(payloadOf() as never)
+    const parsed = parseSettingsResource(payloadOf())
     expect(parsed.version).toBe(3)
     expect(parsed.period).toEqual({ periodType: 'MONTHLY', periodKey: '2026-10' })
     expect(parsed.effectiveFromPeriod).toEqual({ periodType: 'MONTHLY', periodKey: '2026-09' })
@@ -139,20 +140,20 @@ describe('parseSettingsResource（旧 :140-175）', () => {
   })
 
   it('data.version 缺失回落 settings.version；非数值版本归 0（旧 :145-148）', () => {
-    const p = payloadOf() as Record<string, unknown>
+    const p = payloadOf()
     delete p.version
-    expect(parseSettingsResource(p as never).version).toBe(3)
-    expect(
-      parseSettingsResource(payloadOf({ version: 'x', settings: { version: 'y' } }) as never)
-        .version
-    ).toBe(0)
+    expect(parseSettingsResource(p).version).toBe(3)
+    const malformed = { version: 'x', settings: { version: 'y' } } as Partial<V2SettingsPayload>
+    expect(parseSettingsResource(malformed).version).toBe(0)
   })
 
   it('period 回显残缺为 null；effectiveFromPeriod 残缺为双 null（旧 :149-155）', () => {
-    const parsed = parseSettingsResource(payloadOf({ period: { periodType: 'MONTHLY' } }) as never)
+    const parsed = parseSettingsResource(
+      payloadOf({ period: { periodType: 'MONTHLY', periodKey: '' } })
+    )
     expect(parsed.period).toBeNull()
     expect(
-      parseSettingsResource(payloadOf({ effectiveFromPeriod: {} }) as never).effectiveFromPeriod
+      parseSettingsResource(payloadOf({ effectiveFromPeriod: {} })).effectiveFromPeriod
     ).toEqual({ periodType: null, periodKey: null })
   })
 
@@ -165,7 +166,7 @@ describe('parseSettingsResource（旧 :140-175）', () => {
           finalEvaluatorStaffId: null,
           inSiteRequired: false
         }
-      }) as never
+      })
     )
     expect(parsed.form.inSiteRequired).toBe(false)
     expect(parsed.form.confirmWorkdays).toBe(6)

@@ -11,7 +11,7 @@
  * - lib/vform/VFormDesigner.umd.js:72252-72290（确认框与确认后先记状态）
  * - UMD:74410-74435（保存 payload 构造）
  */
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, onUnmounted, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getForm,
@@ -44,8 +44,15 @@ import {
   type FormDesignerQuery,
   type SaveFormPayload,
   type StructureNode,
-  type TemplateDropdownItem
+  type TemplateDropdownItem,
+  type WidgetOptionsPatch
 } from './designerDocument'
+
+/** 同部门考核表列表项 */
+export interface OrgFormListItem extends PerformanceFormJson {
+  stationName?: string
+  staffName?: string
+}
 
 /** 模板确认框文案（旧 i18n 中文原文，UMD:34877） */
 const LOAD_TEMPLATE_HINT =
@@ -66,7 +73,13 @@ interface RendererApi {
   setGlobalDisabled(flag: boolean): void
 }
 
-export function useFormDesigner(query: FormDesignerQuery) {
+export function useFormDesigner(query: MaybeRefOrGetter<FormDesignerQuery>) {
+  /** 4 个互不干扰的请求序号（loadForm 与 loadFormListByOrgId 并发调用，绝不可互相作废） */
+  let formLoadSeq = 0
+  let templateTypeSeq = 0
+  let listLoadSeq = 0
+  let saveSeq = 0
+
   /** 编辑态文档（归一形态；每次结构/属性变更后整体重归一换引用） */
   const doc = ref<VFormDocument>(makeEmptyFormDocument())
   /** 结构树选中 key（稳定路径，重归一后按 key 重新解析对象） */
@@ -76,11 +89,29 @@ export function useFormDesigner(query: FormDesignerQuery) {
   /** formId 复用状态（与 templateType 独立、互不清空，UMD 同为双全局） */
   const formId = ref<string | number | undefined>(undefined)
   /** 同部门考核表列表（getFormListByOrg 的 data） */
-  const formList = ref<Array<Record<string, unknown>>>([])
+  const formList = ref<OrgFormListItem[]>([])
   /** 结构树 */
   const structureTree = computed<StructureNode[]>(() => buildStructureTree(doc.value))
   /** 预览文档：每次编辑生成新引用触发渲染层 setFormJson（renderer watch 非深监听） */
   const previewDoc = computed<VFormDocument>(() => JSON.parse(JSON.stringify(doc.value)))
+
+  /** 递增全部 4 个请求序号，作废旧员工所有未完成请求 */
+  function invalidateRequests(): void {
+    formLoadSeq += 1
+    templateTypeSeq += 1
+    listLoadSeq += 1
+    saveSeq += 1
+  }
+
+  /** 全量重置设计器状态并作废在途请求 */
+  function resetState(): void {
+    invalidateRequests()
+    doc.value = makeEmptyFormDocument()
+    selectedKey.value = ''
+    templateType.value = undefined
+    formId.value = undefined
+    formList.value = []
+  }
 
   /** 当前选中节点：kind + 字段 widget（field 时按路径即时解析） */
   const selection = computed(() => {
@@ -103,14 +134,27 @@ export function useFormDesigner(query: FormDesignerQuery) {
    * restoreTemplateType 等价：code !== -1 时 String(res2.data) 回填；
    * 失败仅 console.error 不打扰（旧 FormDesigner.vue:34-43）。
    */
-  function restoreTemplateType(): void {
-    getTemplateTypeByStaffId({ staffId: query.staffId })
+  function restoreTemplateType(targetStaffId?: string, expectedFormSeq?: number): void {
+    const seq = ++templateTypeSeq
+    getTemplateTypeByStaffId({ staffId: targetStaffId ?? toValue(query).staffId })
       .then((res2) => {
+        if (
+          seq !== templateTypeSeq ||
+          (expectedFormSeq !== undefined && expectedFormSeq !== formLoadSeq)
+        ) {
+          return
+        }
         if (res2 != null && res2.code !== -1) {
           templateType.value = res2.data != null ? String(res2.data) : ''
         }
       })
       .catch((err: unknown) => {
+        if (
+          seq !== templateTypeSeq ||
+          (expectedFormSeq !== undefined && expectedFormSeq !== formLoadSeq)
+        ) {
+          return
+        }
         console.error('[FormDesigner] getTemplateTypeByStaffId 失败:', err)
       })
   }
@@ -129,16 +173,22 @@ export function useFormDesigner(query: FormDesignerQuery) {
    *   catch 渲染错误响应体属 LI-048 技术债，新实现消除）。
    */
   function loadForm(): void {
-    getForm({ staffId: query.staffId, entId: query.entId })
+    const currentQuery = toValue(query)
+    const seq = ++formLoadSeq
+    templateTypeSeq += 1
+    getForm({ staffId: currentQuery.staffId, entId: currentQuery.entId })
       .then((res) => {
+        if (seq !== formLoadSeq) return
         if (isPerformanceMissingResult(res)) {
           showEmptyDocument()
           return
         }
         doc.value = normalizeVFormDocument(res)
-        restoreTemplateType()
+        selectedKey.value = ''
+        restoreTemplateType(currentQuery.staffId, seq)
       })
       .catch((err: unknown) => {
+        if (seq !== formLoadSeq) return
         console.error('[FormDesigner] loadForm 失败:', err)
         ElMessage.error('加载考核表失败: ' + errorMessageOf(err))
       })
@@ -146,11 +196,15 @@ export function useFormDesigner(query: FormDesignerQuery) {
 
   /** 同部门考核表列表（旧 FormDesigner.vue:82-92，失败仅 console） */
   function loadFormListByOrgId(): void {
-    getFormListByOrg({ orgId: query.orgId })
+    const currentQuery = toValue(query)
+    const seq = ++listLoadSeq
+    getFormListByOrg({ orgId: currentQuery.orgId })
       .then((res) => {
-        formList.value = (Array.isArray(res) ? res : []) as Array<Record<string, unknown>>
+        if (seq !== listLoadSeq) return
+        formList.value = (Array.isArray(res) ? res : []) as OrgFormListItem[]
       })
       .catch((err: unknown) => {
+        if (seq !== listLoadSeq) return
         console.error('[FormDesigner] loadFormListByOrgId 失败:', err)
       })
   }
@@ -182,6 +236,7 @@ export function useFormDesigner(query: FormDesignerQuery) {
    * 失败 error 提示（旧 FormDesigner.vue:94-106）。取消不发请求不记状态。
    */
   async function loadTemplate(item: TemplateDropdownItem): Promise<void> {
+    const preConfirmFormSeq = formLoadSeq
     try {
       await ElMessageBox.confirm(LOAD_TEMPLATE_HINT, '提示', {
         confirmButtonText: '确定',
@@ -190,7 +245,11 @@ export function useFormDesigner(query: FormDesignerQuery) {
     } catch {
       return // 用户取消（UMD:72272-72274）
     }
-    const request = resolveTemplateLoadRequest(item, query)
+    if (preConfirmFormSeq !== formLoadSeq) return
+    const currentQuery = toValue(query)
+    const reqSeq = ++formLoadSeq
+    templateTypeSeq += 1
+    const request = resolveTemplateLoadRequest(item, currentQuery)
     // 确认后先记状态：带 templateType 记 templateType，否则带 formId 记 formId；互不清空
     if (request.params.templateType != null) {
       templateType.value = request.params.templateType
@@ -199,10 +258,12 @@ export function useFormDesigner(query: FormDesignerQuery) {
     }
     try {
       const formJson = await postTemplateByUrl(request.url, request.params)
+      if (reqSeq !== formLoadSeq) return
       doc.value = normalizeVFormDocument(formJson ?? {})
       selectedKey.value = ''
       ElMessage.success('模板加载成功')
     } catch (err: unknown) {
+      if (reqSeq !== formLoadSeq) return
       ElMessage.error('模板加载失败: ' + errorMessageOf(err))
     }
   }
@@ -284,7 +345,7 @@ export function useFormDesigner(query: FormDesignerQuery) {
   }
 
   /** 属性面板变更（收敛属性集 patch；未编辑 options 键原样保留） */
-  function updateSelectedOptions(patch: Record<string, unknown>): void {
+  function updateSelectedOptions(patch: WidgetOptionsPatch): void {
     const sel = selection.value
     if (!sel || sel.kind !== 'field' || !sel.widget) return
     applyEdit(() => {
@@ -300,22 +361,32 @@ export function useFormDesigner(query: FormDesignerQuery) {
    * → POST saveForm → 成功提示 + history.back()。
    */
   function saveFormToServer(): void {
+    const currentQuery = toValue(query)
+    const reqSeq = saveSeq
     const raw: SaveFormPayload = {
       jsonContent: serializeFormJsonContent(doc.value),
-      staffId: query.staffId,
-      createMan: query.createMan,
-      entId: query.entId,
+      staffId: currentQuery.staffId,
+      createMan: currentQuery.createMan,
+      entId: currentQuery.entId,
       templateType: templateType.value ?? '',
       formId: formId.value ?? ''
     }
     saveForm(cleanSaveFormPayload(raw))
       .then(() => {
+        if (reqSeq !== saveSeq) return
         ElMessage.success('保存成功')
         window.history.back()
       })
       .catch((err: unknown) => {
+        if (reqSeq !== saveSeq) return
         ElMessage.error('保存失败: ' + errorMessageOf(err))
       })
+  }
+
+  if (getCurrentInstance()) {
+    onUnmounted(() => {
+      invalidateRequests()
+    })
   }
 
   return {
@@ -335,7 +406,8 @@ export function useFormDesigner(query: FormDesignerQuery) {
     addRow,
     deleteSelected,
     updateSelectedOptions,
-    saveFormToServer
+    saveFormToServer,
+    resetState
   }
 }
 

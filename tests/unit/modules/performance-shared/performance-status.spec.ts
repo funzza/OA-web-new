@@ -26,7 +26,7 @@ describe('T-0035 determinePerformanceStatus 决策表', () => {
   const base = {
     settingsExtend: { enableEmployeePerformance: true },
     personalSetting: { ratingFormId: 'f1' },
-    formData: {} as Record<string, unknown>
+    formData: {}
   }
 
   it('全局未启用（按周期选启用字段：月度 enableEmployeePerformance）→ DISABLED_GLOBAL', () => {
@@ -161,24 +161,31 @@ describe('T-0035 getSubordinateStatus 与 isSubordinateNotAssessable', () => {
 })
 
 describe('T-0035 等级制展示与转义', () => {
-  it('isGradeEvaluationType：evaluationType 优先，fallback templateType===3', () => {
+  it('isGradeEvaluationType：evaluationType 优先，fallback templateType===3，空串不吞回退', () => {
     expect(isGradeEvaluationType({ evaluationType: 1 })).toBe(true)
     expect(isGradeEvaluationType({ evaluationType: 0 })).toBe(false)
     expect(isGradeEvaluationType({ templateType: TEMPLATE_TYPE.OWNED_GRASSROOTS })).toBe(true)
+    expect(
+      isGradeEvaluationType({ evaluationType: '', templateType: TEMPLATE_TYPE.OWNED_GRASSROOTS })
+    ).toBe(true)
     expect(isGradeEvaluationType({})).toBe(false)
   })
 
-  it('resolveGradeDisplay：displayResult > gradeName > gradeValue 查表 > 原值', () => {
+  it('resolveGradeDisplay：displayResult > gradeName > gradeValue 查表 > 原值，空串视为空', () => {
     expect(resolveGradeDisplay({ displayResult: 'A', gradeName: 'B', gradeValue: 1 })).toBe('A')
     expect(resolveGradeDisplay({ gradeName: 'B', gradeValue: 2 })).toBe('B')
     expect(resolveGradeDisplay({ gradeValue: 1 })).toBe('A')
     expect(resolveGradeDisplay({ gradeValue: 99 })).toBe(99)
+    expect(resolveGradeDisplay({ gradeValue: '' })).toBeUndefined()
     expect(resolveGradeDisplay({})).toBeUndefined()
   })
 
-  it('getScoreDisplay：等级制/分数制统一展示', () => {
+  it('getScoreDisplay：等级制/分数制统一展示，空串兜底 -', () => {
     expect(getScoreDisplay({ evaluationType: 1, gradeValue: 2 })).toBe('B')
+    expect(getScoreDisplay({ evaluationType: 1, gradeValue: '', totalScore: 2 })).toBe('B')
+    expect(getScoreDisplay({ evaluationType: 1, gradeValue: '' })).toBe('-')
     expect(getScoreDisplay({ evaluationType: 0, totalScore: 88.5 })).toBe(88.5)
+    expect(getScoreDisplay({ evaluationType: 0, totalScore: '' })).toBe('-')
     expect(getScoreDisplay({ evaluationType: 0 })).toBe('-')
     expect(getScoreDisplay({ templateType: 3 })).toBe('-')
   })

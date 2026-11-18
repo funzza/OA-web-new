@@ -53,7 +53,7 @@ function isResultLike(value: unknown): value is PreservedFailedResultLike {
 export function carriesResultBody(rejection: unknown): boolean {
   if (!rejection || typeof rejection !== 'object') return false
   if (!isResultLike(rejection)) return false
-  if ('raw' in (rejection as Record<string, unknown>)) {
+  if ('raw' in rejection) {
     return isResultLike((rejection as { raw?: unknown }).raw)
   }
   return true
@@ -85,7 +85,7 @@ export function failedResultRecordOf(value: unknown): PreservedFailedResultLike 
  *   isUnknownResultError 经 `.raw` 形状判别仍判「业务结果未知」）。
  */
 export function preservedResultOf(error: unknown): unknown {
-  if (error && typeof error === 'object' && 'raw' in (error as Record<string, unknown>)) {
+  if (error && typeof error === 'object' && 'raw' in error) {
     const raw = (error as { raw?: unknown }).raw
     if (isResultLike(raw)) return raw
   }

@@ -10,9 +10,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { h, type Component } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createMemoryHistory, createRouter, RouterView, type Router } from 'vue-router'
+import {
+  createMemoryHistory,
+  createRouter,
+  RouterView,
+  type NavigationFailure,
+  type Router
+} from 'vue-router'
 import { createPinia, type Pinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import * as settingsApi from '@/api/performance-v1/settings'
@@ -20,10 +26,15 @@ import * as formBuilderApi from '@/api/performance-v1/form-builder'
 import * as orgApi from '@/api/performance-v1/org'
 import * as departmentApi from '@/api/performance-v1/department'
 import * as v2SettingsApi from '@/api/performance-v1/v2-settings'
-import type { V2UpdateSettingsPayload } from '@/api/performance-v1/v2-settings'
+import type {
+  V2SettingsPayload,
+  V2SettingsResource,
+  V2UpdateSettingsPayload
+} from '@/api/performance-v1/v2-settings'
 import { SAVE_ERROR_TEXTS } from '@/modules/performance-v1/composables/generalSettingsModel'
 import { performanceV1Routes } from '@/modules/performance-v1/routes'
 import { useAuthStore } from '@/stores/auth'
+import type { UserInfo } from '@/api/sys/types'
 import { performanceSharedSettingsExtend } from './fixtures'
 
 // 本文件 33 个用例全部经 mountAt 真实挂载视图（Element Plus 全量插件 +
@@ -32,7 +43,10 @@ import { performanceSharedSettingsExtend } from './fixtures'
 // （vi.setConfig 作用域为当前文件，不改全局配置）。
 vi.setConfig({ testTimeout: 60_000 })
 
-function pageOf<T>(list: T[], overrides?: Record<string, unknown>) {
+function pageOf<T>(
+  list: T[],
+  overrides?: { total?: number; pageSize?: number; pages?: number; pageNum?: number }
+) {
   return {
     list,
     total: list.length,
@@ -47,24 +61,14 @@ function pageOf<T>(list: T[], overrides?: Record<string, unknown>) {
  * 选人弹窗替身：公共层 OaStaffPickerDialog 打开即请求人员与机构树，
  * 单测以同名 stub 承接 v-model 与 confirm 回传（查询+单选回传 staffId+姓名）。
  */
-const StaffPickerStub = defineComponent({
+const StaffPickerStub: Component = {
   name: 'OaStaffPickerDialog',
-  props: { modelValue: Boolean, title: String },
+  props: {
+    modelValue: { type: Boolean, default: false },
+    title: { type: String, default: '' }
+  },
   emits: ['update:modelValue', 'confirm', 'cancel'],
   setup: () => () => h('div', { class: 'staff-picker-stub' })
-})
-
-/** PUT 请求体内 settings 的断言视图 */
-interface SavedSettingsView {
-  employeeEnabled: boolean
-  departmentEnabled: boolean
-  selfReportRule: { kind: string; n: number; of: string }
-  mutualDeadlineRule: { kind: string; n: number; of: string }
-  confirmWorkdays: number | null
-  displayScale: number
-  finalEvaluatorStaffId: number
-  inSiteRequired: boolean
-  externalChannels: string[]
 }
 
 let router: Router
@@ -75,13 +79,16 @@ async function mountAt(path: string, pinia: Pinia = createPinia()) {
   router = createRouter({ history: createMemoryHistory(), routes: performanceV1Routes })
   await router.push(path)
   await router.isReady()
-  wrapper = mount(defineComponent({ setup: () => () => h(RouterView) }), {
-    global: {
-      plugins: [ElementPlus, pinia, router],
-      stubs: { OaStaffPickerDialog: StaffPickerStub }
-    },
-    attachTo: document.body
-  })
+  wrapper = mount(
+    { setup: () => () => h(RouterView) },
+    {
+      global: {
+        plugins: [ElementPlus, pinia, router],
+        stubs: { OaStaffPickerDialog: StaffPickerStub }
+      },
+      attachTo: document.body
+    }
+  )
   await flushPromises()
   return wrapper
 }
@@ -92,8 +99,16 @@ function findButtonByText(text: string) {
 
 async function clickButton(text: string) {
   const button = findButtonByText(text)
-  expect(button, `按钮 ${text} 应存在`).toBeTruthy()
-  await button?.trigger('click')
+  if (button) {
+    await button.trigger('click')
+    await flushPromises()
+    return
+  }
+  const domBtn = Array.from(document.body.querySelectorAll('button')).find(
+    (btn) => btn.textContent?.trim() === text
+  )
+  expect(domBtn, `按钮 ${text} 应存在`).toBeTruthy()
+  domBtn?.click()
   await flushPromises()
 }
 
@@ -112,10 +127,13 @@ beforeEach(() => {
   vi.clearAllMocks()
   sessionStorage.clear()
   document.body.innerHTML = ''
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
+  vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'warning').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(
+    'confirm' as Awaited<ReturnType<typeof ElMessageBox.confirm>>
+  )
 
   vi.spyOn(settingsApi, 'getSettingsExtend').mockResolvedValue({
     ...performanceSharedSettingsExtend
@@ -256,7 +274,9 @@ describe('EmployeeSettingView（旧 setting/EmployeeSetting.vue）', () => {
   it('「配置」写行缓存并携带 staffId/curPage 跳详情（旧 :466-473）', async () => {
     vi.spyOn(formBuilderApi, 'pageList').mockResolvedValue(pageOf(rows))
     await mountAt('/performance/EmployeeSetting')
-    const pushSpy = vi.spyOn(router, 'push').mockResolvedValue(undefined as never)
+    const pushSpy = vi
+      .spyOn(router, 'push')
+      .mockResolvedValue(undefined as void | NavigationFailure | undefined)
 
     await clickButton('配置')
 
@@ -299,7 +319,7 @@ describe('EmployeeSettingView（旧 setting/EmployeeSetting.vue）', () => {
     auth.userInfo = {
       orgId: 42,
       roleDtoList: [{ roleName: '绩效考核表配置角色' }]
-    } as never
+    } as Partial<UserInfo> as UserInfo
     const rowsByOrg = [{ ...rows[0] }]
     vi.spyOn(formBuilderApi, 'pageListByOrgId').mockResolvedValue(rowsByOrg)
     await mountAt('/performance/EmployeeSetting', pinia)
@@ -452,9 +472,11 @@ describe('DepartmentSettingView（旧 setting/DepartmentSetting.vue）', () => {
 
     await clickButton('添加评审部门')
     expect(departmentApi.getOptionalList).toHaveBeenCalledWith({ evaluatedOrgId: 11 })
-    expect(wrapper?.text()).toContain('添加评审部门')
+    expect(document.body.textContent).toContain('添加评审部门')
 
-    const checkbox = wrapper?.findAll('.el-checkbox').find((item) => item.text().includes('审计部'))
+    const checkbox = wrapper
+      ?.findAllComponents({ name: 'ElCheckbox' })
+      .find((item) => item.text().includes('审计部'))
     expect(checkbox, '审计部候选应渲染').toBeTruthy()
     await checkbox?.find('input').setValue(true)
     await flushPromises()
@@ -466,6 +488,81 @@ describe('DepartmentSettingView（旧 setting/DepartmentSetting.vue）', () => {
     })
     expect(ElMessage.success).toHaveBeenCalledWith('评审部门保存成功')
     expect(departmentApi.relationPageList).toHaveBeenCalledTimes(2)
+  })
+
+  it('添加评审部门：部门 A 勾选取消后打开部门 B 无残留勾选，且迟到候选不覆盖当前部门', async () => {
+    const twoEnabledRows = [
+      relationRows[0],
+      {
+        ...relationRows[0],
+        evaluatedOrgId: 13,
+        evaluatedOrgName: '人事部',
+        headName: '周九'
+      }
+    ]
+    vi.spyOn(departmentApi, 'relationPageList').mockResolvedValue(pageOf(twoEnabledRows))
+    let resolveDeptA: (
+      list: Awaited<ReturnType<typeof departmentApi.getOptionalList>>
+    ) => void = () => {}
+    vi.spyOn(departmentApi, 'getOptionalList').mockImplementation(({ evaluatedOrgId }) => {
+      if (evaluatedOrgId === 11) {
+        return new Promise((resolve) => {
+          resolveDeptA = resolve
+        })
+      }
+      return Promise.resolve([
+        { evaluatedOrgId: 31, evaluatedOrgName: '审计部' },
+        { evaluatedOrgId: 33, evaluatedOrgName: '采购部' }
+      ])
+    })
+    await mountAt('/performance/DepartmentSetting')
+
+    const addButtons =
+      wrapper?.findAll('button').filter((b) => b.text().trim() === '添加评审部门') ?? []
+    expect(addButtons).toHaveLength(2)
+    await addButtons[0].trigger('click')
+    await flushPromises()
+    resolveDeptA([{ evaluatedOrgId: 31, evaluatedOrgName: '审计部' }])
+    await flushPromises()
+
+    const checkboxA = wrapper
+      ?.findAllComponents({ name: 'ElCheckbox' })
+      .find((item) => item.text().includes('审计部'))
+    await checkboxA?.find('input').setValue(true)
+    await flushPromises()
+    await clickButton('取消')
+
+    // 验证部门 A 迟到响应与前次勾选均不污染部门 B
+    vi.spyOn(departmentApi, 'getOptionalList').mockImplementation(({ evaluatedOrgId }) =>
+      evaluatedOrgId === 11
+        ? new Promise((resolve) => {
+            resolveDeptA = resolve
+          })
+        : Promise.resolve([
+            { evaluatedOrgId: 31, evaluatedOrgName: '审计部' },
+            { evaluatedOrgId: 33, evaluatedOrgName: '采购部' }
+          ])
+    )
+    await addButtons[0].trigger('click')
+    await clickButton('取消')
+    await addButtons[1].trigger('click')
+    await flushPromises()
+    resolveDeptA([{ evaluatedOrgId: 99, evaluatedOrgName: '过期部门' }])
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain('过期部门')
+    const checkboxesB = wrapper?.findAllComponents({ name: 'ElCheckbox' }) ?? []
+    const auditInB = checkboxesB.find((item) => item.text().includes('审计部'))
+    expect((auditInB?.find('input').element as HTMLInputElement).checked).toBe(false)
+
+    const purchaseInB = checkboxesB.find((item) => item.text().includes('采购部'))
+    await purchaseInB?.find('input').setValue(true)
+    await flushPromises()
+    await clickButton('确定')
+    expect(departmentApi.setMutualEvaluationRelation).toHaveBeenCalledWith({
+      evaluatedOrgId: 13,
+      evaluatingOrgIdList: [33]
+    })
   })
 
   it('部门考核未启用：倒计时守卫且不查关系列表（旧 :110-113/:224-231）', async () => {
@@ -627,9 +724,11 @@ describe('EmployeeConfigDetailView（旧 setting/EmployeeConfigDetail.vue）', (
   it('查看/编辑考核表跳转 query（旧 :465-483）', async () => {
     const pinia = createPinia()
     const auth = useAuthStore(pinia)
-    auth.userInfo = { staffId: 99 } as never
+    auth.userInfo = { staffId: 99 } as Partial<UserInfo> as UserInfo
     await mountDetail(pinia)
-    const pushSpy = vi.spyOn(router, 'push').mockResolvedValue(undefined as never)
+    const pushSpy = vi
+      .spyOn(router, 'push')
+      .mockResolvedValue(undefined as void | NavigationFailure | undefined)
 
     await clickButton('查看')
     expect(pushSpy).toHaveBeenLastCalledWith({
@@ -671,7 +770,9 @@ describe('EmployeeConfigDetailView（旧 setting/EmployeeConfigDetail.vue）', (
 
   it('返回：写回页码缓存并跳列表（旧 :410-414）', async () => {
     await mountDetail()
-    const pushSpy = vi.spyOn(router, 'push').mockResolvedValue(undefined as never)
+    const pushSpy = vi
+      .spyOn(router, 'push')
+      .mockResolvedValue(undefined as void | NavigationFailure | undefined)
 
     await clickButton('返回')
 
@@ -682,10 +783,66 @@ describe('EmployeeConfigDetailView（旧 setting/EmployeeConfigDetail.vue）', (
     })
     expect(pushSpy).toHaveBeenCalledWith({ path: '/performance/EmployeeSetting' })
   })
+
+  it('同路径 route.query.staffId 切换：全状态重置并重新拉取（含未保存快照与弹窗）', async () => {
+    vi.spyOn(settingsApi, 'getStaffAssessmentRule').mockImplementation(async ({ staffId }) => {
+      if (String(staffId) === '7') {
+        return {
+          contentType: 0,
+          evaluationType: 1,
+          carryForwardEnabled: 1,
+          gradeScaleCode: 'COLLECTION_GROUP_GRADE'
+        }
+      }
+      return {
+        contentType: 1,
+        evaluationType: 1,
+        carryForwardEnabled: 1,
+        gradeScaleCode: null
+      }
+    })
+    await mountDetail()
+    expect(wrapper?.text()).toContain('催收等级方案')
+    expect(findButtonByText('保存规则')?.attributes('disabled')).toBeUndefined()
+    await clickButton('修改考核人')
+    expect(wrapper?.findComponent({ name: 'OaStaffPickerDialog' }).props('modelValue')).toBe(true)
+
+    sessionStorage.setItem(
+      'performance_employee_config_row_8',
+      JSON.stringify({
+        staffId: 8,
+        staffName: '周九',
+        orgName: '市场部',
+        stationName: '主管',
+        jobLevel: 0,
+        disableAssessment: 0,
+        performanceCycle: 0,
+        formId: 'F8',
+        entId: 2,
+        orgId: 4,
+        contentType: 1,
+        evaluationType: 1,
+        carryForwardEnabled: 1,
+        evaluatorStaff: ''
+      })
+    )
+    await router.push('/performance/EmployeeConfigDetail?staffId=8&curPage=2')
+    await flushPromises()
+
+    const text = wrapper?.text() ?? ''
+    expect(settingsApi.getStaffAssessmentRule).toHaveBeenLastCalledWith({ staffId: 8 })
+    expect(text).toContain('周九')
+    expect(text).toContain('市场部')
+    expect(text).toContain('默认等级方案')
+    expect(text).not.toContain('李四')
+    expect(text).not.toContain('催收等级方案')
+    expect(findButtonByText('保存规则')?.attributes('disabled')).toBeDefined()
+    expect(wrapper?.findComponent({ name: 'OaStaffPickerDialog' }).props('modelValue')).toBe(false)
+  })
 })
 
 describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）', () => {
-  const settingsPayload = {
+  const settingsPayload: V2SettingsPayload = {
     settings: {
       employeeEnabled: true,
       departmentEnabled: false,
@@ -706,7 +863,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
   }
 
   it('周期发现（CONFIG 入口）→ 自动读取所选周期 → 渲染三卡片与版本提示', async () => {
-    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload as never)
+    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload)
     await mountAt('/performance/settings/general')
 
     expect(v2SettingsApi.discoverPeriods).toHaveBeenCalledWith({ entryClass: 'CONFIG' })
@@ -727,7 +884,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
   })
 
   it('保存：PUT 目标=所选周期，payload 结构与 expectedVersion（旧 :351-392；model :261-285）', async () => {
-    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload as never)
+    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload)
     await mountAt('/performance/settings/general')
 
     await clickButton('保存')
@@ -736,7 +893,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
     const payload = lastSavedPayload()
     expect(payload.effectiveFromPeriod).toEqual({ periodType: 'MONTHLY', periodKey: '2026-10' })
     expect(payload.expectedVersion).toBe(3)
-    const saved = payload.settings as unknown as SavedSettingsView
+    const saved: V2SettingsResource = payload.settings
     expect(saved.employeeEnabled).toBe(true)
     expect(saved.departmentEnabled).toBe(false)
     expect(saved.selfReportRule).toEqual({
@@ -760,7 +917,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
   })
 
   it('缩短截止：确认后保存，取消则不发请求（旧 :469-486）', async () => {
-    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload as never)
+    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload)
     await mountAt('/performance/settings/general')
 
     // 部门互评截止 4 → 3（保持顺序校验通过）
@@ -776,8 +933,8 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
       '缩短截止日期确认',
       expect.objectContaining({ type: 'warning' })
     )
-    const shortenedSaved = lastSavedPayload().settings as unknown as SavedSettingsView
-    expect(shortenedSaved.mutualDeadlineRule.n).toBe(3)
+    const shortenedSaved: V2SettingsResource = lastSavedPayload().settings
+    expect(shortenedSaved.mutualDeadlineRule?.n).toBe(3)
 
     // 取消缩短：不发请求。保存成功后表单已重读回 4，再改 3 并取消确认
     vi.mocked(v2SettingsApi.updateV2Settings).mockClear()
@@ -792,7 +949,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
   })
 
   it('版本冲突：映射文案 + 可选重读（旧 :400-420）', async () => {
-    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload as never)
+    vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue(settingsPayload)
     vi.spyOn(v2SettingsApi, 'updateV2Settings').mockRejectedValueOnce({
       name: 'BusinessError',
       message: '配置已被他人更新',
@@ -816,7 +973,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
     vi.spyOn(v2SettingsApi, 'getV2Settings').mockResolvedValue({
       ...settingsPayload,
       period: { periodType: 'MONTHLY', periodKey: '2026-09' }
-    } as never)
+    })
     await mountAt('/performance/settings/general')
 
     expect(wrapper?.text()).toContain('服务器返回的配置周期与请求目标不一致，请重试')
@@ -828,7 +985,7 @@ describe('GeneralSettingsView（旧 setting/GeneralSettings.vue，V2 内核）',
       ...settingsPayload,
       version: 0,
       effectiveFromPeriod: { periodType: 'MONTHLY', periodKey: '2026-09' }
-    } as never)
+    })
     await mountAt('/performance/settings/general')
 
     const text = wrapper?.text() ?? ''

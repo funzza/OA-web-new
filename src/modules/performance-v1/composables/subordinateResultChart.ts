@@ -12,11 +12,186 @@
  * notMerge setOption 等价更新（陈旧性一致，见核对表差异说明 4）。
  */
 import type { EChartsOption } from 'echarts'
-import type { MonthlyBarDatum } from './subordinateResultPure'
-import type { AnnualLineSeries } from './subordinateResultPure'
+import type { AnnualPerformanceItem } from '@/api/performance-v1'
+import {
+  SEMANTIC_PALETTE_INDEX,
+  looseGte,
+  looseLt,
+  type AnnualTableRow,
+  type DisplayScalarValue,
+  type MonthStats,
+  type MonthlyItem,
+  type ScoreInputValue
+} from './subordinateResultPure'
+
+/** 年度折线图标签配置 */
+export interface AnnualLineSeriesLabel {
+  show: boolean
+  position?: 'bottom' | 'top' | 'left' | 'right' | 'inside'
+  fontSize?: number
+  color?: string
+}
+
+/** 年度折线图末端标签配置 */
+export interface AnnualLineSeriesEndLabel {
+  show: boolean
+  color?: string
+  formatter?: (params: { seriesName: string | number | null | undefined }) => string
+}
+
+/** 年度折线序列项（echarts line series 形状，旧 :718-742） */
+export interface AnnualLineSeries {
+  type: 'line'
+  data: Array<number | string | null>
+  name: string
+  label: AnnualLineSeriesLabel
+  endLabel: AnnualLineSeriesEndLabel
+  lineStyle: { color?: string }
+}
+
+/** 按下标循环取色盘色（空色盘返回 undefined，echarts 回退内置默认色） */
+export function paletteColorAt(palette: string[], index: number): string | undefined {
+  if (palette.length === 0) return undefined
+  return palette[index % palette.length]
+}
+
+/**
+ * 年度折线序列（旧 :718-742）：name=orgName_stationName-staffName（undefined 拼入字符串，
+ * 与旧 `+` 行为一致）；lineStyle/label/endLabel 色按员工序号令牌色盘循环（替代旧 30 色表）；
+ * label.fontSize 20 与颜色上提为 echarts 5 等价写法（旧 label.textStyle 层级写法）。
+ */
+export function buildAnnualLineSeries(
+  item: AnnualPerformanceItem,
+  staffPerformanceIndex: number,
+  palette: string[]
+): AnnualLineSeries {
+  const monthlyScoresWithoutFirst = [
+    ...(item.monthlyScores as Array<number | string | null>)
+  ].slice(1)
+  const color = paletteColorAt(palette, staffPerformanceIndex)
+  return {
+    type: 'line',
+    data: monthlyScoresWithoutFirst,
+    name: `${item.orgName}_${item.stationName}-${item.staffName}`,
+    label: { show: false, position: 'bottom', fontSize: 20, color },
+    endLabel: {
+      show: false,
+      color,
+      formatter: (params: { seriesName: string | number | null | undefined }) =>
+        `${params.seriesName}`
+    },
+    lineStyle: { color }
+  }
+}
+
+/**
+ * 年度图例过滤（旧 :750-773 setShowAnnualDrawSeries）：按勾选行取 annualDrawSeries[index]
+ * 并按开关设置 label/endLabel show。
+ */
+export function selectAnnualDrawSeries(
+  annualList: AnnualTableRow[],
+  annualDrawSeries: AnnualLineSeries[],
+  showScore: boolean,
+  showName: boolean
+): AnnualLineSeries[] {
+  const result: AnnualLineSeries[] = []
+  annualList.forEach((item, index) => {
+    if (!item.checked) return
+    const pushItem = annualDrawSeries[index]
+    if (!pushItem) return
+    result.push({
+      ...pushItem,
+      label: { ...pushItem.label, show: showScore },
+      endLabel: { ...pushItem.endLabel, show: showName }
+    })
+  })
+  return result
+}
+
+/** 柱状图单柱数据（含语义着色 itemStyle，旧 :810-814 seriesData 形状） */
+export interface MonthlyBarDatum {
+  value: ScoreInputValue
+  itemStyle: { color?: string }
+}
+
+/** 柱状图数据（x 轴 staffName 列表 + 柱集合，旧 :809-817 generateChartData） */
+export interface MonthlyBarData {
+  xAxisData: Array<string | null | undefined>
+  seriesData: MonthlyBarDatum[]
+}
+
+/** 柱色语义策略（旧 :798-803 getColorStrategy：严格 === 判 max/min，再 >=avg 分琥珀/紫） */
+export function resolveScoreColor(
+  allScoreTotal: ScoreInputValue,
+  stats: MonthStats,
+  palette: string[]
+): string | undefined {
+  if (allScoreTotal === stats.maxScore) {
+    return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.HIGH_SCORE)
+  }
+  if (allScoreTotal === stats.minScore) {
+    return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.LOW_SCORE)
+  }
+  if (looseGte(allScoreTotal, stats.avgScore)) {
+    return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.ABOVE_AVERAGE)
+  }
+  return paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.BELOW_AVERAGE)
+}
+
+/** 柱状图数据装配（condition 未命中的柱用默认灰，旧 :809-817） */
+export function generateChartData(
+  list: MonthlyItem[],
+  stats: MonthStats,
+  palette: string[],
+  condition: (item: MonthlyItem) => boolean = () => true
+): MonthlyBarData {
+  const xAxisData = list.map((item) => item.staffName)
+  const seriesData = list.map((item) => ({
+    value: item.allScoreTotal,
+    itemStyle: condition(item)
+      ? { color: resolveScoreColor(item.allScoreTotal, stats, palette) }
+      : { color: paletteColorAt(palette, SEMANTIC_PALETTE_INDEX.DEFAULT) }
+  }))
+  return { xAxisData, seriesData }
+}
+
+/** monthlyDrawMode 0-4 分支装配（旧 :775-847 setMonthlyDrawData 五分支） */
+export function buildMonthlyBarData(
+  list: MonthlyItem[],
+  mode: number,
+  stats: MonthStats,
+  palette: string[]
+): MonthlyBarData {
+  switch (mode) {
+    case 1:
+      return generateChartData(
+        list,
+        stats,
+        palette,
+        (item) => item.allScoreTotal === stats.maxScore
+      )
+    case 2:
+      return generateChartData(
+        list,
+        stats,
+        palette,
+        (item) => item.allScoreTotal === stats.minScore
+      )
+    case 3:
+      return generateChartData(list, stats, palette, (item) =>
+        looseGte(item.allScoreTotal, stats.avgScore)
+      )
+    case 4:
+      return generateChartData(list, stats, palette, (item) =>
+        looseLt(item.allScoreTotal, stats.avgScore)
+      )
+    default:
+      return generateChartData(list, stats, palette)
+  }
+}
 
 /** 严格 HTML 转义（String 化后转义，null → 'null'，与旧模板字符串插值显示一致；仅防注入） */
-function escapeHtmlStrict(value: unknown): string {
+function escapeHtmlStrict(value: DisplayScalarValue): string {
   return String(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -33,16 +208,16 @@ function readCssToken(tokenName: string): string | undefined {
 }
 
 export interface MonthlyBarOptionInput {
-  xAxisData: unknown[]
+  xAxisData: Array<string | null | undefined>
   seriesData: MonthlyBarDatum[]
   /** markLine 标签文案「平均分」+ avgScore（旧 BarChart.vue:107-109） */
-  avgScore: unknown
+  avgScore: ScoreInputValue
   /**
    * tooltip 按 dataIndex 反查行数据（旧 BarChart.vue:56-71 活引用 this.dataList=monthlyList，
    * 受明细过滤影响——旧行为错位/越界时 hover 抛 TypeError 不显示 tooltip；新实现返回空串、
    * 经 echarts TooltipHTMLContent.show 的 innerHTML 判空同样不显示，可观察等价）。
    */
-  getTooltipRow: (index: number) => Record<string, unknown> | undefined
+  getTooltipRow: (index: number) => MonthlyItem | undefined
 }
 
 /** 月度柱状图 option（旧 BarChart.vue:46-114 逐项对应；字段值经转义拼接，文案逐字保留） */
@@ -63,7 +238,7 @@ export function buildMonthlyBarOption(input: MonthlyBarOptionInput): EChartsOpti
         const obj = input.getTooltipRow(index)
         // 行缺失（monthlyList 受明细过滤后下标越界）：旧抛 TypeError 不显示，空串同样不显示
         if (!obj) return ''
-        const rows: Array<[string, unknown]> = [
+        const rows: Array<[string, DisplayScalarValue]> = [
           ['部门', obj.orgName],
           ['姓名', obj.staffName],
           ['岗位', obj.stationName],
@@ -96,7 +271,7 @@ export function buildMonthlyBarOption(input: MonthlyBarOptionInput): EChartsOpti
     series: [
       {
         type: 'bar',
-        data: input.seriesData as never,
+        data: input.seriesData as Array<{ value: number | string; itemStyle?: { color?: string } }>,
         label: {
           show: true,
           position: 'top',
@@ -176,7 +351,7 @@ export function buildAnnualLineOption(input: AnnualLineOptionInput): EChartsOpti
         saveAsImage: {}
       }
     },
-    series: input.drawSeries as never,
+    series: input.drawSeries as NonNullable<EChartsOption['series']>,
     color: input.colors
   }
 }

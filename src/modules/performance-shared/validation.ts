@@ -28,24 +28,24 @@ export interface SchemeValidationError {
 
 /** 个人方案区间项 */
 export interface PersonalSchemeItem {
+  id?: number | string | null
   minInclusive?: number | string | null
   maxInclusive?: number | string | null
   grade?: string | null
   coefficient?: string | null
   description?: string | null
   sort?: number | null
-  [key: string]: unknown
 }
 
 /** 部门方案等级项 */
 export interface DepartmentSchemeItem {
+  id?: number | string | null
   code?: string | null
   name?: string | null
   coefficient?: string | null
   category?: string | null
   description?: string | null
   sort?: number | null
-  [key: string]: unknown
 }
 
 /**

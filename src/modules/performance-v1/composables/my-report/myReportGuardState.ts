@@ -39,9 +39,8 @@ export interface ReportGuardResult {
 }
 
 /** 截止时间是否已过：now > deadline（旧 :397-401） */
-export function isDeadlinePassed(deadlineStr: string | undefined): boolean {
+export function isDeadlinePassed(deadlineStr: string | undefined, now: Date = new Date()): boolean {
   const deadline = new Date(deadlineStr ?? '')
-  const now = new Date()
   return now > deadline
 }
 
@@ -51,7 +50,10 @@ export function isDeadlinePassed(deadlineStr: string | undefined): boolean {
  * 未配置表单 → 个人停用；全部通过时 leaderFormFillInTime 非空置 alreadyScored
  * （旧 :386-390，不返回 false，仍放行渲染）。
  */
-export function resolveReportGuardState(input: ReportGuardInput): ReportGuardResult {
+export function resolveReportGuardState(
+  input: ReportGuardInput,
+  now: Date = new Date()
+): ReportGuardResult {
   const result: ReportGuardResult = {
     proceed: true,
     performanceDisable: false,
@@ -75,8 +77,8 @@ export function resolveReportGuardState(input: ReportGuardInput): ReportGuardRes
   }
 
   const deadlinePassed =
-    (cycleMonthly && isDeadlinePassed(input.employeeReportDeadline)) ||
-    (cycleQuarterly && isDeadlinePassed(input.managerReportDeadline))
+    (cycleMonthly && isDeadlinePassed(input.employeeReportDeadline, now)) ||
+    (cycleQuarterly && isDeadlinePassed(input.managerReportDeadline, now))
   if (deadlinePassed && input.employeeFormState != 1) {
     result.timeOut = true
     result.proceed = false
@@ -117,11 +119,7 @@ export interface CurrentStatusInput {
  */
 export function resolveCurrentStatus(input: CurrentStatusInput): PerformanceStatus {
   if (input.isFormMenu) {
-    if (
-      input.refusalNote !== '' &&
-      input.refusalNote !== undefined &&
-      input.employeeFormState != 1
-    ) {
+    if (input.refusalNote !== '' && input.refusalNote != null && input.employeeFormState != 1) {
       return PERFORMANCE_STATUS.REJECTED
     }
     if (input.employeeFormState == 1 && input.alreadyScored) {

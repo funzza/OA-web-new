@@ -22,6 +22,8 @@ import {
   resolveSelectedYearMonth,
   selectAnnualDrawSeries,
   FILTER_MODE_TO_DRAW_MODE,
+  type AnnualTableRow,
+  type MonthStats,
   type MonthlyFilterMode
 } from './subordinateResultPure'
 import { buildAnnualLineOption, buildMonthlyBarOption } from './subordinateResultChart'
@@ -31,7 +33,7 @@ import { createResultFetch } from './useSubordinateResultFetch'
 export interface SubordinateResultViewReturn extends ResultState {
   yearOptions: number[]
   monthOptions: string[]
-  monthStats: ComputedRef<{ avgScore: unknown; maxScore: unknown; minScore: unknown }>
+  monthStats: ComputedRef<MonthStats>
   monthlyBarOption: ComputedRef<EChartsOption>
   annualLineOption: ComputedRef<EChartsOption>
   legendColor: (index: number) => string
@@ -45,7 +47,7 @@ export interface SubordinateResultViewReturn extends ResultState {
   showBelowAverage: () => void
   showAll: () => void
   toggleAllEmployeePerformance: () => void
-  toggleEmployeePerformance: (item: Record<string, unknown>) => void
+  toggleEmployeePerformance: (item: AnnualTableRow) => void
   checkAnnualDrawShowScore: () => void
   checkAnnualDrawShowName: () => void
   drawMonthly: () => void
@@ -63,7 +65,7 @@ export function useSubordinateResult(): SubordinateResultViewReturn {
   const monthOptions = MONTH_OPTIONS
 
   /** 月度统计口径（供过滤/着色/柱色，等价旧 this.avgScore 等实例属性直取） */
-  const monthStats = computed(() => ({
+  const monthStats = computed<MonthStats>(() => ({
     avgScore: state.avgScore.value,
     maxScore: state.maxScore.value,
     minScore: state.minScore.value
@@ -75,7 +77,7 @@ export function useSubordinateResult(): SubordinateResultViewReturn {
    */
   const monthlyBarOption = computed<EChartsOption>(() =>
     buildMonthlyBarOption({
-      xAxisData: state.monthlyDrawsXAxis.value,
+      xAxisData: state.monthlyDrawsXAxis.value.map((item) => (item == null ? item : String(item))),
       seriesData: state.monthlyDrawSeries.value,
       avgScore: state.avgScore.value,
       getTooltipRow: (index: number) => state.monthlyList.value[index]
@@ -218,7 +220,7 @@ export function useSubordinateResult(): SubordinateResultViewReturn {
   }
 
   /** 旧 :509-516 toggleEmployeePerformance：逐个勾回全部后全选框不自动恢复（保留） */
-  function toggleEmployeePerformance(item: Record<string, unknown>): void {
+  function toggleEmployeePerformance(item: AnnualTableRow): void {
     item.checked = !item.checked
     if (!item.checked) {
       state.annualListCheckAll.value = false

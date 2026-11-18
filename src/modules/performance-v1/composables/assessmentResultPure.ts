@@ -13,7 +13,11 @@
  * - 文案映射 :437-445 → cycleText / contentTypeText / evaluationTypeText
  * - LI-046 回填转换 :540-543 → normalizeGradeFieldValue
  */
-import type { PageEmployeeAssessmentResultParams } from '@/api/performance-v1'
+import type {
+  EmployeeAssessmentResultItem,
+  EvaluationFormDataMap,
+  PageEmployeeAssessmentResultParams
+} from '@/api/performance-v1'
 import {
   CONTENT_TYPE_TEXT,
   EVALUATION_TYPE,
@@ -143,13 +147,47 @@ export function shouldSyncFiltersFromNameQuery(
 
 /** 回填补丁：筛选栏各字段与月份选择器的目标值 */
 export interface SyncedFilters {
-  performanceCycle: unknown
-  evaluationType: unknown
+  performanceCycle: number
+  evaluationType: number
   year: number | null
   month: number | null
   quarter: number | null
   resultCategory: string | null
   selectedMonth: string
+}
+
+/** 姓名定位回填记录入参（兼容接口字段与后端 Jackson2Object 空串） */
+export interface SyncFilterRecordInput {
+  performanceCycle?: number | string | null
+  evaluationType?: number | string | null
+  year?: number | string | null
+  month?: number | string | null
+  quarter?: number | string | null
+}
+
+/**
+ * 枚举/数值字段归一（防御后端 Jackson2Object 全局将 null 序列化为 ""，
+ * 避免 Number('') === 0 及字符串 '1' 破坏严格相等或落入默认分支）。
+ */
+export function normalizeEnumNumber(
+  val: number | string | null | undefined,
+  fallback: number
+): number {
+  if (val !== '' && val != null) {
+    if (typeof val === 'string' && val.trim() === '') return fallback
+    const parsed = Number(val)
+    return Number.isFinite(parsed) ? parsed : fallback
+  }
+  return fallback
+}
+
+function parseOptionalNumber(val: number | string | null | undefined): number | null {
+  if (val !== '' && val != null) {
+    if (typeof val === 'string' && val.trim() === '') return null
+    const parsed = Number(val)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
 }
 
 /**
@@ -158,25 +196,27 @@ export interface SyncedFilters {
  * 月度：year/month 取记录值，缺失按当前时间兜底，selectedMonth 拼回 yyyy-MM。
  */
 export function syncFiltersFromRecord(
-  item: Record<string, unknown>,
+  item: EmployeeAssessmentResultItem | SyncFilterRecordInput,
   now = new Date()
 ): SyncedFilters {
-  if (item.performanceCycle === PERFORMANCE_CYCLE.QUARTERLY) {
+  const performanceCycle = normalizeEnumNumber(item.performanceCycle, PERFORMANCE_CYCLE.MONTHLY)
+  const evaluationType = normalizeEnumNumber(item.evaluationType, EVALUATION_TYPE.SCORE)
+  if (performanceCycle === PERFORMANCE_CYCLE.QUARTERLY) {
     return {
-      performanceCycle: item.performanceCycle,
-      evaluationType: item.evaluationType,
-      year: (item.year ?? null) as number | null,
+      performanceCycle,
+      evaluationType,
+      year: parseOptionalNumber(item.year),
       month: null,
-      quarter: (item.quarter ?? null) as number | null,
+      quarter: parseOptionalNumber(item.quarter),
       resultCategory: null,
       selectedMonth: ''
     }
   }
-  const year = item.year != null ? Number(item.year) : now.getFullYear()
-  const month = item.month != null ? Number(item.month) : now.getMonth() + 1
+  const year = normalizeEnumNumber(item.year, now.getFullYear())
+  const month = normalizeEnumNumber(item.month, now.getMonth() + 1)
   return {
-    performanceCycle: item.performanceCycle,
-    evaluationType: item.evaluationType,
+    performanceCycle,
+    evaluationType,
     year,
     month,
     quarter: null,
@@ -253,7 +293,7 @@ export function clearServerSort(prevSortBy: string | null): SortState | null {
 }
 
 /** LI-046（旧 :540-543）：等级字段 int 与 radio 字符串 value 不匹配不回填，统一转字符串 */
-export function normalizeGradeFieldValue(parsedData: Record<string, unknown>): void {
+export function normalizeGradeFieldValue(parsedData: EvaluationFormDataMap): void {
   const grade = parsedData.performance_evaluation_grade
   if (grade !== undefined && grade !== null && grade !== '') {
     parsedData.performance_evaluation_grade = String(grade)

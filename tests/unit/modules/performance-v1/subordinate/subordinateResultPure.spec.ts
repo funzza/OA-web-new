@@ -40,7 +40,10 @@ import {
 const STATS = { avgScore: 85, maxScore: 95, minScore: 60 }
 const PALETTE = ['#c1', '#c2', '#c3', '#c4', '#c5', '#c6', '#c7', '#c8']
 
-function scoreRow(allScoreTotal: unknown, staffName = '张三'): MonthlyItem {
+function scoreRow(
+  allScoreTotal: number | string | null | undefined,
+  staffName = '张三'
+): MonthlyItem {
   return { staffName, orgName: '工程部', stationName: '监理', allScoreTotal }
 }
 
@@ -295,9 +298,7 @@ describe('buildAnnualLineSeries：年度折线序列（旧 :718-742）', () => {
     const s = buildAnnualLineSeries(item, 0, PALETTE)
     expect(s.label).toMatchObject({ show: false, position: 'bottom', fontSize: 20 })
     expect(s.endLabel).toMatchObject({ show: false })
-    expect(
-      (s.endLabel.formatter as (p: { seriesName: unknown }) => string)({ seriesName: 'x' })
-    ).toBe('x')
+    expect(s.endLabel.formatter?.({ seriesName: 'x' })).toBe('x')
   })
 
   it('空色盘时颜色为 undefined（echarts 回退内置色盘）', () => {

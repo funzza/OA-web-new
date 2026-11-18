@@ -134,7 +134,10 @@ onMounted(() => {
     </el-card>
 
     <el-card class="block-card">
-      <template v-for="(org, index) in evaluatedOrgList" :key="org.orgId ?? index">
+      <template
+        v-for="(org, index) in evaluatedOrgList"
+        :key="org.evaluatedOrgId ?? org.relationId ?? index"
+      >
         <div class="org-header">
           待考核部门：<strong>{{ org.evaluatedOrgName }}</strong>
         </div>
@@ -168,7 +171,10 @@ onMounted(() => {
     </el-card>
 
     <el-card>
-      <template v-for="(org, index) in completeContentList" :key="org.orgId ?? index">
+      <template
+        v-for="(org, index) in completeContentList"
+        :key="org.evaluatedOrgId ?? org.relationId ?? index"
+      >
         <div class="org-header">
           已完成考核部门：<strong>{{ org.evaluatedOrgName }}</strong>
         </div>

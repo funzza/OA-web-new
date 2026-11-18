@@ -131,6 +131,7 @@
  * 状态/等级展示复用 performance-shared（getSubordinateStatus / STATUS_DISPLAY_TEXT /
  * STATUS_TAG_TYPE / getScoreDisplay / getOrgPerformanceLevelText / isSubordinateNotAssessable）。
  */
+import { onMounted } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { useSubordinateScore } from '../composables/useSubordinateScore'
 
@@ -140,6 +141,7 @@ const {
   haveSubmitted,
   isSubmissionExpired,
   deadlineMsg,
+  init,
   changePerformanceCycle,
   statusText,
   statusTagType,
@@ -152,6 +154,11 @@ const {
   unBindItem,
   checkSubordinatePerformanceList
 } = useSubordinateScore()
+
+// 挂载自动并发拉取下属列表、报送状态与绩效扩展设置（旧 Score.vue:165-191）
+onMounted(() => {
+  void init()
+})
 </script>
 
 <style scoped lang="scss">

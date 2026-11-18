@@ -11,7 +11,11 @@
  *   displayCycleLabel
  * - Detail.vue 停用过滤 :137 → filterActiveSubordinates
  */
-import type { ExaminerProgressParams } from '@/api/performance-v1'
+import type {
+  ExaminerProgressItem,
+  ExaminerProgressParams,
+  SubordinateAssessmentItem
+} from '@/api/performance-v1'
 
 /** 进度查询参数初始值（旧 Index.vue orgParamData :69-74） */
 export function createProgressQueryForm(): ExaminerProgressParams {
@@ -22,12 +26,12 @@ export function createProgressQueryForm(): ExaminerProgressParams {
  * 解析路由 query.param（旧 Detail.vue :116 直接 JSON.parse，缺参/坏参抛错中断
  * 整个 mounted；新仓安全解析：失败返回 null，视图保持空白展示，可观察行为一致）。
  */
-export function parseProgressParam(raw: unknown): Record<string, unknown> | null {
+export function parseProgressParam(raw: unknown): ExaminerProgressItem | null {
   if (typeof raw !== 'string' || raw === '') return null
   try {
     const parsed: unknown = JSON.parse(raw)
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
+      return parsed as ExaminerProgressItem
     }
     return null
   } catch {
@@ -44,7 +48,7 @@ export interface ExaminerSummary {
 }
 
 /** 组装摘要字段（旧 assemblyParameter :123-130；state 真值已完成否则未完成） */
-export function resolveExaminerParam(params: Record<string, unknown> | null): ExaminerSummary {
+export function resolveExaminerParam(params: ExaminerProgressItem | null): ExaminerSummary {
   if (!params) {
     return {
       examinerName: '',
@@ -63,7 +67,7 @@ export function resolveExaminerParam(params: Record<string, unknown> | null): Ex
 }
 
 /** 员工填报列三态文案（旧 Detail.vue 模板 :28-33） */
-export function displayEmployeeFillIn(item: Record<string, unknown>): string {
+export function displayEmployeeFillIn(item: SubordinateAssessmentItem): string {
   if (item.disableAssessment == 1) return '已停用'
   if (item.formId == '') return '未配置考核表'
   if (item.employeeFormState == 1) return `已于${item.employeeFormFillInTime ?? ''}填写`
@@ -71,7 +75,7 @@ export function displayEmployeeFillIn(item: Record<string, unknown>): string {
 }
 
 /** 是否已打分列文案（旧 :40-45） */
-export function displayLeaderFillIn(item: Record<string, unknown>): string {
+export function displayLeaderFillIn(item: SubordinateAssessmentItem): string {
   if (item.disableAssessment == 1) return '已停用'
   if (item.formId == '') return '未配置考核表'
   if (item.leaderFormFillInTime == '') return '否'
@@ -84,8 +88,21 @@ export function displayCycleLabel(cycle: unknown): string {
 }
 
 /** 停用行过滤（旧 Detail.vue :137：Number(disableAssessment) !== 1） */
-export function filterActiveSubordinates<T extends Record<string, unknown>>(
+export function filterActiveSubordinates<T extends SubordinateAssessmentItem>(
   list: T[] | null | undefined
 ): T[] {
   return (list ?? []).filter((item) => Number(item.disableAssessment) !== 1)
+}
+
+/**
+ * 「查看」按钮是否禁用（旧 Index.vue:36 `:disabled="data.item.enableNumber == 0"`）。
+ * 防御后端缺失该键（undefined）、null 或 Jackson2Object null->"" 空串被 Number()
+ * 强转为 0 导致误禁用；仅数值 0 / '0' 时禁用。
+ */
+export function isProgressDetailDisabled(
+  enableNumber: ExaminerProgressItem['enableNumber']
+): boolean {
+  if (enableNumber === '' || enableNumber == null) return false
+  if (typeof enableNumber === 'string' && enableNumber.trim() === '') return false
+  return Number(enableNumber) === 0
 }
