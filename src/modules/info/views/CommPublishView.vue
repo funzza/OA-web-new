@@ -15,12 +15,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { UploadedFileItem } from '@/api/file'
 import { getCustomDictValByKeyCodeApi } from '@/api/sys/dict'
 import { sendMsgApi } from '@/api/info'
 import { buildSendMsgPayload, canSendMsg } from '../composables/infoCommPure'
 import { toDictOptions } from '../composables/infoPure'
-import { DEFAULT_MSG_PUBLISH_FORM, type InfoDictOption } from '../types'
+import { createInitialMsgPublishForm, type InfoDictOption } from '../types'
 import CommReceiverSelector from '../components/CommReceiverSelector.vue'
 import OaRichText from '../components/OaRichText.vue'
 
@@ -31,13 +30,8 @@ const msgTypeList = ref<InfoDictOption[]>([])
 
 const sending = ref(false)
 
-const msgParam = reactive({
-  msgTitle: '',
-  msgDetail: '',
-  type: '',
-  attachs: [] as UploadedFileItem[],
-  receives: [] as Array<Record<string, unknown>>
-})
+/** 寻呼发布表单（初始值与重置均走工厂函数，保证数组为全新引用，T-0062） */
+const msgParam = reactive(createInitialMsgPublishForm())
 
 /** 发送按钮可用性（旧 :166-168 的 ok computed） */
 const ok = computed(() => canSendMsg(msgParam))
@@ -72,7 +66,7 @@ async function doSendMsg() {
   }
 }
 
-/** 重置（旧 :268-273：二次确认后清空表单） */
+/** 重置（旧 :268-273：二次确认后经工厂函数全量重置表单） */
 async function doResetMsg() {
   try {
     await ElMessageBox.confirm('当前操作会导致您填写的数据全部丢失，确认重置？', '提示', {
@@ -81,7 +75,8 @@ async function doResetMsg() {
   } catch {
     return
   }
-  Object.assign(msgParam, DEFAULT_MSG_PUBLISH_FORM)
+  // T-0062：工厂函数返回全新数组，杜绝与默认常量共享同一可变引用
+  Object.assign(msgParam, createInitialMsgPublishForm())
 }
 </script>
 

@@ -106,9 +106,10 @@ onMounted(() => {
   if (props.modelValue) resetDialogState()
 })
 
-/** 重置表单、已选流程与页签，并重新拉取可委托流程与受托人分页 */
+/** 重置表单、已选流程、受托人查询条件与页签，并重新拉取可委托流程与受托人分页 */
 function resetDialogState() {
   Object.assign(form, DEFAULT_ENTRUST_FORM)
+  Object.assign(staffQuery, DEFAULT_ENTRUST_STAFF_QUERY)
   selectedWfIds.value = []
   tabIndex.value = 0
   void loadWfList()
@@ -161,10 +162,16 @@ function handleStaffPaginationChange(params: { pageNo: number; pageSize: number 
   void loadStaffData()
 }
 
-/** 选择受托人：回填 trusteeUserId 与 trusteeUserName 并切回委托信息页签（对齐旧 Index.vue:416-421） */
-function selectTrustee(row: TrusteeItem | Record<string, unknown>) {
-  const trustee = row as TrusteeItem
-  form.trusteeUserId = (trustee.userId ?? '') as number | string
+/**
+ * 选择受托人：按行键 staffId 从已加载列表回查真实行
+ * OaTable 插槽行类型为 DefaultRow（Record<PropertyKey, any>，缺 StaffItem 的 staffId/staffName
+ * 必需属性），故不直接透传行对象，改以 row-key 回查 TrusteeItem[] 数据源，杜绝 as 强转
+ * 回填 trusteeUserId 与 trusteeUserName 并切回委托信息页签（对齐旧 Index.vue:416-421）
+ */
+function selectTrustee(staffId: number | string) {
+  const trustee = staffList.value.find((item) => String(item.staffId) === String(staffId))
+  if (!trustee) return
+  form.trusteeUserId = trustee.userId ?? ''
   form.trusteeUserName = trustee.staffName ?? ''
   tabIndex.value = 0
 }
@@ -200,14 +207,13 @@ async function handleConfirm() {
 </script>
 
 <template>
-  <!-- append-to-body=false：弹窗随组件内联挂载，保证作用域样式与内嵌表格可被查询 -->
+  <!-- 弹窗经 ElDialog teleport 挂载到 body（OaDialog 默认 appendToBody: true），防止 SPA 切路由卸载时锁死 -->
   <OaDialog
     v-model="visible"
     title="设置委托"
     width="760px"
     confirm-text="保存"
     :confirm-loading="saving"
-    :append-to-body="false"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >
@@ -304,7 +310,7 @@ async function handleConfirm() {
           <el-table-column prop="orgName" label="机构" min-width="200" show-overflow-tooltip />
           <el-table-column label="操作" width="100" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="selectTrustee(row)">选择</el-button>
+              <el-button link type="primary" @click="selectTrustee(row.staffId)">选择</el-button>
             </template>
           </el-table-column>
         </OaTable>

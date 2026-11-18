@@ -5,10 +5,15 @@
  * LI-087 落实：旧代码仅监听 msgId（:96-103）导致 wfInstId / infoModId 变化不刷新，
  * 新实现监听 route.query.wfInstId / infoModId / msgId 任一变化即重新加载
  * LI-034 落实：正文只读统一走纯 HTML 渲染 + Quill 兼容样式（不复刻旧 Quill :readonly 失效缺陷）
+ * T-0062 落实：
+ * - 三处富文本正文统一接入 sanitizeHtml 净化后再渲染（旧 :18,:34,:58 裸 v-html，XSS 面收敛）
+ * - init() 入口先全量重置三个模式的详情数据，修复 route.query 跨模式切换时
+ *   旧模式标题/正文/附件残留在 DOM 的缺陷（旧 :115-144 仅覆盖当前模式分支）
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { UploadedFileItem } from '@/api/file'
 import {
   getInfoDetailApi,
@@ -49,14 +54,14 @@ const msgBody = computed(() => msgDetail.value?.msgDetail || '')
 const msgAttachments = computed<UploadedFileItem[]>(() => msgDetail.value?.attachs ?? [])
 
 async function init() {
+  // T-0062：入口先全量重置三个模式的详情数据，杜绝跨模式切换或接口异常时的旧数据残留
+  infoDetail.value = {}
+  modDetail.value = {}
+  msgDetail.value = {}
+
   const resolution = resolveInfoDetailMode(route.query)
   mode.value = resolution.mode
-  if (resolution.mode === 'none') {
-    infoDetail.value = {}
-    modDetail.value = {}
-    msgDetail.value = {}
-    return
-  }
+  if (resolution.mode === 'none') return
 
   loading.value = true
   try {
@@ -104,8 +109,12 @@ watch(
         <p class="detail-meta">信息类型：{{ infoDetail.info?.bigCateName }}</p>
         <p class="detail-meta">发布人：{{ infoDetail.info?.issueManName }}</p>
         <p class="detail-meta">时间：{{ infoDetail.info?.createTime }}</p>
-        <p class="detail-meta">接收部门：{{ formatOrgNames(infoDetail.orgs as never) || '-' }}</p>
-        <div v-if="infoBody" class="detail-body oa-rich-text-readonly" v-html="infoBody" />
+        <p class="detail-meta">接收部门：{{ formatOrgNames(infoDetail.orgs) || '-' }}</p>
+        <div
+          v-if="infoBody"
+          class="detail-body oa-rich-text-readonly"
+          v-html="sanitizeHtml(infoBody)"
+        />
       </div>
 
       <div v-if="infoAttachments.length > 0" class="detail-card card">
@@ -117,7 +126,11 @@ watch(
     <!-- 模板详情（infoModId） -->
     <template v-else-if="mode === 'mod'">
       <div class="detail-card card">
-        <div v-if="modBody" class="detail-body oa-rich-text-readonly" v-html="modBody" />
+        <div
+          v-if="modBody"
+          class="detail-body oa-rich-text-readonly"
+          v-html="sanitizeHtml(modBody)"
+        />
       </div>
 
       <div v-if="modAttachments.length > 0" class="detail-card card">
@@ -134,10 +147,12 @@ watch(
         </p>
         <p class="detail-meta">发送人：{{ msgDetail.fromUserName }}</p>
         <p class="detail-meta">时间：{{ msgDetail.sendTime }}</p>
-        <p class="detail-meta">
-          接收人：{{ formatReceivesInfo(msgDetail.receivesInfo as never) || '-' }}
-        </p>
-        <div v-if="msgBody" class="detail-body oa-rich-text-readonly" v-html="msgBody" />
+        <p class="detail-meta">接收人：{{ formatReceivesInfo(msgDetail.receivesInfo) || '-' }}</p>
+        <div
+          v-if="msgBody"
+          class="detail-body oa-rich-text-readonly"
+          v-html="sanitizeHtml(msgBody)"
+        />
       </div>
 
       <div v-if="msgAttachments.length > 0" class="detail-card card">

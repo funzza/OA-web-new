@@ -17,6 +17,7 @@ import { pageMsgApi, removeMsgApi, type MsgListItem } from '@/api/info'
 import { getProcByWfInstIdApi } from '@/api/flow/task'
 import { listUnreadMsgApi } from '@/api/msg'
 import { buildCommMsgQuery, buildFlowMsgJumpUrl } from '../composables/infoCommPure'
+import { toNumberOrZero } from '../composables/infoPure'
 import { DEFAULT_MSG_QUERY, MSG_STATE_OPTIONS } from '../types'
 
 const router = useRouter()
@@ -26,6 +27,7 @@ const msgLists = ref<MsgListItem[]>([])
 const totalRows = ref(0)
 const pages = ref(1)
 const selectedRows = ref<MsgListItem[]>([])
+const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
 const toPage = ref<number | string>('')
 
 const param = reactive({ ...DEFAULT_MSG_QUERY })
@@ -61,16 +63,20 @@ watch(
   }
 )
 
-/** 分页查询（旧 :223-241） */
+/** 分页查询（旧 :223-241）：每次拉取前清空勾选（旧 :224 的 msgIds = []） */
 async function getPageMsg(pageNo?: number) {
+  // T-0062：对齐旧 Commmanage.vue:223-224，每次请求前清空选中行与表格勾选态，
+  // 杜绝翻页/查询后旧勾选残留导致批量删除误删（范式同 MyProfileDetailView.vue:78-81）
+  selectedRows.value = []
+  tableRef.value?.clearSelection()
   if (pageNo) toPage.value = ''
   param.pageNo = pageNo || param.pageNo || 1
   loading.value = true
   try {
     const res = await pageMsgApi(buildCommMsgQuery(param))
     msgLists.value = res?.list ?? []
-    totalRows.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 0)
+    totalRows.value = toNumberOrZero(res?.total)
+    pages.value = toNumberOrZero(res?.pages)
   } catch {
     msgLists.value = []
     totalRows.value = 0
@@ -108,7 +114,11 @@ function handleSelectionChange(selection: unknown[]) {
 
 /** 删除（旧 :290-308）：id 为 0 表示批量删除 */
 async function deleteMsg(id: number | string) {
-  const isBatch = Number(id) === 0
+  // T-0062 铁律④：批量哨兵严格判 id === 0，严禁 Number(id) === 0
+  // （后端 null -> "" 后空串会被 Number("") === 0 误判为批量删除）
+  const isBatch = id === 0
+  // 单条删除主键为空串/null/undefined 时直接早退，严禁弹确认框与发起请求
+  if (!isBatch && (id === '' || id === null || id === undefined)) return
   const tipMsg = isBatch ? '您确认要删除选中的数据?' : '您确认要删除该条数据?'
   const ids = isBatch ? [...msgIds.value] : [id]
   if (isBatch && ids.length === 0) return
@@ -216,6 +226,7 @@ onMounted(() => {
     </OaSearchBar>
 
     <OaTable
+      ref="tableRef"
       :list="msgLists"
       :total="totalRows"
       :loading="loading"

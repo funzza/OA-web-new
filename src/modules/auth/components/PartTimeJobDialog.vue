@@ -58,17 +58,16 @@ const selectedJobId = ref<number | string>(0)
 watch(
   () => props.jobs,
   (newJobs) => {
-    if (newJobs && newJobs.length > 0 && newJobs[0].seqId !== undefined) {
-      selectedJobId.value = newJobs[0].seqId
-    } else {
-      selectedJobId.value = 0
-    }
+    const firstSeqId = newJobs && newJobs.length > 0 ? newJobs[0].seqId : undefined
+    // 空串非空守卫：后端 Jackson2Object 把 null 序列化为 ""，严禁把空串当岗位 ID（铁律④）
+    selectedJobId.value =
+      firstSeqId !== undefined && firstSeqId !== null && firstSeqId !== '' ? firstSeqId : 0
   },
   { immediate: true }
 )
 
 function handleConfirm(): void {
-  emit('confirm', selectedJobId.value ?? 0)
+  emit('confirm', selectedJobId.value)
 }
 </script>
 

@@ -46,6 +46,16 @@ export function formatLocalDate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+/**
+ * 空串非空守卫后的数值转换（后端 Jackson2Object 全局 null -> "" 陷阱防御）
+ * 空值/空串统一返回 null，严禁裸写 Number(val) 把 "" 变成 0
+ */
+export function toSafeNumber(val: number | string | null | undefined): number | null {
+  if (val === '' || val === null || val === undefined) return null
+  const num = Number(val)
+  return Number.isNaN(num) ? null : num
+}
+
 export function usePortalHome() {
   const router = useRouter()
 
@@ -74,14 +84,20 @@ export function usePortalHome() {
   const fileList = ref<FileDocItem[]>([])
   const fileLoading = ref<boolean>(false)
 
-  // 计算属性：常规信息栏目（非 2 通知、非 3 公告）
+  // 计算属性：常规信息栏目（非 2 通知、非 3 公告；空串按空值处理，与旧前端 loose == 行为一致）
   const normalInfoGroups = computed(() => {
-    return infoGroups.value.filter((g) => Number(g.bigCate) !== 2 && Number(g.bigCate) !== 3)
+    return infoGroups.value.filter((g) => {
+      const cate = toSafeNumber(g.bigCate)
+      return cate !== 2 && cate !== 3
+    })
   })
 
   // 计算属性：通知与公告栏目（大类 2 或 3）
   const noticeGroups = computed(() => {
-    return infoGroups.value.filter((g) => Number(g.bigCate) === 2 || Number(g.bigCate) === 3)
+    return infoGroups.value.filter((g) => {
+      const cate = toSafeNumber(g.bigCate)
+      return cate === 2 || cate === 3
+    })
   })
 
   // 查询流程待办/已办列表（严格传旧版参数，Index.vue:172-185,301-318）

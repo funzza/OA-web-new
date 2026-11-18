@@ -6,6 +6,8 @@
  * 1. 标题按 editData?.schId 动态切换为「修改日程 / 新增日程」
  * 2. watch 监听弹窗打开时初始化，严禁在 computed getter 中改状态
  * 3. 起止时间回填保留完整 YYYY-MM-DD HH:mm:ss，严禁截断时分秒
+ * 4. 重开经 createInitialForm() 全量重置，严禁残留上一条记录的主键与字段（铁律⑤）
+ * 5. 弹窗挂载 body：依赖 OaDialog 的 append-to-body 默认 true，严禁内联挂载（铁律②）
  */
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
@@ -28,11 +30,9 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     editData?: Partial<PersonalScheduleForm> | null
-    appendToBody?: boolean
   }>(),
   {
-    editData: null,
-    appendToBody: false
+    editData: null
   }
 )
 
@@ -49,17 +49,44 @@ const schTypeList = ref<DictValueItem[]>([])
 const isEdit = computed(() => Boolean(props.editData?.schId))
 const dialogTitle = computed(() => (isEdit.value ? '修改日程' : '新增日程'))
 
-const form = reactive<PersonalScheduleForm>({
-  schId: undefined,
-  schTitle: '',
-  schRecord: '',
-  startTime: '',
-  endTime: '',
-  schType: '',
-  schToUser: '',
-  schToUserName: '',
-  importance: 1
-})
+/** 新增态全量初始表单：执行人默认带入当前登录用户（旧 ScheduleEdit.vue:180-181） */
+function createInitialForm(): PersonalScheduleForm {
+  return {
+    schId: undefined,
+    schTitle: '',
+    schRecord: '',
+    startTime: '',
+    endTime: '',
+    schType: '',
+    schToUser: authStore.userInfo?.userId ?? '',
+    schToUserName: authStore.userInfo?.userName ?? '',
+    importance: 1
+  }
+}
+
+/**
+ * 编辑态表单：以新增态为底全量覆盖，严禁残留新增态字段
+ * 起止时间经 formatScheduleDateString 保留完整时分秒（LI-068）
+ * importance 做空串非空守卫：后端 Jackson2Object 把 null 序列化为 ""，?? 不拦截空串（铁律④）
+ */
+function createEditForm(editData: Partial<PersonalScheduleForm>): PersonalScheduleForm {
+  const base = createInitialForm()
+  base.schId = editData.schId
+  base.schTitle = editData.schTitle || ''
+  base.schRecord = editData.schRecord || ''
+  base.startTime = formatScheduleDateString(editData.startTime)
+  base.endTime = formatScheduleDateString(editData.endTime)
+  base.schType = editData.schType ?? ''
+  base.schToUser = editData.schToUser ?? base.schToUser
+  base.schToUserName = editData.schToUserName ?? base.schToUserName
+  base.importance =
+    editData.importance !== '' && editData.importance !== null && editData.importance !== undefined
+      ? editData.importance
+      : 1
+  return base
+}
+
+const form = reactive<PersonalScheduleForm>(createInitialForm())
 
 const rules: FormRules = {
   schTitle: [
@@ -100,42 +127,25 @@ onMounted(() => {
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      if (props.editData && props.editData.schId) {
-        form.schId = props.editData.schId
-        form.schTitle = props.editData.schTitle || ''
-        form.schRecord = props.editData.schRecord || ''
-        form.startTime = formatScheduleDateString(props.editData.startTime)
-        form.endTime = formatScheduleDateString(props.editData.endTime)
-        form.schType = props.editData.schType ?? ''
-        form.schToUser = props.editData.schToUser ?? authStore.userInfo?.userId ?? ''
-        form.schToUserName = props.editData.schToUserName ?? authStore.userInfo?.userName ?? ''
-        form.importance = props.editData.importance ?? 1
-      } else {
-        form.schId = undefined
-        form.schTitle = ''
-        form.schRecord = ''
-        form.startTime = ''
-        form.endTime = ''
-        form.schType = ''
-        form.schToUser = authStore.userInfo?.userId ?? ''
-        form.schToUserName = authStore.userInfo?.userName ?? ''
-        form.importance = 1
-      }
-      formRef.value?.clearValidate()
-    }
+    if (!val) return
+    // 铁律⑤：每次打开都以 createInitialForm() 为底全量重置，编辑态再整体覆盖
+    const next =
+      props.editData && props.editData.schId ? createEditForm(props.editData) : createInitialForm()
+    Object.assign(form, next)
+    formRef.value?.clearValidate()
   },
   { immediate: true }
 )
 
 async function handleSubmit() {
   if (!formRef.value) return
-  await formRef.value.validate()
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
 
   if (form.startTime && form.endTime) {
     const startMs = new Date(form.startTime).getTime()
     const endMs = new Date(form.endTime).getTime()
-    if (startMs > endMs) {
+    if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && startMs > endMs) {
       ElMessage.warning('开始时间不能晚于结束时间')
       return
     }
@@ -157,6 +167,8 @@ async function handleSubmit() {
     }
     emit('success')
     emit('update:modelValue', false)
+  } catch {
+    // 接口失败由全局拦截器提示，仅收敛 loading 态
   } finally {
     submitting.value = false
   }
@@ -172,7 +184,6 @@ function handleCancel() {
     :model-value="modelValue"
     :title="dialogTitle"
     width="560px"
-    :append-to-body="appendToBody"
     :confirm-loading="submitting"
     @update:model-value="emit('update:modelValue', $event)"
     @confirm="handleSubmit"

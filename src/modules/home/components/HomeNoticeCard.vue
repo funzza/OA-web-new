@@ -26,7 +26,7 @@
           >
             <div class="notice-title-box">
               <span class="notice-text">{{ info.infoTitle || '无标题' }}</span>
-              <span v-if="Number(info.important) === 3" class="badge-hot">HOT</span>
+              <span v-if="toSafeNumber(info.importance) === 3" class="badge-hot">HOT</span>
             </div>
             <time class="notice-date">{{ formatMonthDay(info.issueDate) }}</time>
           </li>
@@ -41,6 +41,7 @@ import { useRouter } from 'vue-router'
 import { Bell } from '@element-plus/icons-vue'
 import type { InfoCategoryGroup } from '@/api'
 import { formatMonthDay } from '../composables/formatDate'
+import { toSafeNumber } from '../composables/usePortalHome'
 import HomeCardTitle from './HomeCardTitle.vue'
 
 withDefaults(

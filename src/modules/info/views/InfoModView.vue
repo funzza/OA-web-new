@@ -22,6 +22,7 @@ const removing = ref(false)
 const isEdit = ref(false)
 const infoPageMod = ref<PageResult<InfoModItem>>({ list: [], total: 0, pageSize: 10, pages: 0 })
 const selectedRows = ref<InfoModItem[]>([])
+const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
 const toPage = ref<number | string>('')
 const currRowMod = ref<InfoModItem>({ attachs: [] })
 
@@ -36,6 +37,10 @@ const isGoOk = computed(() => {
 })
 
 async function getList() {
+  // T-0062：对齐旧 mod/Index.vue:210-211，每次拉取前清空选中行与表格勾选态，
+  // 杜绝翻页/查询后旧勾选残留导致批量删除误删（范式同 MyProfileDetailView.vue:78-81）
+  selectedRows.value = []
+  tableRef.value?.clearSelection()
   loading.value = true
   try {
     const res = await pageInfoModApi({ ...param })
@@ -94,7 +99,11 @@ function onScan(infoModId: number | string | undefined) {
 
 /** 删除（旧 :300-319）：id 为 0 表示批量删除 */
 async function onDelete(id: number | string) {
-  const isBatch = Number(id) === 0
+  // T-0062 铁律④：批量哨兵严格判 id === 0，严禁 Number(id) === 0
+  // （后端 null -> "" 后空串会被 Number("") === 0 误判为批量删除）
+  const isBatch = id === 0
+  // 单条删除主键为空串/null/undefined 时直接早退，严禁弹确认框与发起请求
+  if (!isBatch && (id === '' || id === null || id === undefined)) return
   const tipMsg = isBatch ? '您确认要删除选中的数据?' : '您确认要删除该条数据?'
   const ids = isBatch ? [...infoModIds.value] : [id]
   if (isBatch && ids.length === 0) return
@@ -126,7 +135,9 @@ function handlePanelSaved() {
 }
 
 function handlePanelRemoved() {
-  void onDelete(currRowMod.value.infoModId ?? 0)
+  // T-0062 铁律④：infoModId 缺失时传空串，由 onDelete 的单条主键早退拦截，
+  // 严禁传 0（旧实现的 ?? 0 会把空主键误送进批量删除分支）
+  void onDelete(currRowMod.value.infoModId ?? '')
 }
 
 function handlePanelCancel() {
@@ -156,6 +167,7 @@ onMounted(() => {
       </div>
 
       <OaTable
+        ref="tableRef"
         :list="infoPageMod.list"
         :total="infoPageMod.total || 0"
         :loading="loading"

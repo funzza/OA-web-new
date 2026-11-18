@@ -9,7 +9,7 @@
  * 落实 LI-088：回车查询绑定、staffIds 拼写统一、显式全选方法、受控 loading
  */
 
-import type { MsgPageParams, SendMsgPayload } from '@/api/info'
+import type { MsgPageParams, MsgReceiveItem, SendMsgPayload } from '@/api/info'
 import type { UploadedFileItem } from '@/api/file'
 import type { StaffQueryParams } from '@/api/staff'
 
@@ -45,7 +45,6 @@ export interface CommMsgQueryInput {
   endTime?: Date | string | number | null
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /**
@@ -61,20 +60,26 @@ export function buildCommMsgQuery(raw: CommMsgQueryInput): MsgPageParams {
 }
 
 /**
+ * 寻呼人员查询入参（旧 publish/index.vue:114-124 的 paramPerson）
+ * 在 StaffQueryParams 之上补充 isOnLine（后端 StaffHandler 透传的筛选条件）
+ */
+export interface MsgStaffQueryInput extends Partial<StaffQueryParams> {
+  isOnLine?: number | '' | null
+}
+
+/**
  * 构造寻呼人员查询参数
  * 对照旧 publish/index.vue:114-124 的 paramPerson 与 :202 的 pageStaff(this.param) 调用：
  * isOnLine 初值为 null，axios 序列化时会省略该参数；新实现显式省略空值，
  * 保证「全部」选项下不带 isOnLine（接口契约零改动），其余字段原样透传
  */
-export function buildStaffQuery(
-  raw: Partial<StaffQueryParams> & Record<string, unknown>
-): StaffQueryParams {
+export function buildStaffQuery(raw: MsgStaffQueryInput): StaffQueryParams {
   const { isOnLine, ...rest } = raw
-  const query: Record<string, unknown> = { ...rest }
+  const query: StaffQueryParams = { ...rest }
   if (isOnLine !== null && isOnLine !== undefined && isOnLine !== '') {
     query.isOnLine = isOnLine
   }
-  return query as StaffQueryParams
+  return query
 }
 
 /**
@@ -83,7 +88,7 @@ export function buildStaffQuery(
  * 且因拼写错误把结果写回 msgParam.stffIds；新实现统一输出 staffIds
  */
 export function extractStaffIds(
-  receives: Array<Record<string, unknown>> | null | undefined
+  receives: MsgReceiveItem[] | null | undefined
 ): Array<number | string> {
   if (!Array.isArray(receives)) return []
   const ids: Array<number | string> = []
@@ -91,7 +96,7 @@ export function extractStaffIds(
     if (!item) return
     const staffId = item.staffId
     if (staffId === undefined || staffId === null || staffId === '') return
-    ids.push(staffId as number | string)
+    ids.push(staffId)
   })
   return ids
 }
@@ -99,12 +104,9 @@ export function extractStaffIds(
 /**
  * 按 staffId 判重合并两个接收人数组（后者中已存在的 staffId 跳过）
  */
-function mergeUniqueById(
-  current: Array<Record<string, unknown>>,
-  list: Array<Record<string, unknown>>
-): Array<Record<string, unknown>> {
+function mergeUniqueById(current: MsgReceiveItem[], list: MsgReceiveItem[]): MsgReceiveItem[] {
   const existed = new Set(current.map((item) => String(item?.staffId ?? '')))
-  const appended: Array<Record<string, unknown>> = []
+  const appended: MsgReceiveItem[] = []
   list.forEach((item) => {
     const key = String(item?.staffId ?? '')
     if (existed.has(key)) return
@@ -123,10 +125,10 @@ function mergeUniqueById(
  * 返回新数组，不修改入参
  */
 export function mergeReceivers(
-  current: Array<Record<string, unknown>> | null | undefined,
-  list: Array<Record<string, unknown>> | null | undefined,
+  current: MsgReceiveItem[] | null | undefined,
+  list: MsgReceiveItem[] | null | undefined,
   selectAll: boolean
-): Array<Record<string, unknown>> {
+): MsgReceiveItem[] {
   const currentList = Array.isArray(current) ? current : []
   const pageList = Array.isArray(list) ? list : []
 
@@ -143,8 +145,8 @@ export function mergeReceivers(
  * 对照旧 publish/index.vue:169-187 的 `all` computed 语义
  */
 export function isAllReceiversSelected(
-  current: Array<Record<string, unknown>> | null | undefined,
-  list: Array<Record<string, unknown>> | null | undefined
+  current: MsgReceiveItem[] | null | undefined,
+  list: MsgReceiveItem[] | null | undefined
 ): boolean {
   const pageList = Array.isArray(list) ? list : []
   if (pageList.length === 0) return false
@@ -171,16 +173,23 @@ export function buildReadAllParams(msgType: number): number | '' {
 /**
  * 按消息类型过滤未读列表（供「全部」页签下的分类计数）
  * 对照旧 UnReadMsg.vue:81-120 的 msgList / taskList / noticeList 三个 computed
+ * 铁律④：后端 Jackson2Object 全局把 JSON null 序列化为 ""，msgType 为空串/null/undefined 时
+ * 严禁参与 Number() 比较（Number("") === 0 会被误判为「寻呼消息」），非空守卫不通过的项
+ * 不计入任何分类（旧代码 item.msgType == 1 的宽松相等同样不匹配空值，语义一致）
  */
 export function filterUnreadByType<T extends { msgType?: number | string }>(
   list: T[] | null | undefined,
   msgType: number
 ): T[] {
   if (!Array.isArray(list)) return []
-  return list.filter((item) => Number(item?.msgType) === msgType)
+  return list.filter((item) => {
+    const value = item?.msgType
+    if (value === '' || value === null || value === undefined) return false
+    return Number(value) === msgType
+  })
 }
 
-/** 流程消息跳转查询串参数（旧 Commmanage.vue:349 与 UnReadMsg.vue:183 一致） */
+/** 流程消息跳转查询串参数（旧 Commmanage.vue:349 与 UnReadMsg.vue:183 一致；字段取自 FlowTaskItem） */
 export interface FlowMsgJumpRow {
   baseUrl?: string
   wfInstId?: number | string
@@ -189,7 +198,6 @@ export interface FlowMsgJumpRow {
   taskId?: number | string
   isH?: number | string
   userId?: number | string
-  [key: string]: unknown
 }
 
 /**
@@ -227,7 +235,7 @@ export function canSendMsg(form: {
   msgTitle?: string
   msgDetail?: string
   type?: string | number
-  receives?: unknown[]
+  receives?: MsgReceiveItem[]
 }): boolean {
   return Boolean(
     form.msgTitle && form.msgDetail && form.type && form.receives && form.receives.length > 0
@@ -245,7 +253,7 @@ export function buildSendMsgPayload(form: {
   msgDetail: string
   type: string | number
   attachs?: UploadedFileItem[]
-  receives?: Array<Record<string, unknown>>
+  receives?: MsgReceiveItem[]
 }): SendMsgPayload {
   const receives = Array.isArray(form.receives) ? form.receives : []
   return {

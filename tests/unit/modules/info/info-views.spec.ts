@@ -2,8 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, {
+  ElMessage,
+  ElMessageBox,
+  type MessageBoxData,
+  type MessageHandler
+} from 'element-plus'
 import * as infoApi from '@/api/info'
+import type { MsgReceiveItem } from '@/api/info'
 import * as msgApi from '@/api/msg'
 import * as taskApi from '@/api/flow/task'
 import * as dictApi from '@/api/sys/dict'
@@ -109,10 +115,7 @@ const richTextStubs = { OaRichText: richTextStub, OaOrgTree: true }
 async function setRichTextValue(wrapper: ReturnType<typeof mount>, html: string) {
   const stub = wrapper.findComponent({ name: 'OaRichText' })
   expect(stub.exists(), '未找到富文本组件').toBe(true)
-  ;(stub.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'update:modelValue',
-    html
-  )
+  stub.vm.$emit('update:modelValue', html)
   await flushPromises()
 }
 
@@ -130,21 +133,15 @@ async function toggleCheckbox(wrapper: ReturnType<typeof mount>, text: string, c
     .findAllComponents({ name: 'ElCheckbox' })
     .find((item) => item.text() === text)
   expect(checkbox, `未找到文案为【${text}】的复选框`).toBeTruthy()
-  ;(checkbox!.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'change',
-    checked
-  )
+  checkbox!.vm.$emit('change', checked)
   await flushPromises()
 }
 
 /** 经 ElRadioGroup 的 v-model 入口切换页签（el-radio-button 渲染为 label，非 button） */
-async function switchTab(wrapper: ReturnType<typeof mount>, value: unknown) {
+async function switchTab(wrapper: ReturnType<typeof mount>, value: number) {
   const group = wrapper.findComponent({ name: 'ElRadioGroup' })
   expect(group.exists(), '未找到页签单选框组').toBe(true)
-  ;(group.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'update:modelValue',
-    value
-  )
+  group.vm.$emit('update:modelValue', value)
   await flushPromises()
 }
 
@@ -152,18 +149,45 @@ async function switchTab(wrapper: ReturnType<typeof mount>, value: unknown) {
 async function setSelectValue(
   wrapper: ReturnType<typeof mount>,
   placeholder: string,
-  value: unknown
+  value: string | number
 ) {
   const select = wrapper
     .findAllComponents({ name: 'ElSelect' })
     .find((item) => item.props('placeholder') === placeholder)
   expect(select, `未找到占位符为【${placeholder}】的下拉`).toBeTruthy()
-  ;(select!.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'update:modelValue',
-    value
-  )
+  select!.vm.$emit('update:modelValue', value)
   await flushPromises()
   return select!
+}
+
+/** 经 v-model 入口设置 el-date-picker 的值（对齐 setSelectValue 范式） */
+async function setDateValue(wrapper: ReturnType<typeof mount>, placeholder: string, value: string) {
+  const picker = wrapper
+    .findAllComponents({ name: 'ElDatePicker' })
+    .find((item) => item.props('placeholder') === placeholder)
+  expect(picker, `未找到占位符为【${placeholder}】的日期选择器`).toBeTruthy()
+  await picker!.vm.$emit('update:modelValue', value)
+  await flushPromises()
+}
+
+/** 按占位符取 el-date-picker 组件（断言互校验清空后的当前值） */
+function findDatePicker(wrapper: ReturnType<typeof mount>, placeholder: string) {
+  const picker = wrapper
+    .findAllComponents({ name: 'ElDatePicker' })
+    .find((item) => item.props('placeholder') === placeholder)
+  expect(picker, `未找到占位符为【${placeholder}】的日期选择器`).toBeTruthy()
+  return picker!
+}
+
+/**
+ * 取 document.body 中当前打开的弹窗根元素
+ * OaDialog 默认 appendToBody: true，el-dialog 经 teleport 挂到 document.body，
+ * wrapper 作用域内查不到弹窗 DOM（铁律②），断言一律面向 document.body
+ */
+function findBodyDialog(): HTMLElement {
+  const dialogs = Array.from(document.body.querySelectorAll('.el-dialog'))
+  expect(dialogs.length, 'document.body 中应存在唯一已挂载弹窗').toBe(1)
+  return dialogs[0] as HTMLElement
 }
 
 beforeEach(() => {
@@ -172,7 +196,19 @@ beforeEach(() => {
   for (const key of Object.keys(routeQuery)) delete routeQuery[key]
 
   const authStore = useAuthStore()
-  authStore.userInfo = { userId: 1, userName: '张三', entId: 1, orgId: 10 } as never
+  authStore.userInfo = {
+    userId: 1,
+    userName: '张三',
+    loginCode: 'zhangsan',
+    staffId: 1,
+    staffName: '张三',
+    entId: 1,
+    entName: '宏发路桥',
+    orgId: 10,
+    orgName: '综合部',
+    userType: 1,
+    isAdmin: 1
+  }
 
   vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue(mockBigCateDict)
   vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([
@@ -257,10 +293,18 @@ beforeEach(() => {
       children: [{ orgId: 10, orgType: 2, fullName: '综合部' }]
     }
   ])
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(undefined as never)
+  // ElMessage 静默桩：返回合法 MessageHandler（含 close），不弹真实消息
+  const silentMessageHandler: MessageHandler = { close: () => undefined }
+  vi.spyOn(ElMessage, 'success').mockReturnValue(silentMessageHandler)
+  vi.spyOn(ElMessage, 'warning').mockReturnValue(silentMessageHandler)
+  vi.spyOn(ElMessage, 'error').mockReturnValue(silentMessageHandler)
+  // ElMessageBox.confirm 桩：模拟用户点击「确认」
+  // 说明：element-plus 2.14.7 的 MessageBoxData = MessageBoxInputData & Action 是
+  // 「对象 & 字符串字面量」交叉类型，任何运行时可构造值都无法直接赋值（字面量直接传必报
+  // TS2322），故按 element-plus 真实 resolve 形态（{ value, action }）单步断言到声明类型；
+  // 此处仅此一处单步断言，严禁改用双重断言或 any 之类的方式绕过类型检查。
+  const confirmedBoxData = { value: '', action: 'confirm' } as MessageBoxData
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmedBoxData)
 })
 
 describe('T-0020 视图单测：信息列表（InfoListView）', () => {
@@ -349,6 +393,43 @@ describe('T-0020 视图单测：信息列表（InfoListView）', () => {
     expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/detail?wfInstId=201' })
     wrapper.unmount()
   })
+
+  it('同实例切换路由 bigCate 时全量重置查询条件并重新请求（P1-4b）', async () => {
+    routeQuery.bigCate = '1'
+    const wrapper = mount(InfoListView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    expect(infoApi.pageInfoApi).toHaveBeenLastCalledWith(expect.objectContaining({ bigCate: '1' }))
+
+    // 模拟用户输入与页码跳转：路由切换后必须被全量重置清掉
+    await wrapper.find('input[placeholder="请输入.."]').setValue('残留标题')
+    await wrapper.find('input[placeholder="页码"]').setValue('3')
+    await flushPromises()
+    vi.mocked(infoApi.pageInfoApi).mockClear()
+
+    // 同路由 query 切换（AppShell.vue:14 的 router-view 无 :key，实例复用）
+    routeQuery.bigCate = '2'
+    await flushPromises()
+
+    // 重新请求，且查询条件重置为仅带新 bigCate 的初始值
+    expect(infoApi.pageInfoApi).toHaveBeenCalledTimes(1)
+    expect(infoApi.pageInfoApi).toHaveBeenCalledWith({
+      importance: '',
+      startTime: '',
+      endTime: '',
+      infoTitle: '',
+      issueManName: '',
+      bigCate: '2',
+      pageNo: 1,
+      pageSize: 10,
+      finishState: 1
+    })
+    // 页码跳转框同步清空，列表标题按新分类字典渲染
+    expect((wrapper.find('input[placeholder="页码"]').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.text()).toContain('通知公告')
+    wrapper.unmount()
+  })
 })
 
 describe('T-0020 视图单测：信息管理（InfoManageView）', () => {
@@ -361,8 +442,8 @@ describe('T-0020 视图单测：信息管理（InfoManageView）', () => {
     expect(infoApi.pageInfoApi).toHaveBeenCalledWith(
       expect.objectContaining({ pageNo: 1, pageSize: 10 })
     )
-    const firstCall = vi.mocked(infoApi.pageInfoApi).mock.calls[0][0] as Record<string, unknown>
-    expect('finishState' in firstCall).toBe(false)
+    const firstCall = vi.mocked(infoApi.pageInfoApi).mock.calls[0][0]
+    expect(Object.keys(firstCall ?? {})).not.toContain('finishState')
     wrapper.unmount()
   })
 
@@ -421,6 +502,76 @@ describe('T-0020 视图单测：信息管理（InfoManageView）', () => {
       .find((item) => item.text() === '详情')!
       .trigger('click')
     expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/detail?wfInstId=201' })
+    wrapper.unmount()
+  })
+  it('起止时间倒置时清空当前字段并警告（P1-4a：旧 manage/Index.vue:179-194 互校验补齐）', async () => {
+    const wrapper = mount(InfoManageView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // 先设开始时间，再设早于它的结束时间：结束时间被清空 + 警告
+    await setDateValue(wrapper, '请选择开始时间', '2026-01-10')
+    await setDateValue(wrapper, '请选择结束时间', '2026-01-01')
+    expect(ElMessage.warning).toHaveBeenCalledWith('结束时间不能早于开始时间')
+    expect(findDatePicker(wrapper, '请选择结束时间').props('modelValue')).toBe('')
+
+    // 反向：先设结束时间，再设晚于它的开始时间：开始时间被清空 + 警告
+    await setDateValue(wrapper, '请选择结束时间', '2026-01-20')
+    await setDateValue(wrapper, '请选择开始时间', '2026-02-01')
+    expect(ElMessage.warning).toHaveBeenCalledWith('开始时间不能晚于结束时间')
+    expect(findDatePicker(wrapper, '请选择开始时间').props('modelValue')).toBe('')
+
+    // 同向区间不触发清空与警告
+    vi.mocked(ElMessage.warning).mockClear()
+    await setDateValue(wrapper, '请选择结束时间', '2026-03-01')
+    await setDateValue(wrapper, '请选择开始时间', '2026-02-01')
+    expect(ElMessage.warning).not.toHaveBeenCalled()
+    expect(findDatePicker(wrapper, '请选择开始时间').props('modelValue')).toBe('2026-02-01')
+    wrapper.unmount()
+  })
+
+  it('单条删除主键为空串时早退；批量哨兵 id===0 行为不变；删除成功后清空勾选（P0-3）', async () => {
+    // 后端 Jackson2Object 全局 null -> ""：行主键可能为空串
+    vi.spyOn(infoApi, 'pageInfoApi').mockResolvedValue(
+      page([
+        {
+          infoId: '',
+          wfInstId: 203,
+          infoTitle: '空主键行',
+          createTime: '2026-01-04 09:00:00'
+        }
+      ])
+    )
+    const wrapper = mount(InfoManageView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // 空串单条主键：严禁弹确认框、严禁发起删除请求（铁律④：Number("") === 0 误走批量）
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '删除')!
+      .trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(infoApi.removeInfoApi).not.toHaveBeenCalled()
+
+    // 批量哨兵严格 id === 0：勾选后批量删除行为不变
+    wrapper.findComponent({ name: 'OaTable' }).vm.$emit('selection-change', mockInfoList)
+    await flushPromises()
+    const batchBtn = wrapper.findAll('button').find((item) => item.text().includes('批量删除'))!
+    expect(batchBtn.attributes('disabled')).toBeUndefined()
+    await batchBtn.trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalled()
+    expect(infoApi.removeInfoApi).toHaveBeenCalledWith([101, 102])
+
+    // 删除成功后表格勾选被清空：批量删除按钮恢复禁用
+    const batchBtnAfter = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('批量删除'))!
+    expect(batchBtnAfter.attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 })
@@ -490,6 +641,172 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     expect(infoApi.getMsgApi).toHaveBeenCalledWith(301)
     wrapper.unmount()
   })
+
+  it('信息正文接入 sanitizeHtml：script 与 onerror 均被剥离（T-0062）', async () => {
+    routeQuery.wfInstId = '201'
+    vi.spyOn(infoApi, 'getInfoDetailApi').mockResolvedValue({
+      info: {
+        infoId: 101,
+        wfInstId: 201,
+        infoTitle: '关于开展安全生产检查的通知',
+        bigCateName: '公司新闻',
+        issueManName: '张三',
+        createTime: '2026-01-02 09:00:00',
+        infoDetail: '<p>正文内容</p><script>alert(1)</script><img src=x onerror=alert(1)>'
+      }
+    })
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // LI-034 不回归：净化后正文仍按纯 HTML + Quill 兼容样式渲染
+    const bodyHtml = wrapper.find('.detail-body').html()
+    expect(bodyHtml).toContain('正文内容')
+    expect(bodyHtml).toContain('oa-rich-text-readonly')
+    // XSS 面清零
+    expect(bodyHtml).not.toContain('<script')
+    expect(bodyHtml).not.toContain('onerror')
+    expect(bodyHtml).not.toContain('alert(1)')
+    wrapper.unmount()
+  })
+
+  it('模板正文接入 sanitizeHtml：script 与 onerror 均被剥离（T-0062）', async () => {
+    routeQuery.infoModId = '401'
+    vi.spyOn(infoApi, 'getInfoModApi').mockResolvedValue({
+      infoModId: 401,
+      modName: '红头模板',
+      infoDetail: '<p>模板正文</p><script>alert(1)</script><img src=x onerror=alert(1)>',
+      attachs: []
+    })
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    const bodyHtml = wrapper.find('.detail-body').html()
+    expect(bodyHtml).toContain('模板正文')
+    expect(bodyHtml).not.toContain('<script')
+    expect(bodyHtml).not.toContain('onerror')
+    wrapper.unmount()
+  })
+
+  it('寻呼正文接入 sanitizeHtml：script 与 onerror 均被剥离（T-0062）', async () => {
+    routeQuery.msgId = '301'
+    vi.spyOn(infoApi, 'getMsgApi').mockResolvedValue({
+      msgId: 301,
+      msgTitle: '请尽快审批报销单',
+      msgDetail: '<p>寻呼正文</p><script>alert(1)</script><img src=x onerror=alert(1)>',
+      fromUserName: '系统',
+      sendTime: '2026-01-02 09:00:00',
+      receivesInfo: [{ staffName: '张三' }],
+      attachs: []
+    })
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    const bodyHtml = wrapper.find('.detail-body').html()
+    expect(bodyHtml).toContain('寻呼正文')
+    expect(bodyHtml).not.toContain('<script')
+    expect(bodyHtml).not.toContain('onerror')
+    wrapper.unmount()
+  })
+
+  it('wfInstId 切至 msgId 后旧信息模式标题/正文/接收部门不再残留（T-0062）', async () => {
+    routeQuery.wfInstId = '201'
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('关于开展安全生产检查的通知')
+    expect(wrapper.text()).toContain('综合部')
+    expect(wrapper.find('.detail-body').html()).toContain('正文内容')
+
+    // 仅保留 msgId（真实路由切换只有一个生效参数）
+    delete routeQuery.wfInstId
+    routeQuery.msgId = '301'
+    await flushPromises()
+
+    expect(infoApi.getMsgApi).toHaveBeenCalledWith(301)
+    expect(wrapper.text()).not.toContain('关于开展安全生产检查的通知')
+    expect(wrapper.text()).not.toContain('综合部')
+    expect(wrapper.text()).not.toContain('正文内容')
+    expect(wrapper.text()).toContain('请尽快审批报销单')
+    expect(wrapper.text()).toContain('张三，李四')
+    wrapper.unmount()
+  })
+
+  it('wfInstId 切至 infoModId 后旧信息模式标题不再残留（T-0062）', async () => {
+    routeQuery.wfInstId = '201'
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('关于开展安全生产检查的通知')
+
+    delete routeQuery.wfInstId
+    routeQuery.infoModId = '401'
+    await flushPromises()
+
+    expect(infoApi.getInfoModApi).toHaveBeenCalledWith(401)
+    expect(wrapper.text()).not.toContain('关于开展安全生产检查的通知')
+    expect(wrapper.text()).not.toContain('综合部')
+    expect(wrapper.find('.detail-body').html()).toContain('模板正文')
+    wrapper.unmount()
+  })
+
+  it('msgId 切至 wfInstId 后旧寻呼模式标题/接收人不再残留（T-0062）', async () => {
+    routeQuery.msgId = '301'
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('请尽快审批报销单')
+
+    delete routeQuery.msgId
+    routeQuery.wfInstId = '201'
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('请尽快审批报销单')
+    expect(wrapper.text()).toContain('关于开展安全生产检查的通知')
+    wrapper.unmount()
+  })
+
+  it('接口异常时不残留上一模式数据（T-0062）', async () => {
+    routeQuery.wfInstId = '201'
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    expect(wrapper.text()).toContain('关于开展安全生产检查的通知')
+
+    vi.spyOn(infoApi, 'getMsgApi').mockRejectedValueOnce(new Error('网络异常'))
+    delete routeQuery.wfInstId
+    routeQuery.msgId = '301'
+    await flushPromises()
+
+    // 失败提示由 http 拦截器统一处理；视图侧必须保持数据为空而非残留旧模式内容
+    expect(wrapper.text()).not.toContain('关于开展安全生产检查的通知')
+    expect(wrapper.text()).not.toContain('综合部')
+    expect(wrapper.find('.detail-body').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('三个查询参数全部缺失时不渲染任何模式区块（T-0062）', async () => {
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    expect(infoApi.getInfoDetailApi).not.toHaveBeenCalled()
+    expect(infoApi.getInfoModApi).not.toHaveBeenCalled()
+    expect(infoApi.getMsgApi).not.toHaveBeenCalled()
+    expect(wrapper.find('.detail-body').exists()).toBe(false)
+    expect(wrapper.find('.detail-card').exists()).toBe(false)
+    wrapper.unmount()
+  })
 })
 
 describe('T-0020 视图单测：信息修改（InfoUpdateView，LI-087）', () => {
@@ -543,6 +860,80 @@ describe('T-0020 视图单测：信息修改（InfoUpdateView，LI-087）', () =
     expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/manage' })
     wrapper.unmount()
   })
+
+  it('重要程度空串时回退默认值 1，严禁被 Jackson null -> "" 放行为空（T-0062）', async () => {
+    routeQuery.wfInstId = '201'
+    // 后端全局把 null 序列化为空串：wfBaseMsg.importance 与 info.importance 均为 ''
+    vi.spyOn(infoApi, 'getInfoDetailApi').mockResolvedValue({
+      info: {
+        infoId: 101,
+        infoTitle: '标题',
+        bigCate: '1',
+        bigCateName: '公司新闻',
+        importance: '',
+        infoDetail: '<p>x</p>',
+        finishState: 1
+      },
+      wfBaseMsg: { wfId: 300, wfTitle: '', importance: '', wfInstId: 201 },
+      orgs: [{ orgId: 10, orgName: '综合部' }],
+      fileInfos: []
+    })
+    const wrapper = mount(InfoUpdateView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    await clickButtonByText(wrapper, '保存')
+    await flushPromises()
+
+    expect(infoApi.updateInfoApi).toHaveBeenCalledTimes(1)
+    const payload = vi.mocked(infoApi.updateInfoApi).mock.calls[0][0]
+    expect(payload.wfBaseMsg?.importance).toBe('1')
+    expect(payload.info?.importance).toBe('1')
+    wrapper.unmount()
+  })
+
+  it('详情接口异常时表单保持初始空态，不提交残留内容（T-0062）', async () => {
+    routeQuery.wfInstId = '201'
+    vi.spyOn(infoApi, 'getInfoDetailApi').mockRejectedValueOnce(new Error('网络异常'))
+    const wrapper = mount(InfoUpdateView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    expect((wrapper.find('input[maxlength="200"]').element as HTMLInputElement).value).toBe('')
+    await clickButtonByText(wrapper, '保存')
+    await flushPromises()
+    // 标题为空被必填校验拦截，不会把空态内容提交上去
+    expect(ElMessage.warning).toHaveBeenCalledWith('信息标题不能为空')
+    expect(infoApi.updateInfoApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('同实例切换 wfInstId 重新加载详情，切到无参时表单全量重置（P1-4b 铁律⑤）', async () => {
+    routeQuery.wfInstId = '201'
+    const wrapper = mount(InfoUpdateView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    expect(infoApi.getInfoDetailApi).toHaveBeenCalledTimes(1)
+    expect((wrapper.find('input[maxlength="200"]').element as HTMLInputElement).value).toBe(
+      '关于开展安全生产检查的通知'
+    )
+
+    // 同路由切换办理单（AppShell.vue:14 的 router-view 无 :key，实例复用）：重新加载详情
+    routeQuery.wfInstId = '202'
+    await flushPromises()
+    expect(infoApi.getInfoDetailApi).toHaveBeenCalledTimes(2)
+    expect(infoApi.getInfoDetailApi).toHaveBeenLastCalledWith({ wfInstId: 202 })
+
+    // 切到无 wfInstId：不再发请求，且表单全量重置回初始空态，严禁残留上一条记录
+    delete routeQuery.wfInstId
+    await flushPromises()
+    expect(infoApi.getInfoDetailApi).toHaveBeenCalledTimes(2)
+    expect((wrapper.find('input[maxlength="200"]').element as HTMLInputElement).value).toBe('')
+    expect((wrapper.findAll('input')[0].element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
+  })
 })
 
 describe('T-0020 视图单测：模板管理（InfoModView）', () => {
@@ -592,6 +983,79 @@ describe('T-0020 视图单测：模板管理（InfoModView）', () => {
 
     expect(ElMessageBox.confirm).toHaveBeenCalled()
     expect(infoApi.removeInfoModApi).toHaveBeenCalledWith([401])
+    wrapper.unmount()
+  })
+
+  it('切换编辑行时全量重置面板，不残留上一条模板内容（T-0062）', async () => {
+    const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
+    await flushPromises()
+
+    // 先编辑第一条模板（infoModId 401）
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '编辑')!
+      .trigger('click')
+    await flushPromises()
+    const inputs = wrapper.findAll('input')
+    expect((inputs[0].element as HTMLInputElement).value).toBe('红头模板')
+
+    // 返回列表后点「添加」进入新增态，面板必须全量重置
+    await clickButtonByText(wrapper, '返回列表')
+    await flushPromises()
+    await clickButtonByText(wrapper, '添加')
+    await flushPromises()
+
+    const inputsAfterAdd = wrapper.findAll('input')
+    expect((inputsAfterAdd[0].element as HTMLInputElement).value).toBe('')
+    expect((inputsAfterAdd[1].element as HTMLInputElement).value).toBe('')
+    // 新增态无 infoModId：保存按钮可用性由名称/描述/正文三门禁把守，删除按钮不渲染
+    expect(wrapper.findAll('button').some((item) => item.text() === '删除模板')).toBe(false)
+
+    // 保存按钮在三项未填时禁用
+    const saveBtn = wrapper.findAll('button').find((item) => item.text() === '保存模板')!
+    expect(saveBtn.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('单条删除主键为空串时早退；批量哨兵 id===0 行为不变；删除成功后清空勾选（P0-3）', async () => {
+    // 后端 Jackson2Object 全局 null -> ""：行主键可能为空串
+    vi.spyOn(infoApi, 'pageInfoModApi').mockResolvedValue(
+      page([
+        {
+          infoModId: '',
+          modName: '空主键模板',
+          modDesc: '模板描述',
+          createTime: '2026-01-05 09:00:00'
+        }
+      ])
+    )
+    const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
+    await flushPromises()
+
+    // 空串单条主键：严禁弹确认框、严禁发起删除请求（铁律④：Number("") === 0 误走批量）
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '删除')!
+      .trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(infoApi.removeInfoModApi).not.toHaveBeenCalled()
+
+    // 批量哨兵严格 id === 0：勾选后批量删除行为不变
+    wrapper.findComponent({ name: 'OaTable' }).vm.$emit('selection-change', mockModList)
+    await flushPromises()
+    const batchBtn = wrapper.findAll('button').find((item) => item.text().includes('批量删除'))!
+    expect(batchBtn.attributes('disabled')).toBeUndefined()
+    await batchBtn.trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalled()
+    expect(infoApi.removeInfoModApi).toHaveBeenCalledWith([401, 402])
+
+    // 删除成功后表格勾选被清空：批量删除按钮恢复禁用
+    const batchBtnAfter = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('批量删除'))!
+    expect(batchBtnAfter.attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 })
@@ -686,6 +1150,51 @@ describe('T-0020 视图单测：消息管理（CommManageView，LI-088）', () =
     await flushPromises()
 
     expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/detail?msgId=302' })
+    wrapper.unmount()
+  })
+
+  it('单条删除主键为空串时早退；批量哨兵 id===0 行为不变；删除成功后清空勾选（P0-3）', async () => {
+    // 后端 Jackson2Object 全局 null -> ""：行主键可能为空串
+    vi.spyOn(infoApi, 'pageMsgApi').mockResolvedValue(
+      page([
+        {
+          msgId: '',
+          msgTitle: '空主键消息',
+          msgType: 1,
+          fromUserName: '王五',
+          sendTime: '2026-01-03 10:00:00'
+        }
+      ])
+    )
+    const wrapper = mount(CommManageView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // 空串单条主键：严禁弹确认框、严禁发起删除请求（铁律④：Number("") === 0 误走批量）
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '删除')!
+      .trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(infoApi.removeMsgApi).not.toHaveBeenCalled()
+
+    // 批量哨兵严格 id === 0：勾选后批量删除行为不变
+    wrapper.findComponent({ name: 'OaTable' }).vm.$emit('selection-change', mockMsgList)
+    await flushPromises()
+    const batchBtn = wrapper.findAll('button').find((item) => item.text().includes('批量删除'))!
+    expect(batchBtn.attributes('disabled')).toBeUndefined()
+    await batchBtn.trigger('click')
+    await flushPromises()
+    expect(ElMessageBox.confirm).toHaveBeenCalled()
+    expect(infoApi.removeMsgApi).toHaveBeenCalledWith([301, 302])
+
+    // 删除成功后表格勾选被清空：批量删除按钮恢复禁用
+    const batchBtnAfter = wrapper
+      .findAll('button')
+      .find((item) => item.text().includes('批量删除'))!
+    expect(batchBtnAfter.attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
 })
@@ -801,6 +1310,41 @@ describe('T-0020 视图单测：寻呼发布（CommPublishView，LI-088）', () 
     expect(sendBtn.attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
+
+  it('重置经工厂函数全量清空表单，且附件/接收人为全新数组（T-0062）', async () => {
+    const wrapper = mount(CommPublishView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    await clickButtonByText(wrapper, '选择用户')
+    await toggleCheckbox(wrapper, '全选', true)
+    await flushPromises()
+    await wrapper.find('input[maxlength="50"]').setValue('测试主题')
+    await setRichTextValue(wrapper, '<p>寻呼正文</p>')
+    await flushPromises()
+
+    const before = wrapper.findComponent({ name: 'CommReceiverSelector' }).props('modelValue')
+    expect(before).toHaveLength(2)
+    expect(before?.map((item: MsgReceiveItem) => item.staffId)).toEqual([11, 12])
+
+    // 页面存在两个「重置」按钮：前者为接收人面板的查询重置，后者为寻呼表单全量重置
+    const resetBtn = wrapper
+      .findAll('button')
+      .filter((item) => item.text() === '重置')
+      .at(-1)!
+    await resetBtn.trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).toHaveBeenCalled()
+    const after = wrapper.findComponent({ name: 'CommReceiverSelector' }).props('modelValue')
+    expect(after).toEqual([])
+    // 工厂函数返回全新数组引用，杜绝与默认常量共享同一可变数组
+    expect(after).not.toBe(before)
+    expect((wrapper.find('input[maxlength="50"]').element as HTMLInputElement).value).toBe('')
+    expect(infoApi.sendMsgApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })
 
 describe('T-0020 视图单测：未读消息（UnreadMsgView，LI-088）', () => {
@@ -868,6 +1412,30 @@ describe('T-0020 视图单测：未读消息（UnreadMsgView，LI-088）', () =>
     expect(routerPushMock).toHaveBeenCalledWith({
       path: '/flow/holiday?wfInstId=901&procInstId=1&tacheCode=wfApply&taskId=2&isH=&userId=3'
     })
+    wrapper.unmount()
+  })
+
+  it('初始页签由路由 msgType 决定；切到无参路由回落「全部」且只加载一次（P1-4b）', async () => {
+    routeQuery.msgType = '2'
+    const wrapper = mount(UnreadMsgView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // 初始仅一次请求，页签按路由 msgType 生效（旧 UnReadMsg.vue:62-66 语义）
+    expect(msgApi.listUnreadMsgApi).toHaveBeenCalledTimes(1)
+    expect(msgApi.listUnreadMsgApi).toHaveBeenCalledWith(2)
+    expect(wrapper.findComponent({ name: 'ElRadioGroup' }).props('modelValue')).toBe(2)
+
+    // 同路由切到无参路由（AppShell.vue:14 的 router-view 无 :key，实例复用）
+    vi.mocked(msgApi.listUnreadMsgApi).mockClear()
+    delete routeQuery.msgType
+    await flushPromises()
+
+    // 页签回落「全部」，且只触发一次加载，严禁连发两次请求
+    expect(wrapper.findComponent({ name: 'ElRadioGroup' }).props('modelValue')).toBe(-1)
+    expect(msgApi.listUnreadMsgApi).toHaveBeenCalledTimes(1)
+    expect(msgApi.listUnreadMsgApi).toHaveBeenCalledWith('')
     wrapper.unmount()
   })
 })
@@ -952,6 +1520,28 @@ describe('T-0020 视图单测：发文字号管理（OfficialDocumentView，LI-0
 
     await clickButtonByText(wrapper, '重置顺序号')
     expect(infoApi.makeZeroOfficialWordApi).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('编辑回填只读「部门」展示企业名称兜底（P0-1b：orgId==0 时后端 orgName 为 ""）', async () => {
+    const wrapper = mount(OfficialDocumentView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs },
+      attachTo: document.body
+    })
+    await flushPromises()
+
+    // 编辑第一行：orgId=0 / orgName=''（后端 left join sm_org 无匹配 -> null -> ""，
+    // 旧 officialDocument.vue:255-260 在列表行原地补企业名，:275-284 整行拷入表单）
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '编辑')!
+      .trigger('click')
+    await flushPromises()
+
+    // 弹窗经 teleport 挂到 document.body：只读「部门」输入框必须回显企业名称，严禁空白
+    const orgInput = findBodyDialog().querySelector<HTMLInputElement>('input[readonly]')
+    expect(orgInput, '弹窗内未找到只读「部门」输入框').toBeTruthy()
+    expect(orgInput?.value).toBe('江西省宏发路桥建筑工程有限公司')
     wrapper.unmount()
   })
 })

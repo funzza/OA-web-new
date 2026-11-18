@@ -13,10 +13,15 @@
  * - src/components/Business/DatumModal/DatumModal.vue:149-173（目标文件夹查询）
  * 对照后端：
  * - BidDatumController.java:35,48-50,68-70,89-91,122-123,153-155,181-183,199-200
- * - BidDatumQueryDto.java:16-63、BidDatumVo.java:16-53、BidDatumMcDto / BidDatumRenameDto / BidDatumUploadDto
+ * - BidDatumQueryDto.java:16-63、BidDatumVo.java:16-48、BidDatumMcDto / BidDatumRenameDto / BidDatumUploadDto
  * - WfEntrustController.java:38,51-52,81-82,100-102,115-116、WfEntrustData.java:15-19、WfEntrustMsg.java:16-24
  * - BuildProjectController.java:277-281（GET /project/build/listRegistrant）、BidController.java:120-124（POST /busi/bid/page）
  * - StaffHandler.java:72-78（GET /staff/base/page）
+ * 对照后端 Mapper（字段逐项收紧依据）：
+ * - project/StmBidDatumMapper.xml:37-44（pageDatum 查询列）、:46-73（查询条件）
+ * - project/StmProjectBaseMapper.xml:190-208（listRegistrant 返回 registrant / registrantName）
+ * - busi/StmBidMapper.xml:35-58,177-188（bid/page 的 baseSql 与 filter）
+ * - wf/DefWfEntrustMapper.xml:20-28,32-50（entrust/page 查询列与筛选条件）
  * 说明：本文件为本任务卡独占接口层，未修改 src/api/index.ts 及其他模块 API 文件；
  *       /project/build/listRegistrant 与 /busi/bid/page 在 src/api/project/build.ts 中另有封装，
  *       按任务卡 §3.2 要求在本卡内集中定义，避免改动公共 API 聚合文件造成并发冲突。
@@ -26,7 +31,7 @@ import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
 
-/** 资料行契约（POST /bid/datum/pageDatum 列表行，字段见 BidDatumVo.java:16-53 与 StmBidDatumMapper.xml:37-44） */
+/** 资料行契约（POST /bid/datum/pageDatum 列表行，字段见 BidDatumVo.java:16-48 与 StmBidDatumMapper.xml:37-44） */
 export interface DatumItem {
   /** 资料ID */
   datumId?: number | string
@@ -41,11 +46,13 @@ export interface DatumItem {
   bidFlag?: number | string
   /** 修改时间（后端 ObjectMapper 固定序列化为 'yyyy-MM-dd HH:mm:ss' 字符串） */
   modifyTime?: string
-  /** 所属项目（顶层资料固定为「全部项目」） */
+  /** 所属项目（顶层资料固定为「全部项目」，见 mapper bidName 计算列） */
   bidName?: string
-  /** 上传者：旧前端 filedown 页面作为筛选项发送与列展示，但后端 DTO 与 mapper 均无该字段（见核对表差异说明） */
+  /**
+   * 上传者：旧前端 filedown/Index.vue:176 将该列声明在 fields 中（后端 BidDatumVo 与
+   * StmBidDatumMapper.xml:37-44 查询列均无此字段，运行时恒缺省为空串），按旧契约保留可选字段
+   */
   createman?: string
-  [key: string]: unknown
 }
 
 /** 资料分页查询参数（对齐旧三个页面 paramData 与 pageDatumList 组装结果，冗余参数原样保留） */
@@ -60,9 +67,8 @@ export interface DatumPageParams {
   bidFlag?: number
   dateFrom?: string
   dateTo?: string
-  /** 仅 /filedown/index 发送（LI-089：默认与重置均须带 ''） */
+  /** 仅 /filedown/index 发送（LI-089：默认与重置均须带 ''；后端 DTO 无该字段，按旧契约透传） */
   createman?: string
-  [key: string]: unknown
 }
 
 /** 上传资料请求体（BidDatumUploadDto） */
@@ -89,23 +95,25 @@ export type DatumAddBidPayload = Array<number | string>
 /** 删除资料请求体：datumId 数组（BidDatumController.java:70） */
 export type DatumDelPayload = Array<number | string>
 
-/** 登记人下拉项（GET /project/build/listRegistrant，后端返回 Map<String, String>） */
+/** 登记人下拉项（GET /project/build/listRegistrant，键名见 StmProjectBaseMapper.xml:190-208 的 registrant / registrantName） */
 export interface DatumRegistrantItem {
   registrant: number | string
   registrantName: string
-  [key: string]: unknown
 }
 
-/** 投标项目分页查询参数（POST /busi/bid/page，BidController.java:120-124 收 Map<String, String>） */
+/**
+ * 投标项目分页查询参数（POST /busi/bid/page，BidController.java:120-124 收 Map<String, String>）
+ * 仅发送旧 ProjectModal.vue:169-176 实际发送的四个字段；后端 StmBidMapper.xml:61-127
+ * 另支持 registrantName / projectCode / projectName / startTime / endTime 等筛选项，本页面不使用
+ */
 export interface DatumProjectPageParams {
   registrant?: string | number
   keyword?: string
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
-/** 投标项目行契约（BidDto） */
+/** 投标项目行契约（BidDto，字段见 StmBidMapper.xml:35-58 baseSql：sb.* + registrantName 等） */
 export interface DatumProjectItem {
   bidId?: number | string
   projectCode?: string
@@ -113,10 +121,9 @@ export interface DatumProjectItem {
   registrantName?: string
   /** 前端选中态（旧 ProjectModal.vue:182-184 逐行置 false） */
   checked?: boolean
-  [key: string]: unknown
 }
 
-/** 流程委托行契约（GET /wf/entrust/page 列表行，字段见 WfEntrustMsg.java:16-24） */
+/** 流程委托行契约（GET /wf/entrust/page 列表行，字段见 WfEntrustMsg.java:16-24 与 DefWfEntrustMapper.xml:20-28） */
 export interface EntrustItem {
   entrustId?: number | string
   entrustUserId?: number | string
@@ -128,25 +135,31 @@ export interface EntrustItem {
   /** 后端序列化为 'yyyy-MM-dd HH:mm:ss' 字符串，前端按 yyyy-MM-dd 展示 */
   beginDate?: string
   endDate?: string
-  [key: string]: unknown
 }
 
-/** 流程委托分页查询参数（旧 processEntrust/Index.vue:151-156,456-463，查询日期格式 'YYYY-MM-DD'） */
+/**
+ * 流程委托分页查询参数
+ * 分页查询（旧 processEntrust/Index.vue:151-156,456-463，查询日期格式 'YYYY-MM-DD'）：
+ * beginDate / endDate / trusteeUserName / wfId；
+ * 可委托流程列表（LI-098 按旧契约透传，旧 Index.vue:399-405 固定附带）：
+ * wfName / state / deleteMark / pageNo / pageSize
+ */
 export interface EntrustPageParams {
   beginDate?: string
   endDate?: string
   trusteeUserName?: string
   wfId?: string | number
+  wfName?: string
+  state?: number
+  deleteMark?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
-/** 可委托流程行契约（GET /wf/entrust/listWf，后端返回 DefWfInfo 列表） */
+/** 可委托流程行契约（GET /wf/entrust/listWf，后端返回 DefWfInfo 列表，本页面仅用 wfId / wfName） */
 export interface EntrustWfItem {
   wfId?: number | string
   wfName?: string
-  [key: string]: unknown
 }
 
 /** 新增流程委托请求体（WfEntrustData.java:15-19 + 旧前端额外发送的 trusteeUserName） */
@@ -170,7 +183,6 @@ export interface EntrustStaffParams {
   deleteMark?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
 /**

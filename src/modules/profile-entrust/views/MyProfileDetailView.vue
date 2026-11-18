@@ -118,6 +118,9 @@ function handleSelectionChange(rows: unknown[]) {
 watch(
   () => route.query.datumId,
   (value) => {
+    // 铁律⑤：route.query 切换必须全量重置查询状态，严禁残留父目录的 datumName 搜索词与页码
+    // （对齐旧 Detail.vue:100-104 paramData 初始值，重置口径与 handleReset 一致）
+    Object.assign(query, DEFAULT_PROFILE_DETAIL_QUERY)
     datumId.value = String(value ?? '')
     datumName.value = String(route.query.datumName ?? '')
     void loadData()
@@ -241,6 +244,8 @@ async function handleRenameConfirm() {
 /** 删除：datumId 为 0 表示批量删除；删除后重置查询条件并回第 1 页（对齐旧 Detail.vue:363-380 调 onReset） */
 async function handleDelete(datumId: number | string | 0) {
   const isBatch = datumId === 0
+  // 铁律④：单条删除空主键早退——后端 Jackson2Object 把 null 序列化为 ""，空串/空值不得当主键提交
+  if (!isBatch && (datumId === '' || datumId === null || datumId === undefined)) return
   const ids = isBatch ? collectDatumIds(selectedRows.value) : [datumId]
   try {
     await ElMessageBox.confirm(buildDatumDeleteConfirmTip(isBatch), '提示', {
@@ -404,7 +409,6 @@ onMounted(() => {
       v-model="renameVisible"
       title="重命名资料"
       width="480px"
-      :append-to-body="false"
       @confirm="handleRenameConfirm"
     >
       <el-form label-width="80px">

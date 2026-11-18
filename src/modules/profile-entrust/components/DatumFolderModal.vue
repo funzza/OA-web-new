@@ -102,8 +102,8 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   void loadData()
 }
 
-function selectFolder(row: DatumItem | Record<string, unknown>) {
-  selected.value = row as DatumItem
+function selectFolder(row: DatumItem) {
+  selected.value = row
 }
 
 function handleConfirm() {
@@ -112,7 +112,7 @@ function handleConfirm() {
     return
   }
   emit('confirm', {
-    datumId: selected.value.datumId as number | string,
+    datumId: selected.value.datumId ?? '',
     datumName: selected.value.datumName ?? ''
   })
   visible.value = false
@@ -125,13 +125,12 @@ function handleCancel() {
 </script>
 
 <template>
-  <!-- append-to-body=false：弹窗随组件内联挂载，保证作用域样式与内嵌表格可被查询 -->
+  <!-- 弹窗经 ElDialog teleport 挂载到 body（OaDialog 默认 appendToBody: true），防止 SPA 切路由卸载时锁死 -->
   <OaDialog
     v-model="visible"
     :title="props.title"
     width="760px"
     confirm-text="确定"
-    :append-to-body="false"
     @confirm="handleConfirm"
     @cancel="handleCancel"
   >

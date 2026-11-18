@@ -13,7 +13,7 @@
  * - 旧代码 import 的 WfModShow/WfInstShow/FlowLog/winprint 均未使用，不迁移；
  * - 打印走 src/core/lodop 的 printWithFallback（window.print 主通道，D6.5）
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Printer } from '@element-plus/icons-vue'
@@ -25,6 +25,7 @@ import {
   buildInfoUpdatePayload,
   formatBigCateTitle,
   formatSelectedOrgs,
+  pickNonEmpty,
   toDictOptions,
   validateInfoUpdateForm
 } from '../composables/infoPure'
@@ -43,25 +44,33 @@ const bigCateDict = ref<InfoDictOption[]>([])
 
 const wfInstId = computed(() => Number(route.query.wfInstId) || 0)
 
-const form = reactive<InfoUpdateFormModel>({
-  applyManName: '',
-  applyDate: '',
-  infoTitle: '',
-  showSelOrgs: '',
-  importance: '1',
-  bigCate: '',
-  bigCateName: '',
-  infoDetail: '',
-  fileInfos: [],
-  orgs: [],
-  infoId: '',
-  wfInstId: '',
-  entId: '',
-  wfId: '',
-  wfTitle: '',
-  nextStaffId: '',
-  finishState: ''
-})
+/**
+ * 信息修改表单初始值工厂（T-0062）
+ * 路由切换或详情加载失败时全量重置，杜绝残留上一条记录的 id、附件数组或已选部门
+ */
+function createInitialForm(): InfoUpdateFormModel {
+  return {
+    applyManName: '',
+    applyDate: '',
+    infoTitle: '',
+    showSelOrgs: '',
+    importance: '1',
+    bigCate: '',
+    bigCateName: '',
+    infoDetail: '',
+    fileInfos: [],
+    orgs: [],
+    infoId: '',
+    wfInstId: '',
+    entId: '',
+    wfId: '',
+    wfTitle: '',
+    nextStaffId: '',
+    finishState: ''
+  }
+}
+
+const form = reactive<InfoUpdateFormModel>(createInitialForm())
 
 /** 页面大标题：信息类别名（旧 :16 渲染 form.bigCateName.value） */
 const formTitle = computed(() => {
@@ -73,20 +82,22 @@ const formTitle = computed(() => {
 function fillForm(detail: Awaited<ReturnType<typeof getInfoDetailApi>>) {
   const info = detail?.info ?? {}
   const wfBaseMsg = detail?.wfBaseMsg ?? {}
-  form.wfId = wfBaseMsg.wfId ?? ''
-  form.wfTitle = wfBaseMsg.wfTitle ?? ''
-  form.importance = wfBaseMsg.importance ?? '1'
-  form.wfInstId = wfBaseMsg.wfInstId ?? ''
-  form.nextStaffId = wfBaseMsg.nextStaffId ?? ''
+  // T-0062：后端 Jackson2Object 全局 null -> ""，一律走 pickNonEmpty 判非空，
+  // 严禁裸写 `?? fallback`（空串不会触发 ??，会把重要程度等字段放行为空串）
+  form.wfId = pickNonEmpty(wfBaseMsg.wfId, '')
+  form.wfTitle = pickNonEmpty(wfBaseMsg.wfTitle, '')
+  form.importance = pickNonEmpty(wfBaseMsg.importance, '1')
+  form.wfInstId = pickNonEmpty(wfBaseMsg.wfInstId, '')
+  form.nextStaffId = pickNonEmpty(wfBaseMsg.nextStaffId, '')
 
-  form.infoId = info.infoId ?? ''
-  form.entId = info.entId ?? ''
-  form.bigCate = info.bigCate ?? ''
-  form.infoTitle = info.infoTitle ?? ''
-  form.infoDetail = info.infoDetail ?? ''
-  form.importance = info.importance ?? form.importance
-  form.finishState = info.finishState ?? ''
-  form.bigCateName = info.bigCateName ?? ''
+  form.infoId = pickNonEmpty(info.infoId, '')
+  form.entId = pickNonEmpty(info.entId, '')
+  form.bigCate = pickNonEmpty(info.bigCate, '')
+  form.infoTitle = pickNonEmpty(info.infoTitle, '')
+  form.infoDetail = pickNonEmpty(info.infoDetail, '')
+  form.importance = pickNonEmpty(info.importance, form.importance)
+  form.finishState = pickNonEmpty(info.finishState, '')
+  form.bigCateName = pickNonEmpty(info.bigCateName, '')
 
   form.orgs = (detail?.orgs ?? []).map((item) => ({
     orgId: item?.orgId,
@@ -94,11 +105,14 @@ function fillForm(detail: Awaited<ReturnType<typeof getInfoDetailApi>>) {
   }))
   form.showSelOrgs = formatSelectedOrgs(form.orgs)
   form.fileInfos = detail?.fileInfos ?? []
-  form.applyManName = info.issueManName ?? ''
-  form.applyDate = info.issueDate ?? ''
+  form.applyManName = pickNonEmpty(info.issueManName, '')
+  form.applyDate = pickNonEmpty(info.issueDate, '')
 }
 
 async function loadDetail() {
+  // T-0062 铁律⑤：无论是否携带 wfInstId，都先全量重置表单，
+  // 无参数（路由切走）时也必须回到全量初始空态，严禁残留上一条记录的数据
+  Object.assign(form, createInitialForm())
   if (!wfInstId.value) return
   loading.value = true
   try {
@@ -158,6 +172,19 @@ onMounted(() => {
   void loadBigCateDict()
   void loadDetail()
 })
+
+/**
+ * 同路由 route.query.wfInstId 切换（T-0062）
+ * 依据 src/layouts/AppShell.vue:14 的 <router-view /> 无 :key，同实例切换办理单时
+ * 必须自行监听并重新加载详情；切到无 wfInstId 时 loadDetail 全量重置表单
+ * （范式同 InfoDetailView.vue:92-93）
+ */
+watch(
+  () => route.query.wfInstId,
+  () => {
+    void loadDetail()
+  }
+)
 </script>
 
 <template>

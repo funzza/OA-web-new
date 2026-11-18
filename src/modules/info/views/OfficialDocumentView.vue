@@ -19,7 +19,7 @@ import {
   removeOfficialWordApi,
   type OfficialWordItem
 } from '@/api/info'
-import { resolveOfficialWordOrgName } from '../composables/infoPure'
+import { resolveOfficialWordOrgName, toNumberOrZero } from '../composables/infoPure'
 import { DEFAULT_OFFICIAL_WORD_QUERY } from '../types'
 import OfficialWordDialog from '../components/OfficialWordDialog.vue'
 
@@ -42,7 +42,7 @@ async function getWord() {
     const res = await pageOfficialWordApi({ ...query })
     const pageInfo = res?.pageInfo
     wordList.value = pageInfo?.list ?? []
-    total.value = Number(pageInfo?.total ?? 0)
+    total.value = toNumberOrZero(pageInfo?.total)
   } catch {
     wordList.value = []
     total.value = 0

@@ -8,7 +8,7 @@
  * - 旧「发布日期」列渲染 createTime（:69 slot），新实现保持列语义不变；
  * - startTime/endTime 按旧契约传 'YYYY-MM-DD'（:227-228 formatTime）
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
@@ -24,6 +24,7 @@ const router = useRouter()
 const loading = ref(false)
 const infoPage = ref<PageResult<InfoListItem>>({ list: [], total: 0, pageSize: 10, pages: 0 })
 const selectedRows = ref<InfoListItem[]>([])
+const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
 const toPage = ref<number | string>('')
 /** 信息类别字典（GET /sm/dict/getDictValByKeyCode?keyCode=infoBigCate，旧 :215-217） */
 const bigCateDict = ref<InfoDictOption[]>([])
@@ -38,7 +39,38 @@ const isGoOk = computed(() => {
   return Number.isFinite(target) && target >= 1 && target <= (infoPage.value.pages || 0)
 })
 
+/**
+ * 起止时间互校验（T-0062 补齐，旧 :179-194：开始不能晚于结束，结束不能早于开始）
+ * 范式与 CommManageView.vue:42-63 完全一致：另一端非空且区间倒置时清空当前字段并警告
+ */
+watch(
+  () => query.startTime,
+  (val) => {
+    if (query.endTime === '' || !val) return
+    if (String(val) > String(query.endTime)) {
+      query.startTime = ''
+      ElMessage.warning('开始时间不能晚于结束时间')
+    }
+  }
+)
+
+watch(
+  () => query.endTime,
+  (val) => {
+    if (query.startTime === '' || !val) return
+    if (String(val) < String(query.startTime)) {
+      query.endTime = ''
+      ElMessage.warning('结束时间不能早于开始时间')
+    }
+  }
+)
+
+/** 拉取信息列表（旧 :223-235）：每次拉取前清空勾选（旧 :224 的 infoIds = []） */
 async function loadData() {
+  // T-0062：对齐旧 manage/Index.vue:223-224，每次请求前清空选中行与表格勾选态，
+  // 杜绝翻页/查询后旧勾选残留导致批量删除误删（范式同 MyProfileDetailView.vue:78-81）
+  selectedRows.value = []
+  tableRef.value?.clearSelection()
   loading.value = true
   try {
     const res = await pageInfoApi(buildInfoListQuery(query, 'manage'))
@@ -102,7 +134,11 @@ function onScan(wfInstId: number | string | undefined) {
  * id 为 0 表示批量删除已勾选数据，否则删除单条；确认后回第 1 页并清空勾选
  */
 async function onDelete(id: number | string) {
-  const isBatch = Number(id) === 0
+  // T-0062 铁律④：批量哨兵严格判 id === 0，严禁 Number(id) === 0
+  // （后端 null -> "" 后空串会被 Number("") === 0 误判为批量删除）
+  const isBatch = id === 0
+  // 单条删除主键为空串/null/undefined 时直接早退，严禁弹确认框与发起请求
+  if (!isBatch && (id === '' || id === null || id === undefined)) return
   const tipMsg = isBatch ? '您确认要删除选中的数据?' : '您确认要删除该条数据?'
   const ids = isBatch ? [...infoIds.value] : [id]
   if (isBatch && ids.length === 0) return
@@ -195,6 +231,7 @@ onMounted(() => {
     </OaSearchBar>
 
     <OaTable
+      ref="tableRef"
       :list="infoPage.list"
       :total="infoPage.total || 0"
       :loading="loading"

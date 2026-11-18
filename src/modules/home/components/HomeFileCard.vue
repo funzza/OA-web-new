@@ -50,7 +50,9 @@ function handleMore(): void {
 
 function handleFileClick(datumId?: number | string): void {
   // 修复 LI-051: 严谨拼接 ?datumId= 参数跳转
-  if (datumId !== undefined && datumId !== null) {
+  // 铁律④：后端 Jackson2Object 全局把 null 序列化为 ""，空串与 null/undefined 同样视为主键缺失，
+  // 三者任一为空都必须降级跳列表，严禁拼出 /myProfile/detail?datumId= 空参
+  if (datumId !== undefined && datumId !== null && datumId !== '') {
     void router.push(`/myProfile/detail?datumId=${datumId}`)
   } else {
     void router.push('/myProfile/list')

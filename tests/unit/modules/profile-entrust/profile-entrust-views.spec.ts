@@ -5,10 +5,13 @@
  * - 资料详细查询与重置（createman 默认值，LI-089）
  * - 流程委托增删查与选人分页 pageNo（LI-090）
  * 另覆盖三个共用组件（DatumFolderModal / DatumProjectModal / EntrustEditDialog）的契约
+ * T-0062：各弹窗已移除 :append-to-body="false"（内联弹窗清零），ElDialog 默认 teleport 到
+ *         document.body，故弹窗内 DOM 断言一律面向 document.body 查询（组件实例仍可经
+ *         wrapper.findComponent 定位，teleport 不影响组件树）
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
@@ -126,13 +129,19 @@ vi.mock('vue-router', () => ({
  * 挂载选项
  * 说明：不全局 stub teleport —— el-select / el-date-picker 的下拉与弹层经 teleport 挂到 body，
  * 全局 stub 会触发 Element Plus 内部递归更新告警并阻断表格渲染（实测）。
- * 需要断言弹窗内容时，改用 OaDialog 的 append-to-body=false（各弹窗均已按仓库约定关闭），
- * 使弹窗内容内联挂载，可直接经 wrapper 查询。
+ * T-0062：弹窗统一 teleport 到 document.body（OaDialog 默认 appendToBody: true），
+ *         故挂载时 attachTo: document.body，弹窗内容断言经 document.body 查询。
  */
 function mountOptions() {
   return {
+    attachTo: document.body,
     global: { plugins: [ElementPlus] }
   }
+}
+
+/** 清理上一用例残留的弹窗 DOM（teleport 到 body，卸载即移除；此处兜底防串台） */
+function resetBodyDialogs() {
+  document.body.innerHTML = ''
 }
 
 /** 按按钮文案精确定位（trim 后全等，避免「删除」误命中「批量删除」） */
@@ -144,6 +153,37 @@ function findButton(wrapper: ReturnType<typeof mount>, text: string, index = 0) 
   const buttons = findButtons(wrapper, text)
   expect(buttons[index], `未找到按钮【${text}】(第 ${index + 1} 个)`).toBeTruthy()
   return buttons[index]
+}
+
+/**
+ * 取 document.body 中当前打开的弹窗根元素（T-0062：ElDialog teleport 目标）
+ * 关闭态弹窗不渲染 DOM（use-dialog.mjs:24 rendered 初始为 false），故同一时刻至多 1 个
+ */
+function findBodyDialog() {
+  const dialogs = Array.from(document.body.querySelectorAll('.el-dialog'))
+  expect(dialogs.length, 'document.body 中应存在唯一已挂载弹窗').toBe(1)
+  return dialogs[0] as HTMLElement
+}
+
+/** 在 body 弹窗内按按钮文案定位（trim 后全等） */
+function findBodyButton(text: string, index = 0) {
+  const buttons = Array.from(findBodyDialog().querySelectorAll('button')).filter(
+    (item) => item.textContent?.trim() === text
+  )
+  expect(buttons[index], `弹窗内未找到按钮【${text}】(第 ${index + 1} 个)`).toBeTruthy()
+  return new DOMWrapper(buttons[index])
+}
+
+/** 在 body 弹窗内按选择器取元素（DOMWrapper，支持 setValue / trigger 等交互） */
+function findBodyElement(selector: string) {
+  const element = findBodyDialog().querySelector(selector)
+  expect(element, `弹窗内未找到元素【${selector}】`).toBeTruthy()
+  return new DOMWrapper(element as Element)
+}
+
+/** 弹窗根元素文本（用于内容断言，杜绝命中 wrapper 主页面文案） */
+function bodyDialogText() {
+  return findBodyDialog().textContent ?? ''
 }
 
 /** 点击查询栏「查询」按钮 */
@@ -204,6 +244,7 @@ function stubProjectModalApis() {
 
 describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProfile/list）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     currentRouteState.query = { datumId: '77', datumName: '项目A' }
@@ -309,8 +350,8 @@ describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProf
     await findButton(wrapper, '重命名').trigger('click')
     await flushPromises()
 
-    const dialogInput = wrapper.find('input[placeholder="输入资料名"]')
-    expect(dialogInput.exists()).toBe(true)
+    // T-0062：弹窗内容经 teleport 挂载到 document.body，须面向 body 查询
+    const dialogInput = findBodyElement('input[placeholder="输入资料名"]')
     await dialogInput.setValue('合同扫描件.pdf')
 
     await findDialogByTitle(wrapper, '重命名资料').vm.$emit('confirm')
@@ -373,6 +414,31 @@ describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProf
     )
     expect(profileApi.delDatumApi).toHaveBeenCalledWith([2])
     expect(ElMessage.success).toHaveBeenCalledWith('删除成功！')
+    wrapper.unmount()
+  })
+
+  it('铁律④：单行删除空主键时早退，不发确认也不调删除接口', async () => {
+    // 后端 Jackson2Object 把 null 序列化为 ""：行主键为空串时不得当合法主键提交
+    vi.spyOn(profileApi, 'pageDatumApi').mockResolvedValue(
+      page([
+        {
+          datumId: '',
+          datumName: '空主键.pdf',
+          bidFlag: 0,
+          attachId: 9003,
+          modifyTime: '2026-01-05 06:07:08',
+          bidName: '项目A'
+        }
+      ])
+    )
+    const wrapper = mount(MyProfileListView, mountOptions())
+    await flushPromises()
+
+    await findButton(wrapper, '删除').trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(profileApi.delDatumApi).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
@@ -448,6 +514,7 @@ describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProf
 
 describe('T-0021 视图单测：资料详细（FiledownListView，/filedown/index，LI-089）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     currentRouteState.query = { datumId: '77', datumName: '项目A' }
@@ -508,10 +575,35 @@ describe('T-0021 视图单测：资料详细（FiledownListView，/filedown/inde
     expect(fileApi.buildOnlinePreviewUrl).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('铁律④：单行删除空主键时早退，不发确认也不调删除接口', async () => {
+    // 后端 Jackson2Object 把 null 序列化为 ""：行主键为空串时不得当合法主键提交
+    vi.spyOn(profileApi, 'pageDatumApi').mockResolvedValue(
+      page([
+        {
+          datumId: '',
+          datumName: '空主键.pdf',
+          bidFlag: 0,
+          attachId: 9003,
+          modifyTime: '2026-01-05 06:07:08'
+        }
+      ])
+    )
+    const wrapper = mount(FiledownListView, mountOptions())
+    await flushPromises()
+
+    await findButton(wrapper, '删除').trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(profileApi.delDatumApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
 })
 
 describe('T-0021 视图单测：我的资料详情（MyProfileDetailView，/myProfile/detail，LI-089）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     currentRouteState.query = { datumId: '77', datumName: '项目A' }
@@ -617,10 +709,70 @@ describe('T-0021 视图单测：我的资料详情（MyProfileDetailView，/myPr
     )
     wrapper.unmount()
   })
+
+  it('铁律④：单行删除空主键时早退，不发确认也不调删除接口', async () => {
+    // 后端 Jackson2Object 把 null 序列化为 ""：行主键为空串时不得当合法主键提交
+    vi.spyOn(profileApi, 'pageDatumApi').mockResolvedValue(
+      page([
+        {
+          datumId: '',
+          datumName: '空主键.pdf',
+          bidFlag: 0,
+          attachId: 9003,
+          modifyTime: '2026-01-05 06:07:08',
+          bidName: '项目A'
+        }
+      ])
+    )
+    const wrapper = mount(MyProfileDetailView, mountOptions())
+    await flushPromises()
+
+    await findButton(wrapper, '删除').trigger('click')
+    await flushPromises()
+
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    expect(profileApi.delDatumApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('铁律⑤：datumId 77 -> 88 切换时全量重置查询条件，不残留父目录搜索词与页码', async () => {
+    const wrapper = mount(MyProfileDetailView, mountOptions())
+    await flushPromises()
+
+    // 父目录（datumId=77）下输入资料名称搜索词并翻到第 2 页，制造可残留的查询状态
+    await wrapper.find('input[placeholder="请输入资料名称"]').setValue('合同')
+    await clickSearch(wrapper)
+    wrapper
+      .findComponent({ name: 'OaTable' })
+      .vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
+    await flushPromises()
+    expect(lastCallArgs(profileApi.pageDatumApi)).toEqual(
+      expect.objectContaining({ datumName: '合同', pageNo: 2, upperDatumId: '77' })
+    )
+
+    // 同实例切入子文件夹 datumId=88：查询条件必须全量重置（对齐旧 Detail.vue:100-104 paramData 初值）
+    currentRouteState.query = { datumId: '88', datumName: '项目B' }
+    await flushPromises()
+
+    expect(profileApi.pageDatumApi).toHaveBeenLastCalledWith({
+      datumName: '',
+      upperDatumId: '88',
+      pageNo: 1,
+      pageSize: 10,
+      deleteMark: 0
+    })
+    // 搜索词与页码不得残留父目录状态
+    expect(
+      (wrapper.find('input[placeholder="请输入资料名称"]').element as HTMLInputElement).value
+    ).toBe('')
+    expect(wrapper.text()).toContain('【项目B】资料列表')
+    wrapper.unmount()
+  })
 })
 
 describe('T-0021 视图单测：流程委托（ProcessEntrustView，/processEntrust/index，LI-090）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     currentRouteState.query = { datumId: '77', datumName: '项目A' }
@@ -746,6 +898,7 @@ describe('T-0021 视图单测：流程委托（ProcessEntrustView，/processEntr
 
 describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，LI-090）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     vi.spyOn(profileApi, 'listEntrustWfApi').mockResolvedValue(mockWfList)
@@ -766,7 +919,8 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     expect(profileApi.pageEntrustTrusteeApi).toHaveBeenCalledWith(
       expect.objectContaining({ pageNo: 1, pageSize: 5, staffName: '', state: 1, hasUser: 1 })
     )
-    expect(wrapper.text()).toContain('请假流程')
+    // T-0062：弹窗内容 teleport 到 body，面向 document.body 断言
+    expect(bodyDialogText()).toContain('请假流程')
     wrapper.unmount()
   })
 
@@ -777,9 +931,30 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
-    const trusteeInput = wrapper.find('input[placeholder="请选择"]')
+    const trusteeInput = findBodyElement('input[placeholder="请选择"]')
     expect(trusteeInput.exists()).toBe(true)
     expect(trusteeInput.attributes('readonly')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('LI-090：受托人信息库点选行按 staffId 回查数据源，回填 userId 与姓名并切回委托信息页签', async () => {
+    const wrapper = mount(EntrustEditDialog, {
+      props: { modelValue: true },
+      ...mountOptions()
+    })
+    await flushPromises()
+
+    // 受托人表格首个「选择」按钮对应 mockStaffList[0]（staffId 11 / userId 66 / 姓名 李四）
+    await findBodyButton('选择').trigger('click')
+    await flushPromises()
+
+    const vm = wrapper.vm as unknown as {
+      form: { trusteeUserId: number | string; trusteeUserName: string }
+      tabIndex: number
+    }
+    expect(vm.form.trusteeUserId).toBe(66)
+    expect(vm.form.trusteeUserName).toBe('李四')
+    expect(vm.tabIndex).toBe(0)
     wrapper.unmount()
   })
 
@@ -790,12 +965,12 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
-    await wrapper.find('.wf-all input[type="checkbox"]').setValue(true)
+    await findBodyElement('.wf-all input[type="checkbox"]').setValue(true)
     await flushPromises()
 
-    expect(wrapper.findAll('.wf-group input[type="checkbox"]:checked').length).toBe(
-      mockWfList.length
-    )
+    expect(
+      findBodyDialog().querySelectorAll('.wf-group input[type="checkbox"]:checked').length
+    ).toBe(mockWfList.length)
     wrapper.unmount()
   })
 
@@ -814,6 +989,54 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
 
     expect(profileApi.pageEntrustTrusteeApi).toHaveBeenLastCalledWith(
       expect.objectContaining({ pageNo: 2, pageSize: 5 })
+    )
+    wrapper.unmount()
+  })
+
+  it('铁律⑤：重开弹窗全量重置表单、已选流程与受托人查询条件，不残留上一条记录', async () => {
+    const wrapper = mount(EntrustEditDialog, {
+      props: { modelValue: true },
+      ...mountOptions()
+    })
+    await flushPromises()
+
+    // 第一次打开：填写表单、勾选流程、翻到第 3 页并输入受托人姓名
+    const vm = wrapper.vm as unknown as {
+      form: {
+        beginDate: string
+        endDate: string
+        trusteeUserName: string
+        trusteeUserId: number | string
+      }
+      selectedWfIds: Array<number | string>
+      staffQuery: { staffName: string; pageNo: number; pageSize: number }
+    }
+    vm.form.beginDate = '2026-01-01'
+    vm.form.endDate = '2026-01-31'
+    vm.form.trusteeUserName = '李四'
+    vm.form.trusteeUserId = 66
+    vm.selectedWfIds = [1, 2]
+    vm.staffQuery.staffName = '李四'
+    vm.staffQuery.pageNo = 3
+    await flushPromises()
+
+    // 关闭后再次打开：必须全量回到初始态
+    await wrapper.setProps({ modelValue: false })
+    await flushPromises()
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+
+    expect(vm.form).toEqual({
+      beginDate: '',
+      endDate: '',
+      trusteeUserName: '',
+      trusteeUserId: ''
+    })
+    expect(vm.selectedWfIds).toEqual([])
+    expect(vm.staffQuery.staffName).toBe('')
+    expect(vm.staffQuery.pageNo).toBe(1)
+    expect(profileApi.pageEntrustTrusteeApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ staffName: '', pageNo: 1, pageSize: 5 })
     )
     wrapper.unmount()
   })
@@ -913,6 +1136,7 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
 
 describe('T-0021 组件单测：目标文件夹弹窗（DatumFolderModal，LI-089）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     vi.spyOn(profileApi, 'pageDatumApi').mockResolvedValue(page(mockFolderList))
@@ -934,8 +1158,9 @@ describe('T-0021 组件单测：目标文件夹弹窗（DatumFolderModal，LI-08
       pageSize: 5
     })
     // LI-089：已选源文件夹被不可变剔除，禁止复制/移动到自身
-    expect(wrapper.text()).toContain('项目C')
-    expect(wrapper.text()).not.toContain('项目B')
+    // T-0062：弹窗内容 teleport 到 body，面向 document.body 断言
+    expect(bodyDialogText()).toContain('项目C')
+    expect(bodyDialogText()).not.toContain('项目B')
     wrapper.unmount()
   })
 
@@ -946,7 +1171,7 @@ describe('T-0021 组件单测：目标文件夹弹窗（DatumFolderModal，LI-08
     })
     await flushPromises()
 
-    await findButton(wrapper, '选择').trigger('click')
+    await findBodyButton('选择').trigger('click')
     await findDialogByTitle(wrapper, '选择目标文件夹').vm.$emit('confirm')
 
     expect(wrapper.emitted('confirm')![0]).toEqual([{ datumId: 11, datumName: '项目B' }])
@@ -956,6 +1181,7 @@ describe('T-0021 组件单测：目标文件夹弹窗（DatumFolderModal，LI-08
 
 describe('T-0021 组件单测：添加项目弹窗（DatumProjectModal，LI-089）', () => {
   beforeEach(() => {
+    resetBodyDialogs()
     setActivePinia(createPinia())
     vi.clearAllMocks()
     vi.spyOn(profileApi, 'pageDatumProjectApi').mockResolvedValue(page(mockProjectList))
@@ -973,8 +1199,9 @@ describe('T-0021 组件单测：添加项目弹窗（DatumProjectModal，LI-089�
     expect(profileApi.pageDatumProjectApi).toHaveBeenCalledWith(
       expect.objectContaining({ registrant: '', keyword: '', pageNo: 1, pageSize: 5 })
     )
-    expect(wrapper.text()).toContain('某某道路工程')
-    expect(wrapper.text()).toContain('某某桥梁工程')
+    // T-0062：弹窗内容 teleport 到 body，面向 document.body 断言
+    expect(bodyDialogText()).toContain('某某道路工程')
+    expect(bodyDialogText()).toContain('某某桥梁工程')
     wrapper.unmount()
   })
 
@@ -986,18 +1213,20 @@ describe('T-0021 组件单测：添加项目弹窗（DatumProjectModal，LI-089�
     await flushPromises()
 
     // 逐个选中登记人，验证 v-for 数据源完整、选项可命中（键唯一才不致渲染错位）
+    // 组件实例不受 teleport 影响，仍可经 findComponent 定位
     const select = wrapper.findComponent({ name: 'ElSelect' })
     for (const expected of ['王五', '赵六']) {
       const registrant = mockRegistrantList.find((item) => item.registrantName === expected)!
       select.vm.$emit('update:modelValue', registrant.registrant)
       await flushPromises()
-      expect(wrapper.find('.registrant-select').text()).toContain(expected)
+      // T-0062：下拉已 teleport 到 body，选中态文案面向 document.body 断言
+      expect(findBodyElement('.registrant-select').text()).toContain(expected)
     }
 
     // 清空后回到占位文案（clearable 行为，与旧 ProjectModal.vue:15 的「全部登记人」空选项等价）
     select.vm.$emit('update:modelValue', '')
     await flushPromises()
-    expect(wrapper.find('.registrant-select').text()).toContain('请选择登记人')
+    expect(findBodyElement('.registrant-select').text()).toContain('请选择登记人')
     wrapper.unmount()
   })
 
@@ -1008,7 +1237,7 @@ describe('T-0021 组件单测：添加项目弹窗（DatumProjectModal，LI-089�
     })
     await flushPromises()
 
-    await findButton(wrapper, '选择').trigger('click')
+    await findBodyButton('选择').trigger('click')
     await findDialogByTitle(wrapper, '选择项目').vm.$emit('confirm')
 
     expect(wrapper.emitted('confirm')![0]).toEqual([

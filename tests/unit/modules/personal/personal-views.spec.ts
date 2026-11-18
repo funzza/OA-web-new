@@ -1,20 +1,20 @@
 /**
- * 个人中心与顶栏账号日常入口组件交互单元测试
+ * 个人中心视图交互单元测试
  * 覆盖：
  * - ChangePwdView.vue：密码复杂度拦截、提交成功调用 modPasswdApi、logout 与跳转 (LI-066)
  * - CurrUserView.vue：页签联动、信息展示、头像文案切换与上传链路闭环 (LI-067)
- * - PersonalScheduleView.vue：列表加载、重置恢复当天筛选 (LI-068)、新增/修改/删除闭环
- * - ScheduleEditDialog.vue：动态标题、时分秒回填不截断 (LI-068)、起止时间校验与新增/修改分发
+ * - PersonalScheduleView.vue：列表加载、重置恢复当天筛选 (LI-068)、删除闭环
+ *
+ * 日程新增/修改弹窗（teleport 挂载 document.body）用例见 schedule-edit-dialog.spec.ts
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import ChangePwdView from '@/modules/personal/views/ChangePwdView.vue'
 import CurrUserView from '@/modules/personal/views/CurrUserView.vue'
 import PersonalScheduleView from '@/modules/personal/views/PersonalScheduleView.vue'
-import ScheduleEditDialog from '@/modules/personal/components/ScheduleEditDialog.vue'
 import * as userApi from '@/api/sys/user'
 import * as homeApi from '@/api/home'
 import * as fileApi from '@/api/file'
@@ -192,9 +192,27 @@ describe('CurrUserView.vue 用户信息页', () => {
     expect(uploadAvatarSpy).toHaveBeenCalledWith(999)
     expect(fetchUserSpy).toHaveBeenCalled()
   })
+
+  it('累计登录次数空串回落 0（Jackson2Object null -> "" 守卫，铁律④）', async () => {
+    const authStore = useAuthStore()
+    authStore.userInfo = {
+      userId: 103,
+      userName: '王五',
+      loginCode: 'wangwu',
+      // 后端把 null 的 loginTimes 序列化为空字符串，展示必须回落 0
+      loginTimes: '' as unknown as number
+    }
+
+    const wrapper = mount(CurrUserView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('累计登录次数：0')
+  })
 })
 
-describe('PersonalScheduleView.vue 与 ScheduleEditDialog.vue (LI-068)', () => {
+describe('PersonalScheduleView.vue 个人日程列表 (LI-068)', () => {
   const mockScheduleList = [
     {
       schId: 1,
@@ -214,9 +232,7 @@ describe('PersonalScheduleView.vue 与 ScheduleEditDialog.vue (LI-068)', () => {
     vi.clearAllMocks()
 
     vi.spyOn(homeApi, 'listScheduleApi').mockResolvedValue(mockScheduleList)
-    vi.spyOn(homeApi, 'saveScheduleApi').mockResolvedValue({ success: true })
-    vi.spyOn(homeApi, 'updateScheduleApi').mockResolvedValue({ success: true })
-    vi.spyOn(homeApi, 'removeScheduleApi').mockResolvedValue({ success: true })
+    vi.spyOn(homeApi, 'removeScheduleApi').mockResolvedValue(null)
     vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([
       { keyValue: '1', valueName: '会议' },
       { keyValue: '2', valueName: '外勤' }
@@ -249,75 +265,6 @@ describe('PersonalScheduleView.vue 与 ScheduleEditDialog.vue (LI-068)', () => {
     await resetBtn?.trigger('click')
     await flushPromises()
     expect(listSpy).toHaveBeenLastCalledWith({ someDay: today })
-  })
-
-  it('新增与修改日程弹窗：动态标题切换、时分秒精度完整回填与接口调用分发 (LI-068)', async () => {
-    const authStore = useAuthStore()
-    authStore.userInfo = { userId: 777, userName: '当前员工', loginCode: 'worker' }
-
-    const updateSpy = vi.spyOn(homeApi, 'updateScheduleApi')
-    const saveSpy = vi.spyOn(homeApi, 'saveScheduleApi')
-
-    // 1. 新增模式测试
-    const addWrapper = mount(ScheduleEditDialog, {
-      props: {
-        modelValue: true,
-        editData: null
-      },
-      global: { plugins: [ElementPlus] }
-    })
-    await flushPromises()
-
-    expect(addWrapper.text()).toContain('新增日程')
-    const addInputs = addWrapper.findAllComponents({ name: 'ElInput' })
-    // 填写必填项
-    await addInputs[0].setValue('新日程任务')
-    await addInputs[1].setValue('整理文档')
-
-    const datePickers = addWrapper.findAllComponents({ name: 'ElDatePicker' })
-    await datePickers[0].vm.$emit('update:modelValue', '2026-11-05 10:00:00')
-    await datePickers[1].vm.$emit('update:modelValue', '2026-11-05 12:00:00')
-
-    const select = addWrapper.findComponent({ name: 'ElSelect' })
-    await select.vm.$emit('update:modelValue', '1')
-
-    // 确认提交新增
-    const confirmBtn = addWrapper.findAll('button').find((b) => b.text().includes('确定'))
-    await confirmBtn?.trigger('click')
-    await flushPromises()
-
-    expect(saveSpy).toHaveBeenCalled()
-    expect(updateSpy).not.toHaveBeenCalled()
-
-    // 2. 编辑模式测试（回填保留时分秒，落实 LI-068）
-    const editWrapper = mount(ScheduleEditDialog, {
-      props: {
-        modelValue: true,
-        editData: {
-          schId: 88,
-          schTitle: '已有日程',
-          schRecord: '内容A',
-          startTime: '2026-11-05 14:15:20',
-          endTime: '2026-11-05 16:30:40',
-          schType: '2',
-          schToUserName: '张三'
-        }
-      },
-      global: { plugins: [ElementPlus] }
-    })
-    await flushPromises()
-
-    expect(editWrapper.text()).toContain('修改日程')
-    // 确认开始时间回填未被截断为 YYYY-MM-DD
-    const editDatePickers = editWrapper.findAllComponents({ name: 'ElDatePicker' })
-    expect(editDatePickers[0].props('modelValue')).toBe('2026-11-05 14:15:20')
-    expect(editDatePickers[1].props('modelValue')).toBe('2026-11-05 16:30:40')
-
-    const editConfirmBtn = editWrapper.findAll('button').find((b) => b.text().includes('确定'))
-    await editConfirmBtn?.trigger('click')
-    await flushPromises()
-
-    expect(updateSpy).toHaveBeenCalled()
   })
 
   it('点击操作列删除时弹出确认框并成功调用 removeScheduleApi', async () => {

@@ -12,9 +12,11 @@ import {
   formatReceivesInfo,
   formatSelectedOrgs,
   normalizeQueryId,
+  pickNonEmpty,
   resetInfoListQuery,
   resolveInfoDetailMode,
   resolveOfficialWordOrgName,
+  toNumberOrZero,
   toTimeStamp,
   validateInfoUpdateForm,
   validateOfficialWordForm,
@@ -96,6 +98,36 @@ describe('T-0020 纯函数：重置保留路由 bigCate（LI-087）', () => {
     expect(query.importance).toBe('')
     expect(query.infoTitle).toBe('')
     expect(query.pageSize).toBe(10)
+  })
+})
+
+describe('T-0062 纯函数：后端 null -> "" 空串陷阱防御（pickNonEmpty）', () => {
+  it('空串、null、undefined 一律回退 fallback', () => {
+    expect(pickNonEmpty('', '1')).toBe('1')
+    expect(pickNonEmpty(null, '1')).toBe('1')
+    expect(pickNonEmpty(undefined, '1')).toBe('1')
+  })
+
+  it('有效值（含数字 0）原样返回，严禁被空串守卫误判', () => {
+    expect(pickNonEmpty('2', '1')).toBe('2')
+    // 显式标注联合类型：数字有效值 + 字符串兜底的混合场景（后端字段常为 number | string）
+    expect(pickNonEmpty<number | string>(3, '1')).toBe(3)
+    expect(pickNonEmpty(0, 1)).toBe(0)
+  })
+
+  it('数字 0 与空串语义区分（Number("") === 0 陷阱不复现）', () => {
+    expect(pickNonEmpty('', 0)).toBe(0)
+    expect(pickNonEmpty(0, 9)).toBe(0)
+  })
+
+  it('toNumberOrZero：空串/null/undefined/非法串归零，数字与数字串正确转换', () => {
+    expect(toNumberOrZero('')).toBe(0)
+    expect(toNumberOrZero(null)).toBe(0)
+    expect(toNumberOrZero(undefined)).toBe(0)
+    expect(toNumberOrZero('abc')).toBe(0)
+    expect(toNumberOrZero(0)).toBe(0)
+    expect(toNumberOrZero('12')).toBe(12)
+    expect(toNumberOrZero(12)).toBe(12)
   })
 })
 
@@ -273,6 +305,17 @@ describe('T-0020 纯函数：发文字号校验与企业名称兜底（LI-088）
     expect(resolveOfficialWordOrgName(0, null)).toBe('江西省宏发路桥建筑工程有限公司')
   })
 
+  it('orgId 为空串/null/undefined 时严禁误判为企业名（铁律④：Number("") === 0 陷阱）', () => {
+    // 后端 Jackson2Object 全局把 null 序列化为 ""：无部门记录的空 orgId 不得走 Number() 比较
+    expect(resolveOfficialWordOrgName('', '综合部')).toBe('综合部')
+    expect(resolveOfficialWordOrgName(null, '综合部')).toBe('综合部')
+    expect(resolveOfficialWordOrgName(undefined, '综合部')).toBe('综合部')
+    // 部门名同样为空时回落空串，同样严禁误判为企业名
+    expect(resolveOfficialWordOrgName('', '')).toBe('')
+    expect(resolveOfficialWordOrgName(null, null)).toBe('')
+    expect(resolveOfficialWordOrgName(undefined, undefined)).toBe('')
+  })
+
   it('orgId 非 0 时展示后端返回名称', () => {
     expect(resolveOfficialWordOrgName(12, '综合部')).toBe('综合部')
   })
@@ -388,6 +431,18 @@ describe('T-0020 纯函数：消息查询参数构造', () => {
     expect(filterUnreadByType(list, 2).length).toBe(2)
     expect(filterUnreadByType(list, 3).length).toBe(1)
     expect(filterUnreadByType(null, 1)).toEqual([])
+  })
+
+  it('msgType 为空串/undefined/缺失的项不计入任何分类（铁律④：Number("") === 0 陷阱）', () => {
+    const list: Array<{ msgId: number; msgType?: number | string }> = [
+      { msgId: 1, msgType: 1 },
+      { msgId: 2, msgType: '' },
+      { msgId: 3, msgType: undefined },
+      { msgId: 4 }
+    ]
+    // 空串严禁被 Number("") === 0 误判为「寻呼消息（0 号类型）」
+    expect(filterUnreadByType(list, 0)).toEqual([])
+    expect(filterUnreadByType(list, 1)).toEqual([{ msgId: 1, msgType: 1 }])
   })
 })
 

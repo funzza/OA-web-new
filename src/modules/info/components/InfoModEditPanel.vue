@@ -36,25 +36,31 @@ interface ModFormModel {
   attachs: UploadedFileItem[]
 }
 
+/**
+ * 模板编辑表单初始值工厂（T-0062）
+ * 打开「新增」或切换编辑行时全量重置，杜绝残留上一条记录的 id 或附件数组
+ */
+function createInitialModForm(mod: InfoModItem | null | undefined): ModFormModel {
+  return {
+    infoModId: mod?.infoModId ?? '',
+    modName: mod?.modName ?? '',
+    modDesc: mod?.modDesc ?? '',
+    infoDetail: mod?.infoDetail ?? '',
+    // 后端 Jackson2Object 全局 null -> ""，附件数组同样可能为 null；深拷贝避免共享引用
+    attachs: Array.isArray(mod?.attachs) ? [...(mod?.attachs ?? [])] : []
+  }
+}
+
 const saving = ref(false)
 
-const form = reactive<ModFormModel>({
-  infoModId: '',
-  modName: '',
-  modDesc: '',
-  infoDetail: '',
-  attachs: []
-})
+const form = reactive<ModFormModel>(createInitialModForm(null))
 
 /** 保存按钮可用性（旧 mod/Index.vue:193-195 的 ok computed） */
 const canSave = computed(() => canSaveInfoMod(form))
 
+/** 全量重置：新增态为空，编辑态回填当前行（T-0062） */
 function resetForm() {
-  form.infoModId = props.mod?.infoModId ?? ''
-  form.modName = props.mod?.modName ?? ''
-  form.modDesc = props.mod?.modDesc ?? ''
-  form.infoDetail = props.mod?.infoDetail ?? ''
-  form.attachs = Array.isArray(props.mod?.attachs) ? [...(props.mod?.attachs ?? [])] : []
+  Object.assign(form, createInitialModForm(props.mod))
 }
 
 watch(

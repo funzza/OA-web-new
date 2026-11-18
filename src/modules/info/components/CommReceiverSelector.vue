@@ -13,6 +13,7 @@ import { computed, reactive, ref } from 'vue'
 import { Close, Refresh, Search } from '@element-plus/icons-vue'
 import OaOrgTree from '@/components/org/OaOrgTree.vue'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
+import type { MsgReceiveItem } from '@/api/info'
 import { DEFAULT_MSG_STAFF_QUERY } from '../types'
 import {
   buildStaffQuery,
@@ -23,13 +24,13 @@ import {
 const props = withDefaults(
   defineProps<{
     /** 已选接收人数组（旧 msgParam.receives，元素为人员对象） */
-    modelValue?: Array<Record<string, unknown>>
+    modelValue?: MsgReceiveItem[]
   }>(),
   { modelValue: () => [] }
 )
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', val: Array<Record<string, unknown>>): void
+  (e: 'update:modelValue', val: MsgReceiveItem[]): void
 }>()
 
 const panelVisible = ref(false)
@@ -46,7 +47,7 @@ async function loadStaff() {
   staffLoading.value = true
   try {
     const res = await pageStaffApi(buildStaffQuery(staffQuery))
-    staffList.value = Array.isArray(res?.list) ? (res.list as StaffItem[]) : []
+    staffList.value = Array.isArray(res?.list) ? res.list : []
   } catch {
     staffList.value = []
   } finally {
@@ -69,14 +70,7 @@ function handleNodeClick(node: { orgId?: number | string; orgType?: number | str
 /** 全选 / 取消全选（显式方法，LI-088） */
 function handleCheckAllChange(val: boolean | string | number) {
   const selectAll = Boolean(val)
-  emit(
-    'update:modelValue',
-    mergeReceivers(
-      props.modelValue,
-      staffList.value as unknown as Array<Record<string, unknown>>,
-      selectAll
-    )
-  )
+  emit('update:modelValue', mergeReceivers(props.modelValue, staffList.value, selectAll))
 }
 
 /** 人员勾选键集合（Element Plus 的 checkbox-group 仅支持字符串/数字值，故以 staffId 为键） */
@@ -87,11 +81,11 @@ const staffSelectedKeys = computed(() =>
 /** 勾选组整体变化（值为 staffId 字符串数组） */
 function handleGroupKeysChange(keys: Array<string | number>) {
   const nextKeys = new Set((keys ?? []).map((key) => String(key)))
-  const next: Array<Record<string, unknown>> = []
+  const next: MsgReceiveItem[] = []
   // 保持当前人员列表顺序，未勾选的移除，勾选的补入
   staffList.value.forEach((item) => {
     if (nextKeys.has(String(item.staffId))) {
-      next.push(item as unknown as Record<string, unknown>)
+      next.push(item)
     }
   })
   // 保留不在当前列表中的历史勾选（跨机构切换不清空，对齐旧实现语义）

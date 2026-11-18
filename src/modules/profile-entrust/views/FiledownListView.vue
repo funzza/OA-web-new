@@ -203,6 +203,8 @@ async function handleRenameConfirm() {
  */
 async function handleDelete(datumId: number | string) {
   const isBatch = datumId === 0
+  // 铁律④：单条删除空主键早退——后端 Jackson2Object 把 null 序列化为 ""，空串/空值不得当主键提交
+  if (!isBatch && (datumId === '' || datumId === null || datumId === undefined)) return
   const ids = isBatch ? collectDatumIds(selectedRows.value) : [datumId]
   try {
     await ElMessageBox.confirm(buildDatumDeleteConfirmTip(isBatch), '提示', {
@@ -386,7 +388,6 @@ onMounted(() => {
       title="重命名资料"
       confirm-text="保存"
       width="480px"
-      :append-to-body="false"
       @confirm="handleRenameConfirm"
     >
       <el-input v-model="renameForm.toName" maxlength="30" placeholder="输入资料名" />

@@ -31,7 +31,11 @@ export interface ModPasswdPayload {
 /** 用户信息页签标识：1 登录信息, 2 更换头像, 3 我的档案(占位), 4 系统介绍 */
 export type CurrUserTabKey = 1 | 2 | 3 | 4
 
-/** 个人日程表单数据结构 */
+/**
+ * 个人日程表单数据结构
+ * 数值字段标注 number | string：后端 Jackson2Object 全局把 null 序列化为 ""，
+ * 回填与提交前必须做 `!== '' && != null` 空串非空守卫（铁律④）
+ */
 export interface PersonalScheduleForm {
   schId?: number | string
   schTitle: string
@@ -41,7 +45,7 @@ export interface PersonalScheduleForm {
   schType: string | number
   schToUser?: number | string
   schToUserName?: string
-  importance?: number
+  importance?: number | string
 }
 
 /** 数据字典键值项契约 */

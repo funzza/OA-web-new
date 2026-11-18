@@ -139,8 +139,16 @@ describe('T-0021 纯函数单测：文件夹与文件判定（LI-089）', () => 
 
   it('不得依赖旧代码中不存在的 isFile 字段', () => {
     // 旧 myProfile/Detail.vue:56-58,186 误用 item.isFile；新实现只认 bidFlag
-    expect(isDatumFolder({ isFile: true, bidFlag: 0 })).toBe(false)
-    expect(isDatumFile({ isFile: true, bidFlag: 0 })).toBe(true)
+    // isFile 是旧前端遗留字段（后端 StmBidDatum 与 BidDatumVo 均无此列），
+    // 以独立声明的旧行结构变量传入（非对象字面量，不走多余属性检查），
+    // 证明运行时即便对象上挂着该残留属性，也一律按 bidFlag 判定
+    const legacyRow: { datumId?: number; isFile?: boolean; bidFlag?: number | string } = {
+      datumId: 1,
+      isFile: true,
+      bidFlag: 0
+    }
+    expect(isDatumFolder(legacyRow)).toBe(false)
+    expect(isDatumFile(legacyRow)).toBe(true)
   })
 
   it('空行与异常值安全降级为文件', () => {
@@ -148,6 +156,35 @@ describe('T-0021 纯函数单测：文件夹与文件判定（LI-089）', () => 
     expect(isDatumFolder(null)).toBe(false)
     expect(isDatumFile(undefined)).toBe(false)
     expect(isDatumFile({ bidFlag: undefined })).toBe(false)
+  })
+
+  it('铁律④：bidFlag 空串 / null / undefined 一律既非文件夹也非文件（返工核心断言）', () => {
+    // 后端 Jackson2Object 全局把 JSON null 序列化为 ""（BidDatumVo.java:36 为包装类 Integer bidFlag），
+    // 且 queryDatumflag（StmBidDatumMapper.xml:84-90 select * 查原表、无 bid_flag 列）运行时恒为 null -> ""；
+    // 旧实现裸写 Number(row?.bidFlag) === 0 会把 Number('') === 0 的未知记录误判为普通文件
+    expect(isDatumFolder({ bidFlag: '' })).toBe(false)
+    expect(isDatumFile({ bidFlag: '' })).toBe(false)
+    expect(isDatumFolder({ bidFlag: null })).toBe(false)
+    expect(isDatumFile({ bidFlag: null })).toBe(false)
+    expect(isDatumFolder({ bidFlag: undefined })).toBe(false)
+    expect(isDatumFile({ bidFlag: undefined })).toBe(false)
+    // 正常数值语义不得回归
+    expect(isDatumFolder({ bidFlag: '1' })).toBe(true)
+    expect(isDatumFolder({ bidFlag: 1 })).toBe(true)
+    expect(isDatumFile({ bidFlag: '0' })).toBe(true)
+    expect(isDatumFile({ bidFlag: 0 })).toBe(true)
+    expect(isDatumFile({ bidFlag: 1 })).toBe(false)
+  })
+
+  it('选中行中 bidFlag 为空串的行不算文件夹（铁律④）', () => {
+    expect(hasFolderSelected([{ datumId: 1, bidFlag: '' }])).toBe(false)
+    // 混合场景：空串行不误判，真文件夹行仍能命中
+    expect(
+      hasFolderSelected([
+        { datumId: 1, bidFlag: '' },
+        { datumId: 2, bidFlag: 1 }
+      ])
+    ).toBe(true)
   })
 
   it('选中行含文件夹时禁用批量复制/移动到', () => {

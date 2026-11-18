@@ -17,9 +17,11 @@ import { getOrgTreeApi } from '@/api/sys/org'
 import {
   buildOfficialWordPayload,
   buildOrgSelectOptions,
+  pickNonEmpty,
+  resolveOfficialWordOrgName,
   validateOfficialWordForm
 } from '../composables/infoPure'
-import type { OfficialWordFormModel } from '../types'
+import { createInitialOfficialWordForm, type OfficialWordFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -55,13 +57,23 @@ const form = reactive<OfficialWordFormModel>({
 /** 是否编辑态（有 seqId 即编辑，旧 onEditWord 回填 seqId 后 addOrEdit=false） */
 const isEdit = computed(() => form.seqId !== '' && form.seqId !== undefined && form.seqId !== null)
 
+/**
+ * 全量重置表单（T-0062）
+ * 先经 createInitialOfficialWordForm() 清空全部字段，再按编辑行回填，
+ * 杜绝弹窗重开或切换编辑行时残留上一条记录的 seqId / 附件 / 部门
+ */
 function resetForm() {
+  Object.assign(form, createInitialOfficialWordForm())
   const row = props.row
-  form.seqId = row?.seqId ?? ''
-  form.orgId = row?.orgId ?? ''
-  form.orgName = row?.orgName ?? ''
-  form.word = row?.word ?? ''
-  form.serial = row?.serial ?? ''
+  if (!row) return
+  // 后端 Jackson2Object 全局 null -> ""，一律判非空后回填，严禁裸写 Number(val)
+  form.seqId = pickNonEmpty(row.seqId, '')
+  form.orgId = pickNonEmpty(row.orgId, '')
+  // orgId == 0 时后端 left join sm_org 无匹配、orgName 为 ""（旧 :255-260 列表行原地补丁），
+  // 编辑回填必须复用同一兜底，保证只读「部门」框展示企业名（旧 :275-284 整行拷入表单）
+  form.orgName = resolveOfficialWordOrgName(row.orgId, row.orgName)
+  form.word = pickNonEmpty(row.word, '')
+  form.serial = pickNonEmpty(row.serial, '')
 }
 
 async function loadOrgOptions() {

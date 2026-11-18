@@ -23,8 +23,19 @@ const router = useRouter()
 
 const loading = ref(false)
 const unReadList = ref<MsgItem[]>([])
-/** 当前页签：-1 全部 / 1 寻呼消息 / 2 流程消息 / 3 预警消息（支持路由 msgType 初始化） */
-const msgType = ref<number>(-1)
+
+/**
+ * 路由 msgType 归一化：缺省/空串/非法值回落 -1
+ * （旧 UnReadMsg.vue:63 的 `this.$route.query.msgType || -1` 语义）
+ */
+function normalizeRouteMsgType(value: unknown): number {
+  if (value === null || value === undefined || value === '') return -1
+  const num = Number(value)
+  return Number.isFinite(num) ? num : -1
+}
+
+/** 当前页签：-1 全部 / 1 寻呼消息 / 2 流程消息 / 3 预警消息（初始值由路由 msgType 决定） */
+const msgType = ref<number>(normalizeRouteMsgType(route.query.msgType))
 
 /** 寻呼消息计数（旧 :81-91 msgList） */
 const msgCount = computed(() => filterUnreadByType(unReadList.value, 1).length)
@@ -102,23 +113,24 @@ async function onScan(msg: MsgItem) {
 }
 
 onMounted(() => {
-  // 旧 :63 支持路由 query.msgType 初始化
-  const queryType = Number(route.query.msgType)
-  if (Number.isFinite(queryType) && queryType !== 0) {
-    msgType.value = queryType
-  }
+  // T-0062：初始页签已在 ref 初始化时按路由 msgType 决定（旧 :62-66），此处只加载一次
   void loadData()
 })
 
+/**
+ * 同路由 route.query.msgType 切换（T-0062）
+ * 依据 src/layouts/AppShell.vue:14 的 <router-view /> 无 :key，同实例切换页签参数时
+ * 必须自行监听：此处只把页签改写为最新值（无参回落 -1），加载统一由下方
+ * watch(msgType) 触发一次，严禁路由切换时连续发两次请求（旧 :67-77 两个 watch 各发一次）
+ */
 watch(
   () => route.query.msgType,
   (val) => {
-    if (!val) return
-    msgType.value = Number(val)
-    void loadData()
+    msgType.value = normalizeRouteMsgType(val)
   }
 )
 
+/** 页签切换重新加载（旧 :75-77 的 msgType watch） */
 watch(msgType, () => {
   void loadData()
 })

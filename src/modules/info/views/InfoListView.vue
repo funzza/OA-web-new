@@ -7,7 +7,7 @@
  * 同时剔除旧代码中未被任何模板引用的死方法 onDelete（旧 :237-245）
  * 注意：本页 startTime/endTime 按旧契约传毫秒时间戳（旧 :202-203 formatTimeStamp）
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import { getSmDictValByKeyCodeApi } from '@/api/sys/dict'
@@ -95,6 +95,24 @@ function handleReset() {
   toPage.value = ''
   void loadData()
 }
+
+/**
+ * 同路由 route.query.bigCate 切换（T-0062）
+ * 依据 src/layouts/AppShell.vue:14 的 <router-view /> 无 :key，同实例切换分类时
+ * 必须自行监听：全量重置查询条件（保留 LI-087 重置保留路由 bigCate 语义），
+ * 清空页码跳转框并重新加载，杜绝残留上一个分类的查询条件
+ */
+watch(
+  () => route.query.bigCate,
+  () => {
+    Object.assign(
+      query,
+      resetInfoListQuery(DEFAULT_INFO_LIST_QUERY, normalizeRouteBigCate(route.query.bigCate))
+    )
+    toPage.value = ''
+    void loadData()
+  }
+)
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   query.pageNo = params.pageNo

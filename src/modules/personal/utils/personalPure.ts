@@ -152,6 +152,7 @@ export function formatScheduleDateString(val: string | number | Date | null | un
 
 /**
  * 组装日程保存/修改提交载荷（毫秒时间戳转换）
+ * importance 做空串非空守卫：后端 Jackson2Object 把 null 序列化为 ""，?? 不拦截空串（铁律④）
  */
 export function buildScheduleSaveOrUpdatePayload(
   form: PersonalScheduleForm,
@@ -166,7 +167,10 @@ export function buildScheduleSaveOrUpdatePayload(
     startTime: Number.isNaN(startMs) ? 0 : startMs,
     endTime: Number.isNaN(endMs) ? 0 : endMs,
     schType: form.schType,
-    importance: form.importance ?? 1,
+    importance:
+      form.importance !== '' && form.importance !== null && form.importance !== undefined
+        ? form.importance
+        : 1,
     schToUser: form.schToUser ?? operator.userId,
     schToUserName: form.schToUserName ?? operator.userName
   }

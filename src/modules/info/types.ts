@@ -1,9 +1,10 @@
 /**
- * 信息管理与寻呼消息中心模块视图层类型与默认值（任务卡 T-0020）
+ * 信息管理与寻呼消息中心模块视图层类型与默认值（任务卡 T-0020 / T-0062 收紧类型）
  * 接口契约类型集中在 src/api/info/index.ts，本文件只放视图模型、默认查询常量与选项
  */
 
 import type { UploadedFileItem } from '@/api/file'
+import type { InfoOrgItem, MsgReceiveItem } from '@/api/info'
 
 /** 重要程度选项（旧 Index.vue:21-25 硬编码三项，值均为字符串） */
 export const IMPORTANCE_OPTIONS: Array<{ value: string; text: string }> = [
@@ -108,13 +109,24 @@ export interface InfoDictOption {
   valueName: string
 }
 
-/** 寻呼发布初始表单（旧 publish/index.vue:106-113，移除拼写错误的 stffIds 与演示死数据 items，LI-088） */
-export const DEFAULT_MSG_PUBLISH_FORM = {
-  msgTitle: '',
-  msgDetail: '',
-  type: '',
-  attachs: [] as UploadedFileItem[],
-  receives: [] as Array<Record<string, unknown>>
+/**
+ * 寻呼发布初始表单工厂（旧 publish/index.vue:106-113，移除拼写错误的 stffIds 与演示死数据 items，LI-088）
+ * 每次调用返回全新数组，杜绝重置时与默认常量共享同一可变数组（T-0062）
+ */
+export function createInitialMsgPublishForm(): {
+  msgTitle: string
+  msgDetail: string
+  type: string
+  attachs: UploadedFileItem[]
+  receives: MsgReceiveItem[]
+} {
+  return {
+    msgTitle: '',
+    msgDetail: '',
+    type: '',
+    attachs: [],
+    receives: []
+  }
 }
 
 /** 寻呼人员查询初始参数（旧 publish/index.vue:114-124，entId/orgId 允许字符串或数字） */
@@ -143,6 +155,17 @@ export const DEFAULT_MSG_STAFF_QUERY: {
 /** 发文字号默认企业名称兜底（旧 officialDocument.vue:257-259：orgId == 0 时展示） */
 export const DEFAULT_ENTERPRISE_ORG_NAME = '江西省宏发路桥建筑工程有限公司'
 
+/** 发文字号表单初始值工厂（新增态全量重置，杜绝上一条记录残留，T-0062） */
+export function createInitialOfficialWordForm(): OfficialWordFormModel {
+  return {
+    seqId: '',
+    orgId: '',
+    orgName: '',
+    word: '',
+    serial: ''
+  }
+}
+
 /** 三合一详情模式（旧 detail/Index.vue:86-94 的三个 query 分支） */
 export type InfoDetailMode = 'info' | 'mod' | 'msg' | 'none'
 
@@ -164,7 +187,8 @@ export interface InfoUpdateFormModel {
   bigCateName: string
   infoDetail: string
   fileInfos: UploadedFileItem[]
-  orgs: Array<{ orgId?: number | string; orgName?: string }>
+  /** 查看范围部门（结构同后端 WfInfoMsg.orgs） */
+  orgs: InfoOrgItem[]
   infoId: number | string
   wfInstId: number | string
   entId: number | string

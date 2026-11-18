@@ -105,13 +105,27 @@ const schTypeList = ref<DictValueItem[]>([])
 const dictLoading = ref<boolean>(false)
 const submitting = ref<boolean>(false)
 
-const form = reactive({
-  schTitle: '',
-  schType: '',
-  startTime: '',
-  endTime: '',
-  schRecord: ''
-})
+/** 新增工作日程表单 */
+interface ScheduleCreateForm {
+  schTitle: string
+  schType: string
+  startTime: string
+  endTime: string
+  schRecord: string
+}
+
+/** 新增态全量初始表单：弹窗重开的唯一权威重置来源（铁律⑤） */
+function createInitialForm(): ScheduleCreateForm {
+  return {
+    schTitle: '',
+    schType: '',
+    startTime: '',
+    endTime: '',
+    schRecord: ''
+  }
+}
+
+const form = reactive<ScheduleCreateForm>(createInitialForm())
 
 const validateTimeOrder = (field: 'startTime' | 'endTime') => {
   return (_rule: unknown, _value: unknown, callback: (error?: Error) => void) => {
@@ -161,11 +175,9 @@ watch(
   () => props.visible,
   (val) => {
     if (val) {
-      form.schTitle = ''
-      form.schType = ''
-      form.startTime = ''
-      form.endTime = ''
-      form.schRecord = ''
+      // 铁律⑤：重开时全量重置，严禁残留上一条记录的标题、类型与时间
+      Object.assign(form, createInitialForm())
+      formRef.value?.clearValidate()
       if (schTypeList.value.length === 0) {
         void loadSchTypes()
       }

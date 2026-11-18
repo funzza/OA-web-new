@@ -16,8 +16,15 @@ import type {
 } from '@/api/profile-entrust'
 import type { DatumRenameFormModel, EntrustFormModel, EntrustStaffParams } from '../types'
 
-/** 资料行最小结构（判定与收集函数的入参） */
-type DatumRow = Partial<DatumItem>
+/**
+ * 资料行最小结构（判定与收集函数的入参）
+ * 铁律④：bidFlag 为包装类 Integer（BidDatumVo.java:36），后端 Jackson2Object 全局把 JSON null
+ * 序列化为 ""，且 queryDatumflag（StmBidDatumMapper.xml:84-90 `select *` 无 bid_flag 列）运行时
+ * 恒为 null/""，故此处显式放宽为可空，判空一律走显式非空守卫，严禁裸写 Number(bidFlag)
+ */
+type DatumRow = Partial<Omit<DatumItem, 'bidFlag'>> & {
+  bidFlag?: number | string | null
+}
 
 /** 流程委托行最小结构（收集函数的入参） */
 type EntrustRow = Partial<EntrustItem>
@@ -122,14 +129,20 @@ export function buildDatumFolderQuery(raw: DatumPageParams = {}): DatumPageParam
  * 是否文件夹：统一按 `bidFlag == 1` 判定
  * LI-089：旧 myProfile/Detail.vue:56-58,186 误用不存在的 `item.isFile` 判定文件/文件夹，
  * 后端真实字段为 bidFlag（StmBidDatumMapper.xml:39 `case when d.attach_id > 0 then 0 else 1 end`）
+ * 铁律④：bidFlag 空值（"" / null / undefined）必须先拦掉再比较，杜绝旧实现裸写
+ * Number(bidFlag) 时 Number('') === 0 把未知记录误判为普通文件（queryDatumflag 恒返回 null -> ""）
  */
 export function isDatumFolder(row: DatumRow | null | undefined): boolean {
-  return Number(row?.bidFlag) === 1
+  const bidFlag = row?.bidFlag
+  if (bidFlag === '' || bidFlag === null || bidFlag === undefined) return false
+  return Number(bidFlag) === 1
 }
 
-/** 是否普通文件：统一按 `bidFlag == 0` 判定（与 isDatumFolder 互补） */
+/** 是否普通文件：统一按 `bidFlag == 0` 判定（与 isDatumFolder 互补，空值一律 false） */
 export function isDatumFile(row: DatumRow | null | undefined): boolean {
-  return Number(row?.bidFlag) === 0
+  const bidFlag = row?.bidFlag
+  if (bidFlag === '' || bidFlag === null || bidFlag === undefined) return false
+  return Number(bidFlag) === 0
 }
 
 /**

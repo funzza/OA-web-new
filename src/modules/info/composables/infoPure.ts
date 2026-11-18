@@ -13,7 +13,9 @@
  */
 
 import type {
+  InfoOrgItem,
   InfoPageParams,
+  InfoReceiveItem,
   InfoUpdatePayload,
   OfficialWordPageParams,
   OfficialWordSavePayload
@@ -84,27 +86,19 @@ export type InfoListQueryMode = 'index' | 'manage'
  * 对照旧 Index.vue:201-203（formatTimeStamp 毫秒时间戳）与 manage/Index.vue:226-228
  * （formatTime 'yyyy-MM-dd'）；两个页面共用 POST /busi/info/pageInfo，按模式区分时间格式
  */
-export function buildInfoListQuery<T extends Record<string, unknown>>(
-  raw: T,
-  mode: InfoListQueryMode
-): InfoPageParams {
-  const base = { ...raw } as T & Record<string, unknown>
+export function buildInfoListQuery(raw: InfoPageParams, mode: InfoListQueryMode): InfoPageParams {
+  const query: InfoPageParams = { ...raw }
   if (mode === 'index') {
-    return {
-      ...base,
-      startTime: toTimeStamp(raw.startTime as never),
-      endTime: toTimeStamp(raw.endTime as never),
-      finishState: 1
-    } as InfoPageParams
+    query.startTime = toTimeStamp(raw.startTime)
+    query.endTime = toTimeStamp(raw.endTime)
+    query.finishState = 1
+    return query
   }
-  const query: Record<string, unknown> = {
-    ...base,
-    startTime: formatInfoDate(raw.startTime as never),
-    endTime: formatInfoDate(raw.endTime as never)
-  }
+  query.startTime = formatInfoDate(raw.startTime)
+  query.endTime = formatInfoDate(raw.endTime)
   // manage 模式不传 finishState（旧 manage/Index.vue:109-118 paramData 无该字段）
   delete query.finishState
-  return query as InfoPageParams
+  return query
 }
 
 /**
@@ -113,14 +107,34 @@ export function buildInfoListQuery<T extends Record<string, unknown>>(
  * 忽略 $route.query.bigCate，导致带分类参数的菜单重置后串出全部信息；
  * 新实现：重置时若路由携带 bigCate 则恢复该值
  */
-export function resetInfoListQuery<T extends Record<string, unknown>>(
-  defaults: T,
+export function resetInfoListQuery(
+  defaults: InfoPageParams,
   routeBigCate: string | number | null | undefined
-): T {
-  const query = { ...defaults } as Record<string, unknown>
-  query.bigCate = routeBigCate === null || routeBigCate === undefined ? '' : routeBigCate
-  query.pageNo = 1
-  return query as T
+): InfoPageParams {
+  return {
+    ...defaults,
+    bigCate: routeBigCate === null || routeBigCate === undefined ? '' : routeBigCate,
+    pageNo: 1
+  }
+}
+
+/**
+ * 非空取值（后端 Jackson2Object 全局 null -> "" 陷阱防护）
+ * 空串、null、undefined 一律回退到 fallback；严禁裸写 `val ?? fallback`（空串不会触发 ??）
+ */
+export function pickNonEmpty<T>(value: T | '' | null | undefined, fallback: T): T {
+  return value !== '' && value !== null && value !== undefined ? value : fallback
+}
+
+/**
+ * 数值归一（后端 Jackson2Object 全局 null -> "" 陷阱防护）
+ * 空串、null、undefined 一律归零，非法串同样归零；
+ * 严禁裸写 `Number(val)` —— 那会把 `""` 变成 `0` 后被当作有效值参与分页与统计
+ */
+export function toNumberOrZero(value: number | string | null | undefined): number {
+  if (value === null || value === undefined || value === '') return 0
+  const num = Number(value)
+  return Number.isFinite(num) ? num : 0
 }
 
 /** 查询串 id 归一为数字（无效值返回 0） */
@@ -255,7 +269,7 @@ export function buildInfoUpdatePayload(
 /**
  * 已选部门展示串（旧 update/Index.vue:394-401 与 :353 的 '【名称】' 拼接）
  */
-export function formatSelectedOrgs(orgs: Array<{ orgName?: string }> | null | undefined): string {
+export function formatSelectedOrgs(orgs: InfoOrgItem[] | null | undefined): string {
   if (!Array.isArray(orgs) || orgs.length === 0) return ''
   return orgs.map((item) => `【${item?.orgName ?? ''}】`).join('')
 }
@@ -263,7 +277,7 @@ export function formatSelectedOrgs(orgs: Array<{ orgName?: string }> | null | un
 /**
  * 接收人展示串（旧 detail/Index.vue:16 与 :54-56 的顿号拼接）
  */
-export function formatReceivesInfo(list: Array<{ staffName?: string }> | null | undefined): string {
+export function formatReceivesInfo(list: InfoReceiveItem[] | null | undefined): string {
   if (!Array.isArray(list) || list.length === 0) return ''
   return list.map((item) => item?.staffName ?? '').join('，')
 }
@@ -271,7 +285,7 @@ export function formatReceivesInfo(list: Array<{ staffName?: string }> | null | 
 /**
  * 查看范围部门展示串（旧 detail/Index.vue:15-17 的顿号拼接，字段为 orgName）
  */
-export function formatOrgNames(list: Array<{ orgName?: string }> | null | undefined): string {
+export function formatOrgNames(list: InfoOrgItem[] | null | undefined): string {
   if (!Array.isArray(list) || list.length === 0) return ''
   return list.map((item) => item?.orgName ?? '').join('，')
 }
@@ -297,11 +311,16 @@ export function validateOfficialWordForm(form: {
 /**
  * 发文字号部门名称兜底（旧 officialDocument.vue:255-260）
  * orgId == 0 时后端不返回部门名称，旧前端固定展示企业名称
+ * 铁律④：后端 Jackson2Object 全局把 JSON null 序列化为 ""，OfficeGenerationWord.java:20-24
+ * 的 orgId 为可空包装类 Long，Mapper left join sm_org 无匹配时 orgName 同样为 ""；
+ * 因此 orgId 为空串/null/undefined 时严禁参与 Number() 比较（Number("") === 0 会把
+ * 无部门记录误判为企业名），必须先做非空守卫，再判 orgId === 0
  */
 export function resolveOfficialWordOrgName(
   orgId: number | string | null | undefined,
   orgName: string | null | undefined
 ): string {
+  if (orgId === '' || orgId === null || orgId === undefined) return orgName ?? ''
   if (Number(orgId) === 0) return DEFAULT_ENTERPRISE_ORG_NAME
   return orgName ?? ''
 }

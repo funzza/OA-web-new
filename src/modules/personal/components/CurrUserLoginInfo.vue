@@ -11,6 +11,15 @@ const props = defineProps<{
   userAvatar: string
 }>()
 
+/**
+ * 累计登录次数展示：空串非空守卫（后端 Jackson2Object 把 null 序列化为 ""，
+ * 旧前端 `loginTimes || 0` 口径，?? 不拦截空串；运行时仅数值按原值展示，其余回落 0）
+ */
+const loginTimesText = computed(() => {
+  const times = props.currUser.loginTimes
+  return typeof times === 'number' && !Number.isNaN(times) ? times : 0
+})
+
 const detailItems = computed(() => [
   { label: '所属企业：', val: props.currUser.entName, tag: 'danger' as const },
   { label: '所在部门：', val: props.currUser.orgName, tag: 'info' as const },
@@ -42,7 +51,7 @@ const detailItems = computed(() => [
             >最后登录时间：<b>{{ currUser.lastTime || '-' }}</b></span
           >
           <span class="login-times"
-            >累计登录次数：<b>{{ currUser.loginTimes ?? 0 }}</b></span
+            >累计登录次数：<b>{{ loginTimesText }}</b></span
           >
         </div>
       </div>
