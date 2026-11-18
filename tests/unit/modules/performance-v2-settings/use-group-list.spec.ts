@@ -11,42 +11,42 @@ import { useGroupList } from '@/modules/performance-v2-settings/composables/useG
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
 function makeDeps() {
-  const listPublicationGroups = vi.fn(function () {
-    return Promise.resolve({
-      items: [
-        {
-          groupId: 1,
-          name: '甲组',
-          version: 3,
-          memberCount: 2,
-          publishers: [{ staffId: 9, name: '发布人九', publicationPermissionValid: false }],
-          members: [{ staffId: 1, name: '张三' }]
-        },
-        { groupId: 2, name: '乙组', version: 1, memberCount: 1, publishers: [], members: [] }
-      ],
-      total: 2,
-      hasNext: false,
-      checks: {
-        unassignedStaffCount: 1,
-        unassignedStaff: [{ staffId: 7, name: '小七' }],
-        duplicateMemberStaffIds: [1],
-        duplicateMemberships: [
+  const listPublicationGroups = vi.fn<Parameters<typeof useGroupList>[0]['listPublicationGroups']>(
+    function () {
+      return Promise.resolve({
+        items: [
           {
-            staffId: 1,
-            name: '张三',
-            groups: [
-              { groupId: 1, name: '甲组' },
-              { groupId: 99, name: '不在页' }
-            ]
-          }
-        ]
-      }
-    })
-  })
+            groupId: 1,
+            name: '甲组',
+            version: 3,
+            memberCount: 2,
+            publishers: [{ staffId: 9, name: '发布人九', publicationPermissionValid: false }],
+            members: [{ staffId: 1, name: '张三' }]
+          },
+          { groupId: 2, name: '乙组', version: 1, memberCount: 1, publishers: [], members: [] }
+        ],
+        total: 2,
+        hasNext: false,
+        checks: {
+          unassignedStaffCount: 1,
+          unassignedStaff: [{ staffId: 7, name: '小七' }],
+          duplicateMemberStaffIds: [1],
+          duplicateMemberships: [
+            {
+              staffId: 1,
+              name: '张三',
+              groups: [
+                { groupId: 1, name: '甲组' },
+                { groupId: 99, name: '不在页' }
+              ]
+            }
+          ]
+        }
+      })
+    }
+  )
   const deps = {
-    listPublicationGroups: listPublicationGroups as unknown as Parameters<
-      typeof useGroupList
-    >[0]['listPublicationGroups'],
+    listPublicationGroups: listPublicationGroups,
     getPeriod: (): { periodType: string; periodKey: string } | null => PERIOD
   }
   return { deps: deps, listPublicationGroups: listPublicationGroups }

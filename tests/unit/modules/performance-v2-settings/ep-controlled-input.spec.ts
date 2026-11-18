@@ -16,15 +16,24 @@
  * 已配 ElementPlusResolver，不使用 stub），确保这类「事件接了、初始值也显示、受控
  * 面却失效」的缺陷再次出现时必然失败。
  */
-import { describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import TemplateDesignerDialog from '@/modules/performance-v2-settings/components/template-designer/TemplateDesignerDialog.vue'
 import TemplateSourcePickerDialog from '@/modules/performance-v2-settings/components/template-designer/TemplateSourcePickerDialog.vue'
 
-/** 读取 el-input 内部原生输入框的值（attrs 回退显示的初始值） */
-function nativeValue(wrapper: ReturnType<typeof mount>, index: number): string {
-  const input = wrapper.findAll('.el-input__inner')[index]
-  return (input.element as HTMLInputElement).value
+const wrappers: VueWrapper[] = []
+
+afterEach(() => {
+  while (wrappers.length) {
+    wrappers.pop()?.unmount()
+  }
+  document.body.innerHTML = ''
+})
+
+/** 读取 el-dialog（append-to-body 挂载到 document.body）内部原生输入框的值 */
+function bodyNativeValue(index: number): string {
+  const inputs = document.body.querySelectorAll('.el-dialog .el-input__inner')
+  return (inputs[index] as HTMLInputElement).value
 }
 
 describe('EP 受控 prop 契约（el-input 必须绑 model-value）', () => {
@@ -32,30 +41,32 @@ describe('EP 受控 prop 契约（el-input 必须绑 model-value）', () => {
     const wrapper = mount(TemplateDesignerDialog, {
       props: { visible: true, name: '模板A' }
     })
+    wrappers.push(wrapper)
     await flushPromises()
     // show-word-limit 计数取自 nativeInputValue（即 modelValue）；未受控时恒 0 / 100
-    expect(wrapper.find('.el-input__count').text()).toBe('3 / 100')
+    const countEl = document.body.querySelector('.el-dialog .el-input__count')
+    expect(countEl?.textContent?.trim()).toBe('3 / 100')
     // 同时仍回显名称本身（attrs 回退也能显示，故必须用计数锁受控面）
-    expect(nativeValue(wrapper, 0)).toBe('模板A')
-    wrapper.unmount()
+    expect(bodyNativeValue(0)).toBe('模板A')
   })
 
   it('设计器只读周期与冻结元数据框按 model-value 回显', async () => {
     const wrapper = mount(TemplateDesignerDialog, {
       props: { visible: true, name: '模板A', periodLabel: '2026-08 (月度)' }
     })
+    wrappers.push(wrapper)
     await flushPromises()
     // 顺序：名称框 → 只读生效周期 → 内容类型/评价方式 → KPI 声明总分
-    expect(nativeValue(wrapper, 1)).toBe('2026-08 (月度)')
-    expect(nativeValue(wrapper, 2)).toBe('SCORE_TABLE（得分表） / SCORE（打分制）')
-    expect(nativeValue(wrapper, 3)).toBe('100')
-    wrapper.unmount()
+    expect(bodyNativeValue(1)).toBe('2026-08 (月度)')
+    expect(bodyNativeValue(2)).toBe('SCORE_TABLE（得分表） / SCORE（打分制）')
+    expect(bodyNativeValue(3)).toBe('100')
   })
 
   it('来源面板母版名称框真受控：hover 后出现可清空图标', async () => {
-    mount(TemplateSourcePickerDialog, {
+    const wrapper = mount(TemplateSourcePickerDialog, {
       props: { visible: true, presetName: '标准母版A' }
     })
+    wrappers.push(wrapper)
     // 该弹窗 append-to-body：内容经 teleport 落在 document.body 下，且 el-dialog
     // 的内容渲染晚于同步挂载，故等待一个宏任务再查询
     await new Promise((resolve) => setTimeout(resolve, 50))

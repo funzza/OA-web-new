@@ -152,12 +152,7 @@ export function createDepartmentDataLoader(deps: DepartmentDataLoaderDeps) {
           deps.detailByOrgId.value = nextDetailByOrgId
           deps.configItems.value = configRows
           deps.schemes.value = schemeRows
-          // 状态侧允许 null 值（详情加载失败的行），模型入参签名收紧为非空值类型
-          deps.departments.value = mergeDepartmentDirectory(
-            tree,
-            nextDetailByOrgId as unknown as Record<string, DirectoryDetail>,
-            configRows
-          )
+          deps.departments.value = mergeDepartmentDirectory(tree, nextDetailByOrgId, configRows)
           deps.pageLoading.value = false
         })
       })
@@ -179,8 +174,7 @@ export function createDepartmentDataLoader(deps: DepartmentDataLoaderDeps) {
       deps.configItems.value = parseDepartmentConfigResult(asEnvelope(payload), selectedPeriod)
       deps.departments.value = mergeDepartmentDirectory(
         deps.organizationTree.value,
-        // 同上：null 值状态与收紧签名的边界 cast
-        deps.detailByOrgId.value as unknown as Record<string, DirectoryDetail>,
+        deps.detailByOrgId.value,
         deps.configItems.value
       )
     })

@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="modalTitle"
     :width="dialogWidth"
+    append-to-body
     :close-on-click-modal="false"
     :destroy-on-close="true"
     @update:model-value="handleVisibleChange"
@@ -134,7 +135,12 @@
 
     <template #footer>
       <el-button @click="handleClose">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">
+      <el-button
+        type="primary"
+        :loading="submitting"
+        :disabled="invalidSource"
+        @click="handleSubmit"
+      >
         {{ isEdit ? '保存' : '创建' }}
       </el-button>
     </template>
@@ -194,6 +200,7 @@ import {
   DEPARTMENT_SCHEME_USAGE_NOTES
 } from '../../models/scheme-editor-layout'
 import { formatPeriodLabel } from '../../composables/useDepartmentSchemes'
+import { isPresentValue } from '../../models/valueGuards'
 
 /** 等级行的编辑态形状（表单内均为字符串输入） */
 interface EditorLevelItem {
@@ -232,6 +239,8 @@ const validationErrors = ref<SchemeValidationError[]>([])
 const rootVersion = ref<number | null>(null)
 /** 会话幂等键：initForm 生成一次，提交重试复用（非响应式内部值） */
 let idempotencyKey: string | null = null
+/** 单调请求序号，防止上一会话的迟到详情请求覆盖当前会话 */
+let loadSeq = 0
 
 /** 新建等级行默认值（旧 :130/:189/:194） */
 function defaultItem(sort = 1): EditorLevelItem {
@@ -249,14 +258,23 @@ const rules: FormRules = {
   threshold: [{ required: true, message: '请输入连续月阈值', trigger: 'change' }]
 }
 
-const isEdit = computed(() => props.schemeId !== null && props.copyFromId === null)
-const isCopy = computed(() => props.copyFromId !== null)
+const isCopy = computed(() => props.copyFromId != null)
+const isEdit = computed(() => props.schemeId != null && !isCopy.value)
+const invalidSource = computed(
+  () =>
+    (isEdit.value && !isPresentValue(props.schemeId)) ||
+    (isCopy.value && !isPresentValue(props.copyFromId))
+)
 
 const modalTitle = computed(function () {
   if (isCopy.value) return '复制部门考核系数方案'
   if (isEdit.value) return '编辑部门考核系数方案'
   return '新建部门考核系数方案'
 })
+
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
 
 watch(
   () => props.visible,
@@ -265,51 +283,56 @@ watch(
   }
 )
 
-/** 打开时初始化（旧 :161-191）：生成会话键；编辑/复制预填详情 */
+/** 打开时初始化（旧 :161-191）：重置表单并生成会话键；编辑/复制预填详情 */
 function initForm(): void {
+  const seq = ++loadSeq
+  loading.value = false
+  submitting.value = false
   validationErrors.value = []
   rootVersion.value = null
+  form.name = ''
+  form.threshold = null
+  form.items = [defaultItem()]
   idempotencyKey = generateIdempotencyKey()
-  if (isEdit.value || isCopy.value) {
-    const sourceId = isEdit.value ? props.schemeId : props.copyFromId
+  if (invalidSource.value) {
+    validationErrors.value = [{ index: -1, field: 'name', message: '方案标识无效，请关闭后重试' }]
+    return
+  }
+  const sourceId = isEdit.value ? props.schemeId : isCopy.value ? props.copyFromId : null
+  if (isPresentValue(sourceId)) {
     loading.value = true
-    getDepartmentScheme(sourceId as string | number, {
+    getDepartmentScheme(sourceId, {
       periodType: props.period.periodType,
       periodKey: props.period.periodKey
     }).then(
       function (data) {
-        form.name = isCopy.value ? data.name + ' (副本)' : data.name
-        form.threshold = data.threshold ?? null
-        form.items = (data.levels || []).map(function (item) {
-          return {
-            code: item.code,
-            name: item.name,
-            coefficient: item.coefficient,
-            category: item.category,
-            description: item.description || '',
-            sort: item.sort
-          }
-        })
-        if (isEdit.value) rootVersion.value = (data.rootVersion as number) ?? null
+        if (seq !== loadSeq) return
+        const baseName = data.name || ''
+        form.name = isCopy.value ? baseName + ' (副本)' : baseName
+        form.threshold = finiteOrNull(data.threshold)
+        form.items = (data.levels || []).map((item) => ({
+          code: item.code,
+          name: item.name,
+          coefficient: item.coefficient,
+          category: item.category,
+          description: item.description || '',
+          sort: item.sort
+        }))
+        if (isEdit.value) rootVersion.value = finiteOrNull(data.rootVersion)
         loading.value = false
       },
       function () {
+        if (seq !== loadSeq) return
         // 普通读：全局拦截器已提示一次后端 message，弹窗不重复提示
         loading.value = false
       }
     )
-  } else {
-    form.name = ''
-    form.threshold = null
-    form.items = [defaultItem()]
   }
 }
 
 /** 添加等级：sort 取现有最大值 + 1，类别默认中性（旧 :192-195） */
 function addItem(): void {
-  const maxSort = form.items.reduce(function (max, item) {
-    return Math.max(max, item.sort || 0)
-  }, 0)
+  const maxSort = form.items.reduce((max, item) => Math.max(max, item.sort || 0), 0)
   form.items.push(defaultItem(maxSort + 1))
 }
 
@@ -329,6 +352,10 @@ function validateLevels(): boolean {
 
 /** 提交（旧 :204-249）：校验 → 组装载荷 → 创建/更新 → 错误分流 */
 async function handleSubmit(): Promise<void> {
+  if (invalidSource.value) {
+    ElMessage.error('方案标识无效，请关闭后重试')
+    return
+  }
   const nameResult = validateSchemeName(form.name)
   if (!nameResult.valid) {
     ElMessage.warning(nameResult.message || '方案名称不能为空')
@@ -339,51 +366,37 @@ async function handleSubmit(): Promise<void> {
     return
   }
 
-  // 契约零改动：description 为空时显式发 null（旧 :212），地基类型
-  // SchemeLevelItem 未标 null，整个 items 数组在此断言
-  const items = form.items.map(function (item) {
-    return {
-      code: item.code.trim(),
-      name: item.name.trim(),
-      coefficient: String(item.coefficient).trim(),
-      category: item.category,
-      description: item.description ? item.description.trim() : null,
-      sort: item.sort
-    }
-  }) as unknown as SchemeLevelItem[]
+  // 契约零改动：description 为空时显式发 null（旧 :212）
+  const items: SchemeLevelItem[] = form.items.map((item) => ({
+    code: item.code.trim(),
+    name: item.name.trim(),
+    coefficient: String(item.coefficient).trim(),
+    category: item.category,
+    description: item.description ? item.description.trim() : null,
+    sort: item.sort
+  }))
 
   // 复用会话键：未知结果重试重放同一命令（旧 :215-216）
   const key = idempotencyKey as string
+  const payloadBase = {
+    effectiveFromPeriod: {
+      periodType: props.period.periodType,
+      periodKey: props.period.periodKey
+    },
+    name: form.name.trim(),
+    threshold: form.threshold as number,
+    items
+  }
   submitting.value = true
   try {
     if (isEdit.value) {
       await updateDepartmentScheme(
         props.schemeId as string | number,
-        {
-          effectiveFromPeriod: {
-            periodType: props.period.periodType,
-            periodKey: props.period.periodKey
-          },
-          name: form.name.trim(),
-          threshold: form.threshold as number,
-          items,
-          expectedVersion: rootVersion.value as number
-        },
+        { ...payloadBase, expectedVersion: rootVersion.value as number },
         key
       )
     } else {
-      await createDepartmentScheme(
-        {
-          effectiveFromPeriod: {
-            periodType: props.period.periodType,
-            periodKey: props.period.periodKey
-          },
-          name: form.name.trim(),
-          threshold: form.threshold as number,
-          items
-        },
-        key
-      )
+      await createDepartmentScheme(payloadBase, key)
     }
     submitting.value = false
     ElMessage.success(isEdit.value ? '保存成功' : '创建成功')

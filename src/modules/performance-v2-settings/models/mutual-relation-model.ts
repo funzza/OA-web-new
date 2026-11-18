@@ -13,50 +13,60 @@
  * - 关系编辑只使用关系根版本，绝不使用部门配置的 configRoot.version。
  */
 
+import type { OaId } from '@/api/performance-v2-settings'
+import { isPresentValue } from './valueGuards'
+
 /** 周期引用（{ periodType, periodKey }） */
 export interface PeriodRef {
   periodType: string
   periodKey: string
 }
 
+/** 互评无效关系条目（后端 PerformanceV2MutualRelationCompleteness.InvalidRelation） */
+export interface InvalidMutualRelation {
+  evaluatingOrgId?: OaId
+  evaluatedOrgId?: OaId
+  reasonCode?: string
+}
+
 /** 互评关系响应 data（GET /mutual-relations 收敛后的 Result wire） */
 export interface MutualRelationEnvelopeData {
-  version?: unknown
+  version?: number
   period?: PeriodRef
-  participantOrgIds?: unknown
-  items?: unknown
+  participantOrgIds?: OaId[]
+  items?: Array<{ evaluatingOrgId?: OaId; evaluatedOrgId?: OaId }>
   completeness?: {
     complete?: boolean
-    missingIncomingOrgIds?: unknown[]
-    missingOutgoingOrgIds?: unknown[]
-    invalidRelations?: unknown[]
-    invalidEvaluatorOrgIds?: unknown[]
+    missingIncomingOrgIds?: OaId[]
+    missingOutgoingOrgIds?: OaId[]
+    invalidRelations?: InvalidMutualRelation[]
+    invalidEvaluatorOrgIds?: OaId[]
   } | null
-  page?: unknown
-  pageSize?: unknown
-  total?: unknown
-  hasNext?: unknown
+  page?: number
+  pageSize?: number
+  total?: number
+  hasNext?: boolean
 }
 
 /** 解析后的互评关系资源 */
 export interface ParsedMutualRelationEnvelope {
   relationRoot: { version: number } | null
   version: number
-  participants: Array<{ orgId: unknown; orgName: string }>
-  relations: Array<{ sourceOrgId: unknown; targetOrgId: unknown }>
+  participants: Array<{ orgId: OaId; orgName: string }>
+  relations: Array<{ sourceOrgId: OaId; targetOrgId: OaId }>
   completeness: {
     complete: boolean
-    missingIncoming: unknown[]
-    missingOutgoing: unknown[]
-    invalidRelations: unknown[]
-    invalidEvaluators: unknown[]
+    missingIncoming: OaId[]
+    missingOutgoing: OaId[]
+    invalidRelations: InvalidMutualRelation[]
+    invalidEvaluators: OaId[]
   }
 }
 
 /** 互评参与方（页面侧会回填 orgName） */
 export interface RelationParticipant {
-  orgId: unknown
-  orgName?: unknown
+  orgId: OaId
+  orgName?: string | null
 }
 
 /** 矩阵投影结果：cell [sourceIndex][targetIndex] = true 表示存在关系 */
@@ -72,14 +82,14 @@ export interface RelationMatrixValidation {
   valid: boolean
   errors: string[]
   warnings: string[]
-  missingIncoming: unknown[]
-  missingOutgoing: unknown[]
+  missingIncoming: OaId[]
+  missingOutgoing: OaId[]
 }
 
 /** 互评关系保存请求体（整体替换，契约字段名零改动） */
 export interface MutualRelationBody {
   period: { periodType: string; periodKey: string }
-  relations: Array<{ evaluatingOrgId: unknown; evaluatedOrgId: unknown }>
+  relations: Array<{ evaluatingOrgId: OaId; evaluatedOrgId: OaId }>
   expectedVersion: number
 }
 
@@ -98,10 +108,10 @@ export interface CompletenessSummary {
   missingOutgoingCount: number
   invalidRelationCount: number
   invalidEvaluatorCount: number
-  missingIncoming: unknown[]
-  missingOutgoing: unknown[]
-  invalidRelations: unknown[]
-  invalidEvaluators: unknown[]
+  missingIncoming: OaId[]
+  missingOutgoing: OaId[]
+  invalidRelations: InvalidMutualRelation[]
+  invalidEvaluators: OaId[]
 }
 
 /** 后端校验错误到矩阵字段的映射结果 */
@@ -124,20 +134,25 @@ export function parseMutualRelationEnvelope(
   result: unknown,
   expectedPeriod: PeriodRef | null | undefined
 ): ParsedMutualRelationEnvelope {
-  const envelope = (result ?? null) as { data?: unknown } | null
+  const envelope = result && typeof result === 'object' ? (result as { data?: unknown }) : null
   const data = envelope ? envelope.data : undefined
-  const record = (data ?? null) as MutualRelationEnvelopeData | null
-  const echoedPeriod = record && typeof record === 'object' ? record.period : undefined
+  const record =
+    data && typeof data === 'object' && !Array.isArray(data)
+      ? (data as MutualRelationEnvelopeData)
+      : null
+  const echoedPeriod = record ? record.period : undefined
   const version =
-    record && Number.isInteger(record.version) && (record.version as number) >= 0
-      ? (record.version as number)
+    record &&
+    typeof record.version === 'number' &&
+    Number.isInteger(record.version) &&
+    record.version >= 0
+      ? record.version
       : 0
   if (
     !record ||
-    typeof record !== 'object' ||
-    Array.isArray(record) ||
+    typeof record.version !== 'number' ||
     !Number.isInteger(record.version) ||
-    (record.version as number) < 0 ||
+    record.version < 0 ||
     (echoedPeriod &&
       (!expectedPeriod ||
         echoedPeriod.periodType !== expectedPeriod.periodType ||
@@ -150,17 +165,26 @@ export function parseMutualRelationEnvelope(
     relationRoot: version > 0 ? { version: version } : null,
     version: version,
     participants: Array.isArray(record.participantOrgIds)
-      ? (record.participantOrgIds as unknown[]).map(function (orgId) {
-          return { orgId: orgId, orgName: '' }
-        })
+      ? record.participantOrgIds
+          .filter((orgId): orgId is OaId => isPresentValue(orgId))
+          .map(function (orgId) {
+            return { orgId: orgId, orgName: '' }
+          })
       : [],
     relations: Array.isArray(record.items)
-      ? (record.items as Array<Record<string, unknown>>).map(function (item) {
-          return {
-            sourceOrgId: item.evaluatingOrgId,
-            targetOrgId: item.evaluatedOrgId
-          }
-        })
+      ? record.items
+          .filter(
+            (item): item is { evaluatingOrgId: OaId; evaluatedOrgId: OaId } =>
+              item != null &&
+              isPresentValue(item.evaluatingOrgId) &&
+              isPresentValue(item.evaluatedOrgId)
+          )
+          .map(function (item) {
+            return {
+              sourceOrgId: item.evaluatingOrgId,
+              targetOrgId: item.evaluatedOrgId
+            }
+          })
       : [],
     completeness: {
       complete: Boolean(record.completeness && record.completeness.complete === true),
@@ -177,7 +201,7 @@ export function parseMutualRelationEnvelope(
  */
 export function buildRelationMatrix(
   participants: RelationParticipant[],
-  relations: Array<{ sourceOrgId: unknown; targetOrgId: unknown }> | null | undefined
+  relations: Array<{ sourceOrgId?: unknown; targetOrgId?: unknown }> | null | undefined
 ): RelationMatrixProjection {
   const participantIds = participants.map(function (p) {
     return keyOf(p.orgId)
@@ -225,8 +249,8 @@ export function buildRelationMatrix(
 export function extractRelationsFromMatrix(
   participants: RelationParticipant[],
   matrix: boolean[][] | null | undefined
-): Array<{ sourceOrgId: unknown; targetOrgId: unknown }> {
-  const relations: Array<{ sourceOrgId: unknown; targetOrgId: unknown }> = []
+): Array<{ sourceOrgId: OaId; targetOrgId: OaId }> {
+  const relations: Array<{ sourceOrgId: OaId; targetOrgId: OaId }> = []
   const size = participants.length
   // 矩阵缺省时按空矩阵处理（行级空判与旧 :138-156 一致）
   const rows = matrix || []
@@ -258,8 +282,8 @@ export function validateRelationMatrix(
   const errors: string[] = []
   const warnings: string[] = []
   const size = participants.length
-  const missingIncoming: unknown[] = []
-  const missingOutgoing: unknown[] = []
+  const missingIncoming: OaId[] = []
+  const missingOutgoing: OaId[] = []
   // 矩阵缺省时按空矩阵处理（行级空判与旧 :169-236 一致）
   const rows = matrix || []
   let i: number
@@ -354,8 +378,10 @@ export function buildMutualRelationBody(
       }
     }),
     expectedVersion:
-      Number.isInteger(expectedVersion) && (expectedVersion as number) >= 0
-        ? (expectedVersion as number)
+      typeof expectedVersion === 'number' &&
+      Number.isInteger(expectedVersion) &&
+      expectedVersion >= 0
+        ? expectedVersion
         : 0
   }
 }

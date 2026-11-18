@@ -3,6 +3,7 @@
     :model-value="visible"
     title="批量员工配置"
     width="500px"
+    append-to-body
     @update:model-value="handleVisibleChange"
   >
     <el-form label-width="100px" size="small">

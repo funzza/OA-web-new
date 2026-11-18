@@ -38,6 +38,7 @@ import {
 } from '../models/publication-group-core'
 import type { GroupListController } from './useGroupList'
 import type { ListChecksView } from '../models/publication-group-core'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 提示面（结构兼容 ElMessage，便于单测注入 spy） */
 export interface EditorMessager {
@@ -135,10 +136,10 @@ export interface GroupEditorSubmitPipeline {
 export function createGroupEditorSubmit(deps: GroupEditorSubmitDeps): GroupEditorSubmitPipeline {
   function findFreshRow(): PublicationGroupItem | null {
     const target = deps.row.value
-    if (!target) return null
+    if (!target || !isPresentValue(target.groupId)) return null
     return (
       deps.list.items.find(function (item) {
-        return String(item.groupId) === String(target.groupId)
+        return isPresentValue(item.groupId) && String(item.groupId) === String(target.groupId)
       }) || null
     )
   }

@@ -208,14 +208,14 @@ describe('useTemplateList', () => {
     permissionSpy.mockImplementation(() => true)
     // 可调用的挂起解析器：初值给 no-op，避免 `| null` 声明把调用面收窄成 never
     let resolveFirst: (value: TemplateListData) => void = () => {}
-    const api = {
+    const api: TemplateListApi = {
       list: vi
         .fn()
         .mockImplementationOnce(
           () => new Promise<TemplateListData>((resolve) => (resolveFirst = resolve))
         )
         .mockImplementationOnce(async () => pageData([{ id: 2 }]))
-    } as unknown as TemplateListApi
+    }
     const list = useTemplateList({ discoverPeriods: makeDiscover(), api, route: TEMPLATES_ROUTE })
     await flushPromises()
     // 第一次请求在途时触发第二次（筛选变化）
@@ -243,7 +243,7 @@ describe('useTemplateList', () => {
     const api = { list: vi.fn(async () => pageData([{ id: 1 }], 1)) }
     const list = useTemplateList({ discoverPeriods: makeDiscover(), api, route: TEMPLATES_ROUTE })
     await flushPromises()
-    list.items.value = [{ id: 9 }] as never
+    list.items.value = [{ id: 9 }]
     list.pagination.total = 9
     list.pagination.current = 3
     list.listError.value = 'err'

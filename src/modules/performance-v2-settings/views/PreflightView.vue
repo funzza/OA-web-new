@@ -25,7 +25,7 @@ const pf = usePreflight({
   discovery: {
     // 旧 mixin 内部 discoverPeriods 改为显式注入；route 仅作 query 兜底还原
     discover: discoverPeriods,
-    route: { path: route.path, query: route.query as Record<string, unknown> }
+    route: { path: route.path, query: route.query }
   },
   api: { getCycleDetail, runPreflight },
   navigate: (location) => {

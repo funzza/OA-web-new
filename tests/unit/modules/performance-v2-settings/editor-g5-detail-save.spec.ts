@@ -19,7 +19,7 @@ import { useEmployeeConfigDetail } from '@/modules/performance-v2-settings/compo
 import { useEmployeeConfigSave } from '@/modules/performance-v2-settings/composables/useEmployeeConfigSave'
 import { EMPLOYEE_CONFIG_STAFF_UNUSABLE_MESSAGE } from '@/modules/performance-v2-settings/models/employee-config-display'
 import type { EvaluatorRow } from '@/modules/performance-v2-settings/composables/useEmployeeConfigDetail'
-import type { EmployeeConfigAggregate } from '@/api/performance-v2-settings'
+import type { DiscoverPeriodsQuery, EmployeeConfigAggregate } from '@/api/performance-v2-settings'
 
 const MONTHLY_PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
@@ -38,20 +38,25 @@ function makeDetail(overrides: {
   onEvaluatorsLoaded?: (rows: EvaluatorRow[]) => void
 }) {
   // 默认 discover 返回可解析的 CONFIG 信封（当前周期 DRAFT 可写）
-  const defaultDiscover = vi.fn().mockResolvedValue({
-    code: 0,
-    message: 'success',
-    data: { items: [{ ...MONTHLY_PERIOD, periodStatus: 'DRAFT' }] }
-  })
+  const defaultDiscover = vi
+    .fn<(params?: DiscoverPeriodsQuery) => Promise<unknown>>()
+    .mockResolvedValue({
+      code: 0,
+      message: 'success',
+      data: { items: [{ ...MONTHLY_PERIOD, periodStatus: 'DRAFT' }] }
+    })
   return useEmployeeConfigDetail({
-    fetchDetail: (overrides.fetchDetail ||
-      vi.fn().mockResolvedValue({ enabled: true, cycleType: 'MONTHLY' })) as unknown as (
-      staffId: string,
-      params: { periodType: string; periodKey: string }
-    ) => Promise<EmployeeConfigAggregate>,
-    discover: (overrides.discover || defaultDiscover) as unknown as (
-      params?: Record<string, unknown>
-    ) => Promise<unknown>,
+    fetchDetail:
+      overrides.fetchDetail ||
+      vi
+        .fn<
+          (
+            staffId: string | number,
+            params: { periodType: string; periodKey: string }
+          ) => Promise<EmployeeConfigAggregate>
+        >()
+        .mockResolvedValue({ enabled: true, cycleType: 'MONTHLY' }),
+    discover: overrides.discover || defaultDiscover,
     staffId: () => 'staff-1',
     period: () => overrides.period || MONTHLY_PERIOD,
     canWrite: overrides.canWrite || (() => true),
@@ -278,11 +283,7 @@ describe('T-0038 G5 useEmployeeConfigDetail（旧 EmployeeConfigEditor.vue loadD
 describe('T-0038 G5 useEmployeeConfigSave（旧 EmployeeConfigEditor.vue doSave :1402-1456 幂等键语义）', () => {
   function makeSave(saveApi: ReturnType<typeof vi.fn>, staffId = 'staff-1') {
     return useEmployeeConfigSave({
-      saveApi: saveApi as unknown as (
-        staffId: string,
-        body: unknown,
-        idempotencyKey: string
-      ) => Promise<EmployeeConfigAggregate>,
+      saveApi,
       staffId: () => staffId,
       onSuccess: vi.fn()
     })

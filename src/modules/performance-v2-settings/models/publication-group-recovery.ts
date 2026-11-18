@@ -12,14 +12,20 @@
  * 自行推导服务端哈希。
  */
 
-import { validateGroupForm, type GroupFormError, type PeriodRef } from './publication-group-core'
+import type {
+  PeriodRef,
+  RecoveryBlockerItem,
+  RecoveryCurrentGroupItem,
+  RecoveryExecuteBody,
+  RecoveryGroupRow,
+  RecoveryPreviewBody,
+  RecoveryPreviewData,
+  RecoveryProposedGroupItem,
+  RecoveryTargetCycle
+} from '@/api/performance-v2-settings'
+import { validateGroupForm, type GroupFormError } from './publication-group-core'
 
-/** 恢复 wire 行（冻结形状：name/publisherIds/staffIds，绝不多带字段） */
-export interface RecoveryGroupRow {
-  name: string
-  publisherIds: unknown[]
-  staffIds: unknown[]
-}
+export type { RecoveryGroupRow }
 
 /** 恢复草案错误项（跨组重复错误额外携带 staffId，口径与旧实现一致） */
 export interface RecoveryDraftError extends GroupFormError {
@@ -32,30 +38,47 @@ export interface RecoveryDraftValidation {
   errors: RecoveryDraftError[]
 }
 
-/** 预览 authority（服务端签发的透明引用） */
+/** 预览 authority（服务端签发的透明引用，展示模型仅保留 ref/expiresAt/period） */
 export interface RecoveryPreviewAuthority {
-  ref: unknown
-  expiresAt: unknown
-  period: { periodType: unknown; periodKey: unknown } | null
+  ref: string
+  expiresAt: string | null
+  period: PeriodRef | null
 }
+
+/** 预览当前分组行（复用 API 契约类型，含 groupVersionId/groupCode/effectivePeriodType） */
+export type RecoveryPreviewCurrentGroup = RecoveryCurrentGroupItem
+
+/** 预览拟恢复分组行（复用 API 契约类型） */
+export type RecoveryPreviewProposedGroup = RecoveryProposedGroupItem
 
 /** 预览数据的展示模型（服务端哈希与 before 绑定 JSON 不进展示模型） */
 export interface RecoveryPreviewModel {
   executable: boolean
-  targetCycle: {
-    cycleId: unknown
-    periodType: unknown
-    periodKey: unknown
-    state: unknown
-  } | null
-  currentGroups: unknown[]
-  proposedGroups: unknown[]
+  targetCycle: RecoveryTargetCycle | null
+  currentGroups: RecoveryPreviewCurrentGroup[]
+  proposedGroups: RecoveryPreviewProposedGroup[]
   affectedEmployeeCount: number
   affectedConfigCount: number
   affectedResultCount: number
   affectedMemberCount: number
-  blockers: unknown[]
+  blockers: RecoveryBlockerItem[]
   previewAuthority: RecoveryPreviewAuthority | null
+}
+
+/** 预览响应输入形状（复用 RecoveryPreviewData 精确业务类型，对计数字段保留字符串容错输入） */
+export interface RecoveryPreviewDataInput extends Omit<
+  RecoveryPreviewData,
+  | 'executable'
+  | 'affectedEmployeeCount'
+  | 'affectedConfigCount'
+  | 'affectedResultCount'
+  | 'affectedMemberCount'
+> {
+  executable?: boolean | null
+  affectedEmployeeCount?: number | string | null
+  affectedConfigCount?: number | string | null
+  affectedResultCount?: number | string | null
+  affectedMemberCount?: number | string | null
 }
 
 /** 一次预览请求的前端快照（漂移检测的比较对象） */
@@ -72,13 +95,15 @@ export interface RecoveryPreviewRequestSnapshot {
 export function buildRecoveryGroupRow(
   group: RecoveryGroupRow | null | undefined
 ): RecoveryGroupRow {
-  const record = (group ?? null) as Record<string, unknown> | null
+  const record = group ?? null
   return {
     name: String((record && record.name) || '').trim(),
-    publisherIds: (((record && record.publisherIds) || []) as unknown[]).map(function (id) {
-      return id
-    }),
-    staffIds: (((record && record.staffIds) || []) as unknown[]).map(function (id) {
+    publisherIds: (record && Array.isArray(record.publisherIds) ? record.publisherIds : []).map(
+      function (id) {
+        return id
+      }
+    ),
+    staffIds: (record && Array.isArray(record.staffIds) ? record.staffIds : []).map(function (id) {
       return id
     })
   }
@@ -96,17 +121,12 @@ export function buildRecoveryGroups(
 export function buildRecoveryPreviewPayload(
   period: Partial<PeriodRef> | null | undefined,
   groups: Array<RecoveryGroupRow | null | undefined> | null | undefined
-): {
-  commandDraft: {
-    period: { periodType: unknown; periodKey: unknown }
-    groups: RecoveryGroupRow[]
-  }
-} {
+): RecoveryPreviewBody {
   return {
     commandDraft: {
       period: {
-        periodType: period && period.periodType,
-        periodKey: period && period.periodKey
+        periodType: (period && period.periodType) ?? '',
+        periodKey: (period && period.periodKey) ?? ''
       },
       groups: buildRecoveryGroups(groups)
     }
@@ -122,15 +142,11 @@ export function buildRecoveryExecutePayload(
   period: Partial<PeriodRef> | null | undefined,
   groups: Array<RecoveryGroupRow | null | undefined> | null | undefined,
   previewAuthorityRef: unknown
-): {
-  period: { periodType: unknown; periodKey: unknown }
-  groups: RecoveryGroupRow[]
-  previewAuthority: string
-} {
+): RecoveryExecuteBody {
   return {
     period: {
-      periodType: period && period.periodType,
-      periodKey: period && period.periodKey
+      periodType: (period && period.periodType) ?? '',
+      periodKey: (period && period.periodKey) ?? ''
     },
     groups: buildRecoveryGroups(groups),
     previewAuthority: String(previewAuthorityRef || '')
@@ -197,57 +213,42 @@ export function validateRecoveryDraft(
  * 也绝不被渲染。
  */
 export function parseRecoveryPreviewData(
-  data: Record<string, unknown> | null | undefined
+  data: RecoveryPreviewDataInput | null | undefined
 ): RecoveryPreviewModel | null {
   if (!data || typeof data !== 'object') return null
-  const previewAuthority = data.previewAuthority as
-    | {
-        ref?: unknown
-        expiresAt?: unknown
-        period?: { periodType?: unknown; periodKey?: unknown } | null
-      }
-    | null
-    | undefined
+  const rawAuthority =
+    data.previewAuthority && typeof data.previewAuthority === 'object'
+      ? data.previewAuthority
+      : null
   const authority: RecoveryPreviewAuthority | null =
-    previewAuthority && previewAuthority.ref
+    rawAuthority && rawAuthority.ref
       ? {
-          ref: previewAuthority.ref,
-          expiresAt: previewAuthority.expiresAt || null,
+          ref: rawAuthority.ref,
+          expiresAt: rawAuthority.expiresAt || null,
           period:
-            previewAuthority.period && previewAuthority.period.periodType
+            rawAuthority.period && rawAuthority.period.periodType
               ? {
-                  periodType: previewAuthority.period.periodType,
-                  periodKey: previewAuthority.period.periodKey
+                  periodType: rawAuthority.period.periodType,
+                  periodKey: rawAuthority.period.periodKey
                 }
               : null
         }
       : null
-  const targetCycle = data.targetCycle as
-    | {
-        cycleId?: unknown
-        periodType?: unknown
-        periodKey?: unknown
-        state?: unknown
-      }
-    | null
-    | undefined
+  const rawCycle =
+    data.targetCycle && typeof data.targetCycle === 'object' ? data.targetCycle : null
   return {
     executable: data.executable === true,
     targetCycle:
-      targetCycle && targetCycle.periodType
+      rawCycle && rawCycle.periodType
         ? {
-            cycleId: targetCycle.cycleId,
-            periodType: targetCycle.periodType,
-            periodKey: targetCycle.periodKey,
-            state: targetCycle.state || null
+            cycleId: rawCycle.cycleId,
+            periodType: rawCycle.periodType,
+            periodKey: rawCycle.periodKey,
+            state: rawCycle.state || null
           }
         : null,
-    currentGroups: Array.isArray(data.currentGroups)
-      ? (data.currentGroups as unknown[]).slice()
-      : [],
-    proposedGroups: Array.isArray(data.proposedGroups)
-      ? (data.proposedGroups as unknown[]).slice()
-      : [],
+    currentGroups: Array.isArray(data.currentGroups) ? data.currentGroups.slice() : [],
+    proposedGroups: Array.isArray(data.proposedGroups) ? data.proposedGroups.slice() : [],
     affectedEmployeeCount:
       typeof data.affectedEmployeeCount === 'number' ? data.affectedEmployeeCount : 0,
     affectedConfigCount:
@@ -256,7 +257,7 @@ export function parseRecoveryPreviewData(
       typeof data.affectedResultCount === 'number' ? data.affectedResultCount : 0,
     affectedMemberCount:
       typeof data.affectedMemberCount === 'number' ? data.affectedMemberCount : 0,
-    blockers: Array.isArray(data.blockers) ? (data.blockers as unknown[]).slice() : [],
+    blockers: Array.isArray(data.blockers) ? data.blockers.slice() : [],
     previewAuthority: authority
   }
 }

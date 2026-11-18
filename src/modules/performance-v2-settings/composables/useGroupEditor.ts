@@ -25,6 +25,7 @@ import {
   type CandidateSelection,
   type GroupForm
 } from '../models/publication-group-core'
+import { isPresentValue } from '../models/valueGuards'
 import { useCandidateStream, type CandidateStreamController } from './useCandidateStream'
 import {
   createGroupEditorSubmit,
@@ -152,7 +153,7 @@ export function useGroupEditor(options: UseGroupEditorOptions) {
     draft.name = ''
     draft.enabled = true
     resetSelections()
-    if (prefillStaffId !== null && prefillStaffId !== undefined) {
+    if (isPresentValue(prefillStaffId)) {
       memberSelection.value = {
         [String(prefillStaffId)]: {
           staffId: prefillStaffId,
@@ -165,6 +166,7 @@ export function useGroupEditor(options: UseGroupEditorOptions) {
 
   /** 编辑：预置权威已配置发布人（失效者保留并标记）与成员（旧 :1291-1316） */
   function openUpdate(target: PublicationGroupItem): void {
+    if (!target || !isPresentValue(target.groupId)) return
     mode.value = 'update'
     row.value = target
     draft.name = target.name
@@ -172,6 +174,7 @@ export function useGroupEditor(options: UseGroupEditorOptions) {
     resetSelections()
     const nextPublishers: CandidateSelection = {}
     ;(target.publishers || []).forEach(function (publisher) {
+      if (!isPresentValue(publisher.staffId)) return
       nextPublishers[String(publisher.staffId)] = {
         staffId: publisher.staffId,
         name: publisher.name,
@@ -181,6 +184,7 @@ export function useGroupEditor(options: UseGroupEditorOptions) {
     publisherSelection.value = nextPublishers
     const nextMembers: CandidateSelection = {}
     ;(target.members || []).forEach(function (member) {
+      if (!isPresentValue(member.staffId)) return
       nextMembers[String(member.staffId)] = { staffId: member.staffId, name: member.name }
     })
     memberSelection.value = nextMembers

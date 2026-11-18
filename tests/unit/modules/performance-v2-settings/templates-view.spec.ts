@@ -8,6 +8,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { ArrowDown, Plus, Refresh, Search } from '@element-plus/icons-vue'
 
 const { permissionSpy, discoverPeriodsSpy } = vi.hoisted(function () {
   return { permissionSpy: vi.fn(), discoverPeriodsSpy: vi.fn() }
@@ -58,9 +59,19 @@ vi.mock('vue-router', function () {
 
 import TemplatesView from '@/modules/performance-v2-settings/views/TemplatesView.vue'
 import TemplateDetailDialog from '@/modules/performance-v2-settings/components/templates/TemplateDetailDialog.vue'
+import TemplateFilterBar from '@/modules/performance-v2-settings/components/templates/TemplateFilterBar.vue'
+import TemplateLifecycleHistory from '@/modules/performance-v2-settings/components/templates/TemplateLifecycleHistory.vue'
 import TemplateMainPanel from '@/modules/performance-v2-settings/components/templates/TemplateMainPanel.vue'
+import TemplateTable from '@/modules/performance-v2-settings/components/templates/TemplateTable.vue'
 import PresetPanel from '@/modules/performance-v2-settings/components/templates/PresetPanel.vue'
-import { getTemplate } from '@/api/performance-v2-settings'
+import { useTemplatesPage } from '@/modules/performance-v2-settings/composables/useTemplatesPage'
+import { formatAuditPerson } from '@/modules/performance-v2-settings/models/template-display'
+import { getTemplate, getTemplatePreset } from '@/api/performance-v2-settings'
+import type {
+  TemplateDetail,
+  TemplateListItem,
+  TemplatePresetListItem
+} from '@/api/performance-v2-settings'
 
 const WRITABLE = { periodType: 'MONTHLY', periodKey: '2026-08', configWritable: true }
 
@@ -163,7 +174,7 @@ describe('TemplatesView 骨架', () => {
 describe('TemplateDetailDialog', () => {
   const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
-  function detail(overrides: Record<string, unknown> = {}): unknown {
+  function detail(overrides: Partial<TemplateDetail> = {}): TemplateDetail {
     return {
       templateId: 42,
       name: '模板A',
@@ -190,9 +201,7 @@ describe('TemplateDetailDialog', () => {
   }
 
   it('基本信息字段渲染（含 Root Version / KPI满分 / 当前关联 / 审计）', async () => {
-    ;(getTemplate as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue(
-      detail()
-    )
+    vi.mocked(getTemplate).mockResolvedValue(detail())
     const wrapper = mount(TemplateDetailDialog, {
       props: {
         templateId: 42,
@@ -214,9 +223,7 @@ describe('TemplateDetailDialog', () => {
   })
 
   it('空文档 → 「模板文档为空或不可渲染」', async () => {
-    ;(getTemplate as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue(
-      detail()
-    )
+    vi.mocked(getTemplate).mockResolvedValue(detail())
     const wrapper = mount(TemplateDetailDialog, {
       props: { templateId: 42, period: PERIOD, canWrite: true, hasWritePermission: true }
     })
@@ -226,9 +233,7 @@ describe('TemplateDetailDialog', () => {
   })
 
   it('生命周期历史时间线条目', async () => {
-    ;(getTemplate as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue(
-      detail()
-    )
+    vi.mocked(getTemplate).mockResolvedValue(detail())
     const wrapper = mount(TemplateDetailDialog, {
       props: { templateId: 42, period: PERIOD, canWrite: false, hasWritePermission: false }
     })
@@ -239,9 +244,7 @@ describe('TemplateDetailDialog', () => {
   })
 
   it('详情读取失败 → 失败文案 + 重试按钮', async () => {
-    ;(getTemplate as unknown as { mockRejectedValue: (v: unknown) => void }).mockRejectedValue(
-      new Error('boom')
-    )
+    vi.mocked(getTemplate).mockRejectedValue(new Error('boom'))
     const wrapper = mount(TemplateDetailDialog, {
       props: { templateId: 42, period: PERIOD, canWrite: true, hasWritePermission: true }
     })
@@ -251,7 +254,7 @@ describe('TemplateDetailDialog', () => {
   })
 
   it('detail prop 属于同根同周期时直消费，不发 GET', async () => {
-    const spy = getTemplate as unknown as { mockClear: () => void; mock: { calls: unknown[] } }
+    const spy = vi.mocked(getTemplate)
     spy.mockClear()
     const fresh = detail()
     const wrapper = mount(TemplateDetailDialog, {
@@ -260,7 +263,7 @@ describe('TemplateDetailDialog', () => {
         period: PERIOD,
         canWrite: true,
         hasWritePermission: true,
-        detail: fresh as never
+        detail: fresh
       }
     })
     await flushPromises()
@@ -269,9 +272,7 @@ describe('TemplateDetailDialog', () => {
   })
 
   it('操作按钮显隐：DRAFT 显示启用/删除，ENABLED 显示停用', async () => {
-    ;(getTemplate as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue(
-      detail({ status: 'DRAFT' })
-    )
+    vi.mocked(getTemplate).mockResolvedValue(detail({ status: 'DRAFT' }))
     const draft = mount(TemplateDetailDialog, {
       props: { templateId: 42, period: PERIOD, canWrite: true, hasWritePermission: true }
     })
@@ -280,9 +281,7 @@ describe('TemplateDetailDialog', () => {
     expect(draft.text()).toContain('启用')
     expect(draft.text()).toContain('删除草稿')
 
-    ;(getTemplate as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue(
-      detail({ status: 'ENABLED', currentDraftVersion: 4 })
-    )
+    vi.mocked(getTemplate).mockResolvedValue(detail({ status: 'ENABLED', currentDraftVersion: 4 }))
     const enabled = mount(TemplateDetailDialog, {
       props: { templateId: 42, period: PERIOD, canWrite: true, hasWritePermission: true }
     })
@@ -293,9 +292,7 @@ describe('TemplateDetailDialog', () => {
   })
 
   it('无周期可写且有写权限 → 冻结提示可见', async () => {
-    ;(getTemplate as unknown as { mockResolvedValue: (v: unknown) => void }).mockResolvedValue(
-      detail({ status: 'ENABLED', currentDraftVersion: 4 })
-    )
+    vi.mocked(getTemplate).mockResolvedValue(detail({ status: 'ENABLED', currentDraftVersion: 4 }))
     const wrapper = mount(TemplateDetailDialog, {
       props: { templateId: 42, period: PERIOD, canWrite: false, hasWritePermission: true }
     })
@@ -364,7 +361,38 @@ describe('G5 冻结告警的弹窗可见性条件', () => {
       '<div class="el-alert"><span class="el-alert__title">{{ title }}</span><slot></slot></div>'
   }
 
-  function mountMainPanel(overrides: Record<string, unknown> = {}) {
+  /** TemplateMainPanel 业务 props（避免 InstanceType['$props'] 混入 VNodeMountHook[]） */
+  interface TemplateMainPanelProps {
+    pageFrozen: unknown
+    lifecycleModalVisible: boolean
+    canWriteSelectedPeriod: boolean
+    canWrite: boolean
+    listError: string | null
+    filters: { status: string; staffName: string }
+    items: TemplateListItem[]
+    listLoading: boolean
+    pagination: { current: number; pageSize: number; total: number }
+    frozenPeriodNewVersionHint: boolean
+    rowMoreVisible: (row: unknown) => boolean
+    rowConfigWriteVisible: (row: unknown) => boolean
+    rowNewVersionEnableVisible: (row: unknown) => boolean
+  }
+
+  /** PresetPanel 业务 props（避免 InstanceType['$props'] 混入 VNodeMountHook[]） */
+  interface PresetPanelProps {
+    items: TemplatePresetListItem[]
+    loading: boolean
+    error: string | null
+    pagination: { current: number; pageSize: number; total: number }
+    canWrite: boolean
+    filters: { status: string; name: string }
+    pageFrozen: unknown
+    presetModalVisible: boolean
+    statusType: (status: string | undefined) => 'success' | 'danger' | 'info'
+    statusLabel: (status: string | undefined) => string
+  }
+
+  function mountMainPanel(overrides: Partial<TemplateMainPanelProps> = {}) {
     return mount(TemplateMainPanel, {
       props: {
         pageFrozen: null,
@@ -392,7 +420,7 @@ describe('G5 冻结告警的弹窗可见性条件', () => {
     })
   }
 
-  function mountPresetPanel(overrides: Record<string, unknown> = {}) {
+  function mountPresetPanel(overrides: Partial<PresetPanelProps> = {}) {
     return mount(PresetPanel, {
       props: {
         items: [],
@@ -443,5 +471,268 @@ describe('G5 冻结告警的弹窗可见性条件', () => {
   it('母版区：停用弹窗不可见 → 冻结告警呈现', () => {
     const wrapper = mountPresetPanel({ pageFrozen: { presetId: 1 }, presetModalVisible: false })
     expect(wrapper.text()).toContain(FROZEN_TITLE)
+  })
+})
+
+describe('Jackson null->"" 防穿透与详情时间线/审计回退', () => {
+  it("handleDesignerSaved('', ...) 不打开详情抽屉且不写空串主键", () => {
+    const reloadTemplates = vi.fn()
+    const reloadPresets = vi.fn()
+    const page = useTemplatesPage({
+      getSelectedPeriod: () => WRITABLE,
+      applyPeriodFromDiscovery: () => true,
+      openLifecycleFromDetail: vi.fn(),
+      reloadTemplates,
+      reloadPresets,
+      discoverablePeriods: () => [WRITABLE]
+    })
+    page.handleDesignerSaved('', WRITABLE)
+    expect(page.detailVisible.value).toBe(false)
+    expect(page.currentTemplateId.value).toBeNull()
+    expect(reloadTemplates).toHaveBeenCalledTimes(1)
+  })
+
+  it("TemplateLifecycleHistory 在 sequenceNo 为 '' 时正常渲染不崩溃", () => {
+    const wrapper = mount(TemplateLifecycleHistory, {
+      props: {
+        entries: [
+          {
+            sequenceNo: '',
+            command: 'CREATE',
+            targetVersion: 1,
+            createdAtUtc: '2026-08-01T10:00:00'
+          },
+          {
+            sequenceNo: '',
+            command: 'ENABLE',
+            targetVersion: 1,
+            createdAtUtc: '2026-08-02T10:00:00'
+          }
+        ]
+      }
+    })
+    expect(wrapper.text()).toContain('创建')
+    expect(wrapper.text()).toContain('启用')
+  })
+
+  it('formatAuditPerson 优先 name，回退 userId 优先于 staffId（含 0 保留）', () => {
+    expect(formatAuditPerson({ userId: 1001, staffId: 2002, name: '李四' })).toBe('李四')
+    expect(formatAuditPerson({ userId: 1001, staffId: 2002, name: null })).toBe('1001')
+    expect(formatAuditPerson({ userId: '', staffId: 2002, name: null })).toBe('2002')
+    expect(formatAuditPerson({ userId: 0, name: null })).toBe('0')
+    expect(formatAuditPerson({ userId: '', staffId: '', name: '' })).toBe('')
+  })
+})
+
+describe('useTemplatesPage 模板与母版入口空串主键 fail-closed 回归', () => {
+  function createPageHarness() {
+    const reloadTemplates = vi.fn()
+    const reloadPresets = vi.fn()
+    const page = useTemplatesPage({
+      getSelectedPeriod: () => WRITABLE,
+      applyPeriodFromDiscovery: () => true,
+      openLifecycleFromDetail: vi.fn(),
+      reloadTemplates,
+      reloadPresets,
+      discoverablePeriods: () => [WRITABLE]
+    })
+    return { page, reloadTemplates, reloadPresets }
+  }
+
+  it('templateId / id 与 presetId / id 均为空串时全部入口 fail-closed', () => {
+    const { page } = createPageHarness()
+
+    page.handleEdit({ templateId: '', id: '' })
+    expect(page.designerVisible.value).toBe(false)
+    expect(page.designerInput.value.templateId).toBeNull()
+
+    page.handleCopy({ templateId: '', id: '', effectiveFromPeriod: WRITABLE })
+    expect(page.designerVisible.value).toBe(false)
+    expect(page.designerInput.value.copyFromId).toBeNull()
+
+    page.handleViewDetail({ templateId: '', id: '' })
+    expect(page.detailVisible.value).toBe(false)
+    expect(page.currentTemplateId.value).toBeNull()
+
+    page.handlePresetEdit({ presetId: '', id: '' })
+    expect(page.designerVisible.value).toBe(false)
+    expect(page.designerInput.value.presetId).toBeNull()
+
+    page.handlePresetCopy({ presetId: '', id: '' })
+    expect(page.designerVisible.value).toBe(false)
+    expect(page.designerInput.value.presetCopyFromId).toBeNull()
+
+    // 详情抽屉内入口遇到空串主键同样不关抽屉、不打开设计器
+    page.detailVisible.value = true
+    page.currentTemplateId.value = 42
+    page.handleEditFromDetail('')
+    expect(page.designerVisible.value).toBe(false)
+    expect(page.detailVisible.value).toBe(true)
+    expect(page.currentTemplateId.value).toBe(42)
+
+    page.handleCopyFromDetail('')
+    expect(page.designerVisible.value).toBe(false)
+    expect(page.detailVisible.value).toBe(true)
+    expect(page.currentTemplateId.value).toBe(42)
+  })
+
+  it('主字段为空串但 id 有效时正确回退读取 id 打开对应模式', async () => {
+    vi.mocked(getTemplate).mockResolvedValue({ templateId: 42, name: 't', rootVersion: 1 })
+    vi.mocked(getTemplatePreset).mockResolvedValue({ presetId: 8, name: 'p', rootVersion: 1 })
+    const { page } = createPageHarness()
+
+    page.handleEdit({ templateId: '', id: 42 })
+    expect(page.designerVisible.value).toBe(true)
+    expect(page.designerInput.value.templateId).toBe(42)
+    page.handleDesignerVisibleChange(false)
+
+    page.handleCopy({ templateId: '', id: 43, effectiveFromPeriod: WRITABLE })
+    expect(page.designerVisible.value).toBe(true)
+    expect(page.designerInput.value.copyFromId).toBe(43)
+    page.handleDesignerVisibleChange(false)
+
+    page.handleViewDetail({ templateId: '', id: 44 })
+    expect(page.detailVisible.value).toBe(true)
+    expect(page.currentTemplateId.value).toBe(44)
+
+    page.handleEditFromDetail(45)
+    expect(page.detailVisible.value).toBe(false)
+    expect(page.designerVisible.value).toBe(true)
+    expect(page.designerInput.value.templateId).toBe(45)
+    page.handleDesignerVisibleChange(false)
+
+    page.handleCopyFromDetail(46)
+    expect(page.detailVisible.value).toBe(false)
+    expect(page.designerVisible.value).toBe(true)
+    expect(page.designerInput.value.copyFromId).toBe(46)
+    page.handleDesignerVisibleChange(false)
+
+    page.handlePresetEdit({ presetId: '', id: 8 })
+    expect(page.designerVisible.value).toBe(true)
+    expect(page.designerInput.value.presetMode).toBe(true)
+    expect(page.designerInput.value.presetId).toBe(8)
+    page.handleDesignerVisibleChange(false)
+
+    page.handlePresetCopy({ presetId: '', id: 9 })
+    expect(page.designerVisible.value).toBe(true)
+    expect(page.designerInput.value.presetMode).toBe(true)
+    expect(page.designerInput.value.presetCopyFromId).toBe(9)
+
+    await flushPromises()
+  })
+})
+
+describe('模板与母版图标组件迁移（@element-plus/icons-vue）', () => {
+  function createWarnCollector() {
+    const warnings: string[] = []
+    return {
+      warnings,
+      warnHandler: (msg: string) => {
+        warnings.push(msg)
+      }
+    }
+  }
+
+  it('TemplateFilterBar 真实渲染 Search/Plus/Refresh 且无未解析组件告警与 el-icon- 残留', async () => {
+    const { warnings, warnHandler } = createWarnCollector()
+    const wrapper = mount(TemplateFilterBar, {
+      props: {
+        canWriteSelectedPeriod: true,
+        listError: null,
+        status: '',
+        staffName: ''
+      },
+      global: {
+        config: { warnHandler }
+      }
+    })
+    await flushPromises()
+    expect(warnings.some((w) => w.includes('Failed to resolve component'))).toBe(false)
+    expect(wrapper.findComponent(Search).exists()).toBe(true)
+    expect(wrapper.findComponent(Plus).exists()).toBe(true)
+    expect(wrapper.findComponent(Refresh).exists()).toBe(true)
+    expect(wrapper.findAll('svg').length).toBeGreaterThanOrEqual(3)
+    expect(wrapper.html()).not.toContain('el-icon-')
+    wrapper.unmount()
+  })
+
+  it('PresetPanel 真实渲染 Search/Plus/Refresh 且无未解析组件告警与 el-icon- 残留', async () => {
+    const { warnings, warnHandler } = createWarnCollector()
+    const wrapper = mount(PresetPanel, {
+      props: {
+        items: [],
+        loading: false,
+        error: null,
+        pagination: { current: 1, pageSize: 20, total: 0 },
+        canWrite: true,
+        filters: { status: '', name: '' },
+        pageFrozen: null,
+        presetModalVisible: false,
+        statusType: () => 'info' as const,
+        statusLabel: () => ''
+      },
+      global: {
+        config: { warnHandler }
+      }
+    })
+    await flushPromises()
+    expect(warnings.some((w) => w.includes('Failed to resolve component'))).toBe(false)
+    expect(wrapper.findComponent(Search).exists()).toBe(true)
+    expect(wrapper.findComponent(Plus).exists()).toBe(true)
+    expect(wrapper.findComponent(Refresh).exists()).toBe(true)
+    expect(wrapper.findAll('svg').length).toBeGreaterThanOrEqual(3)
+    expect(wrapper.html()).not.toContain('el-icon-')
+    wrapper.unmount()
+  })
+
+  it('TemplateTable 真实渲染 ArrowDown 且无未解析组件告警与旧 el-icon-* 类名残留', async () => {
+    const { warnings, warnHandler } = createWarnCollector()
+    const wrapper = mount(TemplateTable, {
+      props: {
+        items: [
+          {
+            templateId: 1,
+            name: '草稿模板',
+            status: 'DRAFT',
+            version: 1,
+            contentType: 'SCORE_TABLE',
+            evaluationType: 'SCORE',
+            declaredKpiTotal: 100
+          },
+          {
+            templateId: 2,
+            name: '启用模板',
+            status: 'ENABLED',
+            version: 2,
+            activeVersion: 2,
+            currentDraftVersion: 3,
+            contentType: 'SCORE_TABLE',
+            evaluationType: 'SCORE',
+            declaredKpiTotal: 100
+          }
+        ],
+        loading: false,
+        pagination: { current: 1, pageSize: 20, total: 2 },
+        canWrite: true,
+        canWriteSelectedPeriod: true,
+        rowMoreVisible: (row) => (row as TemplateListItem | null)?.status === 'ENABLED',
+        rowConfigWriteVisible: (row) => (row as TemplateListItem | null)?.status === 'ENABLED',
+        rowNewVersionEnableVisible: (row) => (row as TemplateListItem | null)?.status === 'ENABLED'
+      },
+      global: {
+        config: { warnHandler }
+      }
+    })
+    await flushPromises()
+    expect(warnings.some((w) => w.includes('Failed to resolve component'))).toBe(false)
+    const rightIcons = wrapper.findAll('.el-icon--right')
+    expect(rightIcons).toHaveLength(2)
+    rightIcons.forEach((iconWrapper) => {
+      expect(iconWrapper.findComponent(ArrowDown).exists()).toBe(true)
+      expect(iconWrapper.find('svg').exists()).toBe(true)
+    })
+    expect(wrapper.html()).not.toContain('el-icon-arrow-down')
+    expect(wrapper.html().replaceAll('el-icon--right', '')).not.toContain('el-icon-')
+    wrapper.unmount()
   })
 })

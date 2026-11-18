@@ -62,13 +62,13 @@ const DRAFT_DETAIL: SchemeRecord = {
       effectiveFromPeriod: { periodType: 'MONTHLY', periodKey: '2026-10' }
     }
   ]
-} as unknown as SchemeRecord
+}
 
 const ENABLED_DETAIL: SchemeRecord = {
   ...DRAFT_DETAIL,
   status: 'ENABLED',
   currentDraftVersion: null
-} as unknown as SchemeRecord
+}
 
 /** 挂载并打开抽屉 */
 async function mountAndOpen(props: {
@@ -199,7 +199,10 @@ describe('T-0038 DepartmentSchemeDetailDrawer：版本选择器（旧 :23-30/:10
     // jsdom 下 Element Plus 下拉交互触发 ElSelect 递归更新，故经组件
     // 暴露的 viewVersion/loadDetail（defineExpose 测试面）注入历史版本
     // 场景（真实交互由 el-select @change 触发 loadDetail）
-    const vm = wrapper.vm as unknown as { viewVersion: number; loadDetail: () => void }
+    const vm = wrapper.vm as InstanceType<typeof DepartmentSchemeDetailDrawer> & {
+      viewVersion: number
+      loadDetail: () => void
+    }
     vm.viewVersion = 1
     vm.loadDetail()
     await flushPromises()
@@ -244,6 +247,39 @@ describe('T-0038 DepartmentSchemeDetailDrawer：操作按钮显隐与事件（�
     expect(findButton(wrapper, '编辑')).toBeUndefined()
     expect(findButton(wrapper, '启用')).toBeUndefined()
     expect(findButton(wrapper, '删除草稿')).toBeUndefined()
+  })
+
+  it('Jackson null -> "" 防御：rootVersion/threshold/sequenceNo 为空串时不显示"个月"并兜底 "-"', async function () {
+    const wireDetail: SchemeRecord = JSON.parse(
+      JSON.stringify({
+        ...DRAFT_DETAIL,
+        rootVersion: '',
+        threshold: '',
+        lifecycleHistory: [
+          {
+            sequenceNo: '',
+            command: 'UPDATE',
+            targetVersion: 3,
+            createdAtUtc: '2026-09-02T08:00:00Z'
+          },
+          {
+            sequenceNo: '',
+            command: 'CREATE',
+            targetVersion: 1,
+            createdAtUtc: '2026-09-01T00:00:00Z'
+          }
+        ]
+      })
+    )
+    getMock.mockResolvedValue(wireDetail)
+    const wrapper = await mountAndOpen({})
+    const text = wrapper.text()
+    expect(text).not.toContain(' 个月')
+    expect(text).toContain('连续月阈值-')
+    expect(text).toContain('根版本-')
+    expect(wrapper.findAll('.el-timeline-item').length).toBe(2)
+    expect(text).toContain('创建')
+    expect(text).toContain('更新')
   })
 
   it('只读权限：不渲染任何操作按钮', async function () {

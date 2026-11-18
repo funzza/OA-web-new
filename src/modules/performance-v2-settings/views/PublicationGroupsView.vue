@@ -138,6 +138,7 @@ import {
 import { usePeriodDiscovery } from '@/modules/performance-shared'
 import type { PublicationGroupItem } from '@/api/performance-v2-settings'
 import { formatPeriodLabel } from '../models/publication-group-core'
+import { isPresentValue } from '../models/valueGuards'
 import { useGroupList } from '../composables/useGroupList'
 import { useGroupEditor } from '../composables/useGroupEditor'
 import { useRecoveryFlow } from '../composables/useRecoveryFlow'
@@ -284,16 +285,13 @@ function onStatusFilterChange(value: string): void {
 // ===== 编辑器打开守卫（D17 修复：与按钮同一闸门，见核对表差异汇总 1） =====
 function openCreate(prefillStaffId?: unknown): void {
   if (!canWriteSelectedPeriod.value) return
-  editor.openCreate(
-    prefillStaffId === null || prefillStaffId === undefined
-      ? null
-      : (prefillStaffId as string | number)
-  )
+  editor.openCreate(isPresentValue(prefillStaffId) ? prefillStaffId : null)
 }
 
 function openUpdate(row: unknown): void {
-  if (!canWriteSelectedPeriod.value || !row) return
-  editor.openUpdate(row as PublicationGroupItem)
+  const group = row as PublicationGroupItem | null
+  if (!canWriteSelectedPeriod.value || !group || !isPresentValue(group.groupId)) return
+  editor.openUpdate(group)
 }
 
 // ===== 恢复入口（旧 :1787-1800）：仅 canWrite，不受周期可写限制；两弹窗互斥 =====

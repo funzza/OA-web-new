@@ -24,7 +24,7 @@
     </el-table-column>
     <el-table-column label="部门方案" min-width="160">
       <template #default="scope">
-        <span v-if="scope.row.schemeId !== null && scope.row.schemeId !== undefined">
+        <span v-if="isPresentValue(scope.row.schemeId)">
           {{ schemeNameOf(scope.row.schemeId) }}
         </span>
         <span v-else class="muted">未选择</span>
@@ -64,7 +64,8 @@
     <el-table-column label="操作" width="96" fixed="right" align="center">
       <template #default="scope">
         <el-button
-          type="text"
+          link
+          type="primary"
           size="small"
           :disabled="!canConfigure(scope.row as DirectoryRow)"
           @click="emit('configure', scope.row as DirectoryRow)"
@@ -91,6 +92,7 @@
  */
 import type { DirectoryRow } from '../../models/department-config-tree'
 import type { EvaluatorPerson } from '../../models/department-shared'
+import { isPresentValue } from '../../models/valueGuards'
 
 defineProps<{
   /** 筛选后的部门行（displayDepartments → filteredDepartments） */

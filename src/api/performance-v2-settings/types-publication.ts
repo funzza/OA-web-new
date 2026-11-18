@@ -1,10 +1,13 @@
 /**
- * 绩效 V2 发布组 + 通讯录只读 + 模板列表类型（T-0038）
+ * 绩效 V2 发布组 + 通讯录只读类型（T-0038）
  *
- * 对照旧 `publicationGroupApi.js`（含 publicationGroupModel.js payload 构造：
- * 95-110 create、122-126 update、415-438 recovery）、`directoryApi.js`、
- * `templateApi.js` 的 JSDoc 契约与页面消费字段（PublicationGroups.vue:
- * 109-133 checks、1254-1257 items/hasNext/checks、742 previewAuthority）。
+ * 对照后端 `PerformanceV2PublishGroupResource`、`PerformanceV2AuditActorResource`、
+ * `PerformanceV2PublicationGroupRecoveryPreviewOwner`、
+ * `PerformanceV2PublicationGroupRecoveryExecuteOwner` 与旧 `publicationGroupApi.js`
+ * （含 publicationGroupModel.js payload 构造：95-110 create、122-126 update、
+ * 415-438 recovery）、`directoryApi.js` 的 JSDoc 契约与页面消费字段
+ * （PublicationGroups.vue: 109-133 checks、1254-1257 items/hasNext/checks、
+ * 742 previewAuthority）。
  */
 import type { OaId, PeriodRef } from './types'
 
@@ -20,25 +23,57 @@ export interface PublicationGroupQuery {
   pageSize?: number
 }
 
+/** 发布组关联员工引用 */
+export interface PublicationGroupStaffRef {
+  staffId: OaId
+  name?: string | null
+  staffName?: string | null
+  orgId?: OaId | null
+  orgName?: string | null
+}
+
+/** 跨组重复成员诊断项 */
+export interface PublicationGroupDuplicateMembership {
+  staffId: OaId
+  name?: string | null
+  staffName?: string | null
+  groups?: Array<{ groupId: OaId; name?: string | null; groupName?: string | null }>
+}
+
 /** 列表周期级诊断 checks（PublicationGroups.vue:109-133 消费字段） */
 export interface PublicationGroupChecks {
   unassignedStaffCount?: number
-  unassignedStaff?: Array<{ staffId: OaId; name?: string; [key: string]: unknown }>
+  unassignedStaff?: PublicationGroupStaffRef[]
   duplicateMemberStaffIds?: Array<OaId>
   /** [{ staffId, name, groups: [{ groupId, name }] }] */
-  duplicateMemberships?: Array<{
-    staffId: OaId
-    name?: string
-    groups?: Array<{ groupId: OaId; name?: string }>
-    [key: string]: unknown
-  }>
-  [key: string]: unknown
+  duplicateMemberships?: PublicationGroupDuplicateMembership[]
 }
 
-/** 发布组列表行（旧 publicationGroupApi.js:41-45） */
+/** 发布组发布人引用 */
+export interface PublicationGroupPublisherRef {
+  staffId: OaId
+  name?: string | null
+  staffName?: string | null
+  publicationPermissionValid?: boolean
+}
+
+/** 发布组配置人投影（对照 PerformanceV2AuditActorResource:12-16 与 PerformanceV2PublishGroupStaffRefView） */
+export interface PublicationAuditActor {
+  /** 审计操作者真实用户主键（PerformanceV2AuditActorResource.userId） */
+  userId?: OaId | null
+  /** 仅作旧前端与 PerformanceV2PublishGroupStaffRefView 兼容可选键保留 */
+  staffId?: OaId | null
+  name?: string | null
+  staffName?: string | null
+}
+
+/** 发布组列表行（对照 PerformanceV2PublishGroupResource.java:16-48 与旧 publicationGroupApi.js:41-45） */
 export interface PublicationGroupItem {
   /** 发布组 id（行主键，PUT /{groupId} 的路径身份） */
   groupId: OaId
+  /** 发布组编码（PerformanceV2PublishGroupResource.groupCode） */
+  groupCode?: string | null
+  id?: OaId
   name: string
   /** 聚合权威版本：PUT expectedVersion 唯一来源 */
   version?: number
@@ -47,17 +82,11 @@ export interface PublicationGroupItem {
   status?: string
   enabled?: boolean
   memberCount?: number
-  effectiveFromPeriod?: PeriodRef
-  configuredBy?: { staffId?: OaId; name?: string; [key: string]: unknown }
-  configuredAt?: string
-  publishers?: Array<{
-    staffId: OaId
-    name?: string
-    publicationPermissionValid?: boolean
-    [key: string]: unknown
-  }>
-  members?: Array<{ staffId: OaId; name?: string; [key: string]: unknown }>
-  [key: string]: unknown
+  effectiveFromPeriod?: PeriodRef | null
+  configuredBy?: PublicationAuditActor | null
+  configuredAt?: string | null
+  publishers?: PublicationGroupPublisherRef[]
+  members?: PublicationGroupStaffRef[]
 }
 
 /** 发布组分页列表 data（旧 publicationGroupApi.js:52） */
@@ -67,8 +96,7 @@ export interface PublicationGroupPageData {
   pageSize?: number
   total?: number
   hasNext?: boolean
-  checks?: PublicationGroupChecks
-  [key: string]: unknown
+  checks?: PublicationGroupChecks | null
 }
 
 /** 成员候选查询参数：周期双键必填（旧 publicationGroupApi.js:74-79） */
@@ -82,9 +110,11 @@ export interface MemberCandidatesQuery {
 /** 成员候选项（旧 publicationGroupApi.js:72） */
 export interface MemberCandidate {
   staffId: OaId
-  name?: string
-  groups?: Array<{ groupId: OaId; name?: string; [key: string]: unknown }>
-  [key: string]: unknown
+  name?: string | null
+  staffName?: string | null
+  orgId?: OaId | null
+  orgName?: string | null
+  groups?: Array<{ groupId: OaId; name?: string | null; groupName?: string | null }>
 }
 
 /** 成员候选分页 data（旧 publicationGroupApi.js:72） */
@@ -94,8 +124,7 @@ export interface MemberCandidatesData {
   pageSize?: number
   total?: number
   hasNext?: boolean
-  meta?: { period?: PeriodRef; [key: string]: unknown }
-  [key: string]: unknown
+  meta?: { period?: PeriodRef | null } | null
 }
 
 /** 发布人候选查询参数：无周期键（旧 publicationGroupApi.js:102-106） */
@@ -107,8 +136,11 @@ export interface PublisherCandidatesQuery {
 /** 发布人候选项（旧 publicationGroupApi.js:100） */
 export interface PublisherCandidate {
   staffId: OaId
-  name?: string
-  [key: string]: unknown
+  name?: string | null
+  staffName?: string | null
+  orgId?: OaId | null
+  orgName?: string | null
+  publicationPermissionValid?: boolean
 }
 
 /** 发布人候选分页 data（旧 publicationGroupApi.js:100） */
@@ -118,7 +150,6 @@ export interface PublisherCandidatesData {
   pageSize?: number
   total?: number
   hasNext?: boolean
-  [key: string]: unknown
 }
 
 /** 创建发布组请求体：完整未来配置，无 expectedVersion（publicationGroupModel.js:95-110） */
@@ -140,7 +171,6 @@ export interface RecoveryGroupRow {
   name: string
   publisherIds: Array<OaId>
   staffIds: Array<OaId>
-  [key: string]: unknown
 }
 
 /** 恢复预览请求体：A 类预览卡，绝不带 Idempotency-Key（旧 publicationGroupApi.js:183-186） */
@@ -151,26 +181,68 @@ export interface RecoveryPreviewBody {
   }
 }
 
-/** 恢复预览授权引用（服务端签发；执行时原样回传其 ref） */
+/** 恢复预览授权引用（服务端签发；执行时原样回传其 ref，对照 RecoveryPreviewOwner:147-161） */
 export interface PreviewAuthority {
   ref?: string
+  action?: string
+  enterpriseId?: OaId
+  actorUserId?: OaId
+  period?: PeriodRef
+  requestHash?: string
+  affectedSetHash?: string
   expiresAt?: string
-  [key: string]: unknown
 }
 
-/** 恢复预览结果 data（旧 publicationGroupApi.js:192-195） */
+/** 恢复目标考核期摘要（对照 RecoveryPreviewOwner:92-97 与 RecoveryExecuteOwner:435-439） */
+export interface RecoveryTargetCycle {
+  cycleId?: OaId | null
+  periodType?: string
+  periodKey?: string
+  state?: string | null
+}
+
+/** 恢复预览当前分组行（对照 RecoveryPreviewOwner:255-263） */
+export interface RecoveryCurrentGroupItem {
+  groupVersionId?: OaId | null
+  /** 兼容旧字段别名 */
+  groupId?: OaId
+  groupCode?: string | null
+  groupName?: string
+  name?: string
+  status?: string
+  effectivePeriodType?: string | null
+  effectivePeriodKey?: string
+  referencedAs?: string | string[] | null
+}
+
+/** 恢复预览拟恢复分组行（对照 RecoveryPreviewOwner:275-286） */
+export interface RecoveryProposedGroupItem {
+  groupName?: string
+  name?: string
+  publisherIds?: Array<OaId>
+  staffIds?: Array<OaId>
+}
+
+/** 恢复预览阻塞项（后端返回 string 列表，兼容历史对象结构） */
+export type RecoveryBlockerItem = string | { reasonCode?: string; code?: string; message?: string }
+
+/** 恢复预览结果 data（对照 RecoveryPreviewOwner:90-163 与旧 publicationGroupApi.js:192-195） */
 export interface RecoveryPreviewData {
   executable?: boolean
-  targetCycle?: unknown
-  currentGroups?: unknown
-  proposedGroups?: unknown
+  targetCycle?: RecoveryTargetCycle | null
+  currentGroups?: RecoveryCurrentGroupItem[]
+  proposedGroups?: RecoveryProposedGroupItem[]
+  affectedEmployeeCount?: number
   affectedConfigCount?: number
   affectedResultCount?: number
   affectedMemberCount?: number
-  blockers?: Array<{ reasonCode?: string; message?: string; [key: string]: unknown }>
+  blockers?: RecoveryBlockerItem[]
   /** 仅在可执行时返回；执行体原样回传 */
-  previewAuthority?: PreviewAuthority
-  [key: string]: unknown
+  previewAuthority?: PreviewAuthority | string | null
+  requestHash?: string
+  affectedSetHash?: string
+  beforeBindingsJson?: string
+  period?: PeriodRef
 }
 
 /**
@@ -186,41 +258,82 @@ export interface RecoveryExecuteBody {
   previewAuthority: string
 }
 
-/** 恢复执行结果 data（旧 publicationGroupApi.js:218-220） */
+/** 恢复执行新建分组行（对照 RecoveryExecuteOwner:441-450） */
+export interface RecoveredGroupItem {
+  groupVersionId?: OaId | null
+  groupCode?: string | null
+  groupName?: string
+  status?: string
+  effectivePeriodType?: string | null
+  effectivePeriodKey?: string
+}
+
+/** 恢复执行结果 data（对照 RecoveryExecuteOwner:433-457 与旧 publicationGroupApi.js:218-220） */
 export interface RecoveryExecuteData {
   committed?: boolean
-  targetCycle?: unknown
-  recoveredGroups?: unknown
+  targetCycle?: RecoveryTargetCycle | null
+  recoveredGroups?: RecoveredGroupItem[]
   affectedConfigCount?: number
   affectedResultCount?: number
   affectedMemberCount?: number
   createdGroupCount?: number
-  [key: string]: unknown
+  auditId?: OaId
+  period?: PeriodRef
 }
 
 // ===== 通讯录只读（directory.ts） =====
 
-/** 组织树节点（org-api 归一化前的原始口径，含 subOrgs/children 双字段习惯） */
+/** 组织树节点（对照后端 OrgNode.java:15-31 与 SmOrgServiceImpl.java:240-315） */
 export interface OrgTreeNode {
+  entId?: OaId | null
   orgId: OaId
-  shortName?: string
-  fullName?: string
-  orgName?: string
-  orgType?: number
-  state?: number
-  subOrgs?: unknown
-  children?: unknown
-  [key: string]: unknown
+  orgCode?: string | null
+  shortName?: string | null
+  fullName?: string | null
+  orgType?: number | null
+  upOrgId?: OaId | null
+  sort?: number | null
+  orgTypeName?: string | null
+  isLeaf?: number | null
+  state?: number | null
+  subOrgs?: OrgTreeNode[] | null
+  checked?: boolean
 }
 
-/** 组织详情（departmentConfigModel.js:77-79 按明细 orgId 校验后合并） */
+/** 组织详情（对照后端 SmOrgExtend.java 与 SmOrg.java，departmentConfigModel.js:77-79 按明细 orgId 校验后合并） */
 export interface OrgDetail {
   orgId: OaId
-  shortName?: string
-  fullName?: string
-  orgName?: string
-  subOrgs?: unknown
-  [key: string]: unknown
+  entId?: OaId | null
+  orgCode?: string | null
+  fullName?: string | null
+  shortName?: string | null
+  pinyin?: string | null
+  initial?: string | null
+  orgType?: number | null
+  upOrgId?: OaId | null
+  sort?: number | null
+  orgMan?: OaId | null
+  orgDesc?: string | null
+  orgLeader?: OaId | null
+  isLeaf?: number | null
+  state?: number | null
+  type?: number | null
+  createTime?: string | null
+  createManId?: OaId | null
+  modifyTime?: string | null
+  modifyManId?: OaId | null
+  deleteMark?: number | null
+  isVirtual?: number | null
+  disableSelfEvaluation?: number | null
+  disableMutualEvaluation?: number | null
+  disablePerformance?: number | null
+  orgTypeName?: string | null
+  upOrgShortName?: string | null
+  upOrgFullName?: string | null
+  orgManName?: string | null
+  orgLeaderName?: string | null
+  jobStaffNum?: number
+  isCheck?: number
 }
 
 /**
@@ -236,62 +349,18 @@ export interface StaffCandidatesQuery {
 /** 员工候选项（DepartmentConfigEditor.vue:301 / EmployeeConfigEditor.vue:1286 消费 list 行） */
 export interface StaffCandidate {
   staffId: OaId
-  staffName?: string
-  userName?: string
-  [key: string]: unknown
+  staffName?: string | null
+  name?: string | null
+  userName?: string | null
+  orgId?: OaId | null
+  orgName?: string | null
+  deptName?: string | null
 }
 
 /** 员工候选分页 data（旧 directoryApi.js:33 兜底 { list: [], total: 0 }） */
 export interface StaffCandidatesData {
   list: StaffCandidate[]
   total: number
-  [key: string]: unknown
-}
-
-// ===== 模板列表（templates.ts，T-0041 前置只读消费） =====
-
-/** 模板列表查询参数（旧 templateApi.js:61-71） */
-export interface TemplateListQuery {
-  periodType?: string
-  periodKey?: string
-  templateType?: string
-  status?: string
-  /** 关联员工姓名过滤（服务端模糊匹配） */
-  staffName?: string
-  page?: number
+  pageNo?: number
   pageSize?: number
-}
-
-/** 模板列表行（旧 templateApi.js:38-59） */
-export interface TemplateListItem {
-  /** 模板根 id（编辑器端点身份，绝不做绑定回退） */
-  id: OaId
-  name?: string
-  activeVersion?: number
-  currentDraftVersion?: number
-  /** 根的权威版本 */
-  rootVersion?: number
-  /** 周期生效的 ENABLED 内容版本行 id（选择器提交且仅提交此 id） */
-  enabledVersionId?: number | null
-  associatedStaffs?: Array<{
-    staffId: OaId
-    staffName?: string
-    orgName?: string
-    [key: string]: unknown
-  }>
-  createdBy?: string
-  createdAt?: string
-  updatedBy?: string
-  updatedAt?: string
-  [key: string]: unknown
-}
-
-/** 模板分页列表 data（旧 templateApi.js:71） */
-export interface TemplateListData {
-  items: TemplateListItem[]
-  page?: number
-  pageSize?: number
-  total?: number
-  hasNext?: boolean
-  [key: string]: unknown
 }

@@ -37,12 +37,14 @@
     </el-table-column>
     <el-table-column prop="declaredKpiTotal" label="KPI满分" width="90">
       <template #default="{ row }">{{
-        row.declaredKpiTotal != null ? row.declaredKpiTotal : '-'
+        isPresentValue(row.declaredKpiTotal) ? row.declaredKpiTotal : '-'
       }}</template>
     </el-table-column>
     <el-table-column prop="effectiveFromPeriod" label="适用周期" width="120">
       <template #default="{ row }">
-        <span v-if="row.effectiveFromPeriod">{{ formatPeriodLabel(row.effectiveFromPeriod) }}</span>
+        <span v-if="row.effectiveFromPeriod && formatPeriodLabel(row.effectiveFromPeriod)">{{
+          formatPeriodLabel(row.effectiveFromPeriod)
+        }}</span>
         <span v-else>-</span>
       </template>
     </el-table-column>
@@ -75,7 +77,7 @@
               <span v-if="staff.orgName">（{{ staff.orgName }}）</span>
             </div>
             <template #reference>
-              <el-button type="text" size="small"
+              <el-button link type="primary" size="small"
                 >+{{ association(row).overflow.length }}</el-button
               >
             </template>
@@ -85,7 +87,7 @@
     </el-table-column>
     <el-table-column prop="associatedCount" label="当前关联" width="90">
       <template #default="{ row }">
-        <span v-if="row.associatedCount != null">{{ row.associatedCount }} 处</span>
+        <span v-if="isPresentValue(row.associatedCount)">{{ row.associatedCount }} 处</span>
         <span v-else>-</span>
       </template>
     </el-table-column>
@@ -106,10 +108,11 @@
     </el-table-column>
     <el-table-column label="操作" width="190" fixed="right">
       <template #default="{ row }">
-        <el-button type="text" size="small" @click="$emit('view', row)">查看</el-button>
+        <el-button link type="primary" size="small" @click="$emit('view', row)">查看</el-button>
         <el-button
           v-if="canWriteSelectedPeriod"
-          type="text"
+          link
+          type="primary"
           size="small"
           @click="$emit('copy', row)"
           >复制</el-button
@@ -120,8 +123,8 @@
           trigger="click"
           @command="(cmd) => $emit('command', cmd, row)"
         >
-          <el-button type="text" size="small">
-            更多<i class="el-icon-arrow-down el-icon--right"></i>
+          <el-button link type="primary" size="small">
+            更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
@@ -137,8 +140,8 @@
           trigger="click"
           @command="(cmd) => $emit('command', cmd, row)"
         >
-          <el-button type="text" size="small">
-            更多<i class="el-icon-arrow-down el-icon--right"></i>
+          <el-button link type="primary" size="small">
+            更多<el-icon class="el-icon--right"><ArrowDown /></el-icon>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
@@ -183,6 +186,8 @@
  */
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
+import { ArrowDown } from '@element-plus/icons-vue'
+import type { TemplateListItem } from '@/api/performance-v2-settings'
 import {
   contentTypeLabel,
   evaluationTypeLabel,
@@ -193,9 +198,10 @@ import {
   templateStatusLabel,
   templateStatusTagType
 } from '../../models/template-display'
+import { isPresentValue } from '../../models/valueGuards'
 
 const props = defineProps<{
-  items: Array<Record<string, unknown>>
+  items: TemplateListItem[]
   loading: boolean
   pagination: { current: number; pageSize: number; total: number }
   canWrite: boolean
@@ -206,9 +212,9 @@ const props = defineProps<{
 }>()
 
 defineEmits<{
-  (e: 'view', row: Record<string, unknown>): void
-  (e: 'copy', row: Record<string, unknown>): void
-  (e: 'command', command: string, row: Record<string, unknown>): void
+  (e: 'view', row: TemplateListItem): void
+  (e: 'copy', row: TemplateListItem): void
+  (e: 'command', command: string, row: TemplateListItem): void
   (e: 'pageChange', page: number): void
   (e: 'sizeChange', size: number): void
 }>()
@@ -223,7 +229,7 @@ const rowNewVersionEnableVisible: ComputedRef<(row: unknown) => boolean> = compu
 )
 
 /** 关联员工三态（旧 staffAssociationView） */
-function association(row: Record<string, unknown>) {
+function association(row: TemplateListItem) {
   return staffAssociationView(row)
 }
 </script>

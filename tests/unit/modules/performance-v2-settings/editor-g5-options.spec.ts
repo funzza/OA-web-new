@@ -22,13 +22,20 @@ import {
   listPublicationGroups,
   listTemplates
 } from '@/api/performance-v2-settings'
+import type { SchemePageData, TemplateListData } from '@/api/performance-v2-settings'
 import { useEmployeeEditorOptions } from '@/modules/performance-v2-settings/composables/useEmployeeEditorOptions'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
 /** 选项分页信封（axios 风格封套，mapOptionPage 按冻结契约校验） */
-function optionEnvelope(items: Array<Record<string, unknown>>) {
-  return { data: { items, page: 1, pageSize: 100, total: items.length, hasNext: false } }
+function optionEnvelope(
+  items: Array<{ id?: number; name?: string; enabledVersionId?: number | null }>
+): TemplateListData & SchemePageData {
+  return {
+    items,
+    total: items.length,
+    data: { items, page: 1, pageSize: 100, total: items.length, hasNext: false }
+  } as TemplateListData & SchemePageData
 }
 
 function flush(): Promise<void> {
@@ -37,10 +44,10 @@ function flush(): Promise<void> {
 
 describe('T-0038 G5 useEmployeeEditorOptions（旧 EmployeeConfigEditor.vue loadOptions :1078-1101）', () => {
   beforeEach(() => {
-    vi.mocked(listTemplates).mockResolvedValue(optionEnvelope([]) as never)
-    vi.mocked(listPersonalSchemes).mockResolvedValue(optionEnvelope([]) as never)
-    vi.mocked(listPublicationGroups).mockResolvedValue({ items: [] } as never)
-    vi.mocked(getOrganizationTree).mockResolvedValue({} as never)
+    vi.mocked(listTemplates).mockResolvedValue(optionEnvelope([]))
+    vi.mocked(listPersonalSchemes).mockResolvedValue(optionEnvelope([]))
+    vi.mocked(listPublicationGroups).mockResolvedValue({ items: [] })
+    vi.mocked(getOrganizationTree).mockResolvedValue({ orgId: 1 })
   })
 
   it('loadAll 四路并发：模板/方案无状态过滤 page1/pageSize100，发布组 ENABLED+100（契约零改动）', async () => {
@@ -66,10 +73,10 @@ describe('T-0038 G5 useEmployeeEditorOptions（旧 EmployeeConfigEditor.vue load
 
   it('模板/方案选项经冻结契约解析：enabledVersionId 行映射为选项，保留提示行依 savedId 生效', async () => {
     vi.mocked(listTemplates).mockResolvedValue(
-      optionEnvelope([{ id: 1, name: '月度模板', enabledVersionId: 55 }]) as never
+      optionEnvelope([{ id: 1, name: '月度模板', enabledVersionId: 55 }])
     )
     vi.mocked(listPersonalSchemes).mockResolvedValue(
-      optionEnvelope([{ id: 2, name: '销售方案', enabledVersionId: null }]) as never
+      optionEnvelope([{ id: 2, name: '销售方案', enabledVersionId: null }])
     )
     const options = useEmployeeEditorOptions({
       period: () => PERIOD,
@@ -101,7 +108,7 @@ describe('T-0038 G5 useEmployeeEditorOptions（旧 EmployeeConfigEditor.vue load
       shortName: '工程部',
       fullName: '工程管理部',
       subOrgs: []
-    } as never)
+    })
     const options = useEmployeeEditorOptions({
       period: () => PERIOD,
       savedTemplateId: () => null,

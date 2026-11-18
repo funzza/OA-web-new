@@ -9,14 +9,15 @@
  * （reactive 代理的）草案行做属性增删即可，无需 Vue 2 的 $set/$delete。
  * wire 行归一化与校验在 models/publication-group-recovery。
  */
-import type { PublicationGroupItem } from '@/api/performance-v2-settings'
+import type { OaId, PublicationGroupItem } from '@/api/performance-v2-settings'
 import type { CandidateRow } from './publication-group-core'
+import { isPresentValue } from './valueGuards'
 
 /** 恢复草案行：ids 为 wire 选择、rows 为展示行（含服务端事实） */
 export interface RecoveryDraftRow {
   name: string
-  publisherIds: unknown[]
-  staffIds: unknown[]
+  publisherIds: Array<OaId>
+  staffIds: Array<OaId>
   publisherRows: Record<string, CandidateRow>
   memberRows: Record<string, CandidateRow>
 }
@@ -34,6 +35,7 @@ export function recoveryGroupFromListRow(row: PublicationGroupItem): RecoveryDra
   const group = createEmptyDraftRow()
   group.name = row.name || ''
   ;(row.publishers || []).forEach(function (publisher) {
+    if (!isPresentValue(publisher.staffId)) return
     group.publisherIds.push(publisher.staffId)
     group.publisherRows[String(publisher.staffId)] = {
       staffId: publisher.staffId,
@@ -42,6 +44,7 @@ export function recoveryGroupFromListRow(row: PublicationGroupItem): RecoveryDra
     }
   })
   ;(row.members || []).forEach(function (member) {
+    if (!isPresentValue(member.staffId)) return
     group.staffIds.push(member.staffId)
     group.memberRows[String(member.staffId)] = { staffId: member.staffId, name: member.name }
   })
@@ -54,24 +57,26 @@ export function toggleDraftIdentity(
   kind: 'publisher' | 'member',
   row: CandidateRow
 ): void {
+  const staffId = row.staffId
+  if (!isPresentValue(staffId)) return
   const ids = kind === 'publisher' ? group.publisherIds : group.staffIds
   const rows = kind === 'publisher' ? group.publisherRows : group.memberRows
   const index = ids.findIndex(function (id) {
-    return String(id) === String(row.staffId)
+    return String(id) === String(staffId)
   })
   if (index === -1) {
-    ids.push(row.staffId)
-    rows[String(row.staffId)] =
+    ids.push(staffId)
+    rows[String(staffId)] =
       kind === 'publisher'
         ? {
-            staffId: row.staffId,
+            staffId: staffId,
             name: row.name,
             publicationPermissionValid: row.publicationPermissionValid
           }
-        : { staffId: row.staffId, name: row.name }
+        : { staffId: staffId, name: row.name }
   } else {
     ids.splice(index, 1)
-    delete rows[String(row.staffId)]
+    delete rows[String(staffId)]
   }
 }
 

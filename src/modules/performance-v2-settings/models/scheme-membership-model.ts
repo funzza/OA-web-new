@@ -20,6 +20,7 @@
  */
 
 import { isUnknownResultError } from '@/modules/performance-shared'
+import { isPresentValue } from './valueGuards'
 
 /** 周期定位参数 */
 export interface PeriodRef {
@@ -28,7 +29,20 @@ export interface PeriodRef {
 }
 
 /** 成员读取的原始行（宽松形状：字段以读契约为准） */
-export type MemberRawRow = Record<string, unknown> | null | undefined
+export interface MemberRawRowItem {
+  staffId?: unknown
+  staffName?: unknown
+  orgId?: unknown
+  orgName?: unknown
+  status?: unknown
+  version?: unknown
+  personalSchemeId?: unknown
+  configVerId?: unknown
+  enabled?: unknown
+  cycleType?: unknown
+}
+
+export type MemberRawRow = MemberRawRowItem | null | undefined
 
 /** 成员视图行（含诚实的展示事实与转移命令所需的并发标识） */
 export interface MemberRow {
@@ -144,7 +158,7 @@ export function mapMemberRows(items: MemberRawRow[] | null | undefined): MemberR
     return rows
   }
   for (let i = 0; i < items.length; i++) {
-    const raw = items[i] as Record<string, unknown> | null
+    const raw = items[i]
     if (!raw || typeof raw !== 'object') {
       continue
     }
@@ -199,7 +213,7 @@ export function buildTransferItems(selection: unknown): {
  * 的同目标提交。
  */
 export function isSameTargetSelection(selection: unknown, targetSchemeId: unknown): boolean {
-  if (!Array.isArray(selection) || targetSchemeId === null || targetSchemeId === undefined) {
+  if (!Array.isArray(selection) || !isPresentValue(targetSchemeId)) {
     return false
   }
   for (let i = 0; i < selection.length; i++) {
@@ -226,7 +240,7 @@ export function canSubmitTransfer(
   if (selection.length === 0) {
     return { ok: false, reason: 'EMPTY_SELECTION' }
   }
-  if (target === null || target === undefined) {
+  if (!isPresentValue(target)) {
     return { ok: false, reason: 'NO_TARGET' }
   }
   const built = buildTransferItems(selection)
@@ -268,11 +282,7 @@ export function targetOptionsForTransfer(
       continue
     }
     const label = option.label
-    if (
-      currentSchemeId !== null &&
-      currentSchemeId !== undefined &&
-      option.key === currentSchemeId
-    ) {
+    if (isPresentValue(currentSchemeId) && option.key === currentSchemeId) {
       options.push({ label: label + '（当前方案）', value: option.value, disabled: true })
       continue
     }

@@ -24,20 +24,24 @@ import { TEMPLATE_FIXED_BINDINGS } from '@/modules/performance-v2-settings/model
 import { normalizeVFormDocument } from '@/flow/dynamic-form'
 import type { VFormDocument } from '@/flow/dynamic-form'
 
+interface TestTableWidget {
+  id?: unknown
+  type?: unknown
+  options?: { name?: string; textContent?: string }
+}
+
 /** 取首表全部行的 widget（跨 rows→cols→widgetList） */
-function tableWidgets(
-  doc: unknown
-): Array<{ id?: unknown; type?: unknown; options?: Record<string, unknown> }> {
+function tableWidgets(doc: unknown): TestTableWidget[] {
   // widgetList 在类型上可选：可选链取值 + 空数组兜底，异常输入返回空而非抛错
   const widgetList = (doc as VFormDocument).widgetList
   const table = widgetList?.find((w) => w.type === 'table')
-  const out: Array<{ id?: unknown; type?: unknown; options?: Record<string, unknown> }> = []
+  const out: TestTableWidget[] = []
   const rows = table?.rows ?? []
   rows.forEach((row) => {
     const cols = (row as { cols?: unknown[] }).cols || []
     cols.forEach((col) => {
-      const list = (col as { widgetList?: unknown[] }).widgetList || []
-      list.forEach((widget) => out.push(widget as never))
+      const list = (col as { widgetList?: TestTableWidget[] }).widgetList || []
+      list.forEach((widget) => out.push(widget))
     })
   })
   return out
@@ -59,7 +63,7 @@ describe('生成：结构化配置 → formJson', () => {
     // build 产物必含 widgetList（唯一 table 即首元素），下述非空断言由测试数据保证
     expect(doc.widgetList).toHaveLength(1)
     expect(doc.widgetList![0].type).toBe('table')
-    const formConfig = (doc as unknown as { formConfig: Record<string, unknown> }).formConfig
+    const formConfig = doc.formConfig as { [KPI_SCHEMA_MARKER]?: string }
     expect(formConfig[KPI_SCHEMA_MARKER]).toBe(KPI_SCHEMA_VALUE)
   })
 
@@ -71,7 +75,7 @@ describe('生成：结构化配置 → formJson', () => {
         { name: 'C', weight: '30', standard: 's' }
       ]
     })
-    const rows = (doc.widgetList![0] as unknown as { rows: unknown[] }).rows
+    const rows = doc.widgetList![0].rows ?? []
     expect(rows).toHaveLength(18 + 2 * 3)
   })
 
@@ -86,14 +90,10 @@ describe('生成：结构化配置 → formJson', () => {
         { name: '乙', weight: '60', standard: '优秀' }
       ]
     })
-    const rows = (
-      doc.widgetList![0] as unknown as {
-        rows: Array<{ cols: Array<{ widgetList: Array<{ options?: Record<string, unknown> }> }> }>
-      }
-    ).rows
+    const rows = doc.widgetList![0].rows ?? []
     // 描述行在索引 5 与 7（每 KPI 两行：描述 + 绑定）
-    const first = rows[5].cols[0].widgetList.map((w) => w.options?.textContent)
-    const second = rows[7].cols[0].widgetList.map((w) => w.options?.textContent)
+    const first = (rows[5].cols?.[0]?.widgetList ?? []).map((w) => w.options?.textContent)
+    const second = (rows[7].cols?.[0]?.widgetList ?? []).map((w) => w.options?.textContent)
     expect(first).toEqual(['1', '甲', '40', '达标'])
     expect(second).toEqual(['2', '乙', '60', '优秀'])
   })
@@ -268,20 +268,22 @@ describe('结构自检（后端不变量镜像）', () => {
     const base = buildKpiAdjustmentDocument({
       kpiRows: [{ name: 'A', weight: '1', standard: 's' }]
     })
-    const clone = (mutate: (doc: Record<string, unknown>) => void) => {
-      const doc = JSON.parse(JSON.stringify(base)) as Record<string, unknown>
+    interface MutableDoc {
+      formConfig: { [KPI_SCHEMA_MARKER]?: string }
+      widgetList: unknown[]
+    }
+    const clone = (mutate: (doc: MutableDoc) => void) => {
+      const doc = JSON.parse(JSON.stringify(base)) as MutableDoc
       mutate(doc)
       return doc
     }
     expect(
-      validateKpiAdjustmentStructure(
-        clone((d) => delete (d.formConfig as Record<string, unknown>)[KPI_SCHEMA_MARKER])
-      ).violations[0].kind
+      validateKpiAdjustmentStructure(clone((d) => delete d.formConfig[KPI_SCHEMA_MARKER]))
+        .violations[0].kind
     ).toBe('SCHEMA_MISSING')
     expect(
-      validateKpiAdjustmentStructure(
-        clone((d) => ((d.formConfig as Record<string, unknown>)[KPI_SCHEMA_MARKER] = 'OTHER'))
-      ).violations[0].kind
+      validateKpiAdjustmentStructure(clone((d) => (d.formConfig[KPI_SCHEMA_MARKER] = 'OTHER')))
+        .violations[0].kind
     ).toBe('SCHEMA_UNSUPPORTED')
     expect(
       validateKpiAdjustmentStructure(clone((d) => (d.widgetList = []))).violations[0].kind
@@ -293,16 +295,12 @@ describe('结构自检（后端不变量镜像）', () => {
 
   it('业务件数非 4n+14 报 SHAPE_INVALID', () => {
     const doc = buildKpiAdjustmentDocument({ kpiRows: [{ name: 'A', weight: '1', standard: 's' }] })
-    const table = (
-      doc.widgetList![0] as unknown as { rows: Array<{ cols: Array<{ widgetList: unknown[] }> }> }
-    ).rows
+    const table = doc.widgetList![0].rows ?? []
     // 删掉一个固定绑定字段 → 17 个业务件（非 4 的倍数 + 14）
     const fixedRow = table.find((row) =>
-      row.cols[0].widgetList.some(
-        (w) => (w as { options?: { name?: string } }).options?.name === 'self_bonus_score'
-      )
+      (row.cols?.[0]?.widgetList ?? []).some((w) => w.options?.name === 'self_bonus_score')
     )
-    fixedRow?.cols[0].widgetList.shift()
+    fixedRow?.cols?.[0]?.widgetList?.shift()
     const result = validateKpiAdjustmentStructure(doc)
     expect(result.ok).toBe(false)
     expect(result.violations.some((v) => v.kind === 'SHAPE_INVALID')).toBe(true)
@@ -310,15 +308,13 @@ describe('结构自检（后端不变量镜像）', () => {
 
   it('位置名错位报 NAME_MISMATCH', () => {
     const doc = buildKpiAdjustmentDocument({ kpiRows: [{ name: 'A', weight: '1', standard: 's' }] })
-    const table = (
-      doc.widgetList![0] as unknown as {
-        rows: Array<{ cols: Array<{ widgetList: Array<{ options?: { name?: string } }> }> }>
-      }
-    ).rows
+    const table = doc.widgetList![0].rows ?? []
     const kpiRow = table.find((row) =>
-      row.cols[0].widgetList.some((w) => w.options?.name === 'self_kpi_1_score')
+      (row.cols?.[0]?.widgetList ?? []).some((w) => w.options?.name === 'self_kpi_1_score')
     )
-    const widget = kpiRow?.cols[0].widgetList.find((w) => w.options?.name === 'self_kpi_1_score')
+    const widget = kpiRow?.cols?.[0]?.widgetList?.find(
+      (w) => w.options?.name === 'self_kpi_1_score'
+    )
     if (widget?.options) widget.options.name = 'self_kpi_9_score'
     const result = validateKpiAdjustmentStructure(doc)
     expect(result.violations.some((v) => v.kind === 'NAME_MISMATCH')).toBe(true)
@@ -339,16 +335,12 @@ describe('结构自检（后端不变量镜像）', () => {
 
   it('未知组件类型报 COMPONENT_TYPE_UNSUPPORTED', () => {
     const doc = buildKpiAdjustmentDocument({ kpiRows: [{ name: 'A', weight: '1', standard: 's' }] })
-    const table = (
-      doc.widgetList![0] as unknown as {
-        rows: Array<{ cols: Array<{ widgetList: Array<{ type?: string }> }> }>
-      }
-    ).rows
-    table[5].cols[0].widgetList.push({
+    const table = doc.widgetList![0].rows ?? []
+    table[5].cols?.[0]?.widgetList?.push({
       id: 'weird',
       type: 'slider',
       options: { name: 'x' }
-    } as never)
+    })
     expect(
       validateKpiAdjustmentStructure(doc).violations.some(
         (v) => v.kind === 'COMPONENT_TYPE_UNSUPPORTED'

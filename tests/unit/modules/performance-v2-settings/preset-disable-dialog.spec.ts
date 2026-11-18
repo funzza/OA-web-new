@@ -63,12 +63,10 @@ function harness() {
   const message = { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
   const disables: Array<{ id: unknown; body: unknown; key: string }> = []
   const presets = useTemplatePresets({
-    listApi: { list: vi.fn(async () => ({ items: [], total: 0 }) as never) },
+    listApi: { list: vi.fn(async () => ({ items: [], total: 0 })) },
     disableApi: {
-      get: vi.fn(
-        async () => ({ presetId: 8, name: '母版A', status: 'ENABLED', rootVersion: 4 }) as never
-      ),
-      disable: vi.fn(async (id: unknown, body: unknown, key: string) => {
+      get: vi.fn(async () => ({ presetId: 8, name: '母版A', status: 'ENABLED', rootVersion: 4 })),
+      disable: vi.fn(async (id: string | number, body: unknown, key: string) => {
         disables.push({ id, body, key })
         return {}
       })

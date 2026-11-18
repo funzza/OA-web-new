@@ -114,7 +114,7 @@
           <div class="summary-item" :class="{ warning: page.summary.conflicts > 0 }">
             <span>层级冲突</span><strong>{{ page.summary.conflicts }}</strong>
           </div>
-          <el-button icon="el-icon-refresh" size="small" @click="page.loadPageData">刷新</el-button>
+          <el-button :icon="Refresh" size="small" @click="page.loadPageData">刷新</el-button>
         </div>
 
         <el-alert
@@ -181,7 +181,7 @@
                 v-model="page.filters.keyword"
                 size="small"
                 clearable
-                prefix-icon="el-icon-search"
+                :prefix-icon="Search"
                 placeholder="搜索组织"
                 class="keyword-filter"
               ></el-input>
@@ -264,6 +264,7 @@
  */
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { Refresh, Search } from '@element-plus/icons-vue'
 import type { TabsPaneContext } from 'element-plus'
 import ParticipationTable from '../components/departments/ParticipationTable.vue'
 import EvaluatorsTable from '../components/departments/EvaluatorsTable.vue'

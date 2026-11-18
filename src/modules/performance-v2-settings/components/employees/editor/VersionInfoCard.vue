@@ -27,13 +27,14 @@
  */
 import { computed } from 'vue'
 import { parseReadiness } from '../../../models/employee-config-display'
+import { isPresentValue } from '../../../models/valueGuards'
 
-/** 版本卡所需的详情聚合宽松视图 */
+/** 版本卡所需的详情聚合强类型视图 */
 interface VersionConfigView {
-  version?: unknown
-  readiness?: unknown
-  nextEffectivePeriod?: unknown
-  snapshotPeriod?: unknown
+  version?: number | null
+  readiness?: string | null
+  nextEffectivePeriod?: string | null
+  snapshotPeriod?: string | null
 }
 
 const props = defineProps<{
@@ -41,17 +42,15 @@ const props = defineProps<{
   config: VersionConfigView | null
 }>()
 
-/** 聚合字符串字段的宽松读取（null/'缺省' 一律视为未提供） */
-function readString(value: unknown): string | null {
-  return value != null && value !== '' ? String(value) : null
+/** 聚合字符串字段读取（null/空串一律视为未提供） */
+function readString(value: string | null | undefined): string | null {
+  return value != null && value !== '' ? value : null
 }
 
 const versionText = computed(() =>
-  props.config && props.config.version != null ? String(props.config.version) : ''
+  isPresentValue(props.config?.version) ? String(props.config.version) : ''
 )
-const readinessView = computed(() =>
-  parseReadiness(props.config ? (props.config.readiness as string | null | undefined) : null)
-)
+const readinessView = computed(() => parseReadiness(props.config ? props.config.readiness : null))
 const nextEffectivePeriod = computed(() =>
   props.config ? readString(props.config.nextEffectivePeriod) : null
 )

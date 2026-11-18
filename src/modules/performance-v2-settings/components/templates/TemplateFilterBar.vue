@@ -30,20 +30,20 @@
       @update:model-value="onStaffNameInput"
     >
       <template #append>
-        <el-button icon="el-icon-search" :disabled="!!listError" @click="onSearch"></el-button>
+        <el-button :icon="Search" :disabled="!!listError" @click="onSearch"></el-button>
       </template>
     </el-input>
     <el-button
       v-if="canWriteSelectedPeriod"
       type="primary"
-      icon="el-icon-plus"
+      :icon="Plus"
       size="small"
       :disabled="!!listError"
       @click="$emit('create')"
     >
       新建模板
     </el-button>
-    <el-button icon="el-icon-refresh" size="small" @click="$emit('refresh')">刷新</el-button>
+    <el-button :icon="Refresh" size="small" @click="$emit('refresh')">刷新</el-button>
   </div>
 </template>
 
@@ -61,6 +61,7 @@
  * showClear 永不出现）。键入只回写过滤器值（旧 v-model 语义），重载只由
  * Enter / 清空 / 搜索按钮触发（旧 :99-110 无逐键重载路径）。
  */
+import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{
   /** 周期可写闸门（旧 canWriteSelectedPeriod） */

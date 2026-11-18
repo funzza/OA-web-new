@@ -18,12 +18,14 @@ import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { generateIdempotencyKey as defaultGenerateKey } from '@/api/performance-v2-settings'
 import type {
+  DiscoverPeriodsQuery,
   MemberCandidatesQuery,
   PublicationGroupItem,
   PublicationGroupPageData,
   PublicationGroupQuery,
   PublisherCandidatesQuery,
   RecoveryExecuteBody,
+  RecoveryExecuteData,
   RecoveryPreviewBody
 } from '@/api/performance-v2-settings'
 import { isPermissionError, messageOf, preservedResultOf } from '@/modules/performance-shared'
@@ -68,13 +70,15 @@ export function formatRecoveryReference(via: unknown): string {
 export interface RecoveryPeriodOption {
   periodType: string
   periodKey: string
-  [key: string]: unknown
+  periodStatus?: string | null
+  configWritable?: boolean | null
+  label?: string | null
 }
 
 /** 注入选项 */
 export interface UseRecoveryFlowOptions {
   api: {
-    discoverPeriods: (params?: Record<string, unknown>) => Promise<unknown>
+    discoverPeriods: (params?: DiscoverPeriodsQuery) => Promise<unknown>
     listPublicationGroups: (params: PublicationGroupQuery) => Promise<PublicationGroupPageData>
     listMemberCandidates: (params: MemberCandidatesQuery) => Promise<unknown>
     listPublisherCandidates: (params?: PublisherCandidatesQuery) => Promise<unknown>
@@ -119,7 +123,7 @@ export function useRecoveryFlow(options: UseRecoveryFlowOptions) {
   const preview = ref<RecoveryPreviewModel | null>(null)
   const previewRequest = ref<RecoveryPreviewRequestSnapshot | null>(null)
   const executing = ref(false)
-  const result = ref<Record<string, unknown> | null>(null)
+  const result = ref<RecoveryExecuteData | null>(null)
   const unknownCommand = ref<{ body: RecoveryExecuteBody; idempotencyKey: string } | null>(null)
   const unknownPending = ref(false)
 

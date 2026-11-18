@@ -13,6 +13,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { usePermission } from '@/core/permission'
+import type { EmployeeConfigListQuery, EmployeeConfigSummary } from '@/api/performance-v2-settings'
 import {
   buildBatchPatch,
   formatPeriodLabel,
@@ -86,7 +87,7 @@ function twoPeriodDiscoveryEnvelope(): unknown {
 }
 
 /** 列表行工厂（version 为批量 expectedVersion 唯一来源） */
-function rowOf(staffId: number, readiness: string, version: number): Record<string, unknown> {
+function rowOf(staffId: number, readiness: string, version: number): EmployeeConfigSummary {
   return {
     staffId: staffId,
     staffName: '员工' + staffId,
@@ -142,16 +143,16 @@ function createHarness(
   const genKey = vi.fn(function () {
     return 'idem-key-fixed'
   })
-  const api = {
+  const api: EmployeeConfigsApi = {
     list: list,
     batch: batch
-  } as unknown as EmployeeConfigsApi
+  }
   const configs = useEmployeeConfigs({
     route: { path: '/performance/settings/employees' },
     api: api,
-    confirm: confirm as unknown as () => Promise<unknown>,
+    confirm: confirm,
     message: message,
-    generateIdempotencyKey: genKey as unknown as () => string
+    generateIdempotencyKey: genKey
   })
   return {
     configs: configs,
@@ -170,7 +171,7 @@ async function settle(): Promise<void> {
 }
 
 /** 让下一次列表加载返回给定行（进入用例的列表态） */
-async function nextListReturns(h: Harness, rows: Record<string, unknown>[]): Promise<void> {
+async function nextListReturns(h: Harness, rows: EmployeeConfigSummary[]): Promise<void> {
   h.list.mockResolvedValue({ items: rows, total: rows.length })
   await settle()
 }
@@ -213,7 +214,7 @@ describe('T-0038 useEmployeeConfigs 列表加载（旧 EmployeeConfigs.vue :486-
     await settle()
 
     expect(h.list).toHaveBeenCalledTimes(1)
-    const params = h.list.mock.calls[0][0] as Record<string, unknown>
+    const params = h.list.mock.calls[0][0] as EmployeeConfigListQuery & { staffName?: string }
     expect(params.periodType).toBe('MONTHLY')
     expect(params.periodKey).toBe('2026-08')
     expect(params.page).toBe(1)
@@ -233,7 +234,7 @@ describe('T-0038 useEmployeeConfigs 列表加载（旧 EmployeeConfigs.vue :486-
     await settle()
 
     expect(h.list).toHaveBeenCalledTimes(1)
-    const params = h.list.mock.calls[0][0] as Record<string, unknown>
+    const params = h.list.mock.calls[0][0] as EmployeeConfigListQuery & { staffName?: string }
     expect(params.status).toBe('INCOMPLETE')
     expect(params.staffName).toBe('张三')
     expect(params.page).toBe(1)
@@ -303,7 +304,7 @@ describe('T-0038 useEmployeeConfigs 列表加载（旧 EmployeeConfigs.vue :486-
     await settle()
     // 初始链路自动选中周期 A（2026-08）并加载一次
     expect(h.list).toHaveBeenCalledTimes(1)
-    expect((h.list.mock.calls[0][0] as Record<string, unknown>).periodKey).toBe('2026-08')
+    expect((h.list.mock.calls[0][0] as EmployeeConfigListQuery).periodKey).toBe('2026-08')
 
     // 手动再发一次周期 A 的加载并挂起（模拟慢响应尚未返回）
     let releaseStale: (value: unknown) => void = () => {}
@@ -316,14 +317,14 @@ describe('T-0038 useEmployeeConfigs 列表加载（旧 EmployeeConfigs.vue :486-
     h.configs.loadList()
     expect(h.configs.listLoading.value).toBe(true)
     expect(h.list).toHaveBeenCalledTimes(1)
-    expect((h.list.mock.calls[0][0] as Record<string, unknown>).periodKey).toBe('2026-08')
+    expect((h.list.mock.calls[0][0] as EmployeeConfigListQuery).periodKey).toBe('2026-08')
 
     // 切换到周期 B：resetForPeriodChange → loadList，B 先返回
     h.list.mockResolvedValueOnce({ items: [rowOf(2, 'READY', 2)], total: 1 })
     h.configs.period.applyPeriodFromDiscovery({ periodType: 'MONTHLY', periodKey: '2026-09' })
     await settle()
     expect(h.list).toHaveBeenCalledTimes(2)
-    expect((h.list.mock.calls[1][0] as Record<string, unknown>).periodKey).toBe('2026-09')
+    expect((h.list.mock.calls[1][0] as EmployeeConfigListQuery).periodKey).toBe('2026-09')
     // 列表只反映最后一次成功加载的周期 B，不混入周期 A 数据
     expect(staffIdsOf(h)).toEqual([2])
     expect(h.configs.pagination.total).toBe(1)
@@ -470,7 +471,7 @@ describe('T-0038 useEmployeeConfigs 批量提交（旧 EmployeeConfigs.vue :861-
 
     const payload = h.batch.mock.calls[0][0] as {
       period: { periodType: string; periodKey: string }
-      operations: Array<{ staffId: number; patch: Record<string, unknown> }>
+      operations: Array<{ staffId: number; patch: { enabled?: boolean } }>
       expectedVersionByStaffId: Record<string, number>
     }
     const key = h.batch.mock.calls[0][1] as string
@@ -591,8 +592,8 @@ describe('T-0038 rowActionLabel 行操作文案（旧 EmployeeConfigs.vue :676-6
     await settle()
     // 发现列表为空：未选中周期 → selectedPeriodWritable=false → 只读
     expect(h.configs.canWriteSelectedPeriod.value).toBe(false)
-    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'INCOMPLETE' } as never)).toBe('查看')
-    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'READY' } as never)).toBe('查看')
+    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'INCOMPLETE' })).toBe('查看')
+    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'READY' })).toBe('查看')
 
     // 重新发现含可写周期的列表并选中
     discoverPeriodsSpy.mockResolvedValue(discoveryEnvelope(true))
@@ -602,10 +603,8 @@ describe('T-0038 rowActionLabel 行操作文案（旧 EmployeeConfigs.vue :676-6
     await settle()
 
     expect(h.configs.canWriteSelectedPeriod.value).toBe(true)
-    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'INCOMPLETE' } as never)).toBe(
-      '配置考核'
-    )
-    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'READY' } as never)).toBe('编辑')
+    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'INCOMPLETE' })).toBe('配置考核')
+    expect(h.configs.rowActionLabel({ staffId: 1, readiness: 'READY' })).toBe('编辑')
     expect(h.configs.rowActionLabel(null)).toBe('编辑')
   })
 })

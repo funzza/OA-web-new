@@ -6,7 +6,7 @@
     width="960px"
     top="8vh"
     append-to-body
-    custom-class="perf-v2-source-panel-dialog"
+    class="perf-v2-source-panel-dialog"
     :close-on-click-modal="false"
     @update:model-value="(v) => emit('update:visible', v)"
   >
@@ -29,6 +29,9 @@
         <div v-if="presetError" class="source-inline-error">
           <el-alert :title="presetError" type="error" :closable="false" show-icon></el-alert>
         </div>
+        <div v-if="detailError" class="source-inline-error">
+          <el-alert :title="detailError" type="error" :closable="false" show-icon></el-alert>
+        </div>
         <el-table
           v-loading="presetLoading"
           :data="presetItems"
@@ -39,7 +42,7 @@
           <el-table-column prop="updatedAt" label="更新时间" min-width="160"></el-table-column>
           <el-table-column label="操作" width="120">
             <template #default="{ row }">
-              <el-button type="text" @click="$emit('presetUse', row)">使用此设计</el-button>
+              <el-button link type="primary" @click="$emit('presetUse', row)">使用此设计</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -54,12 +57,12 @@
         ></el-pagination>
       </el-tab-pane>
 
-      <!-- 同部门模板 tab（旧 :212-271） -->
-      <el-tab-pane label="同部门模板" name="dept">
+      <!-- 同部门模板 tab（旧 :212-271：仅普通模板模式开放，母版模式不渲染此页签） -->
+      <el-tab-pane v-if="!presetMode" label="同部门模板" name="dept">
         <!-- 员工配置入口带目标员工部门上下文；管理页入口需显式选部门。
              部门绝不从部门名或管理员自身部门推断。 -->
         <template v-if="sourceOrgProvided">
-          <div v-if="activeOrgId != null" class="source-dept-line">
+          <div v-if="isPresentValue(activeOrgId)" class="source-dept-line">
             当前部门：{{ sourceOrgName || '未命名部门' }}
           </div>
           <div v-else class="source-dept-line source-dept-empty">
@@ -90,7 +93,7 @@
               暂无可选部门
             </span>
           </div>
-          <div v-if="selectedOrgId == null" class="source-dept-line source-dept-empty">
+          <div v-if="!isPresentValue(selectedOrgId)" class="source-dept-line source-dept-empty">
             请先选择部门，再查看该部门可参考的考核模板。
           </div>
         </template>
@@ -102,7 +105,7 @@
           <el-alert :title="detailError" type="error" :closable="false" show-icon></el-alert>
         </div>
         <el-table
-          v-if="activeOrgId != null"
+          v-if="isPresentValue(activeOrgId)"
           v-loading="deptLoading"
           :data="deptItems"
           size="small"
@@ -112,7 +115,7 @@
           <el-table-column prop="orgName" label="所属部门" min-width="160"></el-table-column>
           <el-table-column label="操作" width="120">
             <template #default="{ row }">
-              <el-button type="text" @click="$emit('deptUse', row)">使用此设计</el-button>
+              <el-button link type="primary" @click="$emit('deptUse', row)">使用此设计</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -142,7 +145,9 @@
 import { computed, ref } from 'vue'
 import type { PropType } from 'vue'
 import type { CascaderOption } from 'element-plus'
+import type { OrgCascaderNode } from '@/modules/performance-shared'
 import type { TemplatePresetListItem, TemplateReuseSourceRow } from '@/api/performance-v2-settings'
+import { isPresentValue } from '../../models/valueGuards'
 
 /** 组织 cascader 属性（旧 SOURCE_ORG_CASCADER_PROPS :304-310） */
 const orgCascaderProps = {
@@ -155,6 +160,7 @@ const orgCascaderProps = {
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
+  presetMode: { type: Boolean, default: false },
   activeTab: { type: String, default: 'preset' },
   presetName: { type: String, default: '' },
   presetLoading: { type: Boolean, default: false },
@@ -171,10 +177,8 @@ const props = defineProps({
   deptPage: { type: Number, default: 1 },
   deptTotal: { type: Number, default: 0 },
   selectedOrgId: { type: [String, Number] as PropType<string | number | null>, default: null },
-  // 部门树：composable 侧经共享层 toOrgCascaderTree 归一为
-  // { orgId, orgName, children } 节点数组，接口投影为 unknown[]，
-  // 窄型见下方 cascaderOptions
-  orgTree: { type: Array, default: () => [] },
+  // 部门树：composable 侧经共享层 toOrgCascaderTree 归一为 OrgCascaderNode[]
+  orgTree: { type: Array as PropType<OrgCascaderNode[]>, default: () => [] },
   orgTreeLoading: { type: Boolean, default: false },
   orgTreeError: { type: Boolean, default: false },
   orgTreeLoaded: { type: Boolean, default: false },
@@ -183,7 +187,7 @@ const props = defineProps({
   // 来源详情错误文案由 composable 以可空 ref 持有（null 即无错误）
   detailError: { type: String as PropType<string | null>, default: null },
   /** 当前生效部门 id（员工上下文优先，否则显式选择） */
-  activeOrgId: { type: [String, Number], default: null }
+  activeOrgId: { type: [String, Number] as PropType<string | number | null>, default: null }
 })
 
 const emit = defineEmits<{
@@ -200,13 +204,17 @@ const emit = defineEmits<{
   (e: 'deptUse', row: TemplateReuseSourceRow): void
 }>()
 
-/**
- * el-cascader 的 options 形参为 EP 的 CascaderOption[]（要求字符串索引
- * 签名）；共享层 OrgCascaderNode 结构兼容（orgId/orgName/children，与上方
- * orgCascaderProps 的 value/label/children 取值配置逐字段对应）但无索引
- * 签名，此处做一次宽化断言，节点数据零改动。
- */
-const cascaderOptions = computed(() => props.orgTree as unknown as CascaderOption[])
+function toCascaderOptions(nodes: OrgCascaderNode[]): CascaderOption[] {
+  return nodes.map((node) => ({
+    orgId: node.orgId,
+    orgName: node.orgName,
+    value: node.orgId,
+    label: node.orgName,
+    ...(node.children ? { children: toCascaderOptions(node.children) } : {})
+  }))
+}
+
+const cascaderOptions = computed<CascaderOption[]>(() => toCascaderOptions(props.orgTree))
 
 /** 母版名称筛选中间态（受控值由父级 composable 持有） */
 const presetDraft = ref(props.presetName)
@@ -248,7 +256,7 @@ function onOrgChange(value: unknown): void {
     typeof value === 'string' ||
     typeof value === 'number'
   ) {
-    emit('update:selectedOrgId', value as string | number | null)
+    emit('update:selectedOrgId', isPresentValue(value) ? value : null)
   }
 }
 </script>

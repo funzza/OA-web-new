@@ -72,7 +72,8 @@ import {
   transferPersonalSchemeMembers,
   updateDepartmentScheme,
   updatePersonalScheme,
-  updatePublicationGroup
+  updatePublicationGroup,
+  type DiscoverPeriodsQuery
 } from '@/api/performance-v2-settings'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -135,9 +136,12 @@ describe('T-0038 绩效 V2 设置域接口契约（对照旧 src/api/performance
     })
 
     it('仅透传 entryClass/periodType，未知键（过期游标）绝不发送', () => {
-      const config = callOf(() =>
-        discoverPeriods({ entryClass: 'CONFIG', periodType: 'MONTHLY', staleCursor: 'x' })
-      )
+      const paramsWithExtra: DiscoverPeriodsQuery & { staleCursor: string } = {
+        entryClass: 'CONFIG',
+        periodType: 'MONTHLY',
+        staleCursor: 'x'
+      }
+      const config = callOf(() => discoverPeriods(paramsWithExtra))
       expect(config.params).toEqual({ entryClass: 'CONFIG', periodType: 'MONTHLY' })
     })
 

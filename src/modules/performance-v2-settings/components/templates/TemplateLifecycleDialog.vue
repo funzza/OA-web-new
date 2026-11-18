@@ -4,6 +4,7 @@
     :model-value="visible"
     :title="title"
     width="480px"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="onVisibleChange"
     @closed="resetForm"

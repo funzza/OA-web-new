@@ -46,6 +46,7 @@ import {
   PERSONAL_SCHEME_USAGE_NOTES,
   SCHEME_EDITOR_DIALOG_WIDTH
 } from '../models/scheme-editor-layout'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 表单内的区间行（旧 data form.items 行形状） */
 export interface PersonalSchemeFormItem {
@@ -123,7 +124,17 @@ export interface UsePersonalSchemeEditorOptions {
 
 /** usePersonalSchemeEditor 返回面（弹窗模板消费） */
 export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions) {
-  const messager = options.message || (ElMessage as unknown as EditorMessager)
+  const messager: EditorMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
 
   const loading = ref(false)
@@ -144,6 +155,8 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
    * 每次提交尝试沿用。
    */
   let idempotencyKey: string | null = null
+  /** 单调请求序号，防止上一会话的迟到详情请求覆盖当前会话 */
+  let loadSeq = 0
 
   // 布局常量（旧 data :157-160；展示冻结值来自 models/scheme-editor-layout）
   const dialogWidth = SCHEME_EDITOR_DIALOG_WIDTH
@@ -151,15 +164,16 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
   const columnLabels = PERSONAL_SCHEME_COLUMN_LABELS
   const usageNotes = PERSONAL_SCHEME_USAGE_NOTES
 
-  /** 编辑模式（旧 computed :184：schemeId 非 null 且 copyFromId 为 null） */
-  const isEdit = computed(
+  /** 复制模式（旧 computed :185；null/undefined 之外一律视为复制意图） */
+  const isCopy = computed(() => options.copyFromId() != null)
+  /** 编辑模式（旧 computed :184：schemeId 非空哨兵且非复制） */
+  const isEdit = computed(() => options.schemeId() != null && options.copyFromId() == null)
+  /** 源标识非法（如 Jackson null -> "" 导致的空串主键）：显式阻断，绝不退化为新建 */
+  const invalidSource = computed(
     () =>
-      options.schemeId() !== null &&
-      options.schemeId() !== undefined &&
-      options.copyFromId() === null
+      (isEdit.value && !isPresentValue(options.schemeId())) ||
+      (isCopy.value && !isPresentValue(options.copyFromId()))
   )
-  /** 复制模式（旧 computed :185） */
-  const isCopy = computed(() => options.copyFromId() !== null && options.copyFromId() !== undefined)
   /** 编辑已停用方案 = 生成本期之后的另一份草稿（旧 computed :187-189） */
   const editingDisabledScheme = computed(() => isEdit.value && loadedStatus.value === 'DISABLED')
 
@@ -176,17 +190,27 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
 
   /**
    * 打开/重置表单（旧 watch visible → initForm :200-202 与 :204-248）：清
-   * 校验/rootVersion/loadedStatus，生成会话幂等键；编辑/复制先读源方案预填
+   * 校验/rootVersion/loadedStatus/form，生成会话幂等键；编辑/复制先读源方案预填
    * （复制名追加「 (副本)」），新建落默认单行。
    */
   function initForm(): void {
+    const seq = ++loadSeq
+    loading.value = false
+    submitting.value = false
     validationErrors.value = []
     rootVersion.value = null
     loadedStatus.value = null
+    form.name = ''
+    form.items = [defaultFormItem()]
     idempotencyKey = generateKey()
 
+    if (invalidSource.value) {
+      validationErrors.value = [{ message: '方案标识无效，请关闭后重试' }]
+      return
+    }
     if (isEdit.value || isCopy.value) {
-      const sourceId = (isEdit.value ? options.schemeId() : options.copyFromId()) as string | number
+      const sourceId = isEdit.value ? options.schemeId() : options.copyFromId()
+      if (!isPresentValue(sourceId)) return
       loading.value = true
       const period = options.period()
       getPersonalScheme(sourceId, {
@@ -194,7 +218,9 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
         periodKey: period.periodKey
       }).then(
         function (data) {
-          form.name = isCopy.value ? data.name + ' (副本)' : data.name
+          if (seq !== loadSeq) return
+          const baseName = data.name || ''
+          form.name = isCopy.value ? baseName + ' (副本)' : baseName
           form.items = (data.items || []).map(function (item) {
             return {
               minInclusive: item.minInclusive,
@@ -205,19 +231,22 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
               sort: item.sort
             }
           })
-          if (isEdit.value) rootVersion.value = (data.rootVersion as number) ?? null
+          if (isEdit.value) {
+            rootVersion.value =
+              typeof data.rootVersion === 'number' && Number.isFinite(data.rootVersion)
+                ? data.rootVersion
+                : null
+          }
           if (isEdit.value) loadedStatus.value = data.status || null
           loading.value = false
         },
         function () {
+          if (seq !== loadSeq) return
           // 普通读：公共拦截器已提示一次后端 message；本页不重复 toast
           // （旧 :235-239 注释），仅结束 loading。
           loading.value = false
         }
       )
-    } else {
-      form.name = ''
-      form.items = [defaultFormItem()]
     }
   }
 
@@ -256,6 +285,10 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
    * 会话幂等键原样回传。
    */
   function handleSubmit(): void {
+    if (invalidSource.value) {
+      messager.error('方案标识无效，请关闭后重试')
+      return
+    }
     const nameResult = validateSchemeName(form.name)
     const period = options.period()
     const body: EditorSaveBody = {
@@ -285,18 +318,14 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
 
     submitting.value = true
     const schemeId = options.schemeId()
-    // EditorSaveBody.description 允许显式 null（契约原样）；api 层类型把
-    // description 收窄为可选 string，此处仅在类型表上补齐（运行时零改动）
+    const updateBody: PersonalSchemeUpdateBody = {
+      ...body,
+      expectedVersion: rootVersion.value as number
+    }
+    const createBody: PersonalSchemeCreateBody = body
     const promise = isEdit.value
-      ? updatePersonalScheme(
-          schemeId as string | number,
-          {
-            ...body,
-            expectedVersion: rootVersion.value as number
-          } as unknown as PersonalSchemeUpdateBody,
-          key
-        )
-      : createPersonalScheme(body as unknown as PersonalSchemeCreateBody, key)
+      ? updatePersonalScheme(schemeId as string | number, updateBody, key)
+      : createPersonalScheme(createBody, key)
     promise.then(
       function () {
         submitting.value = false
@@ -341,6 +370,7 @@ export function usePersonalSchemeEditor(options: UsePersonalSchemeEditorOptions)
     usageNotes,
     isEdit,
     isCopy,
+    invalidSource,
     editingDisabledScheme,
     modalTitle,
     coverageValid,

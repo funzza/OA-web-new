@@ -45,10 +45,12 @@ import {
 import type {
   EmployeeBatchBody,
   EmployeeBatchData,
+  EmployeeBatchErrorWire,
   EmployeeConfigAggregate,
   EmployeeConfigListQuery,
   EmployeeConfigPageData,
-  EmployeeConfigSummary
+  EmployeeConfigSummary,
+  OaId
 } from '@/api/performance-v2-settings'
 import {
   isPermissionError,
@@ -57,7 +59,12 @@ import {
   validationDetailsOf
 } from '@/modules/performance-shared'
 import { usePeriodDiscovery } from '@/modules/performance-shared'
-import type { UsePeriodDiscoveryReturn } from '@/modules/performance-shared'
+import type {
+  UsePeriodDiscoveryOptions,
+  UsePeriodDiscoveryReturn
+} from '@/modules/performance-shared'
+
+type RouteLike = UsePeriodDiscoveryOptions['route']
 import { buildBatchPayload } from '../models/employee-config-validation'
 import type { BatchOperation } from '../models/employee-config-validation'
 import { normalizeEnabledVersionId } from '../models/template-scheme-options'
@@ -83,7 +90,7 @@ export interface BatchPatchResult {
 
 /** 批量校验失败展示行（旧 :901-903/:914-916 映射形状） */
 export interface BatchErrorItem {
-  staffId?: unknown
+  staffId?: OaId
   staffName?: string
   code?: string
   reason?: string
@@ -96,25 +103,30 @@ export interface EmployeeConfigsMessager {
   error(message: string): void
 }
 
+/** 确认弹窗配置项 */
+export interface EmployeeConfigsConfirmOptions {
+  confirmButtonText?: string
+  cancelButtonText?: string
+  type?: 'warning' | 'info' | 'success' | 'error'
+}
+
 /** 确认弹窗注入面（结构兼容 ElMessageBox.confirm，便于单测 spy） */
 export type EmployeeConfigsConfirm = (
   message: string,
   title: string,
-  options?: Record<string, unknown>
+  options?: EmployeeConfigsConfirmOptions
 ) => Promise<unknown>
 
 /** 列表与批量 api 注入面（签名同 @/api/performance-v2-settings 对应函数） */
 export interface EmployeeConfigsApi {
-  list: (
-    params: EmployeeConfigListQuery & { staffName?: string }
-  ) => Promise<EmployeeConfigPageData>
+  list: (params: EmployeeConfigListQuery) => Promise<EmployeeConfigPageData>
   batch: (body: EmployeeBatchBody, idempotencyKey?: string) => Promise<EmployeeBatchData>
 }
 
 /** 注入选项 */
 export interface UseEmployeeConfigsOptions {
   /** 当前路由（页面传 useRoute()；settings/employees → CONFIG 类） */
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: RouteLike | null
   /** 列表与批量 api 注入（缺省绑定 @/api/performance-v2-settings） */
   api?: EmployeeConfigsApi
   /** 确认弹窗（缺省 ElMessageBox.confirm；单测注入 spy） */
@@ -225,23 +237,29 @@ export function formatPeriodLabel(
   return typeLabel + ' ' + period.periodKey
 }
 
+/** 提取并校验单条批量错误行（兼容 EmployeeBatchErrorWire 与异常 details unknown[]） */
+function toBatchErrorItem(item: EmployeeBatchErrorWire | unknown): BatchErrorItem {
+  if (!item || typeof item !== 'object') return {}
+  const staffId =
+    'staffId' in item && (typeof item.staffId === 'number' || typeof item.staffId === 'string')
+      ? item.staffId
+      : undefined
+  const staffName =
+    'staffName' in item && typeof item.staffName === 'string' ? item.staffName : undefined
+  const code = 'code' in item && typeof item.code === 'string' ? item.code : undefined
+  const reason = 'reason' in item && typeof item.reason === 'string' ? item.reason : undefined
+  const message = 'message' in item && typeof item.message === 'string' ? item.message : undefined
+  return {
+    staffId,
+    staffName,
+    code,
+    reason: reason || message
+  }
+}
+
 /** 批量失败行归一（旧 :901-903 与 :914-916：reason 优先、message 兜底） */
-function mapBatchErrors(list: unknown[]): BatchErrorItem[] {
-  return list.map(function (e) {
-    const row = e as {
-      staffId?: unknown
-      staffName?: string
-      code?: string
-      reason?: string
-      message?: string
-    }
-    return {
-      staffId: row.staffId,
-      staffName: row.staffName,
-      code: row.code,
-      reason: row.reason || row.message
-    }
-  })
+function mapBatchErrors(list: ReadonlyArray<EmployeeBatchErrorWire | unknown>): BatchErrorItem[] {
+  return list.map(toBatchErrorItem)
 }
 
 /**
@@ -252,8 +270,20 @@ export function useEmployeeConfigs(options: UseEmployeeConfigsOptions): UseEmplo
     list: listEmployeeConfigs,
     batch: batchEmployeeConfigs
   }
-  const confirmFn = options.confirm || (ElMessageBox.confirm as unknown as EmployeeConfigsConfirm)
-  const messager = options.message || (ElMessage as unknown as EmployeeConfigsMessager)
+  const confirmFn: EmployeeConfigsConfirm =
+    options.confirm ||
+    ((message, title, confirmOpts) => ElMessageBox.confirm(message, title, confirmOpts))
+  const messager: EmployeeConfigsMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
 
   // ===== 权限（旧 :486-494 created 一次性判定） =====
@@ -339,9 +369,8 @@ export function useEmployeeConfigs(options: UseEmployeeConfigsOptions): UseEmplo
     loadError.value = null
     readPermissionDenied.value = false
 
-    // staffName 为旧页面 :565-567 运行时附加的搜索参数（旧 API JSDoc 未
-    // 记载，契约零改动照发），经交叉类型变量保持运行时参数不变。
-    const params: EmployeeConfigListQuery & { staffName?: string } = {
+    // staffName 对齐后端 PerformanceV2EmployeeConfigController.listConfigs
+    const params: EmployeeConfigListQuery = {
       periodType: current.periodType,
       periodKey: current.periodKey,
       page: pagination.page,
@@ -468,7 +497,7 @@ export function useEmployeeConfigs(options: UseEmployeeConfigsOptions): UseEmplo
 
         if (result.committed === false) {
           // 批量校验失败：全批未保存，逐行展示（旧 :899-903）
-          batchErrors.value = mapBatchErrors((result.errors as unknown[]) || [])
+          batchErrors.value = mapBatchErrors(result.errors || [])
         } else {
           batchDialogVisible.value = false
           messager.success('批量配置成功')

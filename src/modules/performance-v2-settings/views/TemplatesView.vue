@@ -290,9 +290,9 @@ const lifecycle = useTemplateLifecycle({
     // 请求口径与旧 getTemplate(id, { periodType, periodKey }) 一致
     get: (templateId, params) =>
       getTemplate(templateId, { periodType: params.periodType, periodKey: params.periodKey }),
-    enable: enableTemplate as never,
-    disable: disableTemplate as never,
-    delete: deleteTemplate as never
+    enable: enableTemplate,
+    disable: disableTemplate,
+    delete: deleteTemplate
   },
   // 周期定位与弹窗绑定同源：统一读 selectedPeriodRef（旧 getPeriodParams()）
   getPeriodParams: () => selectedPeriodRef.value,
@@ -315,7 +315,7 @@ const push = useTemplatePush({
   api: {
     discover: discoverPeriods,
     preview: previewTemplatePush,
-    push: pushTemplate as never
+    push: pushTemplate
   },
   onPushSuccess: () => loadTemplates()
 })
@@ -337,7 +337,7 @@ const page = useTemplatesPage({
   openLifecycleFromDetail: (payload) => {
     void lifecycle.open(payload.action, {
       templateId: payload.record.templateId,
-      effectiveFromPeriod: payload.record.effectiveFromPeriod as never
+      effectiveFromPeriod: payload.record.effectiveFromPeriod
     })
   }
 })

@@ -30,6 +30,7 @@ import type {
   TemplatePushBody,
   TemplatePushPreview,
   TemplatePushQuery,
+  TemplatePushResult,
   TemplateUpdateBody
 } from './types'
 
@@ -121,9 +122,9 @@ export function enableTemplate(
   templateId: number | string,
   body: TemplateEnableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<TemplateDetail> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<TemplateDetail>({
     method: 'POST',
     url: V2_BASE_PATH + '/templates/' + templateId + '/enable',
     data: body,
@@ -142,9 +143,9 @@ export function disableTemplate(
   templateId: number | string,
   body: TemplateDisableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<TemplateDetail> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<TemplateDetail>({
     method: 'POST',
     url: V2_BASE_PATH + '/templates/' + templateId + '/disable',
     data: body,
@@ -165,9 +166,9 @@ export function deleteTemplate(
   templateId: number | string,
   body: TemplateDeleteBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<TemplateDetail> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<TemplateDetail>({
     method: 'DELETE',
     url: V2_BASE_PATH + '/templates/' + templateId,
     data: body,
@@ -205,9 +206,9 @@ export function pushTemplate(
   templateId: number | string,
   body: TemplatePushBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<TemplatePushResult> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<TemplatePushResult>({
     method: 'POST',
     url: V2_BASE_PATH + '/templates/' + templateId + '/push',
     data: body,

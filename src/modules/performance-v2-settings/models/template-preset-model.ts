@@ -24,6 +24,8 @@
  *   文本、占位符与展示结构；绝不改绑定名、绝不扁平化文档
  */
 
+import type { VFormDocument } from '@/flow/dynamic-form'
+
 /** 预设状态：可作来源（旧 :33） */
 export const PRESET_STATUS_ENABLED = 'ENABLED'
 
@@ -51,14 +53,14 @@ export interface PresetNameValidation {
 /** 预设创建体（旧 buildPresetCreateBody 产物） */
 export interface PresetCreateBody {
   name: string
-  templateDocument: unknown
+  templateDocument: VFormDocument
 }
 
 /** 预设更新体（旧 buildPresetUpdateBody 产物） */
 export interface PresetUpdateBody {
   expectedVersion: number
   name: string
-  templateDocument: unknown
+  templateDocument: VFormDocument
 }
 
 /** 预设停用体（旧 buildPresetDisableBody 产物） */
@@ -69,10 +71,22 @@ export interface PresetDisableBody {
 }
 
 /** 最小 widget 节点读取面 */
+interface VFormNodeOptions {
+  name?: unknown
+  label?: unknown
+  defaultValue?: unknown
+  value?: unknown
+  textContent?: unknown
+  placeholder?: unknown
+  readonly?: unknown
+  disabled?: unknown
+  hidden?: unknown
+}
+
 interface VFormNode {
   id?: unknown
   type?: unknown
-  options?: Record<string, unknown>
+  options?: VFormNodeOptions
   rows?: unknown
   cols?: unknown
   widgetList?: unknown
@@ -80,6 +94,7 @@ interface VFormNode {
   tabs?: unknown
   textContent?: unknown
   value?: unknown
+  formConfig?: unknown
 }
 
 /**
@@ -103,7 +118,7 @@ export function validatePresetFormName(name: unknown): PresetNameValidation {
 export function buildPresetCreateBody(name: unknown, templateDocument: unknown): PresetCreateBody {
   return {
     name: String(name).trim(),
-    templateDocument
+    templateDocument: templateDocument as VFormDocument
   }
 }
 
@@ -119,7 +134,7 @@ export function buildPresetUpdateBody(
   return {
     expectedVersion: rootVersion,
     name: String(name).trim(),
-    templateDocument
+    templateDocument: templateDocument as VFormDocument
   }
 }
 
@@ -172,7 +187,7 @@ export function isPresetReusable(preset: unknown): boolean {
  * @param sourceDocument 服务端消毒过的来源文档
  * @returns 消毒后的深拷贝；入参不是文档对象时返回 null
  */
-export function sanitizeSourceDocument(sourceDocument: unknown): VFormNode | null {
+export function sanitizeSourceDocument(sourceDocument: unknown): VFormDocument | null {
   if (
     !sourceDocument ||
     typeof sourceDocument !== 'object' ||
@@ -181,7 +196,7 @@ export function sanitizeSourceDocument(sourceDocument: unknown): VFormNode | nul
   ) {
     return null
   }
-  const clone = JSON.parse(JSON.stringify(sourceDocument)) as VFormNode
+  const clone = JSON.parse(JSON.stringify(sourceDocument)) as VFormDocument
   sanitizeWidgetList(clone.widgetList)
   return clone
 }

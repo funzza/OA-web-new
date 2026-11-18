@@ -34,21 +34,33 @@ import {
 } from '@/api/performance-v2-settings'
 import type {
   TemplateCreateBody,
+  TemplateDetail,
   TemplateDisableBody,
   TemplateEnableBody,
+  TemplatePushResult,
   TemplateUpdateBody
 } from '@/api/performance-v2-settings'
 
 const V2 = '/performance/appraisal/v2'
 
+interface MockRequestConfig {
+  method?: string
+  url?: string
+  params?: unknown
+  data?: unknown
+  headers?: Record<string, string>
+  showError?: boolean
+  preserveResultError?: boolean
+}
+
 /** 取最近一次 request 调用的配置 */
-function lastConfig(): Record<string, unknown> {
-  const mock = http.request as unknown as { mock: { calls: unknown[][] } }
-  return mock.mock.calls[mock.mock.calls.length - 1][0] as Record<string, unknown>
+function lastConfig(): MockRequestConfig {
+  const mock = vi.mocked(http.request)
+  return mock.mock.calls[mock.mock.calls.length - 1][0] as MockRequestConfig
 }
 
 beforeEach(() => {
-  ;(http.request as unknown as { mockReset: () => void }).mockReset()
+  vi.mocked(http.request).mockReset()
 })
 
 describe('模板读接口', () => {
@@ -243,5 +255,65 @@ describe('预设写接口', () => {
     const config = lastConfig()
     expect(config.url).toBe(V2 + '/template-presets/8/disable')
     expect(config.data).toEqual({ expectedVersion: 2, confirm: true, reason: 'r' })
+  })
+
+  it('enableTemplate/disableTemplate/deleteTemplate/pushTemplate 收紧返回类型（TemplateDetail / TemplatePushResult）', async () => {
+    const detailStub: TemplateDetail = { templateId: 42, status: 'ENABLED', rootVersion: 4 }
+    const pushStub: TemplatePushResult = {
+      templateRootId: 42,
+      targetTemplateVersion: 3,
+      periodType: 'MONTHLY',
+      periodKey: '2026-09',
+      cycleId: 101,
+      configVersionsCreated: 2,
+      subjectsRebound: 2,
+      formsReset: 1,
+      formsNotStartedReset: 1,
+      formsDraftReset: 0,
+      formsRejectedReset: 0,
+      draftsCleared: 0,
+      protectedFormsSkipped: 0,
+      alreadyOnTargetForms: 0
+    }
+    vi.mocked(http.request)
+      .mockResolvedValueOnce(detailStub)
+      .mockResolvedValueOnce(detailStub)
+      .mockResolvedValueOnce(detailStub)
+      .mockResolvedValueOnce(pushStub)
+
+    const enabled: TemplateDetail = await enableTemplate(
+      42,
+      {
+        effectiveFromPeriod: { periodType: 'MONTHLY', periodKey: '2026-08' },
+        expectedVersion: 3,
+        confirm: true
+      },
+      'k1'
+    )
+    const disabled: TemplateDetail = await disableTemplate(
+      42,
+      {
+        effectiveFromPeriod: { periodType: 'MONTHLY', periodKey: '2026-08' },
+        expectedVersion: 4,
+        reason: 'r'
+      },
+      'k2'
+    )
+    const deleted: TemplateDetail = await deleteTemplate(
+      42,
+      { expectedVersion: 5, reason: 'r' },
+      'k3'
+    )
+    const pushed: TemplatePushResult = await pushTemplate(
+      42,
+      { periodType: 'MONTHLY', periodKey: '2026-09', confirm: true, reason: 'r' },
+      'k4'
+    )
+
+    expect(enabled.templateId).toBe(42)
+    expect(disabled.status).toBe('ENABLED')
+    expect(deleted.rootVersion).toBe(4)
+    expect(pushed.templateRootId).toBe(42)
+    expect(pushed.formsReset).toBe(1)
   })
 })

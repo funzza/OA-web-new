@@ -65,7 +65,7 @@ const DETAIL: SchemeRecord = {
       sort: 1
     }
   ]
-} as unknown as SchemeRecord
+}
 
 /** 按占位符定位输入框并赋值 */
 async function fillByPlaceholder(
@@ -116,9 +116,10 @@ beforeEach(function () {
   keyMock.mockImplementation(function () {
     return 'key-' + Math.random().toString(36).slice(2)
   })
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+  const noopMessageHandler = { close: vi.fn() }
+  vi.spyOn(ElMessage, 'warning').mockImplementation(() => noopMessageHandler)
+  vi.spyOn(ElMessage, 'success').mockImplementation(() => noopMessageHandler)
+  vi.spyOn(ElMessage, 'error').mockImplementation(() => noopMessageHandler)
 })
 
 describe('T-0038 DepartmentSchemeEditorDialog：三态标题与预填（旧 DepartmentSchemeEditor.vue）', function () {
@@ -139,6 +140,34 @@ describe('T-0038 DepartmentSchemeEditorDialog：三态标题与预填（旧 Depa
       return item.attributes('placeholder') === '请输入方案名称'
     })!
     expect((nameInput.element as HTMLInputElement).value).toBe('存量方案 (副本)')
+  })
+
+  it('Jackson null -> "" 防御：schemeId/copyFromId 为空串时保持对应模式且主按钮禁用 fail-closed，绝不退化新建或发请求', async function () {
+    const editWrapper = await mountAndOpen({ schemeId: '' })
+    expect(getMock).not.toHaveBeenCalled()
+    expect(editWrapper.text()).toContain('编辑部门考核系数方案')
+    expect(editWrapper.text()).not.toContain('新建部门考核系数方案')
+    expect(editWrapper.text()).toContain('方案标识无效，请关闭后重试')
+    const saveBtn = editWrapper.findAll('button').find((b) => b.text().trim() === '保存')
+    expect(saveBtn).toBeTruthy()
+    expect((saveBtn!.element as HTMLButtonElement).disabled).toBe(true)
+    await saveBtn!.trigger('click')
+    expect(createMock).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
+
+    for (const props of [{ copyFromId: '' }, { schemeId: '', copyFromId: '' }]) {
+      const copyWrapper = await mountAndOpen(props)
+      expect(getMock).not.toHaveBeenCalled()
+      expect(copyWrapper.text()).toContain('复制部门考核系数方案')
+      expect(copyWrapper.text()).not.toContain('新建部门考核系数方案')
+      expect(copyWrapper.text()).toContain('方案标识无效，请关闭后重试')
+      const createBtn = copyWrapper.findAll('button').find((b) => b.text().trim() === '创建')
+      expect(createBtn).toBeTruthy()
+      expect((createBtn!.element as HTMLButtonElement).disabled).toBe(true)
+      await createBtn!.trigger('click')
+      expect(createMock).not.toHaveBeenCalled()
+      expect(updateMock).not.toHaveBeenCalled()
+    }
   })
 })
 

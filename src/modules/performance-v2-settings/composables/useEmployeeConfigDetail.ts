@@ -25,7 +25,7 @@ import {
   messageOf,
   parsePeriodDiscovery
 } from '@/modules/performance-shared'
-import type { EmployeeConfigAggregate } from '@/api/performance-v2-settings'
+import type { DiscoverPeriodsQuery, EmployeeConfigAggregate } from '@/api/performance-v2-settings'
 import {
   cycleTypeLabel,
   employeeConfigFailureText,
@@ -33,8 +33,8 @@ import {
   resolveEvaluatorDisplayName,
   resolveStaffDisplayName
 } from '../models/employee-config-display'
-import type { StaffNamedRow } from '../models/employee-config-display'
 import { departmentImpactDiffers } from '../models/employee-config-validation'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 路由周期目标（query 原样承接，缺失为 null；旧 :869-872） */
 export interface EditorRoutePeriod {
@@ -96,7 +96,7 @@ export interface UseEmployeeConfigDetailOptions {
     params: { periodType: string; periodKey: string }
   ) => Promise<EmployeeConfigAggregate>
   /** GET /periods/discover（返回完整 Result 信封，供共享层 parsePeriodDiscovery） */
-  discover: (params?: Record<string, unknown>) => Promise<unknown>
+  discover: (params?: DiscoverPeriodsQuery) => Promise<unknown>
   /** 当前路由员工 id */
   staffId: () => string
   /** 当前路由周期目标 */
@@ -124,13 +124,6 @@ function defaultForm(): EmployeeConfigForm {
     evaluators: [],
     departmentImpact: { enabled: false, orgId: null, mode: 'REGULAR' }
   }
-}
-
-/** 聚合中部门影响行的宽松读取视图 */
-interface AggregateDepartmentImpact {
-  enabled?: boolean | null
-  orgId?: string | number | null
-  mode?: string | null
 }
 
 export function useEmployeeConfigDetail(options: UseEmployeeConfigDetailOptions): {
@@ -194,8 +187,8 @@ export function useEmployeeConfigDetail(options: UseEmployeeConfigDetailOptions)
   })
 
   /** 周期类型中文标签统一走模型（旧本地 formatCycleTypeName 不迁，差异 §3.4） */
-  function cycleTypeName(type: unknown): string {
-    return cycleTypeLabel({ cycleType: type as string | null | undefined }) || '-'
+  function cycleTypeName(type: string | null | undefined): string {
+    return cycleTypeLabel({ cycleType: type }) || '-'
   }
 
   /** 只读原因文案链（旧 :670-688） */
@@ -228,10 +221,7 @@ export function useEmployeeConfigDetail(options: UseEmployeeConfigDetailOptions)
 
   /** 保存将改变部门影响联动设置（旧 :702-707，比较在模型层） */
   const departmentImpactChanged = computed(() =>
-    departmentImpactDiffers(
-      form.value.departmentImpact,
-      config.value && (config.value.departmentImpact as AggregateDepartmentImpact | undefined)
-    )
+    departmentImpactDiffers(form.value.departmentImpact, config.value?.departmentImpact)
   )
 
   /**
@@ -262,10 +252,9 @@ export function useEmployeeConfigDetail(options: UseEmployeeConfigDetailOptions)
     const data = config.value
     return resolveBoundTemplateEntry(
       {
-        templateId: data ? data.templateId : undefined,
-        templateRootId: data ? (data as { templateRootId?: unknown }).templateRootId : undefined,
-        templateName: (data ? (data as { templateName?: unknown }).templateName : null) as
-          string | null | undefined
+        templateId: data?.templateId,
+        templateRootId: data?.templateRootId,
+        templateName: data?.templateName
       },
       options.canManageTemplates(),
       periodWritable.value
@@ -288,12 +277,11 @@ export function useEmployeeConfigDetail(options: UseEmployeeConfigDetailOptions)
       .then((data) => {
         config.value = data
         // 页头姓名：live 目录名优先，配置版本快照兜底，绝不从 staffId 捏造（旧 :949-951）
-        staffName.value = resolveStaffDisplayName(data as StaffNamedRow)
-        // 归属部门严格读取：缺失/非法一律 null，绝不按名称猜 id（旧 :953-962）
-        const rawOrg = data as { orgId?: unknown; orgName?: unknown }
+        staffName.value = resolveStaffDisplayName(data)
+        // 归属部门严格读取：缺失/空串/非法一律 null，绝不按名称猜 id（旧 :953-962）
         employeeOrg.value = {
-          orgId: rawOrg.orgId != null ? (rawOrg.orgId as string | number) : null,
-          orgName: rawOrg.orgName != null ? (rawOrg.orgName as string) : null
+          orgId: isPresentValue(data.orgId) ? data.orgId : null,
+          orgName: data.orgName != null && data.orgName !== '' ? data.orgName : null
         }
         employeeOrgLoaded.value = true
 
@@ -309,26 +297,24 @@ export function useEmployeeConfigDetail(options: UseEmployeeConfigDetailOptions)
           // 仅将 cycleType 对齐路由目标周期（旧 :972-979）
           form.value.cycleType = (period && period.periodType) || 'MONTHLY'
         } else {
-          const impact = (data.departmentImpact || {}) as AggregateDepartmentImpact
-          const rows: EvaluatorRow[] = (data.evaluators || []).map((e) => {
-            const row = e as { staffId?: string | number; weight?: number | string | null }
-            return {
-              staffId: row.staffId != null ? row.staffId : null,
-              staffName: resolveEvaluatorDisplayName(e as { nameSnapshot?: string | null }),
-              weight: typeof row.weight === 'number' ? row.weight : null
-            }
-          })
+          const impact = data.departmentImpact
+          const impactOrgId = impact?.orgId
+          const rows: EvaluatorRow[] = (data.evaluators || []).map((e) => ({
+            staffId: isPresentValue(e.staffId) ? e.staffId : null,
+            staffName: resolveEvaluatorDisplayName(e),
+            weight: typeof e.weight === 'number' ? e.weight : null
+          }))
           form.value = {
             enabled: data.enabled !== false,
             cycleType: (period && period.periodType) || data.cycleType || 'MONTHLY',
-            templateId: (data.templateId as string | number | null | undefined) || null,
-            personalSchemeId: (data.personalSchemeId as string | number | null | undefined) || null,
-            publisherGroupId: (data.publisherGroupId as string | number | null | undefined) || null,
+            templateId: isPresentValue(data.templateId) ? data.templateId : null,
+            personalSchemeId: isPresentValue(data.personalSchemeId) ? data.personalSchemeId : null,
+            publisherGroupId: isPresentValue(data.publisherGroupId) ? data.publisherGroupId : null,
             evaluators: rows,
             departmentImpact: {
-              enabled: impact.enabled === true,
-              orgId: impact.orgId ? impact.orgId : null,
-              mode: impact.mode ? impact.mode : 'REGULAR'
+              enabled: impact?.enabled === true,
+              orgId: isPresentValue(impactOrgId) ? impactOrgId : null,
+              mode: impact?.mode ? impact.mode : 'REGULAR'
             }
           }
           if (options.onEvaluatorsLoaded) options.onEvaluatorsLoaded(rows)

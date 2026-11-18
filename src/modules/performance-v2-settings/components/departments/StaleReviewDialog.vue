@@ -3,6 +3,7 @@
     :model-value="visible"
     title="配置已被更新"
     width="520px"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="(value) => emit('update:visible', value)"
   >

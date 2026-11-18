@@ -8,11 +8,7 @@
         @keyup.enter="searchCandidates"
       ></el-input>
       <el-tooltip content="搜索" placement="top">
-        <el-button
-          icon="el-icon-search"
-          :loading="candidateLoading"
-          @click="searchCandidates"
-        ></el-button>
+        <el-button :icon="Search" :loading="candidateLoading" @click="searchCandidates"></el-button>
       </el-tooltip>
     </div>
     <el-alert
@@ -36,12 +32,12 @@
         <template #default="scope">
           <el-tooltip :content="isSelected(scope.row.staffId) ? '已选择' : '添加'" placement="left">
             <el-button
-              icon="el-icon-plus"
+              :icon="Plus"
               circle
               size="small"
               type="primary"
               :disabled="formDisabled || isSelected(scope.row.staffId)"
-              @click="addCandidate(scope.row)"
+              @click="addCandidate(scope.row as CandidateRow)"
             ></el-button>
           </el-tooltip>
         </template>
@@ -73,8 +69,14 @@
  * 添加直接 push 草稿列表并交由编辑器排序维护（旧 :322-331 行为一致）。
  */
 import { reactive, ref } from 'vue'
-import { listStaffCandidates } from '@/api/performance-v2-settings'
+import { Plus, Search } from '@element-plus/icons-vue'
+import { listStaffCandidates, type StaffCandidate } from '@/api/performance-v2-settings'
 import type { EvaluatorPerson } from '../../models/department-shared'
+import { isPresentValue } from '../../models/valueGuards'
+
+interface CandidateRow extends StaffCandidate {
+  stationName?: string | null
+}
 
 const props = defineProps<{
   /** 表单禁用（saving/unknownResult/无写权限）时添加按钮禁用 */
@@ -88,7 +90,7 @@ const emit = defineEmits<{
   (e: 'add', evaluator: EvaluatorPerson): void
 }>()
 
-const candidates = ref<Array<Record<string, unknown>>>([])
+const candidates = ref<CandidateRow[]>([])
 const candidateTotal = ref(0)
 const candidateLoading = ref(false)
 const candidateError = ref<string | null>(null)
@@ -104,9 +106,7 @@ function loadCandidates(): void {
     staffName: candidateQuery.staffName
   })
     .then(function (page) {
-      candidates.value = (Array.isArray(page.list) ? page.list : []) as Array<
-        Record<string, unknown>
-      >
+      candidates.value = (Array.isArray(page.list) ? page.list : []) as CandidateRow[]
       candidateTotal.value = Number(page.total) || 0
       candidateLoading.value = false
     })
@@ -148,20 +148,15 @@ function isSelected(staffId: unknown): boolean {
  * 添加候选（旧 :322-331）：staffId 必填 + 防重复；装配行后 emit 给编辑器
  * push 进草稿（旧为共享引用直接 push，此处经事件中转行为等价且合规）。
  */
-function addCandidate(candidate: Record<string, unknown>): void {
-  if (
-    !candidate ||
-    candidate.staffId === null ||
-    candidate.staffId === undefined ||
-    isSelected(candidate.staffId)
-  ) {
+function addCandidate(candidate: CandidateRow): void {
+  if (!isPresentValue(candidate?.staffId) || isSelected(candidate.staffId)) {
     return
   }
   emit('add', {
     staffId: candidate.staffId,
-    name: (candidate.staffName as string) || (candidate.name as string) || '',
-    orgName: (candidate.orgName as string) || '',
-    stationName: (candidate.stationName as string) || '',
+    name: candidate.staffName || candidate.name || '',
+    orgName: candidate.orgName || '',
+    stationName: candidate.stationName || '',
     sortNo: props.evaluators.length + 1
   })
 }

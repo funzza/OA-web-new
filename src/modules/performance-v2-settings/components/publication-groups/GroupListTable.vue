@@ -90,7 +90,8 @@
       <el-table-column v-if="canWriteSelectedPeriod" label="操作" width="80" align="center">
         <template #default="scope">
           <el-button
-            type="text"
+            link
+            type="primary"
             size="small"
             @click="emit('edit', scope.row as PublicationGroupItem)"
           >

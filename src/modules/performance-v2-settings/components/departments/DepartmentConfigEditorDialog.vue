@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="dialogTitle"
     width="min(860px, calc(100% - 32px))"
+    append-to-body
     :close-on-click-modal="false"
     :close-on-press-escape="canDismiss"
     :show-close="canDismiss"
@@ -63,9 +64,7 @@
               :disabled="!option.selectable"
             >
               <span>{{ option.name }}</span>
-              <span
-                v-if="option.version !== null && option.version !== undefined"
-                class="scheme-version"
+              <span v-if="isPresentValue(option.version)" class="scheme-version"
                 >v{{ option.version }}</span
               >
             </el-option>
@@ -94,7 +93,7 @@
             <div class="row-actions">
               <el-tooltip content="上移" placement="top">
                 <el-button
-                  icon="el-icon-top"
+                  :icon="Top"
                   circle
                   size="small"
                   :disabled="formDisabled || index === 0"
@@ -103,7 +102,7 @@
               </el-tooltip>
               <el-tooltip content="下移" placement="top">
                 <el-button
-                  icon="el-icon-bottom"
+                  :icon="Bottom"
                   circle
                   size="small"
                   :disabled="formDisabled || index === draft.evaluators.length - 1"
@@ -112,7 +111,7 @@
               </el-tooltip>
               <el-tooltip content="移除" placement="top">
                 <el-button
-                  icon="el-icon-delete"
+                  :icon="Delete"
                   circle
                   size="small"
                   type="danger"
@@ -171,7 +170,9 @@
  * unknownResult 期间表单全禁、弹窗不可 esc/遮罩/关闭钮取消。
  */
 import { computed, ref, watch } from 'vue'
+import { Bottom, Delete, Top } from '@element-plus/icons-vue'
 import { cloneEvaluators } from '../../models/department-shared'
+import { isPresentValue } from '../../models/valueGuards'
 import {
   mapDepartmentSchemeOptions,
   type DepartmentSchemeRow
@@ -294,7 +295,7 @@ function initialize(): void {
   const source = props.initialDraft || props.row
   draft.value = {
     enabled: source.enabled === true,
-    schemeId: source.schemeId === undefined ? null : (source.schemeId as string | number | null),
+    schemeId: isPresentValue(source.schemeId) ? source.schemeId : null,
     evaluators: cloneEvaluators(source.evaluators)
   }
   if (props.mode === 'evaluators' || draft.value.enabled === true) {
@@ -357,6 +358,14 @@ function submit(): void {
   })
 }
 </script>
+
+<style>
+.department-config-editor .el-dialog__body {
+  padding-top: 12px;
+  max-height: calc(100vh - 170px);
+  overflow-y: auto;
+}
+</style>
 
 <style scoped>
 /* 旧非 scoped 全局样式（旧 :405-408）的等价承接：body 顶部留白 + 视口内滚动 */

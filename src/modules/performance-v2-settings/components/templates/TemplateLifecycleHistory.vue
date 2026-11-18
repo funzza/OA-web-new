@@ -4,8 +4,8 @@
     <h4 class="section-title">生命周期历史</h4>
     <el-timeline>
       <el-timeline-item
-        v-for="entry in entries"
-        :key="entry.sequenceNo"
+        v-for="(entry, idx) in entries"
+        :key="isPresentValue(entry.sequenceNo) ? entry.sequenceNo : idx"
         :type="lifecycleType(entry.command)"
         :timestamp="formatDateTime(entry.createdAtUtc)"
         placement="top"
@@ -30,12 +30,13 @@
  * CREATE→primary/创建）逐字对齐旧 :294-301。
  */
 import { formatPeriodLabel } from '../../models/template-display'
+import { isPresentValue } from '../../models/valueGuards'
 
 defineProps<{
   entries: Array<{
-    sequenceNo?: number
+    sequenceNo?: number | string | null
     command?: string
-    targetVersion?: number
+    targetVersion?: number | null
     effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
     createdAtUtc?: string
   }>

@@ -14,14 +14,38 @@
  * 全部经 mock/注入，不依赖真实后端（D19）。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { discoverPeriods } from '@/api/performance-v2-settings'
+import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { configurePermissionAccessor } from '@/core/permission'
+import {
+  discoverPeriods,
+  enableDepartmentScheme,
+  getDepartmentScheme,
+  listDepartmentSchemes
+} from '@/api/performance-v2-settings'
 import type { SchemePageData, SchemeQuery } from '@/api/performance-v2-settings'
-import { useDepartmentSchemes } from '@/modules/performance-v2-settings/composables/useDepartmentSchemes'
+import {
+  recordSchemeId,
+  toLifecycleRecord,
+  useDepartmentSchemes
+} from '@/modules/performance-v2-settings/composables/useDepartmentSchemes'
+import { useSchemeLifecycle } from '@/modules/performance-v2-settings/composables/useSchemeLifecycle'
+import DepartmentSchemesView from '@/modules/performance-v2-settings/views/DepartmentSchemesView.vue'
 
 // 周期发现经 performance-shared usePeriodDiscovery 的 discover 注入，来源
 // 是本模块 api；mock 之（列表 api 另经 options.api 注入 spy，见 setup）
 vi.mock('@/api/performance-v2-settings', () => ({
-  discoverPeriods: vi.fn()
+  discoverPeriods: vi.fn(),
+  listDepartmentSchemes: vi.fn(),
+  getDepartmentScheme: vi.fn(),
+  enableDepartmentScheme: vi.fn(),
+  disableDepartmentScheme: vi.fn(),
+  deleteDepartmentScheme: vi.fn()
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/performance/settings/department-schemes', query: {} }),
+  useRouter: () => ({ back: vi.fn(), push: vi.fn() })
 }))
 
 const discoverMock = vi.mocked(discoverPeriods)
@@ -56,12 +80,16 @@ async function discoverConfigPeriod(ctl: ReturnType<typeof setup>['ctl']): Promi
 }
 
 /** 分页数据构造 */
-function pageData(items: Array<Record<string, unknown>>, total = items.length): SchemePageData {
-  return { items: items as SchemePageData['items'], total, page: 1, pageSize: 20 }
+function pageData(items: SchemePageData['items'], total = items.length): SchemePageData {
+  return { items, total, page: 1, pageSize: 20 }
 }
 
 beforeEach(function () {
-  discoverMock.mockReset()
+  vi.clearAllMocks()
+  configurePermissionAccessor({
+    getPermissions: () => ['perf:scheme:read', 'perf:scheme:save'],
+    getMenuList: () => []
+  })
 })
 
 describe('T-0038 useDepartmentSchemes：周期选择与参数组装（旧 DepartmentSchemes.vue）', function () {
@@ -188,5 +216,117 @@ describe('T-0038 useDepartmentSchemes：D17 修复②迟到响应守卫（对照
     expect(ctl.schemes.value).toEqual([{ schemeId: 1, name: 'A 方案' }])
     expect(ctl.pagination.total).toBe(5)
     expect(ctl.listLoading.value).toBe(false)
+  })
+
+  it('Jackson null -> "" 防御：recordSchemeId 在 schemeId 为空串时回退 id，保留 0', function () {
+    expect(recordSchemeId({ schemeId: '', id: 42 })).toBe(42)
+    expect(recordSchemeId({ schemeId: 0, id: 42 })).toBe(0)
+    expect(recordSchemeId({ schemeId: '', id: '' })).toBe('')
+    expect(
+      toLifecycleRecord({ schemeId: '', id: 42, name: '方案A', rootVersion: 1 }).schemeId
+    ).toBe(42)
+  })
+
+  it('useSchemeLifecycle 与 DepartmentSchemesView：空串 schemeId 全入口 fail-closed', async function () {
+    const lifecycle = useSchemeLifecycle({
+      api: {
+        enable: vi.mocked(enableDepartmentScheme),
+        disable: vi.fn(),
+        delete: vi.fn()
+      },
+      getPeriodParams: () => ({ periodType: 'MONTHLY', periodKey: '2026-10' })
+    })
+    lifecycle.open('enable', { schemeId: '', name: '空方案', rootVersion: 1 })
+    expect(lifecycle.visible.value).toBe(false)
+
+    discoverMock.mockResolvedValue({
+      code: 0,
+      message: 'ok',
+      data: { items: periodItems, serverDefault: periodItems[0] }
+    })
+    vi.mocked(listDepartmentSchemes).mockResolvedValue({
+      items: [
+        { schemeId: '', id: '', name: '空主键方案', status: 'DRAFT', version: 1, rootVersion: 1 }
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20
+    })
+    const wrapper = mount(DepartmentSchemesView, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: {
+          teleport: true,
+          'el-select': {
+            props: ['modelValue'],
+            template: '<div class="select-stub"><slot /></div>'
+          },
+          'el-option': {
+            props: ['label', 'value', 'disabled'],
+            template: '<div class="option-stub"><slot>{{ label }}</slot></div>'
+          },
+          'el-dropdown': {
+            name: 'ElDropdown',
+            emits: ['command'],
+            template: '<div class="el-dropdown-stub"><slot /><slot name="dropdown" /></div>'
+          },
+          'el-dropdown-menu': {
+            template: '<div class="el-dropdown-menu-stub"><slot /></div>'
+          },
+          'el-dropdown-item': {
+            props: ['command'],
+            template: '<div class="el-dropdown-item-stub"><slot /></div>'
+          },
+          DepartmentSchemeDetailDrawer: {
+            name: 'DepartmentSchemeDetailDrawer',
+            props: ['visible', 'schemeId', 'period', 'canWrite'],
+            template: '<div class="detail-drawer-stub" :data-visible="String(visible)" />'
+          },
+          DepartmentSchemeEditorDialog: {
+            name: 'DepartmentSchemeEditorDialog',
+            props: ['visible', 'schemeId', 'copyFromId', 'period'],
+            template: '<div class="editor-dialog-stub" :data-visible="String(visible)" />'
+          },
+          SchemeLifecycleDialog: {
+            name: 'SchemeLifecycleDialog',
+            props: ['visible', 'action', 'schemeName', 'periodLabel'],
+            template: '<div class="lifecycle-dialog-stub" :data-visible="String(visible)" />'
+          }
+        }
+      }
+    })
+    await flushPromises()
+    await flushPromises()
+
+    const viewBtn = wrapper.findAll('button').find((b) => b.text().trim() === '查看')
+    const copyBtn = wrapper.findAll('button').find((b) => b.text().trim() === '复制')
+    expect(viewBtn).toBeTruthy()
+    expect(copyBtn).toBeTruthy()
+    await viewBtn!.trigger('click')
+    await copyBtn!.trigger('click')
+
+    const drawer = wrapper.findComponent({ name: 'DepartmentSchemeDetailDrawer' })
+    const editor = wrapper.findComponent({ name: 'DepartmentSchemeEditorDialog' })
+    const lifecycleDialog = wrapper.findComponent({ name: 'SchemeLifecycleDialog' })
+    const dropdown = wrapper.findComponent({ name: 'ElDropdown' })
+    expect(dropdown.exists()).toBe(true)
+
+    dropdown.vm.$emit('command', 'edit')
+    dropdown.vm.$emit('command', 'enable')
+    dropdown.vm.$emit('command', 'disable')
+    dropdown.vm.$emit('command', 'delete')
+    drawer.vm.$emit('edit', '')
+    drawer.vm.$emit('copy', '')
+    drawer.vm.$emit('lifecycle', {
+      action: 'enable',
+      record: { schemeId: '', id: '', name: '空主键方案', rootVersion: 1 }
+    })
+    await flushPromises()
+
+    expect(drawer.props('visible')).toBe(false)
+    expect(editor.props('visible')).toBe(false)
+    expect(lifecycleDialog.props('visible')).toBe(false)
+    expect(vi.mocked(getDepartmentScheme)).not.toHaveBeenCalled()
+    expect(vi.mocked(enableDepartmentScheme)).not.toHaveBeenCalled()
   })
 })

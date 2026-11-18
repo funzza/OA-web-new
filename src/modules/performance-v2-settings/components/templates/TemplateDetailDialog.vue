@@ -31,17 +31,23 @@
           {{ evaluationTypeLabel(template.evaluationType) }}
         </el-descriptions-item>
         <el-descriptions-item label="KPI满分">
-          <span v-if="template.declaredKpiTotal != null">{{ template.declaredKpiTotal }}</span>
+          <span v-if="isPresentValue(template.declaredKpiTotal)">{{
+            template.declaredKpiTotal
+          }}</span>
           <span v-else>-</span>
         </el-descriptions-item>
         <el-descriptions-item label="生效周期">
-          <span v-if="template.effectiveFromPeriod">
+          <span
+            v-if="template.effectiveFromPeriod && formatPeriodLabel(template.effectiveFromPeriod)"
+          >
             {{ formatPeriodLabel(template.effectiveFromPeriod) }}
           </span>
           <span v-else>-</span>
         </el-descriptions-item>
         <el-descriptions-item label="当前关联">
-          <span v-if="template.associatedCount != null">{{ template.associatedCount }} 处</span>
+          <span v-if="isPresentValue(template.associatedCount)"
+            >{{ template.associatedCount }} 处</span
+          >
           <span v-else>-</span>
         </el-descriptions-item>
         <el-descriptions-item label="创建/更新">
@@ -173,9 +179,8 @@
 import { computed, ref, watch } from 'vue'
 import { getTemplate } from '@/api/performance-v2-settings'
 import type { TemplateDetail } from '@/api/performance-v2-settings'
-import { tryNormalizeVFormDocument } from '@/flow/dynamic-form'
-import { VFormJsonRenderer } from '@/flow/dynamic-form'
-import type { VFormDocument } from '@/flow/dynamic-form'
+import { tryNormalizeVFormDocument, VFormJsonRenderer } from '@/flow/dynamic-form'
+import type { VFormDataModel, VFormDocument } from '@/flow/dynamic-form'
 import TemplateLifecycleHistory from './TemplateLifecycleHistory.vue'
 import {
   contentTypeLabel,
@@ -186,6 +191,7 @@ import {
   templateStatusLabel,
   templateStatusTagType
 } from '../../models/template-display'
+import { isPresentValue } from '../../models/valueGuards'
 
 const props = defineProps<{
   templateId: string | number
@@ -212,8 +218,9 @@ const viewVersion = ref<number | ''>('')
 const renderReady = ref(false)
 const renderError = ref<string | null>(null)
 const renderFormJson = ref<VFormDocument | null>(null)
-const renderFormData = ref<Record<string, unknown>>({})
-const renderOptionData = ref<Record<string, unknown>>({})
+const renderFormData = ref<VFormDataModel>({})
+const renderOptionData = ref<VFormDataModel>({})
+let loadSeq = 0
 
 /**
  * 「当前版本」选项的哨兵值。旧实现用 null 作 value（Element Plus 对 null 值
@@ -285,6 +292,7 @@ function setupRender(): void {
 
 /** 详情加载（旧 loadDetail :201-234） */
 function loadDetail(): void {
+  const seq = ++loadSeq
   const period = props.period
   const detail = props.detail
   // 父级下发的权威详情属于同根同周期时直消费，否则回落权威 GET；
@@ -321,11 +329,13 @@ function loadDetail(): void {
   renderReady.value = false
   getTemplate(props.templateId, params)
     .then((data) => {
+      if (seq !== loadSeq) return
       template.value = data
       loading.value = false
       setupRender()
     })
     .catch(() => {
+      if (seq !== loadSeq) return
       loading.value = false
       // 普通读：全局拦截器已弹一次后端 message，只保留通用 fail-closed 态
       error.value = '模板详情加载失败，请重试'

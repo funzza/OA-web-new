@@ -157,7 +157,7 @@ function rowWidgets(row: unknown): VFormWidget[] {
 
 /** static-text 的设计文本 */
 function textOf(widget: VFormWidget): string {
-  const content = widget.options && (widget.options as Record<string, unknown>).textContent
+  const content = widget.options && widget.options.textContent
   return typeof content === 'string' ? content : ''
 }
 

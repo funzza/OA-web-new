@@ -9,6 +9,7 @@
  * - 上下级同时启用属冲突，标记冲突的两端。
  */
 
+import type { DepartmentConfigEvaluator, OaId } from '@/api/performance-v2-settings'
 import {
   cloneEvaluators,
   keyOf,
@@ -16,6 +17,7 @@ import {
   unavailableOptionValue,
   type EvaluatorPerson
 } from './department-shared'
+import { isPresentValue } from './valueGuards'
 
 // 考评人形状由 department-shared 承载，此处转出保持本文件类型引用面稳定
 export type { EvaluatorPerson }
@@ -51,14 +53,19 @@ export interface FlatOrgRow {
   treeState: unknown
 }
 
-/** 组织详情（旧 detailByOrgId 中按 orgId 键控的一条） */
+/** 组织详情（后端 SmOrgExtend/SmOrg，旧 detailByOrgId 中按 orgId 键控的一条） */
 export interface DirectoryDetail {
-  orgId: number | string
-  state?: unknown
-  deleteMark?: unknown
-  type?: unknown
-  isVirtual?: unknown
-  [key: string]: unknown
+  orgId: OaId
+  orgCode?: string | null
+  shortName?: string | null
+  fullName?: string | null
+  orgName?: string | null
+  orgType?: number | null
+  upOrgId?: OaId | null
+  state?: number | null
+  deleteMark?: number | null
+  type?: number | null
+  isVirtual?: number | null
 }
 
 /** 考评人形状见 ./department-shared（旧 cloneEvaluators 归一化结果） */
@@ -69,7 +76,7 @@ export interface DepartmentConfigItem {
   configRoot: { id: number | string; version: number }
   enabled?: boolean
   schemeId?: number | string | null
-  evaluators?: unknown[]
+  evaluators?: DepartmentConfigEvaluator[]
   hierarchyComplete?: boolean
   relationComplete?: boolean
 }
@@ -92,8 +99,6 @@ export interface DirectoryRow extends FlatOrgRow {
   relationComplete: boolean
   conflictOrgIds: unknown[]
   conflictOrgNames: unknown[]
-  /** 满足 HierarchyConflictRow 约束（markHierarchyConflicts 泛型参与拓扑运算） */
-  [key: string]: unknown
 }
 
 /** markHierarchyConflicts 参与拓扑运算所需的最小行字段 */
@@ -102,7 +107,6 @@ export interface HierarchyConflictRow {
   upOrgId: unknown
   orgName?: unknown
   enabled?: unknown
-  [key: string]: unknown
 }
 
 /** 冲突预览覆盖项（校验参与草稿时把当前行视作启用） */
@@ -113,11 +117,13 @@ export interface HierarchyOverride {
 
 /** 部门系数方案列表行（enabledVersionId 是周期内生效内容版本 id 契约） */
 export interface DepartmentSchemeRow {
+  id?: number | string | null
   schemeId?: number | string | null
   name?: string | null
+  status?: string | null
   version?: number | null
+  rootVersion?: number | null
   enabledVersionId?: number | null
-  [key: string]: unknown
 }
 
 /** 方案下拉选项（value 只允许 enabledVersionId，根 id 仅作 key/展示） */
@@ -150,7 +156,7 @@ export function flattenOrganizationTree(
     depth: number,
     parentId: number | string | null
   ): void {
-    if (!node || node.orgId === null || node.orgId === undefined) return
+    if (!node || !isPresentValue(node.orgId)) return
     const nodeKey = keyOf(node.orgId)
     if (!nodeKey || visited[nodeKey]) return
     visited[nodeKey] = true
@@ -161,7 +167,7 @@ export function flattenOrganizationTree(
       orgName: node.shortName || node.fullName || '组织 ' + node.orgId,
       fullName: node.fullName || node.shortName || '',
       orgType: node.orgType,
-      upOrgId: explicitParent === null || explicitParent === undefined ? parentId : explicitParent,
+      upOrgId: !isPresentValue(explicitParent) ? parentId : explicitParent,
       depth: depth,
       treeState: node.state
     })
@@ -193,7 +199,12 @@ export function getDirectoryEligibility(
   reason: string
 } {
   let reason: string
-  if (!detail || keyOf(detail.orgId) !== keyOf(expectedOrgId)) {
+  if (
+    !isPresentValue(expectedOrgId) ||
+    !detail ||
+    !isPresentValue(detail.orgId) ||
+    keyOf(detail.orgId) !== keyOf(expectedOrgId)
+  ) {
     return {
       known: false,
       active: false,
@@ -202,8 +213,14 @@ export function getDirectoryEligibility(
       reason: '组织详情不可用，已禁止配置'
     }
   }
-  const active = Number(detail.state) === 1 && Number(detail.deleteMark) === 0
-  const temporary = Number(detail.type) === 1 || Number(detail.isVirtual) === 1
+  const active =
+    isPresentValue(detail.state) &&
+    Number(detail.state) === 1 &&
+    isPresentValue(detail.deleteMark) &&
+    Number(detail.deleteMark) === 0
+  const temporary =
+    (isPresentValue(detail.type) && Number(detail.type) === 1) ||
+    (isPresentValue(detail.isVirtual) && Number(detail.isVirtual) === 1)
   reason = ''
   if (!active) reason = '组织已停用或删除'
   else if (temporary) reason = '临时或虚拟组织不能参与'
@@ -221,11 +238,9 @@ function assertConfigItem(item: unknown): void {
   const record = item as DepartmentConfigItem | null
   if (
     !record ||
-    record.orgId === null ||
-    record.orgId === undefined ||
+    !isPresentValue(record.orgId) ||
     !record.configRoot ||
-    record.configRoot.id === null ||
-    record.configRoot.id === undefined ||
+    !isPresentValue(record.configRoot.id) ||
     !Number.isInteger(record.configRoot.version) ||
     (record.configRoot.version as number) < 0
   ) {
@@ -270,7 +285,7 @@ export function parseDepartmentConfigResult(
  */
 export function mergeDepartmentDirectory(
   tree: OrganizationNode[] | OrganizationNode | null | undefined,
-  detailByOrgId: Record<string, DirectoryDetail> | null | undefined,
+  detailByOrgId: Record<string, DirectoryDetail | null> | null | undefined,
   configItems: DepartmentConfigItem[] | null | undefined
 ): DirectoryRow[] {
   const directoryRows = flattenOrganizationTree(tree)
@@ -306,8 +321,8 @@ export function mergeDepartmentDirectory(
       configRoot: config ? { id: config.configRoot.id, version: config.configRoot.version } : null,
       expectedVersion: config ? config.configRoot.version : 0,
       enabled: config ? config.enabled === true : false,
-      // 契约字段缺省（undefined）与 null 对视图行同义，归一为 null 以匹配行类型
-      schemeId: config ? (config.schemeId ?? null) : null,
+      // 契约字段缺省（undefined）、null 与 Jackson 空串对视图行同义，归一为 null 以匹配行类型
+      schemeId: config && isPresentValue(config.schemeId) ? config.schemeId : null,
       evaluators: cloneEvaluators(config && config.evaluators),
       hierarchyComplete: config ? config.hierarchyComplete === true : false,
       relationComplete: config ? config.relationComplete === true : false,
@@ -328,7 +343,7 @@ function enabledSet(
   rows.forEach(function (row) {
     if (row.enabled) result[keyOf(row.orgId)] = true
   })
-  if (override && override.orgId !== null && override.orgId !== undefined) {
+  if (override && isPresentValue(override.orgId)) {
     const overrideKey = keyOf(override.orgId)
     if (override.enabled) result[overrideKey] = true
     else delete result[overrideKey]
@@ -355,8 +370,7 @@ export function markHierarchyConflicts<T extends HierarchyConflictRow>(
     let parentKey: string
     while (
       current &&
-      current.upOrgId !== null &&
-      current.upOrgId !== undefined &&
+      isPresentValue(current.upOrgId) &&
       Number(current.upOrgId) !== 0 &&
       depth < 50
     ) {
@@ -417,8 +431,7 @@ export function mapDepartmentSchemeOptions(
     if (identity.kind === 'INVALID') {
       return { ok: false, options: [] }
     }
-    const key =
-      row && row.schemeId !== null && row.schemeId !== undefined ? row.schemeId : 'row-' + i
+    const key = row && isPresentValue(row.schemeId) ? row.schemeId : 'row-' + i
     const nameText =
       row && row.name !== null && row.name !== undefined && row.name !== ''
         ? String(row.name)
@@ -445,12 +458,12 @@ export function schemeNameForVersion(
   schemes: DepartmentSchemeRow[] | null | undefined,
   versionId: unknown
 ): string | null {
+  if (!isPresentValue(versionId)) return null
   const rows = Array.isArray(schemes) ? schemes : []
   const match = rows.find(function (row) {
     return (
       row &&
-      row.enabledVersionId !== null &&
-      row.enabledVersionId !== undefined &&
+      isPresentValue(row.enabledVersionId) &&
       String(row.enabledVersionId) === String(versionId)
     )
   })

@@ -21,7 +21,8 @@ import { ElMessage } from 'element-plus'
 import type {
   TemplatePushCounts,
   TemplatePushPreview,
-  TemplatePushQuery
+  TemplatePushQuery,
+  TemplatePushResult
 } from '@/api/performance-v2-settings'
 import {
   HANDLING_PERIOD_UNAVAILABLE_MESSAGE,
@@ -32,6 +33,7 @@ import {
   withBoundedTimeout
 } from '@/modules/performance-shared'
 import { PERIOD_ENTRY_CLASS } from '@/modules/performance-shared'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 推送预览计数（缺省空对象） */
 const EMPTY_COUNTS: TemplatePushCounts = {}
@@ -55,7 +57,7 @@ export interface TemplatePushApi {
     templateId: string | number,
     body: { periodType: string; periodKey: string; confirm: boolean; reason: string },
     idempotencyKey?: string
-  ) => Promise<unknown>
+  ) => Promise<TemplatePushResult>
   discover: (params: { entryClass: string }) => Promise<unknown>
 }
 
@@ -121,7 +123,20 @@ const PUSH_ITEM_CATEGORIES = [
 ]
 
 export function useTemplatePush(options: UseTemplatePushOptions): UseTemplatePushReturn {
-  const messager = options.message || (ElMessage as unknown as TemplatePushMessager)
+  const messager: TemplatePushMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    info: (msg) => {
+      ElMessage.info(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const api = options.api
   const timeoutMs = options.requestTimeoutMs || PERIOD_REQUEST_TIMEOUT_MS
 
@@ -213,7 +228,10 @@ export function useTemplatePush(options: UseTemplatePushOptions): UseTemplatePus
 
   /** 加载预览（旧 loadPushPreview :1550-1589） */
   async function loadPreview(): Promise<void> {
-    if (currentTemplateId == null) return
+    if (!isPresentValue(currentTemplateId)) {
+      loading.value = false
+      return
+    }
     loading.value = true
     previewError.value = null
     try {
@@ -232,7 +250,12 @@ export function useTemplatePush(options: UseTemplatePushOptions): UseTemplatePus
       counts.value = (data && data.counts) || EMPTY_COUNTS
       items.value = (data && data.items) || null
       itemsTruncated.value = (data && data.itemsTruncated) === true
-      targetVersion.value = data ? (data.targetTemplateVersion ?? null) : null
+      targetVersion.value =
+        data &&
+        typeof data.targetTemplateVersion === 'number' &&
+        Number.isFinite(data.targetTemplateVersion)
+          ? data.targetTemplateVersion
+          : null
       // 预览响应确认解析出的权威目标；缺投影时保留发现值
       period.value = {
         periodType: (data && data.periodType) || period.value.periodType,
@@ -248,6 +271,15 @@ export function useTemplatePush(options: UseTemplatePushOptions): UseTemplatePus
   }
 
   function open(templateId: string | number, draft?: number | null): void {
+    if (!isPresentValue(templateId)) {
+      currentTemplateId = null
+      currentDraftVersion = null
+      visible.value = false
+      loading.value = false
+      submitting.value = false
+      previewError.value = null
+      return
+    }
     currentTemplateId = templateId
     currentDraftVersion = draft || null
     visible.value = true
@@ -286,7 +318,9 @@ export function useTemplatePush(options: UseTemplatePushOptions): UseTemplatePus
       messager.warning('请勾选确认')
       return
     }
-    if (currentTemplateId == null || !period.value.periodType || !period.value.periodKey) return
+    if (!isPresentValue(currentTemplateId) || !period.value.periodType || !period.value.periodKey) {
+      return
+    }
     submitting.value = true
     try {
       await api.push(currentTemplateId, {

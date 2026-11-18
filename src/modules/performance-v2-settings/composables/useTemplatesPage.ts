@@ -33,6 +33,7 @@ import type { TemplateDetail } from '@/api/performance-v2-settings'
 import { useTemplatePresets } from './useTemplatePresets'
 import { useTemplateDesigner } from './useTemplateDesigner'
 import { useTemplateSources } from './useTemplateSources'
+import { isPresentValue, pickNonEmptyId } from '../models/valueGuards'
 import type { UseTemplateDesignerReturn } from './useTemplateDesigner'
 import type { UseTemplatePresetsReturn } from './useTemplatePresets'
 import type { UseTemplateSourcesReturn } from './useTemplateSources'
@@ -62,7 +63,11 @@ export interface UseTemplatesPageOptions {
   /** 详情抽屉内的生命周期操作转发（旧 handleLifecycleFromDetail） */
   openLifecycleFromDetail: (payload: {
     action: 'enable' | 'disable' | 'delete'
-    record: { templateId: string | number; effectiveFromPeriod?: unknown }
+    record: {
+      templateId?: string | number
+      id?: string | number
+      effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
+    }
   }) => void
   /** 模板列表重载（旧 loadTemplates） */
   reloadTemplates: () => void
@@ -104,19 +109,31 @@ export interface UseTemplatesPageReturn {
     targetPeriod: { periodType: string; periodKey: string } | null
   ): void
   handleCreate(): void
-  handleCopy(record: { templateId: string | number; effectiveFromPeriod?: unknown }): void
-  handleEdit(record: { templateId: string | number }): void
-  handleViewDetail(record: { templateId: string | number }): void
+  handleCopy(record: {
+    templateId?: string | number
+    id?: string | number
+    effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
+  }): void
+  handleEdit(record: { templateId?: string | number; id?: string | number }): void
+  handleViewDetail(record: { templateId?: string | number; id?: string | number }): void
   handleEditFromDetail(templateId: string | number): void
   handleCopyFromDetail(templateId: string | number): void
   handleLifecycleFromDetail(payload: {
     action: 'enable' | 'disable' | 'delete'
-    record: { templateId: string | number; effectiveFromPeriod?: unknown }
+    record: {
+      templateId?: string | number
+      id?: string | number
+      effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
+    }
   }): void
   handlePresetCreate(): void
-  handlePresetEdit(record: { presetId: string | number }): void
-  handlePresetCopy(record: { presetId: string | number }): void
-  handlePresetDisable(record: { presetId: string | number; name?: string }): void
+  handlePresetEdit(record: { presetId?: string | number; id?: string | number }): void
+  handlePresetCopy(record: { presetId?: string | number; id?: string | number }): void
+  handlePresetDisable(record: {
+    presetId?: string | number
+    id?: string | number
+    name?: string
+  }): void
   handleOpenFrozenPresetModal(): void
   handleOpenSource(): void
   onSourceOrgChange(value: string | number | null): void
@@ -128,7 +145,7 @@ export function useTemplatesPage(options: UseTemplatesPageOptions): UseTemplates
   /* ============================ 母版管理 ============================ */
   const presets = useTemplatePresets({
     listApi: { list: listTemplatePresets },
-    disableApi: { get: getTemplatePreset, disable: disableTemplatePreset as never },
+    disableApi: { get: getTemplatePreset, disable: disableTemplatePreset },
     onRefreshNeeded: () => options.reloadPresets()
   })
 
@@ -139,16 +156,13 @@ export function useTemplatesPage(options: UseTemplatesPageOptions): UseTemplates
 
   const designer = useTemplateDesigner({
     api: {
-      // getTemplate 查询参数形参带索引签名（TemplateDetailQuery），与
-      // TemplatePeriodRef 结构不互通；包一层收敛为周期定位两字段，
-      // 请求口径与旧 getTemplate(id, { periodType, periodKey }) 一致
       getTemplate: (templateId, params) =>
         getTemplate(templateId, { periodType: params.periodType, periodKey: params.periodKey }),
       getTemplatePreset,
-      createTemplate: createTemplate as never,
-      updateTemplate: updateTemplate as never,
-      createTemplatePreset: createTemplatePreset as never,
-      updateTemplatePreset: updateTemplatePreset as never
+      createTemplate,
+      updateTemplate,
+      createTemplatePreset,
+      updateTemplatePreset
     },
     onSaved: (savedResourceId, targetPeriod) => handleDesignerSaved(savedResourceId, targetPeriod)
   })
@@ -229,7 +243,7 @@ export function useTemplatesPage(options: UseTemplatesPageOptions): UseTemplates
     } else {
       options.reloadTemplates()
     }
-    if (savedResourceId !== null && savedResourceId !== undefined) {
+    if (isPresentValue(savedResourceId)) {
       // 与列表刷新一起重读保存根的权威详情，绝不让保存前状态残留
       currentTemplateId.value = savedResourceId
       drawerDetail.value = null
@@ -242,35 +256,46 @@ export function useTemplatesPage(options: UseTemplatesPageOptions): UseTemplates
   }
 
   function handleCopy(record: {
-    templateId: string | number
-    effectiveFromPeriod?: unknown
+    templateId?: string | number
+    id?: string | number
+    effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
   }): void {
-    const source = record.effectiveFromPeriod as
-      { periodType?: string; periodKey?: string } | null | undefined
+    const copyFromId = pickNonEmptyId(record.templateId, record.id)
+    if (copyFromId == null) return
+    const source = record.effectiveFromPeriod
     const copySourcePeriod =
       source && source.periodType && source.periodKey
         ? { periodType: source.periodType, periodKey: source.periodKey }
         : currentPeriodRef()
-    openDesigner({ copyFromId: record.templateId, copySourcePeriod })
+    openDesigner({
+      copyFromId,
+      copySourcePeriod
+    })
   }
 
-  function handleEdit(record: { templateId: string | number }): void {
-    openDesigner({ templateId: record.templateId })
+  function handleEdit(record: { templateId?: string | number; id?: string | number }): void {
+    const templateId = pickNonEmptyId(record.templateId, record.id)
+    if (templateId == null) return
+    openDesigner({ templateId })
   }
 
-  function handleViewDetail(record: { templateId: string | number }): void {
-    currentTemplateId.value = record.templateId
+  function handleViewDetail(record: { templateId?: string | number; id?: string | number }): void {
+    const templateId = pickNonEmptyId(record.templateId, record.id)
+    if (templateId == null) return
+    currentTemplateId.value = templateId
     // 新开抽屉必走权威 GET：写成功快照绝不能冒充新根的详情
     drawerDetail.value = null
     detailVisible.value = true
   }
 
   function handleEditFromDetail(templateId: string | number): void {
+    if (!isPresentValue(templateId)) return
     detailVisible.value = false
     openDesigner({ templateId })
   }
 
   function handleCopyFromDetail(templateId: string | number): void {
+    if (!isPresentValue(templateId)) return
     detailVisible.value = false
     // 详情读取范围即页面周期；目标周期另选
     openDesigner({ copyFromId: templateId, copySourcePeriod: currentPeriodRef() })
@@ -278,7 +303,11 @@ export function useTemplatesPage(options: UseTemplatesPageOptions): UseTemplates
 
   function handleLifecycleFromDetail(payload: {
     action: 'enable' | 'disable' | 'delete'
-    record: { templateId: string | number; effectiveFromPeriod?: unknown }
+    record: {
+      templateId?: string | number
+      id?: string | number
+      effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
+    }
   }): void {
     // 抽屉内操作转页面生命周期管道（视图注入 useTemplateLifecycle.open）
     options.openLifecycleFromDetail(payload)
@@ -289,16 +318,35 @@ export function useTemplatesPage(options: UseTemplatesPageOptions): UseTemplates
     openDesigner({ presetMode: true, presetId: null, presetCopyFromId: null })
   }
 
-  function handlePresetEdit(record: { presetId: string | number }): void {
-    openDesigner({ presetMode: true, presetId: record.presetId, presetCopyFromId: null })
+  function handlePresetEdit(record: { presetId?: string | number; id?: string | number }): void {
+    const presetId = pickNonEmptyId(record.presetId, record.id)
+    if (presetId == null) return
+    openDesigner({
+      presetMode: true,
+      presetId,
+      presetCopyFromId: null
+    })
   }
 
-  function handlePresetCopy(record: { presetId: string | number }): void {
-    openDesigner({ presetMode: true, presetId: null, presetCopyFromId: record.presetId })
+  function handlePresetCopy(record: { presetId?: string | number; id?: string | number }): void {
+    const presetCopyFromId = pickNonEmptyId(record.presetId, record.id)
+    if (presetCopyFromId == null) return
+    openDesigner({
+      presetMode: true,
+      presetId: null,
+      presetCopyFromId
+    })
   }
 
-  function handlePresetDisable(record: { presetId: string | number; name?: string }): void {
-    void presets.openDisable(record.presetId, record.name || '')
+  function handlePresetDisable(record: {
+    presetId?: string | number
+    id?: string | number
+    name?: string
+  }): void {
+    const id = pickNonEmptyId(record.presetId, record.id)
+    if (id != null) {
+      void presets.openDisable(id, record.name || '')
+    }
   }
 
   function handleOpenFrozenPresetModal(): void {

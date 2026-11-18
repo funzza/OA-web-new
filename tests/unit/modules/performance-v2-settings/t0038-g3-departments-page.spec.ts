@@ -107,22 +107,27 @@ beforeEach(function () {
   vi.clearAllMocks()
   vi.mocked(generateIdempotencyKey).mockReturnValue('key-fixed')
   vi.mocked(discoverPeriods).mockResolvedValue({
-    items: PERIODS,
-    serverDefault: PERIODS[0]
-  } as unknown as Awaited<ReturnType<typeof discoverPeriods>>)
+    code: 0,
+    msg: 'ok',
+    data: { items: PERIODS, serverDefault: PERIODS[0] }
+  })
   vi.mocked(getDepartmentConfig).mockResolvedValue(CONFIG_ROWS)
   vi.mocked(getOrganizationTree).mockResolvedValue(TREE)
   vi.mocked(getOrganizationDetail).mockImplementation(function (orgId) {
-    const details: Record<string, unknown> = {
+    const details: Record<
+      string,
+      { orgId: number; state: number; deleteMark: number; type: number; isVirtual: number }
+    > = {
       '1': { orgId: 1, state: 1, deleteMark: 0, type: 0, isVirtual: 0 },
       '2': { orgId: 2, state: 1, deleteMark: 0, type: 1, isVirtual: 0 }
     }
-    return Promise.resolve((details[String(orgId)] as never) ?? null)
+    return Promise.resolve(details[String(orgId)] ?? null)
   })
   vi.mocked(listDepartmentSchemes).mockResolvedValue({
     items: SCHEME_ROWS,
+    total: SCHEME_ROWS.length,
     hasNext: false
-  } as unknown as Awaited<ReturnType<typeof listDepartmentSchemes>>)
+  })
   vi.mocked(getMutualRelations).mockResolvedValue({
     version: 0,
     participantOrgIds: [1, 2],
@@ -172,7 +177,7 @@ describe('T-0038 G3 页面数据流（对照旧 Departments.vue:569-662,465-509�
       code: 0,
       message: 'success',
       data: { items: PERIODS, serverDefault: PERIODS[0] }
-    } as unknown as Awaited<ReturnType<typeof discoverPeriods>>)
+    })
     const { page } = await createPage()
     expect(page.periodDiscovery.error).toBeNull()
     expect(page.periodDiscovery.discovered).toBe(true)
@@ -201,8 +206,9 @@ describe('T-0038 G3 页面数据流（对照旧 Departments.vue:569-662,465-509�
   it('方案契约破坏（enabledVersionId 非法）→ 整页失败降级，绝不静默过滤（旧 :584-586）', async function () {
     vi.mocked(listDepartmentSchemes).mockResolvedValueOnce({
       items: [{ schemeId: 's1', name: 'X' }],
+      total: 1,
       hasNext: false
-    } as unknown as Awaited<ReturnType<typeof listDepartmentSchemes>>)
+    })
     const { page } = await createPage()
     expect(page.schemeLoadError.value).toBe('部门方案加载失败')
     expect(page.schemes.value).toEqual([])

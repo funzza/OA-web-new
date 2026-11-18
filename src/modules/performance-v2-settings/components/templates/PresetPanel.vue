@@ -47,20 +47,20 @@
         @update:model-value="onNameInput"
       >
         <template #append>
-          <el-button icon="el-icon-search" :disabled="!!error" @click="onSearch"></el-button>
+          <el-button :icon="Search" :disabled="!!error" @click="onSearch"></el-button>
         </template>
       </el-input>
       <el-button
         v-if="canWrite"
         type="primary"
-        icon="el-icon-plus"
+        :icon="Plus"
         size="small"
         :disabled="!!error"
         @click="$emit('create')"
       >
         新建标准母版
       </el-button>
-      <el-button icon="el-icon-refresh" size="small" @click="$emit('refresh')">刷新</el-button>
+      <el-button :icon="Refresh" size="small" @click="$emit('refresh')">刷新</el-button>
     </div>
 
     <el-alert
@@ -107,9 +107,11 @@
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 'ENABLED' && canWrite">
-            <el-button type="text" size="small" @click="$emit('edit', row)">编辑</el-button>
-            <el-button type="text" size="small" @click="$emit('copy', row)">复制</el-button>
-            <el-button type="text" size="small" @click="$emit('disable', row)">停用</el-button>
+            <el-button link type="primary" size="small" @click="$emit('edit', row)">编辑</el-button>
+            <el-button link type="primary" size="small" @click="$emit('copy', row)">复制</el-button>
+            <el-button link type="primary" size="small" @click="$emit('disable', row)"
+              >停用</el-button
+            >
           </template>
           <span v-else-if="row.status === 'DISABLED'" class="staff-cell-muted"
             >已停用，仅供查看</span
@@ -146,8 +148,11 @@
  * 名称键入只回写过滤器值（旧 v-model 语义），重载只由 Enter / 清空 / 搜索
  * 按钮触发（旧 :314-325 无逐键重载路径）。
  */
+import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import type { TemplatePresetListItem } from '@/api/performance-v2-settings'
+
 const props = defineProps<{
-  items: Array<Record<string, unknown>>
+  items: TemplatePresetListItem[]
   loading: boolean
   error: string | null
   pagination: { current: number; pageSize: number; total: number }
@@ -162,9 +167,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'create'): void
-  (e: 'edit', row: Record<string, unknown>): void
-  (e: 'copy', row: Record<string, unknown>): void
-  (e: 'disable', row: Record<string, unknown>): void
+  (e: 'edit', row: TemplatePresetListItem): void
+  (e: 'copy', row: TemplatePresetListItem): void
+  (e: 'disable', row: TemplatePresetListItem): void
   (e: 'retryFrozen'): void
   (e: 'refresh'): void
   (e: 'filterChange', value?: string): void

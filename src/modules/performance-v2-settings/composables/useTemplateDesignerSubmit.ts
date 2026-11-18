@@ -9,7 +9,7 @@
  * 冻结纪律：未知结果冻结**精确的已装配命令**，只允许同键逐字重放；stale 必须
  * 重读权威详情成功且用户显式勾选后，才用刷新 rootVersion + 新键重建命令。
  */
-import type { Ref } from 'vue'
+import type { ComputedRef, Ref } from 'vue'
 import {
   isStaleVersionError,
   isUnknownResultError,
@@ -27,17 +27,31 @@ import {
   resolveSubmitPeriod,
   type TemplateDesignerCommand
 } from './templateDesignerCommands'
-import type { TemplatePeriodRef } from '../models/template-model'
+import type {
+  TemplateCreateBody,
+  TemplatePeriodRef,
+  TemplateUpdateBody
+} from '../models/template-model'
+import type { PresetCreateBody, PresetUpdateBody } from '../models/template-preset-model'
 import type { TemplateDetail, TemplatePresetDetail } from '@/api/performance-v2-settings'
+import type { VFormDocument } from '@/flow/dynamic-form'
 
 /** 设计器 api 注入面（本文件与 useTemplateDesigner 共用） */
 export interface TemplateDesignerApi {
   getTemplate: (templateId: string | number, params: TemplatePeriodRef) => Promise<TemplateDetail>
   getTemplatePreset: (presetId: string | number) => Promise<TemplatePresetDetail>
-  createTemplate: (body: unknown, key: string) => Promise<unknown>
-  updateTemplate: (templateId: string | number, body: unknown, key: string) => Promise<unknown>
-  createTemplatePreset: (body: unknown, key: string) => Promise<unknown>
-  updateTemplatePreset: (presetId: string | number, body: unknown, key: string) => Promise<unknown>
+  createTemplate: (body: TemplateCreateBody, key: string) => Promise<unknown>
+  updateTemplate: (
+    templateId: string | number,
+    body: TemplateUpdateBody,
+    key: string
+  ) => Promise<unknown>
+  createTemplatePreset: (body: PresetCreateBody, key: string) => Promise<unknown>
+  updateTemplatePreset: (
+    presetId: string | number,
+    body: PresetUpdateBody,
+    key: string
+  ) => Promise<unknown>
 }
 
 /** 提示注入面（本文件与 useTemplateDesigner 共用） */
@@ -50,10 +64,14 @@ export interface TemplateDesignerMessager {
 /** 提交管道所需的状态面（由 useTemplateDesigner 提供） */
 export interface DesignerSubmitState {
   name: Ref<string>
-  document: Ref<unknown>
+  document: Ref<VFormDocument | null>
   input: Ref<{
+    visible?: boolean
     presetMode?: boolean
     period?: TemplatePeriodRef | null
+    copySourcePeriod?: TemplatePeriodRef | null
+    copyFromId?: string | number | null
+    presetCopyFromId?: string | number | null
     templateId?: string | number | null
     presetId?: string | number | null
   }>
@@ -62,7 +80,7 @@ export interface DesignerSubmitState {
   loading: Ref<boolean>
   isCopy: Ref<boolean>
   writableTargetPeriods: Ref<Array<{ periodType: string; periodKey: string }>>
-  operation: Ref<string>
+  operation: ComputedRef<string> | Ref<string>
   replayPending: Ref<TemplateDesignerCommand | null>
   stalePending: Ref<boolean>
   staleReady: Ref<boolean>
@@ -87,21 +105,25 @@ export interface DesignerSubmitState {
 export interface DesignerSubmitDeps {
   state: DesignerSubmitState
   api: {
-    createTemplate: (body: unknown, key: string) => Promise<unknown>
-    updateTemplate: (templateId: string | number, body: unknown, key: string) => Promise<unknown>
-    createTemplatePreset: (body: unknown, key: string) => Promise<unknown>
+    createTemplate: (body: TemplateCreateBody, key: string) => Promise<unknown>
+    updateTemplate: (
+      templateId: string | number,
+      body: TemplateUpdateBody,
+      key: string
+    ) => Promise<unknown>
+    createTemplatePreset: (body: PresetCreateBody, key: string) => Promise<unknown>
     updateTemplatePreset: (
       presetId: string | number,
-      body: unknown,
+      body: PresetUpdateBody,
       key: string
     ) => Promise<unknown>
     getTemplate: (
       templateId: string | number,
       params: TemplatePeriodRef
-    ) => Promise<{ rootVersion?: number; status?: string }>
+    ) => Promise<{ rootVersion?: number | null; status?: string }>
     getTemplatePreset: (
       presetId: string | number
-    ) => Promise<{ rootVersion?: number; status?: string }>
+    ) => Promise<{ rootVersion?: number | null; status?: string }>
   }
   message: {
     success(message: string): void
@@ -131,11 +153,19 @@ export function createDesignerSubmitPipeline(deps: DesignerSubmitDeps): {
       const envelope =
         command.kind === 'preset'
           ? command.method === 'PUT'
-            ? await api.updateTemplatePreset(id as string | number, command.body, command.key)
-            : await api.createTemplatePreset(command.body, command.key)
+            ? await api.updateTemplatePreset(
+                id as string | number,
+                command.body as PresetUpdateBody,
+                command.key
+              )
+            : await api.createTemplatePreset(command.body as PresetCreateBody, command.key)
           : command.method === 'PUT'
-            ? await api.updateTemplate(id as string | number, command.body, command.key)
-            : await api.createTemplate(command.body, command.key)
+            ? await api.updateTemplate(
+                id as string | number,
+                command.body as TemplateUpdateBody,
+                command.key
+              )
+            : await api.createTemplate(command.body as TemplateCreateBody, command.key)
       const savedResourceId = resolveSavedResourceId(envelope, command)
       state.submitting.value = false
       state.replayPending.value = null
@@ -265,7 +295,7 @@ export function createDesignerSubmitPipeline(deps: DesignerSubmitDeps): {
             ? 'copy'
             : 'create',
       name: state.name.value,
-      document: state.document.value as never,
+      document: state.document.value as VFormDocument,
       targetPeriod: validated.targetPeriod,
       templateId: state.input.value.templateId ?? null,
       rootVersion: state.currentRootVersion(),
@@ -286,7 +316,7 @@ export function createDesignerSubmitPipeline(deps: DesignerSubmitDeps): {
             ? 'preset-copy'
             : 'preset-create',
       name: state.name.value,
-      document: state.document.value as never,
+      document: state.document.value as VFormDocument,
       presetId: state.input.value.presetId ?? null,
       rootVersion: state.currentRootVersion(),
       key: deps.generateKey()

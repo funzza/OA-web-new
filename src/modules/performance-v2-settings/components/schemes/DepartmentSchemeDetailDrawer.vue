@@ -3,6 +3,7 @@
     :model-value="visible"
     title="方案详情"
     size="720px"
+    append-to-body
     :destroy-on-close="true"
     @update:model-value="handleVisibleChange"
   >
@@ -20,15 +21,19 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="当前版本">v{{ scheme.version }}</el-descriptions-item>
-          <el-descriptions-item label="根版本">{{ scheme.rootVersion }}</el-descriptions-item>
-          <el-descriptions-item label="连续月阈值"
-            >{{ scheme.threshold }} 个月</el-descriptions-item
-          >
+          <el-descriptions-item label="根版本">{{
+            isPresentValue(scheme.rootVersion) ? scheme.rootVersion : '-'
+          }}</el-descriptions-item>
+          <el-descriptions-item label="连续月阈值">{{
+            isPresentValue(scheme.threshold) ? `${scheme.threshold} 个月` : '-'
+          }}</el-descriptions-item>
           <el-descriptions-item label="关联部门"
             >{{ scheme.associatedCount || 0 }} 个</el-descriptions-item
           >
           <el-descriptions-item label="生效周期">
-            <span v-if="scheme.effectiveFromPeriod">
+            <span
+              v-if="scheme.effectiveFromPeriod && formatPeriodLabel(scheme.effectiveFromPeriod)"
+            >
               {{ formatPeriodLabel(scheme.effectiveFromPeriod) }}
             </span>
             <span v-else>-</span>
@@ -84,7 +89,7 @@
           <el-timeline>
             <el-timeline-item
               v-for="(entry, idx) in lifecycleHistory"
-              :key="entry.sequenceNo ?? idx"
+              :key="isPresentValue(entry.sequenceNo) ? entry.sequenceNo : idx"
               :type="getLifecycleType(entry.command)"
               :timestamp="formatDateTime(entry.createdAtUtc)"
               placement="top"
@@ -161,22 +166,19 @@
 import { computed, ref, watch } from 'vue'
 import { InfoFilled } from '@element-plus/icons-vue'
 import { getDepartmentScheme } from '@/api/performance-v2-settings'
-import type { PeriodRef, SchemeDetailQuery, SchemeRecord } from '@/api/performance-v2-settings'
+import type {
+  PeriodRef,
+  SchemeDetailQuery,
+  SchemeLifecycleEntry,
+  SchemeRecord
+} from '@/api/performance-v2-settings'
 import {
   formatPeriodLabel,
   getStatusLabel,
   getStatusType,
   recordSchemeId
 } from '../../composables/useDepartmentSchemes'
-
-/** 生命周期历史条目（后端 PerformanceV2ConfigLifecycleEntry 消费字段） */
-interface LifecycleHistoryEntry {
-  sequenceNo?: number | null
-  command?: string | null
-  targetVersion?: number | null
-  effectiveFromPeriod?: PeriodRef | null
-  createdAtUtc?: string | null
-}
+import { isPresentValue } from '../../models/valueGuards'
 
 const props = defineProps<{
   /** 抽屉可见性（v-model:visible） */
@@ -258,13 +260,17 @@ const availableVersions = computed<number[]>(function () {
 })
 
 /** 生命周期历史（SchemeRecord 透传字段，缺失按空数组） */
-const lifecycleHistory = computed<LifecycleHistoryEntry[]>(function () {
-  return (scheme.value?.lifecycleHistory as LifecycleHistoryEntry[] | undefined) || []
+const lifecycleHistory = computed<SchemeLifecycleEntry[]>(function () {
+  return scheme.value?.lifecycleHistory || []
 })
+
+/** 单调请求序号，防止上一会话或上一版本的慢响应覆盖当前抽屉 */
+let loadSeq = 0
 
 /** 详情读取（旧 :118-133）：periodType/periodKey 必带，历史版本附加 version */
 function loadDetail(): void {
-  if (props.schemeId === null || props.schemeId === undefined || props.schemeId === '') return
+  if (!isPresentValue(props.schemeId)) return
+  const seq = ++loadSeq
   loading.value = true
   error.value = null
   const params: SchemeDetailQuery = {
@@ -274,10 +280,12 @@ function loadDetail(): void {
   if (viewVersion.value !== null) params.version = viewVersion.value
   getDepartmentScheme(props.schemeId, params).then(
     function (data) {
+      if (seq !== loadSeq) return
       scheme.value = data
       loading.value = false
     },
     function () {
+      if (seq !== loadSeq) return
       loading.value = false
       // 普通读：全局拦截器已展示后端 message；页面仅保留通用失败态
       error.value = '部门方案详情加载失败，请重试'

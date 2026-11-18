@@ -20,6 +20,7 @@ import {
   type CandidateRow,
   type ListChecksView
 } from '../models/publication-group-core'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 注入选项 */
 export interface UseGroupListOptions {
@@ -62,9 +63,7 @@ export function useGroupList(options: UseGroupListOptions) {
         items.value = payload.items || []
         pagination.total = payload.total || 0
         pagination.hasNext = payload.hasNext === true
-        checks.value = parseListChecks(
-          (payload.checks || null) as Record<string, unknown> | null | undefined
-        )
+        checks.value = parseListChecks(payload.checks || null)
         listLoading.value = false
         return payload
       },
@@ -99,9 +98,10 @@ export function useGroupList(options: UseGroupListOptions) {
 
   /** 从当前列表页解析组行（重复入组跳转用，旧 :1199-1203） */
   function groupRowOnPage(groupId: unknown): PublicationGroupItem | null {
+    if (!isPresentValue(groupId)) return null
     return (
       items.value.find(function (item) {
-        return String(item.groupId) === String(groupId)
+        return isPresentValue(item.groupId) && String(item.groupId) === String(groupId)
       }) || null
     )
   }

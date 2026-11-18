@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import type { TemplatePushPreview } from '@/api/performance-v2-settings'
 import { useTemplatePush } from '@/modules/performance-v2-settings/composables/useTemplatePush'
 
 const TARGET = { periodType: 'MONTHLY', periodKey: '2026-09' }
@@ -25,7 +26,7 @@ function handlingEnvelope(target: unknown): unknown {
 }
 
 /** 预览响应 */
-function preview(overrides: Record<string, unknown> = {}): unknown {
+function preview(overrides: Partial<TemplatePushPreview> = {}): TemplatePushPreview {
   return {
     counts: {
       noForm: 2,
@@ -37,7 +38,7 @@ function preview(overrides: Record<string, unknown> = {}): unknown {
       protectedForms: 0,
       alreadyOnTargetForms: 0,
       impactedStaff: 4,
-      ...(overrides.counts as Record<string, unknown> | undefined)
+      ...overrides.counts
     },
     items: {
       noForm: [{ staffId: 1, staffName: '张三' }, { staffId: 2 }],
@@ -58,30 +59,31 @@ function preview(overrides: Record<string, unknown> = {}): unknown {
 function harness(
   options: {
     discover?: () => Promise<unknown>
-    previewData?: unknown
+    previewData?: TemplatePushPreview
     failPreview?: boolean
     failPush?: boolean
   } = {}
 ) {
   const message = { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() }
   const pushes: unknown[] = []
+  const api = {
+    discover: vi.fn(options.discover || (async () => handlingEnvelope(TARGET))),
+    preview: vi.fn(async () => {
+      if (options.failPreview) throw new Error('preview failed')
+      return options.previewData ?? preview()
+    }),
+    push: vi.fn(async (_id: unknown, body: unknown) => {
+      pushes.push(body)
+      if (options.failPush) throw new Error('push failed')
+      return {}
+    })
+  }
   const push = useTemplatePush({
-    api: {
-      discover: (options.discover || (async () => handlingEnvelope(TARGET))) as never,
-      preview: vi.fn(async () => {
-        if (options.failPreview) throw new Error('preview failed')
-        return (options.previewData ?? preview()) as never
-      }),
-      push: vi.fn(async (_id: unknown, body: unknown) => {
-        pushes.push(body)
-        if (options.failPush) throw new Error('push failed')
-        return {}
-      })
-    },
+    api,
     message,
     onPushSuccess: vi.fn()
   })
-  return { push, message, pushes }
+  return { push, message, pushes, api }
 }
 
 describe('HANDLING 权威目标与 fail closed', () => {
@@ -122,7 +124,7 @@ describe('HANDLING 权威目标与 fail closed', () => {
   it('预览失败（无 message 的传输失败）→ 兜底文案', async () => {
     const push2 = useTemplatePush({
       api: {
-        discover: (async () => handlingEnvelope(TARGET)) as never,
+        discover: async () => handlingEnvelope(TARGET),
         preview: vi.fn(async () => {
           throw {}
         }),
@@ -134,6 +136,23 @@ describe('HANDLING 权威目标与 fail closed', () => {
     await flushPromises()
     await flushPromises()
     expect(push2.previewError.value).toBe('影响预览加载失败，请重试')
+  })
+
+  it("open('', ...) 时 fail closed，不调用 api.preview 也不调用 api.push", async () => {
+    const h = harness()
+    h.push.open('', null)
+    await flushPromises()
+    await flushPromises()
+    expect(h.push.visible.value).toBe(false)
+    expect(h.push.loading.value).toBe(false)
+    expect(h.api.discover).not.toHaveBeenCalled()
+    expect(h.api.preview).not.toHaveBeenCalled()
+    h.push.reason.value = '组织调整'
+    h.push.confirmed.value = true
+    await h.push.confirm()
+    await flushPromises()
+    expect(h.api.push).not.toHaveBeenCalled()
+    expect(h.pushes).toHaveLength(0)
   })
 })
 
@@ -298,7 +317,7 @@ describe('确认推送', () => {
   it('预览失败文案带兜底（传输失败无 Result.message）', async () => {
     const push2 = useTemplatePush({
       api: {
-        discover: (async () => handlingEnvelope(TARGET)) as never,
+        discover: async () => handlingEnvelope(TARGET),
         preview: vi.fn(async () => {
           throw {}
         }),

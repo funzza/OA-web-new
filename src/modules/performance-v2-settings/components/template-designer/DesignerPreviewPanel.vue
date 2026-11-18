@@ -29,9 +29,8 @@
  * TemplateDetail.vue:73-79）。渲染只读，不回写文档。
  */
 import { ref, watch } from 'vue'
-import { tryNormalizeVFormDocument } from '@/flow/dynamic-form'
-import { VFormJsonRenderer } from '@/flow/dynamic-form'
-import type { VFormDocument } from '@/flow/dynamic-form'
+import { tryNormalizeVFormDocument, VFormJsonRenderer } from '@/flow/dynamic-form'
+import type { VFormDataModel, VFormDocument } from '@/flow/dynamic-form'
 
 const props = defineProps<{
   /** 生成的 formJson 文档 */
@@ -43,8 +42,8 @@ const renderError = ref<string | null>(null)
 // 归一化产物即 T-0035 渲染层的 VFormDocument 契约（tryNormalizeVFormDocument
 // 的 document 字段），此处显式窄型，使 :form-json 绑定与渲染层 prop 对齐
 const renderFormJson = ref<VFormDocument | null>(null)
-const renderFormData = ref<Record<string, unknown>>({})
-const renderOptionData = ref<Record<string, unknown>>({})
+const renderFormData = ref<VFormDataModel>({})
+const renderOptionData = ref<VFormDataModel>({})
 
 function setupRender(): void {
   const doc = props.document

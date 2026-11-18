@@ -56,6 +56,7 @@ import type {
 } from '../models/completeness-groups'
 import type {
   PreflightCommand,
+  PreflightConfirmOptions,
   PreflightPeriodRef,
   UsePreflightOptions,
   UsePreflightReturn
@@ -117,7 +118,7 @@ export function usePreflight(options: UsePreflightOptions): UsePreflightReturn {
   const generateKey = options.generateIdempotencyKey || defaultGenerateIdempotencyKey
   const confirmFn =
     options.confirm ||
-    ((message: string, title: string, confirmOptions?: Record<string, unknown>) =>
+    ((message: string, title: string, confirmOptions?: PreflightConfirmOptions) =>
       ElMessageBox.confirm(message, title, confirmOptions))
 
   // 权限（旧 :384-386，进入页面时一次性判定）
@@ -278,7 +279,7 @@ export function usePreflight(options: UsePreflightOptions): UsePreflightReturn {
       function (data) {
         if (!acceptCheckResponse(seq, period)) return
         preflightLoading.value = false
-        preflightResult.value = data as PreflightResultData
+        preflightResult.value = data
         preflightResultPeriod.value = period
         currentCommand = null
       },
@@ -332,7 +333,7 @@ export function usePreflight(options: UsePreflightOptions): UsePreflightReturn {
       function (data) {
         if (!acceptCheckResponse(seq, period)) return
         preflightLoading.value = false
-        preflightResult.value = data as PreflightResultData
+        preflightResult.value = data
         preflightResultPeriod.value = period
         currentCommand = null
       },

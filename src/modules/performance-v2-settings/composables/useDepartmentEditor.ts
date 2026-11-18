@@ -66,6 +66,7 @@ import {
   type DirectoryRow,
   type OrganizationNode
 } from '../models/department-config-tree'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 编辑器模式（旧 editorMode，旧 :414） */
 export type DepartmentEditorMode = 'participation' | 'evaluators'
@@ -156,7 +157,7 @@ export function useDepartmentEditor(deps: DepartmentEditorDeps): DepartmentEdito
   /** 权威行回填（旧 :893-912 applyAuthoritativeItem） */
   function applyAuthoritativeItem(item: unknown): void {
     const record = item as DepartmentConfigItem | null | undefined
-    if (!record || record.orgId === null || record.orgId === undefined) {
+    if (!record || !isPresentValue(record.orgId)) {
       throw new Error('missing item')
     }
     const next: DepartmentConfigItem[] = []
@@ -173,8 +174,7 @@ export function useDepartmentEditor(deps: DepartmentEditorDeps): DepartmentEdito
     deps.configItems.value = next
     deps.departments.value = mergeDepartmentDirectory(
       deps.organizationTree.value,
-      // 状态侧允许 null 值（详情加载失败的行），模型入参签名收紧为非空值类型
-      deps.detailByOrgId.value as unknown as Record<string, DirectoryDetail>,
+      deps.detailByOrgId.value,
       deps.configItems.value
     )
   }

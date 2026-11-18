@@ -10,7 +10,7 @@
  * 后端未启动（D19）：api 一律 vi.fn 注入，不依赖真实网络。
  */
 import { describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import {
   buildBatchPayload,
   buildConfigPayload,
@@ -62,8 +62,15 @@ import {
   transferFailureText
 } from '@/modules/performance-v2-settings/models/scheme-membership-model'
 import { useSchemeLifecycle } from '@/modules/performance-v2-settings/composables/useSchemeLifecycle'
-import type { SchemeLifecycleApi } from '@/modules/performance-v2-settings/composables/useSchemeLifecycle'
+import type {
+  LifecycleDialogExposed,
+  SchemeLifecycleApi
+} from '@/modules/performance-v2-settings/composables/useSchemeLifecycle'
 import { useOptionList } from '@/modules/performance-v2-settings/composables/useOptionList'
+import {
+  isPresentValue,
+  pickNonEmptyId
+} from '@/modules/performance-v2-settings/models/valueGuards'
 
 /** 构造保留失败 Result（performance-shared resultReasons 契约形状） */
 function failedResult(reasonCode: string, message = '操作失败'): unknown {
@@ -272,10 +279,9 @@ describe('T-0038 就绪与展示投影（旧 employeeConfigModel.js:294-461）',
   it('姓名解析：live 名优先、快照兜底、绝不从 id 捏造', () => {
     expect(resolveStaffDisplayName({ staffName: '张三', staffNameSnapshot: '快照' })).toBe('张三')
     expect(resolveStaffDisplayName({ staffName: '', staffNameSnapshot: '快照' })).toBe('快照')
-    // 仅携带 staffId 的行（cast：真实行形状超集，验证绝不从 id 捏造姓名）
-    expect(
-      resolveStaffDisplayName({ staffId: 9 } as unknown as { staffName?: string | null })
-    ).toBe('')
+    // 仅携带 staffId 的行（真实行形状超集，验证绝不从 id 捏造姓名）
+    const idOnlyRow: { staffId?: number; staffName?: string | null } = { staffId: 9 }
+    expect(resolveStaffDisplayName(idOnlyRow)).toBe('')
     expect(resolveStaffDisplayName(null)).toBe('')
     expect(resolveEvaluatorDisplayName({ nameSnapshot: ' 李四 ', staffName: '遗留' })).toBe('李四')
     expect(resolveEvaluatorDisplayName({ staffName: '遗留' })).toBe('遗留')
@@ -799,7 +805,7 @@ describe('T-0038 useSchemeLifecycle 错误分流（旧 PersonalSchemes.vue:479-5
         error: ReturnType<typeof vi.fn>
       }
       onRefreshNeeded?: () => void
-      dialogRef?: { value: { endSubmit: ReturnType<typeof vi.fn> } | null }
+      dialogRef?: Ref<LifecycleDialogExposed | null>
     } = {}
   ) {
     const apiMocks: MockedLifecycleApi = {
@@ -808,10 +814,12 @@ describe('T-0038 useSchemeLifecycle 错误分流（旧 PersonalSchemes.vue:479-5
       delete: vi.fn().mockResolvedValue({}),
       ...overrides.api
     }
-    const api = apiMocks as unknown as SchemeLifecycleApi
+    const api: SchemeLifecycleApi = apiMocks
     const message = overrides.message || { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
     const dialogRef =
-      overrides.dialogRef !== undefined ? overrides.dialogRef : { value: { endSubmit: vi.fn() } }
+      overrides.dialogRef !== undefined
+        ? overrides.dialogRef
+        : ref<LifecycleDialogExposed | null>({ endSubmit: vi.fn() })
     return {
       api: apiMocks,
       message,
@@ -820,7 +828,7 @@ describe('T-0038 useSchemeLifecycle 错误分流（旧 PersonalSchemes.vue:479-5
         api,
         getPeriodParams: () => period,
         message,
-        dialogRef: dialogRef as never,
+        dialogRef,
         generateIdempotencyKey: () => 'key-fixed',
         onRefreshNeeded: overrides.onRefreshNeeded
       })
@@ -978,11 +986,33 @@ describe('T-0038 useSchemeLifecycle 错误分流（旧 PersonalSchemes.vue:479-5
 
   it('提交终态经 dialogRef.endSubmit 复位按钮 loading', async () => {
     const endSubmit = vi.fn()
-    const { lifecycle } = buildLifecycle({ dialogRef: { value: { endSubmit } } })
+    const { lifecycle } = buildLifecycle({
+      dialogRef: ref<LifecycleDialogExposed | null>({ endSubmit })
+    })
     lifecycle.open('enable', record)
     await lifecycle.handleConfirm({ reason: '', confirmed: true })
     expect(endSubmit).toHaveBeenCalled()
     expect(lifecycle.submitting.value).toBe(false)
+  })
+})
+
+describe('valueGuards（Jackson null -> "" 空串与主键防退化守卫）', () => {
+  it('isPresentValue：空串/null/undefined 返回 false，数值 0 与非空标量返回 true', () => {
+    expect(isPresentValue('')).toBe(false)
+    expect(isPresentValue(null)).toBe(false)
+    expect(isPresentValue(undefined)).toBe(false)
+    expect(isPresentValue(0)).toBe(true)
+    expect(isPresentValue('0')).toBe(true)
+    expect(isPresentValue(5)).toBe(true)
+    expect(isPresentValue('abc')).toBe(true)
+  })
+
+  it('pickNonEmptyId：跳过空串与 null/undefined，保留 0 并按序回退', () => {
+    expect(pickNonEmptyId('', 5)).toBe(5)
+    expect(pickNonEmptyId(null, undefined, 0)).toBe(0)
+    expect(pickNonEmptyId('', 0, 9)).toBe(0)
+    expect(pickNonEmptyId('', null, undefined)).toBeUndefined()
+    expect(pickNonEmptyId()).toBeUndefined()
   })
 })
 

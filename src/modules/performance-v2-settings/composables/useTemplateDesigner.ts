@@ -11,6 +11,8 @@
  *   formJson」纯函数（models/kpi-adjustment-structure.ts）+ T-0035 渲染层
  *   预览；`designerReady` 的 5 次 nextTick 重试分支因自研设计器无异步插件
  *   装载而自然消失（核对表 ③ #2）
+ * - 初始化清场与权威详情/预设文档加载拆至 useTemplateDesignerInit.ts
+ * - 提交管道与 stale/冻结恢复拆至 useTemplateDesignerSubmit.ts
  * - 命令装配/重放/stale 重建/根 id 解析拆至 templateDesignerCommands.ts
  *
  * 行为要点：loadSeq 单调序号防乱序；恢复态跨关闭/重开/周期切换存活；
@@ -22,50 +24,24 @@ import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { TemplatePeriodRef } from '@/api/performance-v2-settings'
 import { generateIdempotencyKey } from '@/api/performance-v2-settings'
+import type { VFormDocument } from '@/flow/dynamic-form'
 import {
-  buildKpiAdjustmentDocument,
-  createScaffoldDocument,
-  firstKpiStructureViolationMessage,
-  parseKpiAdjustmentStructure
-} from '../models/kpi-adjustment-structure'
-import {
-  COPY_SUFFIX,
   activeOperation,
-  resolveCopyTargetPeriodValue,
   titleByOperation,
   type TemplateDesignerCommand
 } from './templateDesignerCommands'
-import { getCommandDocument } from '../models/template-model'
 import {
   buildReplayAlertTitle,
   buildStaleAlertTitle,
   formatRecoveryIdentity,
   recoveryOwnerPeriodLabel
 } from '../models/template-recovery-display'
-import { createDesignerSubmitPipeline, type DesignerSubmitState } from './useTemplateDesignerSubmit'
+import { createDesignerInitializer, type TemplateDesignerInput } from './useTemplateDesignerInit'
+import { createDesignerSubmitPipeline } from './useTemplateDesignerSubmit'
 import type { TemplateDesignerApi, TemplateDesignerMessager } from './useTemplateDesignerSubmit'
 
+export type { TemplateDesignerInput } from './useTemplateDesignerInit'
 export type { TemplateDesignerApi, TemplateDesignerMessager } from './useTemplateDesignerSubmit'
-
-/** 设计器入参（旧 props 的 composable 面） */
-export interface TemplateDesignerInput {
-  /** 弹窗可见性 */
-  visible: boolean
-  /** 编辑的模板根 id */
-  templateId?: string | number | null
-  /** 复制的来源模板根 id */
-  copyFromId?: string | number | null
-  /** 页面当前周期（preset 模式可为 null） */
-  period?: TemplatePeriodRef | null
-  /** 复制源详情 GET 的范围（独立于目标周期） */
-  copySourcePeriod?: TemplatePeriodRef | null
-  /** 授权发现周期（复制目标来源） */
-  discoverablePeriods?: Array<{ periodType: string; periodKey: string; configWritable?: boolean }>
-  /** 预设模式 */
-  presetMode?: boolean
-  presetId?: string | number | null
-  presetCopyFromId?: string | number | null
-}
 
 /** 注入选项 */
 export interface UseTemplateDesignerOptions {
@@ -88,7 +64,7 @@ export interface UseTemplateDesignerReturn {
   /** 结构化 KPI 配置 */
   structure: Ref<{ kpiRows: Array<{ name: string; weight: string; standard: string }> }>
   /** 生成文档（每次结构变更产生新引用，触发预览层 setFormJson） */
-  document: Ref<unknown>
+  document: Ref<VFormDocument | null>
   /** 加载中 */
   loading: Ref<boolean>
   /** 提交中 */
@@ -155,7 +131,17 @@ export interface UseTemplateDesignerReturn {
 export function useTemplateDesigner(
   options: UseTemplateDesignerOptions
 ): UseTemplateDesignerReturn {
-  const messager = options.message || (ElMessage as unknown as TemplateDesignerMessager)
+  const messager: TemplateDesignerMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
 
   const input = ref<TemplateDesignerInput>({ visible: false })
@@ -163,7 +149,7 @@ export function useTemplateDesigner(
   const structure = ref<{ kpiRows: Array<{ name: string; weight: string; standard: string }> }>({
     kpiRows: []
   })
-  const document = ref<unknown>(null)
+  const document = ref<VFormDocument | null>(null)
   const loading = ref(false)
   const submitting = ref(false)
   const loadError = ref<string | null>(null)
@@ -181,14 +167,14 @@ export function useTemplateDesigner(
   const staleCommand = ref<TemplateDesignerCommand | null>(null)
   const staleTemplateId = ref<string | number | null>(null)
   const stalePeriod = ref<TemplatePeriodRef | null>(null)
+  /** 当前编辑的权威 rootVersion（edit/preset-edit 时用作 expectedVersion） */
+  let currentRootVersion: number | null = null
   /** stale 刷新得到的新 rootVersion（仅所有者绑定，旧 refreshedRootVersion） */
   let refreshedRootVersion: number | null = null
 
   const targetPeriodValue = ref('')
 
-  /** 单调请求身份（旧 loadSeq；stale 刷新序号随 staleRefreshSeq ref 传入提交管道） */
-  let loadSeq = 0
-  /** stale 刷新单调序号（旧 staleRefreshSeq；ref 形态供提交管道读写） */
+  /** stale 刷新单调序号（旧 staleRefreshSeq；ref 形态供初始化清场与提交管道读写） */
   const staleRefreshSeq = ref(0)
 
   const isCopy = computed(() => activeOperation(input.value) === 'copy')
@@ -229,189 +215,57 @@ export function useTemplateDesigner(
   )
   const replayAlertTitle = computed(() => buildReplayAlertTitle(recoveryIdentityText.value))
 
-  /** 同步结构化配置 → 文档（旧 setDesignerDocument 的新实现等价） */
-  function applyStructure(next: {
-    kpiRows: Array<{ name: string; weight: string; standard: string }>
-  }): void {
-    if (next.kpiRows.length < 1) {
-      // 后端 4n+14 要求 n≥1：空配置不生成文档，只保留自检失败态
-      structure.value = { kpiRows: [] }
-      document.value = null
-      structureError.value = '至少需要 1 条 KPI 指标行（后端 4n+14 要求 n≥1）'
-      return
-    }
-    structure.value = next
-    document.value = buildKpiAdjustmentDocument(next)
-    structureError.value = firstKpiStructureViolationMessage(document.value)
-  }
-
-  /** 从权威文档反解析进结构化编辑态 */
-  function loadDocumentIntoStructure(documentJson: unknown): void {
-    try {
-      const parsed = parseKpiAdjustmentStructure(documentJson)
-      structure.value = parsed
-      document.value = documentJson
-      structureError.value = firstKpiStructureViolationMessage(documentJson)
-      loadError.value = null
-    } catch (error) {
-      loadError.value = (error instanceof Error && error.message) || '模板文档不是可渲染的表单结构'
-      structure.value = { kpiRows: [] }
-      document.value = null
-      structureError.value = null
-    }
-  }
-
-  /** 新初始化清场（旧 resetForFreshInit :659-686） */
-  function resetForFreshInit(): void {
-    loadSeq += 1
-    loading.value = true
-    loadError.value = null
-    structureError.value = null
-    // B5：结构化配置与文档同步清空。旧实现不复位这两项，权威详情 GET resolve
-    // 前表格停留上一次会话的行，且此刻任一次 onEdit 都会把陈旧行生成的新文档
-    // 整份覆盖刚载入的权威文档（丢 id/绑定名）；清空后提交期被
-    // 「模板文档为空」拦截，与旧空画布口径一致。
-    structure.value = { kpiRows: [] }
-    document.value = null
-    replayPending.value = null
-    stalePending.value = false
-    staleReady.value = false
-    staleConfirmed.value = false
-    staleRefreshing.value = false
-    staleNewRootVersion.value = null
-    staleNewStatus.value = null
-    staleLoadError.value = null
-    staleCommand.value = null
-    staleTemplateId.value = null
-    stalePeriod.value = null
-    refreshedRootVersion = null
-    staleRefreshSeq.value += 1
-    name.value = ''
-    targetPeriodValue.value = ''
-  }
-
-  /** 初始化（旧 initForm :564-653） */
-  function init(next: TemplateDesignerInput): void {
-    input.value = next
-    if (!next.visible) return
-    if (replayPending.value) {
-      // 未决命令跨关闭/取消/重开存活：只进入恢复态，绝不铸造新命令
-      loading.value = false
-      loadError.value = null
-      name.value = replayPending.value.name
-      loadDocumentIntoStructure(getCommandDocument(replayPending.value))
-      return
-    }
-    if (stalePending.value && staleCommand.value) {
-      // stale 恢复跨关闭/重开存活：只进入原所有者的恢复态
-      loading.value = false
-      loadError.value = null
-      staleRefreshing.value = false
-      name.value = staleCommand.value.name
-      loadDocumentIntoStructure(getCommandDocument(staleCommand.value))
-      return
-    }
-    resetForFreshInit()
-    const seq = loadSeq
-    if (next.presetMode) {
-      initPresetDocument(seq)
-      return
-    }
-    if (isCopy.value) {
-      targetPeriodValue.value = resolveCopyTargetPeriodValue(
-        next.period,
-        writableTargetPeriods.value
-      )
-    } else {
-      targetPeriodValue.value = ''
-    }
-    if (operation.value === 'edit' || operation.value === 'copy') {
-      const sourceId = operation.value === 'edit' ? next.templateId : next.copyFromId
-      const sourcePeriod =
-        operation.value === 'copy' && next.copySourcePeriod ? next.copySourcePeriod : next.period
-      if (sourceId == null || !sourcePeriod) {
-        loading.value = false
-        loadError.value = '模板加载失败，请重试'
-        return
+  /* ------------------------ 初始化清场与文档加载（拆出文件，D18 行数门禁） ------------------------ */
+  const initializer = createDesignerInitializer({
+    state: {
+      input,
+      name,
+      structure,
+      document,
+      loading,
+      loadError,
+      structureError,
+      targetPeriodValue,
+      isCopy,
+      writableTargetPeriods,
+      operation,
+      replayPending,
+      stalePending,
+      staleReady,
+      staleConfirmed,
+      staleRefreshing,
+      staleNewRootVersion,
+      staleNewStatus,
+      staleLoadError,
+      staleCommand,
+      staleTemplateId,
+      stalePeriod,
+      staleRefreshSeq,
+      setRefreshedRootVersion: (value) => {
+        refreshedRootVersion = value
+      },
+      setCurrentRootVersion: (value) => {
+        currentRootVersion = value
       }
-      options.api
-        .getTemplate(sourceId, {
-          periodType: sourcePeriod.periodType,
-          periodKey: sourcePeriod.periodKey
-        })
-        .then((data) => {
-          if (loadSeq !== seq || stalePending.value || replayPending.value) return
-          name.value =
-            operation.value === 'copy' ? (data.name || '') + COPY_SUFFIX : data.name || ''
-          if (operation.value === 'edit') currentRootVersion = data.rootVersion ?? null
-          loading.value = false
-          // 编辑/复制从权威完整文档开始
-          loadDocumentIntoStructure(data.templateDocument)
-        })
-        .catch(() => {
-          if (loadSeq !== seq || stalePending.value || replayPending.value) return
-          loading.value = false
-          loadError.value = '模板加载失败，请重试'
-        })
-      return
+    },
+    api: {
+      getTemplate: options.api.getTemplate,
+      getTemplatePreset: options.api.getTemplatePreset
     }
-    // 新建从提交上去标识化的 KPI_ADJUSTMENT_V1 结构外壳开始
-    name.value = ''
-    loading.value = false
-    currentRootVersion = null
-    applyStructure(parseKpiAdjustmentStructure(createScaffoldDocument()))
-  }
-
-  /** 当前编辑的权威 rootVersion（edit/preset-edit 时用作 expectedVersion） */
-  let currentRootVersion: number | null = null
-
-  /** 预设初始化（旧 initPresetDocument :692-719） */
-  function initPresetDocument(seq: number): void {
-    const current = input.value
-    if (operation.value === 'preset-edit' || operation.value === 'preset-copy') {
-      const sourceId =
-        operation.value === 'preset-edit' ? current.presetId : current.presetCopyFromId
-      if (sourceId == null) {
-        loading.value = false
-        loadError.value = '标准母版加载失败，请重试'
-        return
-      }
-      options.api
-        .getTemplatePreset(sourceId)
-        .then((data) => {
-          if (loadSeq !== seq || stalePending.value || replayPending.value) return
-          name.value =
-            operation.value === 'preset-copy' ? (data.name || '') + COPY_SUFFIX : data.name || ''
-          if (operation.value === 'preset-edit') currentRootVersion = data.rootVersion ?? null
-          loading.value = false
-          loadDocumentIntoStructure(data.templateDocument)
-        })
-        .catch(() => {
-          if (loadSeq !== seq || stalePending.value || replayPending.value) return
-          loading.value = false
-          loadError.value = '标准母版加载失败，请重试'
-        })
-      return
-    }
-    // 预设新建从同一 KPI_ADJUSTMENT_V1 外壳开始
-    name.value = ''
-    loading.value = false
-    currentRootVersion = null
-    applyStructure(parseKpiAdjustmentStructure(createScaffoldDocument()))
-  }
+  })
 
   /** 结构化编辑入口 */
   function setStructure(next: {
     kpiRows: Array<{ name: string; weight: string; standard: string }>
   }): void {
     if (editorMasked.value) return
-    applyStructure(next)
+    initializer.applyStructure(next)
   }
 
   /** 从权威/来源文档反解析进结构化编辑态（返回面暴露，供来源注入调用） */
   function loadDocument(documentJson: unknown): void {
     if (editorMasked.value) return
-    loadDocumentIntoStructure(documentJson)
+    initializer.loadDocumentIntoStructure(documentJson)
   }
 
   /* ------------------------ 提交管道与恢复态（拆出文件，D18 行数门禁） ------------------------ */
@@ -419,13 +273,13 @@ export function useTemplateDesigner(
     state: {
       name,
       document,
-      input: input as unknown as DesignerSubmitState['input'],
+      input,
       targetPeriodValue,
       submitting,
       loading,
       isCopy,
       writableTargetPeriods,
-      operation: operation as unknown as Ref<string>,
+      operation,
       replayPending,
       stalePending,
       staleReady,
@@ -446,7 +300,7 @@ export function useTemplateDesigner(
       setCurrentRootVersion: (value) => {
         currentRootVersion = value
       },
-      loadDocumentIntoStructure,
+      loadDocumentIntoStructure: initializer.loadDocumentIntoStructure,
       staleAlertTitle
     },
     api: {
@@ -491,7 +345,7 @@ export function useTemplateDesigner(
     writableTargetPeriods,
     nameDisabled,
     editorMasked,
-    init,
+    init: initializer.init,
     setStructure,
     loadDocument,
     submit: submitPipeline.submit,

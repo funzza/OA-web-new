@@ -3,6 +3,7 @@
     :model-value="flow.visible"
     title="发布组恢复"
     width="980px"
+    append-to-body
     :close-on-click-modal="false"
     :before-close="onBeforeClose"
     @closed="flow.resetRecoveryState()"

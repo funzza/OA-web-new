@@ -26,38 +26,25 @@
  * 绝不把内部对象 id 当名称。
  */
 
+import type {
+  PreflightIssueItem,
+  PreflightResultData,
+  PreflightSubjectItem,
+  PreflightSummaryData
+} from '@/api/performance-v2-settings'
 import { repairRouteForPath } from './completeness-repair'
 
 /** 完整性响应的一个 issue */
-export interface PreflightIssue {
-  code?: unknown
-  fields?: unknown
-}
+export type PreflightIssue = PreflightIssueItem
 
 /** 完整性响应的一个被检查对象 */
-export interface PreflightSubject {
-  subjectType?: unknown
-  subjectId?: unknown
-  status?: unknown
-}
+export type PreflightSubject = PreflightSubjectItem
 
 /** 完整性响应的服务端汇总 */
-export interface PreflightSummary {
-  eligibleEmployees?: unknown
-  blockedEmployees?: unknown
-  eligibleDepartments?: unknown
-  blockedDepartments?: unknown
-  globalErrors?: unknown
-}
+export type PreflightSummary = PreflightSummaryData
 
 /** 完整性响应 data */
-export interface PreflightResultData {
-  issues?: PreflightIssue[]
-  subjects?: PreflightSubject[]
-  summary?: PreflightSummary | null
-  status?: unknown
-  checkedAt?: unknown
-}
+export type { PreflightResultData }
 
 /** 业务对象组定义（key/label/前缀 + 组级修复路由） */
 export interface BusinessObjectGroup {
@@ -70,7 +57,7 @@ export interface BusinessObjectGroup {
 /** 组内一条聚合 issue */
 export interface IssueGroupEntry {
   fieldPath: string
-  fields: unknown[]
+  fields: string[]
   code: string
   label: string
   explanation: string
@@ -249,11 +236,11 @@ function finiteCount(value: unknown): number {
 }
 
 /** 一个返回 issue 的稳定脱敏字段路径，取首个字符串段，无则 ''（旧 :195-204）。 */
-export function fieldPathOf(issue: PreflightIssue | null | undefined): string {
+export function fieldPathOf(issue: { fields?: ReadonlyArray<unknown> } | null | undefined): string {
   if (!issue || !Array.isArray(issue.fields)) return ''
-  const fields = issue.fields as unknown[]
-  for (let i = 0; i < fields.length; i++) {
-    if (typeof fields[i] === 'string' && fields[i]) return fields[i] as string
+  for (let i = 0; i < issue.fields.length; i++) {
+    const item = issue.fields[i]
+    if (typeof item === 'string' && item) return item
   }
   return ''
 }
@@ -326,7 +313,7 @@ export function groupIssues(issues: PreflightIssue[] | null | undefined): IssueG
     }
     entries.push({
       fieldPath: path,
-      fields: Array.isArray(issue.fields) ? (issue.fields as unknown[]).slice() : [],
+      fields: Array.isArray(issue.fields) ? issue.fields.slice() : [],
       code: code,
       label: businessLabelForPath(path),
       explanation: issueExplanation(code),

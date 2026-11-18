@@ -56,6 +56,7 @@ import {
   useDepartments,
   type RelationMatrixExpose
 } from '@/modules/performance-v2-settings/composables/useDepartments'
+import type { DepartmentConfigRow } from '@/api/performance-v2-settings'
 import type { DirectoryRow } from '@/modules/performance-v2-settings/models/department-config-tree'
 
 const PERIODS = [
@@ -83,7 +84,10 @@ const TREE = [
     ]
   }
 ]
-const DETAILS: Record<string, unknown> = {
+const DETAILS: Record<
+  string,
+  { orgId: number; state: number; deleteMark: number; type: number; isVirtual?: number }
+> = {
   '1': { orgId: 1, state: 1, deleteMark: 0, type: 0, isVirtual: 0 },
   '2': { orgId: 2, state: 1, deleteMark: 0, type: 1 }
 }
@@ -134,20 +138,22 @@ beforeEach(function () {
     return 'key-' + keySeq
   })
   vi.mocked(discoverPeriods).mockResolvedValue({
-    items: PERIODS,
-    serverDefault: PERIODS[0]
-  } as unknown as Awaited<ReturnType<typeof discoverPeriods>>)
+    code: 0,
+    msg: 'ok',
+    data: { items: PERIODS, serverDefault: PERIODS[0] }
+  })
   vi.mocked(getDepartmentConfig).mockResolvedValue(CONFIG_ROWS)
   vi.mocked(getOrganizationTree).mockResolvedValue(TREE)
   vi.mocked(getOrganizationDetail).mockImplementation(function (orgId) {
-    return Promise.resolve((DETAILS[String(orgId)] as never) ?? null)
+    return Promise.resolve(DETAILS[String(orgId)] ?? null)
   })
   vi.mocked(listDepartmentSchemes).mockResolvedValue({
     items: SCHEME_ROWS,
+    total: SCHEME_ROWS.length,
     hasNext: false
-  } as unknown as Awaited<ReturnType<typeof listDepartmentSchemes>>)
-  vi.mocked(saveDepartmentParticipation).mockResolvedValue(null)
-  vi.mocked(saveDepartmentEvaluators).mockResolvedValue(null)
+  })
+  vi.mocked(saveDepartmentParticipation).mockResolvedValue(CONFIG_ROWS[0])
+  vi.mocked(saveDepartmentEvaluators).mockResolvedValue(CONFIG_ROWS[0])
   vi.mocked(getMutualRelations).mockResolvedValue({
     version: 0,
     participantOrgIds: [1, 2],
@@ -239,11 +245,13 @@ describe('T-0038 G3 编辑器提交管道（对照旧 Departments.vue:830-993）
     expect(ElMessage.success).toHaveBeenCalledWith('部门配置已保存')
   })
 
-  it('executeCommand：响应无法确认（权威行缺 orgId）→ unknownCommand 悬挂 + 固定文案（旧 :876-882）', async function () {
+  it('executeCommand：响应无法确认（权威行缺 orgId 或 orgId 为 ""）→ unknownCommand 悬挂 + 固定文案（旧 :876-882）', async function () {
     const { page } = await createPage()
     const row = rowOf(page, 1)
     page.openEditor(row, 'participation')
-    vi.mocked(saveDepartmentParticipation).mockResolvedValueOnce(null)
+    vi.mocked(saveDepartmentParticipation).mockResolvedValueOnce({
+      enabled: false
+    } as DepartmentConfigRow)
     page.submitEditor({
       mode: 'participation',
       row: row,
@@ -253,6 +261,24 @@ describe('T-0038 G3 编辑器提交管道（对照旧 Departments.vue:830-993）
     expect(page.unknownCommand.value).not.toBeNull()
     expect(page.editorErrors.value).toEqual(['保存已返回，但响应无法确认；只能重试原请求或刷新'])
     expect(page.editorVisible.value).toBe(true)
+
+    vi.mocked(saveDepartmentParticipation).mockResolvedValueOnce({
+      orgId: '',
+      configRoot: { id: 'c1', version: 4 },
+      enabled: true,
+      schemeId: 11,
+      evaluators: []
+    })
+    page.submitEditor({
+      mode: 'participation',
+      row: row,
+      draft: { enabled: true, schemeId: 11, evaluators: [{ staffId: 9, name: '甲', sortNo: 1 }] }
+    })
+    await flushPromises()
+    expect(page.unknownCommand.value).not.toBeNull()
+    expect(page.editorErrors.value).toEqual(['保存已返回，但响应无法确认；只能重试原请求或刷新'])
+    expect(page.editorVisible.value).toBe(true)
+    expect(rowOf(page, 1).expectedVersion).toBe(3)
   })
 
   it('写失败分流：传输失败 → unknownCommand 保留 + ["网络中断，保存结果未知"]（旧 :914-917）', async function () {

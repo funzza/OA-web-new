@@ -24,11 +24,7 @@ import {
 } from '@/modules/performance-shared'
 
 /** 后端保留失败 Result（performance-shared 契约形状：顶层 code + data.reasonCode） */
-function failedResult(
-  reasonCode: string,
-  code = -1,
-  message = '后端说不行'
-): Record<string, unknown> {
+function failedResult(reasonCode: string, code = -1, message = '后端说不行') {
   return { code, message, data: { reasonCode, details: [] } }
 }
 

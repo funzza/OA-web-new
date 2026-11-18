@@ -38,12 +38,7 @@
       <div class="recovery-preview-tables">
         <div class="editor-area">
           <h5 class="area-title">当前分组</h5>
-          <el-table
-            :data="preview.currentGroups as Array<Record<string, unknown>>"
-            size="small"
-            border
-            max-height="200"
-          >
+          <el-table :data="preview.currentGroups" size="small" border max-height="200">
             <el-table-column
               prop="groupName"
               label="组名"
@@ -63,12 +58,7 @@
         </div>
         <div class="editor-area">
           <h5 class="area-title">拟恢复分组</h5>
-          <el-table
-            :data="preview.proposedGroups as Array<Record<string, unknown>>"
-            size="small"
-            border
-            max-height="200"
-          >
+          <el-table :data="preview.proposedGroups" size="small" border max-height="200">
             <el-table-column
               prop="groupName"
               label="组名"
@@ -76,14 +66,10 @@
               show-overflow-tooltip
             ></el-table-column>
             <el-table-column label="发布人" width="75" align="center">
-              <template #default="scope">{{
-                ((scope.row.publisherIds as unknown[]) || []).length
-              }}</template>
+              <template #default="scope">{{ (scope.row.publisherIds || []).length }}</template>
             </el-table-column>
             <el-table-column label="成员" width="75" align="center">
-              <template #default="scope">{{
-                ((scope.row.staffIds as unknown[]) || []).length
-              }}</template>
+              <template #default="scope">{{ (scope.row.staffIds || []).length }}</template>
             </el-table-column>
           </el-table>
         </div>
@@ -126,7 +112,8 @@
  * 双表 + blockers / 可执行 alert。blockers 是服务端 preview 门禁结论，客户端
  * 绝不预判（旧 :773-790）。
  */
-import { formatPeriodLabel, type PeriodRef } from '../../models/publication-group-core'
+import type { RecoveryTargetCycle } from '@/api/performance-v2-settings'
+import { formatPeriodLabel } from '../../models/publication-group-core'
 import type { RecoveryPreviewModel } from '../../models/publication-group-recovery'
 import { formatRecoveryReference } from '../../composables/useRecoveryFlow'
 
@@ -145,11 +132,10 @@ const emit = defineEmits<{
 }>()
 
 /**
- * targetCycle 展示文案：模型字段为宽松 unknown 口径（服务端透传），经此
- * 归一化喂 formatPeriodLabel（泛型断言放 script，模板内联会卡 prettier 解析）
+ * targetCycle 展示文案：将恢复目标周期摘要传入 formatPeriodLabel
  */
-function formatTargetCycle(cycle: unknown): string {
-  return formatPeriodLabel(cycle as Partial<PeriodRef> | null)
+function formatTargetCycle(cycle: RecoveryTargetCycle | null | undefined): string {
+  return formatPeriodLabel(cycle)
 }
 </script>
 

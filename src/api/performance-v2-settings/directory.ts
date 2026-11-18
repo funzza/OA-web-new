@@ -15,15 +15,15 @@
  * 读操作保持旧默认（无 preserveResultError，showError 走全局默认 true）。
  */
 import { http } from '@/core/http'
-import type { OrgDetail, StaffCandidatesData, StaffCandidatesQuery } from './types'
+import type { OrgDetail, OrgTreeNode, StaffCandidatesData, StaffCandidatesQuery } from './types'
 
 /**
  * 读取组织树
  * 路径：GET /sm/org/tree
  * 对照旧 directoryApi.js:9-13（旧实现以空对象 {} 作为 query 发起）。
  */
-export function getOrganizationTree(): Promise<unknown> {
-  return http.request<unknown>({
+export function getOrganizationTree(): Promise<OrgTreeNode | OrgTreeNode[] | null> {
+  return http.request<OrgTreeNode | OrgTreeNode[] | null>({
     method: 'GET',
     url: '/sm/org/tree',
     params: {}

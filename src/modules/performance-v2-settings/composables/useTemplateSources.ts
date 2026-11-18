@@ -22,53 +22,49 @@ import { ref } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type {
+  OaId,
+  OrgTreeNode,
   TemplatePresetListData,
   TemplatePresetListItem,
+  TemplatePresetListQuery,
+  TemplateReuseSourceDetail,
   TemplateReuseSourceListData,
-  TemplateReuseSourceRow,
-  TemplateReuseSourceDetail
+  TemplateReuseSourceListQuery,
+  TemplateReuseSourceQuery,
+  TemplateReuseSourceRow
 } from '@/api/performance-v2-settings'
-import { toOrgCascaderTree } from '@/modules/performance-shared'
+import { toOrgCascaderTree, type OrgCascaderNode } from '@/modules/performance-shared'
 import { isPresetReusable, sanitizeSourceDocument } from '../models/template-preset-model'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 母版列表 api 注入面 */
 export interface SourcePresetApi {
-  list: (params: {
-    status?: string
-    name?: string
-    page?: number
-    pageSize?: number
-  }) => Promise<TemplatePresetListData>
-  get: (presetId: string | number) => Promise<{ templateDocument?: unknown; name?: string }>
+  list: (params: TemplatePresetListQuery) => Promise<TemplatePresetListData>
+  get: (presetId: OaId) => Promise<{ templateDocument?: unknown; name?: string }>
 }
 
 /** 同部门来源 api 注入面 */
 export interface SourceDeptApi {
-  list: (params: {
-    orgId: string | number
-    periodType: string
-    periodKey: string
-    name?: string
-    page?: number
-    pageSize?: number
-  }) => Promise<TemplateReuseSourceListData>
+  list: (params: TemplateReuseSourceListQuery) => Promise<TemplateReuseSourceListData>
   get: (
-    templateRootId: string | number,
-    params: {
-      orgId: string | number
-      periodType: string
-      periodKey: string
-      versionId: string | number
-    }
+    templateRootId: OaId,
+    params: TemplateReuseSourceQuery
   ) => Promise<TemplateReuseSourceDetail>
-  orgTree: () => Promise<unknown>
+  orgTree: () => Promise<OrgTreeNode | OrgTreeNode[] | null>
+}
+
+/** 确认弹窗配置项 */
+export interface SourceConfirmOptions {
+  confirmButtonText?: string
+  cancelButtonText?: string
+  type?: 'warning' | 'info' | 'success' | 'error'
 }
 
 /** 确认弹窗注入面（结构兼容 ElMessageBox.confirm） */
 export type SourceConfirm = (
   message: string,
   title: string,
-  options?: Record<string, unknown>
+  options?: SourceConfirmOptions
 ) => Promise<unknown>
 
 /** 提示注入面 */
@@ -110,7 +106,7 @@ export interface UseTemplateSourcesReturn {
   deptPage: Ref<number>
   deptTotal: Ref<number>
   selectedOrgId: Ref<string | number | null>
-  orgTree: Ref<unknown[]>
+  orgTree: Ref<OrgCascaderNode[]>
   orgTreeLoading: Ref<boolean>
   orgTreeError: Ref<boolean>
   orgTreeLoaded: Ref<boolean>
@@ -157,8 +153,17 @@ export const SOURCE_ORG_CASCADER_PROPS = {
 }
 
 export function useTemplateSources(options: UseTemplateSourcesOptions): UseTemplateSourcesReturn {
-  const messager = options.message || (ElMessage as unknown as SourceMessager)
-  const confirmFn = options.confirm || (ElMessageBox.confirm as unknown as SourceConfirm)
+  const messager: SourceMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
+  const confirmFn: SourceConfirm =
+    options.confirm ||
+    ((message, title, confirmOpts) => ElMessageBox.confirm(message, title, confirmOpts))
 
   const visible = ref(false)
   const activeTab = ref<'preset' | 'dept'>('preset')
@@ -175,7 +180,7 @@ export function useTemplateSources(options: UseTemplateSourcesOptions): UseTempl
   const deptPage = ref(1)
   const deptTotal = ref(0)
   const selectedOrgId = ref<string | number | null>(null)
-  const orgTree = ref<unknown[]>([])
+  const orgTree = ref<OrgCascaderNode[]>([])
   const orgTreeLoading = ref(false)
   const orgTreeError = ref(false)
   const orgTreeLoaded = ref(false)
@@ -239,7 +244,7 @@ export function useTemplateSources(options: UseTemplateSourcesOptions): UseTempl
       loadOrgTree()
     }
     // 员工上下文入口带部门上下文：打开即按当前部门加载（旧 :1317-1319）
-    if (sourceOrgProvided.value && activeOrgId.value != null) {
+    if (sourceOrgProvided.value && isPresentValue(activeOrgId.value)) {
       loadDepartments(true)
     }
   }
@@ -301,7 +306,7 @@ export function useTemplateSources(options: UseTemplateSourcesOptions): UseTempl
     refreshActiveOrgId()
     const orgId = activeOrgId.value
     if (reset) deptPage.value = 1
-    if (orgId == null) {
+    if (!isPresentValue(orgId)) {
       deptItems.value = []
       deptTotal.value = 0
       return
@@ -384,7 +389,7 @@ export function useTemplateSources(options: UseTemplateSourcesOptions): UseTempl
   /** 使用母版来源（旧 usePresetSource :1428-1447） */
   async function usePreset(row: TemplatePresetListItem): Promise<void> {
     const seq = (detailSeq += 1)
-    if (!row || row.presetId == null) return
+    if (!row || !isPresentValue(row.presetId)) return
     // 复查仍为 ENABLED（列表加载后可能已被停用；后端对 DISABLED 仍返回文档）
     if (!isPresetReusable(row)) {
       detailError.value = '该标准母版已停用，请刷新列表后重试'
@@ -414,7 +419,8 @@ export function useTemplateSources(options: UseTemplateSourcesOptions): UseTempl
     const seq = (detailSeq += 1)
     refreshActiveOrgId()
     const orgId = activeOrgId.value
-    if (!row || row.templateRootId == null || row.enabledVersionId == null || orgId == null) return
+    if (!row || !isPresentValue(row.templateRootId)) return
+    if (!isPresentValue(row.enabledVersionId) || !isPresentValue(orgId)) return
     if (!currentPeriod || !currentPeriod.periodType || !currentPeriod.periodKey) return
     try {
       const detail = await options.deptApi.get(row.templateRootId, {

@@ -17,6 +17,14 @@ import type { TemplatePeriodRef } from '../models/template-model'
 /** 生命周期动作 */
 export type TemplateLifecycleAction = 'enable' | 'disable' | 'delete'
 
+/** 生命周期确认请求体 */
+export interface TemplateLifecycleBody {
+  effectiveFromPeriod?: TemplatePeriodRef
+  expectedVersion?: number
+  confirm?: boolean
+  reason?: string
+}
+
 /**
  * 按动作装配确认体（旧 confirmLifecycle :1271-1291）。
  */
@@ -25,7 +33,7 @@ export function buildLifecycleBody(
   rootVersion: number | undefined,
   period: TemplatePeriodRef,
   reason: string
-): Record<string, unknown> {
+): TemplateLifecycleBody {
   if (action === 'enable') {
     return {
       effectiveFromPeriod: { periodType: period.periodType, periodKey: period.periodKey },

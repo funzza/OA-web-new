@@ -23,9 +23,9 @@ export interface ValidationResult {
   errors: ConfigError[]
 }
 
-/** 表单侧考核人输入行（staffId 允许字符串/数字两种表单形态） */
+/** 表单侧考核人输入行（staffId 允许字符串/数字/空态） */
 export interface EvaluatorInput {
-  staffId: string | number
+  staffId: string | number | null | undefined
   weight: number | null | undefined
 }
 
@@ -76,12 +76,15 @@ export interface EmployeeConfigPayload {
   cycleType: string
   templateId: unknown
   personalSchemeId: unknown
-  evaluators: Array<{ staffId: string | number; weight: number | null | undefined }>
+  evaluators: Array<{
+    staffId: string | number | null | undefined
+    weight: number | null | undefined
+  }>
   departmentImpact:
     | { enabled: true; orgId: string | number | null; mode: string | null }
     | { enabled: false; orgId: null; mode: null }
   publisherGroupId: unknown
-  expectedVersion: number
+  expectedVersion: number | undefined
 }
 
 /** 批量操作行（staffId + patch + 该行的乐观锁版本） */
@@ -207,7 +210,7 @@ export function departmentImpactDiffers(
 export function buildConfigPayload(
   form: EmployeeConfigFormState,
   period: PeriodRef,
-  expectedVersion: number
+  expectedVersion?: number
 ): EmployeeConfigPayload {
   const isEnabled = form.enabled === true
   const departmentEnabled =

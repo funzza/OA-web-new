@@ -74,7 +74,7 @@
     <!-- 校验错误列表（旧 :356-360） -->
     <div v-if="errors.length" class="validation-errors" data-test="evaluator-errors">
       <div v-for="(err, idx) in errors" :key="idx" class="error-item">
-        <i class="el-icon-warning"></i> {{ err.message }}
+        <el-icon><Warning /></el-icon> {{ err.message }}
       </div>
     </div>
   </el-card>
@@ -95,6 +95,7 @@
  * 行内 staffId/weight 的 v-model 直接落在响应式行对象上（与旧
  * scope.row 写法一致）；增删行走事件由视图变更数组。
  */
+import { Warning } from '@element-plus/icons-vue'
 import type { ConfigError } from '../../../models/employee-config-validation'
 import type { EvaluatorRow } from '../../../composables/useEmployeeConfigDetail'
 import type { StaffOptionRow as SearchOptionRow } from '../../../composables/useStaffRemoteSearch'

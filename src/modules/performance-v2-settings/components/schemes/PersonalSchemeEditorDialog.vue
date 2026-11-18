@@ -3,6 +3,7 @@
     :model-value="visible"
     :title="modalTitle"
     :width="dialogWidth"
+    append-to-body
     :close-on-click-modal="false"
     :destroy-on-close="true"
     @update:model-value="handleVisibleChange"
@@ -169,7 +170,12 @@
 
     <template #footer>
       <el-button @click="handleVisibleChange(false)">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="handleSubmit">
+      <el-button
+        type="primary"
+        :loading="submitting"
+        :disabled="invalidSource"
+        @click="handleSubmit"
+      >
         {{ isEdit ? '保存' : '创建' }}
       </el-button>
     </template>
@@ -242,6 +248,7 @@ const {
   columnLabels,
   usageNotes,
   isEdit,
+  invalidSource,
   editingDisabledScheme,
   modalTitle,
   coverageValid,

@@ -359,6 +359,7 @@ import {
   resolveStaffDisplayName
 } from '../models/employee-config-display'
 import { formatPeriodLabel, useEmployeeConfigs } from '../composables/useEmployeeConfigs'
+import { isPresentValue } from '../models/valueGuards'
 import BatchConfigDialog from '../components/employees/BatchConfigDialog.vue'
 
 const route = useRoute()
@@ -443,7 +444,8 @@ function goBack(): void {
  * 重验可写性后才放行保存。参数收窄到跳转实际消费的 staffId（兼容
  * el-table 透传的 DefaultRow 行）。
  */
-function openDetail(row: { staffId: string | number }): void {
+function openDetail(row: { staffId: string | number } | null | undefined): void {
+  if (!row || !isPresentValue(row.staffId)) return
   router.push({
     path: '/performance/settings/employees/' + row.staffId,
     query: {

@@ -61,7 +61,8 @@
       <el-button
         v-if="stream.hasNext && !stream.loading && !stream.searching"
         size="small"
-        type="text"
+        link
+        type="primary"
         :disabled="disabled"
         @click="emit('loadMore')"
         >加载更多</el-button
@@ -71,7 +72,8 @@
       <span>{{ stream.error }}</span>
       <el-button
         v-if="retryable"
-        type="text"
+        link
+        type="primary"
         size="small"
         :disabled="disabled"
         @click="emit('retry')"

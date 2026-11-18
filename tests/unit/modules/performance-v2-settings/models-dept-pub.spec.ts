@@ -11,16 +11,20 @@
  * 全部为纯函数直调，无网络依赖（D19：后端未启动时单测一律 mock/fixture）。
  */
 import { describe, expect, it } from 'vitest'
+import type { OaId } from '@/api/performance-v2-settings'
+import { cloneEvaluators } from '@/modules/performance-v2-settings/models/department-shared'
 import {
   DELIVERED_DEPARTMENT_VIEWS,
   evaluatorIds,
   flattenOrganizationTree,
+  getDirectoryEligibility,
   getExpectedVersion,
   mapDepartmentSchemeOptions,
   markHierarchyConflicts,
   mergeDepartmentDirectory,
   parseDepartmentConfigResult,
   schemeNameForVersion,
+  type DirectoryDetail,
   type DirectoryRow
 } from '@/modules/performance-v2-settings/models/department-config-tree'
 import {
@@ -488,7 +492,7 @@ describe('T-0038 参与/考评人草稿校验与 body（旧 departmentConfigMode
 })
 
 describe('T-0038 互评信封解析与矩阵（旧 mutualRelationModel.js）', () => {
-  const envelope = (data: Record<string, unknown>) => ({ data })
+  const envelope = (data: unknown) => ({ data })
 
   it('parseMutualRelationEnvelope：version 根、关系命名映射、周期回显一致', () => {
     const parsed = parseMutualRelationEnvelope(
@@ -602,10 +606,9 @@ describe('T-0038 互评信封解析与矩阵（旧 mutualRelationModel.js）', (
       relations: [{ evaluatingOrgId: 1, evaluatedOrgId: 2 }],
       expectedVersion: 3
     })
-    expect(
-      buildMutualRelationBody(PERIOD, participants, matrix, undefined as unknown as number)
-        .expectedVersion
-    ).toBe(0)
+    expect(buildMutualRelationBody(PERIOD, participants, matrix, Number.NaN).expectedVersion).toBe(
+      0
+    )
   })
 
   it('createRelationCommand/computeCompletenessSummary/mapRelationValidationError', () => {
@@ -853,7 +856,7 @@ describe('T-0038 候选分页/选择/过滤与展示（旧 publicationGroupModel
 })
 
 describe('T-0038 恢复草案与预览快照（旧 publicationGroupModel.js:379-618）', () => {
-  const group = (name: string, publisherIds: unknown[], staffIds: unknown[]) => ({
+  const group = (name: string, publisherIds: Array<OaId>, staffIds: Array<OaId>) => ({
     name,
     publisherIds,
     staffIds
@@ -1125,5 +1128,93 @@ describe('T-0038 完整性分组/汇总/文案与修复路由（旧 completeness
     // 不足 16 字符（缺分钟两位）不接受
     expect(checkedAtLabel('2026-11-01T09:3')).toBe('')
     expect(checkedAtLabel(undefined)).toBe('')
+  })
+})
+
+describe('Jackson null -> "" 空串穿透防御（部门树/冲突/考评人排序/方案名）', () => {
+  it('flattenOrganizationTree：子节点 upOrgId 为 "" 时回退父 orgId 并触发层级冲突标记', () => {
+    const tree = {
+      orgId: 1,
+      shortName: '总部',
+      upOrgId: '',
+      subOrgs: [{ orgId: 2, shortName: '子部门', upOrgId: '' }]
+    }
+    const flat = flattenOrganizationTree(tree)
+    expect(flat.map((r) => [r.orgId, r.upOrgId])).toEqual([
+      [1, null],
+      [2, 1]
+    ])
+    const marked = markHierarchyConflicts([
+      { ...flat[0], enabled: true },
+      { ...flat[1], enabled: true }
+    ])
+    expect(marked[0]).toMatchObject({ conflictOrgIds: [2] })
+    expect(marked[1]).toMatchObject({ conflictOrgIds: [1] })
+  })
+
+  it('markHierarchyConflicts：孤立节点 upOrgId 为 "" 时安全停止上溯（不因 Number("")===0 崩溃或误报）', () => {
+    const marked = markHierarchyConflicts([
+      { orgId: 0, upOrgId: null, orgName: '根0', enabled: true },
+      { orgId: 10, upOrgId: '', orgName: '孤立部门', enabled: true }
+    ])
+    expect(marked[0]).toMatchObject({ conflictOrgIds: [] })
+    expect(marked[1]).toMatchObject({ conflictOrgIds: [] })
+  })
+
+  it('cloneEvaluators：sortNo 为 "" / 空白 / 非数字时回退 index+1 并保持原始顺序', () => {
+    const cloned = cloneEvaluators([
+      { staffId: 101, name: '张三', sortNo: 1 },
+      { staffId: 102, name: '李四', sortNo: '' },
+      { staffId: 103, name: '王五', sortNo: '   ' },
+      { staffId: 104, name: '赵六', sortNo: 'abc' },
+      { staffId: 105, name: '孙七', sortNo: null }
+    ])
+    expect(cloned.map((e) => [e.staffId, e.sortNo])).toEqual([
+      [101, 1],
+      [102, 2],
+      [103, 3],
+      [104, 4],
+      [105, 5]
+    ])
+  })
+
+  it('schemeNameForVersion：versionId 为 "" 或 null 时直接返回 null', () => {
+    const schemes = [{ schemeId: 10, name: '甲', enabledVersionId: 1001 }]
+    expect(schemeNameForVersion(schemes, '')).toBeNull()
+    expect(schemeNameForVersion(schemes, null)).toBeNull()
+  })
+
+  it('getDirectoryEligibility：deleteMark 为 "" 不误判正常，orgId 与 expectedOrgId 同为空串返回不可用', () => {
+    const deletedEmpty: DirectoryDetail = JSON.parse('{"orgId":1,"state":1,"deleteMark":""}')
+    expect(getDirectoryEligibility(deletedEmpty, 1)).toEqual({
+      known: true,
+      active: false,
+      temporary: false,
+      selectable: false,
+      reason: '组织已停用或删除'
+    })
+    const emptyOrgDetail: DirectoryDetail = JSON.parse('{"orgId":"","state":1,"deleteMark":0}')
+    expect(getDirectoryEligibility(emptyOrgDetail, '')).toEqual({
+      known: false,
+      active: false,
+      temporary: false,
+      selectable: false,
+      reason: '组织详情不可用，已禁止配置'
+    })
+  })
+
+  it('parseDepartmentConfigResult：orgId 或 configRoot.id 为 "" 时抛缺少权威 configRoot', () => {
+    expect(() =>
+      parseDepartmentConfigResult(
+        { data: [{ orgId: '', configRoot: { id: 'c1', version: 1 } }] },
+        PERIOD
+      )
+    ).toThrow('部门配置响应缺少权威 configRoot')
+    expect(() =>
+      parseDepartmentConfigResult(
+        { data: [{ orgId: 1, configRoot: { id: '', version: 1 } }] },
+        PERIOD
+      )
+    ).toThrow('部门配置响应缺少权威 configRoot')
   })
 })

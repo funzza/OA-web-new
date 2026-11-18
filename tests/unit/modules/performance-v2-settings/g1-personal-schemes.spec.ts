@@ -13,8 +13,11 @@
  * 后端未启动（D19）：api 一律 vi.mock，不依赖真实网络。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
 import { BusinessError } from '@/core/http/types'
 import { configurePermissionAccessor } from '@/core/permission'
+import type { SchemeRecord } from '@/api/performance-v2-settings'
 
 /** api 层 mock（vi.hoisted：工厂提升后仍可用） */
 const apiMocks = vi.hoisted(() => ({
@@ -25,7 +28,8 @@ const apiMocks = vi.hoisted(() => ({
   updatePersonalScheme: vi.fn(),
   enablePersonalScheme: vi.fn(),
   disablePersonalScheme: vi.fn(),
-  deletePersonalScheme: vi.fn()
+  deletePersonalScheme: vi.fn(),
+  listPersonalSchemeMembers: vi.fn()
 }))
 
 vi.mock('@/api/performance-v2-settings', () => {
@@ -42,10 +46,12 @@ import {
   lifecycleCommandLabel,
   lifecycleTagType,
   samePeriod,
+  schemeRowId,
   schemeStatusLabel,
   schemeStatusType,
   usePersonalSchemes
 } from '@/modules/performance-v2-settings/composables/usePersonalSchemes'
+import PersonalSchemeDetailDrawer from '@/modules/performance-v2-settings/components/schemes/PersonalSchemeDetailDrawer.vue'
 import { usePersonalSchemeEditor } from '@/modules/performance-v2-settings/composables/usePersonalSchemeEditor'
 import { isUnknownResultError, normalizeWriteError, reasonOf } from '@/modules/performance-shared'
 
@@ -59,14 +65,20 @@ const {
   disablePersonalScheme
 } = apiMocks
 
+interface FailedResultEnvelope {
+  code: number
+  message: string
+  data: { reasonCode: string; details: Array<{ message?: string; code?: string }> }
+}
+
 /** 构造保留失败 Result（performance-shared resultReasons 契约形状） */
-function failedResult(reasonCode: string, message = '操作失败'): Record<string, unknown> {
+function failedResult(reasonCode: string, message = '操作失败'): FailedResultEnvelope {
   return { code: -1, message, data: { reasonCode, details: [] } }
 }
 
 /** 业务失败经统一通道的 rejection 形状（BusinessError.raw = 原始 Result） */
-function businessRejection(result: Record<string, unknown>): BusinessError {
-  return new BusinessError(result.code as number, result.message as string, result)
+function businessRejection(result: FailedResultEnvelope): BusinessError {
+  return new BusinessError(result.code, result.message, result)
 }
 
 /** 让微任务队列排空（覆盖 withBoundedTimeout/then 链的若干轮次） */
@@ -79,7 +91,7 @@ async function settle(rounds = 8): Promise<void> {
 const CONFIG_ROUTE = { path: '/performance/settings/personal-schemes', query: {} }
 
 /** 可写月度周期 + 不可写季度周期的发现结果封套 */
-function discoverEnvelope(): Record<string, unknown> {
+function discoverEnvelope() {
   return {
     code: 0,
     message: 'ok',
@@ -142,7 +154,7 @@ describe('T-0038 G1 展示纯函数（对照旧 PersonalSchemes.vue/PersonalSche
         { targetVersion: null }
       ]
     }
-    expect(collectAvailableVersions(scheme as never)).toEqual([4, 3, 2, 1])
+    expect(collectAvailableVersions(scheme)).toEqual([4, 3, 2, 1])
     expect(collectAvailableVersions(null)).toEqual([])
   })
 
@@ -272,7 +284,12 @@ describe('T-0038 G1 usePersonalSchemes（对照旧 PersonalSchemes.vue :211-561�
     expect(page.pagination.total).toBe(0)
     expect(page.detailVisible.value).toBe(false)
     expect(listPersonalSchemes).toHaveBeenCalledTimes(1)
-    const params = listPersonalSchemes.mock.calls[0][0] as Record<string, unknown>
+    const params = listPersonalSchemes.mock.calls[0][0] as {
+      periodType?: string
+      periodKey?: string
+      page?: number
+      pageSize?: number
+    }
     expect(params.periodType).toBe('QUARTERLY')
     expect(params.periodKey).toBe('2026-Q3')
     expect(params.page).toBe(1)
@@ -354,17 +371,17 @@ describe('T-0038 G1 usePersonalSchemes（对照旧 PersonalSchemes.vue :211-561�
     page.filters.value.status = 'DRAFT'
     page.handleFilterChange()
     await settle()
-    expect((listPersonalSchemes.mock.calls[0][0] as Record<string, unknown>).status).toBe('DRAFT')
-    expect((listPersonalSchemes.mock.calls[0][0] as Record<string, unknown>).page).toBe(1)
+    expect((listPersonalSchemes.mock.calls[0][0] as { status?: string }).status).toBe('DRAFT')
+    expect((listPersonalSchemes.mock.calls[0][0] as { page?: number }).page).toBe(1)
 
     page.handleCurrentChange(3)
     await settle()
-    expect((listPersonalSchemes.mock.calls[1][0] as Record<string, unknown>).page).toBe(3)
+    expect((listPersonalSchemes.mock.calls[1][0] as { page?: number }).page).toBe(3)
 
     page.handleSizeChange(50)
     await settle()
-    expect((listPersonalSchemes.mock.calls[2][0] as Record<string, unknown>).pageSize).toBe(50)
-    expect((listPersonalSchemes.mock.calls[2][0] as Record<string, unknown>).page).toBe(1)
+    expect((listPersonalSchemes.mock.calls[2][0] as { pageSize?: number }).pageSize).toBe(50)
+    expect((listPersonalSchemes.mock.calls[2][0] as { page?: number }).page).toBe(1)
   })
 
   it('生命周期：启用需勾选确认、停用/删除需原因；幂等键弹窗打开生成、失败重试沿用（旧 :444/:460/:476/:479-514）', async () => {
@@ -563,10 +580,14 @@ describe('T-0038 G1 usePersonalSchemeEditor（对照旧 PersonalSchemeEditor.vue
     createPersonalScheme.mockResolvedValue({ schemeId: 100 })
     editor.handleSubmit()
     await settle()
-    const body = createPersonalScheme.mock.calls[0][0] as Record<string, unknown>
+    const body = createPersonalScheme.mock.calls[0][0] as {
+      effectiveFromPeriod?: unknown
+      name?: string
+      items?: unknown[]
+    }
     expect(body.effectiveFromPeriod).toEqual(PERIOD)
     expect(body.name).toBe('客服方案副本')
-    expect((body.items as Array<Record<string, unknown>>)[0]).toEqual({
+    expect(body.items?.[0]).toEqual({
       minInclusive: 0,
       maxInclusive: 60,
       grade: '差',
@@ -764,5 +785,178 @@ describe('T-0038 G1 usePersonalSchemeEditor（对照旧 PersonalSchemeEditor.vue
       '第1行系数超限',
       'E_SORT'
     ])
+  })
+})
+
+describe('T-0038 G1 Jackson null -> "" 防御（schemeRowId 与 PersonalSchemeDetailDrawer）', () => {
+  it('schemeRowId 在 schemeId 为空串时回退 id，保留 0', () => {
+    expect(schemeRowId({ schemeId: '', id: 42 })).toBe(42)
+    expect(schemeRowId({ schemeId: 0, id: 42 })).toBe(0)
+    expect(schemeRowId({ schemeId: '', id: '' })).toBe('')
+  })
+
+  it('PersonalSchemeDetailDrawer：sequenceNo 为空串时安全渲染时间线，schemeId 为空串回退 id 触发 edit', async () => {
+    const wireDetail: SchemeRecord = JSON.parse(
+      JSON.stringify({
+        schemeId: '',
+        id: 42,
+        name: '个人方案A',
+        status: 'DRAFT',
+        version: 2,
+        rootVersion: 1,
+        items: [],
+        lifecycleHistory: [
+          {
+            sequenceNo: '',
+            command: 'UPDATE',
+            targetVersion: 2,
+            createdAtUtc: '2026-09-02T08:00:00Z'
+          },
+          {
+            sequenceNo: '',
+            command: 'CREATE',
+            targetVersion: 1,
+            createdAtUtc: '2026-09-01T00:00:00Z'
+          }
+        ]
+      })
+    )
+    getPersonalScheme.mockResolvedValueOnce(wireDetail)
+    const wrapper = mount(PersonalSchemeDetailDrawer, {
+      props: {
+        visible: false,
+        schemeId: 42,
+        period: { periodType: 'MONTHLY', periodKey: '2026-08' },
+        canWrite: true
+      },
+      global: {
+        plugins: [ElementPlus],
+        stubs: {
+          teleport: true,
+          'el-drawer': {
+            props: ['modelValue', 'title', 'size', 'destroyOnClose'],
+            template: '<div class="drawer-stub"><slot /></div>'
+          },
+          'el-select': {
+            props: ['modelValue'],
+            template: '<div class="select-stub"><slot /></div>'
+          },
+          'el-option': {
+            props: ['value', 'label'],
+            template: '<li class="el-select-dropdown__item"><slot>{{ label }}</slot></li>'
+          },
+          PersonalSchemeMemberPanel: { template: '<div class="member-panel-stub" />' }
+        }
+      }
+    })
+    await wrapper.setProps({ visible: true })
+    await flushPromises()
+    expect(wrapper.findAll('.el-timeline-item').length).toBe(2)
+    expect(wrapper.text()).toContain('创建')
+    expect(wrapper.text()).toContain('更新')
+    const editBtn = wrapper.findAll('button').find((b) => b.text().trim() === '编辑')
+    expect(editBtn).toBeTruthy()
+    await editBtn!.trigger('click')
+    expect(wrapper.emitted('edit')).toEqual([[42]])
+  })
+
+  it('usePersonalSchemes：schemeId/id 皆为空串时全部入口 fail-closed 不打开抽屉/编辑器/生命周期', async () => {
+    configurePermissionAccessor({
+      getPermissions: () => ['perf:scheme:read', 'perf:scheme:save'],
+      getMenuList: () => []
+    })
+    discoverPeriods.mockResolvedValue(discoverEnvelope())
+    listPersonalSchemes.mockResolvedValue({ items: [], total: 0 })
+    const page = usePersonalSchemes({ route: CONFIG_ROUTE })
+    await settle()
+
+    const emptyRow = { schemeId: '', id: '', name: '空主键方案', rootVersion: 1 } as SchemeRecord
+    page.handleViewDetail(emptyRow)
+    expect(page.detailVisible.value).toBe(false)
+    expect(page.currentSchemeId.value).toBeNull()
+
+    page.handleEdit(emptyRow)
+    expect(page.editorVisible.value).toBe(false)
+    expect(page.editorSchemeId.value).toBeNull()
+
+    page.handleCopy(emptyRow)
+    expect(page.editorVisible.value).toBe(false)
+    expect(page.copyFromId.value).toBeNull()
+
+    page.openLifecycle('enable', emptyRow)
+    expect(page.lifecycle.visible.value).toBe(false)
+
+    page.handleEditFromDetail('')
+    expect(page.editorVisible.value).toBe(false)
+    expect(page.editorSchemeId.value).toBeNull()
+
+    page.handleCopyFromDetail('')
+    expect(page.editorVisible.value).toBe(false)
+    expect(page.copyFromId.value).toBeNull()
+  })
+
+  it('usePersonalSchemeEditor：schemeId/copyFromId 为空串时保持对应编辑/复制态并 fail-closed，绝不退化新建或发起读写请求', async () => {
+    const validItems = [
+      { minInclusive: 0, maxInclusive: 120, grade: 'A', coefficient: '1', description: '', sort: 1 }
+    ]
+    const cases: Array<{
+      schemeId: string | number | null
+      copyFromId: string | number | null
+      expectedEdit: boolean
+      expectedCopy: boolean
+      expectedTitle: string
+    }> = [
+      {
+        schemeId: '',
+        copyFromId: null,
+        expectedEdit: true,
+        expectedCopy: false,
+        expectedTitle: '编辑个人考核系数方案'
+      },
+      {
+        schemeId: null,
+        copyFromId: '',
+        expectedEdit: false,
+        expectedCopy: true,
+        expectedTitle: '复制个人考核系数方案'
+      },
+      {
+        schemeId: 42,
+        copyFromId: '',
+        expectedEdit: false,
+        expectedCopy: true,
+        expectedTitle: '复制个人考核系数方案'
+      }
+    ]
+    for (const c of cases) {
+      vi.clearAllMocks()
+      const spies = editorSpies()
+      const editor = usePersonalSchemeEditor({
+        period: () => ({ periodType: 'MONTHLY', periodKey: '2026-08' }),
+        schemeId: () => c.schemeId,
+        copyFromId: () => c.copyFromId,
+        onSaved: () => {},
+        onClose: () => {},
+        message: spies.message,
+        generateIdempotencyKey: spies.generateIdempotencyKey
+      })
+      editor.initForm()
+      await settle()
+      expect(editor.isEdit.value).toBe(c.expectedEdit)
+      expect(editor.isCopy.value).toBe(c.expectedCopy)
+      expect(editor.invalidSource.value).toBe(true)
+      expect(editor.modalTitle.value).toBe(c.expectedTitle)
+      expect(editor.modalTitle.value).not.toBe('新建个人考核系数方案')
+      expect(editor.validationErrors.value).toEqual([{ message: '方案标识无效，请关闭后重试' }])
+      expect(getPersonalScheme).not.toHaveBeenCalled()
+
+      editor.form.name = '合法方案名'
+      editor.form.items = validItems
+      editor.handleSubmit()
+      await settle()
+      expect(spies.message.error).toHaveBeenCalledWith('方案标识无效，请关闭后重试')
+      expect(createPersonalScheme).not.toHaveBeenCalled()
+      expect(updatePersonalScheme).not.toHaveBeenCalled()
+    }
   })
 })

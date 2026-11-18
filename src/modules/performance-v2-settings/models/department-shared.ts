@@ -14,6 +14,8 @@
  *   后续若共享层收敛应替换为共享导入，行为不变。
  */
 
+import { isPresentValue } from './valueGuards'
+
 /** orgId 的字符串键（空/null/undefined 归一为空串；旧 departmentConfigModel.js:10-12） */
 export function keyOf(id: unknown): string {
   return id === null || id === undefined ? '' : String(id)
@@ -55,34 +57,41 @@ export function unavailableOptionValue(key: unknown): string {
   return '__UNAVAILABLE_' + String(key) + '__'
 }
 
+interface RawEvaluatorLike {
+  staffId?: unknown
+  name?: unknown
+  staffName?: unknown
+  orgName?: unknown
+  stationName?: unknown
+  sortNo?: unknown
+}
+
 /**
  * 克隆并归一化考评人列表（旧 :14-35）：对象取 name/staffName 兜底，
  * 非（空）对象回退为裸 staffId；按 sortNo 排序后重编号为 1..n。
  */
 export function cloneEvaluators(evaluators: unknown): EvaluatorPerson[] {
   if (!Array.isArray(evaluators)) return []
-  const normalized = evaluators.map(function (rawEvaluator, index): {
-    staffId: unknown
-    name: string
-    orgName: string
-    stationName: string
-    sortNo: unknown
-  } {
-    const evaluator = rawEvaluator as Record<string, unknown> | null
+  const normalized = evaluators.map(function (rawEvaluator, index): EvaluatorPerson {
+    const evaluator = rawEvaluator as RawEvaluatorLike | null
     if (evaluator && typeof evaluator === 'object') {
+      const rawSortNo = evaluator.sortNo
+      const hasValidSortNo =
+        isPresentValue(rawSortNo) &&
+        !(typeof rawSortNo === 'string' && rawSortNo.trim() === '') &&
+        Number.isFinite(Number(rawSortNo))
       return {
         staffId: evaluator.staffId,
         name: (evaluator.name as string) || (evaluator.staffName as string) || '',
         orgName: (evaluator.orgName as string) || '',
         stationName: (evaluator.stationName as string) || '',
-        sortNo:
-          evaluator.sortNo === null || evaluator.sortNo === undefined ? index + 1 : evaluator.sortNo
+        sortNo: hasValidSortNo ? Number(rawSortNo) : index + 1
       }
     }
     return { staffId: evaluator, name: '', orgName: '', stationName: '', sortNo: index + 1 }
   })
   normalized.sort(function (left, right) {
-    return Number(left.sortNo) - Number(right.sortNo)
+    return left.sortNo - right.sortNo
   })
   return normalized.map(function (evaluator, index) {
     return {

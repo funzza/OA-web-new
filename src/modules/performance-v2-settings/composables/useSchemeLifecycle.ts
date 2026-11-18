@@ -26,6 +26,12 @@
 
 import { ref, type Ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type {
+  SchemeDisableBody,
+  SchemeEnableBody,
+  SchemeRecord
+} from '@/api/performance-v2-settings'
+import { isPresentValue } from '../models/valueGuards'
 import {
   isFrozenError,
   isInUseError,
@@ -37,8 +43,8 @@ import {
 
 /** 周期定位参数（旧 getPeriodParams() 的返回形状） */
 export interface PeriodRef {
-  periodType: string
-  periodKey: string
+  periodType: string | null
+  periodKey: string | null
 }
 
 /** 生命周期动作 */
@@ -49,7 +55,7 @@ export interface SchemeLifecycleBody {
   /** 生效周期参数（旧 effectiveFromPeriod） */
   effectiveFromPeriod: PeriodRef | null
   /** 乐观锁版本（旧 expectedVersion = record.rootVersion） */
-  expectedVersion: unknown
+  expectedVersion: number
   /** 仅启用命令携带（旧 body.confirm = true） */
   confirm?: boolean
   /** 仅停用/删除命令携带（旧 body.reason = reason.trim()） */
@@ -64,26 +70,26 @@ export interface SchemeLifecycleBody {
 export interface SchemeLifecycleApi {
   enable(
     schemeId: string | number,
-    body: SchemeLifecycleBody,
+    body: SchemeEnableBody,
     idempotencyKey: string
-  ): Promise<unknown>
+  ): Promise<SchemeRecord>
   disable(
     schemeId: string | number,
-    body: SchemeLifecycleBody,
+    body: SchemeDisableBody,
     idempotencyKey: string
-  ): Promise<unknown>
+  ): Promise<SchemeRecord>
   delete(
     schemeId: string | number,
-    body: SchemeLifecycleBody,
+    body: SchemeDisableBody,
     idempotencyKey: string
-  ): Promise<unknown>
+  ): Promise<SchemeRecord>
 }
 
 /** open(action, record) 的记录形状（旧 record：schemeId/name/rootVersion） */
 export interface SchemeLifecycleRecord {
   schemeId: string | number
   name: string
-  rootVersion: unknown
+  rootVersion: number | null | undefined
 }
 
 /** SchemeLifecycleDialog 经模板 ref 暴露的面（提交终态复位按钮 loading） */
@@ -151,7 +157,17 @@ function defaultGenerateIdempotencyKey(): string {
  * 方案生命周期提交管道与错误分流。
  */
 export function useSchemeLifecycle(options: UseSchemeLifecycleOptions): UseSchemeLifecycleReturn {
-  const messager = options.message || (ElMessage as unknown as LifecycleMessager)
+  const messager: LifecycleMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const generateKey = options.generateIdempotencyKey || defaultGenerateIdempotencyKey
 
   const visible = ref(false)
@@ -161,15 +177,19 @@ export function useSchemeLifecycle(options: UseSchemeLifecycleOptions): UseSchem
 
   // 弹窗打开时生成一次；失败重试沿用同一键（旧 modal.idempotencyKey）
   let currentSchemeId: string | number | null = null
-  let currentRootVersion: unknown = null
+  let currentRootVersion: number | null = null
   let idempotencyKey: string | null = null
 
   /** 打开弹窗并生成本次幂等键（旧 :431-478） */
   function open(nextAction: SchemeLifecycleAction, record: SchemeLifecycleRecord): void {
+    if (!isPresentValue(record.schemeId)) return
     action.value = nextAction
     schemeName.value = record.name
     currentSchemeId = record.schemeId
-    currentRootVersion = record.rootVersion
+    currentRootVersion =
+      typeof record.rootVersion === 'number' && Number.isFinite(record.rootVersion)
+        ? record.rootVersion
+        : null
     idempotencyKey = generateKey()
     submitting.value = false
     visible.value = true
@@ -217,7 +237,7 @@ export function useSchemeLifecycle(options: UseSchemeLifecycleOptions): UseSchem
   /** 弹窗 confirm 事件处理（旧 confirmLifecycle :479-514） */
   async function handleConfirm(payload: { reason: string; confirmed: boolean }): Promise<void> {
     const currentAction = action.value
-    if (!currentAction || currentSchemeId === null) return
+    if (!currentAction || !isPresentValue(currentSchemeId) || idempotencyKey === null) return
 
     const needReason = currentAction === 'disable' || currentAction === 'delete'
     const needConfirm = currentAction === 'enable'
@@ -229,22 +249,33 @@ export function useSchemeLifecycle(options: UseSchemeLifecycleOptions): UseSchem
       messager.warning('请勾选确认')
       return
     }
-
-    const body: SchemeLifecycleBody = {
-      effectiveFromPeriod: options.getPeriodParams(),
-      expectedVersion: currentRootVersion
+    if (currentRootVersion === null) {
+      messager.error('方案版本缺失，请刷新后重试')
+      return
     }
+
+    const effectiveFromPeriod = options.getPeriodParams()
+    const expectedVersion = currentRootVersion
     submitting.value = true
     try {
       if (currentAction === 'enable') {
-        body.confirm = true
-        await options.api.enable(currentSchemeId, body, idempotencyKey as string)
+        await options.api.enable(
+          currentSchemeId,
+          { effectiveFromPeriod, expectedVersion, confirm: true },
+          idempotencyKey
+        )
       } else if (currentAction === 'disable') {
-        body.reason = payload.reason.trim()
-        await options.api.disable(currentSchemeId, body, idempotencyKey as string)
+        await options.api.disable(
+          currentSchemeId,
+          { effectiveFromPeriod, expectedVersion, reason: payload.reason.trim() },
+          idempotencyKey
+        )
       } else {
-        body.reason = payload.reason.trim()
-        await options.api.delete(currentSchemeId, body, idempotencyKey as string)
+        await options.api.delete(
+          currentSchemeId,
+          { effectiveFromPeriod, expectedVersion, reason: payload.reason.trim() },
+          idempotencyKey
+        )
       }
       // 成功：关弹窗 + 提示 + 页面回调（旧 :504-508）
       submitting.value = false

@@ -33,6 +33,7 @@ import {
   buildPresetDisableBody,
   canApplyPresetLifecycle
 } from '../models/template-preset-model'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 母版列表 api 注入面 */
 export interface TemplatePresetListApi {
@@ -46,7 +47,7 @@ export interface TemplatePresetDisableApi {
     presetId: string | number,
     body: { expectedVersion: number; confirm: boolean; reason: string },
     idempotencyKey: string
-  ) => Promise<unknown>
+  ) => Promise<TemplatePresetDetail>
 }
 
 /** 提示注入面 */
@@ -153,7 +154,17 @@ function createModalState(): PresetDisableModalState {
 }
 
 export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTemplatePresetsReturn {
-  const messager = options.message || (ElMessage as unknown as TemplatePresetMessager)
+  const messager: TemplatePresetMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
 
   const items = ref<TemplatePresetListData['items']>([])
@@ -215,6 +226,10 @@ export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTempl
       openFrozenModal()
       return
     }
+    if (!isPresentValue(presetId)) {
+      messager.error('标准母版详情无效，请刷新后重试')
+      return
+    }
     modal.value = {
       ...createModalState(),
       visible: true,
@@ -225,7 +240,7 @@ export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTempl
     }
     try {
       const detail = await options.disableApi.get(presetId)
-      if (!detail || detail.presetId == null) {
+      if (!detail || !isPresentValue(detail.presetId)) {
         messager.error('标准母版详情无效，请刷新后重试')
         modal.value.visible = false
         return
@@ -242,7 +257,10 @@ export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTempl
         return
       }
       modal.value.presetName = detail.name || presetName
-      modal.value.rootVersion = detail.rootVersion ?? null
+      modal.value.rootVersion =
+        typeof detail.rootVersion === 'number' && Number.isFinite(detail.rootVersion)
+          ? detail.rootVersion
+          : null
       modal.value.message =
         '停用标准母版「' +
         (detail.name || presetName) +
@@ -264,7 +282,7 @@ export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTempl
     key: string
   ): Promise<void> {
     const presetId = modal.value.presetId
-    if (presetId == null) return
+    if (!isPresentValue(presetId)) return
     modal.value.submitting = true
     inFlightKey = key
     try {
@@ -343,7 +361,7 @@ export function useTemplatePresets(options: UseTemplatePresetsOptions): UseTempl
       messager.warning('请勾选确认')
       return
     }
-    if (current.presetId == null || current.rootVersion == null) return
+    if (!isPresentValue(current.presetId) || current.rootVersion == null) return
     const body = buildPresetDisableBody(current.rootVersion, current.reason)
     const key = generateKey()
     current.frozenBody = body

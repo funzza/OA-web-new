@@ -6,6 +6,7 @@
  * （:892-905）、审计人与时间（:906-913）、关联员工三态视图（:954-978）。
  * 供视图与组件共用，避免组件反向依赖 composable 的完整状态面。
  */
+import { isPresentValue } from './valueGuards'
 
 /** 周期展示文案（旧 :886-891；TemplateDetail.vue:262-267 同形） */
 export function formatPeriodLabel(
@@ -49,11 +50,14 @@ export function evaluationTypeLabel(evaluationType: unknown): string {
   return evaluationType === 'SCORE' ? '打分制' : String(evaluationType || '-')
 }
 
-/** 审计人（旧 :906-909） */
+/** 审计人（旧 :906-909；后端真实返回 userId，兼容旧测试 staffId） */
 export function formatAuditPerson(person: unknown): string {
-  if (!person) return ''
-  const record = person as { name?: string; staffId?: unknown }
-  return record.name || String(record.staffId || '')
+  if (!person || typeof person !== 'object') return ''
+  const record = person as { name?: string | null; userId?: unknown; staffId?: unknown }
+  if (record.name) return record.name
+  if (isPresentValue(record.userId)) return String(record.userId)
+  if (isPresentValue(record.staffId)) return String(record.staffId)
+  return ''
 }
 
 /** 审计时间（旧 :910-913） */

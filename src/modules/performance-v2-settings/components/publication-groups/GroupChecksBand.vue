@@ -25,7 +25,8 @@
           <span>{{ displayPersonName(staff) }}</span>
           <el-button
             v-if="canWrite"
-            type="text"
+            link
+            type="primary"
             size="small"
             @click="emit('createFor', staff.staffId)"
             >新建发布组并分配</el-button
@@ -45,7 +46,8 @@
         <el-tag size="small" class="group-tag">{{ row.group.name }}</el-tag>
         <el-button
           v-if="canWrite && row.row"
-          type="text"
+          link
+          type="primary"
           size="small"
           @click="emit('edit', row.row)"
           >编辑</el-button
@@ -89,7 +91,7 @@ const emit = defineEmits<{
 }>()
 
 const unassignedStaff = computed(
-  () => props.checks.unassignedStaff as Array<Record<string, unknown>>
+  () => props.checks.unassignedStaff as Array<{ staffId?: unknown; name?: unknown }>
 )
 </script>
 

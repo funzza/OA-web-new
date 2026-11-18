@@ -3,6 +3,7 @@
     :model-value="visible"
     title="方案详情"
     size="720px"
+    append-to-body
     :destroy-on-close="true"
     @update:model-value="handleVisibleChange"
   >
@@ -31,9 +32,10 @@
             <span v-else>-</span>
           </el-descriptions-item>
           <el-descriptions-item label="生效周期">
-            <span v-if="scheme.effectiveFromPeriod">{{
-              formatPeriodLabel(scheme.effectiveFromPeriod)
-            }}</span>
+            <span
+              v-if="scheme.effectiveFromPeriod && formatPeriodLabel(scheme.effectiveFromPeriod)"
+              >{{ formatPeriodLabel(scheme.effectiveFromPeriod) }}</span
+            >
             <span v-else>-</span>
           </el-descriptions-item>
           <el-descriptions-item label="关联人数">
@@ -50,12 +52,12 @@
         <div class="version-selector">
           <span>查看版本：</span>
           <el-select
-            v-model="viewVersion"
+            v-model="viewVersionModel"
             class="version-select"
             size="small"
             @change="handleVersionChange"
           >
-            <el-option label="当前版本" :value="CURRENT_VERSION_VALUE"></el-option>
+            <el-option label="当前版本" :value="0"></el-option>
             <el-option
               v-for="v in availableVersions"
               :key="v"
@@ -96,7 +98,7 @@
           <el-timeline>
             <el-timeline-item
               v-for="(entry, index) in lifecycleHistory"
-              :key="entry.sequenceNo ?? index"
+              :key="isPresentValue(entry.sequenceNo) ? entry.sequenceNo : index"
               :type="lifecycleTagType(entry.command)"
               :timestamp="formatDateTime(entry.createdAtUtc)"
               placement="top"
@@ -195,7 +197,12 @@
  */
 import { computed, ref, watch } from 'vue'
 import { getPersonalScheme } from '@/api/performance-v2-settings'
-import type { PeriodRef, SchemeDetailQuery, SchemeRecord } from '@/api/performance-v2-settings'
+import type {
+  PeriodRef,
+  SchemeDetailQuery,
+  SchemeLifecycleEntry,
+  SchemeRecord
+} from '@/api/performance-v2-settings'
 import {
   collectAvailableVersions,
   formatPeriodLabel,
@@ -206,16 +213,8 @@ import {
 } from '../../composables/usePersonalSchemes'
 import type { SchemeLifecycleAction } from '../../composables/usePersonalSchemes'
 import { PERSONAL_SCHEME_INTERVAL_LEGEND } from '../../models/scheme-editor-layout'
+import { isPresentValue, pickNonEmptyId } from '../../models/valueGuards'
 import PersonalSchemeMemberPanel from './PersonalSchemeMemberPanel.vue'
-
-/** 生命周期历史条目（后端 PerformanceV2ConfigLifecycleEntry 消费字段） */
-interface LifecycleHistoryEntry {
-  sequenceNo?: number | null
-  command?: string | null
-  targetVersion?: number | null
-  effectiveFromPeriod?: PeriodRef | null
-  createdAtUtc?: string | null
-}
 
 const props = defineProps<{
   /** 抽屉可见性（v-model:visible） */
@@ -243,11 +242,17 @@ const scheme = ref<SchemeRecord | null>(null)
 /** null = 当前版本；数字 = 不可变历史版本（旧 data.viewVersion） */
 const viewVersion = ref<number | null>(null)
 /**
- * 「当前版本」选项值（旧 PersonalSchemeDetail.vue:39 :value="null"）：运行时
- * 即 null；仅为满足 Element Plus el-option value 的 TS 形参表而借用 number
- * 标注（数值语义绝不会被选中，除非 viewVersion 被置为当前版本 null）。
+ * 版本选择器绑定模型（Element Plus 适配）：EP 的 el-option 不接受 null 值，
+ * 以哨兵 0 承接「当前版本」，与旧 Element UI :value="null" 等价。
  */
-const CURRENT_VERSION_VALUE = null as unknown as number
+const viewVersionModel = computed({
+  get: function () {
+    return viewVersion.value ?? 0
+  },
+  set: function (value: number | null) {
+    viewVersion.value = !value ? null : value
+  }
+})
 
 /** 打开抽屉时重置状态并加载（等价旧 destroy-on-close 重建子组件的 created） */
 watch(
@@ -269,13 +274,17 @@ const isHistoricalVersion = computed(() => viewVersion.value !== null)
 const availableVersions = computed<number[]>(() => collectAvailableVersions(scheme.value))
 
 /** 生命周期历史（SchemeRecord 透传字段，缺失按空数组） */
-const lifecycleHistory = computed<LifecycleHistoryEntry[]>(function () {
-  return (scheme.value?.lifecycleHistory as LifecycleHistoryEntry[] | undefined) || []
+const lifecycleHistory = computed<SchemeLifecycleEntry[]>(function () {
+  return scheme.value?.lifecycleHistory || []
 })
+
+/** 单调请求序号，防止上一会话或上一版本的慢响应覆盖当前抽屉 */
+let loadSeq = 0
 
 /** 详情读取（旧 :414-429）：periodType/periodKey 必带，历史版本附加 version */
 function loadDetail(): void {
-  if (props.schemeId === null || props.schemeId === undefined || props.schemeId === '') return
+  if (!isPresentValue(props.schemeId)) return
+  const seq = ++loadSeq
   loading.value = true
   error.value = null
   const params: SchemeDetailQuery = {
@@ -285,10 +294,12 @@ function loadDetail(): void {
   if (viewVersion.value !== null) params.version = viewVersion.value
   getPersonalScheme(props.schemeId, params).then(
     function (data) {
+      if (seq !== loadSeq) return
       scheme.value = data
       loading.value = false
     },
     function () {
+      if (seq !== loadSeq) return
       loading.value = false
       // 普通读：全局拦截器已展示后端 message；页面仅保留通用失败态（旧 :423-428）
       error.value = '方案详情加载失败，请重试'
@@ -303,7 +314,7 @@ function handleVersionChange(): void {
 
 /** 行/详情的根 id（后端 PerformanceV2SchemeResource.java:19 schemeId） */
 function recordSchemeId(record: SchemeRecord): string | number {
-  return (record.schemeId as string | number | undefined) ?? record.id
+  return pickNonEmptyId(record.schemeId, record.id) ?? ''
 }
 
 function emitEdit(): void {

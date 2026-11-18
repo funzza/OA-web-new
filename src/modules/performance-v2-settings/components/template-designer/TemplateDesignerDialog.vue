@@ -5,7 +5,8 @@
     :title="modalTitle"
     width="1420px"
     top="4vh"
-    custom-class="perf-v2-template-editor-dialog"
+    append-to-body
+    class="perf-v2-template-editor-dialog"
     :fullscreen="maximized"
     :close-on-click-modal="false"
     :destroy-on-close="true"
@@ -15,7 +16,7 @@
     <template #header>
       <div class="editor-title-bar">
         <span class="editor-title-text">{{ modalTitle }}</span>
-        <el-button type="text" class="editor-max-toggle" @click="maximized = !maximized">
+        <el-button link type="primary" class="editor-max-toggle" @click="maximized = !maximized">
           {{ maximized ? '还原' : '最大化' }}
         </el-button>
       </div>
@@ -163,7 +164,7 @@
       <div class="source-entry-bar">
         <el-button
           size="small"
-          icon="el-icon-document-copy"
+          :icon="DocumentCopy"
           :disabled="replayPending || stalePending || !!loadError"
           @click="$emit('openSource')"
         >
@@ -216,6 +217,7 @@
  */
 import { computed, ref } from 'vue'
 import type { PropType } from 'vue'
+import { DocumentCopy } from '@element-plus/icons-vue'
 import KpiStructureEditor from './KpiStructureEditor.vue'
 import DesignerPreviewPanel from './DesignerPreviewPanel.vue'
 import { formatPeriodLabel } from '../../models/template-display'
@@ -293,12 +295,16 @@ const activePane = ref('structure')
 const recoveryActive = computed(() => Boolean(props.replayPending) || Boolean(props.stalePending))
 
 function onVisibleChange(value: boolean): void {
-  if (!value) maximized.value = false
+  if (!value) {
+    maximized.value = false
+    activePane.value = 'structure'
+  }
   emit('update:visible', value)
 }
 
 function onClose(): void {
   maximized.value = false
+  activePane.value = 'structure'
 }
 
 function onNameInput(value: string): void {

@@ -106,12 +106,15 @@ const emit = defineEmits<{
   (e: 'org-retry'): void
 }>()
 
-/**
- * el-cascader 的 options 形参为 EP 的 CascaderOption[]（要求字符串索引
- * 签名）；共享层 OrgCascaderNode 结构兼容（orgId/orgName/children）但无
- * 索引签名，此处做一次宽化断言，节点数据零改动。
- */
-const cascaderOptions = computed(() => props.orgTreeOptions as unknown as CascaderOption[])
+function toCascaderOptions(nodes: OrgCascaderNode[]): CascaderOption[] {
+  return nodes.map((node) => ({
+    orgId: node.orgId,
+    orgName: node.orgName,
+    children: node.children ? toCascaderOptions(node.children) : undefined
+  }))
+}
+
+const cascaderOptions = computed<CascaderOption[]>(() => toCascaderOptions(props.orgTreeOptions))
 </script>
 
 <style scoped>

@@ -25,10 +25,7 @@ function candidatesData(
 
 function makeSearch(fetchCandidates: ReturnType<typeof vi.fn>) {
   return useStaffRemoteSearch({
-    fetchCandidates: fetchCandidates as unknown as (params: {
-      staffName: string
-      pageSize: number
-    }) => Promise<StaffCandidatesData>
+    fetchCandidates
   })
 }
 

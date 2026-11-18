@@ -9,11 +9,12 @@
       :model-value="detailVisible"
       title="模板详情"
       size="860px"
+      append-to-body
       :destroy-on-close="true"
       @update:model-value="onDetailVisibleChange"
     >
       <template-detail-dialog
-        v-if="detailVisible && currentTemplateId != null"
+        v-if="detailVisible && isPresentValue(currentTemplateId)"
         :template-id="currentTemplateId"
         :period="selectedPeriod"
         :can-write="canWriteSelectedPeriod"
@@ -57,6 +58,7 @@
       :target-period-value="designer.targetPeriodValue.value"
       :writable-target-periods="designer.writableTargetPeriods.value"
       :period-label="periodLabel"
+      :recovery-period-label="designer.recoveryPeriodLabel.value"
       :period-field-label="designer.isCopy.value ? '目标生效周期' : '生效周期'"
       :name-field-label="presetEditorMode ? '标准母版名称' : '模板名称'"
       :name-field-placeholder="presetEditorMode ? '请输入标准母版名称' : '请输入模板名称'"
@@ -127,6 +129,7 @@
     <!-- 来源选择面板（旧 TemplateEditor.vue:163-273） -->
     <template-source-picker-dialog
       :visible="sources.visible.value"
+      :preset-mode="presetEditorMode"
       :active-tab="sources.activeTab.value"
       :preset-name="sources.presetName.value"
       :preset-loading="sources.presetLoading.value"
@@ -141,6 +144,7 @@
       :dept-page="sources.deptPage.value"
       :dept-total="sources.deptTotal.value"
       :selected-org-id="sources.selectedOrgId.value"
+      :active-org-id="sources.activeOrgId.value"
       :org-tree="sources.orgTree.value"
       :org-tree-loading="sources.orgTreeLoading.value"
       :org-tree-error="sources.orgTreeError.value"
@@ -180,6 +184,7 @@ import TemplateDesignerDialog from '../template-designer/TemplateDesignerDialog.
 import TemplateSourcePickerDialog from '../template-designer/TemplateSourcePickerDialog.vue'
 import { computed } from 'vue'
 import { formatPeriodLabel } from '../../models/template-display'
+import { isPresentValue } from '../../models/valueGuards'
 import type { UseTemplateLifecycleReturn } from '../../composables/useTemplateLifecycle'
 import type { UseTemplatePushReturn } from '../../composables/useTemplatePush'
 import type { UseTemplatePresetsReturn } from '../../composables/useTemplatePresets'
@@ -237,9 +242,7 @@ const emit = defineEmits<{
  * prop 形参为 Object；运行时该值只会是 null 或普通对象，此处仅按该口径做
  * 类型断言，节点/文档数据零转换、零改动。
  */
-const designerDocument = computed(
-  () => props.designer.document.value as Record<string, unknown> | undefined
-)
+const designerDocument = computed(() => props.designer.document.value ?? undefined)
 
 /** 抽屉可见性转发（旧 :visible.sync 的 update 语义） */
 function onDetailVisibleChange(value: boolean): void {

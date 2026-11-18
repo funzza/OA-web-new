@@ -57,8 +57,11 @@ export interface CreateGroupPayload {
 export interface CandidateRow {
   staffId: unknown
   name?: unknown
+  staffName?: unknown
+  orgId?: unknown
+  orgName?: unknown
   publicationPermissionValid?: unknown
-  [key: string]: unknown
+  groups?: Array<{ groupId: unknown; name?: unknown }> | null
 }
 
 /** 候选分页信封（page/pageSize/total/hasNext 按返回值原样承接） */
@@ -205,17 +208,29 @@ export function buildUpdatePayload(
 export function parseCandidatePage<T extends CandidateRow = CandidateRow>(
   envelope: unknown
 ): CandidatePage<T> {
-  const data = (envelope as { data?: { items?: unknown } } | null | undefined)?.data
+  const data = (
+    envelope as
+      | {
+          data?: {
+            items?: unknown
+            page?: unknown
+            pageSize?: unknown
+            total?: unknown
+            hasNext?: unknown
+          }
+        }
+      | null
+      | undefined
+  )?.data
   if (!data || !Array.isArray(data.items)) {
     return { items: [], page: 1, pageSize: 20, total: 0, hasNext: false }
   }
-  const paged = data as Record<string, unknown>
   return {
     items: (data.items as T[]).slice(),
-    page: (paged.page as number) || 1,
-    pageSize: (paged.pageSize as number) || 20,
-    total: (paged.total as number) || 0,
-    hasNext: paged.hasNext === true
+    page: (data.page as number) || 1,
+    pageSize: (data.pageSize as number) || 20,
+    total: (data.total as number) || 0,
+    hasNext: data.hasNext === true
   }
 }
 
@@ -384,10 +399,15 @@ export function formatGroupMemberNames(
     .join('、')
 }
 
+export interface ListChecksInput {
+  unassignedStaffCount?: unknown
+  duplicateMemberStaffIds?: unknown
+  unassignedStaff?: unknown
+  duplicateMemberships?: unknown
+}
+
 /** 解析列表诊断（旧 :333-351）：保留旧 count/ID 诊断并暴露可展示明细。 */
-export function parseListChecks(
-  checks: Record<string, unknown> | null | undefined
-): ListChecksView {
+export function parseListChecks(checks: ListChecksInput | null | undefined): ListChecksView {
   if (!checks) {
     return {
       unassignedStaffCount: 0,

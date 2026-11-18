@@ -8,13 +8,21 @@
         @click="emit('select', index)"
         >{{ group.name || '未命名组' + (index + 1) }}（{{ group.staffIds.length }}人）</span
       >
-      <el-button type="text" size="small" :icon="Plus" :disabled="locked" @click="emit('add')">
+      <el-button
+        link
+        type="primary"
+        size="small"
+        :icon="Plus"
+        :disabled="locked"
+        @click="emit('add')"
+      >
         新增发布组
       </el-button>
     </div>
     <el-button
       v-if="groups.length > 0"
-      type="text"
+      link
+      type="primary"
       size="small"
       class="recovery-group-remove"
       :disabled="locked"

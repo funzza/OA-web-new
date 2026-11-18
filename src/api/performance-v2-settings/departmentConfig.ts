@@ -17,6 +17,7 @@ import { http } from '@/core/http'
 import { generateIdempotencyKey } from './idempotencyKey'
 import type {
   DepartmentConfigData,
+  DepartmentConfigRow,
   DepartmentEvaluatorsBody,
   DepartmentParticipationBody,
   DepartmentPeriodQuery
@@ -62,9 +63,9 @@ export function saveDepartmentParticipation(
   orgId: number | string,
   body: DepartmentParticipationBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<DepartmentConfigRow> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<DepartmentConfigRow>({
     method: 'PUT',
     url: V2_BASE_PATH + '/departments/' + encodeURIComponent(String(orgId)) + '/participation',
     data: body,
@@ -83,9 +84,9 @@ export function saveDepartmentEvaluators(
   orgId: number | string,
   body: DepartmentEvaluatorsBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<DepartmentConfigRow> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<DepartmentConfigRow>({
     method: 'PUT',
     url: V2_BASE_PATH + '/departments/' + encodeURIComponent(String(orgId)) + '/evaluators',
     data: body,

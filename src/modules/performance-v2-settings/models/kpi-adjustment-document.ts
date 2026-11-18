@@ -237,7 +237,7 @@ export function buildKpiAdjustmentDocument(structure: KpiAdjustmentStructure): V
       [KPI_SCHEMA_MARKER]: KPI_SCHEMA_VALUE
     },
     widgetList: [{ type: 'table', rows }]
-  } as unknown as VFormDocument
+  }
 }
 
 /**
@@ -315,8 +315,10 @@ export function validateKpiAdjustmentStructure(documentJson: unknown): KpiStruct
       violations: [{ kind: 'COMPONENT_MALFORMED', message: '模板文档不是可渲染的表单结构' }]
     }
   }
-  const doc = documentJson as VFormDocument & { formConfig?: Record<string, unknown> }
-  const marker = doc.formConfig ? doc.formConfig[KPI_SCHEMA_MARKER] : undefined
+  const doc = documentJson as VFormDocument & {
+    formConfig?: { performanceTemplateSchema?: unknown }
+  }
+  const marker = doc.formConfig ? doc.formConfig.performanceTemplateSchema : undefined
   if (marker == null || marker === '') {
     violations.push({
       kind: 'SCHEMA_MISSING',
@@ -356,7 +358,7 @@ export function validateKpiAdjustmentStructure(documentJson: unknown): KpiStruct
     }
     const type = String(widget.type)
     if (BUSINESS_WIDGET_TYPES[type] === true) {
-      const options = widget.options as Record<string, unknown> | undefined
+      const options = widget.options
       if (!options || typeof options !== 'object') {
         violations.push({ kind: 'COMPONENT_MALFORMED', message: `业务组件缺少 options: id=${id}` })
         continue

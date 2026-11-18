@@ -5,7 +5,7 @@
       <span class="kpi-summary">
         KPI 指标行：{{ rows.length }} 条（业务字段合计 {{ 4 * rows.length + 14 }} 个 = 4n+14）
       </span>
-      <el-button size="small" icon="el-icon-plus" type="primary" plain @click="addRow">
+      <el-button size="small" :icon="Plus" type="primary" plain @click="addRow">
         新增指标行
       </el-button>
     </div>
@@ -36,18 +36,25 @@
       </el-table-column>
       <el-table-column label="操作" width="150">
         <template #default="{ $index }">
-          <el-button type="text" size="small" :disabled="$index === 0" @click="moveUp($index)">
+          <el-button
+            link
+            type="primary"
+            size="small"
+            :disabled="$index === 0"
+            @click="moveUp($index)"
+          >
             上移
           </el-button>
           <el-button
-            type="text"
+            link
+            type="primary"
             size="small"
             :disabled="$index === rows.length - 1"
             @click="moveDown($index)"
           >
             下移
           </el-button>
-          <el-button type="text" size="small" class="danger-text" @click="removeRow($index)">
+          <el-button link size="small" class="danger-text" @click="removeRow($index)">
             删除
           </el-button>
         </template>
@@ -73,6 +80,7 @@
  */
 import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
+import { Plus } from '@element-plus/icons-vue'
 
 /** 单行结构化配置 */
 export interface KpiRow {

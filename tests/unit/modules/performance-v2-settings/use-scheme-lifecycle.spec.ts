@@ -19,7 +19,7 @@ import { useSchemeLifecycle } from '@/modules/performance-v2-settings/composable
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
 /** 后端保留失败 Result（顶层数值 code + data.reasonCode） */
-function failedResult(reasonCode: string, code = -1): Record<string, unknown> {
+function failedResult(reasonCode: string, code = -1) {
   return { code, message: '后端说不行', data: { reasonCode, details: [] } }
 }
 

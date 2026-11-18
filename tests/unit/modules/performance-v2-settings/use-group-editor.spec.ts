@@ -8,10 +8,57 @@
  * 形状（原始 Result 挂 .raw）注入并验证 preservedResultOf 归一化。
  * 不依赖真实后端（D19）。
  */
-import { describe, expect, it, vi } from 'vitest'
-import { useGroupEditor } from '@/modules/performance-v2-settings/composables/useGroupEditor'
+import { defineComponent, type PropType } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const {
+  discoverPeriodsMock,
+  listPublicationGroupsMock,
+  listMemberCandidatesMock,
+  listPublisherCandidatesMock,
+  createPublicationGroupMock,
+  updatePublicationGroupMock
+} = vi.hoisted(() => ({
+  discoverPeriodsMock: vi.fn(),
+  listPublicationGroupsMock: vi.fn(),
+  listMemberCandidatesMock: vi.fn(),
+  listPublisherCandidatesMock: vi.fn(),
+  createPublicationGroupMock: vi.fn(),
+  updatePublicationGroupMock: vi.fn()
+}))
+
+vi.mock('@/api/performance-v2-settings', () => ({
+  discoverPeriods: discoverPeriodsMock,
+  listPublicationGroups: listPublicationGroupsMock,
+  listMemberCandidates: listMemberCandidatesMock,
+  listPublisherCandidates: listPublisherCandidatesMock,
+  createPublicationGroup: createPublicationGroupMock,
+  updatePublicationGroup: updatePublicationGroupMock,
+  previewPublicationGroupRecovery: vi.fn(),
+  executePublicationGroupRecovery: vi.fn(),
+  generateIdempotencyKey: vi.fn(() => 'IDEM-VIEW-1')
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ path: '/performance/settings/publication-groups', query: {} }),
+  useRouter: () => ({ push: vi.fn(), go: vi.fn() })
+}))
+
+vi.mock('@/core/permission', () => ({
+  usePermission: () => ({ hasPermission: () => true })
+}))
+
+import {
+  useGroupEditor,
+  type GroupEditorController
+} from '@/modules/performance-v2-settings/composables/useGroupEditor'
 import { useGroupList } from '@/modules/performance-v2-settings/composables/useGroupList'
 import { parseListChecks } from '@/modules/performance-v2-settings/models/publication-group-core'
+import GroupChecksBand from '@/modules/performance-v2-settings/components/publication-groups/GroupChecksBand.vue'
+import GroupListTable from '@/modules/performance-v2-settings/components/publication-groups/GroupListTable.vue'
+import PublicationGroupsView from '@/modules/performance-v2-settings/views/PublicationGroupsView.vue'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
@@ -74,15 +121,15 @@ function setup(options: EditorDepsOptions = {}) {
       return Promise.resolve({ groupId: 1 })
     })
   }
-  const listPublicationGroups = vi.fn<(params?: unknown) => Promise<unknown>>(function () {
-    listCall++
-    const items = rowHiddenOnFirstLoad && listCall === 1 ? [] : [GROUP_ROW]
-    return Promise.resolve({ items: items, total: items.length, hasNext: false, checks: {} })
-  })
+  const listPublicationGroups = vi.fn<Parameters<typeof useGroupList>[0]['listPublicationGroups']>(
+    function () {
+      listCall++
+      const items = rowHiddenOnFirstLoad && listCall === 1 ? [] : [GROUP_ROW]
+      return Promise.resolve({ items: items, total: items.length, hasNext: false, checks: {} })
+    }
+  )
   const list = useGroupList({
-    listPublicationGroups: listPublicationGroups as unknown as Parameters<
-      typeof useGroupList
-    >[0]['listPublicationGroups'],
+    listPublicationGroups: listPublicationGroups,
     getPeriod: () => PERIOD
   })
   const messages: string[] = []
@@ -94,7 +141,7 @@ function setup(options: EditorDepsOptions = {}) {
     error: vi.fn()
   }
   const editor = useGroupEditor({
-    api: api as unknown as Parameters<typeof useGroupEditor>[0]['api'],
+    api: api,
     getPeriod: () => PERIOD,
     getChecks: () =>
       parseListChecks({ unassignedStaffCount: 1, unassignedStaff: [{ staffId: 7, name: '小七' }] }),
@@ -145,7 +192,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('openUpdate：预置权威发布人（含失效事实）与成员；enabled!==false（旧 :1291-1316）', async function () {
     const { editor } = setup()
-    editor.openUpdate({ ...GROUP_ROW, enabled: false } as never)
+    editor.openUpdate({ ...GROUP_ROW, enabled: false })
     expect(editor.mode).toBe('update')
     expect(editor.draft.name).toBe('甲组')
     expect(editor.draft.enabled).toBe(false)
@@ -192,7 +239,14 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
     await editor.doSave()
     expect(api.createPublicationGroup).toHaveBeenCalledTimes(1)
     const args = api.createPublicationGroup.mock.calls[0]
-    const body = args[0] as Record<string, unknown>
+    const body = args[0] as {
+      effectiveFromPeriod?: unknown
+      name?: string
+      publisherIds?: unknown[]
+      staffIds?: unknown[]
+      enabled?: boolean
+      expectedVersion?: number
+    }
     expect(body).toEqual({
       effectiveFromPeriod: { periodType: 'MONTHLY', periodKey: '2026-08' },
       name: '新组', // buildCreatePayload trim
@@ -209,9 +263,9 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('doSave 更新：expectedVersion 来自列表行聚合 version（旧 :1594-1595/模型 :122-126）', async function () {
     const { editor, api } = setup()
-    editor.openUpdate(GROUP_ROW as never)
+    editor.openUpdate(GROUP_ROW)
     await editor.doSave()
-    const body = api.updatePublicationGroup.mock.calls[0][1] as Record<string, unknown>
+    const body = api.updatePublicationGroup.mock.calls[0][1] as { expectedVersion?: number }
     expect(body.expectedVersion).toBe(3)
     expect(api.updatePublicationGroup.mock.calls[0][0]).toBe(1)
   })
@@ -232,7 +286,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
     expect(frozen).toBeTruthy()
     expect(frozen?.mode).toBe('create')
     expect(frozen?.idempotencyKey).toBe('KEY-1')
-    expect((frozen?.body as Record<string, unknown>).name).toBe('新组')
+    expect((frozen?.body as { name?: string }).name).toBe('新组')
     // 同键同载荷重放成功
     await editor.replayUnknownResult()
     expect(api.createPublicationGroup).toHaveBeenLastCalledWith(frozen?.body, 'KEY-1')
@@ -244,7 +298,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('stale：草稿保留 + 刷新权威数据解除锁定（旧 :1666-1670/:1702-1774）', async function () {
     const { editor, api } = setup()
-    editor.openUpdate(GROUP_ROW as never)
+    editor.openUpdate(GROUP_ROW)
     api.updatePublicationGroup.mockImplementationOnce(function () {
       return Promise.reject(businessError('PERF_STALE_VERSION'))
     })
@@ -262,7 +316,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('stale 组被状态过滤隐藏：清过滤无过滤重载 → 恢复原过滤视图（旧 :1721-1741）', async function () {
     const { editor, list, listPublicationGroups } = setup({ rowHiddenOnFirstLoad: true })
-    editor.openUpdate(GROUP_ROW as never)
+    editor.openUpdate(GROUP_ROW)
     editor.stale = true
     list.statusFilter = 'DISABLED'
     list.pagination.page = 2
@@ -278,7 +332,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('stale 无过滤重载也失败：保持 stale 锁 + 恢复过滤 + 报刷新失败（旧 :1726-1737）', async function () {
     const { editor, list, listPublicationGroups } = setup({ rowHiddenOnFirstLoad: true })
-    editor.openUpdate(GROUP_ROW as never)
+    editor.openUpdate(GROUP_ROW)
     editor.stale = true
     list.statusFilter = 'DISABLED'
     listPublicationGroups.mockImplementationOnce(function () {
@@ -297,7 +351,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('错误映射：frozen/权限/默认分支（旧 :1673-1699）', async function () {
     const { editor, api } = setup()
-    editor.openUpdate(GROUP_ROW as never)
+    editor.openUpdate(GROUP_ROW)
     api.updatePublicationGroup.mockImplementationOnce(function () {
       return Promise.reject(businessError('PERF_PERIOD_FROZEN', '周期已冻结'))
     })
@@ -318,7 +372,7 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
 
   it('错误映射：发布权限无效/成员重复/周期类归字段（旧 :1683-1696）', async function () {
     const { editor, api } = setup()
-    editor.openUpdate(GROUP_ROW as never)
+    editor.openUpdate(GROUP_ROW)
     api.updatePublicationGroup.mockImplementationOnce(function () {
       return Promise.reject(businessError('PERF_PUBLISHER_PERMISSION_INVALID'))
     })
@@ -371,5 +425,175 @@ describe('T-0038 G7 useGroupEditor（对照旧 PublicationGroups.vue 编辑器�
     editor.unknownCommand = null
     editor.resetEditorState()
     expect(editor.unknownResultPending).toBe(false)
+  })
+
+  it('空串防御：openCreate("") 不写入 [""] 选人键且保留 openCreate(0)；openUpdate 空 groupId fail-closed', function () {
+    const { editor, api } = setup()
+    editor.openCreate('')
+    expect(editor.visible).toBe(true)
+    expect(editor.mode).toBe('create')
+    expect(Object.keys(editor.memberSelection)).toEqual([])
+
+    editor.closeEditor()
+    editor.openCreate(0)
+    expect(Object.keys(editor.memberSelection)).toEqual(['0'])
+
+    editor.closeEditor()
+    api.listMemberCandidates.mockClear()
+    api.listPublisherCandidates.mockClear()
+    editor.openUpdate({ ...GROUP_ROW, groupId: '' })
+    expect(editor.visible).toBe(false)
+    expect(editor.row).toBeNull()
+    expect(api.listMemberCandidates).not.toHaveBeenCalled()
+    expect(api.listPublisherCandidates).not.toHaveBeenCalled()
+  })
+
+  it('空串防御：useGroupList.groupRowOnPage("") 与 stale findFreshRow 绝不发生 "" === "" 假匹配', async function () {
+    const { editor, list, messager, listPublicationGroups } = setup()
+    listPublicationGroups.mockResolvedValueOnce({
+      items: [
+        { ...GROUP_ROW, groupId: '', version: 99 },
+        { ...GROUP_ROW, groupId: 0, name: '零号组', version: 2 }
+      ],
+      total: 2,
+      hasNext: false,
+      checks: {
+        duplicateMemberships: [
+          {
+            staffId: 1,
+            name: '张三',
+            groups: [{ groupId: '', name: '异常空组' }]
+          }
+        ]
+      }
+    })
+    await list.loadList()
+    expect(list.groupRowOnPage('')).toBeNull()
+    expect(list.groupRowOnPage(0)?.name).toBe('零号组')
+    expect(list.duplicateMembershipRows).toHaveLength(1)
+    expect(list.duplicateMembershipRows[0].row).toBeNull()
+
+    editor.openUpdate(GROUP_ROW)
+    editor.mode = 'update'
+    editor.row = { ...GROUP_ROW, groupId: '' }
+    editor.stale = true
+    listPublicationGroups.mockResolvedValueOnce({
+      items: [{ ...GROUP_ROW, groupId: '', version: 99 }],
+      total: 1,
+      hasNext: false,
+      checks: {}
+    })
+    await editor.refreshAfterStale()
+    expect(editor.visible).toBe(false)
+    expect(editor.row).toBeNull()
+    expect(messager.warning).toHaveBeenCalledWith('该发布组已不在当前周期列表中')
+  })
+})
+
+describe('PublicationGroupsView 发布组空串守卫集成验证', function () {
+  beforeEach(function () {
+    vi.clearAllMocks()
+    discoverPeriodsMock.mockResolvedValue({
+      code: 0,
+      message: 'ok',
+      data: {
+        items: [{ periodType: 'MONTHLY', periodKey: '2026-08', configWritable: true }],
+        serverDefault: { periodType: 'MONTHLY', periodKey: '2026-08', configWritable: true }
+      }
+    })
+    listPublicationGroupsMock.mockResolvedValue({
+      items: [{ ...GROUP_ROW, groupId: '' }],
+      total: 1,
+      hasNext: false,
+      checks: {
+        unassignedStaffCount: 1,
+        unassignedStaff: [{ staffId: '', name: '空标识员工' }],
+        duplicateMemberStaffIds: [1],
+        duplicateMemberships: [
+          {
+            staffId: 1,
+            name: '张三',
+            groups: [{ groupId: '', name: '异常组' }]
+          }
+        ]
+      }
+    })
+    listMemberCandidatesMock.mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 20,
+      total: 0,
+      hasNext: false
+    })
+    listPublisherCandidatesMock.mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 20,
+      total: 0,
+      hasNext: false
+    })
+  })
+
+  it('视图触发 @create-for="" 不写入 [""] 选人，@edit 传空串 groupId="" 时 fail-closed 不打开编辑弹窗', async function () {
+    const GroupEditorDialogStub = defineComponent({
+      name: 'GroupEditorDialog',
+      props: {
+        editor: { type: Object as PropType<GroupEditorController>, required: true },
+        periodLabel: { type: String, required: true }
+      },
+      template: '<div class="group-editor-dialog-stub"></div>'
+    })
+    const wrapper = mount(PublicationGroupsView, {
+      global: {
+        plugins: [ElementPlus],
+        stubs: {
+          GroupEditorDialog: GroupEditorDialogStub,
+          RecoveryDialog: true,
+          'el-select': true,
+          'el-option': true,
+          'el-table': true,
+          'el-table-column': true,
+          'el-pagination': true,
+          'el-result': true,
+          'el-empty': true,
+          'el-alert': true
+        }
+      }
+    })
+    await flushPromises()
+
+    const editorDialog = wrapper.findComponent(GroupEditorDialogStub)
+    const editor = editorDialog.props('editor')
+    const checksBand = wrapper.findComponent(GroupChecksBand)
+    const listTable = wrapper.findComponent(GroupListTable)
+
+    expect(checksBand.props('duplicateRows')).toHaveLength(1)
+    expect(checksBand.props('duplicateRows')[0].row).toBeNull()
+    const checkEditButtons = checksBand
+      .findAll('button')
+      .filter((btn) => btn.text().trim() === '编辑')
+    expect(checkEditButtons).toHaveLength(0)
+
+    checksBand.vm.$emit('createFor', '')
+    expect(editor.visible).toBe(true)
+    expect(editor.mode).toBe('create')
+    expect(Object.keys(editor.memberSelection)).toEqual([])
+
+    editor.closeEditor()
+    expect(editor.visible).toBe(false)
+
+    listMemberCandidatesMock.mockClear()
+    listPublisherCandidatesMock.mockClear()
+
+    checksBand.vm.$emit('edit', { ...GROUP_ROW, groupId: '' })
+    expect(editor.visible).toBe(false)
+
+    listTable.vm.$emit('edit', { ...GROUP_ROW, groupId: '' })
+    expect(editor.visible).toBe(false)
+    expect(listMemberCandidatesMock).not.toHaveBeenCalled()
+    expect(listPublisherCandidatesMock).not.toHaveBeenCalled()
+    expect(updatePublicationGroupMock).not.toHaveBeenCalled()
+
+    wrapper.unmount()
   })
 })

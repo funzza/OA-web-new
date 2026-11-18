@@ -35,6 +35,8 @@ import type {
   UsePeriodDiscoveryOptions,
   UsePeriodDiscoveryReturn
 } from '@/modules/performance-shared'
+
+type RouteLike = UsePeriodDiscoveryOptions['route']
 import { formatPeriodLabel, staffAssociationView } from '../models/template-display'
 
 export { formatPeriodLabel, staffAssociationView }
@@ -54,7 +56,7 @@ export interface TemplateListApi {
 /** 注入选项 */
 export interface UseTemplateListOptions {
   /** 当前路由（页面传 useRoute()；settings/templates → CONFIG 类） */
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: RouteLike | null
   /** 列表 api 注入（缺省绑定 @/api/performance-v2-settings） */
   api?: TemplateListApi
   /** 周期发现请求函数（业务页注入自身 api 模块的 discoverPeriods） */

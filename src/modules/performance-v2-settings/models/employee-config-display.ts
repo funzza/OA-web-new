@@ -45,7 +45,7 @@ export interface CycleTypedRow {
 }
 
 /** 绑定引用单元格行（id 字段 + 读时名称投影字段，键名由调用方给定） */
-export type BindingCellRow = Record<string, unknown> | null | undefined
+export type BindingCellRow = object | null | undefined
 
 /** 模板标识可用性状态：ABSENT=未绑定；UNUSABLE=有值但形态非法；BOUND=可用 */
 export type TemplateIdentityState = 'ABSENT' | 'UNUSABLE' | 'BOUND'
@@ -227,11 +227,19 @@ export function cycleTypeLabel(item: CycleTypedRow | null | undefined): string {
  * - 有绑定 id 但无名称 → 显式"不可用"标记——绝不裸 id，也不在有绑定时
  *   伪装成"未选择"。
  */
+function getObjectField(item: object, field: string): unknown {
+  const entries = Object.entries(item)
+  for (let i = 0; i < entries.length; i++) {
+    if (entries[i][0] === field) return entries[i][1]
+  }
+  return undefined
+}
+
 export function bindingCellText(item: BindingCellRow, idField: string, nameField: string): string {
-  if (!item) return ''
-  const id = item[idField]
+  if (!item || typeof item !== 'object') return ''
+  const id = getObjectField(item, idField)
   if (id === null || id === undefined || id === '') return ''
-  const name = item[nameField]
+  const name = getObjectField(item, nameField)
   if (typeof name === 'string' && name.trim() !== '') return name
   return '不可用'
 }

@@ -161,10 +161,7 @@ export function createDepartmentRelations(deps: DepartmentRelationsDeps) {
   /** 保存执行（旧 :708-727 executeRelationCommand） */
   function executeRelationCommand(command: RelationCommand): Promise<void> {
     relationSaving.value = true
-    return saveMutualRelations(
-      command.body as unknown as Parameters<typeof saveMutualRelations>[0],
-      command.idempotencyKey
-    )
+    return saveMutualRelations(command.body, command.idempotencyKey)
       .then(function (payload) {
         const data = parseMutualRelationEnvelope(asEnvelope(payload), deps.currentPeriod())
         relationParticipants.value = enrichRelationParticipants(data.participants)

@@ -82,6 +82,7 @@
  * 满足 D18 单文件 ≤400 行。冻结告警、筛选栏、冻结期提示、列表错误态与表格
  * 逐字对齐旧实现。
  */
+import type { TemplateListItem } from '@/api/performance-v2-settings'
 import TemplateFilterBar from './TemplateFilterBar.vue'
 import TemplateTable from './TemplateTable.vue'
 
@@ -93,7 +94,7 @@ defineProps<{
   canWrite: boolean
   listError: string | null
   filters: { status: string; staffName: string }
-  items: Array<Record<string, unknown>>
+  items: TemplateListItem[]
   listLoading: boolean
   pagination: { current: number; pageSize: number; total: number }
   frozenPeriodNewVersionHint: boolean
@@ -110,15 +111,15 @@ const emit = defineEmits<{
   (e: 'staffSearch', value: string): void
   /** 键入实时回显：只写过滤器值，不触发重载（旧 v-model="filters.staffName"） */
   (e: 'staffNameUpdate', value: string): void
-  (e: 'view', row: Record<string, unknown>): void
-  (e: 'copy', row: Record<string, unknown>): void
-  (e: 'command', command: string, row: Record<string, unknown>): void
+  (e: 'view', row: TemplateListItem): void
+  (e: 'copy', row: TemplateListItem): void
+  (e: 'command', command: string, row: TemplateListItem): void
   (e: 'pageChange', page: number): void
   (e: 'sizeChange', size: number): void
 }>()
 
 /** 行命令转发（旧 handleCommand 的入口面） */
-function onCommand(command: string, row: Record<string, unknown>): void {
+function onCommand(command: string, row: TemplateListItem): void {
   emit('command', command, row)
 }
 </script>

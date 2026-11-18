@@ -231,7 +231,7 @@ function rowOf(row: unknown): SchemeRecord {
         </el-table-column>
         <el-table-column prop="effectiveFromPeriod" label="生效周期" width="120">
           <template #default="{ row }">
-            <span v-if="row.effectiveFromPeriod">{{
+            <span v-if="row.effectiveFromPeriod && formatPeriodLabel(row.effectiveFromPeriod)">{{
               formatPeriodLabel(row.effectiveFromPeriod)
             }}</span>
             <span v-else>-</span>

@@ -107,7 +107,7 @@ const emit = defineEmits<{
 }>()
 
 /** el-select model-value 的可接受形态（哨兵/启用版本 id 均落此联合） */
-type SelectDisplayValue = string | number | boolean | Record<string, unknown> | null | undefined
+type SelectDisplayValue = string | number | boolean | undefined
 
 /** 下拉当前显示值（外部真实选择经 watch 同步；哨兵值不进入此值） */
 const selectValue = ref<SelectDisplayValue>(props.modelValue as SelectDisplayValue)

@@ -47,11 +47,18 @@ export interface PreflightApi {
   ): Promise<PreflightResultPayload>
 }
 
+/** 确认弹窗选项 */
+export interface PreflightConfirmOptions {
+  confirmButtonText?: string
+  cancelButtonText?: string
+  type?: 'warning' | 'info' | 'success' | 'error'
+}
+
 /** 确认弹窗注入面（结构兼容 ElMessageBox.confirm，便于单测注入 spy） */
 export type PreflightConfirm = (
   message: string,
   title: string,
-  options?: Record<string, unknown>
+  options?: PreflightConfirmOptions
 ) => Promise<unknown>
 
 /** 修复跳转注入面（旧 this.$router.push；页面传 router.push） */

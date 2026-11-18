@@ -12,10 +12,20 @@
  * 绝不能重定向这条命令。`kind` 路由 preset 命令到预设端点；两个 id 空间
  * （templateId / presetId）绝不混用。
  */
-import type { TemplatePeriodRef } from '../models/template-model'
+import type {
+  TemplateCreateBody,
+  TemplatePeriodRef,
+  TemplateUpdateBody
+} from '../models/template-model'
 import { buildCreateBody, buildUpdateBody } from '../models/template-model'
-import { buildPresetCreateBody, buildPresetUpdateBody } from '../models/template-preset-model'
+import {
+  buildPresetCreateBody,
+  buildPresetUpdateBody,
+  type PresetCreateBody,
+  type PresetUpdateBody
+} from '../models/template-preset-model'
 import type { VFormDocument } from '@/flow/dynamic-form'
+import { isPresentValue, pickNonEmptyId } from '../models/valueGuards'
 
 /** 命令种类：普通模板 / 标准母版（旧 command.kind） */
 export type TemplateCommandKind = 'template' | 'preset'
@@ -23,6 +33,13 @@ export type TemplateCommandKind = 'template' | 'preset'
 /** 操作标识（旧 command.operation / getActiveOperation 返回值） */
 export type TemplateCommandOperation =
   'create' | 'edit' | 'copy' | 'preset-create' | 'preset-edit' | 'preset-copy'
+
+/** 设计器提交命令体联合类型 */
+export type TemplateDesignerCommandBody = (
+  TemplateCreateBody | TemplateUpdateBody | PresetCreateBody | PresetUpdateBody
+) & {
+  expectedVersion?: number
+}
 
 /** 一条已装配的设计器命令 */
 export interface TemplateDesignerCommand {
@@ -32,7 +49,7 @@ export interface TemplateDesignerCommand {
   path: string
   templateId: string | number | null
   presetId: string | number | null
-  body: Record<string, unknown>
+  body: TemplateDesignerCommandBody
   key: string
   name: string
   /** 目标生效周期（preset 命令恒 null） */
@@ -67,10 +84,14 @@ export function titleByOperation(operation: TemplateCommandOperation): string {
 /** 当前操作判定（旧 TemplateEditor.vue:1193-1207 getActiveOperation） */
 export function activeOperation(input: TemplateDesignerCommandInput): TemplateCommandOperation {
   if (input.presetMode) {
-    if (input.presetId != null && !input.presetCopyFromId) return 'preset-edit'
+    if (isPresentValue(input.presetCopyFromId)) return 'preset-copy'
+    if (isPresentValue(input.presetId)) return 'preset-edit'
     if (input.presetCopyFromId != null) return 'preset-copy'
+    if (input.presetId != null) return 'preset-edit'
     return 'preset-create'
   }
+  if (isPresentValue(input.copyFromId)) return 'copy'
+  if (isPresentValue(input.templateId)) return 'edit'
   if (input.copyFromId != null) return 'copy'
   if (input.templateId != null) return 'edit'
   return 'create'
@@ -121,7 +142,7 @@ export function assembleTemplateCommand(
         input.document,
         input.targetPeriod as TemplatePeriodRef,
         input.rootVersion as number
-      ) as unknown as Record<string, unknown>,
+      ),
       key: input.key,
       name,
       targetPeriod: input.targetPeriod,
@@ -134,11 +155,7 @@ export function assembleTemplateCommand(
     path: '/templates',
     templateId: null,
     presetId: null,
-    body: buildCreateBody(
-      name,
-      input.document,
-      input.targetPeriod as TemplatePeriodRef
-    ) as unknown as Record<string, unknown>,
+    body: buildCreateBody(name, input.document, input.targetPeriod as TemplatePeriodRef),
     key: input.key,
     name,
     targetPeriod: input.targetPeriod,
@@ -160,11 +177,7 @@ export function assemblePresetCommand(input: AssemblePresetCommandInput): Templa
       path: '/template-presets/' + input.presetId,
       templateId: null,
       presetId: input.presetId ?? null,
-      body: buildPresetUpdateBody(
-        name,
-        input.document,
-        input.rootVersion as number
-      ) as unknown as Record<string, unknown>,
+      body: buildPresetUpdateBody(name, input.document, input.rootVersion as number),
       key: input.key,
       name,
       targetPeriod: null,
@@ -177,7 +190,7 @@ export function assemblePresetCommand(input: AssemblePresetCommandInput): Templa
     path: '/template-presets',
     templateId: null,
     presetId: null,
-    body: buildPresetCreateBody(name, input.document) as unknown as Record<string, unknown>,
+    body: buildPresetCreateBody(name, input.document),
     key: input.key,
     name,
     targetPeriod: null,
@@ -205,7 +218,7 @@ export function rebuildStaleReconfirmCommand(
 ): TemplateDesignerCommand {
   const owner = input.owner
   const ownerId = owner.kind === 'preset' ? owner.presetId : owner.templateId
-  const body = JSON.parse(JSON.stringify(owner.body)) as Record<string, unknown>
+  const body = JSON.parse(JSON.stringify(owner.body)) as TemplateDesignerCommandBody
   body.expectedVersion = input.refreshedRootVersion
   return {
     kind: owner.kind || 'template',
@@ -228,15 +241,21 @@ export function resolveSavedResourceId(
   envelope: unknown,
   command: TemplateDesignerCommand
 ): string | number | null {
-  const data = envelope && (envelope as { data?: unknown }).data
-  if (data && (data as { templateId?: unknown }).templateId != null) {
-    return (data as { templateId: string | number }).templateId
-  }
-  if (data && (data as { presetId?: unknown }).presetId != null) {
-    return (data as { presetId: string | number }).presetId
+  const rawData =
+    envelope && typeof envelope === 'object'
+      ? (
+          envelope as {
+            data?: { templateId?: string | number | null; presetId?: string | number | null }
+          }
+        ).data
+      : undefined
+  const data = rawData && typeof rawData === 'object' ? rawData : undefined
+  const fromData = data ? pickNonEmptyId(data.templateId, data.presetId) : undefined
+  if (fromData !== undefined) {
+    return fromData
   }
   if (command.method === 'PUT') {
-    return command.kind === 'preset' ? command.presetId : command.templateId
+    return pickNonEmptyId(command.kind === 'preset' ? command.presetId : command.templateId) ?? null
   }
   return null
 }

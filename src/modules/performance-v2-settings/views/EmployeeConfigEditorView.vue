@@ -151,11 +151,7 @@ import {
   saveEmployeeConfig
 } from '@/api/performance-v2-settings'
 import { buildConfigPayload, validateEvaluators } from '../models/employee-config-validation'
-import type {
-  ConfigError,
-  EmployeeConfigDraft,
-  EvaluatorInput
-} from '../models/employee-config-validation'
+import type { ConfigError } from '../models/employee-config-validation'
 import type { EmployeeConfigSaveBody } from '@/api/performance-v2-settings'
 import { cycleTypeLabel, parseReadiness } from '../models/employee-config-display'
 import { useEmployeeConfigDetail } from '../composables/useEmployeeConfigDetail'
@@ -269,9 +265,7 @@ const periodLabel = computed(() => {
   const period = routePeriod.value
   return (cycleTypeLabel({ cycleType: period.periodType }) || '-') + ' ' + (period.periodKey || '')
 })
-const readinessView = computed(() =>
-  parseReadiness(config.value ? (config.value.readiness as string | null | undefined) : null)
-)
+const readinessView = computed(() => parseReadiness(config.value ? config.value.readiness : null))
 
 // ===== 考核人校验与保存闸门（旧 :690-694/:720-725/:755-766） =====
 const weightSum = computed(() =>
@@ -279,7 +273,7 @@ const weightSum = computed(() =>
 )
 const evaluatorErrors = computed<ConfigError[]>(() => {
   if (form.value.enabled !== true) return []
-  return validateEvaluators(form.value.evaluators as EvaluatorInput[], staffId.value).errors
+  return validateEvaluators(form.value.evaluators, staffId.value).errors
 })
 const canSave = computed(
   () =>
@@ -356,7 +350,7 @@ function handleSave(): void {
     return
   }
   if (form.value.enabled === true) {
-    const validation = validateEvaluators(form.value.evaluators as EvaluatorInput[], staffId.value)
+    const validation = validateEvaluators(form.value.evaluators, staffId.value)
     if (!validation.valid) {
       saveError.value = validation.errors.map((e) => e.message).join('；')
       return
@@ -384,14 +378,14 @@ function handleSave(): void {
 /** 组装完整载荷并提交（expectedVersion 原样取自 GET 聚合；首建无版本时不伪造，undefined 不进线） */
 function doSave(): void {
   const data = config.value
+  const expectedVersion =
+    data && typeof data.version === 'number' && Number.isFinite(data.version)
+      ? data.version
+      : undefined
   // buildConfigPayload 返回视图层的宽类型（templateId: unknown），载荷边界
   // 断言为 api 保存体；断言合法性：SaveBody 反向可赋值给 Payload。
   save.doSave(
-    buildConfigPayload(
-      form.value as unknown as EmployeeConfigDraft,
-      periodParams(),
-      (data ? data.version : undefined) as number
-    ) as EmployeeConfigSaveBody
+    buildConfigPayload(form.value, periodParams(), expectedVersion) as EmployeeConfigSaveBody
   )
 }
 

@@ -97,7 +97,7 @@
  * 配置保存权限 perf:empcfg:save，与本页方案读写授权（perf:scheme:*）分开
  * 判定。
  */
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { listPersonalSchemeMembers } from '@/api/performance-v2-settings'
 import type { PeriodRef } from '@/api/performance-v2-settings'
 import { usePermission } from '@/core/permission'
@@ -110,7 +110,7 @@ const props = defineProps<{
   /** 方案根 id（列表行 schemeId；抽屉关闭动画期间可为 null，不发起读取） */
   schemeId: string | number | null
   /** 方案名（转移弹窗确认文案） */
-  schemeName: string
+  schemeName?: string
   /** 当前考核周期（periodType + periodKey） */
   period: PeriodRef
   /** 历史版本只读态（历史版本禁止选择与转移，旧 :102/:116） */
@@ -132,6 +132,8 @@ const membersError = ref<string | null>(null)
 const membersDenied = ref(false)
 const memberSelection = ref<MemberRow[]>([])
 const transferVisible = ref(false)
+/** 单调请求序号，防止上一方案/周期的迟到成员响应覆盖当前展示 */
+let loadSeq = 0
 
 /**
  * 成员读取（旧 :430-455 loadMembers）：周期双键缺失直接不发；权限拒绝转入
@@ -140,6 +142,7 @@ const transferVisible = ref(false)
 function loadMembers(): void {
   if (props.schemeId === null || props.schemeId === undefined || props.schemeId === '') return
   if (!props.period || !props.period.periodType || !props.period.periodKey) return
+  const seq = ++loadSeq
   membersLoading.value = true
   membersError.value = null
   membersDenied.value = false
@@ -148,11 +151,13 @@ function loadMembers(): void {
     periodKey: props.period.periodKey
   }).then(
     function (data) {
+      if (seq !== loadSeq) return
       members.value = mapMemberRows(data.items)
       membersLoading.value = false
       memberSelection.value = []
     },
     function (error: unknown) {
+      if (seq !== loadSeq) return
       membersLoading.value = false
       memberSelection.value = []
       if (isPermissionError(normalizeWriteError(error))) {
@@ -163,6 +168,13 @@ function loadMembers(): void {
     }
   )
 }
+
+watch(
+  [() => props.schemeId, () => props.period?.periodType, () => props.period?.periodKey],
+  function () {
+    loadMembers()
+  }
+)
 
 /** 勾选变化（旧 :456-458） */
 function handleMemberSelectionChange(selection: MemberRow[]): void {

@@ -28,16 +28,12 @@ import {
   enablePersonalScheme,
   listPersonalSchemes
 } from '@/api/performance-v2-settings'
-import type {
-  PeriodRef,
-  SchemeDisableBody,
-  SchemeEnableBody,
-  SchemeQuery,
-  SchemeRecord
-} from '@/api/performance-v2-settings'
+import type { PeriodRef, SchemeQuery, SchemeRecord } from '@/api/performance-v2-settings'
 import { usePermission } from '@/core/permission'
 import { normalizeWriteError, usePeriodDiscovery } from '@/modules/performance-shared'
-import type { DiscoveredPeriod } from '@/modules/performance-shared'
+import type { DiscoveredPeriod, UsePeriodDiscoveryOptions } from '@/modules/performance-shared'
+
+type RouteLike = UsePeriodDiscoveryOptions['route']
 import { useSchemeLifecycle } from './useSchemeLifecycle'
 import type {
   LifecycleDialogExposed,
@@ -45,6 +41,7 @@ import type {
   SchemeLifecycleAction,
   SchemeLifecycleApi
 } from './useSchemeLifecycle'
+import { isPresentValue, pickNonEmptyId } from '../models/valueGuards'
 
 /** 生命周期动作与详情抽屉事件共用的动作类型 */
 export type { SchemeLifecycleAction }
@@ -150,7 +147,7 @@ export function collectAvailableVersions(scheme: SchemeRecord | null): number[] 
   if (!scheme) return []
   if (scheme.activeVersion) versions.push(scheme.activeVersion)
   if (scheme.currentDraftVersion) versions.push(scheme.currentDraftVersion)
-  const history = (scheme.lifecycleHistory as Array<{ targetVersion?: number }> | undefined) || []
+  const history = scheme.lifecycleHistory || []
   history.forEach(function (entry) {
     if (entry.targetVersion && versions.indexOf(entry.targetVersion) === -1) {
       versions.push(entry.targetVersion)
@@ -178,7 +175,7 @@ function rejectUnwrapped(error: unknown): Promise<never> {
 /** usePersonalSchemes 注入选项 */
 export interface UsePersonalSchemesOptions {
   /** 当前路由（传 useRoute()；共享层经路径表解析 entryClass=CONFIG） */
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: RouteLike | null
   /** 幂等键生成注入（缺省内置 UUID v4；单测注入序列 spy） */
   generateIdempotencyKey?: () => string
   /** 提示注入（缺省 ElMessage；单测注入 spy 断言生命周期分流文案） */
@@ -347,7 +344,9 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
   // 详情抽屉 handlers（旧 :420-424/:543-558）
   /** 打开详情抽屉（旧 :420-424 handleViewDetail；根 id 取行 schemeId） */
   function handleViewDetail(record: SchemeRecord): void {
-    currentSchemeId.value = schemeRowId(record)
+    const id = schemeRowId(record)
+    if (!isPresentValue(id)) return
+    currentSchemeId.value = id
     detailVisible.value = true
   }
 
@@ -373,14 +372,18 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
 
   /** 复制（旧 :410-414） */
   function handleCopy(record: SchemeRecord): void {
+    const id = schemeRowId(record)
+    if (!isPresentValue(id)) return
     editorSchemeId.value = null
-    copyFromId.value = schemeRowId(record)
+    copyFromId.value = id
     editorVisible.value = true
   }
 
   /** 编辑（旧 :415-419；DISABLED 行的「编辑新版本」同走此入口） */
   function handleEdit(record: SchemeRecord): void {
-    editorSchemeId.value = schemeRowId(record)
+    const id = schemeRowId(record)
+    if (!isPresentValue(id)) return
+    editorSchemeId.value = id
     copyFromId.value = null
     editorVisible.value = true
   }
@@ -393,6 +396,7 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
 
   /** 详情抽屉内编辑（旧 :543-548） */
   function handleEditFromDetail(schemeId: string | number): void {
+    if (!isPresentValue(schemeId)) return
     detailVisible.value = false
     editorSchemeId.value = schemeId
     copyFromId.value = null
@@ -401,6 +405,7 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
 
   /** 详情抽屉内复制（旧 :549-554） */
   function handleCopyFromDetail(schemeId: string | number): void {
+    if (!isPresentValue(schemeId)) return
     detailVisible.value = false
     editorSchemeId.value = null
     copyFromId.value = schemeId
@@ -412,8 +417,10 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
 
   /** 打开生命周期弹窗（旧 handleEnable/handleDisable/handleDelete :431-478） */
   function openLifecycle(action: SchemeLifecycleAction, record: SchemeRecord): void {
+    const id = schemeRowId(record)
+    if (!isPresentValue(id)) return
     lifecycle.open(action, {
-      schemeId: schemeRowId(record),
+      schemeId: id,
       name: String(record.name ?? ''),
       rootVersion: record.rootVersion
     })
@@ -428,25 +435,13 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
    */
   const lifecycleApi: SchemeLifecycleApi = {
     enable: function (schemeId, body, idempotencyKey) {
-      return enablePersonalScheme(
-        schemeId,
-        body as unknown as SchemeEnableBody,
-        idempotencyKey
-      ).catch(rejectUnwrapped)
+      return enablePersonalScheme(schemeId, body, idempotencyKey).catch(rejectUnwrapped)
     },
     disable: function (schemeId, body, idempotencyKey) {
-      return disablePersonalScheme(
-        schemeId,
-        body as unknown as SchemeDisableBody,
-        idempotencyKey
-      ).catch(rejectUnwrapped)
+      return disablePersonalScheme(schemeId, body, idempotencyKey).catch(rejectUnwrapped)
     },
     delete: function (schemeId, body, idempotencyKey) {
-      return deletePersonalScheme(
-        schemeId,
-        body as unknown as SchemeDisableBody,
-        idempotencyKey
-      ).catch(rejectUnwrapped)
+      return deletePersonalScheme(schemeId, body, idempotencyKey).catch(rejectUnwrapped)
     }
   }
 
@@ -455,7 +450,7 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
     // CONFIG 页选中周期恒有效（写按钮被 canWriteSelectedPeriod 门控）；null
     // 身份仅在 HANDLING 权威缺失时出现，此处与旧 getPeriodParams() 透传一致
     getPeriodParams: function () {
-      return periodDiscovery.getPeriodParams() as unknown as PeriodRef | null
+      return periodDiscovery.getPeriodParams()
     },
     dialogRef: lifecycleDialogRef,
     generateIdempotencyKey: options.generateIdempotencyKey,
@@ -511,7 +506,7 @@ export function usePersonalSchemes(options: UsePersonalSchemesOptions = {}) {
 
 /** 列表页方案行的根 id（后端 PerformanceV2SchemeResource.java:19 schemeId） */
 export function schemeRowId(record: SchemeRecord): string | number {
-  return (record.schemeId as string | number | undefined) ?? (record.id as string | number)
+  return pickNonEmptyId(record.schemeId, record.id) ?? ''
 }
 
 /** 生命周期弹窗（SchemeLifecycleDialog）模板 ref 类型别名 */

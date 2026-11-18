@@ -42,7 +42,7 @@
         <div class="completeness-item">
           <span>关系版本</span><strong>{{ relationVersion }}</strong>
         </div>
-        <el-button icon="el-icon-refresh" size="small" @click="emit('retry')">刷新</el-button>
+        <el-button :icon="Refresh" size="small" @click="emit('retry')">刷新</el-button>
       </div>
       <el-alert
         v-if="!canWrite"
@@ -160,6 +160,7 @@
  * 保持旧样原样承接。
  */
 import { computed, ref, watch } from 'vue'
+import { Refresh } from '@element-plus/icons-vue'
 import {
   buildRelationMatrix,
   computeCompletenessSummary,

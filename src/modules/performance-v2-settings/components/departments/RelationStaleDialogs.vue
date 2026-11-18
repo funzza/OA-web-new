@@ -3,6 +3,7 @@
     :model-value="staleVisible"
     title="互评关系已被更新"
     width="480px"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="(value) => emit('update:staleVisible', value)"
   >
@@ -27,6 +28,7 @@
     :model-value="unknownVisible"
     title="保存结果未知"
     width="480px"
+    append-to-body
     :close-on-click-modal="false"
     :close-on-press-escape="false"
     :show-close="false"

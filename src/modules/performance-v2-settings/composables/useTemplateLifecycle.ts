@@ -30,7 +30,13 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { generateIdempotencyKey } from '@/api/performance-v2-settings'
-import type { TemplateDetail, TemplatePeriodRef } from '@/api/performance-v2-settings'
+import type {
+  TemplateDeleteBody,
+  TemplateDetail,
+  TemplateDisableBody,
+  TemplateEnableBody,
+  TemplatePeriodRef
+} from '@/api/performance-v2-settings'
 import {
   isFrozenError,
   isInUseError,
@@ -42,6 +48,7 @@ import {
   reasonOf
 } from '@/modules/performance-shared'
 import { canApplyTemplateLifecycle } from '../models/template-model'
+import { isPresentValue, pickNonEmptyId } from '../models/valueGuards'
 import {
   buildLifecycleBody,
   classifyLifecycleError,
@@ -88,7 +95,17 @@ const lifecyclePredicates: LifecycleErrorPredicates = {
 export function useTemplateLifecycle(
   options: UseTemplateLifecycleOptions
 ): UseTemplateLifecycleReturn {
-  const messager = options.message || (ElMessage as unknown as TemplateLifecycleMessager)
+  const messager: TemplateLifecycleMessager = options.message || {
+    success: (msg) => {
+      ElMessage.success(msg)
+    },
+    warning: (msg) => {
+      ElMessage.warning(msg)
+    },
+    error: (msg) => {
+      ElMessage.error(msg)
+    }
+  }
   const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
 
   const visible = ref(false)
@@ -146,8 +163,8 @@ export function useTemplateLifecycle(
       recordPeriod && recordPeriod.periodType && recordPeriod.periodKey
         ? { periodType: recordPeriod.periodType, periodKey: recordPeriod.periodKey }
         : options.getPeriodParams()
-    const templateId = record.templateId
-    if (!period) {
+    const templateId = pickNonEmptyId(record.templateId, record.id)
+    if (!period || templateId == null) {
       loading.value = false
       visible.value = false
       messager.error('模板详情无效，请刷新后重试')
@@ -157,7 +174,7 @@ export function useTemplateLifecycle(
     capturedPeriod = period
     try {
       const read = await options.api.get(templateId, period)
-      if (!read || read.templateId == null) {
+      if (!read || !isPresentValue(read.templateId)) {
         loading.value = false
         visible.value = false
         messager.error('模板详情无效，请刷新后重试')
@@ -208,11 +225,11 @@ export function useTemplateLifecycle(
     const period = command.period
     try {
       if (command.action === 'enable') {
-        await options.api.enable(modalTemplateId, body, command.key)
+        await options.api.enable(modalTemplateId, body as TemplateEnableBody, command.key)
       } else if (command.action === 'disable') {
-        await options.api.disable(modalTemplateId, body, command.key)
+        await options.api.disable(modalTemplateId, body as TemplateDisableBody, command.key)
       } else {
-        await options.api.delete(modalTemplateId, body, command.key)
+        await options.api.delete(modalTemplateId, body as TemplateDeleteBody, command.key)
       }
       submitting.value = false
       inFlightKey = null
@@ -311,7 +328,7 @@ export function useTemplateLifecycle(
       // 权威详情预读未完成：绝从未知状态发命令
       return
     }
-    const modalTemplateId = detail.value?.templateId ?? pageFrozen.value?.templateId
+    const modalTemplateId = pickNonEmptyId(detail.value?.templateId, pageFrozen.value?.templateId)
     if (currentAction == null || modalTemplateId == null) return
     if (frozenCommand.value) {
       // 只重放冻结命令（同 body/key）：不再校验、不重读原因/确认、不铸新键

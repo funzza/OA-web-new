@@ -3,6 +3,7 @@
     :model-value="editor.visible"
     :title="editor.mode === 'update' ? '编辑发布组' : '新建发布组'"
     width="980px"
+    append-to-body
     :close-on-click-modal="false"
     :before-close="onBeforeClose"
     @closed="editor.resetEditorState()"

@@ -17,6 +17,8 @@
  * - 前端 fixture 是唯一新建外壳，不含正式 KPI 业务内容（UI-U18/OD-02）
  */
 
+import type { VFormDocument } from '@/flow/dynamic-form'
+
 /** 冻结的模板内容类型（旧 :28） */
 export const TEMPLATE_CONTENT_TYPE = 'SCORE_TABLE'
 
@@ -83,7 +85,7 @@ export interface TemplateCreateBody {
   name: string
   contentType: string
   evaluationType: string
-  templateDocument: unknown
+  templateDocument: VFormDocument
   declaredKpiTotal: number
 }
 
@@ -92,7 +94,7 @@ export interface TemplateUpdatePatch {
   name: string
   contentType: string
   evaluationType: string
-  templateDocument: unknown
+  templateDocument: VFormDocument
   declaredKpiTotal: number
 }
 
@@ -118,7 +120,12 @@ export interface DocumentShapeDescription {
 interface VFormNode {
   id?: unknown
   type?: unknown
-  options?: { name?: unknown } & Record<string, unknown>
+  options?: {
+    name?: unknown
+    textContent?: unknown
+    defaultValue?: unknown
+    label?: unknown
+  }
   rows?: unknown
   cols?: unknown
   widgetList?: unknown
@@ -207,7 +214,7 @@ export function buildCreateBody(
     name: String(name).trim(),
     contentType: TEMPLATE_CONTENT_TYPE,
     evaluationType: TEMPLATE_EVALUATION_TYPE,
-    templateDocument,
+    templateDocument: templateDocument as VFormDocument,
     declaredKpiTotal: TEMPLATE_DECLARED_KPI_TOTAL
   }
 }
@@ -221,7 +228,7 @@ export function buildUpdatePatch(name: unknown, templateDocument: unknown): Temp
     name: String(name).trim(),
     contentType: TEMPLATE_CONTENT_TYPE,
     evaluationType: TEMPLATE_EVALUATION_TYPE,
-    templateDocument,
+    templateDocument: templateDocument as VFormDocument,
     declaredKpiTotal: TEMPLATE_DECLARED_KPI_TOTAL
   }
 }

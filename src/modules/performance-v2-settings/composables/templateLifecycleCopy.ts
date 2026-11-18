@@ -7,6 +7,7 @@
  */
 import type { TemplateDetail, TemplatePeriodRef } from '@/api/performance-v2-settings'
 import { templateStatusLabel } from '../models/template-display'
+import { isPresentValue } from '../models/valueGuards'
 
 /** 生命周期动作 */
 export type TemplateLifecycleAction = 'enable' | 'disable' | 'delete'
@@ -21,7 +22,7 @@ export function lifecycleTitle(action: TemplateLifecycleAction): string {
 /** 三条确认文案（旧 getLifecycleMessage :1206-1233） */
 export function lifecycleMessage(action: TemplateLifecycleAction, detail: TemplateDetail): string {
   const name = detail.name || ''
-  const associated = detail.associatedCount != null ? detail.associatedCount : 0
+  const associated = isPresentValue(detail.associatedCount) ? detail.associatedCount : 0
   if (action === 'enable') {
     if (detail.status === 'ENABLED') {
       // 已启用根启用草稿：当前草稿取代选中可写周期的启用版本
@@ -32,7 +33,7 @@ export function lifecycleMessage(action: TemplateLifecycleAction, detail: Templa
         detail.currentDraftVersion +
         ' 启用为新版本吗？' +
         '（当前启用版本：v' +
-        (detail.activeVersion != null ? detail.activeVersion : '-') +
+        (isPresentValue(detail.activeVersion) ? detail.activeVersion : '-') +
         '，关联 ' +
         associated +
         ' 处）' +
@@ -83,7 +84,11 @@ export function gateRefusalMessage(
   action: TemplateLifecycleAction,
   detail: TemplateDetail
 ): string {
-  if (action === 'delete' && detail.associatedCount != null && detail.associatedCount > 0) {
+  if (
+    action === 'delete' &&
+    typeof detail.associatedCount === 'number' &&
+    detail.associatedCount > 0
+  ) {
     return '模板已关联 ' + detail.associatedCount + ' 处使用，无法删除草稿'
   }
   return '模板当前状态为「' + templateStatusLabel(detail.status) + '」，无法执行此操作'

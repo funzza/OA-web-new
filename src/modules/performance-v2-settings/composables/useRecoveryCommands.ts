@@ -19,13 +19,18 @@ import {
   messageOf,
   preservedResultOf
 } from '@/modules/performance-shared'
-import type { RecoveryExecuteBody, RecoveryPreviewBody } from '@/api/performance-v2-settings'
+import type {
+  RecoveryExecuteBody,
+  RecoveryExecuteData,
+  RecoveryPreviewBody
+} from '@/api/performance-v2-settings'
 import {
   buildRecoveryExecutePayload,
   buildRecoveryPreviewPayload,
   parseRecoveryPreviewData,
   recoveryPreviewRequestOf,
   validateRecoveryDraft,
+  type RecoveryPreviewDataInput,
   type RecoveryPreviewModel,
   type RecoveryPreviewRequestSnapshot
 } from '../models/publication-group-recovery'
@@ -69,7 +74,7 @@ export interface RecoveryCommandsDeps {
   preview: Ref<RecoveryPreviewModel | null>
   previewRequest: Ref<RecoveryPreviewRequestSnapshot | null>
   executing: Ref<boolean>
-  result: Ref<Record<string, unknown> | null>
+  result: Ref<RecoveryExecuteData | null>
   unknownCommand: Ref<{ body: RecoveryExecuteBody; idempotencyKey: string } | null>
   unknownPending: Ref<boolean>
   recoveryCanPreview: Ref<boolean>
@@ -97,7 +102,7 @@ export function createRecoveryCommands(deps: RecoveryCommandsDeps): RecoveryComm
   function requestRecoveryPreview(): Promise<unknown> {
     if (!deps.recoveryCanPreview.value) return Promise.resolve()
     const period = deps.recoveryPeriod.value as PeriodRef
-    const validation = validateRecoveryDraft(period, deps.draft.value as never)
+    const validation = validateRecoveryDraft(period, deps.draft.value)
     if (!validation.valid) {
       deps.errors.value = validation.errors.map(function (error) {
         return error.message
@@ -106,10 +111,7 @@ export function createRecoveryCommands(deps: RecoveryCommandsDeps): RecoveryComm
     }
     deps.errors.value = []
     deps.errorText.value = null
-    const payload = buildRecoveryPreviewPayload(
-      period,
-      deps.draft.value as never
-    ) as RecoveryPreviewBody
+    const payload = buildRecoveryPreviewPayload(period, deps.draft.value)
     // 预览属当前轮次且绝不推进轮次（不取消无关候选请求，旧 :2264-2268）
     const round = deps.seq.value
     deps.previewing.value = true
@@ -122,10 +124,10 @@ export function createRecoveryCommands(deps: RecoveryCommandsDeps): RecoveryComm
         }
         deps.previewing.value = false
         deps.preview.value = parseRecoveryPreviewData(
-          data as Record<string, unknown> | null | undefined
+          data as RecoveryPreviewDataInput | null | undefined
         )
         // 预览绑定本次请求快照；此后任何草案变更打破匹配（旧 :2279-2280）
-        deps.previewRequest.value = recoveryPreviewRequestOf(period, deps.draft.value as never)
+        deps.previewRequest.value = recoveryPreviewRequestOf(period, deps.draft.value)
         if (!deps.preview.value) {
           deps.errorText.value = '预览响应无效，请稍后重试'
         }
@@ -166,7 +168,7 @@ export function createRecoveryCommands(deps: RecoveryCommandsDeps): RecoveryComm
       function (data) {
         deps.executing.value = false
         deps.unknownCommand.value = null
-        deps.result.value = ((data as Record<string, unknown>) || {}) as Record<string, unknown>
+        deps.result.value = ((data as RecoveryExecuteData) || {}) as RecoveryExecuteData
         deps.invalidateRecoveryPreview()
         deps.options.onLoadList()
         return deps.result.value
@@ -198,9 +200,9 @@ export function createRecoveryCommands(deps: RecoveryCommandsDeps): RecoveryComm
     const idempotencyKey = deps.generateKey()
     const body = buildRecoveryExecutePayload(
       period,
-      deps.draft.value as never,
+      deps.draft.value,
       authority ? authority.ref : ''
-    ) as unknown as RecoveryExecuteBody
+    )
     // 每个逻辑命令一个新键；unknown 结果以同键同载荷重放（旧 :2314-2319）
     deps.unknownCommand.value = {
       body: JSON.parse(JSON.stringify(body)) as RecoveryExecuteBody,

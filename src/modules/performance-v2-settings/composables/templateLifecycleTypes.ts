@@ -8,14 +8,22 @@
  * 视图层 `TemplatesView.vue` / `TemplateDialogStack.vue` 的 import 面不变。
  */
 import type { Ref } from 'vue'
-import type { TemplateDetail, TemplatePeriodRef } from '@/api/performance-v2-settings'
+import type {
+  TemplateDeleteBody,
+  TemplateDetail,
+  TemplateDisableBody,
+  TemplateEnableBody,
+  TemplatePeriodRef
+} from '@/api/performance-v2-settings'
+import type { TemplateLifecycleBody } from './templateLifecycleErrors'
 
 /** 生命周期动作 */
 export type TemplateLifecycleAction = 'enable' | 'disable' | 'delete'
 
 /** 打开弹窗的记录形状（旧 record：templateId/effectiveFromPeriod） */
 export interface TemplateLifecycleRecord {
-  templateId: string | number
+  templateId?: string | number
+  id?: string | number
   effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
 }
 
@@ -24,19 +32,19 @@ export interface TemplateLifecycleApi {
   get: (templateId: string | number, params: TemplatePeriodRef) => Promise<TemplateDetail>
   enable: (
     templateId: string | number,
-    body: Record<string, unknown>,
+    body: TemplateEnableBody,
     idempotencyKey: string
-  ) => Promise<unknown>
+  ) => Promise<TemplateDetail>
   disable: (
     templateId: string | number,
-    body: Record<string, unknown>,
+    body: TemplateDisableBody,
     idempotencyKey: string
-  ) => Promise<unknown>
+  ) => Promise<TemplateDetail>
   delete: (
     templateId: string | number,
-    body: Record<string, unknown>,
+    body: TemplateDeleteBody,
     idempotencyKey: string
-  ) => Promise<unknown>
+  ) => Promise<TemplateDetail>
 }
 
 /** 提示注入面（结构兼容 ElMessage，便于单测 spy） */
@@ -73,7 +81,7 @@ export interface TemplateLifecycleConfirmPayload {
 export interface TemplateLifecycleFrozenCommand {
   action: TemplateLifecycleAction
   templateId: string | number
-  body: Record<string, unknown>
+  body: TemplateLifecycleBody
   key: string
   period: TemplatePeriodRef
 }

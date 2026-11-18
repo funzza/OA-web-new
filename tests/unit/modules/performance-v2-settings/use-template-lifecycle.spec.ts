@@ -13,7 +13,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { BusinessError } from '@/core/http'
 import { useTemplateLifecycle } from '@/modules/performance-v2-settings/composables/useTemplateLifecycle'
-import type { TemplateLifecycleApi } from '@/modules/performance-v2-settings/composables/useTemplateLifecycle'
 import type { TemplateDetail, TemplatePeriodRef } from '@/api/performance-v2-settings'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
@@ -80,8 +79,7 @@ function harness(
     })
   }
   const lifecycle = useTemplateLifecycle({
-    // api 保留 vi.fn 类型（见上方注释），此处按注入面断言
-    api: api as unknown as TemplateLifecycleApi,
+    api: api,
     getPeriodParams: () => (options.pagePeriod === undefined ? PERIOD : options.pagePeriod),
     message,
     generateIdempotencyKey: genKey,
@@ -497,7 +495,7 @@ describe('在途占位', () => {
         get: vi.fn(async () => detail()),
         enable: vi.fn(
           () =>
-            new Promise((resolve) => {
+            new Promise<TemplateDetail>((resolve) => {
               resolveWrite = () => resolve({})
             })
         ),
@@ -516,5 +514,56 @@ describe('在途占位', () => {
     expect(message.warning).toHaveBeenCalledWith('已有生命周期操作正在提交中，请等待其结果')
     resolveWrite()
     await flushPromises()
+  })
+})
+
+describe('Jackson null->"" 主键空串穿透防御', () => {
+  it('record.templateId 为空串时回退读取 record.id 预读与提交', async () => {
+    const h = harness()
+    await h.lifecycle.open('enable', { templateId: '', id: 42 })
+    await flushPromises()
+    expect(h.api.get).toHaveBeenCalledWith(42, PERIOD)
+    expect(h.lifecycle.visible.value).toBe(true)
+    await h.lifecycle.handleConfirm({ reason: '', confirmed: true })
+    await flushPromises()
+    expect(h.writes).toHaveLength(1)
+    expect(h.writes[0].id).toBe(42)
+  })
+
+  it('record.templateId 为空串且无 record.id 时 fail closed，不发预读请求', async () => {
+    const h = harness()
+    await h.lifecycle.open('enable', { templateId: '' })
+    await flushPromises()
+    expect(h.api.get).not.toHaveBeenCalled()
+    expect(h.lifecycle.visible.value).toBe(false)
+    expect(h.message.error).toHaveBeenCalledWith('模板详情无效，请刷新后重试')
+  })
+
+  it('detail.templateId 为空串时回退使用 pageFrozen.templateId 重放确认', async () => {
+    const h = harness({ failWrite: unknownResultError() })
+    await h.lifecycle.open('enable', { templateId: 42 })
+    await flushPromises()
+    await h.lifecycle.handleConfirm({ reason: '', confirmed: true })
+    await flushPromises()
+    expect(h.lifecycle.pageFrozen.value?.templateId).toBe(42)
+
+    h.lifecycle.openFrozenModal()
+    h.lifecycle.detail.value = detail({ templateId: '' })
+    await h.lifecycle.handleConfirm({ reason: '', confirmed: true })
+    await flushPromises()
+    expect(h.writes).toHaveLength(2)
+    expect(h.writes[1].id).toBe(42)
+  })
+
+  it('api.get 预读返回空串 templateId 时自动 fail closed 关闭弹窗并报错，不发写', async () => {
+    const h = harness({ get: detail({ templateId: '' }) })
+    await h.lifecycle.open('enable', { templateId: 42 })
+    await flushPromises()
+    expect(h.message.error).toHaveBeenCalledWith('模板详情无效，请刷新后重试')
+    expect(h.lifecycle.visible.value).toBe(false)
+    expect(h.lifecycle.detail.value).toBeNull()
+    await h.lifecycle.handleConfirm({ reason: '', confirmed: true })
+    await flushPromises()
+    expect(h.writes).toHaveLength(0)
   })
 })

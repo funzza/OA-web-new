@@ -28,7 +28,13 @@ import type {
   SchemeRecord
 } from '@/api/performance-v2-settings'
 import { usePeriodDiscovery } from '@/modules/performance-shared'
-import type { UsePeriodDiscoveryReturn } from '@/modules/performance-shared'
+import type {
+  UsePeriodDiscoveryOptions,
+  UsePeriodDiscoveryReturn
+} from '@/modules/performance-shared'
+import { pickNonEmptyId } from '../models/valueGuards'
+
+type RouteLike = UsePeriodDiscoveryOptions['route']
 
 /** 列表 api 注入面（单测可替换为 spy） */
 export interface DepartmentSchemesApi {
@@ -38,7 +44,7 @@ export interface DepartmentSchemesApi {
 /** 注入选项 */
 export interface UseDepartmentSchemesOptions {
   /** 当前路由（页面传 useRoute()；settings/department-schemes → CONFIG） */
-  route?: { path?: string; query?: Record<string, unknown> } | null
+  route?: RouteLike | null
   /** 列表 api 注入（缺省绑定 @/api/performance-v2-settings） */
   api?: DepartmentSchemesApi
   /** 切周期清行后的页面副作用（对照旧 PersonalSchemes.vue:338 关闭详情抽屉） */
@@ -105,11 +111,11 @@ export function getStatusLabel(status?: string | null): string {
 }
 
 /** 表格默认槽位行（Element Plus DefaultRow）与方案行的公共入参形状 */
-export type SchemeRowLike = SchemeRecord | Record<string, unknown>
+export type SchemeRowLike = SchemeRecord
 
 /** 行/详情资源的根 id 字段（后端 PerformanceV2SchemeResource.java:19 schemeId） */
 export function recordSchemeId(record: SchemeRowLike): string | number {
-  return ((record.schemeId as string | number | undefined) ?? record.id) as string | number
+  return pickNonEmptyId(record.schemeId, record.id) ?? ''
 }
 
 /**
@@ -120,7 +126,7 @@ export function recordSchemeId(record: SchemeRowLike): string | number {
 export function toLifecycleRecord(row: SchemeRowLike): {
   schemeId: string | number
   name: string
-  rootVersion: unknown
+  rootVersion: number | null | undefined
 } {
   return {
     schemeId: recordSchemeId(row),

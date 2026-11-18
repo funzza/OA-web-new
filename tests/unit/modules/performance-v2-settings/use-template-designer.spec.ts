@@ -9,14 +9,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { BusinessError } from '@/core/http'
+import type { TemplateDetail, TemplatePresetDetail } from '@/api/performance-v2-settings'
 import {
   injectDocumentIntoDesigner,
   useTemplateDesigner
 } from '@/modules/performance-v2-settings/composables/useTemplateDesigner'
-import type {
-  TemplateDesignerApi,
-  TemplateDesignerInput
-} from '@/modules/performance-v2-settings/composables/useTemplateDesigner'
+import {
+  activeOperation,
+  assemblePresetCommand,
+  assembleTemplateCommand,
+  resolveSavedResourceId
+} from '@/modules/performance-v2-settings/composables/templateDesignerCommands'
+import type { TemplateDesignerInput } from '@/modules/performance-v2-settings/composables/useTemplateDesigner'
 import { sanitizeSourceDocument } from '@/modules/performance-v2-settings/models/template-preset-model'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
@@ -26,7 +30,7 @@ const WRITABLE_PERIODS = [
 ]
 
 /** 模板详情 */
-function templateDetail(overrides: Record<string, unknown> = {}): unknown {
+function templateDetail(overrides: Partial<TemplateDetail> = {}): TemplateDetail {
   return {
     templateId: 42,
     name: '模板A',
@@ -351,13 +355,13 @@ function templateDetail(overrides: Record<string, unknown> = {}): unknown {
 }
 
 /** 预设详情 */
-function presetDetail(overrides: Record<string, unknown> = {}): unknown {
+function presetDetail(overrides: Partial<TemplatePresetDetail> = {}): TemplatePresetDetail {
   return {
     presetId: 8,
     name: '母版A',
     status: 'ENABLED',
     rootVersion: 4,
-    templateDocument: (templateDetail() as { templateDocument: unknown }).templateDocument,
+    templateDocument: templateDetail().templateDocument,
     ...overrides
   }
 }
@@ -381,12 +385,12 @@ function input(overrides: Partial<TemplateDesignerInput> = {}): TemplateDesigner
 /** 组装被测 composable */
 function harness(
   options: {
-    getTemplate?: unknown
+    getTemplate?: TemplateDetail
     failGetTemplate?: boolean
-    getPreset?: unknown
+    getPreset?: TemplatePresetDetail
     failWrite?: unknown
     writeResult?: unknown
-    getTemplateForStale?: unknown
+    getTemplateForStale?: TemplateDetail
   } = {}
 ) {
   const message = { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
@@ -397,44 +401,46 @@ function harness(
   const keys = ['k1', 'k2', 'k3', 'k4']
   let templateGetCount = 0
 
+  const api = {
+    getTemplate: vi.fn(async () => {
+      templateGetCount += 1
+      if (options.failGetTemplate) throw new Error('load failed')
+      // stale 刷新读取最新权威（更高 rootVersion）
+      if (templateGetCount > 1 && options.getTemplateForStale !== undefined) {
+        return options.getTemplateForStale
+      }
+      return options.getTemplate ?? templateDetail()
+    }),
+    getTemplatePreset: vi.fn(async () => options.getPreset ?? presetDetail()),
+    createTemplate: vi.fn(async (body: unknown, key: string) => {
+      writes.push({ kind: 'template', method: 'POST', id: null, body, key })
+      if (options.failWrite) throw options.failWrite
+      return options.writeResult ?? { data: { templateId: 99 } }
+    }),
+    updateTemplate: vi.fn(async (id: string | number, body: unknown, key: string) => {
+      writes.push({ kind: 'template', method: 'PUT', id, body, key })
+      if (options.failWrite) throw options.failWrite
+      return options.writeResult ?? { data: { templateId: id } }
+    }),
+    createTemplatePreset: vi.fn(async (body: unknown, key: string) => {
+      writes.push({ kind: 'preset', method: 'POST', id: null, body, key })
+      if (options.failWrite) throw options.failWrite
+      return { data: { presetId: 77 } }
+    }),
+    updateTemplatePreset: vi.fn(async (id: string | number, body: unknown, key: string) => {
+      writes.push({ kind: 'preset', method: 'PUT', id, body, key })
+      if (options.failWrite) throw options.failWrite
+      return { data: { presetId: id } }
+    })
+  }
+
   const designer = useTemplateDesigner({
-    api: {
-      getTemplate: vi.fn(async () => {
-        templateGetCount += 1
-        if (options.failGetTemplate) throw new Error('load failed')
-        // stale 刷新读取最新权威（更高 rootVersion）
-        if (templateGetCount > 1 && options.getTemplateForStale !== undefined) {
-          return options.getTemplateForStale as never
-        }
-        return (options.getTemplate ?? templateDetail()) as never
-      }),
-      getTemplatePreset: vi.fn(async () => (options.getPreset ?? presetDetail()) as never),
-      createTemplate: vi.fn(async (body: unknown, key: string) => {
-        writes.push({ kind: 'template', method: 'POST', id: null, body, key })
-        if (options.failWrite) throw options.failWrite
-        return options.writeResult ?? { data: { templateId: 99 } }
-      }),
-      updateTemplate: vi.fn(async (id: unknown, body: unknown, key: string) => {
-        writes.push({ kind: 'template', method: 'PUT', id, body, key })
-        if (options.failWrite) throw options.failWrite
-        return options.writeResult ?? { data: { templateId: id } }
-      }),
-      createTemplatePreset: vi.fn(async (body: unknown, key: string) => {
-        writes.push({ kind: 'preset', method: 'POST', id: null, body, key })
-        if (options.failWrite) throw options.failWrite
-        return { data: { presetId: 77 } }
-      }),
-      updateTemplatePreset: vi.fn(async (id: unknown, body: unknown, key: string) => {
-        writes.push({ kind: 'preset', method: 'PUT', id, body, key })
-        if (options.failWrite) throw options.failWrite
-        return { data: { presetId: id } }
-      })
-    },
+    api,
     message,
     generateIdempotencyKey: () => keys[keyIndex++] || 'k-extra',
     onSaved: (id, period) => saved.push({ id, period })
   })
-  return { designer, message, writes, saved, keys }
+  return { designer, message, writes, saved, keys, api }
 }
 
 /** 已知业务失败 Result */
@@ -522,7 +528,7 @@ describe('初始化四态', () => {
 
   it('loadSeq 乱序防护：迟到的旧初始化响应不落地', async () => {
     // 可调用的挂起解析器：初值给 no-op，避免 `| null` 声明把调用面收窄成 never
-    let resolveFirst: (value: unknown) => void = () => {}
+    let resolveFirst: (value: TemplateDetail) => void = () => {}
     const message = { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
     let call = 0
     const designer = useTemplateDesigner({
@@ -530,16 +536,16 @@ describe('初始化四态', () => {
         getTemplate: vi.fn(() => {
           call += 1
           if (call === 1) {
-            return new Promise((resolve) => (resolveFirst = resolve))
+            return new Promise<TemplateDetail>((resolve) => (resolveFirst = resolve))
           }
-          return Promise.resolve(templateDetail({ name: '第二个' }) as never)
+          return Promise.resolve(templateDetail({ name: '第二个' }))
         }),
-        getTemplatePreset: vi.fn(async () => presetDetail() as never),
+        getTemplatePreset: vi.fn(async () => presetDetail()),
         createTemplate: vi.fn(async () => ({ data: { templateId: 1 } })),
         updateTemplate: vi.fn(async () => ({})),
         createTemplatePreset: vi.fn(async () => ({})),
         updateTemplatePreset: vi.fn(async () => ({}))
-      } as unknown as TemplateDesignerApi,
+      },
       message
     })
     designer.init(input({ templateId: 42 }))
@@ -567,7 +573,14 @@ describe('提交命令装配', () => {
     expect(h.writes).toHaveLength(1)
     expect(h.writes[0].kind).toBe('template')
     expect(h.writes[0].method).toBe('POST')
-    const body = h.writes[0].body as Record<string, unknown>
+    const body = h.writes[0].body as {
+      name?: string
+      contentType?: string
+      evaluationType?: string
+      declaredKpiTotal?: number
+      effectiveFromPeriod?: unknown
+      expectedVersion?: number
+    }
     expect(body.name).toBe('新模板')
     expect(body.contentType).toBe('SCORE_TABLE')
     expect(body.evaluationType).toBe('SCORE')
@@ -588,9 +601,9 @@ describe('提交命令装配', () => {
     await flushPromises()
     expect(h.writes[0].method).toBe('PUT')
     expect(h.writes[0].id).toBe(42)
-    const body = h.writes[0].body as Record<string, unknown>
+    const body = h.writes[0].body as { expectedVersion?: number; patch?: object }
     expect(body.expectedVersion).toBe(7)
-    expect(Object.keys(body.patch as Record<string, unknown>).sort()).toEqual([
+    expect(Object.keys(body.patch ?? {}).sort()).toEqual([
       'contentType',
       'declaredKpiTotal',
       'evaluationType',
@@ -609,7 +622,7 @@ describe('提交命令装配', () => {
     await flushPromises()
     expect(h.writes[0].kind).toBe('preset')
     expect(h.writes[0].method).toBe('POST')
-    const body = h.writes[0].body as Record<string, unknown>
+    const body = h.writes[0].body as object
     expect(Object.keys(body).sort()).toEqual(['name', 'templateDocument'])
     expect('expectedVersion' in body).toBe(false)
     expect('effectiveFromPeriod' in body).toBe(false)
@@ -625,7 +638,7 @@ describe('提交命令装配', () => {
     await flushPromises()
     expect(h.writes[0].method).toBe('PUT')
     expect(h.writes[0].id).toBe(8)
-    expect((h.writes[0].body as Record<string, unknown>).expectedVersion).toBe(4)
+    expect((h.writes[0].body as { expectedVersion?: number }).expectedVersion).toBe(4)
   })
 
   it('名称校验失败不发写', async () => {
@@ -732,7 +745,7 @@ describe('结果分类与恢复态', () => {
     await flushPromises()
     expect(h.writes).toHaveLength(2)
     expect(h.writes[1].key).not.toBe(h.writes[0].key)
-    expect((h.writes[1].body as Record<string, unknown>).expectedVersion).toBe(9)
+    expect((h.writes[1].body as { expectedVersion?: number }).expectedVersion).toBe(9)
   })
 
   it('放弃恢复 → 恢复态清空', async () => {
@@ -809,7 +822,7 @@ describe('结构化编辑与来源注入', () => {
       ]
     })
     expect(h.designer.structureError.value).toBeNull()
-    const doc = h.designer.document.value as { formConfig: Record<string, unknown> }
+    const doc = h.designer.document.value as { formConfig: { performanceTemplateSchema?: string } }
     expect(doc.formConfig.performanceTemplateSchema).toBe('KPI_ADJUSTMENT_V1')
   })
 
@@ -846,5 +859,77 @@ describe('结构化编辑与来源注入', () => {
     await flushPromises()
     injectDocumentIntoDesigner(h.designer, { formConfig: {}, widgetList: [] })
     expect(h.designer.loadError.value).toBeTruthy()
+  })
+})
+
+describe('Jackson null->"" 主键空串穿透防御', () => {
+  it("templateId: '' 初始化 fail closed，不发详情请求", async () => {
+    const h = harness()
+    h.designer.init(input({ templateId: '' }))
+    await flushPromises()
+    expect(h.api.getTemplate).not.toHaveBeenCalled()
+    expect(h.designer.loading.value).toBe(false)
+    expect(h.designer.loadError.value).toBe('模板加载失败，请重试')
+  })
+
+  it("presetId: '' 初始化 fail closed，不发母版详情请求", async () => {
+    const h = harness()
+    h.designer.init(input({ presetMode: true, presetId: '' }))
+    await flushPromises()
+    expect(h.api.getTemplatePreset).not.toHaveBeenCalled()
+    expect(h.designer.loading.value).toBe(false)
+    expect(h.designer.loadError.value).toBe('标准母版加载失败，请重试')
+  })
+
+  it('resolveSavedResourceId 在 templateId 为空串时回退到 presetId 或 PUT 命令主键', () => {
+    const doc = templateDetail().templateDocument!
+    const createCmd = assembleTemplateCommand({
+      operation: 'create',
+      name: '新模板',
+      document: doc,
+      targetPeriod: PERIOD,
+      key: 'k1'
+    })
+    expect(resolveSavedResourceId({ data: { templateId: '' } }, createCmd)).toBeNull()
+
+    const editCmd = assembleTemplateCommand({
+      operation: 'edit',
+      name: '模板A',
+      document: doc,
+      targetPeriod: PERIOD,
+      templateId: 42,
+      rootVersion: 7,
+      key: 'k2'
+    })
+    expect(resolveSavedResourceId({ data: { templateId: '' } }, editCmd)).toBe(42)
+
+    const presetCmd = assemblePresetCommand({
+      operation: 'preset-create',
+      name: '母版A',
+      document: doc,
+      key: 'k3'
+    })
+    expect(resolveSavedResourceId({ data: { templateId: '', presetId: 77 } }, presetCmd)).toBe(77)
+  })
+
+  it('activeOperation 优先识别有效非空主键，并保留全空串意图 fail-closed 不退化新建', async () => {
+    expect(activeOperation({ copyFromId: '', templateId: 42 })).toBe('edit')
+    expect(activeOperation({ templateId: '', copyFromId: 42 })).toBe('copy')
+    expect(activeOperation({ presetMode: true, presetId: 8, presetCopyFromId: '' })).toBe(
+      'preset-edit'
+    )
+    expect(activeOperation({ presetMode: true, presetId: '', presetCopyFromId: 8 })).toBe(
+      'preset-copy'
+    )
+    expect(activeOperation({ presetMode: true, presetId: 8, presetCopyFromId: 0 })).toBe(
+      'preset-copy'
+    )
+
+    const h = harness()
+    h.designer.init(input({ presetMode: true, presetId: '', presetCopyFromId: '' }))
+    await flushPromises()
+    expect(h.api.getTemplatePreset).not.toHaveBeenCalled()
+    expect(h.designer.loading.value).toBe(false)
+    expect(h.designer.loadError.value).toBe('标准母版加载失败，请重试')
   })
 })

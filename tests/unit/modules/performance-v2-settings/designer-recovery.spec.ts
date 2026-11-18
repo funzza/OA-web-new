@@ -14,15 +14,17 @@
  * 全部经 mock 注入，不连后端（D19）。
  */
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
+import { h } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
+import { DocumentCopy, Plus } from '@element-plus/icons-vue'
+import type { TemplateDetail, TemplatePresetDetail } from '@/api/performance-v2-settings'
 import KpiStructureEditor from '@/modules/performance-v2-settings/components/template-designer/KpiStructureEditor.vue'
 import TemplateDesignerDialog from '@/modules/performance-v2-settings/components/template-designer/TemplateDesignerDialog.vue'
 import {
   useTemplateDesigner,
-  type TemplateDesignerApi,
-  type TemplateDesignerInput
+  type TemplateDesignerInput,
+  type UseTemplateDesignerReturn
 } from '@/modules/performance-v2-settings/composables/useTemplateDesigner'
 import { buildKpiAdjustmentDocument } from '@/modules/performance-v2-settings/models/kpi-adjustment-structure'
 
@@ -37,7 +39,7 @@ const WRITABLE_PERIODS = [
 const AUTHORITATIVE_ROWS = { kpiRows: [{ name: '指标甲', weight: '40', standard: '达标' }] }
 
 /** 权威详情（模板） */
-function templateDetail(overrides: Record<string, unknown> = {}): unknown {
+function templateDetail(overrides: Partial<TemplateDetail> = {}): TemplateDetail {
   return {
     templateId: 42,
     name: '模板A',
@@ -49,7 +51,7 @@ function templateDetail(overrides: Record<string, unknown> = {}): unknown {
 }
 
 /** 权威详情（母版） */
-function presetDetail(overrides: Record<string, unknown> = {}): unknown {
+function presetDetail(overrides: Partial<TemplatePresetDetail> = {}): TemplatePresetDetail {
   return {
     presetId: 8,
     name: '母版A',
@@ -82,7 +84,12 @@ function failedResult(reasonCode: string): unknown {
 }
 
 /** 组装被测 composable；getTemplate 第 2 次起返回 stale 刷新详情 */
-function harness(options: { failWrite?: unknown; staleDetail?: unknown } = {}) {
+function harness(
+  options: {
+    failWrite?: unknown
+    staleDetail?: Partial<TemplateDetail> & Partial<TemplatePresetDetail>
+  } = {}
+) {
   const message = { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
   const getCalls: Array<{ id: unknown; params: unknown }> = []
   const writes: Array<{ method: string; id: unknown; body: unknown; key: string }> = []
@@ -91,28 +98,28 @@ function harness(options: { failWrite?: unknown; staleDetail?: unknown } = {}) {
   let keyIndex = 0
   const designer = useTemplateDesigner({
     api: {
-      getTemplate: vi.fn(async (id: unknown, params: unknown) => {
+      getTemplate: vi.fn(async (id: string | number, params: unknown) => {
         getCalls.push({ id, params })
         templateGetCount += 1
         if (templateGetCount > 1 && options.staleDetail !== undefined) {
-          return options.staleDetail as never
+          return options.staleDetail
         }
-        return templateDetail() as never
+        return templateDetail()
       }),
-      getTemplatePreset: vi.fn(async (id: unknown) => {
+      getTemplatePreset: vi.fn(async (id: string | number) => {
         getCalls.push({ id, params: null })
         presetGetCount += 1
         if (presetGetCount > 1 && options.staleDetail !== undefined) {
-          return options.staleDetail as never
+          return options.staleDetail
         }
-        return presetDetail() as never
+        return presetDetail()
       }),
       createTemplate: vi.fn(async (body: unknown, key: string) => {
         writes.push({ method: 'POST', id: null, body, key })
         if (options.failWrite) throw options.failWrite
         return { data: { templateId: 99 } }
       }),
-      updateTemplate: vi.fn(async (id: unknown, body: unknown, key: string) => {
+      updateTemplate: vi.fn(async (id: string | number, body: unknown, key: string) => {
         writes.push({ method: 'PUT', id, body, key })
         if (options.failWrite) throw options.failWrite
         return { data: { templateId: id } }
@@ -122,12 +129,12 @@ function harness(options: { failWrite?: unknown; staleDetail?: unknown } = {}) {
         if (options.failWrite) throw options.failWrite
         return { data: { presetId: 77 } }
       }),
-      updateTemplatePreset: vi.fn(async (id: unknown, body: unknown, key: string) => {
+      updateTemplatePreset: vi.fn(async (id: string | number, body: unknown, key: string) => {
         writes.push({ method: 'PUT', id, body, key })
         if (options.failWrite) throw options.failWrite
         return { data: { presetId: id } }
       })
-    } as unknown as TemplateDesignerApi,
+    },
     message,
     generateIdempotencyKey: () => 'key-' + ++keyIndex
   })
@@ -157,9 +164,9 @@ function documentIds(documentJson: unknown): string[] {
       node.forEach(walk)
       return
     }
-    const record = node as Record<string, unknown>
-    if (typeof record.id === 'string') ids.push(record.id)
-    Object.keys(record).forEach((key) => walk(record[key]))
+    const candidate = node as { id?: unknown }
+    if (typeof candidate.id === 'string') ids.push(candidate.id)
+    Object.values(node).forEach(walk)
   }
   walk(documentJson)
   return ids
@@ -174,24 +181,41 @@ function documentBindingNames(documentJson: unknown): string[] {
       node.forEach(walk)
       return
     }
-    const record = node as Record<string, unknown>
-    const options = record.options as Record<string, unknown> | undefined
-    if (options && typeof options.name === 'string') names.push(options.name)
-    Object.keys(record).forEach((key) => walk(record[key]))
+    const candidate = node as { options?: { name?: unknown } }
+    if (candidate.options && typeof candidate.options.name === 'string') {
+      names.push(candidate.options.name)
+    }
+    Object.values(node).forEach(walk)
   }
   walk(documentJson)
   return names
 }
 
+function mountKpiEditorHost(designer: UseTemplateDesignerReturn): VueWrapper {
+  return mount(
+    () =>
+      h(KpiStructureEditor, {
+        structure: designer.structure.value,
+        structureError: designer.structureError.value,
+        onChange: (next: {
+          kpiRows: Array<{ name: string; weight: string; standard: string }>
+        }) => {
+          designer.setStructure(next)
+        }
+      }),
+    { global: { plugins: [ElementPlus] } }
+  )
+}
+
 describe('B5：KPI 结构表跟随权威文档同步', () => {
   it('编辑打开：权威 GET resolve 后表格=权威行；onEdit 不用陈旧行覆盖文档', async () => {
-    let resolveDetail: (value: unknown) => void = () => {}
+    let resolveDetail: (value: TemplateDetail) => void = () => {}
     const message = { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
     const designer = useTemplateDesigner({
       api: {
         getTemplate: vi.fn(
           () =>
-            new Promise((resolve) => {
+            new Promise<TemplateDetail>((resolve) => {
               resolveDetail = resolve
             })
         ),
@@ -200,27 +224,10 @@ describe('B5：KPI 结构表跟随权威文档同步', () => {
         updateTemplate: vi.fn(async () => ({ data: { templateId: 42 } })),
         createTemplatePreset: vi.fn(async () => ({ data: { presetId: 77 } })),
         updateTemplatePreset: vi.fn(async () => ({ data: { presetId: 8 } }))
-      } as unknown as TemplateDesignerApi,
+      },
       message
     })
-    // 宿主组件：与 TemplateDesignerDialog 同口径绑定（structure 下传 + change 回灌）
-    const Host = defineComponent({
-      components: { KpiStructureEditor },
-      setup() {
-        return {
-          designer,
-          onStructureChange: (next: {
-            kpiRows: Array<{ name: string; weight: string; standard: string }>
-          }) => designer.setStructure(next)
-        }
-      },
-      template: `<kpi-structure-editor
-        :structure="designer.structure.value"
-        :structure-error="designer.structureError.value"
-        @change="onStructureChange"
-      ></kpi-structure-editor>`
-    })
-    const wrapper = mount(Host, { global: { plugins: [ElementPlus] } })
+    const wrapper = mountKpiEditorHost(designer)
     await flushPromises()
 
     // 上一次会话（新建）留下的陈旧行
@@ -272,26 +279,10 @@ describe('B5：KPI 结构表跟随权威文档同步', () => {
         updateTemplate: vi.fn(async () => ({ data: { templateId: 42 } })),
         createTemplatePreset: vi.fn(async () => ({ data: { presetId: 77 } })),
         updateTemplatePreset: vi.fn(async () => ({ data: { presetId: 8 } }))
-      } as unknown as TemplateDesignerApi,
+      },
       message
     })
-    const Host = defineComponent({
-      components: { KpiStructureEditor },
-      setup() {
-        return {
-          designer,
-          onStructureChange: (next: {
-            kpiRows: Array<{ name: string; weight: string; standard: string }>
-          }) => designer.setStructure(next)
-        }
-      },
-      template: `<kpi-structure-editor
-        :structure="designer.structure.value"
-        :structure-error="designer.structureError.value"
-        @change="onStructureChange"
-      ></kpi-structure-editor>`
-    })
-    const wrapper = mount(Host, { global: { plugins: [ElementPlus] } })
+    const wrapper = mountKpiEditorHost(designer)
     await flushPromises()
     designer.init(input({ templateId: 42 }))
     await flushPromises()
@@ -514,7 +505,9 @@ describe('G9：复制目标周期选择器的恢复态守卫（旧 showCopyTarge
    * ElTabBar watcher 与真实 el-select 的弹出层测量都会抛未处理错误，故以可识别
    * stub 代之——周期字段的渲染分支（选择器 vs 只读输入）仍由 v-if 真实把关。
    */
-  function mountDialog(props: Record<string, unknown>): VueWrapper {
+  function mountDialog(
+    props: Partial<InstanceType<typeof TemplateDesignerDialog>['$props']>
+  ): VueWrapper {
     return mount(TemplateDesignerDialog, {
       props: { visible: true, ...props },
       global: {
@@ -581,6 +574,61 @@ describe('G9：复制目标周期选择器的恢复态守卫（旧 showCopyTarge
     // 可写发现周期仍逐项渲染为选项
     const optionTexts = wrapper.findAll('.copy-period-option').map((item) => item.text())
     expect(optionTexts).toEqual(['2026-08 (月度)', '2026-09 (月度)'])
+    wrapper.unmount()
+  })
+})
+
+describe('设计器图标组件迁移（@element-plus/icons-vue）', () => {
+  it('KpiStructureEditor 不 stub el-icon/el-button：真实渲染 Plus 图标且无未解析组件告警与 el-icon- 残留', async () => {
+    const warnings: string[] = []
+    const wrapper = mount(KpiStructureEditor, {
+      props: {
+        structure: AUTHORITATIVE_ROWS,
+        structureError: null
+      },
+      global: {
+        plugins: [ElementPlus],
+        config: {
+          warnHandler: (msg: string) => {
+            warnings.push(msg)
+          }
+        }
+      }
+    })
+    await flushPromises()
+    expect(warnings.some((w) => w.includes('Failed to resolve component'))).toBe(false)
+    expect(wrapper.findComponent(Plus).exists()).toBe(true)
+    expect(wrapper.find('.kpi-toolbar button svg').exists()).toBe(true)
+    expect(wrapper.html()).not.toContain('el-icon-')
+    wrapper.unmount()
+  })
+
+  it('TemplateDesignerDialog 不 stub el-icon/el-button：真实渲染 DocumentCopy 图标且无未解析组件告警与 el-icon- 残留', async () => {
+    const warnings: string[] = []
+    const wrapper = mount(TemplateDesignerDialog, {
+      props: { visible: true },
+      global: {
+        plugins: [ElementPlus],
+        config: {
+          warnHandler: (msg: string) => {
+            warnings.push(msg)
+          }
+        },
+        stubs: {
+          teleport: true,
+          'designer-preview-panel': true,
+          'el-tabs': true,
+          'el-tab-pane': true,
+          'el-select': true,
+          'el-option': true
+        }
+      }
+    })
+    await flushPromises()
+    expect(warnings.some((w) => w.includes('Failed to resolve component'))).toBe(false)
+    expect(wrapper.findComponent(DocumentCopy).exists()).toBe(true)
+    expect(wrapper.find('.source-entry-bar button svg').exists()).toBe(true)
+    expect(wrapper.html()).not.toContain('el-icon-')
     wrapper.unmount()
   })
 })

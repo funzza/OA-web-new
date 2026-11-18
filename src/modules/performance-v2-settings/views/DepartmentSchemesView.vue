@@ -104,25 +104,27 @@
         <el-table-column prop="version" label="版本" width="170">
           <template #default="scope">
             <span>v{{ scope.row.version }}</span>
-            <span v-if="scope.row.activeVersion" class="version-info">{{
-              '(启用: v' + scope.row.activeVersion + ')'
-            }}</span>
-            <span v-if="scope.row.currentDraftVersion" class="version-info">{{
-              '(草稿: v' + scope.row.currentDraftVersion + ')'
-            }}</span>
+            <span v-if="scope.row.activeVersion" class="version-info"
+              >(启用: v{{ scope.row.activeVersion }})</span
+            >
+            <span v-if="scope.row.currentDraftVersion" class="version-info"
+              >(草稿: v{{ scope.row.currentDraftVersion }})</span
+            >
           </template>
         </el-table-column>
         <!-- 旧 :95 列头裸英文 rootVersion，属纯前端缺陷，按 D17 中文化为「根版本」 -->
         <el-table-column prop="rootVersion" label="根版本" width="100"></el-table-column>
         <el-table-column prop="threshold" label="连续月阈值" width="100">
-          <template #default="scope">{{ scope.row.threshold }} 个月</template>
+          <template #default="scope">{{
+            isPresentValue(scope.row.threshold) ? `${scope.row.threshold} 个月` : '-'
+          }}</template>
         </el-table-column>
         <el-table-column prop="associatedCount" label="关联部门" width="90">
           <template #default="scope">{{ scope.row.associatedCount || 0 }} 个</template>
         </el-table-column>
         <el-table-column prop="effectiveFromPeriod" label="生效周期" width="120">
           <template #default="scope">{{
-            scope.row.effectiveFromPeriod ? formatPeriodLabel(scope.row.effectiveFromPeriod) : '-'
+            formatPeriodLabel(scope.row.effectiveFromPeriod) || '-'
           }}</template>
         </el-table-column>
         <el-table-column label="操作" width="190" fixed="right">
@@ -203,11 +205,7 @@
       :action="lifecycleAction"
       :scheme-name="lifecycleSchemeName"
       :period-label="lifecyclePeriodLabel"
-      @update:visible="
-        (value: boolean) => {
-          if (!value) closeLifecycle()
-        }
-      "
+      @update:visible="(value: boolean) => (value ? undefined : closeLifecycle())"
       @confirm="confirmLifecycle"
     />
   </div>
@@ -256,6 +254,7 @@ import {
   type SchemeRowLike
 } from '../composables/useDepartmentSchemes'
 import { useSchemeLifecycle, type LifecycleDialogExposed } from '../composables/useSchemeLifecycle'
+import { isPresentValue } from '../models/valueGuards'
 import SchemeLifecycleDialog from '../components/schemes/SchemeLifecycleDialog.vue'
 import DepartmentSchemeDetailDrawer from '../components/schemes/DepartmentSchemeDetailDrawer.vue'
 import DepartmentSchemeEditorDialog from '../components/schemes/DepartmentSchemeEditorDialog.vue'
@@ -293,17 +292,8 @@ const {
     detailVisible.value = false
   }
 })
-const {
-  periodDiscovery,
-  selectedPeriod,
-  periodReady,
-  noPeriodsAvailable,
-  hasValidPeriod,
-  selectedPeriodWritable,
-  loadDiscoveredPeriods,
-  applyPeriodFromDiscovery,
-  getPeriodParams
-} = period
+const { periodDiscovery, periodReady, noPeriodsAvailable, hasValidPeriod, loadDiscoveredPeriods } =
+  period
 
 // —— 生命周期（启用/停用/删除；旧 :300-398） ——
 const lifecycleDialogRef = ref<LifecycleDialogExposed | null>(null)
@@ -321,7 +311,7 @@ const {
     delete: deleteDepartmentScheme
   },
   getPeriodParams: (): PeriodRef | null => {
-    const params = getPeriodParams()
+    const params = period.getPeriodParams()
     return params.periodType && params.periodKey
       ? { periodType: params.periodType, periodKey: params.periodKey }
       : null
@@ -333,13 +323,13 @@ const {
 
 /** 写权限 = 平台授权 + 已选合法周期 + 周期状态允许配置写（旧 :237-242） */
 const canWriteSelectedPeriod = computed(
-  () => canWrite && hasValidPeriod.value && selectedPeriodWritable.value
+  () => canWrite && hasValidPeriod.value && period.selectedPeriodWritable.value
 )
 
 /** 周期选择器显示值（旧 :228-236；旧 set 为空操作，故单向 :model-value 等价） */
 const selectedPeriodValue = computed(() =>
-  selectedPeriod.periodType && selectedPeriod.periodKey
-    ? selectedPeriod.periodType + '|' + selectedPeriod.periodKey
+  period.selectedPeriod.periodType && period.selectedPeriod.periodKey
+    ? period.selectedPeriod.periodType + '|' + period.selectedPeriod.periodKey
     : ''
 )
 
@@ -352,7 +342,8 @@ if (canRead) void loadDiscoveredPeriods()
 /** 周期选择器变化：拆分 type|key 后从发现列表应用（旧 :262-267） */
 function handlePeriodSelectChange(value: string): void {
   const parts = value.split('|')
-  if (parts.length === 2) applyPeriodFromDiscovery({ periodType: parts[0], periodKey: parts[1] })
+  if (parts.length === 2)
+    period.applyPeriodFromDiscovery({ periodType: parts[0], periodKey: parts[1] })
 }
 
 /** 打开编辑弹窗（旧 :290-292/:392-393）：关抽屉 + 设定编辑/复制来源 */
@@ -366,18 +357,18 @@ function openEditor(editId: string | number | null, copyId: string | number | nu
 function handleCreate(): void {
   openEditor(null, null)
 }
-
 function handleCopy(record: SchemeRowLike): void {
   handleCopyFromDetail(toLifecycleRecord(record).schemeId)
 }
-
 function handleEdit(record: SchemeRowLike): void {
   handleEditFromDetail(toLifecycleRecord(record).schemeId)
 }
 
 /** 查看详情（旧 :293） */
 function handleViewDetail(record: SchemeRowLike): void {
-  currentSchemeId.value = toLifecycleRecord(record).schemeId
+  const id = toLifecycleRecord(record).schemeId
+  if (!isPresentValue(id)) return
+  currentSchemeId.value = id
   detailVisible.value = true
 }
 
@@ -394,10 +385,10 @@ function rowCommands(record: SchemeRowLike): Array<{ command: string; label: str
 
 /** 操作列下拉命令（旧 :294-299） */
 function handleCommand(command: string, record: SchemeRowLike): void {
-  if (command === 'edit') handleEdit(record)
-  else if (command === 'enable') openLifecycle('enable', toLifecycleRecord(record))
-  else if (command === 'disable') openLifecycle('disable', toLifecycleRecord(record))
-  else if (command === 'delete') openLifecycle('delete', toLifecycleRecord(record))
+  if (command === 'edit') return handleEdit(record)
+  if (command === 'enable' || command === 'disable' || command === 'delete') {
+    handleLifecycleFromDetail({ action: command, record })
+  }
 }
 
 /** 编辑弹窗保存成功：关弹窗并重载列表（旧 :391） */
@@ -408,11 +399,13 @@ function handleEditorSaved(): void {
 
 /** 详情抽屉 → 编辑（旧 :392） */
 function handleEditFromDetail(schemeId: string | number): void {
+  if (!isPresentValue(schemeId)) return
   openEditor(schemeId, null)
 }
 
 /** 详情抽屉 → 复制为新方案（旧 :393） */
 function handleCopyFromDetail(schemeId: string | number): void {
+  if (!isPresentValue(schemeId)) return
   openEditor(null, schemeId)
 }
 
@@ -421,7 +414,9 @@ function handleLifecycleFromDetail(payload: {
   action: 'enable' | 'disable' | 'delete'
   record: SchemeRecord
 }): void {
-  openLifecycle(payload.action, toLifecycleRecord(payload.record))
+  const lifecycleRecord = toLifecycleRecord(payload.record)
+  if (!isPresentValue(lifecycleRecord.schemeId)) return
+  openLifecycle(payload.action, lifecycleRecord)
 }
 </script>
 

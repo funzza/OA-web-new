@@ -10,10 +10,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { isReactive, watch } from 'vue'
 import { BusinessError } from '@/core/http'
+import type { TemplatePresetDetail, TemplatePresetListData } from '@/api/performance-v2-settings'
 import { useTemplatePresets } from '@/modules/performance-v2-settings/composables/useTemplatePresets'
 
 /** 母版详情 */
-function presetDetail(overrides: Record<string, unknown> = {}): unknown {
+function presetDetail(overrides: Partial<TemplatePresetDetail> = {}): TemplatePresetDetail {
   return {
     presetId: 8,
     name: '母版A',
@@ -45,30 +46,31 @@ function businessTransportRejection(): BusinessError {
 /** 组装被测 composable */
 function harness(
   options: {
-    detail?: unknown
+    detail?: TemplatePresetDetail
     failGet?: boolean
     failDisable?: unknown
-    listData?: unknown
+    listData?: TemplatePresetListData
   } = {}
 ) {
   const message = { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
   const disables: Array<{ id: unknown; body: unknown; key: string }> = []
   const onRefreshNeeded = vi.fn()
   const list = vi.fn(
-    async () =>
-      (options.listData ?? {
+    async (): Promise<TemplatePresetListData> =>
+      options.listData ?? {
         items: [{ presetId: 8, name: '母版A', status: 'ENABLED' }],
         total: 1
-      }) as never
+      }
   )
+  const get = vi.fn(async (): Promise<TemplatePresetDetail> => {
+    if (options.failGet) throw new Error('read failed')
+    return options.detail ?? presetDetail()
+  })
   const presets = useTemplatePresets({
     listApi: { list },
     disableApi: {
-      get: vi.fn(async () => {
-        if (options.failGet) throw new Error('read failed')
-        return (options.detail ?? presetDetail()) as never
-      }),
-      disable: vi.fn(async (id: unknown, body: unknown, key: string) => {
+      get,
+      disable: vi.fn(async (id: string | number, body: unknown, key: string) => {
         disables.push({ id, body, key })
         if (options.failDisable) throw options.failDisable
         return {}
@@ -78,7 +80,7 @@ function harness(
     generateIdempotencyKey: () => 'idem-fixed',
     onRefreshNeeded
   })
-  return { presets, message, disables, onRefreshNeeded, list }
+  return { presets, message, disables, onRefreshNeeded, list, get }
 }
 
 describe('母版列表', () => {
@@ -342,5 +344,31 @@ describe('错误分流与冻结重放', () => {
     expect(h.message.error).toHaveBeenCalledWith(
       expect.stringContaining('结果未知，本次操作已冻结')
     )
+  })
+})
+
+describe('Jackson null->"" 主键空串穿透防御', () => {
+  it("openDisable('', '母版A') fail-closed：不开弹窗、不发 disableApi.get 并报错", async () => {
+    const h = harness()
+    await h.presets.openDisable('', '母版A')
+    await flushPromises()
+    expect(h.get).not.toHaveBeenCalled()
+    expect(h.presets.modal.value.visible).toBe(false)
+    expect(h.message.error).toHaveBeenCalledWith('标准母版详情无效，请刷新后重试')
+  })
+
+  it("disableApi.get 返回 { presetId: '' } 时关闭弹窗且后续确认不发 disableApi.disable", async () => {
+    const h = harness({ detail: presetDetail({ presetId: '' }) })
+    await h.presets.openDisable(8, '母版A')
+    await flushPromises()
+    expect(h.get).toHaveBeenCalledTimes(1)
+    expect(h.presets.modal.value.visible).toBe(false)
+    expect(h.message.error).toHaveBeenCalledWith('标准母版详情无效，请刷新后重试')
+
+    h.presets.modal.value.reason = '组织调整'
+    h.presets.modal.value.confirmed = true
+    await h.presets.confirmDisable()
+    await flushPromises()
+    expect(h.disables).toHaveLength(0)
   })
 })

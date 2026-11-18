@@ -4,6 +4,7 @@
     :model-value="visible"
     title="停用标准母版"
     width="480px"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="onVisibleChange"
   >

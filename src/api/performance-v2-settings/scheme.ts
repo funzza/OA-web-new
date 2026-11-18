@@ -54,7 +54,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
 export function discoverPeriods(
   params?: DiscoverPeriodsQuery
 ): Promise<ApiResult<PeriodDiscoveryData>> {
-  let query: Record<string, unknown> | undefined
+  let query: { entryClass?: string; periodType?: string } | undefined
   if (params && (params.entryClass || params.periodType)) {
     query = {}
     if (params.entryClass) query.entryClass = params.entryClass
@@ -152,9 +152,9 @@ export function enablePersonalScheme(
   schemeId: number | string,
   body: SchemeEnableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<SchemeRecord> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<SchemeRecord>({
     method: 'POST',
     url: V2_BASE_PATH + '/schemes/personal/' + schemeId + '/enable',
     data: body,
@@ -173,9 +173,9 @@ export function disablePersonalScheme(
   schemeId: number | string,
   body: SchemeDisableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<SchemeRecord> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<SchemeRecord>({
     method: 'POST',
     url: V2_BASE_PATH + '/schemes/personal/' + schemeId + '/disable',
     data: body,
@@ -194,9 +194,9 @@ export function deletePersonalScheme(
   schemeId: number | string,
   body: SchemeDisableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<SchemeRecord> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<SchemeRecord>({
     method: 'DELETE',
     url: V2_BASE_PATH + '/schemes/personal/' + schemeId,
     data: body,
@@ -287,9 +287,9 @@ export function enableDepartmentScheme(
   schemeId: number | string,
   body: SchemeEnableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<SchemeRecord> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<SchemeRecord>({
     method: 'POST',
     url: V2_BASE_PATH + '/schemes/department/' + schemeId + '/enable',
     data: body,
@@ -308,9 +308,9 @@ export function disableDepartmentScheme(
   schemeId: number | string,
   body: SchemeDisableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<SchemeRecord> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<SchemeRecord>({
     method: 'POST',
     url: V2_BASE_PATH + '/schemes/department/' + schemeId + '/disable',
     data: body,
@@ -329,9 +329,9 @@ export function deleteDepartmentScheme(
   schemeId: number | string,
   body: SchemeDisableBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<SchemeRecord> {
   const key = idempotencyKey || generateIdempotencyKey()
-  return http.request<unknown>({
+  return http.request<SchemeRecord>({
     method: 'DELETE',
     url: V2_BASE_PATH + '/schemes/department/' + schemeId,
     data: body,

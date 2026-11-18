@@ -150,26 +150,39 @@ describe('sanitizeSourceDocument（旧 :162-238）', () => {
     expect(sanitizeSourceDocument({ widgetList: 'x' })).toBeNull()
   })
 
+  interface SanitizedWidget {
+    id: string
+    type?: string
+    textContent?: string
+    value?: string
+    options: {
+      name?: string
+      textContent?: string
+      defaultValue?: unknown
+      value?: unknown
+      placeholder?: string
+    }
+  }
+
+  interface SanitizedTableDoc {
+    widgetList: Array<{
+      rows: Array<{
+        cols: Array<{ widgetList: SanitizedWidget[] }>
+      }>
+    }>
+  }
+
   it('深拷贝不别名源对象', () => {
     const source = sourceDoc()
-    const sanitized = sanitizeSourceDocument(source) as Record<string, unknown>
+    const sanitized = sanitizeSourceDocument(source)
     expect(sanitized).not.toBe(source)
     // 源对象未被修改
-    const widget = (
-      (source.widgetList[0] as never as { rows: Array<{ cols: Array<{ widgetList: unknown[] }> }> })
-        .rows[0].cols[0].widgetList[1] as { options: Record<string, unknown> }
-    ).options
+    const widget = source.widgetList[0].rows[0].cols[0].widgetList[1].options
     expect(widget.defaultValue).toBe('88')
   })
 
   it('staffInfo 文本被清空；输入件三处运行值被清除；占位符保留', () => {
-    const sanitized = sanitizeSourceDocument(sourceDoc()) as {
-      widgetList: Array<{
-        rows: Array<{
-          cols: Array<{ widgetList: Array<{ id: string; options: Record<string, unknown> }> }>
-        }>
-      }>
-    }
+    const sanitized = sanitizeSourceDocument(sourceDoc()) as SanitizedTableDoc
     const widgets = sanitized.widgetList[0].rows[0].cols[0].widgetList
     const staff = widgets.find((w) => w.id === 'staffInfo')
     const input = widgets.find((w) => w.id === 'biz_fixed_1')
@@ -182,13 +195,7 @@ describe('sanitizeSourceDocument（旧 :162-238）', () => {
   })
 
   it('静态设计文本（除 staffInfo）保留；id 与绑定名不变', () => {
-    const sanitized = sanitizeSourceDocument(sourceDoc()) as {
-      widgetList: Array<{
-        rows: Array<{
-          cols: Array<{ widgetList: Array<{ id: string; options: Record<string, unknown> }> }>
-        }>
-      }>
-    }
+    const sanitized = sanitizeSourceDocument(sourceDoc()) as SanitizedTableDoc
     const widgets = sanitized.widgetList[0].rows[0].cols[0].widgetList
     const title = widgets.find((w) => w.id === 'statictext_title')
     expect(title?.options.textContent).toBe('绩效考核表')
@@ -197,19 +204,11 @@ describe('sanitizeSourceDocument（旧 :162-238）', () => {
   })
 
   it('顶层 textContent/value 防御性删除', () => {
-    const doc = sourceDoc()
-    const table = (
-      doc.widgetList[0] as unknown as {
-        rows: Array<{ cols: Array<{ widgetList: Array<Record<string, unknown>> }> }>
-      }
-    ).rows
+    const doc = sourceDoc() as SanitizedTableDoc
+    const table = doc.widgetList[0].rows
     table[0].cols[0].widgetList[1].textContent = '顶层脏值'
     table[0].cols[0].widgetList[1].value = '顶层值'
-    const sanitized = sanitizeSourceDocument(doc) as {
-      widgetList: Array<{
-        rows: Array<{ cols: Array<{ widgetList: Array<Record<string, unknown>> }> }>
-      }>
-    }
+    const sanitized = sanitizeSourceDocument(doc) as SanitizedTableDoc
     const widget = sanitized.widgetList[0].rows[0].cols[0].widgetList[1]
     expect('textContent' in widget).toBe(false)
     expect('value' in widget).toBe(false)
@@ -273,11 +272,7 @@ describe('sanitizeSourceDocument（旧 :162-238）', () => {
     expect(widgets[0].options?.name).toBe('grid_kpi_score')
     expect(widgets[0].options?.placeholder).toBe('请输入')
     // 源文档未被修改（消毒只作用于深拷贝）
-    const sourceWidget = (
-      doc.widgetList[0] as unknown as {
-        cols: Array<{ widgetList: Array<{ options?: { defaultValue?: unknown } }> }>
-      }
-    ).cols[0].widgetList[0]
+    const sourceWidget = doc.widgetList[0].cols[0].widgetList[0]
     expect(sourceWidget.options?.defaultValue).toBe('脏默认值')
   })
 

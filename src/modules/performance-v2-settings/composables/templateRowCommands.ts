@@ -12,14 +12,25 @@
  *   （`enableNewVersion` 映射为 `enable`，由域门按权威 currentDraftVersion 判定）
  * - 其余命令忽略（旧同样无默认分支）
  */
+import { pickNonEmptyId } from '../models/valueGuards'
+
 /** 生命周期动作面（useTemplateLifecycle.open 的第一个入参） */
 export type TemplateRowLifecycleAction = 'enable' | 'disable' | 'delete'
 
 /** 列表行的最小读取面（旧 handleCommand 的 record） */
 export interface TemplateRowRecord {
-  templateId: string | number
+  id?: string | number
+  templateId?: string | number
+  name?: string
+  status?: string
+  version?: number | null
+  activeVersion?: number | null
   currentDraftVersion?: number | null
+  rootVersion?: number | null
+  enabledVersionId?: number | null
+  declaredKpiTotal?: number | null
   effectiveFromPeriod?: { periodType?: string; periodKey?: string } | null
+  associatedCount?: number | null
 }
 
 /** 分发依赖（页面接线注入） */
@@ -35,17 +46,17 @@ export interface TemplateRowCommandDeps {
 /** 创建行命令分发器（旧 handleCommand） */
 export function createRowCommandDispatcher(
   deps: TemplateRowCommandDeps
-): (command: string, record: Record<string, unknown>) => void {
-  return function handleCommand(command: string, record: Record<string, unknown>): void {
-    // 双重断言：Record<string, unknown> 与 TemplateRowRecord 无足够重叠，
-    // 直接 as 会报 TS2352；经 unknown 中转是本仓库既定的窄型口径
-    const row = record as unknown as TemplateRowRecord
+): (command: string, record: TemplateRowRecord) => void {
+  return function handleCommand(command: string, record: TemplateRowRecord): void {
+    const row = record
     if (command === 'edit') {
       deps.openEdit(row)
       return
     }
     if (command === 'push') {
-      deps.openPush(row.templateId, row.currentDraftVersion ?? null)
+      const id = pickNonEmptyId(row.templateId, row.id)
+      if (id == null) return
+      deps.openPush(id, row.currentDraftVersion ?? null)
       return
     }
     // enable/enableNewVersion/disable/delete 四命令走同一条生命周期管道

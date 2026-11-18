@@ -14,7 +14,12 @@ import {
   usePreflight,
   formatPeriodLabel
 } from '@/modules/performance-v2-settings/composables/usePreflight'
-import type { PreflightApi } from '@/modules/performance-v2-settings/composables/usePreflight'
+import type {
+  PreflightApi,
+  PreflightConfirm,
+  PreflightNavigate
+} from '@/modules/performance-v2-settings/composables/usePreflight'
+import type { CycleDetailData, PreflightResultData } from '@/api/performance-v2-settings'
 
 /** 微任务冲刷（withBoundedTimeout 内部含 setTimeout，flush 一拍即可） */
 function flush(): Promise<void> {
@@ -49,10 +54,10 @@ const DISCOVER_ITEMS = [
 ]
 
 interface BuildOverrides {
-  items?: Array<Record<string, unknown>>
+  items?: Array<{ periodType: string; periodKey: string; configWritable?: boolean }>
   api?: PreflightApi
-  confirm?: Mock
-  navigate?: Mock
+  confirm?: Mock<PreflightConfirm>
+  navigate?: Mock<PreflightNavigate>
   keys?: string[]
 }
 
@@ -73,8 +78,8 @@ async function build(overrides: BuildOverrides = {}) {
     getCycleDetail: Mock
     runPreflight: Mock
   }
-  const confirm = overrides.confirm ?? vi.fn().mockResolvedValue('confirm')
-  const navigate = overrides.navigate ?? vi.fn()
+  const confirm = overrides.confirm ?? vi.fn<PreflightConfirm>().mockResolvedValue('confirm')
+  const navigate = overrides.navigate ?? vi.fn<PreflightNavigate>()
   let keyIndex = 0
   const keys = overrides.keys ?? ['key-1', 'key-2', 'key-3', 'key-4']
   const pf = usePreflight({
@@ -86,15 +91,8 @@ async function build(overrides: BuildOverrides = {}) {
       route: { path: '/performance/settings/preflight', query: {} }
     },
     api,
-    confirm: confirm as unknown as (
-      message: string,
-      title: string,
-      options?: Record<string, unknown>
-    ) => Promise<unknown>,
-    navigate: navigate as unknown as (location: {
-      path: string
-      query: Record<string, string | null>
-    }) => void,
+    confirm,
+    navigate,
     generateIdempotencyKey: vi.fn(() => keys[Math.min(keyIndex++, keys.length - 1)])
   })
   await pf.loadDiscoveredPeriods().catch(function () {})
@@ -222,8 +220,8 @@ describe('T-0038 G6 usePreflight（旧 Preflight.vue 对照）', function () {
     })
 
     it('seq 守卫：过期响应被丢弃，不覆盖新周期详情（旧 :450/:458）', async function () {
-      const slow = deferred<Record<string, unknown>>()
-      const fast = deferred<Record<string, unknown>>()
+      const slow = deferred<CycleDetailData>()
+      const fast = deferred<CycleDetailData>()
       const { pf, api } = await build()
       api.getCycleDetail.mockImplementation(function (periodKey: string) {
         return periodKey === '2026-09' ? slow.promise : fast.promise
@@ -305,7 +303,7 @@ describe('T-0038 G6 usePreflight（旧 Preflight.vue 对照）', function () {
     })
 
     it('响应守卫：切周期后旧响应被丢弃，绝不残留上一周期证据（旧 :543-551）', async function () {
-      const runDeferred = deferred<Record<string, unknown>>()
+      const runDeferred = deferred<PreflightResultData & { status?: string; issues?: unknown[] }>()
       const { pf, api } = await build()
       api.runPreflight.mockImplementationOnce(function () {
         return runDeferred.promise as Promise<never>
@@ -320,7 +318,7 @@ describe('T-0038 G6 usePreflight（旧 Preflight.vue 对照）', function () {
     })
 
     it('resetPreflightState 作废在途请求（旧 :595-606）', async function () {
-      const runDeferred = deferred<Record<string, unknown>>()
+      const runDeferred = deferred<PreflightResultData & { status?: string; issues?: unknown[] }>()
       const { pf, api } = await build()
       api.runPreflight.mockImplementationOnce(function () {
         return runDeferred.promise as Promise<never>

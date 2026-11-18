@@ -2,7 +2,9 @@
   <div v-if="!readOnly" class="action-bar">
     <!-- 保存阻断原因（旧 :437-442）：按钮旁以业务语言逐条解释，修复输入即恢复 -->
     <div v-if="blockers.length" class="save-blockers" data-test="save-blockers">
-      <div class="save-blockers-title"><i class="el-icon-warning"></i> 暂不能保存，请先处理：</div>
+      <div class="save-blockers-title">
+        <el-icon><Warning /></el-icon> 暂不能保存，请先处理：
+      </div>
       <div v-for="(err, idx) in blockers" :key="idx" class="save-blocker-item">
         {{ err.message }}
       </div>
@@ -31,6 +33,7 @@
  * 按钮会让用户以为"点了没反应"，修复输入后原因消失并恢复原确认流程）；
  * 取消→返回列表；保存按钮 loading=saving、disabled=!canSave。
  */
+import { Warning } from '@element-plus/icons-vue'
 import type { ConfigError } from '../../../models/employee-config-validation'
 
 defineProps<{

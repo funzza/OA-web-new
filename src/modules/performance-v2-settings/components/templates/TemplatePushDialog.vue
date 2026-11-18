@@ -4,6 +4,7 @@
     :model-value="visible"
     title="推送到本期考核"
     width="560px"
+    append-to-body
     :close-on-click-modal="false"
     @update:model-value="onVisibleChange"
   >
