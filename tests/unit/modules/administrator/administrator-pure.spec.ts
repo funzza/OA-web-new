@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import type { StaffItem } from '@/api/staff'
 import {
   assignSerialNumbers,
   buildAdminSignPayload,
@@ -331,8 +332,13 @@ describe('T-0065 纯函数：选人弹窗回传读取（铁律① 守卫替代 a
     })
   })
 
-  it('readPickedStaff：userId 非 number/string（索引签名脏数据）时返回 null', () => {
-    expect(readPickedStaff({ staffId: 3, staffName: '王五', userId: null })).toBeNull()
+  it('readPickedStaff：userId 非 number/string（越契约脏数据）时返回 null', () => {
+    // T-0064 移除 StaffItem 索引签名并按 StaffBaseExtend.java:27 声明 userId?: number | string 后，
+    // 越契约脏数据不再能用对象字面量直接表达，改经 Object.assign 注入（零强转、零类型伪造），
+    // 运行期形态与线上脏回传一致，仍覆盖 typeof 守卫的拒绝分支
+    const dirtyUser: StaffItem = { staffId: 3, staffName: '王五' }
+    Object.assign(dirtyUser, { userId: null })
+    expect(readPickedStaff(dirtyUser)).toBeNull()
     expect(readPickedStaff({ staffId: 3, staffName: '王五' })).toBeNull()
     expect(readPickedStaff([])).toBeNull()
   })
