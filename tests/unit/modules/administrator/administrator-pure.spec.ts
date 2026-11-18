@@ -1,7 +1,8 @@
 /**
- * 行政后勤与快递收发管理模块纯函数单元测试（任务卡 T-0026）
+ * 行政后勤与快递收发管理模块纯函数单元测试（任务卡 T-0026，T-0065 加固）
  * 覆盖：菜系表单校验与日期双向转换、查询/导出参数组装（含旧冗余键保留）、
  * 快递录入·代签·核实·签收·寄件载荷构造与校验、状态与空值映射、行操作可用性、序号赋值
+ * T-0065 新增：LI-105 我的快递双字段兼容兜底、铁律⑤ 全量重置工厂、铁律① 选人回传守卫
  */
 
 import { describe, it, expect } from 'vitest'
@@ -21,12 +22,22 @@ import {
   buildVegetablesQuery,
   buildVerifyPayload,
   canOperateParcelRow,
+  createMyPostForm,
+  createMyReceiveSignForm,
+  createParcelEntryForm,
+  createParcelTakeOutForm,
+  createParcelVerifyState,
+  createVegetableForm,
   formatCellText,
   formatExpressStateText,
   formatParcelTypeText,
   formatPayTypeText,
   formatReceiveStateText,
   formatVegetablesDate,
+  pickMyParcelArrivalTime,
+  pickMyParcelCourierCompany,
+  pickMyParcelExpressNumber,
+  readPickedStaff,
   toVegetablesDatePayload,
   validateAdminSignForm,
   validateParcelEntryForm,
@@ -58,6 +69,7 @@ describe('T-0026 纯函数：食堂菜系校验与日期转换', () => {
       pageNo: 1,
       pageSize: 10,
       vageTableName: '',
+      vegetablesName: '',
       startTime: '',
       endTime: ''
     })
@@ -67,6 +79,7 @@ describe('T-0026 纯函数：食堂菜系校验与日期转换', () => {
       pageNo: 3,
       pageSize: 10,
       vageTableName: '红烧',
+      vegetablesName: '',
       startTime: '2026-01-01',
       endTime: ''
     })
@@ -74,6 +87,12 @@ describe('T-0026 纯函数：食堂菜系校验与日期转换', () => {
 
   it('buildVegetablesQuery：保留旧前端原始拼写 vageTableName（接口契约零改动）', () => {
     expect(Object.keys(buildVegetablesQuery({}))).toContain('vageTableName')
+  })
+
+  it('LI-105：vageTableName 与 vegetablesName 双参数同时传递（后端仅读 vegetablesName）', () => {
+    const query = buildVegetablesQuery({ vageTableName: '红烧', vegetablesName: '红烧' })
+    expect(query.vageTableName).toBe('红烧')
+    expect(query.vegetablesName).toBe('红烧')
   })
 
   it('toVegetablesDatePayload：YYYY-MM-DD 转本地零点毫秒时间戳', () => {
@@ -184,6 +203,138 @@ describe('T-0026 纯函数：查询与导出参数组装', () => {
     const params = buildDownloadParams(source)
     expect(params).toEqual(source)
     expect(params).not.toBe(source)
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 二-B、LI-105 我的快递新旧双字段兼容兜底                               */
+/* ------------------------------------------------------------------ */
+
+describe('T-0065 纯函数：我的快递双字段兼容兜底（LI-105）', () => {
+  it('pickMyParcelExpressNumber：expressNumber 优先，回退 trackNumber/deliveryNo', () => {
+    expect(pickMyParcelExpressNumber({ expressNumber: 'SF1' })).toBe('SF1')
+    expect(pickMyParcelExpressNumber({ expressNumber: '', trackNumber: 'YT2' })).toBe('YT2')
+    expect(pickMyParcelExpressNumber({ trackNumber: '', deliveryNo: 'ZT3' })).toBe('ZT3')
+  })
+
+  it('pickMyParcelExpressNumber：空串防御（后端 null 序列化为 ""，不误显示）', () => {
+    expect(pickMyParcelExpressNumber({ expressNumber: '', trackNumber: '', deliveryNo: '' })).toBe(
+      ''
+    )
+    expect(pickMyParcelExpressNumber({})).toBe('')
+    expect(pickMyParcelExpressNumber(null)).toBe('')
+    expect(pickMyParcelExpressNumber(undefined)).toBe('')
+  })
+
+  it('pickMyParcelCourierCompany：courierCompany 优先，回退旧 expressSimpleName', () => {
+    expect(pickMyParcelCourierCompany({ courierCompany: '顺丰' })).toBe('顺丰')
+    expect(pickMyParcelCourierCompany({ courierCompany: '', expressSimpleName: '韵达' })).toBe(
+      '韵达'
+    )
+    expect(pickMyParcelCourierCompany({})).toBe('')
+  })
+
+  it('pickMyParcelArrivalTime：inDate 优先，回退 arrivalTime/receiveDate', () => {
+    expect(pickMyParcelArrivalTime({ inDate: '2026-01-05 09:00:00' })).toBe('2026-01-05 09:00:00')
+    expect(pickMyParcelArrivalTime({ inDate: '', arrivalTime: '2026-01-06 10:00:00' })).toBe(
+      '2026-01-06 10:00:00'
+    )
+    expect(pickMyParcelArrivalTime({ arrivalTime: '', receiveDate: '2026-01-07' })).toBe(
+      '2026-01-07'
+    )
+    expect(pickMyParcelArrivalTime({})).toBe('')
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 二-C、铁律⑤ 弹窗全量重置工厂                                          */
+/* ------------------------------------------------------------------ */
+
+describe('T-0065 纯函数：弹窗表单全量重置工厂（铁律⑤）', () => {
+  it('createMyPostForm：每次返回含全部 7 个字段的新对象', () => {
+    const form = createMyPostForm()
+    expect(form).toEqual({
+      seqId: null,
+      expressNumber: '',
+      owner: '',
+      ownerName: '',
+      department: '',
+      departmentName: '',
+      type: ''
+    })
+    expect(createMyPostForm()).not.toBe(form)
+  })
+
+  it('createMyReceiveSignForm：seqId 为空主键且付费模式/备注均为空串', () => {
+    expect(createMyReceiveSignForm()).toEqual({
+      seqId: null,
+      expressNumber: '',
+      payType: '',
+      payer: '',
+      remark: ''
+    })
+  })
+
+  it('createParcelEntryForm：10 个字段齐备且不含上一记录主键', () => {
+    const form = createParcelEntryForm()
+    expect(form.seqId).toBeNull()
+    expect(Object.keys(form)).toHaveLength(10)
+    expect(createParcelEntryForm()).not.toBe(form)
+  })
+
+  it('createParcelTakeOutForm：取件人 outMan/outManName 重置为空', () => {
+    const form = createParcelTakeOutForm()
+    expect(form.outMan).toBe('')
+    expect(form.outManName).toBe('')
+    expect(form.seqId).toBeNull()
+  })
+
+  it('createParcelVerifyState：主键与费用归属均重置', () => {
+    expect(createParcelVerifyState()).toEqual({ parcelId: '', payer: '' })
+  })
+
+  it('createVegetableForm：主键为 null 且日期/备注为空', () => {
+    expect(createVegetableForm()).toEqual({
+      vegetablesId: null,
+      vegetablesName1: '',
+      vegetablesName2: '',
+      vegetablesName3: '',
+      vegetablesDate: '',
+      remark: ''
+    })
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 二-D、铁律① 选人弹窗回传守卫收敛                                      */
+/* ------------------------------------------------------------------ */
+
+describe('T-0065 纯函数：选人弹窗回传读取（铁律① 守卫替代 as 强转）', () => {
+  it('readPickedStaff：单选对象回传 userId/staffName/orgId/orgName', () => {
+    expect(
+      readPickedStaff({
+        staffId: 1,
+        staffName: '赵六',
+        userId: 7,
+        orgId: 10,
+        orgName: '工程部'
+      })
+    ).toEqual({ staffName: '赵六', userId: 7, orgId: 10, orgName: '工程部' })
+  })
+
+  it('readPickedStaff：数组回传取首行；orgId/orgName 缺省回落空串', () => {
+    expect(readPickedStaff([{ staffId: 2, staffName: '李四', userId: 8 }])).toEqual({
+      staffName: '李四',
+      userId: 8,
+      orgId: '',
+      orgName: ''
+    })
+  })
+
+  it('readPickedStaff：userId 非 number/string（索引签名脏数据）时返回 null', () => {
+    expect(readPickedStaff({ staffId: 3, staffName: '王五', userId: null })).toBeNull()
+    expect(readPickedStaff({ staffId: 3, staffName: '王五' })).toBeNull()
+    expect(readPickedStaff([])).toBeNull()
   })
 })
 

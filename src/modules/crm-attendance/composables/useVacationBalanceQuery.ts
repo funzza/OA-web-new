@@ -16,7 +16,11 @@ import {
   type VacationCollectItem,
   type VacationCollectPageParams
 } from '@/api/crm/attendance'
-import { clampPageNo, isPageJumpOk } from '@/modules/crm-attendance/composables/crmAttendancePure'
+import {
+  clampPageNo,
+  isPageJumpOk,
+  toSafeNumber
+} from '@/modules/crm-attendance/composables/crmAttendancePure'
 import type { VacationBalanceTabMeta } from '@/modules/crm-attendance/types'
 
 /** 5 个 Tab 元信息（旧 Vacation.vue:30-34 按钮组；仅工龄年假表有启停操作列 :43-46） */
@@ -83,9 +87,9 @@ export function useVacationBalanceQuery() {
       }
       const page = await pageVacationBalanceApi(activeTab.value, params)
       list.value = page.list ?? []
-      total.value = Number(page.total ?? 0)
-      pages.value = Number(page.pages ?? 0)
-      pageSize.value = Number(page.pageSize ?? 10)
+      total.value = toSafeNumber(page.total)
+      pages.value = toSafeNumber(page.pages)
+      pageSize.value = toSafeNumber(page.pageSize, 10)
       if (state.pageNo > 1 && pages.value > 0 && state.pageNo > pages.value) {
         state.pageNo = pages.value
       }

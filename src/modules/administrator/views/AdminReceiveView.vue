@@ -123,7 +123,7 @@ function handleAdd() {
 async function handleExport() {
   exporting.value = true
   try {
-    await downloadReceiveApi(buildDownloadParams(query) as Record<string, string>)
+    await downloadReceiveApi(buildDownloadParams(query))
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '导出失败')
   } finally {
@@ -148,7 +148,7 @@ async function handleDelete(row: ParcelReceiveItem) {
   } catch {
     return
   }
-  await removeParcelApi(row.parcelId as number | string)
+  await removeParcelApi(row.parcelId ?? '')
   ElMessage.success('删除成功！')
   void loadData()
 }

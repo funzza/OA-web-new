@@ -4,14 +4,19 @@
  * 对照旧前端：src/views/signatureManagement/SealSetting.vue:70-131,331-352
  * 落实：仅表单校验通过且保存接口成功后才关闭弹窗（旧 onAddSealOk 无校验直接提交）；
  *       编辑态凭 seqId 判断（旧版新增/编辑均走 save，后端凭 seqId 分流）
- * 弹窗约定：OaDialog 以 append-to-body=false 内联挂载，校验采用纯函数 + ElMessage.warning
+ * 弹窗约定：OaDialog 默认 teleport 挂载至 document.body（T-0065 清除内联 append-to-body=false），
+ *       校验采用纯函数 + ElMessage.warning；重开时经 createSealForm() 全量重置表单
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { saveSealApi, type SealSettingItem } from '@/api/signature'
-import { buildSealSavePayload, validateSealForm } from '../composables/signaturePure'
-import { SEAL_FORM_DEFAULTS, SEAL_TYPE_OPTIONS, type SealFormModel } from '../types'
+import {
+  buildSealSavePayload,
+  createSealForm,
+  validateSealForm
+} from '../composables/signaturePure'
+import { SEAL_TYPE_OPTIONS, type SealFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -39,8 +44,8 @@ const isEdit = computed(() => Boolean(props.seal?.seqId))
 
 const dialogTitle = computed(() => (isEdit.value ? '编辑印章' : '添加印章'))
 
-/** 表单模型（编辑态整行回填，新增态用默认值；关联主体输入框复刻旧版自由文本形态） */
-const form = reactive<SealFormModel>({ ...SEAL_FORM_DEFAULTS })
+/** 表单模型（编辑态整行回填，新增态经 createSealForm() 全量重置；关联主体输入框复刻旧版自由文本形态） */
+const form = reactive<SealFormModel>(createSealForm())
 
 /** 保存中（按钮 loading） */
 const saving = ref(false)
@@ -54,10 +59,11 @@ watch(
       form.sealName = props.seal.sealName ?? ''
       form.sealType = props.seal.sealType ?? ''
       form.ownershipOfSeal = props.seal.ownershipOfSeal ?? ''
-      form.relevanceEntity = (props.seal.relevanceEntity ?? '') as number | string
+      form.relevanceEntity = props.seal.relevanceEntity ?? ''
       form.remark = props.seal.remark ?? ''
     } else {
-      Object.assign(form, SEAL_FORM_DEFAULTS)
+      // 铁律⑤：全量重置，杜绝残留上一印章的主键、关联主体与备注
+      Object.assign(form, createSealForm())
     }
   },
   { immediate: true }
@@ -90,7 +96,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="640px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="120px">

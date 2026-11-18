@@ -20,6 +20,7 @@ import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
 import * as attendanceApi from '@/api/crm/attendance'
+import type { AttendanceSummaryItem } from '@/api/crm/attendance'
 import CrmVacationQueryView from '@/modules/crm-attendance/views/CrmVacationQueryView.vue'
 import CrmVacationEditView from '@/modules/crm-attendance/views/CrmVacationEditView.vue'
 import CrmAttenRecordView from '@/modules/crm-attendance/views/CrmAttenRecordView.vue'
@@ -40,15 +41,19 @@ import {
   clampPageNo,
   createHolidayCountInfo,
   createHolidayRecordFormModel,
+  createLeaveCountInfo,
   createManuallyUsedVacationFormModel,
   formatCutOffDateDisplay,
   formatDateYmd,
   formatEditDate,
   getCurrentYearMonth,
   isPageJumpOk,
+  mergeCountInfoByKeys,
   mergeHolidayCountInfo,
+  mergeLeaveCountInfo,
   normalizeReplenishCardCount,
   resolveMonthAttribution,
+  toSafeNumber,
   validateCutOffDate,
   validateDateRangePair,
   validateHolidayDuration,
@@ -58,6 +63,7 @@ import {
   validateStaffSelected,
   withPageIndexes
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
+import { HOLIDAY_COUNT_KEYS } from '@/modules/crm-attendance/types'
 import { useAuthStore } from '@/stores/auth'
 
 /* ------------------------------------------------------------------ 共享工具 */
@@ -363,6 +369,44 @@ describe('T-0023 纯函数（crmAttendancePure）', () => {
       expect((merged as Record<string, unknown>).extraField).toBeUndefined()
     })
 
+    it('我的休假记录统计卡按旧前端自有键 holidayType1..9 建模（后端不下发，恒空展示）', () => {
+      const info = createLeaveCountInfo()
+      expect(Object.keys(info)).toEqual([
+        'count',
+        'days',
+        'holidayType1',
+        'holidayType2',
+        'holidayType3',
+        'holidayType4',
+        'holidayType5',
+        'holidayType6',
+        'holidayType7',
+        'holidayType8',
+        'holidayType9'
+      ])
+      // 后端 HolidayCountDto 只下发 usedHolidayType1..13：holidayType* 键不会被填充
+      const merged = mergeLeaveCountInfo(info, { count: 3, days: 5, usedHolidayType1: 1 })
+      expect(merged.count).toBe(3)
+      expect(merged.days).toBe(5)
+      expect(merged.holidayType1).toBe('')
+    })
+
+    it('按键过滤拷贝支持响应缺省（保留初始值）', () => {
+      const defaults = createHolidayCountInfo()
+      expect(mergeHolidayCountInfo(defaults, null)).toEqual(defaults)
+      expect(mergeCountInfoByKeys(defaults, undefined, HOLIDAY_COUNT_KEYS)).toEqual(defaults)
+    })
+
+    it('数值归一对空串/ null 显式守卫（Jackson2Object null→"" 陷阱，铁律 4）', () => {
+      expect(toSafeNumber('')).toBe(0)
+      expect(toSafeNumber(null)).toBe(0)
+      expect(toSafeNumber(undefined)).toBe(0)
+      expect(toSafeNumber('', 10)).toBe(10)
+      expect(toSafeNumber('12')).toBe(12)
+      expect(toSafeNumber(3.5)).toBe(3.5)
+      expect(toSafeNumber('abc', 7)).toBe(7)
+    })
+
     it('页码越界回退与跳转可用性判定', () => {
       expect(clampPageNo(3, 2)).toBe(2)
       expect(clampPageNo(0, 5)).toBe(1)
@@ -389,17 +433,33 @@ describe('T-0023 纯函数（crmAttendancePure）', () => {
       expect((source[0] as Record<string, unknown>).index).toBeUndefined()
     })
 
-    it('补卡次数兼容归一：后端真名缺失时回退旧键名 allegeCount（审查建议项）', () => {
-      expect(normalizeReplenishCardCount({ staffId: 1, replenishCardCount: 2 })).toEqual({
+    it('补卡次数兼容归一：后端真名缺失时回退旧键名 allegeCount（LI-099 审查建议项）', () => {
+      // 行对象经变量传入并标注考勤汇总行类型（泛型约束 ReplenishCardCountRow 仅约束补卡相关字段）
+      const withRealName: AttendanceSummaryItem = { staffId: 1, replenishCardCount: 2 }
+      expect(normalizeReplenishCardCount(withRealName)).toEqual({
         staffId: 1,
         replenishCardCount: 2
       })
-      expect(normalizeReplenishCardCount({ staffId: 1, allegeCount: 3 })).toEqual({
+      const withLegacyName: AttendanceSummaryItem & { allegeCount: number } = {
+        staffId: 1,
+        allegeCount: 3
+      }
+      expect(normalizeReplenishCardCount(withLegacyName)).toEqual({
         staffId: 1,
         allegeCount: 3,
         replenishCardCount: 3
       })
-      expect(normalizeReplenishCardCount({ staffId: 1 })).toEqual({ staffId: 1 })
+      const withoutCount: AttendanceSummaryItem = { staffId: 1 }
+      expect(normalizeReplenishCardCount(withoutCount)).toEqual({ staffId: 1 })
+      // 空串防御：allegeCount 为 ""（后端 Jackson2Object null→""）时不回填
+      const withEmptyLegacyName: AttendanceSummaryItem & { allegeCount: string } = {
+        staffId: 1,
+        allegeCount: ''
+      }
+      expect(normalizeReplenishCardCount(withEmptyLegacyName)).toEqual({
+        staffId: 1,
+        allegeCount: ''
+      })
     })
   })
 })
@@ -822,6 +882,55 @@ describe('T-0023 视图单测', () => {
       wrapper.unmount()
     })
 
+    it('铁律 4：haveAnnualVacation 为空串（后端 null→""）时启用与停用均不渲染', async () => {
+      vi.spyOn(attendanceApi, 'pageVacationBalanceApi').mockResolvedValue(
+        page([{ staffId: 1003, staffName: '王五', haveAnnualVacation: '' }]) as never
+      )
+      const wrapper = mount(CrmVacationQueryView, { global: { plugins: [ElementPlus, router] } })
+      await flushPromises()
+
+      // 后端 HolidayCollectDto.java:52 为可空 Integer、Jackson2Object.java:20-26 将 null 序列化为 ""：
+      // 旧 Vacation.vue:44-45 两个独立 v-if 均不命中，不得渲染任何操作按钮
+      // （曾因 v-else 错显可点击的「停用」，本次按旧口径修复）
+      expect(wrapper.findAll('button').some((btn) => btn.text()?.trim() === '启用')).toBe(false)
+      expect(wrapper.findAll('button').some((btn) => btn.text()?.trim() === '停用')).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('工龄年假操作列：haveAnnualVacation=0 仅渲染启用、=1 仅渲染停用', async () => {
+      // 0 → 仅启用（旧 :44）
+      vi.spyOn(attendanceApi, 'pageVacationBalanceApi').mockResolvedValue(
+        page([{ staffId: 1004, staffName: '赵六', haveAnnualVacation: 0 }]) as never
+      )
+      const enableWrapper = mount(CrmVacationQueryView, {
+        global: { plugins: [ElementPlus, router] }
+      })
+      await flushPromises()
+      expect(enableWrapper.findAll('button').some((btn) => btn.text()?.trim() === '启用')).toBe(
+        true
+      )
+      expect(enableWrapper.findAll('button').some((btn) => btn.text()?.trim() === '停用')).toBe(
+        false
+      )
+      enableWrapper.unmount()
+
+      // 1 → 仅停用（旧 :45）
+      vi.mocked(attendanceApi.pageVacationBalanceApi).mockResolvedValue(
+        page([{ staffId: 1005, staffName: '孙七', haveAnnualVacation: 1 }]) as never
+      )
+      const disableWrapper = mount(CrmVacationQueryView, {
+        global: { plugins: [ElementPlus, router] }
+      })
+      await flushPromises()
+      expect(disableWrapper.findAll('button').some((btn) => btn.text()?.trim() === '停用')).toBe(
+        true
+      )
+      expect(disableWrapper.findAll('button').some((btn) => btn.text()?.trim() === '启用')).toBe(
+        false
+      )
+      disableWrapper.unmount()
+    })
+
     it('切换 Tab 请求对应假期类型接口', async () => {
       const wrapper = mount(CrmVacationQueryView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -868,6 +977,42 @@ describe('T-0023 视图单测', () => {
       const deleteBtn = wrapper.findAll('button').find((btn) => btn.text()?.trim() === '删除')
       expect(editBtn).toBeTruthy()
       expect(deleteBtn).toBeTruthy()
+      wrapper.unmount()
+    })
+
+    it('铁律 5：编辑弹窗关闭后重新打开新增弹窗，表单全字段重置为空', async () => {
+      const wrapper = mount(CrmUsedVacationEditView, { global: { plugins: [ElementPlus, router] } })
+      await flushPromises()
+
+      // 打开既有行编辑弹窗（回填主键与各字段）
+      const editBtn = wrapper.findAll('button').find((btn) => btn.text()?.trim() === '编辑')
+      await editBtn?.trigger('click')
+      await flushPromises()
+      const editHeading = Array.from(document.querySelectorAll<HTMLElement>('h2')).find((node) =>
+        node.textContent?.includes('修改已修假期记录')
+      )
+      expect(editHeading).toBeTruthy()
+      const cancelBtn = Array.from(
+        (
+          editHeading?.closest('.el-dialog, .el-overlay') as HTMLElement
+        ).querySelectorAll<HTMLButtonElement>('button')
+      ).find((node) => node.textContent?.trim() === '取消')
+      await new DOMWrapper(cancelBtn as HTMLButtonElement).trigger('click')
+      await flushPromises()
+
+      // 再打开新增弹窗：员工/类型/天数/备注必须全部为空，不残留上一条记录
+      const addBtn = wrapper.findAll('button').find((btn) => btn.text()?.trim() === '添加')
+      await addBtn?.trigger('click')
+      await flushPromises()
+      const addHeading = Array.from(document.querySelectorAll<HTMLElement>('h2')).find((node) =>
+        node.textContent?.includes('新增已修假期记录')
+      )
+      expect(addHeading).toBeTruthy()
+      const dialog = addHeading?.closest('.el-dialog, .el-overlay') as HTMLElement
+      const staffInput = dialog.querySelector<HTMLInputElement>('input')
+      expect(staffInput?.value).toBe('')
+      const textarea = dialog.querySelector<HTMLTextAreaElement>('textarea')
+      expect(textarea?.value).toBe('')
       wrapper.unmount()
     })
 
@@ -1208,6 +1353,28 @@ describe('T-0023 视图单测', () => {
       wrapper.unmount()
     })
 
+    it('统计卡渲染 9 类假期标签（旧 LeaveRecord.vue:81-105 硬编码顺序）', async () => {
+      const wrapper = mount(LeaveRecordView, { global: { plugins: [ElementPlus, router] } })
+      await flushPromises()
+      const statCard = wrapper.find('.stat-card')
+      expect(statCard.text()).toContain('休假次数:1次')
+      expect(statCard.text()).toContain('休假天数:1天')
+      for (const label of [
+        '评优奖励假',
+        '事假',
+        '病假',
+        '产假',
+        '年假',
+        '婚假',
+        '冬休假',
+        '调休假',
+        '丧假'
+      ]) {
+        expect(statCard.text()).toContain(label)
+      }
+      wrapper.unmount()
+    })
+
     it('查询关键字后回第 1 页重查', async () => {
       const wrapper = mount(LeaveRecordView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -1335,6 +1502,111 @@ describe('T-0023 视图单测', () => {
       // 补齐假期类型后通过
       form.holType = 1
       expect(validateOvertimeRecordForm(form)).toBe('')
+    })
+
+    it('编辑回填把 cutOffDate 归一化为 YYYY-MM-DD（旧 VacationEdit.vue:496-505）', async () => {
+      // 行数据 cutOffDate 为后端毫秒时间戳（java.util.Date 序列化形态）
+      vi.mocked(attendanceApi.pageOvertimeVacationRecordApi).mockResolvedValue(
+        page([
+          {
+            seqId: 9,
+            staffId: 1001,
+            staffName: '张三',
+            orgName: '工程部',
+            holType: 1,
+            holDay: 1.5,
+            remark: '备注',
+            cutOffDate: new Date('2026-12-31T12:00:00').getTime(),
+            editDate: new Date('2026-01-02T12:00:00').getTime()
+          }
+        ]) as never
+      )
+      const wrapper = mount(CrmVacationEditView, { global: { plugins: [ElementPlus, router] } })
+      await flushPromises()
+
+      const editBtn = wrapper.findAll('button').find((btn) => btn.text()?.trim() === '编辑')
+      await editBtn?.trigger('click')
+      await flushPromises()
+
+      // 弹窗日期输入框必须显示归一化后的 yyyy-MM-dd（el-date-picker value-format='YYYY-MM-DD'
+      // 经 dayjs(val,'YYYY-MM-DD') 解析，毫秒时间戳会解析失败渲染空白）
+      const dialog = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog')).find((node) =>
+        node.textContent?.includes('修改假期录入')
+      ) as HTMLElement
+      expect(dialog).toBeTruthy()
+      const dateInput = dialog.querySelector<HTMLInputElement>('.el-date-editor input')
+      expect(dateInput?.value).toBe('2026-12-31')
+      wrapper.unmount()
+    })
+
+    it('编辑回填：cutOffDate 为空串时按旧口径兜底为编辑当年 12-31', async () => {
+      vi.mocked(attendanceApi.pageOvertimeVacationRecordApi).mockResolvedValue(
+        page([
+          {
+            seqId: 10,
+            staffId: 1002,
+            staffName: '李四',
+            holType: 0,
+            holDay: 1,
+            cutOffDate: '',
+            editDate: new Date('2025-03-08T12:00:00').getTime()
+          }
+        ]) as never
+      )
+      const wrapper = mount(CrmVacationEditView, { global: { plugins: [ElementPlus, router] } })
+      await flushPromises()
+
+      const editBtn = wrapper.findAll('button').find((btn) => btn.text()?.trim() === '编辑')
+      await editBtn?.trigger('click')
+      await flushPromises()
+
+      const dialog = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog')).find((node) =>
+        node.textContent?.includes('修改假期录入')
+      ) as HTMLElement
+      const dateInput = dialog.querySelector<HTMLInputElement>('.el-date-editor input')
+      expect(dateInput?.value).toBe('2025-12-31')
+      wrapper.unmount()
+    })
+
+    it('编辑保存载荷 cutOffDate 仍为毫秒时间戳（旧 VacationEdit.vue:431 口径不变）', async () => {
+      vi.mocked(attendanceApi.pageOvertimeVacationRecordApi).mockResolvedValue(
+        page([
+          {
+            seqId: 11,
+            staffId: 1003,
+            staffName: '王五',
+            holType: 1,
+            holDay: 1.5,
+            cutOffDate: new Date('2026-12-31T12:00:00').getTime(),
+            editDate: new Date('2026-01-02T12:00:00').getTime()
+          }
+        ]) as never
+      )
+      const wrapper = mount(CrmVacationEditView, { global: { plugins: [ElementPlus, router] } })
+      await flushPromises()
+
+      const editBtn = wrapper.findAll('button').find((btn) => btn.text()?.trim() === '编辑')
+      await editBtn?.trigger('click')
+      await flushPromises()
+      const dialog = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog')).find((node) =>
+        node.textContent?.includes('修改假期录入')
+      ) as HTMLElement
+      const confirmBtn = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+        (node) => node.textContent?.trim() === '确定'
+      )
+      await new DOMWrapper(confirmBtn as HTMLButtonElement).trigger('click')
+      await flushPromises()
+
+      // 归一化后的 'yyyy-MM-dd' 保存时再转毫秒（buildHolidayRecordPayload），与旧页一致
+      expect(vi.mocked(attendanceApi.saveHolidayRecordApi)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          seqId: 11,
+          staffId: 1003,
+          holType: 1,
+          cutOffDate: new Date('2026-12-31').getTime()
+        })
+      )
+      wrapper.unmount()
     })
 
     it('旧 checkData 回归：员工/天数/截止日期逐项拦截', () => {

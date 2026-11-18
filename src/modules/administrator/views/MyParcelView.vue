@@ -5,6 +5,9 @@
  *
  * LI-101-③ 落实：日期控件统一 el-date-picker；查询与页签切换均重置 pageNo = 1
  * （旧版 onSearch/getCurPage 均不重置）。
+ * LI-105 落实：待取列表行契约按 MyParcelItem 做新旧双字段兼容兜底——
+ * 快递单号列优先 expressNumber、回退 trackNumber/deliveryNo；录入时间列优先 inDate、
+ * 回退 arrivalTime/receiveDate；全部空值经 formatCellText 显示 '/'（空串防御）。
  *
  * 行为差异（已在核对表登记）：
  * - 表格列字段键按后端 ParcelReceiveVo 修正为 department/owner/type/inMan/state/outMan
@@ -16,13 +19,15 @@
 import { onMounted, reactive, ref } from 'vue'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
-import { fetchMyParcelHistoryApi, type ParcelReceiveItem } from '@/api/administrator'
+import { fetchMyParcelHistoryApi, type MyParcelItem } from '@/api/administrator'
 import {
   assignSerialNumbers,
   buildMyParcelQuery,
   formatCellText,
   formatParcelTypeText,
-  formatReceiveStateText
+  formatReceiveStateText,
+  pickMyParcelArrivalTime,
+  pickMyParcelExpressNumber
 } from '../composables/administratorPure'
 import {
   DEFAULT_MY_PARCEL_QUERY,
@@ -47,7 +52,7 @@ const outDateEnd = ref('')
 const query = reactive<MyParcelQueryState>({ ...DEFAULT_MY_PARCEL_QUERY })
 
 const loading = ref(false)
-const parcelList = ref<ParcelReceiveItem[]>([])
+const parcelList = ref<MyParcelItem[]>([])
 const total = ref(0)
 
 async function loadData() {
@@ -211,19 +216,22 @@ onMounted(loadData)
       <el-table-column prop="serialNumber" label="序号" width="70" align="center" />
       <el-table-column prop="department" label="部门" min-width="140" show-overflow-tooltip />
       <el-table-column prop="owner" label="姓名" min-width="100" show-overflow-tooltip />
-      <el-table-column
-        prop="expressNumber"
-        label="快递单号"
-        min-width="140"
-        show-overflow-tooltip
-      />
+      <el-table-column label="快递单号" min-width="140" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span>{{ formatCellText(pickMyParcelExpressNumber(row)) }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="包裹类型" min-width="100">
         <template #default="{ row }">
           <span>{{ formatParcelTypeText(row.type) }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="inMan" label="录入人" min-width="100" show-overflow-tooltip />
-      <el-table-column prop="inDate" label="录入时间" min-width="160" show-overflow-tooltip />
+      <el-table-column label="录入时间" min-width="160" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span>{{ formatCellText(pickMyParcelArrivalTime(row)) }}</span>
+        </template>
+      </el-table-column>
       <el-table-column label="包裹状态" min-width="100">
         <template #default="{ row }">
           <span>{{ formatReceiveStateText(row.state) }}</span>

@@ -62,7 +62,9 @@ async function loadData() {
 /** 查询：回第 1 页（LI-101-③，旧版不重置 pageNo） */
 function handleSearch() {
   query.pageNo = 1
+  // LI-105：vageTableName 为旧前端原始拼写，vegetablesName 为后端实际读取键名，二者同时传递
   query.vageTableName = vegetablesName.value
+  query.vegetablesName = vegetablesName.value
   query.startTime = startTime.value
   query.endTime = endTime.value
   void loadData()
@@ -106,7 +108,7 @@ async function handleDelete(row: AdminVegetablesItem) {
   } catch {
     return
   }
-  await deleteVegetablesApi(row.vegetablesId as number | string)
+  await deleteVegetablesApi(row.vegetablesId ?? '')
   ElMessage.success('删除成功！')
   void loadData()
 }

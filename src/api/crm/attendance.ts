@@ -40,6 +40,7 @@ import type {
   HolidayCountInfo,
   HolidayRecordItem,
   HolidayRecordPageParams,
+  LeaveRecordPageParams,
   ManuallyUsedVacationItem,
   ManuallyUsedVacationPageParams,
   MonthAttendanceParams,
@@ -63,6 +64,7 @@ export type {
   HolidayCountInfo,
   HolidayRecordItem,
   HolidayRecordPageParams,
+  LeaveRecordPageParams,
   ManuallyUsedVacationItem,
   ManuallyUsedVacationPageParams,
   MonthAttendanceParams,
@@ -293,14 +295,18 @@ export function getMonthlyVacationResidueApi(
   return http.get<number | string>('/staff/hol/getMonthlyVacationResidue', params)
 }
 
-/** 个人假期统计（旧 MyVacation.vue:424 无参、LeaveRecord.vue:294 传参；后端 HolidayController.java:99-102） */
-export function getHolidayCountApi(params?: Record<string, unknown>): Promise<HolidayCountInfo> {
+/**
+ * 个人假期统计（旧 MyVacation.vue:424 无参、LeaveRecord.vue:294 传参；后端 HolidayController.java:99-102）
+ * 后端 count() 不声明任何查询参数：MyVacation 无参调用，LeaveRecord 按旧页行为整包透传
+ * paramData（后端忽略），参数形态按 LeaveRecordPageParams 精确枚举
+ */
+export function getHolidayCountApi(params?: LeaveRecordPageParams): Promise<HolidayCountInfo> {
   return http.get<HolidayCountInfo>('/busi/holiday/count', params)
 }
 
-/** 我的休假记录分页（旧 MyVacation.vue:476；后端 HolidayController.java:104-107） */
+/** 我的休假记录分页（旧 MyVacation.vue:476、LeaveRecord.vue:308；后端 HolidayController.java:104-107） */
 export function pageHolidayRecordApi(
-  params?: MyVacationRecordParams
+  params?: LeaveRecordPageParams
 ): Promise<PageResult<VacationFlowRecordItem>> {
   return http.get<PageResult<VacationFlowRecordItem>>('/busi/holiday/record', {
     pageNo: 1,

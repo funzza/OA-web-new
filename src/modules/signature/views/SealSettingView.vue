@@ -25,7 +25,10 @@ import {
 import {
   buildSealRelevancePayload,
   buildSealSettingQuery,
+  canDisableRow,
+  canEnableRow,
   formatEnableState,
+  isValidSeqId,
   resolveSealTypeName
 } from '../composables/signaturePure'
 import { DEFAULT_SEAL_SETTING_QUERY, SEAL_TYPE_OPTIONS } from '../types'
@@ -91,8 +94,10 @@ function handleDialogSaved() {
   void loadData()
 }
 
-/** 停用（旧 :374-383 disableSeal，确认后调接口并刷新；失败时保持原状态，LI-104-③） */
+/** 停用（旧 :374-383 disableSeal，确认后调接口并刷新；失败时保持原状态，LI-104-③）
+ *  铁律④：seqId 为包装类型 Long，空串/null 不入后端 Long 字段，直接不发起 */
 async function handleDisable(row: SealSettingItem) {
+  if (!isValidSeqId(row.seqId)) return
   try {
     await ElMessageBox.confirm('您确认要停用该印章嘛?', '提示', {
       confirmButtonText: '确定',
@@ -112,6 +117,7 @@ async function handleDisable(row: SealSettingItem) {
 
 /** 启用（旧 :384-392 enableSeal，确认后调接口并刷新；失败时保持原状态，LI-104-③） */
 async function handleEnable(row: SealSettingItem) {
+  if (!isValidSeqId(row.seqId)) return
   try {
     await ElMessageBox.confirm('您确认要启用该印章嘛?', '提示', {
       confirmButtonText: '确定',
@@ -131,6 +137,7 @@ async function handleEnable(row: SealSettingItem) {
 
 /** 删除（旧 :394-403 onDeleteSeal，确认后调接口并刷新；失败时保持原状态，LI-104-③） */
 async function handleDelete(row: SealSettingItem) {
+  if (!isValidSeqId(row.seqId)) return
   try {
     await ElMessageBox.confirm('您确认要删除该印章信息嘛？', '提示', {
       confirmButtonText: '确定',
@@ -157,12 +164,13 @@ function handleOpenPicker(row: SealSettingItem) {
 /**
  * 确认关联签章主体（旧 :416-429 selectEntity + updateSealInfo）
  * 旧版回传整行至 /sealSetting/update；新实现按后端 updateByPrimaryKeySelective 语义仅传主键与变更字段
+ * 铁律④：印章行 seqId 经 isValidSeqId 显式判定，空串不发起更新（不进后端 Long 字段）
  */
 async function handlePickerConfirm(seqId: number | string) {
-  const row = relevanceSeal.value
-  if (row?.seqId == null) return
+  const sealSeqId = relevanceSeal.value?.seqId
+  if (!isValidSeqId(sealSeqId)) return
   try {
-    await updateSealApi(buildSealRelevancePayload(row.seqId, seqId))
+    await updateSealApi(buildSealRelevancePayload(sealSeqId, seqId))
     ElMessage.success('添加关联主体成功!')
     void loadData()
   } catch {
@@ -253,15 +261,23 @@ onMounted(() => {
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button link type="primary" @click="handleOpenPicker(row)">关联签章主体</el-button>
+            <!-- T-0065 铁律④：state 非空且 ===1 显停用、非空且 ===0 显启用，空串/空值两个都不渲染 -->
             <el-button
-              v-if="Number(row.state) === 1"
+              v-if="canDisableRow(row.state)"
               link
               type="warning"
               @click="handleDisable(row)"
             >
               停用
             </el-button>
-            <el-button v-else link type="success" @click="handleEnable(row)">启用</el-button>
+            <el-button
+              v-else-if="canEnableRow(row.state)"
+              link
+              type="success"
+              @click="handleEnable(row)"
+            >
+              启用
+            </el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
           </div>
         </template>

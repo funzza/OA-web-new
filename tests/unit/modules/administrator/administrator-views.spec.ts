@@ -1,14 +1,16 @@
 /**
- * 行政后勤与快递收发管理模块视图单元测试（任务卡 T-0026）
+ * 行政后勤与快递收发管理模块视图单元测试（任务卡 T-0026，T-0065 加固）
  * 覆盖 6 个视图全链路与 LI-101 回归：
  * - 菜系添加：查询/新增/编辑/删除/页码重置
- * - 我的快递：待收包裹与历史记录两页签查询、字段映射与空值兜底
+ * - 我的快递：待收包裹与历史记录两页签查询、字段映射与空值兜底（LI-105 双字段兼容）
  * - 行政收件：录入/代签/删除/导出、state=1 行禁用
  * - 行政寄件：录入/核实/取消/导出、费用归属条件显隐
  * - 个人收件：待领/已领两页签、确认取出、历史页签翻页走历史接口
  * - 个人寄件：待确认/已寄出两页签、发起寄件、取消寄件、备注列渲染（LI-101-②）
  * LI-101 回归：① 根路由重定向与大小写别名；③ el-date-picker 与 pageNo 重置；
  * ④ 导出走 Blob 下载且不触发 window.open、URL 不含 token
+ * T-0065 铁律②：6 个弹窗移除 append-to-body=false 后 teleport 挂载 document.body，
+ * 全部弹窗断言改面向 document.body / 组件实例（wrapper 内查不到弹窗 DOM）
  * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）
  */
 
@@ -46,6 +48,32 @@ async function clickSearch(wrapper: ReturnType<typeof mount>) {
   await flushPromises()
 }
 
+/** 组件内部实例的最小形状（用于 teleport 后经 DOM 元素反查组件实例） */
+interface VueComponentLike {
+  type?: { name?: string }
+  parent?: VueComponentLike | null
+  emit?: (event: string, ...args: unknown[]) => void
+}
+
+/**
+ * 经 DOM 元素向上查找目标组件实例（铁律②：弹窗 teleport 挂载 document.body 后，
+ * VTU 的 wrapper 组件查询不可达，改经 __vueParentComponent 链反查）
+ */
+function findBodyComponentInstance(rootEl: Element, componentName: string): VueComponentLike {
+  let instance = (rootEl as unknown as { __vueParentComponent?: VueComponentLike | null })
+    .__vueParentComponent
+  while (instance) {
+    if (instance.type?.name === componentName) return instance
+    instance = instance.parent ?? null
+  }
+  throw new Error(`弹窗内未找到 ${componentName} 组件实例`)
+}
+
+/** teleport 后的弹窗根节点：内容在 document.body，wrapper 内查不到 */
+function bodyDialog(): Element | null {
+  return document.body.querySelector('.el-dialog')
+}
+
 /**
  * 经 ElRadioGroup 切换页签（el-radio-button 渲染为 label，非 button）
  * 需同时触发 update:modelValue（驱动 v-model）与 change（驱动视图切换逻辑）
@@ -64,7 +92,7 @@ async function switchTab(wrapper: ReturnType<typeof mount>, value: unknown) {
   await flushPromises()
 }
 
-/** 经 v-model 入口设置 el-select 的值（按 placeholder 精确定位） */
+/** 经 v-model 入口设置视图查询栏内 el-select 的值（按 placeholder 精确定位） */
 async function setSelectValue(
   wrapper: ReturnType<typeof mount>,
   placeholder: string,
@@ -82,25 +110,43 @@ async function setSelectValue(
   return select!
 }
 
-/** 设置内联弹窗输入框值 */
-async function setDialogInput(
-  wrapper: ReturnType<typeof mount>,
-  placeholder: string,
-  value: string
-) {
-  const input = wrapper.find(`.el-dialog input[placeholder="${placeholder}"]`)
-  expect(input.exists(), `未找到弹窗输入框: ${placeholder}`).toBe(true)
-  await input.setValue(value)
+/** 设置弹窗体内输入框值（teleport 后经 document.body 定位，原生 input 事件驱动 v-model） */
+async function setDialogInput(placeholder: string, value: string) {
+  const input = document.body.querySelector<HTMLInputElement>(
+    `.el-dialog__body input[placeholder="${placeholder}"]`
+  )
+  expect(input, `未找到弹窗输入框: ${placeholder}`).toBeTruthy()
+  input!.value = value
+  input!.dispatchEvent(new Event('input', { bubbles: true }))
+  await flushPromises()
 }
 
-/** 点击内联弹窗 footer 按钮 */
-async function clickDialogButton(wrapper: ReturnType<typeof mount>, text: string) {
-  const btn = wrapper.findAll('.el-dialog__footer button').find((item) => item.text() === text)
+/** 经组件实例触发弹窗内 el-select 的 update:modelValue（按 placeholder 定位） */
+async function setDialogSelectValue(placeholder: string, value: unknown) {
+  const select = Array.from(document.body.querySelectorAll('.el-dialog__body .el-select')).find(
+    (item) => item.querySelector('.el-select__placeholder')?.textContent === placeholder
+  )
+  expect(select, `未找到弹窗下拉: ${placeholder}`).toBeTruthy()
+  const instance = findBodyComponentInstance(select!, 'ElSelect')
+  instance.emit?.('update:modelValue', value)
+  await flushPromises()
+}
+
+/** 点击弹窗 footer 按钮（teleport 后经 document.body 定位） */
+async function clickDialogButton(text: string) {
+  const btn = Array.from(document.body.querySelectorAll('.el-dialog__footer button')).find(
+    (item) => item.textContent === text
+  )
   if (!btn) throw new Error(`未找到弹窗按钮: ${text}`)
-  await btn.trigger('click')
+  ;(btn as HTMLButtonElement).click()
+  await flushPromises()
 }
 
-/** 经选人弹窗 confirm 事件回填人员 */
+/**
+ * 经选人弹窗 confirm 事件回填人员
+ * 宿主表单弹窗 teleport 至 document.body 后，VTU 的 wrapper 组件查询仍可达
+ * （findComponent 遍历 vnode 树，含 teleport 子节点），故经组件实例触发 confirm
+ */
 async function confirmStaffPicker(
   wrapper: ReturnType<typeof mount>,
   staff: { staffName: string; userId: number; orgId: number; orgName: string }
@@ -197,6 +243,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // 铁律②：弹窗 teleport 至 document.body，清理残影避免跨用例串扰
+  document.body.querySelectorAll('.el-dialog, .el-overlay').forEach((el) => el.remove())
   vi.restoreAllMocks()
 })
 
@@ -284,10 +332,12 @@ describe('T-0026 视图：菜系添加（/administrator/vegeTables）', () => {
     const wrapper = mount(VegetableEditView, mountOptions())
     await flushPromises()
 
+    // LI-105：vageTableName（旧拼写）与 vegetablesName（后端读取键）双传
     expect(vegetablesPageMock).toHaveBeenCalledWith({
       pageNo: 1,
       pageSize: 10,
       vageTableName: '',
+      vegetablesName: '',
       startTime: '',
       endTime: ''
     })
@@ -317,10 +367,11 @@ describe('T-0026 视图：菜系添加（/administrator/vegeTables）', () => {
     await flushPromises()
     const dialog = wrapper.findComponent({ name: 'VegetableEditDialog' })
     expect(dialog.props('modelValue')).toBe(true)
-    expect(wrapper.find('.el-dialog').text()).toContain('菜系添加')
+    // 铁律②：弹窗内容 teleport 至 document.body
+    expect(bodyDialog()?.textContent).toContain('菜系添加')
 
-    await setDialogInput(wrapper, '请输入菜系1', '清蒸鱼')
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请输入菜系1', '清蒸鱼')
+    await clickDialogButton('确定')
 
     expect(saveVegetablesMock).toHaveBeenCalledWith(
       expect.objectContaining({ vegetablesName1: '清蒸鱼', vegetablesId: null })
@@ -336,7 +387,7 @@ describe('T-0026 视图：菜系添加（/administrator/vegeTables）', () => {
 
     await findButtonByText(wrapper, '添加')!.trigger('click')
     await flushPromises()
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
 
     expect(saveVegetablesMock).not.toHaveBeenCalled()
     expect(ElMessage.warning).toHaveBeenCalledWith('菜系1不能为空')
@@ -352,9 +403,9 @@ describe('T-0026 视图：菜系添加（/administrator/vegeTables）', () => {
     await flushPromises()
     const dialog = wrapper.findComponent({ name: 'VegetableEditDialog' })
     expect(dialog.props('modelValue')).toBe(true)
-    expect(wrapper.find('.el-dialog').text()).toContain('菜系编辑')
+    expect(bodyDialog()?.textContent).toContain('菜系编辑')
 
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
     expect(updateVegetablesMock).toHaveBeenCalledWith(
       expect.objectContaining({ vegetablesId: 101, vegetablesName1: '红烧肉' })
     )
@@ -439,6 +490,68 @@ describe('T-0026 视图：我的快递（/administrator/myParcel）', () => {
     )
     wrapper.unmount()
   })
+
+  it('LI-105：后端仅返回 trackNumber/arrivalTime 时按新 VO 字段兜底渲染', async () => {
+    myParcelHistoryMock.mockResolvedValue(
+      page([
+        {
+          parcelId: 202,
+          department: '工程部',
+          owner: '张三',
+          trackNumber: 'YT9001',
+          courierCompany: '顺丰',
+          arrivalTime: '2026-02-01 08:00:00',
+          type: 1,
+          inMan: '李四',
+          state: 0,
+          outMan: '',
+          outDate: ''
+        }
+      ])
+    )
+    const wrapper = mount(MyParcelView, mountOptions())
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('YT9001')
+    expect(wrapper.text()).toContain('2026-02-01 08:00:00')
+    expect(wrapper.text()).toContain('物品')
+    wrapper.unmount()
+  })
+
+  it('LI-105：旧前端字段 deliveryNo/receiveDate 同样兜底渲染（新旧双字段兼容）', async () => {
+    myParcelHistoryMock.mockResolvedValue(
+      page([
+        {
+          parcelId: 203,
+          department: '工程部',
+          owner: '李四',
+          deliveryNo: 'ZT8001',
+          expressSimpleName: '韵达',
+          receiveDate: '2026-03-03',
+          type: 0,
+          state: 0
+        }
+      ])
+    )
+    const wrapper = mount(MyParcelView, mountOptions())
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('ZT8001')
+    expect(wrapper.text()).toContain('2026-03-03')
+    wrapper.unmount()
+  })
+
+  it('LI-105：单号与时间全空时显示 /（空串防御，不渲染空白行）', async () => {
+    myParcelHistoryMock.mockResolvedValue(
+      page([{ parcelId: 204, department: '工程部', owner: '王五', state: 0 }])
+    )
+    const wrapper = mount(MyParcelView, mountOptions())
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('王五')
+    expect(wrapper.text()).toContain('/')
+    wrapper.unmount()
+  })
 })
 
 /* ------------------------------------------------------------------ */
@@ -498,9 +611,9 @@ describe('T-0026 视图：行政收件（/administrator/Receive）', () => {
       orgId: 10,
       orgName: '工程部'
     })
-    await setDialogInput(wrapper, '请输入快递单号', 'SF3001')
-    await setSelectValue(wrapper, '请选择包裹类型...', 0)
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请输入快递单号', 'SF3001')
+    await setDialogSelectValue('请选择包裹类型...', 0)
+    await clickDialogButton('确定')
 
     expect(adminEnterMock).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -523,9 +636,9 @@ describe('T-0026 视图：行政收件（/administrator/Receive）', () => {
 
     await findButtonByText(wrapper, '添加')!.trigger('click')
     await flushPromises()
-    await setDialogInput(wrapper, '请输入快递单号', 'SF3002')
-    await setSelectValue(wrapper, '请选择包裹类型...', 0)
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请输入快递单号', 'SF3002')
+    await setDialogSelectValue('请选择包裹类型...', 0)
+    await clickDialogButton('确定')
 
     expect(adminEnterMock).not.toHaveBeenCalled()
     expect(ElMessage.warning).toHaveBeenCalledWith('用户ID不能为空')
@@ -547,7 +660,7 @@ describe('T-0026 视图：行政收件（/administrator/Receive）', () => {
       orgId: 10,
       orgName: '工程部'
     })
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
 
     expect(ElMessageBox.confirm).toHaveBeenCalled()
     expect(adminSignMock).toHaveBeenCalledWith(expect.objectContaining({ seqId: 301, userId: 7 }))
@@ -562,7 +675,38 @@ describe('T-0026 视图：行政收件（/administrator/Receive）', () => {
 
     await findButtonByText(wrapper, '代取件')!.trigger('click')
     await flushPromises()
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
+
+    expect(adminSignMock).not.toHaveBeenCalled()
+    expect(ElMessage.warning).toHaveBeenCalledWith('请选择取件人')
+    wrapper.unmount()
+  })
+
+  it('铁律⑤：代取件弹窗重开全字段重置，不残留上一行取件人与付费信息', async () => {
+    const rowA = { ...pendingRow, parcelId: 311, payType: 1, payer: '甲公司', remark: '地址A' }
+    const rowB = { ...pendingRow, parcelId: 312, payType: 0, payer: '', remark: '' }
+    receivePageMock.mockResolvedValue(page([rowA, rowB]))
+
+    const wrapper = mount(AdminReceiveView, mountOptions())
+    await flushPromises()
+
+    // 第一行：选取件人后取消，制造“已填写”状态
+    await findButtonByText(wrapper, '代取件')!.trigger('click')
+    await flushPromises()
+    await confirmStaffPicker(wrapper, {
+      staffName: '赵六',
+      userId: 7,
+      orgId: 10,
+      orgName: '工程部'
+    })
+    await clickDialogButton('取消')
+    await flushPromises()
+
+    // 第二行重新打开：outMan/outManName/payType/payer/remark 必须全部重置
+    const takeOutButtons = wrapper.findAll('button').filter((item) => item.text() === '代取件')
+    await takeOutButtons[1]!.trigger('click')
+    await flushPromises()
+    await clickDialogButton('确定')
 
     expect(adminSignMock).not.toHaveBeenCalled()
     expect(ElMessage.warning).toHaveBeenCalledWith('请选择取件人')
@@ -650,9 +794,9 @@ describe('T-0026 视图：行政寄件（/administrator/Express）', () => {
       orgId: 10,
       orgName: '工程部'
     })
-    await setDialogInput(wrapper, '请输入快递单号', 'SF4002')
-    await setSelectValue(wrapper, '请选择包裹类型...', 1)
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请输入快递单号', 'SF4002')
+    await setDialogSelectValue('请选择包裹类型...', 1)
+    await clickDialogButton('确定')
 
     expect(adminPostMock).toHaveBeenCalledWith(
       expect.objectContaining({ expressNumber: 'SF4002', owner: 7, department: 10, type: 1 })
@@ -667,11 +811,12 @@ describe('T-0026 视图：行政寄件（/administrator/Express）', () => {
 
     await findButtonByText(wrapper, '添加')!.trigger('click')
     await flushPromises()
-    expect(wrapper.find('.el-dialog').text()).not.toContain('费用归属')
+    // 铁律②：弹窗内容 teleport 至 document.body
+    expect(bodyDialog()?.textContent).not.toContain('费用归属')
 
-    await setSelectValue(wrapper, '寄付/到付...', 0)
+    await setDialogSelectValue('寄付/到付...', 0)
     await flushPromises()
-    expect(wrapper.find('.el-dialog').text()).toContain('费用归属')
+    expect(bodyDialog()?.textContent).toContain('费用归属')
     wrapper.unmount()
   })
 
@@ -684,7 +829,7 @@ describe('T-0026 视图：行政寄件（/administrator/Express）', () => {
     const dialog = wrapper.findComponent({ name: 'ParcelVerifyDialog' })
     expect(dialog.props('modelValue')).toBe(true)
 
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
     expect(ElMessageBox.confirm).toHaveBeenCalled()
     expect(adminVerifyMock).toHaveBeenCalledWith({ seqId: 401, payer: '甲公司' })
     expect(ElMessage.success).toHaveBeenCalledWith('确认成功！')
@@ -800,7 +945,7 @@ describe('T-0026 视图：个人收件（/administrator/MyReceive）', () => {
     const dialog = wrapper.findComponent({ name: 'MyReceiveSignDialog' })
     expect(dialog.props('modelValue')).toBe(true)
 
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
     expect(ElMessageBox.confirm).toHaveBeenCalled()
     expect(clientSignMock).toHaveBeenCalledWith(expect.objectContaining({ seqId: 501 }))
     expect(ElMessage.success).toHaveBeenCalledWith('取出成功')
@@ -814,11 +959,11 @@ describe('T-0026 视图：个人收件（/administrator/MyReceive）', () => {
 
     await findButtonByText(wrapper, '确认取出')!.trigger('click')
     await flushPromises()
-    expect(wrapper.find('.el-dialog').text()).not.toContain('费用归属')
+    expect(bodyDialog()?.textContent).not.toContain('费用归属')
 
-    await setSelectValue(wrapper, '寄付/到付...', 1)
+    await setDialogSelectValue('寄付/到付...', 1)
     await flushPromises()
-    expect(wrapper.find('.el-dialog').text()).toContain('费用归属')
+    expect(bodyDialog()?.textContent).toContain('费用归属')
     wrapper.unmount()
   })
 })
@@ -915,9 +1060,9 @@ describe('T-0026 视图：个人寄件（/administrator/MYExpress）', () => {
       orgId: 10,
       orgName: '工程部'
     })
-    await setDialogInput(wrapper, '请输入快递单号', 'SF6002')
-    await setSelectValue(wrapper, '请选择包裹类型...', 0)
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请输入快递单号', 'SF6002')
+    await setDialogSelectValue('请选择包裹类型...', 0)
+    await clickDialogButton('确定')
 
     expect(clientPostMock).toHaveBeenCalledWith({
       seqId: '',

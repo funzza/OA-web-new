@@ -14,6 +14,7 @@ import { onMounted } from 'vue'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { useLeaveRecordQuery } from '../composables/useLeaveRecordQuery'
+import type { LeaveRecordCountInfo } from '../types'
 
 const {
   param,
@@ -35,6 +36,23 @@ const {
 } = useLeaveRecordQuery()
 
 onMounted(init)
+
+/**
+ * 统计卡 9 类假期标签与键名（旧 LeaveRecord.vue:81-105 硬编码顺序）
+ * 键名为旧前端自有键（后端 HolidayCountDto 不下发 holidayType*，恒空展示，按 D17 登记不擅改），
+ * 标签沿用旧文案（第 8 项旧为「调休假」）
+ */
+const LEAVE_TYPE_STATS: Array<{ key: keyof LeaveRecordCountInfo; label: string }> = [
+  { key: 'holidayType1', label: '评优奖励假' },
+  { key: 'holidayType2', label: '事假' },
+  { key: 'holidayType3', label: '病假' },
+  { key: 'holidayType4', label: '产假' },
+  { key: 'holidayType5', label: '年假' },
+  { key: 'holidayType6', label: '婚假' },
+  { key: 'holidayType7', label: '冬休假' },
+  { key: 'holidayType8', label: '调休假' },
+  { key: 'holidayType9', label: '丧假' }
+]
 </script>
 
 <template>
@@ -113,12 +131,8 @@ onMounted(init)
       </div>
       <el-divider />
       <div class="stat-row stat-wrap">
-        <span v-for="i in 9" :key="i" class="stat-item">
-          {{
-            ['评优奖励假', '事假', '病假', '产假', '年假', '婚假', '冬休假', '调休假', '丧假'][
-              i - 1
-            ]
-          }}:{{ countInfo[`holidayType${i}`] }}天
+        <span v-for="item in LEAVE_TYPE_STATS" :key="item.key" class="stat-item">
+          {{ item.label }}:{{ countInfo[item.key] }}天
         </span>
       </div>
     </div>

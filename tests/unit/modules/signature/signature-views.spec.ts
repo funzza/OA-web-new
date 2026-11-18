@@ -1,16 +1,19 @@
 /**
- * 电子签章管理模块视图单元测试（任务卡 T-0029）
+ * 电子签章管理模块视图单元测试（任务卡 T-0029；T-0065 适配内联弹窗清零）
  * 覆盖 5 个视图全链路：签章记录查询与关联流程归一化跳转（LI-104-②）、
  * 签章设置开关与基础配置保存（LI-104-③）、印章设置增删改与启停用及关联主体、
  * 签章主体增删与启停用、签章流程管理（列表/详情弹窗/催办/撤销/发起解约，LI-104-②/③）
  * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）
+ * T-0065 铁律②：5 处 `:append-to-body="false"` 清零后，OaDialog 默认 teleport 挂载至
+ *   document.body，故弹窗相关断言统一面向 document.body / 组件实例，严禁再查 wrapper 内联 DOM
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { http } from '@/core/http'
 import * as signatureApi from '@/api/signature'
 import * as fileApi from '@/api/file'
 import SignRecordView from '@/modules/signature/views/SignRecordView.vue'
@@ -18,15 +21,16 @@ import SignSettingView from '@/modules/signature/views/SignSettingView.vue'
 import SealSettingView from '@/modules/signature/views/SealSettingView.vue'
 import EntitySettingView from '@/modules/signature/views/EntitySettingView.vue'
 import SignFlowManageView from '@/modules/signature/views/SignFlowManageView.vue'
+import SignFlowDetailDialog from '@/modules/signature/components/SignFlowDetailDialog.vue'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
 function page<T>(list: T[], total = list.length) {
   return { list, total, pageNo: 1, pageSize: 10, pages: 1 }
 }
 
-/** 标准挂载选项 */
+/** 标准挂载选项（T-0065：弹窗 teleport 至 document.body，故 attachTo 到 body） */
 function mountOptions(extra: Record<string, unknown> = {}) {
-  return { global: { plugins: [ElementPlus] }, ...extra }
+  return { attachTo: document.body, global: { plugins: [ElementPlus] }, ...extra }
 }
 
 /** 按文案查找视图内按钮 */
@@ -48,21 +52,45 @@ async function clickReset(wrapper: ReturnType<typeof mount>) {
   await flushPromises()
 }
 
-/** 设置内联弹窗输入框值 */
-async function setDialogInput(
-  wrapper: ReturnType<typeof mount>,
-  placeholder: string,
-  value: string
-) {
-  const input = wrapper.find(`.el-dialog input[placeholder="${placeholder}"]`)
-  await input.setValue(value)
+/**
+ * 取 document.body 中当前打开的弹窗根元素（T-0065 铁律②：ElDialog teleport 目标）
+ * 关闭态弹窗不渲染 DOM，同一时刻至多 1 个已挂载弹窗
+ */
+function findBodyDialog(): HTMLElement {
+  const dialogs = Array.from(document.body.querySelectorAll('.el-dialog'))
+  expect(dialogs.length, 'document.body 中应存在唯一已挂载弹窗').toBe(1)
+  return dialogs[0] as HTMLElement
 }
 
-/** 点击内联弹窗 footer 按钮 */
-async function clickDialogButton(wrapper: ReturnType<typeof mount>, text: string) {
-  const btn = wrapper.findAll('.el-dialog__footer button').find((item) => item.text() === text)
-  if (!btn) throw new Error(`未找到弹窗按钮: ${text}`)
-  await btn.trigger('click')
+/** 弹窗根元素文本（用于内容断言，杜绝命中 wrapper 主页面文案） */
+function bodyDialogText(): string {
+  return findBodyDialog().textContent ?? ''
+}
+
+/** teleport 弹窗标题（OaDialog 默认 header 插槽渲染 .oa-dialog-heading h2） */
+function bodyDialogTitle(): string {
+  return (document.body.querySelector('.oa-dialog-heading h2')?.textContent ?? '').trim()
+}
+
+/** 在 body 弹窗内按选择器取元素（DOMWrapper，支持 setValue / trigger 等交互） */
+function findBodyElement(selector: string): DOMWrapper<Element> {
+  const element = findBodyDialog().querySelector(selector)
+  expect(element, `弹窗内未找到元素【${selector}】`).toBeTruthy()
+  return new DOMWrapper<Element>(element as Element)
+}
+
+/** 设置 teleport 弹窗输入框值 */
+async function setDialogInput(placeholder: string, value: string) {
+  await findBodyElement(`input[placeholder="${placeholder}"]`).setValue(value)
+}
+
+/** 点击 teleport 弹窗 footer 按钮 */
+async function clickDialogButton(text: string) {
+  const buttons = Array.from(findBodyDialog().querySelectorAll('.el-dialog__footer button')).filter(
+    (item) => item.textContent?.trim() === text
+  )
+  expect(buttons.length, `未找到弹窗按钮: ${text}`).toBeGreaterThan(0)
+  await new DOMWrapper<Element>(buttons[0]).trigger('click')
 }
 
 /** 消息与窗口打开 mock（对齐 profile-entrust-views.spec.ts 模式） */
@@ -79,6 +107,11 @@ function stubFileApis() {
   vi.spyOn(fileApi, 'buildOnlinePreviewUrl').mockReturnValue('/mock/preview/9001')
   vi.spyOn(fileApi, 'buildNotLoginFilePreviewHashUrl').mockReturnValue('/mock/download/9001')
 }
+
+/** 清理上一用例残留的弹窗 DOM（teleport 到 body，卸载即移除；此处兜底防串台） */
+beforeEach(() => {
+  document.body.innerHTML = ''
+})
 
 /* ------------------------------------------------------------------ */
 /* 一、签章记录（LI-104-②/③）                                           */
@@ -115,6 +148,7 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
       return Promise.resolve() as never
     })
     const wrapper = mount(SignRecordView, {
+      attachTo: document.body,
       global: { plugins: [ElementPlus, router] }
     })
     return { wrapper, router }
@@ -222,9 +256,10 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
     // 表格内 el-link 顺序：关联流程名称、原件查看、已签章文件查看
     await wrapper.findAll('tbody .el-link')[1].trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('原件A.pdf')
+    // T-0065 铁律②：弹窗 teleport 至 document.body，断言面向 body 弹窗
+    expect(bodyDialogText()).toContain('原件A.pdf')
 
-    await wrapper.find('.el-dialog__body .el-button').trigger('click')
+    await findBodyElement('.el-dialog__body .el-button').trigger('click')
     await flushPromises()
     expect(fileApi.buildOnlinePreviewUrl).toHaveBeenCalledTimes(1)
     expect(window.open).toHaveBeenCalledWith('/mock/preview/9001', '_blank')
@@ -237,10 +272,10 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
 
     await wrapper.findAll('tbody .el-link')[2].trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('已签A.pdf')
+    expect(bodyDialogText()).toContain('已签A.pdf')
 
-    const buttons = wrapper.findAll('.el-dialog__body .el-button')
-    await buttons[1].trigger('click')
+    const buttons = findBodyDialog().querySelectorAll('.el-dialog__body .el-button')
+    await new DOMWrapper<Element>(buttons[1]).trigger('click')
     await flushPromises()
     expect(fileApi.getFileNameApi).toHaveBeenCalledWith(502)
     expect(fileApi.buildNotLoginFilePreviewHashUrl).toHaveBeenCalledWith(502, '原件A.pdf')
@@ -425,8 +460,8 @@ describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）',
     const dialog = wrapper.findComponent({ name: 'SealSettingDialog' })
     expect(dialog.props('modelValue')).toBe(true)
 
-    await setDialogInput(wrapper, '请填入印章名称', '甲公司公章')
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请填入印章名称', '甲公司公章')
+    await clickDialogButton('确定')
 
     expect(signatureApi.saveSealApi).not.toHaveBeenCalled()
     expect(ElMessage.warning).toHaveBeenCalledWith('请填入印章编号')
@@ -440,10 +475,10 @@ describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）',
 
     await findButtonByText(wrapper, '添加')!.trigger('click')
     await flushPromises()
-    await setDialogInput(wrapper, '请填入印章编号', 'SEAL-002')
-    await setDialogInput(wrapper, '请填入印章名称', '测试章')
-    await setDialogInput(wrapper, '请填入印章所属公司/项目', '甲公司')
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请填入印章编号', 'SEAL-002')
+    await setDialogInput('请填入印章名称', '测试章')
+    await setDialogInput('请填入印章所属公司/项目', '甲公司')
+    await clickDialogButton('确定')
     await flushPromises()
 
     expect(signatureApi.saveSealApi).toHaveBeenCalledWith({
@@ -472,12 +507,12 @@ describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）',
     const dialog = wrapper.findComponent({ name: 'SealSettingDialog' })
     expect(dialog.props('modelValue')).toBe(true)
     expect(dialog.props('seal')).toEqual(sealRow)
+    // T-0065 铁律②：弹窗 teleport 至 document.body，回填值断言面向 body 弹窗
     expect(
-      (wrapper.find('.el-dialog input[placeholder="请填入印章编号"]').element as HTMLInputElement)
-        .value
+      (findBodyElement('input[placeholder="请填入印章编号"]').element as HTMLInputElement).value
     ).toBe('SEAL-001')
 
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
     await flushPromises()
     expect(signatureApi.saveSealApi).toHaveBeenCalledWith(
       expect.objectContaining({ seqId: 7001, sealCode: 'SEAL-001', sealName: '甲公司公章' })
@@ -568,14 +603,57 @@ describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）',
     // 弹窗加载主体列表（对齐旧内嵌 EntitySetting 的 pageList 参数）
     expect(signatureApi.pageEntitySettingApi).toHaveBeenCalledWith({ pageNo: 1, pageSize: 10 })
 
-    await wrapper.find('.el-radio').trigger('click')
+    // T-0065 铁律②：选人弹窗 teleport 至 document.body，radio 与确定按钮均面向 body 断言
+    await findBodyElement('.el-radio').trigger('click')
     await flushPromises()
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
     await flushPromises()
 
     expect(signatureApi.updateSealApi).toHaveBeenCalledWith({ seqId: 7001, relevanceEntity: 9001 })
     expect(ElMessage.success).toHaveBeenCalledWith('添加关联主体成功!')
     expect(signatureApi.pageSealSettingApi).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('印章弹窗标题按主键区分「添加印章/编辑印章」（LI-107 仅裁定主体弹窗标题口径）', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    await findButtonByText(wrapper, '添加')!.trigger('click')
+    await flushPromises()
+    expect(bodyDialogTitle()).toBe('添加印章')
+    wrapper.unmount()
+  })
+
+  it('T-0065 铁律④：state 为空串时停用/启用按钮均不渲染（旧 v-else 误显可点击「启用」）', async () => {
+    vi.spyOn(signatureApi, 'pageSealSettingApi').mockResolvedValue(
+      page([{ ...sealRow, seqId: 7003, state: '' }])
+    )
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const buttons = wrapper.findAll('.row-actions button').map((item) => item.text())
+    expect(buttons).toEqual(['编辑', '关联签章主体', '删除'])
+    wrapper.unmount()
+  })
+
+  it('T-0065 铁律④：关联主体印章行 seqId 为空串时确认不发起更新（空串不进后端 Long 字段）', async () => {
+    vi.spyOn(signatureApi, 'pageSealSettingApi').mockResolvedValue(
+      page([{ ...sealRow, seqId: '' }])
+    )
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('.row-actions button')
+    await rowButtons[1].trigger('click') // 关联签章主体
+    await flushPromises()
+    await findBodyElement('.el-radio').trigger('click')
+    await flushPromises()
+    await clickDialogButton('确定')
+    await flushPromises()
+
+    expect(signatureApi.updateSealApi).not.toHaveBeenCalled()
+    expect(ElMessage.success).not.toHaveBeenCalledWith('添加关联主体成功!')
     wrapper.unmount()
   })
 })
@@ -626,7 +704,7 @@ describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () =
 
     await findButtonByText(wrapper, '添加')!.trigger('click')
     await flushPromises()
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
 
     expect(signatureApi.saveEntityApi).not.toHaveBeenCalled()
     expect(ElMessage.warning).toHaveBeenCalledWith('请输入主体名称')
@@ -639,11 +717,11 @@ describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () =
 
     await findButtonByText(wrapper, '添加')!.trigger('click')
     await flushPromises()
-    await setDialogInput(wrapper, '请输入账号ID 选填', 'org-2')
-    await setDialogInput(wrapper, '请输入主体名称 必填', '丙公司')
-    await setDialogInput(wrapper, '请输入经办人姓名 必填', '李四')
-    await setDialogInput(wrapper, '请输入经办人电话 必填', '13900139000')
-    await clickDialogButton(wrapper, '确定')
+    await setDialogInput('请输入账号ID 选填', 'org-2')
+    await setDialogInput('请输入主体名称 必填', '丙公司')
+    await setDialogInput('请输入经办人姓名 必填', '李四')
+    await setDialogInput('请输入经办人电话 必填', '13900139000')
+    await clickDialogButton('确定')
     await flushPromises()
 
     expect(signatureApi.saveEntityApi).toHaveBeenCalledWith({
@@ -670,7 +748,7 @@ describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () =
     expect(dialog.props('modelValue')).toBe(true)
     expect(dialog.props('entity')).toEqual(entityRow)
 
-    await clickDialogButton(wrapper, '确定')
+    await clickDialogButton('确定')
     await flushPromises()
     expect(signatureApi.saveEntityApi).toHaveBeenCalledWith(
       expect.objectContaining({ seqId: 8001, orgName: '甲公司' })
@@ -727,6 +805,38 @@ describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () =
 
     expect(signatureApi.disableEntityApi).toHaveBeenCalledWith(8001)
     expect(signatureApi.pageEntitySettingApi).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('T-0065 铁律④：state 为空串时停用/启用按钮均不渲染（旧 v-else 误显可点击「启用」）', async () => {
+    vi.spyOn(signatureApi, 'pageEntitySettingApi').mockResolvedValue(
+      page([{ ...entityRow, seqId: 8003, state: '' }])
+    )
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    const buttons = wrapper.findAll('.row-actions button').map((item) => item.text())
+    expect(buttons).toEqual(['编辑', '删除'])
+    wrapper.unmount()
+  })
+
+  it('LI-107 裁定：新增态弹窗标题为「新增签章主体」（严禁误写为「新增印章」）', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    await findButtonByText(wrapper, '添加')!.trigger('click')
+    await flushPromises()
+    expect(bodyDialogTitle()).toBe('新增签章主体')
+    wrapper.unmount()
+  })
+
+  it('编辑态弹窗标题保持「编辑签章主体」', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    await wrapper.findAll('.row-actions button')[0].trigger('click') // 编辑
+    await flushPromises()
+    expect(bodyDialogTitle()).toBe('编辑签章主体')
     wrapper.unmount()
   })
 })
@@ -858,11 +968,12 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
     expect(signatureApi.getSignFlowDetailApi).toHaveBeenCalledWith('flow-1')
     const dialog = wrapper.findComponent({ name: 'SignFlowDetailDialog' })
     expect(dialog.props('modelValue')).toBe(true)
-    expect(wrapper.text()).toContain('工程分包合同签署')
-    expect(wrapper.text()).toContain('签署方')
-    expect(wrapper.text()).toContain('13800138000')
-    expect(wrapper.text()).toContain('原件：合同原件.pdf')
-    expect(wrapper.text()).toContain('已签章附件：合同已签.pdf')
+    // T-0065 铁律②：详情弹窗 teleport 至 document.body，内容断言面向 body 弹窗
+    expect(bodyDialogText()).toContain('工程分包合同签署')
+    expect(bodyDialogText()).toContain('签署方')
+    expect(bodyDialogText()).toContain('13800138000')
+    expect(bodyDialogText()).toContain('原件：合同原件.pdf')
+    expect(bodyDialogText()).toContain('已签章附件：合同已签.pdf')
     wrapper.unmount()
   })
 
@@ -944,14 +1055,15 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
       routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
     })
     const wrapper = mount(SignFlowManageView, {
+      attachTo: document.body,
       global: { plugins: [ElementPlus, router] }
     })
     await flushPromises()
 
     await wrapper.findAll('tbody .el-link')[0].trigger('click') // 查看
     await flushPromises()
-    // 详情弹窗内「关联OA流程」链接
-    const flowLink = wrapper.findAll('.el-dialog .el-link')[0]
+    // 详情弹窗内「关联OA流程」链接（T-0065 铁律②：弹窗 teleport 至 document.body）
+    const flowLink = findBodyElement('.el-link')
     await flowLink.trigger('click')
     await flushPromises()
 
@@ -959,6 +1071,137 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
       router.resolve('/flow/contractCachetApplyNew?wfInstId=1001').href,
       '流程详情'
     )
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 六、Jackson2Object 空串兜底（T-0065 加固铁律④）                        */
+/* 后端全局把 JSON null 序列化为 ""（backend config/Jackson2Object.java:20-26）， */
+/* http 拦截器解包后得到空字符串，`?? fallback` 对 "" 不触发，               */
+/* 故 API 层必须显式对象非空守卫、视图侧列表必须 Array.isArray 守卫           */
+/* ------------------------------------------------------------------ */
+
+describe('T-0065 加固：接口空串兜底与空态渲染', () => {
+  beforeEach(() => {
+    // 还原前面各 describe 的模块级 spy，恢复 api 函数真实实现，仅在 http 解包层 mock 空串
+    vi.restoreAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  it('getEsignSettingInfoApi：http 解包为空串时归一为空对象（`?? {}` 对 "" 不触发）', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    await expect(signatureApi.getEsignSettingInfoApi()).resolves.toEqual({})
+  })
+
+  it('pageSignFlowApi：http 解包为空串时归一为空分页', async () => {
+    vi.spyOn(http, 'post').mockResolvedValue('' as never)
+    await expect(signatureApi.pageSignFlowApi({ pageNo: 1, pageSize: 10 })).resolves.toEqual({
+      list: [],
+      total: 0,
+      pageSize: 10,
+      pages: 0
+    })
+  })
+
+  it('getEsignEnableStatusApi：空串归一为 false', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    await expect(signatureApi.getEsignEnableStatusApi()).resolves.toBe(false)
+  })
+
+  it('SignSettingView：双接口解包为空串时按停用态空渲染，不崩溃', async () => {
+    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('启用线上签章')
+    // 启用态才渲染基础设置表单，停用态不渲染
+    expect(wrapper.text()).not.toContain('易签宝应用ID：')
+    wrapper.unmount()
+  })
+
+  it('SignRecordView：记录接口解包为空串时降级为空列表渲染，不崩溃', async () => {
+    vi.spyOn(http, 'post').mockResolvedValue('' as never)
+    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    const router = createRouter({
+      history: createWebHashHistory(),
+      routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
+    })
+    const wrapper = mount(SignRecordView, {
+      attachTo: document.body,
+      global: { plugins: [ElementPlus, router] }
+    })
+    await flushPromises()
+
+    // 请求契约不变（六字符串键恒传），响应空串经 Array.isArray 守卫降级为空列表
+    expect(http.post).toHaveBeenCalledWith(
+      '/esignSeal/pageList',
+      expect.objectContaining({ pageNo: 1, contractNum: '' })
+    )
+    expect(wrapper.findAll('.el-table__row')).toHaveLength(0)
+    expect(wrapper.text()).toContain('签章文件数量')
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 六-补、SignFlowDetailDialog 子表/附件列表空串降级（T-0065 铁律④）      */
+/* components/SignFlowDetailDialog.vue:35-51 三个 computed 的            */
+/* Array.isArray(x) ? x : [] 守卫独立覆盖（接口级兜底已由上文覆盖）        */
+/* ------------------------------------------------------------------ */
+
+describe('T-0065 加固：SignFlowDetailDialog 子表/附件列表空串降级', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  it('signers/originalAttachList/signedAttachList 为空串时三列表均降级为空数组渲染', async () => {
+    // 模拟后端 Jackson2Object 把 null 序列化为 "" 的实况：子表/附件列表到达前端即空字符串
+    // （TS 契约声明为数组，按仓库测试惯例以 as never 模拟线上脏值，见考勤分片 haveAnnualVacation: '' 先例）
+    const emptyListDetail = {
+      signFlowTitle: '工程分包合同签署',
+      flowCreateManName: '张三',
+      rescissionStatus: '未解约',
+      signFlowDescription: '签署中',
+      signFlowExpireTimeStr: '2026-11-30 23:59:59',
+      signFlowStartTimeStr: '2026-11-01 09:00:00',
+      signFlowFinishTimeStr: '/',
+      projectName: '某大道项目',
+      wfId: 820116725460992,
+      wfInstId: 1001,
+      wfInstName: '工程分包合同流程一',
+      signers: '',
+      originalAttachList: '',
+      signedAttachList: ''
+    } as never
+
+    const wrapper = mount(SignFlowDetailDialog, {
+      attachTo: document.body,
+      props: { modelValue: true, detail: emptyListDetail }
+    })
+    await flushPromises()
+
+    const dialog = findBodyDialog()
+    // 三个 computed 守卫直接断言：空串必须降级为空数组（去掉守卫时 `'' ?? []` 会原样返回空串）
+    const vm = wrapper.vm as unknown as {
+      signers: unknown
+      originalFiles: unknown
+      signedFiles: unknown
+    }
+    expect(vm.signers).toEqual([])
+    expect(vm.originalFiles).toEqual([])
+    expect(vm.signedFiles).toEqual([])
+    // 其余字段正常展示（不受列表空串影响）
+    expect(dialog.textContent).toContain('工程分包合同签署')
+    expect(dialog.textContent).toContain('张三')
+    expect(dialog.textContent).toContain('签署中')
+    expect(dialog.textContent).toContain('某大道项目')
+    expect(dialog.textContent).toContain('工程分包合同流程一')
+    // 渲染层同步降级：签署方表无数据行、附件区无文件项且展示空态，不崩溃
+    expect(dialog.querySelectorAll('.el-table__row')).toHaveLength(0)
+    expect(dialog.querySelectorAll('.file-item')).toHaveLength(0)
+    expect(dialog.textContent).toContain('暂无附件')
     wrapper.unmount()
   })
 })

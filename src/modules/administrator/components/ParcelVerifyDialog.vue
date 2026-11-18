@@ -5,17 +5,18 @@
  * 旧版 onVerify 打开「确认寄出」弹窗填写费用归属，sendOk 经确认框后调 admin/verify；
  * 新实现保持同一交互：弹窗填费用归属 → 二次确认 → admin/verify {seqId, payer}
  */
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
-import { adminVerifyParcelApi } from '@/api/administrator'
-import { buildVerifyPayload } from '../composables/administratorPure'
+import { adminVerifyParcelApi, type ParcelExpressItem } from '@/api/administrator'
+import { buildVerifyPayload, createParcelVerifyState } from '../composables/administratorPure'
+import type { ParcelVerifyStateModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
-    /** 待核实的行数据 */
-    row?: Record<string, unknown> | null
+    /** 待核实的行数据（行政寄件未确认行，ParcelExpressVo 契约） */
+    row?: ParcelExpressItem | null
   }>(),
   {
     row: null
@@ -34,11 +35,11 @@ const visible = computed({
 
 const dialogTitle = '确认寄出'
 
-/** 待核实的快递主键 */
-const parcelId = ref<number | string>('')
-
-/** 费用归属（打开时回填行原值，对齐旧 Express.vue:579-580） */
-const payer = ref('')
+/**
+ * 弹窗状态：待核实的快递主键 parcelId 与费用归属 payer
+ * 打开时回填行原值（对齐旧 Express.vue:579-580），重开时全量重置
+ */
+const state = reactive<ParcelVerifyStateModel>(createParcelVerifyState())
 
 /** 提交中（按钮 loading） */
 const submitting = ref(false)
@@ -47,9 +48,13 @@ watch(
   () => [props.modelValue, props.row],
   () => {
     if (!props.modelValue) return
+    // 铁律⑤：先经全量重置工厂清空主键与费用归属，再按行回填，杜绝残留上一记录
+    Object.assign(state, createParcelVerifyState())
     const row = props.row
-    parcelId.value = row ? ((row.parcelId as number | string) ?? '') : ''
-    payer.value = row ? String(row.payer ?? '') : ''
+    if (row) {
+      state.parcelId = row.parcelId ?? ''
+      state.payer = row.payer ?? ''
+    }
   },
   { immediate: true }
 )
@@ -71,7 +76,7 @@ async function handleSubmit() {
   }
   submitting.value = true
   try {
-    await adminVerifyParcelApi(buildVerifyPayload({ seqId: parcelId.value, payer: payer.value }))
+    await adminVerifyParcelApi(buildVerifyPayload({ seqId: state.parcelId, payer: state.payer }))
     ElMessage.success('确认成功！')
     emit('saved')
     visible.value = false
@@ -89,12 +94,11 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="520px"
     :confirm-loading="submitting"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form label-width="170px">
       <el-form-item label="费用归属(寄付件请填写)：">
-        <el-input v-model.trim="payer" placeholder="请输入费用归属" maxlength="50" />
+        <el-input v-model.trim="state.payer" placeholder="请输入费用归属" maxlength="50" />
       </el-form-item>
     </el-form>
   </OaDialog>

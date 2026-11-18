@@ -18,6 +18,7 @@ import OaTable from '@/components/table/OaTable.vue'
 import AttendanceCalendarTable from '../components/AttendanceCalendarTable.vue'
 import { useMonthAttendance } from '../composables/useMonthAttendance'
 import type { AttendanceSummaryItem } from '@/api/crm/attendance'
+import type { AttendanceViewMode } from '../types'
 
 /** 考勤概览列定义（旧 summaryFields :174-208；被注释未启用的 5 列不迁移） */
 const SUMMARY_COLUMNS: Array<{ prop: keyof AttendanceSummaryItem; label: string; width?: number }> =
@@ -77,8 +78,12 @@ const {
 } = useMonthAttendance()
 
 /** 视图切换（旧 :7-12 按钮组；el-radio-group change 入参为宽类型，收敛为视图模式） */
+function isAttendanceViewMode(value: unknown): value is AttendanceViewMode {
+  return value === 'summary' || value === 'detail'
+}
+
 function handleViewModeChange(value: unknown) {
-  if (value === 'summary' || value === 'detail') {
+  if (isAttendanceViewMode(value)) {
     changeViewMode(value)
   }
 }

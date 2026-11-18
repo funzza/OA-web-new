@@ -9,17 +9,19 @@
  * 仅渲染固定列（旧 :295/:202 直接读 list[0].checkinDayDataVoList 抛 TypeError）。
  * 表头底色改用设计令牌（旧 :86 硬编码 #f5f7fa/#606266）；单元格状态文字着色对照后端
  * 导出着色规则 AttendanceHandle.java:162-188（异常→红、假→绿、出差外出→蓝）。
+ * rows 行类型与 assemblyCalendarRows 共用 AttendanceCalendarRow（modules/crm-attendance/types.ts）。
  */
 import { computed } from 'vue'
 import type { CalendarDayColumn } from '../composables/crmAttendancePure'
 import { CALENDAR_FIXED_COLUMNS } from '../composables/crmAttendancePure'
+import type { AttendanceCalendarRow } from '../types'
 
 const props = withDefaults(
   defineProps<{
     /** 动态日列（key=完整日期串，label=当月日号） */
     dayColumns?: CalendarDayColumn[]
     /** 行数据（assemblyCalendarRows 产出，按日期串取值） */
-    rows?: Array<Record<string, unknown>>
+    rows?: AttendanceCalendarRow[]
     loading?: boolean
     /** 分页当前页 */
     pageNo?: number
@@ -50,9 +52,14 @@ const emit = defineEmits<{
 /** 固定列 + 动态列总数（用于横向滚动提示） */
 const totalColumns = computed(() => CALENDAR_FIXED_COLUMNS.length + props.dayColumns.length)
 
+/** 动态日列单元格文本（行数据为扁平日期键结构；空值统一为空串） */
+function cellText(row: AttendanceCalendarRow, dateKey: string): string {
+  const value = row[dateKey]
+  return value === undefined || value === null ? '' : String(value)
+}
+
 /** 单元格文字状态分类（对照后端导出着色规则） */
-function cellClass(value: unknown): string {
-  const text = value === null || value === undefined ? '' : String(value)
+function cellClass(text: string): string {
   if (!text) return ''
   if (/迟到|早退|缺|旷工|异常/.test(text)) return 'calendar-cell-danger'
   if (/假/.test(text)) return 'calendar-cell-success'
@@ -103,7 +110,7 @@ function onPageSizeChange(size: number) {
           show-overflow-tooltip
         >
           <template #default="{ row }">
-            <span :class="cellClass(row[col.key])">{{ row[col.key] ?? '' }}</span>
+            <span :class="cellClass(cellText(row, col.key))">{{ cellText(row, col.key) }}</span>
           </template>
         </el-table-column>
       </el-table>

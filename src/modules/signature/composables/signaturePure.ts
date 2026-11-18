@@ -4,6 +4,9 @@
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95
  * LI-104-②：关联 OA 流程路径归一化（剥离旧 '#' + flowPath 硬编码前缀）
  * LI-104-③：签章流程时间参数组装（旧 getData 毫秒转换语义）与启停用状态判定
+ * T-0065 加固铁律④：后端 Jackson2Object 全局把 JSON null 序列化为 ""，
+ *   且 seqId/sealType/state 均为可空包装类型，故所有数值与主键判定统一走
+ *   第零节显式非空守卫（toNumberOrNull / isValidSeqId），严禁裸 Number(val)
  */
 
 import type {
@@ -17,6 +20,8 @@ import type {
 import {
   CONTRACT_WF_ID_LIST,
   DEFAULT_SIGN_FLOW_STATUS,
+  ENTITY_FORM_DEFAULTS,
+  SEAL_FORM_DEFAULTS,
   SEAL_TYPE_OPTIONS,
   STAFF_CONTRACT_SIGN_APPLY_WF_ID,
   STAFF_CONTRACT_SIGN_URL,
@@ -60,6 +65,42 @@ export interface SealSettingQueryModel {
 }
 
 /* ------------------------------------------------------------------ */
+/* 零、通用非空守卫（T-0065 加固铁律④）                                  */
+/* 后端全局 Jackson2Object 把 JSON 中的 null 序列化为空字符串 ""        */
+/* （backend config/Jackson2Object.java:20-26），且 DefSealInfo.java:15/33/60 与           */
+/* ESignEntity.java:13/66 的 seqId/sealType/state 均为可空包装类型，   */
+/* 空值到达前端即 ""：裸 Number("") === 0、`!= null` 漏判空串，        */
+/* 故本模块所有数值/主键判定一律先过显式非空守卫                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 数值归一：显式非空守卫（val !== '' && val != null）后才转数值
+ * 空串/空值/非法值一律归一为 null，由调用方走兜底分支；
+ * 严禁裸写 Number(val)（会把 "" 变成 0 而误判为有效枚举码）
+ */
+function toNumberOrNull(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) {
+    return null
+  }
+  const num = Number(value)
+  return Number.isNaN(num) ? null : num
+}
+
+/** id 筛选项归一：空串/null/undefined 归一为 null（后端对 createOrgId 强转 Long，空串会 ClassCastException） */
+export function toIdOrNull(value: unknown): number | null {
+  return toNumberOrNull(value)
+}
+
+/**
+ * 主键非空判定（seqId 为后端包装类型 Long，可空）
+ * `== null` 漏判空串：`{ seqId: '' }` 发往后端 Long 字段会触发类型转换异常，
+ * 故空串与 null/undefined 一视同仁按"无主键"处理（新增态/不发起）
+ */
+export function isValidSeqId(seqId: unknown): seqId is number | string {
+  return seqId !== '' && seqId != null
+}
+
+/* ------------------------------------------------------------------ */
 /* 一、LI-104-②：关联 OA 流程路径归一化                                 */
 /* ------------------------------------------------------------------ */
 
@@ -80,10 +121,14 @@ export function normalizeHashPath(path: unknown): string {
  * 对照旧 SignRecord.vue:297-311（仅合同类 8 个 wfId）与 SignFlowManage.vue:416-429 /
  * SignFlowDetailModal.vue:189-202（合同类 8 个 wfId + 员工合同签申 wfId）；
  * 无匹配时返回空串，由调用方守卫不跳转（旧代码会 push/window.open 拼接出的数字路径落入 404）
+ * 铁律④：wfId 经 toNumberOrNull 显式非空守卫后才比较，空串/null 不再被 Number() 变成 0
  */
 export function buildSignFlowPath(wfId: unknown, wfInstId: unknown): string {
-  const id = Number(wfId)
-  if (CONTRACT_WF_ID_LIST.some((item) => Number(item.wfId) === id)) {
+  const id = toNumberOrNull(wfId)
+  if (id === null) {
+    return ''
+  }
+  if (CONTRACT_WF_ID_LIST.some((item) => toNumberOrNull(item.wfId) === id)) {
     return `${CONTRACT_WF_URL}${wfInstId ?? ''}`
   }
   if (id === STAFF_CONTRACT_SIGN_APPLY_WF_ID) {
@@ -95,15 +140,6 @@ export function buildSignFlowPath(wfId: unknown, wfInstId: unknown): string {
 /* ------------------------------------------------------------------ */
 /* 二、查询载荷组装（接口契约零改动）                                    */
 /* ------------------------------------------------------------------ */
-
-/** id 筛选项归一：空串/null/undefined 归一为 null（后端对 createOrgId 强转 Long，空串会 ClassCastException） */
-export function toIdOrNull(value: unknown): number | null {
-  if (value === '' || value === null || value === undefined) {
-    return null
-  }
-  const num = Number(value)
-  return Number.isNaN(num) ? null : num
-}
 
 /**
  * 签章记录查询载荷
@@ -205,7 +241,29 @@ export function buildDefaultSignFlowQuery(now: Date = new Date()): SignFlowQuery
 }
 
 /* ------------------------------------------------------------------ */
-/* 三、表单校验（任务卡 §3.2 要求；必填规则取自旧弹窗 placeholder 标注）   */
+/* 三、弹窗表单全量重置工厂（加固铁律⑤：重开不得残留上一记录状态）        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 印章弹窗表单全量重置工厂（T-0065 加固铁律⑤）
+ * 旧实现以 `Object.assign(form, SEAL_FORM_DEFAULTS)` 局部覆盖，一旦默认常量缺键即残留
+ * 上一记录的主键 seqId、关联主体或附件状态；改为工厂函数每次返回**全部字段**的新对象，
+ * 保证新增/编辑弹窗每次重开都从干净模型起步（默认值仍以 types.ts 常量为唯一来源）
+ */
+export function createSealForm(): SealFormModel {
+  return { ...SEAL_FORM_DEFAULTS }
+}
+
+/**
+ * 签章主体弹窗表单全量重置工厂（T-0065 加固铁律⑤）
+ * 同上：编辑态整行回填、新增态全量重置，杜绝残留上一主体的主键与账号ID
+ */
+export function createEntityForm(): EntityFormModel {
+  return { ...ENTITY_FORM_DEFAULTS }
+}
+
+/* ------------------------------------------------------------------ */
+/* 四、表单校验（任务卡 §3.2 要求；必填规则取自旧弹窗 placeholder 标注）   */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -241,7 +299,7 @@ export function validateEntityForm(form: Partial<EntityFormModel>): FieldCheckRe
 }
 
 /* ------------------------------------------------------------------ */
-/* 四、保存载荷组装（后端 save 凭 seqId 分流增改；update 为选择性更新）     */
+/* 五、保存载荷组装（后端 save 凭 seqId 分流增改；update 为选择性更新）     */
 /* ------------------------------------------------------------------ */
 
 /** relevanceEntity 归一：空串归一为 null（后端 relevance_entity 为 BIGINT，旧版传空串依赖数据库宽松转换） */
@@ -256,13 +314,14 @@ function toRelevanceValue(value: unknown): number | string | null {
  * 印章保存载荷（新增/编辑均走 POST /sealSetting/save）
  * 新增态六字段（对齐旧 onAddSeal 的 sealInfo 模板）；编辑态带 seqId（后端 save:33-36 分流至 update）；
  * 旧版编辑回传整行（含 createTime 等只读字段），新实现按 updateByPrimaryKeySelective 语义仅传业务字段
+ * 铁律④：seqId 经 isValidSeqId 显式判定，空串按新增态处理，不把 `{ seqId: '' }` 发往后端 Long 字段
  */
 export function buildSealSavePayload(
   form: SealFormModel,
   seqId?: number | string | null
 ): SealSettingPayload {
   return {
-    ...(seqId != null ? { seqId } : {}),
+    ...(isValidSeqId(seqId) ? { seqId } : {}),
     sealCode: form.sealCode,
     sealName: form.sealName,
     sealType: form.sealType,
@@ -275,13 +334,14 @@ export function buildSealSavePayload(
 /**
  * 签章主体保存载荷（新增/编辑均走 POST /EntitySetting/save）
  * 新增态五字段（对齐旧 onAddEntity 的 entityInfo 模板）；编辑态带 seqId
+ * 铁律④：seqId 经 isValidSeqId 显式判定，空串按新增态处理
  */
 export function buildEntitySavePayload(
   form: EntityFormModel,
   seqId?: number | string | null
 ): EntitySettingPayload {
   return {
-    ...(seqId != null ? { seqId } : {}),
+    ...(isValidSeqId(seqId) ? { seqId } : {}),
     orgId: form.orgId,
     orgName: form.orgName,
     transactorName: form.transactorName,
@@ -302,34 +362,53 @@ export function buildSealRelevancePayload(
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、状态映射与操作显隐                                              */
+/* 六、状态映射与操作显隐                                              */
 /* ------------------------------------------------------------------ */
 
-/** 印章类别名称（复刻旧 SealSetting.vue:294-303 transformedSealList，未知类型回退"未知类型"） */
+/** 印章类别名称（复刻旧 SealSetting.vue:294-303 transformedSealList，未知类型回退"未知类型"）
+ *  铁律④：sealType 为包装类型 Integer，空值经 null→"" 到达前端，
+ *  裸 Number("") === 0 会误判为有效类别码，故先显式非空守卫，空值直接回退未知类型 */
 export function resolveSealTypeName(sealType: unknown): string {
-  const target = Number(sealType)
+  const target = toNumberOrNull(sealType)
+  if (target === null) {
+    return '未知类型'
+  }
   const matched = SEAL_TYPE_OPTIONS.find((item) => item.value === target)
   return matched ? matched.text : '未知类型'
 }
 
-/** 启停用状态判定（旧 SealSetting.vue:55-56 与 EntitySetting.vue:18-19 的 state == 1） */
+/** 启停用状态判定（旧 SealSetting.vue:55-56 与 EntitySetting.vue:18-19 的 state == 1；铁律④空串不误判） */
 export function isEnabledState(state: unknown): boolean {
-  return Number(state) === 1
+  return toNumberOrNull(state) === 1
 }
 
-/** 启停用状态文本（已启用 / 已停用） */
+/** 启停用状态文本（已启用 / 已停用；展示口径保持旧前端：state==1 已启用、其余已停用） */
 export function formatEnableState(state: unknown): string {
   return isEnabledState(state) ? '已启用' : '已停用'
 }
 
-/** 催办/撤销显隐（旧 SignFlowManage.vue:83-84 的 flowStatus == 1 签署中） */
-export function canUrgeOrRevokeSignFlow(flowStatus: unknown): boolean {
-  return Number(flowStatus) === 1
+/**
+ * 停用按钮显隐（T-0065 铁律④）
+ * state 非空且为 1（已启用）才渲染「停用」；state 为空串/空值时两个按钮都不渲染，
+ * 修复旧模板 `v-if="Number(row.state) === 1"` + `v-else` 把空态行误渲成可点击「启用」的缺陷
+ */
+export function canDisableRow(state: unknown): boolean {
+  return toNumberOrNull(state) === 1
 }
 
-/** 解约显隐（旧 SignFlowManage.vue:86 的 flowStatus == 2 已完成） */
+/** 启用按钮显隐：state 非空且为 0（已停用）才渲染「启用」；空串/空值不渲染 */
+export function canEnableRow(state: unknown): boolean {
+  return toNumberOrNull(state) === 0
+}
+
+/** 催办/撤销显隐（旧 SignFlowManage.vue:83-84 的 flowStatus == 1 签署中；铁律④空串为 false） */
+export function canUrgeOrRevokeSignFlow(flowStatus: unknown): boolean {
+  return toNumberOrNull(flowStatus) === 1
+}
+
+/** 解约显隐（旧 SignFlowManage.vue:86 的 flowStatus == 2 已完成；铁律④空串为 false） */
 export function canRescindSignFlow(flowStatus: unknown): boolean {
-  return Number(flowStatus) === 2
+  return toNumberOrNull(flowStatus) === 2
 }
 
 /** 文本截断（复刻旧 SignRecord.vue:290-295 与 SignFlowManage.vue:409-414 的 truncate） */

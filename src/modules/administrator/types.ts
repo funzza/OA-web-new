@@ -1,6 +1,6 @@
 /**
- * 行政后勤与快递收发管理模块类型与常量（任务卡 T-0026）
- * 线级契约类型统一定义于 src/api/administrator/index.ts，此处仅做 re-export 与
+ * 行政后勤与快递收发管理模块类型与常量（任务卡 T-0026，T-0065 加固）
+ * 线级契约类型统一定义于 src/api/administrator/types.ts，此处仅做 re-export 与
  * 查询参数/选项/表单默认值常量收敛（与 src/modules/financial/types.ts 同构）
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95
  */
@@ -9,6 +9,8 @@ export type {
   AdminVegetablesItem,
   AdminVegetablesPageParams,
   AdminVegetablesPayload,
+  MyParcelItem,
+  PaginatedRow,
   ParcelReceiveItem,
   ParcelExpressItem,
   ParcelPageParams,
@@ -23,11 +25,16 @@ export type {
 /* 一、食堂菜系（/administrator/vegeTables）                            */
 /* ------------------------------------------------------------------ */
 
-/** 菜系查询初始参数（对齐旧 vegetableEdit.vue:96-102 的 paramData，pageSize 固定 10） */
+/**
+ * 菜系查询初始参数（对齐旧 vegetableEdit.vue:96-102 的 paramData，pageSize 固定 10）
+ * LI-105：vageTableName 为旧前端原始拼写（契约零改动保留），vegetablesName 为后端
+ * AdminVegetablesController.java:58 实际读取键名，二者同时传递兜底菜名筛选
+ */
 export const DEFAULT_VEGETABLES_QUERY = {
   pageNo: 1,
   pageSize: 10,
   vageTableName: '',
+  vegetablesName: '',
   startTime: '',
   endTime: ''
 }
@@ -223,6 +230,23 @@ export interface ParcelTakeOutFormModel {
   payer: string
   payType: number | string
   remark: string
+}
+
+/**
+ * 行政寄件核实弹窗状态模型（对齐旧 Express.vue:577-604：parcelId 与 payer 两个 ref）
+ * 打开时按行回填，关闭/重开时经 createParcelVerifyState() 全量重置
+ */
+export interface ParcelVerifyStateModel {
+  /** 待核实的快递主键（行 parcelId） */
+  parcelId: number | string
+  /** 费用归属（打开时回填行原值） */
+  payer: string
+}
+
+/** 行政寄件核实弹窗状态初始值 */
+export const PARCEL_VERIFY_STATE_DEFAULTS: ParcelVerifyStateModel = {
+  parcelId: '',
+  payer: ''
 }
 
 /* ------------------------------------------------------------------ */

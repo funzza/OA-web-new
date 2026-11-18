@@ -1,5 +1,5 @@
 /**
- * 行政后勤与快递收发管理模块接口（任务卡 T-0026）
+ * 行政后勤与快递收发管理模块接口（任务卡 T-0026，T-0065 拆出 types.ts）
  * 覆盖路由：/administrator、/administrator/vegeTables、/administrator/myParcel、
  * /administrator/Receive、/administrator/Express、/administrator/MyReceive、/administrator/MYExpress
  * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
@@ -22,59 +22,28 @@
 
 import { http, downloadAndSaveBlob } from '@/core/http'
 import type { PageResult } from '@/types/api'
+import type {
+  AdminVegetablesItem,
+  AdminVegetablesPageParams,
+  AdminVegetablesPayload,
+  MyParcelItem,
+  ParcelAdminSignPayload,
+  ParcelClientPostPayload,
+  ParcelClientSignPayload,
+  ParcelEnteringPayload,
+  ParcelExpressItem,
+  ParcelPageParams,
+  ParcelReceiveItem,
+  ParcelVerifyPayload,
+  VegetablesPageResult
+} from './types'
+
+/** 精确 DTO 契约统一定位于 ./types，此处重导出保持既有导入路径兼容 */
+export * from './types'
 
 /* ------------------------------------------------------------------ */
 /* 一、食堂菜系管理（/administrator/vegeTables）                        */
 /* ------------------------------------------------------------------ */
-
-/**
- * 菜系行契约（POST /administrator/vegetables/info 的 pageInfo.list）
- * 字段对照后端 domain/AdminVegetables.java:12-35；
- * vegetablesDate 后端为 DATE 列，经 WebMvcConfigurer.java:102 序列化为 'yyyy-MM-dd HH:mm:ss' 字符串
- */
-export interface AdminVegetablesItem {
-  vegetablesId?: number | string
-  entId?: number | string
-  vegetablesName1?: string
-  vegetablesName2?: string
-  vegetablesName3?: string
-  vegetablesDate?: string | number
-  remark?: string
-  deleteMark?: number | string
-  createTime?: string
-  [key: string]: unknown
-}
-
-/**
- * 菜系分页查询参数（对齐旧 vegetableEdit.vue:96-102 的 paramData）
- * 注意：vageTableName 为旧前端原始拼写（后端实际读取 vegetablesName，且
- * AdminVegetablesMapper.xml:24-26 的名称条件被注释），按「接口契约零改动」原样保留
- */
-export interface AdminVegetablesPageParams {
-  pageNo?: number
-  pageSize?: number
-  vageTableName?: string
-  startTime?: string
-  endTime?: string
-  [key: string]: unknown
-}
-
-/** 菜系新增/修改请求体（对齐旧 vegetableEdit.vue:261-284 展平后的 dataInfo） */
-export interface AdminVegetablesPayload {
-  vegetablesId?: number | string | null
-  vegetablesName1: string
-  vegetablesName2: string
-  vegetablesName3: string
-  /** 旧版经 util.formatTimeStamp 转为毫秒时间戳，空值为 '' */
-  vegetablesDate: number | string
-  remark: string
-  [key: string]: unknown
-}
-
-/** 菜系分页响应结构（后端 AdminVegetablesServiceImpl.java:36-38 的 Result.data） */
-interface VegetablesPageResult {
-  pageInfo: PageResult<AdminVegetablesItem>
-}
 
 /**
  * 分页查询菜系列表
@@ -105,164 +74,23 @@ export function deleteVegetablesApi(vegetablesId: number | string): Promise<unkn
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、快递收发通用契约                                                  */
-/* ------------------------------------------------------------------ */
-
-/**
- * 收件行契约（ParcelReceiveVo.java:14-28）
- * department/owner/outMan 为后端关联查询出的名称字符串（DefReceiveDeliveryMapper.xml:21-28）
- */
-export interface ParcelReceiveItem {
-  parcelId?: number | string
-  entId?: number | string
-  department?: string
-  owner?: string
-  expressNumber?: string
-  /** 0 文件 / 1 物品 */
-  type?: number | string
-  inMan?: string
-  inDate?: string
-  /** 0 未取件 / 1 已取件 */
-  state?: number | string
-  outMan?: string
-  outDate?: string
-  userId?: number | string
-  payer?: string
-  /** 0 寄付 / 1 到付 */
-  payType?: number | string
-  remark?: string
-  [key: string]: unknown
-}
-
-/**
- * 寄件行契约（ParcelExpressVo.java:14-27）
- * department/sender/verifyMan 为后端关联查询出的名称字符串（DefExpressDeliveryMapper.xml:18-24）
- */
-export interface ParcelExpressItem {
-  parcelId?: number | string
-  department?: string
-  sender?: string
-  expressNumber?: string
-  /** 0 文件 / 1 物品 */
-  type?: number | string
-  sendTime?: string
-  /** 0 未确认 / 1 已确认 */
-  state?: number | string
-  verifyMan?: string
-  verifyDate?: string
-  payer?: string
-  /** 0 寄付 / 1 到付 */
-  payType?: number | string
-  remark?: string
-  [key: string]: unknown
-}
-
-/**
- * 快递分页查询参数（对齐旧 Receive.vue:254-266 / Express.vue:227-239 / MyReceive.vue:176-187 /
- * MyExpress.vue:154-167 的 paramData）
- * ownerName / departmentName 为旧 paramData 中未被模板绑定的冗余键，按「接口契约零改动」原样保留
- */
-export interface ParcelPageParams {
-  pageNo?: number
-  pageSize?: number
-  expressNumber?: string
-  /** 姓名/寄件人筛选（后端 owner） */
-  owner?: string
-  ownerName?: string
-  /** 部门筛选（后端 department） */
-  department?: string
-  departmentName?: string
-  /** 0 文件 / 1 物品 */
-  type?: string | number
-  /** 收件 0 未取件/1 已取件；寄件 0 未确认/1 已确认 */
-  state?: string | number
-  /** 备注关键词（仅个人寄件页使用） */
-  remark?: string
-  /** 我的快递页签标记：0 待收包裹 / 1 历史记录 */
-  flag?: string | number
-  /** 包裹关系：0 我的包裹 / 1 我代签收的 */
-  inOrOut?: string | number
-  inDateStart?: string
-  inDateEnd?: string
-  outDateStart?: string
-  outDateEnd?: string
-  [key: string]: unknown
-}
-
-/**
- * 行政收件录入 / 行政寄件录入请求体
- * 对照旧 Receive.vue:268-309 与 Express.vue:241-282 的 parcelDate；
- * owner/department 传选人弹窗返回的 userId/orgId（后端 DefParcelInfoDto.java:19-22 为 Long）
- */
-export interface ParcelEnteringPayload {
-  seqId?: number | string
-  expressNumber: string
-  owner: number | string
-  ownerName?: string
-  department: number | string
-  departmentName?: string
-  type: number | string
-  payer?: string
-  payType?: number | string
-  remark?: string
-  [key: string]: unknown
-}
-
-/** 行政代签收请求体（对齐旧 Receive.vue:641-646） */
-export interface ParcelAdminSignPayload {
-  seqId: number | string
-  userId: number | string
-  payer?: string
-  payType?: number | string
-  remark?: string
-  [key: string]: unknown
-}
-
-/** 行政寄件核实请求体（对齐旧 Express.vue:601-604） */
-export interface ParcelVerifyPayload {
-  seqId: number | string
-  payer?: string
-  [key: string]: unknown
-}
-
-/** 个人签收请求体（对齐旧 MyReceive.vue:366-371） */
-export interface ParcelClientSignPayload {
-  seqId: number | string
-  payer?: string
-  payType?: number | string
-  remark?: string
-  [key: string]: unknown
-}
-
-/** 个人寄件发起请求体（对齐旧 MyExpress.vue:169-198 的 parcelDate） */
-export interface ParcelClientPostPayload {
-  seqId?: number | string
-  expressNumber: string
-  owner: number | string
-  ownerName?: string
-  department: number | string
-  departmentName?: string
-  type: number | string
-  [key: string]: unknown
-}
-
-/* ------------------------------------------------------------------ */
-/* 三、我的快递（/administrator/myParcel）                              */
+/* 二、我的快递（/administrator/myParcel）                              */
 /* ------------------------------------------------------------------ */
 
 /**
  * 我的快递历史列表
  * 路径：POST /express/transceiver/myParcel/history
  * 对照旧 MyParcel.vue:258（旧版 param.flag 由页签决定：0 待收包裹 / 1 历史记录）
+ * 注意：该路径在后端不存在（LI-105 已登记），行契约按 MyParcelItem 做新旧双字段兼容兜底
  */
 export function fetchMyParcelHistoryApi(
   params?: ParcelPageParams
-): Promise<PageResult<ParcelReceiveItem>> {
-  return http.post<PageResult<ParcelReceiveItem>>('/express/transceiver/myParcel/history', params)
+): Promise<PageResult<MyParcelItem>> {
+  return http.post<PageResult<MyParcelItem>>('/express/transceiver/myParcel/history', params)
 }
 
 /* ------------------------------------------------------------------ */
-/* 四、行政收件管理（/administrator/Receive）                           */
+/* 三、行政收件管理（/administrator/Receive）                           */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -303,7 +131,7 @@ export function downloadReceiveApi(
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、行政寄件管理（/administrator/Express）                           */
+/* 四、行政寄件管理（/administrator/Express）                           */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -343,7 +171,7 @@ export function downloadExpressApi(
 }
 
 /* ------------------------------------------------------------------ */
-/* 六、删除（收件与寄件共用，后端 ExpressTransceiverController.java:262-263） */
+/* 五、删除（收件与寄件共用，后端 ExpressTransceiverController.java:262-263） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -356,7 +184,7 @@ export function removeParcelApi(parcelId: number | string): Promise<unknown> {
 }
 
 /* ------------------------------------------------------------------ */
-/* 七、个人收件（/administrator/MyReceive）                             */
+/* 六、个人收件（/administrator/MyReceive）                             */
 /* ------------------------------------------------------------------ */
 
 /** 待领取收件列表（POST /express/transceiver/unTake，后端 :277-278） */
@@ -384,7 +212,7 @@ export function clientSignParcelApi(data: ParcelClientSignPayload): Promise<unkn
 }
 
 /* ------------------------------------------------------------------ */
-/* 八、个人寄件（/administrator/MYExpress）                             */
+/* 七、个人寄件（/administrator/MYExpress）                             */
 /* ------------------------------------------------------------------ */
 
 /** 待确认寄件列表（POST /express/transceiver/unConfirmed，后端 :292-293） */

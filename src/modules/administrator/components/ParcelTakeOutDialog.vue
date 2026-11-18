@@ -7,21 +7,23 @@
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { StaffItem } from '@/api/staff'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
-import { adminSignParcelApi } from '@/api/administrator'
-import { buildAdminSignPayload, validateAdminSignForm } from '../composables/administratorPure'
+import { adminSignParcelApi, type ParcelReceiveItem } from '@/api/administrator'
 import {
-  PARCEL_TAKE_OUT_FORM_DEFAULTS,
-  PAY_TYPE_OPTIONS,
-  type ParcelTakeOutFormModel
-} from '../types'
+  buildAdminSignPayload,
+  createParcelTakeOutForm,
+  readPickedStaff,
+  validateAdminSignForm
+} from '../composables/administratorPure'
+import { PAY_TYPE_OPTIONS, type ParcelTakeOutFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
-    /** 待代取件的行数据 */
-    row?: Record<string, unknown> | null
+    /** 待代取件的行数据（行政收件未取件行，ParcelReceiveVo 契约） */
+    row?: ParcelReceiveItem | null
   }>(),
   {
     row: null
@@ -41,7 +43,7 @@ const visible = computed({
 const dialogTitle = '代取件'
 
 /** 表单模型 */
-const form = reactive<ParcelTakeOutFormModel>({ ...PARCEL_TAKE_OUT_FORM_DEFAULTS })
+const form = reactive<ParcelTakeOutFormModel>(createParcelTakeOutForm())
 
 /** 选人弹窗显隐 */
 const staffPickerVisible = ref(false)
@@ -57,15 +59,16 @@ watch(
   () => [props.modelValue, props.row],
   () => {
     if (!props.modelValue) return
+    // 铁律⑤：先经全量重置工厂清空全部字段（含 outMan/outManName），再按行回填
+    Object.assign(form, createParcelTakeOutForm())
     const row = props.row
-    Object.assign(form, PARCEL_TAKE_OUT_FORM_DEFAULTS)
     if (row) {
-      form.seqId = (row.parcelId as number | string) ?? null
-      form.expressNumber = String(row.expressNumber ?? '')
-      form.owner = String(row.owner ?? '')
-      form.payType = (row.payType as number | string) ?? ''
-      form.payer = String(row.payer ?? '')
-      form.remark = String(row.remark ?? '')
+      form.seqId = row.parcelId ?? null
+      form.expressNumber = row.expressNumber ?? ''
+      form.owner = row.owner ?? ''
+      form.payType = row.payType ?? ''
+      form.payer = row.payer ?? ''
+      form.remark = row.remark ?? ''
     }
   },
   { immediate: true }
@@ -77,11 +80,11 @@ function handleOpenStaffPicker() {
 }
 
 /** 选人确认回填 outMan=userId、outManName=staffName（对齐旧 Receive.vue:570-574） */
-function handleStaffConfirm(selection: unknown) {
-  const staff = selection as { staffName?: string; userId?: number | string } | null
+function handleStaffConfirm(selection: StaffItem | StaffItem[]) {
+  const staff = readPickedStaff(selection)
   if (staff) {
-    form.outMan = staff.userId ?? ''
-    form.outManName = staff.staffName ?? ''
+    form.outMan = staff.userId
+    form.outManName = staff.staffName
   }
   staffPickerVisible.value = false
 }
@@ -127,7 +130,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="620px"
     :confirm-loading="submitting"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="130px">

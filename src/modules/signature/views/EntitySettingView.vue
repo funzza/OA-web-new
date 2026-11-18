@@ -19,7 +19,12 @@ import {
   pageEntitySettingApi,
   type EntitySettingItem
 } from '@/api/signature'
-import { formatEnableState } from '../composables/signaturePure'
+import {
+  canDisableRow,
+  canEnableRow,
+  formatEnableState,
+  isValidSeqId
+} from '../composables/signaturePure'
 import { DEFAULT_ENTITY_SETTING_QUERY } from '../types'
 
 /** 查询参数（对齐旧 EntitySetting.vue:92-95 的 paramData，无筛选项） */
@@ -67,8 +72,10 @@ function handleDialogSaved() {
   void loadData()
 }
 
-/** 停用（旧 :261-270 disableEntity，确认后调接口并刷新；失败时保持原状态，LI-104-③） */
+/** 停用（旧 :261-270 disableEntity，确认后调接口并刷新；失败时保持原状态，LI-104-③）
+ *  铁律④：seqId 为包装类型 Long，空串/null 不入后端 Long 字段，直接不发起 */
 async function handleDisable(row: EntitySettingItem) {
+  if (!isValidSeqId(row.seqId)) return
   try {
     await ElMessageBox.confirm('您确认要停用该签章主体嘛?', '提示', {
       confirmButtonText: '确定',
@@ -88,6 +95,7 @@ async function handleDisable(row: EntitySettingItem) {
 
 /** 启用（旧 :272-280 enableEntity，确认后调接口并刷新；失败时保持原状态，LI-104-③） */
 async function handleEnable(row: EntitySettingItem) {
+  if (!isValidSeqId(row.seqId)) return
   try {
     await ElMessageBox.confirm('您确认要启用该签章主体嘛?', '提示', {
       confirmButtonText: '确定',
@@ -107,6 +115,7 @@ async function handleEnable(row: EntitySettingItem) {
 
 /** 删除（旧 :282-291 onDeleteEntity，确认后调接口并刷新；失败时保持原状态，LI-104-③） */
 async function handleDelete(row: EntitySettingItem) {
+  if (!isValidSeqId(row.seqId)) return
   try {
     await ElMessageBox.confirm('您确认要删除该签章主体嘛？', '提示', {
       confirmButtonText: '确定',
@@ -162,15 +171,23 @@ onMounted(() => {
         <template #default="{ row }">
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+            <!-- T-0065 铁律④：state 非空且 ===1 显停用、非空且 ===0 显启用，空串/空值两个都不渲染 -->
             <el-button
-              v-if="Number(row.state) === 1"
+              v-if="canDisableRow(row.state)"
               link
               type="warning"
               @click="handleDisable(row)"
             >
               停用
             </el-button>
-            <el-button v-else link type="success" @click="handleEnable(row)">启用</el-button>
+            <el-button
+              v-else-if="canEnableRow(row.state)"
+              link
+              type="success"
+              @click="handleEnable(row)"
+            >
+              启用
+            </el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
           </div>
         </template>

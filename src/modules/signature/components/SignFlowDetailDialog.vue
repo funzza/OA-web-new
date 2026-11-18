@@ -32,14 +32,26 @@ const visible = computed({
   set: (val: boolean) => emit('update:modelValue', val)
 })
 
-/** 签署人列表（旧 SignFlowDetailModal.vue:99 的 items） */
-const signers = computed<SignFlowSigner[]>(() => props.detail?.signers ?? [])
+/**
+ * 签署人列表（旧 SignFlowDetailModal.vue:99 的 items）
+ * 铁律④：后端 null→"" 后子表可能是空串，Array.isArray 显式守卫后降级为空列表
+ */
+const signers = computed<SignFlowSigner[]>(() => {
+  const list = props.detail?.signers
+  return Array.isArray(list) ? list : []
+})
 
-/** 原件附件列表（旧 :105 的 originalAttachList） */
-const originalFiles = computed<SignAttachItem[]>(() => props.detail?.originalAttachList ?? [])
+/** 原件附件列表（旧 :105 的 originalAttachList；铁律④：同上 Array.isArray 守卫） */
+const originalFiles = computed<SignAttachItem[]>(() => {
+  const list = props.detail?.originalAttachList
+  return Array.isArray(list) ? list : []
+})
 
-/** 已签章附件列表（旧 :119 的 signedAttachList） */
-const signedFiles = computed<SignAttachItem[]>(() => props.detail?.signedAttachList ?? [])
+/** 已签章附件列表（旧 :119 的 signedAttachList；铁律④：同上 Array.isArray 守卫） */
+const signedFiles = computed<SignAttachItem[]>(() => {
+  const list = props.detail?.signedAttachList
+  return Array.isArray(list) ? list : []
+})
 
 /** 关联 OA 流程跳转（上抛父组件，LI-104-② 归一化在 signaturePure 完成） */
 function handleOpenFlow() {
@@ -57,13 +69,7 @@ function displayText(value: unknown): string {
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    title="签署流程详情"
-    width="760px"
-    :show-confirm="false"
-    :append-to-body="false"
-  >
+  <OaDialog v-model="visible" title="签署流程详情" width="760px" :show-confirm="false">
     <el-descriptions v-if="detail" :column="2" border>
       <el-descriptions-item label="签署流程主题：">
         {{ displayText(detail.signFlowTitle) }}

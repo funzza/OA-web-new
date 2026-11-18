@@ -6,20 +6,32 @@
  */
 
 import type {
+  AttendanceCalendarRow,
   AttendanceDetailItem,
   CheckinDayDataVo,
   HolidayCountInfo,
   HolidayRecordFormModel,
+  LeaveRecordCountInfo,
   ManuallyUsedVacationFormModel,
   SaveHolidayRecordPayload,
   SaveManuallyUsedVacationPayload,
   VacationDictItem
 } from '@/modules/crm-attendance/types'
-import { HOLIDAY_COUNT_KEYS } from '@/modules/crm-attendance/types'
+import { HOLIDAY_COUNT_KEYS, LEAVE_HOLIDAY_COUNT_KEYS } from '@/modules/crm-attendance/types'
 import type { DurationCheckResult } from '@/modules/crm-attendance/types'
 
 /** 考勤数据可检索的最早月份（旧 attendanceManage/index.vue:229 startMonth 硬编码业务规则） */
 export const ATTENDANCE_MIN_MONTH = '2024-09'
+
+/**
+ * 含补卡次数字段的考勤行（LI-099 双字段兼容约束）
+ * 后端真名为 replenishCardCount（AttendanceOverviewVo.java:240）；allegeCount 为旧前端
+ * 误写键名（后端 VO 无该字段），仅作兼容回填来源，不构成接口契约字段
+ */
+export interface ReplenishCardCountRow {
+  replenishCardCount?: number | string
+  allegeCount?: number | string
+}
 
 /** 时长校验提示文案（旧 VacationEdit.vue:180-185 ruleTexts） */
 const DURATION_REQUIRED_TEXT = '休假天数必须大于0'
@@ -119,9 +131,13 @@ export function validateOvertimeQueryRange(params: {
 
 /**
  * 有效截止日期必填校验（旧 VacationEdit.vue:463-466 checkData）
+ * 取值兼容两种形态：新增态 el-date-picker 的 yyyy-MM-dd 字符串、编辑态后端时间戳/日期串
  */
-export function validateCutOffDate(value: string | null | undefined): DurationCheckResult {
-  if (!value || value === '' || Number.isNaN(new Date(value).getTime())) {
+export function validateCutOffDate(value: number | string | null | undefined): DurationCheckResult {
+  if (value === '' || value === null || value === undefined) {
+    return { isOk: false, error: '请填写有效截止日期！' }
+  }
+  if (Number.isNaN(new Date(value).getTime())) {
     return { isOk: false, error: '请填写有效截止日期！' }
   }
   return { isOk: true, error: '' }
@@ -351,13 +367,14 @@ export function buildCalendarDayColumns(
 
 /**
  * 组装考勤日历行数据（旧 attendanceManage/index.vue:309-325 assemblyDetailData）
- * 每行写入 dataItem[date] = description，与动态列 prop=完整日期串对应
+ * 每行写入 row[date] = description，与动态列 prop=完整日期串对应；
+ * 行类型与 AttendanceCalendarTable.vue 的 rows 共用 AttendanceCalendarRow
  */
 export function assemblyCalendarRows(
   detailList?: AttendanceDetailItem[] | null
-): Array<Record<string, unknown>> {
+): AttendanceCalendarRow[] {
   return (detailList ?? []).map((item) => {
-    const row: Record<string, unknown> = {
+    const row: AttendanceCalendarRow = {
       staffName: item.staffName,
       orgName: item.orgName,
       stationName: item.stationName
@@ -370,27 +387,67 @@ export function assemblyCalendarRows(
 }
 
 /**
- * 按初始键过滤拷贝个人假期统计（旧 MyVacation.vue:427-431）
- * 仅拷贝 countInfo 已声明的键，忽略后端附加字段
+ * 数值字段归一（后端 Jackson2Object 全局 null → "" 陷阱防御，AGENTS.md §4 铁律 4）
+ * 严禁裸写 Number(val)：Number("")===0 会把「无数据」误算为 0；也严禁仅用 val ?? fallback
+ * （空串不触发 ??）。统一显式 `val !== '' && val != null` 非空守卫后转换，无法解析回退 fallback
  */
-export function mergeHolidayCountInfo(
-  defaults: HolidayCountInfo,
-  response: HolidayCountInfo | null | undefined
-): HolidayCountInfo {
-  const merged: HolidayCountInfo = { ...defaults }
-  const source = response ?? {}
-  for (const key of HOLIDAY_COUNT_KEYS) {
-    if (source[key] !== undefined) {
-      merged[key] = source[key]
+export function toSafeNumber(value: number | string | null | undefined, fallback = 0): number {
+  if (value === '' || value === null || value === undefined) return fallback
+  const num = Number(value)
+  return Number.isNaN(num) ? fallback : num
+}
+
+/**
+ * 按初始键过滤拷贝统计卡（旧 MyVacation.vue:427-431、LeaveRecord.vue:298-302 的按键过滤语义）
+ * 仅拷贝 defaults 已声明的键，忽略后端附加字段；响应缺省键保留初始值
+ */
+export function mergeCountInfoByKeys<T extends object>(
+  defaults: T,
+  response: Partial<T> | null | undefined,
+  keys: readonly (keyof T)[]
+): T {
+  const merged: T = { ...defaults }
+  for (const key of keys) {
+    const value = response?.[key]
+    if (value !== undefined) {
+      merged[key] = value
     }
   }
   return merged
 }
 
-/** 个人假期统计初始模型（旧 MyVacation.vue:302-318 countInfo） */
+/**
+ * 按初始键过滤拷贝个人假期统计（旧 MyVacation.vue:427-431）
+ * 仅拷贝 countInfo 已声明的键（HOLIDAY_COUNT_KEYS），忽略后端附加字段
+ */
+export function mergeHolidayCountInfo(
+  defaults: HolidayCountInfo,
+  response: HolidayCountInfo | null | undefined
+): HolidayCountInfo {
+  return mergeCountInfoByKeys(defaults, response, HOLIDAY_COUNT_KEYS)
+}
+
+/** 我的休假记录统计卡合并（旧 LeaveRecord.vue:298-302；键集 LEAVE_HOLIDAY_COUNT_KEYS） */
+export function mergeLeaveCountInfo(
+  defaults: LeaveRecordCountInfo,
+  response: HolidayCountInfo | null | undefined
+): LeaveRecordCountInfo {
+  return mergeCountInfoByKeys(defaults, response, LEAVE_HOLIDAY_COUNT_KEYS)
+}
+
+/** 我的假期统计卡初始模型（旧 MyVacation.vue:302-318 countInfo） */
 export function createHolidayCountInfo(): HolidayCountInfo {
   const info: HolidayCountInfo = { count: '', days: '' }
   for (const key of HOLIDAY_COUNT_KEYS) {
+    if (key !== 'count' && key !== 'days') info[key] = ''
+  }
+  return info
+}
+
+/** 我的休假记录统计卡初始模型（旧 LeaveRecord.vue:220-232 countInfo；键集 LEAVE_HOLIDAY_COUNT_KEYS） */
+export function createLeaveCountInfo(): LeaveRecordCountInfo {
+  const info: LeaveRecordCountInfo = { count: '', days: '' }
+  for (const key of LEAVE_HOLIDAY_COUNT_KEYS) {
     if (key !== 'count' && key !== 'days') info[key] = ''
   }
   return info
@@ -434,13 +491,21 @@ export function withPageIndexes<T>(list: T[] | null | undefined): Array<T & { in
 }
 
 /**
- * 补卡次数兼容归一（审查建议项）
+ * 补卡次数兼容归一（LI-099 审查建议项）
  * 后端真实字段为 replenishCardCount（AttendanceOverviewVo.java:240），旧前端误写
- * allegeCount 导致该列恒空；此处在后端真名缺失时兼容旧键名，保证列不空
+ * allegeCount 导致该列恒空；此处在后端真名缺失时兼容旧键名，保证列不空。
+ * 空串防御：allegeCount 为 ""（后端 Jackson2Object 将 null 序列化为空串）或 null 时
+ * 不回填，严禁退化为裸 Number() 转换
  */
-export function normalizeReplenishCardCount<T extends Record<string, unknown>>(row: T): T {
-  if (row.replenishCardCount === undefined && row.allegeCount !== undefined) {
-    return { ...row, replenishCardCount: row.allegeCount }
+export function normalizeReplenishCardCount<T extends ReplenishCardCountRow>(row: T): T {
+  const allegeCount = row.allegeCount
+  if (
+    row.replenishCardCount === undefined &&
+    allegeCount !== undefined &&
+    allegeCount !== '' &&
+    allegeCount !== null
+  ) {
+    return { ...row, replenishCardCount: allegeCount }
   }
   return row
 }

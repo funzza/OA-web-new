@@ -35,13 +35,7 @@ const visible = computed({
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    :title="title"
-    width="600px"
-    :show-confirm="false"
-    :append-to-body="false"
-  >
+  <OaDialog v-model="visible" :title="title" width="600px" :show-confirm="false">
     <div v-if="files.length" class="attach-file-list">
       <div v-for="(item, index) in files" :key="index" class="file-item">
         <span class="file-name" :title="item.fileName">{{ item.fileName }}</span>

@@ -144,7 +144,7 @@ async function handleCancel(row: ParcelExpressItem) {
   } catch {
     return
   }
-  await removeParcelApi(row.parcelId as number | string)
+  await removeParcelApi(row.parcelId ?? '')
   ElMessage.success('取消成功')
   void loadData()
 }

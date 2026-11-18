@@ -17,20 +17,18 @@
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { StaffItem } from '@/api/staff'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import { adminEnterParcelApi, adminPostParcelApi } from '@/api/administrator'
 import {
   buildParcelEnteringPayload,
   buildParcelPostPayload,
+  createParcelEntryForm,
+  readPickedStaff,
   validateParcelEntryForm
 } from '../composables/administratorPure'
-import {
-  PARCEL_ENTRY_FORM_DEFAULTS,
-  PARCEL_TYPE_OPTIONS,
-  PAY_TYPE_OPTIONS,
-  type ParcelEntryFormModel
-} from '../types'
+import { PARCEL_TYPE_OPTIONS, PAY_TYPE_OPTIONS, type ParcelEntryFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -56,7 +54,7 @@ const visible = computed({
 const dialogTitle = '添加快递包裹信息'
 
 /** 表单模型 */
-const form = reactive<ParcelEntryFormModel>({ ...PARCEL_ENTRY_FORM_DEFAULTS })
+const form = reactive<ParcelEntryFormModel>(createParcelEntryForm())
 
 /** 选人弹窗显隐 */
 const staffPickerVisible = ref(false)
@@ -75,7 +73,8 @@ const showPayer = computed(() =>
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) Object.assign(form, PARCEL_ENTRY_FORM_DEFAULTS)
+    // 铁律⑤：每次打开经全量重置工厂重建全部字段，杜绝残留上一记录主键/选人/附件
+    if (val) Object.assign(form, createParcelEntryForm())
   }
 )
 
@@ -88,18 +87,13 @@ function handleOpenStaffPicker() {
  * 选人确认回填：owner=userId、ownerName=staffName、department=orgId、departmentName=orgName
  * 对齐旧 Receive.vue:551-568 与 Express.vue:516-532 的 onUserRowClick
  */
-function handleStaffConfirm(selection: unknown) {
-  const staff = selection as {
-    staffName?: string
-    userId?: number | string
-    orgId?: number | string
-    orgName?: string
-  } | null
+function handleStaffConfirm(selection: StaffItem | StaffItem[]) {
+  const staff = readPickedStaff(selection)
   if (staff) {
-    form.owner = staff.userId ?? ''
-    form.ownerName = staff.staffName ?? ''
-    form.department = staff.orgId ?? ''
-    form.departmentName = staff.orgName ?? ''
+    form.owner = staff.userId
+    form.ownerName = staff.staffName
+    form.department = staff.orgId
+    form.departmentName = staff.orgName
   }
   staffPickerVisible.value = false
 }
@@ -140,7 +134,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="620px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="130px">

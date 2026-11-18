@@ -22,7 +22,7 @@ import {
   pageAttenRecordApi,
   type AttenRecordItem
 } from '@/api/crm/attendance'
-import { clampPageNo, formatDateYmd } from '../composables/crmAttendancePure'
+import { clampPageNo, formatDateYmd, toSafeNumber } from '../composables/crmAttendancePure'
 
 const router = useRouter()
 
@@ -59,13 +59,10 @@ async function loadData() {
     const rows = pageInfo?.list ?? []
     // 页内序号回填（旧 :229-231）
     list.value = rows.map((row, idx) => ({ ...row, ordNum: idx + 1 }))
-    total.value = Number(pageInfo?.total ?? 0)
-    if (
-      param.pageNo > 1 &&
-      Number(pageInfo?.pages ?? 0) > 0 &&
-      param.pageNo > Number(pageInfo?.pages)
-    ) {
-      param.pageNo = clampPageNo(param.pageNo, Number(pageInfo?.pages))
+    total.value = toSafeNumber(pageInfo?.total)
+    const pages = toSafeNumber(pageInfo?.pages)
+    if (param.pageNo > 1 && pages > 0 && param.pageNo > pages) {
+      param.pageNo = clampPageNo(param.pageNo, pages)
       await loadData()
     }
   } catch {
@@ -112,11 +109,21 @@ async function handleExport() {
 /**
  * 行点击跳转流程详情（旧 :237-265 rowClicked）
  * recordType：1 外出 / 2 考勤异常 / 3 出差 / 4 休假；未匹配时路径为 /flow/（落入建设中兜底）
+ * OaTable 的 row-click 入参为宽类型（src/components/table/OaTable.vue:49），
+ * 此处经类型守卫收敛为 AttenRecordItem，并对 recordType 做空串防御
  */
+function isAttenRecordRow(raw: unknown): raw is AttenRecordItem {
+  return typeof raw === 'object' && raw !== null
+}
+
 function handleRowClick(row: unknown) {
-  const record = row as AttenRecordItem
-  const basePath = RECORD_TYPE_FLOW_PATH[Number(record.recordType)] ?? '/flow/'
-  router.push(`${basePath}?wfInstId=${record.wfInstId ?? ''}`)
+  if (!isAttenRecordRow(row)) return
+  const recordType = row.recordType
+  const basePath =
+    recordType === '' || recordType === null || recordType === undefined
+      ? '/flow/'
+      : (RECORD_TYPE_FLOW_PATH[toSafeNumber(recordType)] ?? '/flow/')
+  router.push(`${basePath}?wfInstId=${row.wfInstId ?? ''}`)
 }
 
 onMounted(loadData)

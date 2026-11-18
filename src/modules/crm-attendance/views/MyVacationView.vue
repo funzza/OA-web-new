@@ -16,6 +16,8 @@
 import { onMounted } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { useMyVacation } from '../composables/useMyVacation'
+import type { HolidayCountInfo } from '@/api/crm/attendance'
+import type { MyVacationTabKey } from '../types'
 
 const {
   activeTab,
@@ -36,7 +38,7 @@ const {
 } = useMyVacation()
 
 /** 已休假期 13 类标签（旧 :23-60；type10/type9 顺序与旧模板一致） */
-const USED_HOLIDAY_LABELS: Array<{ key: string; label: string }> = [
+const USED_HOLIDAY_LABELS: Array<{ key: keyof HolidayCountInfo; label: string }> = [
   { key: 'usedHolidayType1', label: '评优奖励' },
   { key: 'usedHolidayType2', label: '事假' },
   { key: 'usedHolidayType3', label: '病假' },
@@ -73,8 +75,12 @@ const RESIDUE_MAP = {
 } as const
 
 /** Tab 切换（旧 :85-89 按钮组：休假记录 / 销假记录 / 我的假期） */
+function isMyVacationTabKey(value: unknown): value is MyVacationTabKey {
+  return value === 'leave' || value === 'vacation' || value === 'resumption'
+}
+
 function handleTabChange(value: unknown) {
-  if (value === 'leave' || value === 'vacation' || value === 'resumption') {
+  if (isMyVacationTabKey(value)) {
     switchTab(value)
   }
 }

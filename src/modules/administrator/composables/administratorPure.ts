@@ -1,16 +1,22 @@
 /**
- * 行政后勤与快递收发管理模块纯函数（任务卡 T-0026 §3.2）
+ * 行政后勤与快递收发管理模块纯函数（任务卡 T-0026 §3.2，T-0065 加固）
  * 全部为无副作用纯函数，供视图与弹窗组件复用，便于单测
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95
  *
  * LI-101 落实：
  * - ③ 日期范围与查询参数统一经纯函数组装，查询/切页签的 pageNo 重置由视图层负责；
  * - ④ 导出参数经 buildDownloadParams 组装后交 Blob 下载，不再拼明文 token URL。
+ * T-0065 加固：
+ * - buildDownloadParams / assignSerialNumbers 改用具名接口，清除宽松索引签名伪类型；
+ * - LI-105 我的快递待取列表新旧双字段兼容兜底（pickMyParcel* 系列）；
+ * - 铁律⑤ 6 个表单弹窗全量重置工厂（create*Form / createParcelVerifyState）。
  */
 
 import type {
   AdminVegetablesPageParams,
   AdminVegetablesPayload,
+  MyParcelItem,
+  PaginatedRow,
   ParcelAdminSignPayload,
   ParcelClientPostPayload,
   ParcelClientSignPayload,
@@ -18,12 +24,25 @@ import type {
   ParcelPageParams,
   ParcelVerifyPayload
 } from '@/api/administrator'
+import type { StaffItem } from '@/api/staff'
 import {
   DEFAULT_MY_EXPRESS_QUERY,
   DEFAULT_MY_PARCEL_QUERY,
   DEFAULT_MY_RECEIVE_QUERY,
   DEFAULT_PARCEL_PAGE_QUERY,
-  DEFAULT_VEGETABLES_QUERY
+  DEFAULT_VEGETABLES_QUERY,
+  MY_POST_FORM_DEFAULTS,
+  MY_RECEIVE_SIGN_FORM_DEFAULTS,
+  PARCEL_ENTRY_FORM_DEFAULTS,
+  PARCEL_TAKE_OUT_FORM_DEFAULTS,
+  PARCEL_VERIFY_STATE_DEFAULTS,
+  VEGETABLE_FORM_DEFAULTS,
+  type MyPostFormModel,
+  type MyReceiveSignFormModel,
+  type ParcelEntryFormModel,
+  type ParcelTakeOutFormModel,
+  type ParcelVerifyStateModel,
+  type VegetableFormModel
 } from '../types'
 
 /** 表单校验结果 */
@@ -151,8 +170,9 @@ export function buildMyExpressQuery(raw: Partial<ParcelPageParams>): ParcelPageP
 /**
  * 构造导出查询参数：透传当前查询对象全量（含 pageNo/pageSize）
  * 等价旧 util.obj2String(this.param)（旧 Receive.vue:513 / Express.vue:477）
+ * 入参出参均为具名接口 ParcelPageParams（T-0065：清除宽松索引签名伪类型）
  */
-export function buildDownloadParams(query: Record<string, unknown>): Record<string, unknown> {
+export function buildDownloadParams(query: ParcelPageParams): ParcelPageParams {
   return { ...query }
 }
 
@@ -351,10 +371,134 @@ export function canOperateParcelRow(row: { state?: number | string } | null | un
 /**
  * 序号列赋值（对齐旧各页 `parcelList[i].serialNumber = i + 1` 的页内序号语义）
  * 返回新数组，不修改入参
+ * 泛型约束为具名接口 PaginatedRow（T-0065：清除宽松索引签名伪类型），
+ * 快递收发各行（parcelId）与菜系行（vegetablesId）均满足该契约
  */
-export function assignSerialNumbers<T extends Record<string, unknown>>(
+export function assignSerialNumbers<T extends PaginatedRow>(
   list: T[] | null | undefined
 ): Array<T & { serialNumber: number }> {
   const rows = Array.isArray(list) ? list : []
   return rows.map((item, index) => ({ ...item, serialNumber: index + 1 }))
+}
+
+/* ------------------------------------------------------------------ */
+/* 五、我的快递新旧双字段兼容兜底（LI-105）                              */
+/* ------------------------------------------------------------------ */
+
+/** 行内文本取值：null/undefined/纯空白串统一为空串（铁律④：后端 null 序列化为 ''） */
+function readRowText(value: string | number | null | undefined): string {
+  return isEmptyValue(value) ? '' : String(value)
+}
+
+/**
+ * 我的快递-快递单号列取值（LI-105 双字段兼容兜底）
+ * 取值优先级：expressNumber → trackNumber → deliveryNo，全空返回空串
+ * （表格经 formatCellText 显示 '/'）。
+ * 三级字段中仅 expressNumber 已按后端 administrative/dto/ParcelReceiveVo.java:12-29
+ * 核实为真实返回字段；trackNumber 与 deliveryNo 为 LI-105 台账条目
+ * （docs/legacy-issues.md:145）登记的兼容目标字段名，实测当前后端快照与旧前端 src/
+ * 均零命中，仅作防御性别名回退，第三级回退不改变真实展示口径
+ */
+export function pickMyParcelExpressNumber(row: MyParcelItem | null | undefined): string {
+  if (!row) return ''
+  return (
+    readRowText(row.expressNumber) || readRowText(row.trackNumber) || readRowText(row.deliveryNo)
+  )
+}
+
+/**
+ * 我的快递-快递公司列取值（LI-105 双字段兼容兜底）
+ * 取值优先级：courierCompany → expressSimpleName，全空返回空串。
+ * 二者均为 LI-105 台账条目（docs/legacy-issues.md:145）登记的兼容目标字段名，
+ * 实测当前后端快照与旧前端 src/ 均零命中，仅作防御性别名回退；
+ * 当前表格无快递公司列（旧页同样没有），该函数作为契约兼容取用入口保留并覆以单测
+ */
+export function pickMyParcelCourierCompany(row: MyParcelItem | null | undefined): string {
+  if (!row) return ''
+  return readRowText(row.courierCompany) || readRowText(row.expressSimpleName)
+}
+
+/**
+ * 我的快递-录入/到达时间列取值（LI-105 双字段兼容兜底）
+ * 取值优先级：inDate → arrivalTime → receiveDate，全空返回空串。
+ * 三级字段中仅 inDate 已按后端 administrative/dto/ParcelReceiveVo.java:12-29
+ * 核实为真实返回字段；arrivalTime 与 receiveDate 为 LI-105 台账条目
+ * （docs/legacy-issues.md:145）登记的兼容目标字段名，实测当前后端快照与旧前端 src/
+ * 均零命中，仅作防御性别名回退，第三级回退不改变真实展示口径
+ */
+export function pickMyParcelArrivalTime(row: MyParcelItem | null | undefined): string {
+  if (!row) return ''
+  return readRowText(row.inDate) || readRowText(row.arrivalTime) || readRowText(row.receiveDate)
+}
+
+/* ------------------------------------------------------------------ */
+/* 六、弹窗表单全量重置工厂（加固铁律⑤：重开不得残留上一记录状态）         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 以下 6 个工厂对应本模块全部表单弹窗（MyPostDialog / MyReceiveSignDialog /
+ * ParcelEntryDialog / ParcelTakeOutDialog / ParcelVerifyDialog / VegetableEditDialog）。
+ * 旧实现以 `Object.assign(form, *_FORM_DEFAULTS)` 局部覆盖，一旦默认常量缺键即残留
+ * 上一记录的主键 seqId、取件人或附件状态；改为工厂函数每次返回**全部字段**的新对象，
+ * 保证新增/编辑弹窗每次重开都从干净模型起步（默认值仍以 types.ts 常量为唯一来源）
+ */
+
+/** 个人寄件发起弹窗表单全量重置工厂 */
+export function createMyPostForm(): MyPostFormModel {
+  return { ...MY_POST_FORM_DEFAULTS }
+}
+
+/** 个人收件确认取出弹窗表单全量重置工厂 */
+export function createMyReceiveSignForm(): MyReceiveSignFormModel {
+  return { ...MY_RECEIVE_SIGN_FORM_DEFAULTS }
+}
+
+/** 行政收件/寄件录入弹窗表单全量重置工厂 */
+export function createParcelEntryForm(): ParcelEntryFormModel {
+  return { ...PARCEL_ENTRY_FORM_DEFAULTS }
+}
+
+/** 行政代取件弹窗表单全量重置工厂 */
+export function createParcelTakeOutForm(): ParcelTakeOutFormModel {
+  return { ...PARCEL_TAKE_OUT_FORM_DEFAULTS }
+}
+
+/** 行政寄件核实弹窗状态全量重置工厂 */
+export function createParcelVerifyState(): ParcelVerifyStateModel {
+  return { ...PARCEL_VERIFY_STATE_DEFAULTS }
+}
+
+/** 菜系添加/编辑弹窗表单全量重置工厂 */
+export function createVegetableForm(): VegetableFormModel {
+  return { ...VEGETABLE_FORM_DEFAULTS }
+}
+
+/* ------------------------------------------------------------------ */
+/* 七、选人弹窗回传读取（铁律①：守卫收敛替代 as 强转）                     */
+/* ------------------------------------------------------------------ */
+
+/** 选人弹窗确认回传的员工字段（owner=userId、ownerName=staffName、department=orgId、departmentName=orgName） */
+export interface PickedStaff {
+  staffName: string
+  userId: number | string
+  orgId: number | string
+  orgName: string
+}
+
+/**
+ * 从 OaStaffPickerDialog 的 confirm 回传值中读取单选员工
+ * 单选模式下回传 StaffItem；userId 未在 StaffItem 接口声明（后端 StaffHandler 经索引签名携带），
+ * 按铁律①以 typeof 守卫收敛为 number | string，严禁 as 强转糊弄编译器
+ */
+export function readPickedStaff(selection: StaffItem | StaffItem[]): PickedStaff | null {
+  const row = Array.isArray(selection) ? selection[0] : selection
+  if (!row) return null
+  const userId = row.userId
+  if (typeof userId !== 'number' && typeof userId !== 'string') return null
+  return {
+    staffName: row.staffName,
+    userId,
+    orgId: row.orgId ?? '',
+    orgName: row.orgName ?? ''
+  }
 }

@@ -17,6 +17,7 @@ import {
   buildHolidayRecordPayload,
   createHolidayRecordFormModel,
   formatEditDate,
+  toSafeNumber,
   validateHolidayRecordForm
 } from '../composables/crmAttendancePure'
 import {
@@ -87,9 +88,9 @@ function handleStaffSelected(staff: { staffId: number | string; staffName: strin
 
 onMounted(fetchData)
 
-/** 休假天数负数标红（旧 :44-46 slot：holDay<0 时红色） */
+/** 休假天数负数标红（旧 :44-46 slot：holDay<0 时红色；空串防御避免 Number("")===0 误判） */
 function dayClass(row: HolidayRecordItem): string {
-  return Number(row.holDay) < 0 ? 'day-negative' : ''
+  return toSafeNumber(row.holDay) < 0 ? 'day-negative' : ''
 }
 </script>
 

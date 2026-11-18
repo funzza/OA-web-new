@@ -10,7 +10,7 @@
 import { computed, ref, watch } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { pageEntitySettingApi, type EntitySettingItem } from '@/api/signature'
-import { formatEnableState } from '../composables/signaturePure'
+import { formatEnableState, isValidSeqId } from '../composables/signaturePure'
 
 const props = withDefaults(
   defineProps<{
@@ -54,27 +54,28 @@ async function loadData() {
   }
 }
 
-/** 行点选（单选，对齐旧 onRowClicked/updateSelection 语义） */
+/** 行点选（单选，对齐旧 onRowClicked/updateSelection 语义）
+ *  铁律④：主体 seqId 为包装类型 Long，空串/null 不入选中态，避免空串通过确认守卫被回传 */
+function selectRow(row: EntitySettingItem) {
+  selectedSeqId.value = isValidSeqId(row.seqId) ? row.seqId : null
+}
+
+/** 表格行点击（与 radio 列同一单选语义） */
 function handleRowClick(row: EntitySettingItem) {
-  selectedSeqId.value = row.seqId ?? null
+  selectRow(row)
 }
 
 /** 确定：回传选中主体 seqId；未选中时不动作（对齐 OaStaffPickerDialog onConfirm 守卫） */
 function handleConfirm() {
-  if (selectedSeqId.value == null) return
-  emit('confirm', selectedSeqId.value)
+  const selected = selectedSeqId.value
+  if (!isValidSeqId(selected)) return
+  emit('confirm', selected)
   visible.value = false
 }
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    title="选择签章主体"
-    width="720px"
-    :append-to-body="false"
-    @confirm="handleConfirm"
-  >
+  <OaDialog v-model="visible" title="选择签章主体" width="720px" @confirm="handleConfirm">
     <el-table
       v-loading="loading"
       :data="entityList"
@@ -89,7 +90,7 @@ function handleConfirm() {
           <el-radio
             :model-value="row.seqId === selectedSeqId"
             :label="true"
-            @click.stop="selectedSeqId = row.seqId ?? null"
+            @click.stop="selectRow(row)"
           >
             <span />
           </el-radio>

@@ -103,6 +103,25 @@ function handleStaffSelected(staff: { staffId: number | string; staffName: strin
   form.value.staffName = staff.staffName
 }
 
+/**
+ * 编辑回填前归一化有效截止日期（旧 VacationEdit.vue:496-505）
+ * 旧页在列表拉取后即把每条记录 cutOffDate 归一化为 yyyy-MM-dd 字符串
+ * （非 '' → util.formatTime(cutOffDate,'yyyy-MM-dd')；'' → util.formatTime(editDate,'yyyy') + '-12-31'），
+ * 归一化后的记录随后才进入 updateCarMessage 同名键回填。
+ * 弹窗日期控件 value-format='YYYY-MM-DD' 经 dayjs(val, 'YYYY-MM-DD') 解析
+ * （element-plus time-picker/src/utils.mjs:35-36），仅接受该格式字符串：
+ * 直接拷入后端毫秒时间戳或空串会解析失败、输入框渲染空白，故回填前必须归一。
+ * 归一化规则与表格「有效截止日期」列同源（formatCutOffDateDisplay），仅本页
+ * （加班评优假）存在该字段与口径，外派调休假/已休假期两页零影响；
+ * 保存侧仍转毫秒时间戳（buildHolidayRecordPayload，与旧 :431 一致，语义不变）
+ */
+function openEditWithNormalizedCutOffDate(row: HolidayRecordItem): void {
+  openEdit({
+    ...row,
+    cutOffDate: formatCutOffDateDisplay(row.cutOffDate, row.editDate)
+  })
+}
+
 onMounted(fetchData)
 </script>
 
@@ -189,7 +208,9 @@ onMounted(fetchData)
       </el-table-column>
       <el-table-column label="操作" width="130" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="primary" @click="openEditWithNormalizedCutOffDate(row)">
+            编辑
+          </el-button>
           <el-button link type="danger" @click="removeRow(row)">删除</el-button>
         </template>
       </el-table-column>

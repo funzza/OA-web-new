@@ -8,19 +8,15 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
-import { clientSignParcelApi } from '@/api/administrator'
-import { buildClientSignPayload } from '../composables/administratorPure'
-import {
-  MY_RECEIVE_SIGN_FORM_DEFAULTS,
-  PAY_TYPE_OPTIONS,
-  type MyReceiveSignFormModel
-} from '../types'
+import { clientSignParcelApi, type ParcelReceiveItem } from '@/api/administrator'
+import { buildClientSignPayload, createMyReceiveSignForm } from '../composables/administratorPure'
+import { PAY_TYPE_OPTIONS, type MyReceiveSignFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
-    /** 待签收的行数据 */
-    row?: Record<string, unknown> | null
+    /** 待签收的行数据（个人收件待领取行，ParcelReceiveVo 契约） */
+    row?: ParcelReceiveItem | null
   }>(),
   {
     row: null
@@ -40,7 +36,7 @@ const visible = computed({
 const dialogTitle = '确认取件'
 
 /** 表单模型 */
-const form = reactive<MyReceiveSignFormModel>({ ...MY_RECEIVE_SIGN_FORM_DEFAULTS })
+const form = reactive<MyReceiveSignFormModel>(createMyReceiveSignForm())
 
 /** 提交中（按钮 loading） */
 const submitting = ref(false)
@@ -53,11 +49,12 @@ watch(
   () => [props.modelValue, props.row],
   () => {
     if (!props.modelValue) return
-    Object.assign(form, MY_RECEIVE_SIGN_FORM_DEFAULTS)
+    // 铁律⑤：先经全量重置工厂清空全部字段，再按行回填，杜绝残留上一记录的付费模式/备注
+    Object.assign(form, createMyReceiveSignForm())
     const row = props.row
     if (row) {
-      form.seqId = (row.parcelId as number | string) ?? null
-      form.expressNumber = String(row.expressNumber ?? '')
+      form.seqId = row.parcelId ?? null
+      form.expressNumber = row.expressNumber ?? ''
     }
   },
   { immediate: true }
@@ -98,7 +95,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="620px"
     :confirm-loading="submitting"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="300px">

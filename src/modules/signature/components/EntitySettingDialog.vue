@@ -4,16 +4,24 @@
  * 对照旧前端：src/views/signatureManagement/EntitySetting.vue:32-84,223-244
  * 落实：仅表单校验通过且保存接口成功后才关闭弹窗（旧 onAddEntityOk 无校验直接提交）；
  *       编辑态凭 seqId 判断（旧版新增/编辑均走 save，后端凭 seqId 分流）；
- *       修正旧弹窗标题与账号ID占位文案的复制残留（旧标题"添加印章"、账号ID占位"请输入印章编号"，
- *       按 D17 文案笔误修复先例处理，已在核对表登记）
- * 弹窗约定：OaDialog 以 append-to-body=false 内联挂载，校验采用纯函数 + ElMessage.warning
+ *       修正旧弹窗标题与账号ID占位文案的复制残留（旧标题恒为"添加印章"、账号ID占位"请输入印章编号"，
+ *       按 D17 文案笔误修复先例处理已在核对表登记）；
+ *       LI-107 裁定口径（docs/legacy-issues.md:147、docs/tasks/T-0065.md:85）：
+ *       标题按主键区分「新增签章主体/编辑签章主体」（严禁误写为"新增印章"）
+ * 弹窗约定：OaDialog 默认 teleport 挂载至 document.body（T-0065 清除内联 append-to-body=false），
+ *       校验采用纯函数 + ElMessage.warning；重开时经 createEntityForm() 全量重置表单
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { saveEntityApi, type EntitySettingItem } from '@/api/signature'
-import { buildEntitySavePayload, validateEntityForm } from '../composables/signaturePure'
-import { ENTITY_FORM_DEFAULTS, type EntityFormModel } from '../types'
+import {
+  buildEntitySavePayload,
+  createEntityForm,
+  isValidSeqId,
+  validateEntityForm
+} from '../composables/signaturePure'
+import { type EntityFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -36,13 +44,14 @@ const visible = computed({
   set: (val: boolean) => emit('update:modelValue', val)
 })
 
-/** 是否编辑态（凭主键 seqId 判断） */
-const isEdit = computed(() => Boolean(props.entity?.seqId))
+/** 是否编辑态（凭主键 seqId 判断；铁律④：isValidSeqId 显式判定，空串视为新增态） */
+const isEdit = computed(() => isValidSeqId(props.entity?.seqId))
 
-const dialogTitle = computed(() => (isEdit.value ? '编辑签章主体' : '添加签章主体'))
+// LI-107 裁定口径（docs/legacy-issues.md:147、docs/tasks/T-0065.md:85）：新增态标题为「新增签章主体」
+const dialogTitle = computed(() => (isEdit.value ? '编辑签章主体' : '新增签章主体'))
 
-/** 表单模型（编辑态整行回填，新增态用默认值） */
-const form = reactive<EntityFormModel>({ ...ENTITY_FORM_DEFAULTS })
+/** 表单模型（编辑态整行回填，新增态经 createEntityForm() 全量重置） */
+const form = reactive<EntityFormModel>(createEntityForm())
 
 /** 保存中（按钮 loading） */
 const saving = ref(false)
@@ -58,7 +67,8 @@ watch(
       form.transactorPhone = props.entity.transactorPhone ?? ''
       form.remark = props.entity.remark ?? ''
     } else {
-      Object.assign(form, ENTITY_FORM_DEFAULTS)
+      // 铁律⑤：全量重置，杜绝残留上一主体的主键、账号ID与备注
+      Object.assign(form, createEntityForm())
     }
   },
   { immediate: true }
@@ -91,7 +101,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="640px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="120px">

@@ -4,7 +4,7 @@
  * 对照旧前端：src/views/adminitstrator/vegetableEdit.vue:66-87,213-220,248-284
  * LI-101-③ 落实：旧 :80 使用未注册组件 vue-datepicker-local，新实现改用 el-date-picker
  * （value-format="YYYY-MM-DD"，clearable），保存时经 toVegetablesDatePayload 转为毫秒时间戳
- * 弹窗约定：OaDialog 以 append-to-body=false 内联挂载（仓库先例见 BankAccountDialog.vue:134），
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0065 铁律② 移除 append-to-body=false），
  * 校验采用纯函数 + ElMessage.warning（audit-bid/role-auth 各弹窗同款模式）
  */
 import { computed, reactive, ref, watch } from 'vue'
@@ -12,8 +12,12 @@ import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import type { AdminVegetablesItem } from '@/api/administrator'
 import { saveVegetablesApi, updateVegetablesApi } from '@/api/administrator'
-import { buildVegetablesPayload, validateVegetableForm } from '../composables/administratorPure'
-import { VEGETABLE_FORM_DEFAULTS, type VegetableFormModel } from '../types'
+import {
+  buildVegetablesPayload,
+  createVegetableForm,
+  validateVegetableForm
+} from '../composables/administratorPure'
+import type { VegetableFormModel } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -42,7 +46,7 @@ const isEdit = computed(() => Boolean(props.vegetable?.vegetablesId))
 const dialogTitle = computed(() => (isEdit.value ? '菜系编辑' : '菜系添加'))
 
 /** 表单模型（编辑态回填整行，新增态用默认值） */
-const form = reactive<VegetableFormModel>({ ...VEGETABLE_FORM_DEFAULTS })
+const form = reactive<VegetableFormModel>(createVegetableForm())
 
 /** 保存中（按钮 loading） */
 const saving = ref(false)
@@ -51,6 +55,8 @@ watch(
   () => [props.modelValue, props.vegetable],
   () => {
     if (!props.modelValue) return
+    // 铁律⑤：先经全量重置工厂清空全部字段（含主键 vegetablesId），再按行回填
+    Object.assign(form, createVegetableForm())
     const row = props.vegetable
     if (row) {
       form.vegetablesId = row.vegetablesId ?? null
@@ -59,8 +65,6 @@ watch(
       form.vegetablesName3 = row.vegetablesName3 ?? ''
       form.vegetablesDate = toDateInputValue(row.vegetablesDate)
       form.remark = row.remark ?? ''
-    } else {
-      Object.assign(form, VEGETABLE_FORM_DEFAULTS)
     }
   },
   { immediate: true }
@@ -113,7 +117,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="520px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="90px">

@@ -18,16 +18,18 @@ import {
   getHolidayCountApi,
   getVacationTypeDictApi,
   pageHolidayRecordApi,
-  type HolidayCountInfo,
   type VacationFlowRecordItem
 } from '@/api/crm/attendance'
 import {
   clampPageNo,
   getCurrentYearMonth,
   isPageJumpOk,
-  mergeHolidayCountInfo
+  mergeLeaveCountInfo,
+  toSafeNumber
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
 import type { DictValueItem } from '@/api/sys/dict'
+import type { LeaveRecordCountInfo } from '@/modules/crm-attendance/types'
+import { LEAVE_HOLIDAY_COUNT_KEYS } from '@/modules/crm-attendance/types'
 
 /** 休假记录"查看"跳转路径（旧 LeaveRecord.vue:337-342 showFlow） */
 const LEAVE_FLOW_PATH = '/flow/holiday?wfInstId='
@@ -61,10 +63,17 @@ function createInitialParams(): LeaveRecordParam {
   }
 }
 
-/** 统计卡初始键（旧 countInfo :220-232：count/days/holidayType1..9） */
-function createLeaveCountInfo(): HolidayCountInfo {
-  const info: HolidayCountInfo = { count: '', days: '' }
-  for (let i = 1; i <= 9; i += 1) info[`holidayType${i}`] = ''
+/**
+ * 统计卡初始键（旧 countInfo :220-232：count/days/holidayType1..9）
+ * holidayType1..9 为旧前端自有键（后端 HolidayCountDto.java:15-91 只下发
+ * usedHolidayType1..13，故这 9 项恒为空展示），按既有口径单独建模，
+ * 详见 modules/crm-attendance/types.ts 的 LeaveRecordCountInfo 说明
+ */
+function createLeaveCountInfo(): LeaveRecordCountInfo {
+  const info: LeaveRecordCountInfo = { count: '', days: '' }
+  for (const key of LEAVE_HOLIDAY_COUNT_KEYS) {
+    if (key !== 'count' && key !== 'days') info[key] = ''
+  }
   return info
 }
 
@@ -79,7 +88,7 @@ export function useLeaveRecordQuery() {
   const toPage = ref<number | string>('')
 
   /** 统计卡（旧 getCount 按键过滤拷贝） */
-  const countInfo = ref<HolidayCountInfo>(createLeaveCountInfo())
+  const countInfo = ref<LeaveRecordCountInfo>(createLeaveCountInfo())
 
   /** 时间段字典（旧 :252 getSmDictValByKeyCode('dateMod')） */
   const dateTypeList = ref<DictValueItem[]>([])
@@ -99,7 +108,7 @@ export function useLeaveRecordQuery() {
 
   async function loadCount(): Promise<void> {
     const count = await getHolidayCountApi({ ...param })
-    countInfo.value = mergeHolidayCountInfo(createLeaveCountInfo(), count)
+    countInfo.value = mergeLeaveCountInfo(createLeaveCountInfo(), count)
   }
 
   async function loadData(): Promise<void> {
@@ -114,9 +123,9 @@ export function useLeaveRecordQuery() {
         index: idx + 1
       }))
       list.value = rows
-      total.value = Number(page.total ?? 0)
-      pages.value = Number(page.pages ?? 0)
-      pageSize.value = Number(page.pageSize ?? 10)
+      total.value = toSafeNumber(page.total)
+      pages.value = toSafeNumber(page.pages)
+      pageSize.value = toSafeNumber(page.pageSize, 10)
     } finally {
       loading.value = false
     }

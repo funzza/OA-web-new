@@ -31,9 +31,10 @@ import {
   isPageJumpOk,
   normalizeReplenishCardCount,
   resolveMonthAttribution,
+  toSafeNumber,
   type CalendarDayColumn
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
-import type { AttendanceViewMode } from '@/modules/crm-attendance/types'
+import type { AttendanceCalendarRow, AttendanceViewMode } from '@/modules/crm-attendance/types'
 
 export function useMonthAttendance() {
   const viewMode = ref<AttendanceViewMode>('summary')
@@ -60,7 +61,7 @@ export function useMonthAttendance() {
   const detailPages = ref(0)
   const detailToPage = ref<number | string>('')
   const dayColumns = ref<CalendarDayColumn[]>([])
-  const detailRows = ref<Array<Record<string, unknown>>>([])
+  const detailRows = ref<AttendanceCalendarRow[]>([])
 
   const summaryJumpOk = () => isPageJumpOk(summaryToPage.value, summaryPages.value)
   const detailJumpOk = () => isPageJumpOk(detailToPage.value, detailPages.value)
@@ -90,9 +91,9 @@ export function useMonthAttendance() {
     try {
       const page = await pageMonthAttendanceSummaryApi(buildParams())
       summaryList.value = (page.list ?? []).map(normalizeReplenishCardCount)
-      summaryTotal.value = Number(page.total ?? 0)
-      summaryPages.value = Number(page.pages ?? 0)
-      pageSize.value = Number(page.pageSize ?? 10)
+      summaryTotal.value = toSafeNumber(page.total)
+      summaryPages.value = toSafeNumber(page.pages)
+      pageSize.value = toSafeNumber(page.pageSize, 10)
     } finally {
       loading.value = false
     }
@@ -107,9 +108,9 @@ export function useMonthAttendance() {
     try {
       const page = await pageMonthAttendanceDetailApi(buildParams())
       detailList.value = page.list ?? []
-      detailTotal.value = Number(page.total ?? 0)
-      detailPages.value = Number(page.pages ?? 0)
-      pageSize.value = Number(page.pageSize ?? 10)
+      detailTotal.value = toSafeNumber(page.total)
+      detailPages.value = toSafeNumber(page.pages)
+      pageSize.value = toSafeNumber(page.pageSize, 10)
       dayColumns.value = buildCalendarDayColumns(detailList.value)
       detailRows.value = assemblyCalendarRows(detailList.value)
     } finally {

@@ -15,10 +15,14 @@
  * usedVacationEdit.vue:114-120,188-196,288-302,310-313,338-362,372,398-407
  */
 
-import { reactive, ref, type Ref } from 'vue'
+import { reactive, ref, shallowRef, type Ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { PageResult } from '@/types/api'
-import { clampPageNo, isPageJumpOk } from '@/modules/crm-attendance/composables/crmAttendancePure'
+import {
+  clampPageNo,
+  isPageJumpOk,
+  toSafeNumber
+} from '@/modules/crm-attendance/composables/crmAttendancePure'
 import type {
   HolidayRecordFormModel,
   ManuallyUsedVacationFormModel,
@@ -33,11 +37,20 @@ const SAVE_SUCCESS_TEXT = '保存成功！'
 /** 删除成功提示（旧各页 onDelete toast） */
 const REMOVE_SUCCESS_TEXT = '删除成功！'
 
+/**
+ * 录入页查询参数公共字段（三个页面 paramData 均为数字型分页参数；
+ * 旧 VacationEdit.vue:152-162、ExpatriateVacationEdit.vue:116-125、usedVacationEdit.vue:114-120）
+ */
+export interface VacationEntryParams {
+  pageNo: number
+  pageSize: number
+}
+
 /** 录入页配置（三个页面各自注入差异部分） */
 export interface VacationEntryConfig<
   TForm extends HolidayRecordFormModel | ManuallyUsedVacationFormModel,
-  TRow extends Record<string, unknown>,
-  TParams extends Record<string, unknown>
+  TRow extends Partial<TForm>,
+  TParams extends VacationEntryParams
 > {
   kind: VacationEntryKind
   /** 初始查询参数（按旧页 paramData 逐字保留，含死参数） */
@@ -60,14 +73,16 @@ export interface VacationEntryConfig<
   durationUpperLimit?: number
 }
 
-/** 录入页查询参数公共字段（分页参数在各页 paramData 中均为数字） */
-type EntryPageParams = { pageNo: number; pageSize: number }
-
-/** useVacationRecordEntry 显式返回类型（规避 vue-tsc -b 对泛型 composable 的推断可移植性问题） */
+/**
+ * useVacationRecordEntry 显式返回类型（规避 vue-tsc -b 对泛型 composable 的推断可移植性问题）
+ * TRow 约束为 Partial<TForm>：旧页 openEdit 按「表单已声明同名键」从行数据拷贝回填，
+ * 三个录入页的行类型均满足该约束（HolidayRecordItem ↔ HolidayRecordFormModel、
+ * ManuallyUsedVacationItem ↔ ManuallyUsedVacationFormModel）
+ */
 export interface UseVacationRecordEntryReturn<
   TForm extends HolidayRecordFormModel | ManuallyUsedVacationFormModel,
-  TRow extends Record<string, unknown>,
-  TParams extends Record<string, unknown>
+  TRow extends Partial<TForm>,
+  TParams extends VacationEntryParams
 > {
   params: TParams
   list: Ref<TRow[]>
@@ -98,14 +113,16 @@ export interface UseVacationRecordEntryReturn<
 
 export function useVacationRecordEntry<
   TForm extends HolidayRecordFormModel | ManuallyUsedVacationFormModel,
-  TRow extends Record<string, unknown>,
-  TParams extends Record<string, unknown>
+  TRow extends Partial<TForm>,
+  TParams extends VacationEntryParams
 >(
   config: VacationEntryConfig<TForm, TRow, TParams>
 ): UseVacationRecordEntryReturn<TForm, TRow, TParams> {
+  // reactive() 对泛型入参返回 UnwrapRef 展开类型，此处收敛为显式 TParams（运行时仍为深度响应式）
   const params = reactive({ ...config.initialParams }) as TParams
-  // ref 泛型会触发 UnwrapRef 展开，此处双重断言收敛为显式返回类型（运行时仍为深度响应式）
-  const list = ref<TRow[]>([]) as unknown as Ref<TRow[]>
+  // shallowRef：行数据始终整体替换（list.value = 新数组），无需深层响应；
+  // 泛型元素下 ref() 会返回 UnwrapRef 展开的延迟条件类型，无法与 Ref<TRow[]> 互相验证
+  const list = shallowRef<TRow[]>([])
   const total = ref(0)
   const pages = ref(0)
   const pageSize = ref(10)
@@ -117,12 +134,11 @@ export function useVacationRecordEntry<
   const dialogVisible = ref(false)
   const dialogMode = ref<VacationRecordDialogMode>('add')
   const dialogSaving = ref(false)
-  const form = ref<TForm>(config.createForm()) as unknown as Ref<TForm>
+  // 表单需深层响应（选人回填原地写 form.value.staffId/staffName），故用 ref 而非 shallowRef；
+  // TForm 为接口联合类型时 ref() 的条件返回类型在联合上分发，此处收敛为显式 Ref<TForm>
+  const form = ref<TForm>(config.createForm()) as Ref<TForm>
 
   const jumpOk = () => isPageJumpOk(toPage.value, pages.value)
-
-  /** 分页参数读写视图（各页 paramData 的 pageNo/pageSize 均为数字） */
-  const pageParams = params as TParams & EntryPageParams
 
   /** 拉取当前页数据 */
   async function fetchData(): Promise<void> {
@@ -130,14 +146,14 @@ export function useVacationRecordEntry<
     try {
       const page = await config.fetchPage({ ...params })
       const rows = page.list ?? []
-      // 页内序号回填（旧各页 JS i+1）
-      list.value = rows.map((row, idx) => ({ ...row, index: idx + 1 })) as TRow[]
-      total.value = Number(page.total ?? 0)
-      pages.value = Number(page.pages ?? 0)
-      pageSize.value = Number(page.pageSize ?? 10)
-      const current = Number(pageParams.pageNo ?? 1)
+      // 页内序号回填（旧各页 JS i+1）；行数据整体替换，无原地变更
+      list.value = rows.map((row, idx) => Object.assign({}, row, { index: idx + 1 }))
+      total.value = toSafeNumber(page.total)
+      pages.value = toSafeNumber(page.pages)
+      pageSize.value = toSafeNumber(page.pageSize, 10)
+      const current = toSafeNumber(params.pageNo, 1)
       if (current > 1 && pages.value > 0 && current > pages.value) {
-        pageParams.pageNo = pages.value
+        params.pageNo = pages.value
         await fetchData()
       }
     } finally {
@@ -151,10 +167,10 @@ export function useVacationRecordEntry<
    * 新实现固定刷新"当前页"，删除后当前页被清空则自动回退一页
    */
   async function refreshCurrentPage(): Promise<void> {
-    const before = Number(pageParams.pageNo ?? 1)
+    const before = toSafeNumber(params.pageNo, 1)
     await fetchData()
     if (list.value.length === 0 && before > 1) {
-      pageParams.pageNo = clampPageNo(before - 1, pages.value)
+      params.pageNo = clampPageNo(before - 1, pages.value)
       await fetchData()
     }
   }
@@ -168,7 +184,7 @@ export function useVacationRecordEntry<
         return
       }
     }
-    pageParams.pageNo = 1
+    params.pageNo = 1
     toPage.value = ''
     await fetchData()
   }
@@ -182,7 +198,7 @@ export function useVacationRecordEntry<
 
   /** 分页 change（旧 getCurPage） */
   async function changePage(pageNo: number): Promise<void> {
-    pageParams.pageNo = clampPageNo(pageNo, pages.value)
+    params.pageNo = clampPageNo(pageNo, pages.value)
     toPage.value = ''
     await fetchData()
   }
@@ -190,7 +206,7 @@ export function useVacationRecordEntry<
   /** 页码跳转（旧 goToCurrPage） */
   async function jumpPage(): Promise<void> {
     if (!jumpOk()) return
-    pageParams.pageNo = Number(toPage.value)
+    params.pageNo = toSafeNumber(toPage.value)
     await fetchData()
   }
 
@@ -205,10 +221,10 @@ export function useVacationRecordEntry<
   function openEdit(row: TRow): void {
     dialogMode.value = 'edit'
     const next = config.createForm()
-    const source = row as Record<string, unknown>
-    // 仅拷贝表单已声明的同名键（旧页按 key 同名拷贝语义）
-    for (const key of Object.keys(next)) {
-      const value = source[key]
+    // 仅拷贝表单已声明的同名键（旧页按 key 同名拷贝语义）；未命中的键保留工厂默认值，
+    // 确保弹窗重开不残留上一条记录的主键 ID / 子表 / 附件（AGENTS.md §4 铁律 5）
+    for (const key of Object.keys(next) as Array<keyof TForm>) {
+      const value = row[key]
       if (value !== undefined) {
         Object.assign(next, { [key]: value })
       }

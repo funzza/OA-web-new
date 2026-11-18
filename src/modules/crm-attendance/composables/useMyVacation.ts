@@ -35,7 +35,8 @@ import {
   clampPageNo,
   createHolidayCountInfo,
   isPageJumpOk,
-  mergeHolidayCountInfo
+  mergeHolidayCountInfo,
+  toSafeNumber
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
 import type { MyVacationTabKey } from '@/modules/crm-attendance/types'
 
@@ -44,18 +45,24 @@ const LEAVE_FLOW_PATH = '/flow/holiday?wfInstId='
 /** 销假记录"查看"跳转路径（旧 :151 showFlow('/flow/resumptionFromLeave?wfInstId=', ...)） */
 const RESUMPTION_FLOW_PATH = '/flow/resumptionFromLeave?wfInstId='
 
-/** 单个 Tab 的分页状态 */
-interface TabPageState {
-  list: Array<Record<string, unknown>>
+/**
+ * 单个 Tab 的分页状态（三个 Tab 行类型不同，按 Tab 各自收敛；
+ * 旧页三套 param/records 互不同步，MyVacation.vue:184-194）
+ */
+interface TabPageState<TRow> {
+  list: TRow[]
   total: number
   pages: number
   pageNo: number
   toPage: number | string
 }
 
-function createTabPageState(): TabPageState {
+function createTabPageState<TRow>(): TabPageState<TRow> {
   return { list: [], total: 0, pages: 0, pageNo: 1, toPage: '' }
 }
+
+/** 三个 Tab 行类型的联合（currentTab 读写分页状态用） */
+type MyVacationTabRow = VacationFlowRecordItem | HolidayRecordItem | ResumptionFromLeaveItem
 
 export function useMyVacation() {
   const router = useRouter()
@@ -67,18 +74,18 @@ export function useMyVacation() {
 
   /** 统计卡（旧 countInfo：count/days/usedHolidayType1..13） */
   const countInfo = ref<HolidayCountInfo>(createHolidayCountInfo())
-  /** 可休假期余额（旧 5 个 residue） */
-  const annualVacationResidue = ref<number | string>('')
-  const awardVacationResidue = ref<number | string>('')
-  const workVacationResidue = ref<number | string>('')
-  const expatriateVacationResidue = ref<number | string>('')
-  const monthlyVacationResidue = ref<number | string>('')
+  /** 可休假期余额（旧 5 个 residue；后端 BigDecimal，经 toSafeNumber 归一为天数数值） */
+  const annualVacationResidue = ref(0)
+  const awardVacationResidue = ref(0)
+  const workVacationResidue = ref(0)
+  const expatriateVacationResidue = ref(0)
+  const monthlyVacationResidue = ref(0)
 
-  const leaveTab = ref<TabPageState>(createTabPageState())
-  const vacationTab = ref<TabPageState>(createTabPageState())
-  const resumptionTab = ref<TabPageState>(createTabPageState())
+  const leaveTab = ref<TabPageState<VacationFlowRecordItem>>(createTabPageState())
+  const vacationTab = ref<TabPageState<HolidayRecordItem>>(createTabPageState())
+  const resumptionTab = ref<TabPageState<ResumptionFromLeaveItem>>(createTabPageState())
 
-  const currentTab = () =>
+  const currentTab = (): TabPageState<MyVacationTabRow> =>
     activeTab.value === 'leave'
       ? leaveTab.value
       : activeTab.value === 'vacation'
@@ -98,11 +105,12 @@ export function useMyVacation() {
       getMonthlyVacationResidueApi({ wfInstId: '' })
     ])
     countInfo.value = mergeHolidayCountInfo(createHolidayCountInfo(), count)
-    annualVacationResidue.value = Number(annual)
-    awardVacationResidue.value = Number(award)
-    workVacationResidue.value = Number(work)
-    expatriateVacationResidue.value = Number(expatriate)
-    monthlyVacationResidue.value = Number(monthly)
+    // 假期余额为天数数值：空串防御见 toSafeNumber（严禁裸 Number("")===0）
+    annualVacationResidue.value = toSafeNumber(annual)
+    awardVacationResidue.value = toSafeNumber(award)
+    workVacationResidue.value = toSafeNumber(work)
+    expatriateVacationResidue.value = toSafeNumber(expatriate)
+    monthlyVacationResidue.value = toSafeNumber(monthly)
   }
 
   /** 休假记录 Tab（旧 loadData：/busi/holiday/record） */
@@ -117,9 +125,9 @@ export function useMyVacation() {
         ...row,
         index: idx + 1
       }))
-      leaveTab.value.list = rows as Array<Record<string, unknown>>
-      leaveTab.value.total = Number(page.total ?? 0)
-      leaveTab.value.pages = Number(page.pages ?? 0)
+      leaveTab.value.list = rows
+      leaveTab.value.total = toSafeNumber(page.total)
+      leaveTab.value.pages = toSafeNumber(page.pages)
     } finally {
       loading.value = false
     }
@@ -137,9 +145,9 @@ export function useMyVacation() {
         ...row,
         index: idx + 1
       }))
-      vacationTab.value.list = rows as Array<Record<string, unknown>>
-      vacationTab.value.total = Number(page.total ?? 0)
-      vacationTab.value.pages = Number(page.pages ?? 0)
+      vacationTab.value.list = rows
+      vacationTab.value.total = toSafeNumber(page.total)
+      vacationTab.value.pages = toSafeNumber(page.pages)
     } finally {
       loading.value = false
     }
@@ -162,9 +170,9 @@ export function useMyVacation() {
         index: idx + 1,
         typeName: holidayTypeNames.value.get(String(row.type)) ?? String(row.type ?? '')
       }))
-      resumptionTab.value.list = rows as Array<Record<string, unknown>>
-      resumptionTab.value.total = Number(page.total ?? 0)
-      resumptionTab.value.pages = Number(page.pages ?? 0)
+      resumptionTab.value.list = rows
+      resumptionTab.value.total = toSafeNumber(page.total)
+      resumptionTab.value.pages = toSafeNumber(page.pages)
     } finally {
       loading.value = false
     }

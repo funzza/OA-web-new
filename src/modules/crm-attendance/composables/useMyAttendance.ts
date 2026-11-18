@@ -31,6 +31,7 @@ import {
   resolveMonthAttribution,
   type CalendarDayColumn
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
+import type { AttendanceCalendarRow } from '@/modules/crm-attendance/types'
 
 export interface UseMyAttendanceOptions {
   /** 请求时动态解析当前登录用户 staffId（避免用户信息未就绪时省略该键） */
@@ -47,7 +48,7 @@ export function useMyAttendance(options: UseMyAttendanceOptions) {
 
   /** 打卡明细动态列与行数据 */
   const dayColumns = ref<CalendarDayColumn[]>([])
-  const detailRows = ref<Array<Record<string, unknown>>>([])
+  const detailRows = ref<AttendanceCalendarRow[]>([])
 
   /**
    * 加载汇总与明细（旧 init/changeFields：两个接口同时请求）

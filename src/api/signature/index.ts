@@ -1,5 +1,5 @@
 /**
- * 电子签章管理模块接口（任务卡 T-0029）
+ * 电子签章管理模块接口（任务卡 T-0029；T-0065 拆出 types.ts 并收紧契约）
  * 覆盖路由：/signatureManagement、/signatureManagement/SignRecord、/signatureManagement/SignSetting、
  * /signatureManagement/SealSetting、/signatureManagement/EntitySetting、/signatureManagement/SignFlowManage
  * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
@@ -14,71 +14,40 @@
  * - EsignSettingController.java:34-111
  * - SealSettingController.java:30-96、EntitySettingController.java:35-89
  * - EsignFlowController.java:38-149
+ *
+ * 向后兼容铁律（T-0065）：本目录导出符号被已合入的 src/api/flow/hr-staff 与
+ * src/modules/flow/hr-staff 导入（getEsignEnableStatusApi、pageSealSettingApi、SealSettingItem、
+ * SignAttachItem、SignFlowDetail、SignFlowSigner 等），类型拆至 ./types 后以 export * 重导出，
+ * 导出名、字段名与可空性语义、函数签名（参数个数/类型/返回 Promise 泛型）保持不变。
  */
 
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
+import type {
+  EntitySettingItem,
+  EntitySettingPageParams,
+  EntitySettingPayload,
+  EsignBaseSettingPayload,
+  EsignEntitySettingPayload,
+  EsignSettingInfo,
+  OrgIdAndNameItem,
+  RescindFlowResponse,
+  SealRelevancePayload,
+  SealSettingItem,
+  SealSettingPageParams,
+  SealSettingPayload,
+  SignFlowDetail,
+  SignFlowItem,
+  SignFlowPageParams,
+  SignRecordItem,
+  SignRecordPageParams
+} from './types'
+
+export * from './types'
 
 /* ------------------------------------------------------------------ */
 /* 一、签章记录（/signatureManagement/SignRecord）                      */
 /* ------------------------------------------------------------------ */
-
-/** 签章附件行契约（后端 sys/dto/FileInfo.java：fileId/fileName/filePath） */
-export interface SignAttachItem {
-  fileId?: number | string
-  fileName?: string
-  filePath?: string
-  [key: string]: unknown
-}
-
-/** 签章记录行契约（POST /esignSeal/pageList 的 data.list 行，后端 dto/SignatureInfo.java:14-31） */
-export interface SignRecordItem {
-  createManName?: string
-  createOrgName?: string
-  createOrgId?: number | string
-  wfId?: number | string
-  wfType?: string
-  wfInstId?: number | string
-  wfInstName?: string
-  projectName?: string
-  contractCategoryName?: string
-  contractNum?: string
-  contractName?: string
-  createTime?: string
-  signFileNum?: number | string
-  originalAttachList?: SignAttachItem[]
-  signedAttachList?: SignAttachItem[]
-  [key: string]: unknown
-}
-
-/**
- * 签章记录分页查询参数
- * 注意：后端 EsignSealController.pageList:163-182 对 createName/wfInstName/projectName/
- * contractCategory/contractNum/contractName 直接 .toString()，任一字符串键缺失即 NPE，
- * 故六个字符串键必须始终随载荷发送（旧前端 paramData 同样恒传，含无入口的 contractNum）
- */
-export interface SignRecordPageParams {
-  pageNo?: number
-  pageSize?: number
-  createName?: string
-  createOrgId?: number | null
-  wfId?: number | null
-  wfInstName?: string
-  projectName?: string
-  contractCategory?: string
-  contractNum?: string
-  contractName?: string
-  startTime?: string | null
-  endTime?: string | null
-  [key: string]: unknown
-}
-
-/** 机构下拉项契约（GET /sm/org/listOrg，后端 sys/dto/OrgIdAndNameDto.java） */
-export interface OrgIdAndNameItem {
-  orgId?: number | string
-  orgName?: string
-  [key: string]: unknown
-}
 
 /**
  * 分页查询签章记录
@@ -106,36 +75,6 @@ export async function listOrgApi(): Promise<OrgIdAndNameItem[]> {
 /* ------------------------------------------------------------------ */
 
 /**
- * 签章设置信息契约（GET /esignSettingController/getSettingInfo）
- * 后端 EsignSettingController.java:66-83 返回前将 id/eSignAppId/eSignAppSecret/eSignHost/eSignOrgId 置空，
- * 仅 signingEntity/transactor/transactorPhone 等有效；空库时直接返回 null，统一归一为 {}
- */
-export interface EsignSettingInfo {
-  signingEntity?: string
-  transactor?: string
-  transactorPhone?: string
-  enableOnlineSignature?: boolean
-  [key: string]: unknown
-}
-
-/** 基础设置更新请求体（后端 :34-47 为 if/else if 单键更新，每次仅传一个字段） */
-export interface EsignBaseSettingPayload {
-  eSignAppId?: string
-  eSignAppSecret?: string
-  eSignHost?: string
-  eSignOrgId?: string
-  [key: string]: unknown
-}
-
-/** 主体设置更新请求体（后端 :53-59 读取三个键） */
-export interface EsignEntitySettingPayload {
-  signingEntity?: string
-  transactor?: string
-  transactorPhone?: string
-  [key: string]: unknown
-}
-
-/**
  * 查询线上签章启用状态
  * 路径：GET /esignSettingController/getEnableStatus
  * 对照旧 SignSetting.vue:169 与后端 EsignSettingController.java:104-111（空库返回 data 为 null，归一为 false）
@@ -158,10 +97,15 @@ export function switchEsignEnableStatusApi(): Promise<unknown> {
  * 查询签章设置信息
  * 路径：GET /esignSettingController/getSettingInfo
  * 对照旧 SignSetting.vue:176 与后端 EsignSettingController.java:66-83
+ * 空库归一：后端空库返回 null（:70-71），经 Jackson2Object 全局 null→"" 序列化后
+ * http 拦截器解包得到的是空字符串 ""（src/core/http/instance.ts:231），`?? {}` 对 "" 不触发，
+ * 故必须显式对象非空守卫（T-0065 加固铁律④）
  */
 export async function getEsignSettingInfoApi(): Promise<EsignSettingInfo> {
-  const res = await http.get<EsignSettingInfo | null>('/esignSettingController/getSettingInfo')
-  return res ?? {}
+  const res = await http.get<EsignSettingInfo | null | string>(
+    '/esignSettingController/getSettingInfo'
+  )
+  return typeof res === 'object' && res !== null ? res : {}
 }
 
 /**
@@ -185,56 +129,6 @@ export function updateEsignEntitySettingApi(payload: EsignEntitySettingPayload):
 /* ------------------------------------------------------------------ */
 /* 三、印章设置（/signatureManagement/SealSetting）                     */
 /* ------------------------------------------------------------------ */
-
-/** 印章行契约（POST /sealSetting/pageList 的 data.list 行，后端 dto/DefSealInfoExtend.java 扩展两个名称字段） */
-export interface SealSettingItem {
-  seqId?: number | string
-  sealCode?: string
-  sealName?: string
-  sealType?: number | string
-  ownershipOfSeal?: string
-  relevanceEntity?: number | string | null
-  remark?: string
-  createMan?: number | string
-  createTime?: string
-  modifyMan?: number | string
-  modifyTime?: string
-  state?: number | string
-  deleteMark?: number | string
-  createManName?: string
-  relevanceEntityName?: string
-  [key: string]: unknown
-}
-
-/** 印章分页查询参数（对齐旧 SealSetting.vue:152-160 的 paramData，state 仅嵌入态传） */
-export interface SealSettingPageParams {
-  pageNo?: number
-  pageSize?: number
-  sealCode?: string
-  sealName?: string
-  sealType?: number | string
-  ownershipOfSeal?: string
-  state?: number | string
-  [key: string]: unknown
-}
-
-/** 印章新增/修改请求体（后端 domain/DefSealInfo.java；save 凭 seqId 是否为空分流增改） */
-export interface SealSettingPayload {
-  seqId?: number | string | null
-  sealCode?: string
-  sealName?: string
-  sealType?: number | string
-  ownershipOfSeal?: string
-  relevanceEntity?: number | string | null
-  remark?: string
-  [key: string]: unknown
-}
-
-/** 印章关联主体更新请求体（后端 update 为 updateByPrimaryKeySelective，仅传主键与变更字段） */
-export interface SealRelevancePayload {
-  seqId: number | string
-  relevanceEntity: number | string
-}
 
 /**
  * 分页查询印章
@@ -296,42 +190,6 @@ export function deleteSealApi(sealId: number | string): Promise<unknown> {
 /* 四、签章主体设置（/signatureManagement/EntitySetting）               */
 /* ------------------------------------------------------------------ */
 
-/** 签章主体行契约（POST /EntitySetting/pageList 的 data.list 行，后端 dto/ESignEntityExtend.java） */
-export interface EntitySettingItem {
-  seqId?: number | string
-  orgId?: string
-  orgName?: string
-  transactorName?: string
-  transactorPhone?: string
-  createMan?: number | string
-  createTime?: string
-  modifyMan?: number | string
-  modifyTime?: string
-  state?: number | string
-  deleteMark?: number | string
-  remark?: string
-  entryManName?: string
-  [key: string]: unknown
-}
-
-/** 签章主体分页查询参数（对齐旧 EntitySetting.vue:92-95 的 paramData，无筛选项） */
-export interface EntitySettingPageParams {
-  pageNo?: number
-  pageSize?: number
-  [key: string]: unknown
-}
-
-/** 签章主体新增/修改请求体（后端 domain/ESignEntity.java；save 凭 seqId 是否为空分流增改） */
-export interface EntitySettingPayload {
-  seqId?: number | string | null
-  orgId?: string
-  orgName?: string
-  transactorName?: string
-  transactorPhone?: string
-  remark?: string
-  [key: string]: unknown
-}
-
 /**
  * 分页查询签章主体（路径保留大写 /EntitySetting，与旧前端及后端 RequestMapping 一致）
  * 路径：POST /EntitySetting/pageList
@@ -383,106 +241,24 @@ export function deleteEntityApi(entityId: number | string): Promise<unknown> {
 /* 五、签章流程管理（/signatureManagement/SignFlowManage）              */
 /* ------------------------------------------------------------------ */
 
-/** 签署人子表契约（后端 dto/SignFlowDetailVo.java:51-66 的 Signer） */
-export interface SignFlowSigner {
-  signOrder?: number
-  signerType?: number
-  psnName?: string
-  accountMobile?: string
-  orgName?: string
-  signStatus?: number
-  signStatusDesc?: string
-  statusUpdateTimeStr?: string
-  [key: string]: unknown
-}
-
-/** 签章流程行契约（POST /esignFlow/signFlowList 的 data.list 行，后端 dto/SignFlowVo.java:10-39） */
-export interface SignFlowItem {
-  flowId?: string
-  flowTitle?: string
-  flowCreateMan?: number | string
-  flowCreateManName?: string
-  flowCreateEnt?: string
-  flowCreateEntName?: string
-  projectId?: number | string
-  projectName?: string
-  flowStartTime?: string
-  flowEndTime?: string
-  flowStatus?: number
-  flowStatusStr?: string
-  orgInitiator?: string
-  orgInitiatorName?: string
-  wfId?: number | string
-  wfInstId?: number | string
-  wfInstName?: string
-  flowType?: string
-  [key: string]: unknown
-}
-
-/**
- * 签章流程分页查询参数
- * 注意：后端 EsignFlowServiceImpl.buildFlowListQuery:169-185 仅消费 pageNo/pageSize/signFlowStatus/
- * signFlowStartTimeFrom/signFlowStartTimeTo（值须为 Integer/Long/List）；
- * signFlowFinishTimeFrom/To 与 initiatorOrgId 后端不读，旧前端原样发送，按接口契约零改动保留
- */
-export interface SignFlowPageParams {
-  pageNo?: number
-  pageSize?: number
-  signFlowStatus?: number[]
-  signFlowStartTimeFrom?: number | string
-  signFlowStartTimeTo?: number | string
-  signFlowFinishTimeFrom?: number | string
-  signFlowFinishTimeTo?: number | string
-  initiatorOrgId?: string
-  [key: string]: unknown
-}
-
-/** 签章流程详情契约（后端 dto/SignFlowDetailVo.java:13-48） */
-export interface SignFlowDetail {
-  signFlowTitle?: string
-  initiatorOrgName?: string
-  signFlowExpireTimeStr?: string
-  signFlowStatus?: number
-  signFlowDescription?: string
-  signFlowStartTimeStr?: string
-  signFlowFinishTimeStr?: string
-  signers?: SignFlowSigner[]
-  wfId?: number | string
-  wfInstId?: number | string
-  wfInstName?: string
-  flowCreateMan?: number | string
-  flowCreateManName?: string
-  projectId?: number | string
-  projectName?: string
-  rescissionStatus?: string
-  originalAttachList?: SignAttachItem[]
-  signedAttachList?: SignAttachItem[]
-  [key: string]: unknown
-}
-
-/** 发起解约响应契约（后端 dto/RescindFlowResponse.java:10-18；旧前端取 res.data.data.rescissionUrl） */
-export interface RescindFlowResponse {
-  code?: number
-  message?: string
-  data?: {
-    rescissionUrl?: string
-    rescissionShortUrl?: string
-    [key: string]: unknown
-  }
-  [key: string]: unknown
-}
-
 /**
  * 分页查询签章流程
  * 路径：POST /esignFlow/signFlowList
  * 对照旧 SignFlowManage.vue:391 与后端 EsignFlowController.java:38-54
- * （后端 FlowListResponse 为空时返回 data 为 null，统一归一为空分页）
+ * 空响应归一：后端 FlowListResponse 为空时返回 Result.success()（:45，data 为 null），
+ * 经 Jackson2Object 全局 null→"" 序列化后 http 解包得到空字符串 ""
+ * （src/core/http/instance.ts:231），`?? 空分页` 对 "" 不触发，故改为显式对象非空守卫（铁律④）
  */
 export async function pageSignFlowApi(
   params: SignFlowPageParams
 ): Promise<PageResult<SignFlowItem>> {
-  const res = await http.post<PageResult<SignFlowItem> | null>('/esignFlow/signFlowList', params)
-  return res ?? { list: [], total: 0, pageSize: params.pageSize ?? 10, pages: 0 }
+  const res = await http.post<PageResult<SignFlowItem> | null | string>(
+    '/esignFlow/signFlowList',
+    params
+  )
+  return typeof res === 'object' && res !== null
+    ? res
+    : { list: [], total: 0, pageSize: params.pageSize ?? 10, pages: 0 }
 }
 
 /**

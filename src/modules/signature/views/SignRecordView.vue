@@ -46,7 +46,8 @@ async function loadData() {
   loading.value = true
   try {
     const res = await pageSignRecordApi(buildSignRecordQuery(query))
-    recordList.value = res.list || []
+    // 铁律④：后端 null→"" 后 list 可能是空串/undefined，Array.isArray 显式守卫后渲染空列表
+    recordList.value = Array.isArray(res.list) ? res.list : []
     total.value = res.total || 0
   } finally {
     loading.value = false
@@ -86,15 +87,15 @@ function handleViewFlow(row: SignRecordItem) {
   void router.push(path)
 }
 
-/** 查看原件列表（旧 :314-317） */
+/** 查看原件列表（旧 :314-317；铁律④：附件列表经 Array.isArray 守卫，空串降级为空列表） */
 function handleViewOriginal(row: SignRecordItem) {
-  originalFiles.value = row.originalAttachList ?? []
+  originalFiles.value = Array.isArray(row.originalAttachList) ? row.originalAttachList : []
   originalDialogVisible.value = true
 }
 
-/** 查看已签署文件列表（旧 :318-321） */
+/** 查看已签署文件列表（旧 :318-321；铁律④：附件列表经 Array.isArray 守卫，空串降级为空列表） */
 function handleViewSigned(row: SignRecordItem) {
-  signedFiles.value = row.signedAttachList ?? []
+  signedFiles.value = Array.isArray(row.signedAttachList) ? row.signedAttachList : []
   signedDialogVisible.value = true
 }
 
