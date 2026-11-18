@@ -68,6 +68,19 @@ export {
 /** 官网地址正则，原样取旧 validator.js:48（非锚定，保持旧校验语义；字符类内 / 无需转义） */
 export const WEB_SITE_URL_REGEXP = /http(s)?:\/\/([\w-]+\.)+[\w-]+(\/[\w- ./?%&=]*)?/
 
+/**
+ * 排序输入框显示值归一
+ * Jackson2Object 全局 null -> "" 防御：空串与空值显示为空，严禁裸 Number('') 变 0 造假值；
+ * 非有限数同样按空处理，交由 validateEntForm 的必填校验拦截
+ */
+export function toSortInputValue(
+  value: number | string | '' | null | undefined
+): number | undefined {
+  if (value === '' || value === null || value === undefined) return undefined
+  const num = Number(value)
+  return Number.isFinite(num) ? num : undefined
+}
+
 /** 企业编辑表单初始模型（对齐旧 EntEdit.vue:97-183） */
 export function createEntFormModel(row?: SmEntItem | null): EntFormModel {
   const base: EntFormModel = { ...DEFAULT_ENT_FORM }
@@ -78,7 +91,11 @@ export function createEntFormModel(row?: SmEntItem | null): EntFormModel {
   base.telPhone = row.telPhone ?? ''
   base.relaName = row.relaName ?? ''
   base.email = row.email ?? ''
-  base.area = row.area ?? ''
+  // P1-1：所在大区需与字典选项 keyValue 同类型对齐（后端 SmDictValue.keyValue 为 String，
+  // 旧 EntEdit.vue:29 的 option :value="item.keyValue" 即字符串；bootstrap-vue 宽松相等故数字能回显）。
+  // 后端 SmEnt.area 为 Integer，编辑回填若原样传数字，el-select 严格相等（1 !== '1'）会显示裸数字；
+  // 显式判空后转字符串（提交语义与旧前端一致，后端 Jackson 反序列化 Integer 兼容字符串）
+  base.area = row.area !== '' && row.area != null ? String(row.area) : ''
   base.provinceId = row.provinceId ?? ''
   base.cityId = row.cityId ?? ''
   base.entAddress = row.entAddress ?? ''
@@ -86,8 +103,12 @@ export function createEntFormModel(row?: SmEntItem | null): EntFormModel {
   base.logoPath = row.logoPath ?? ''
   base.webSite = row.webSite ?? ''
   base.entIntro = row.entIntro ?? ''
-  base.sort = row.sort ?? 10
-  base.state = Number(row.state) === 1
+  // Jackson2Object 全局 null -> "" 防御：空串不得误用 ?? 兜底为 10（旧 EntEdit.vue:152-158 默认 10），
+  // 也不得裸 Number('') 变 0，必须显式判空后回退默认值
+  base.sort = row.sort !== '' && row.sort != null ? row.sort : 10
+  // 启用开关：缺省按旧默认启用，空串（Jackson null -> ""）与 0 按未启用，显式判空防隐式误判
+  const entState = row.state == null ? 1 : row.state
+  base.state = entState !== '' && Number(entState) === 1
   return base
 }
 
@@ -271,11 +292,17 @@ export function createAreaFormModel(row?: AreaItem | null): AreaFormModel {
   base.areaId = row.areaId
   base.areaName = row.areaName ?? ''
   base.areaCode = row.areaCode ?? ''
-  base.upAreaId = row.upAreaId ?? -1
+  // 铁律四：Jackson 全局 null -> "" 不会触发 ??，必须显式判空；空串回退 -1 驱动上级回填
+  base.upAreaId = row.upAreaId !== '' && row.upAreaId != null ? row.upAreaId : -1
   base.upcode = row.upcode ?? ''
-  base.areaLevel = Number(row.areaLevel ?? 1)
-  base.sort = row.sort ?? 10
-  base.state = Number(row.state ?? 1) === 1
+  // Jackson2Object 全局 null -> "" 防御：areaLevel 空串严禁裸 Number('') 变 0（0 非合法等级），
+  // 必须显式判空后回退默认等级 1（旧 AreaEdit.vue:74-78 默认 1）
+  base.areaLevel = row.areaLevel !== '' && row.areaLevel != null ? Number(row.areaLevel) : 1
+  // 排序：空串与 null 显式回退默认 10，严禁 ?? 兜底把空串当有效值
+  base.sort = row.sort !== '' && row.sort != null ? row.sort : 10
+  // 启用开关：缺省按旧 AreaEdit.vue:92-95 默认启用，空串（Jackson null -> ""）与 0 按未启用
+  const areaState = row.state == null ? 1 : row.state
+  base.state = areaState !== '' && Number(areaState) === 1
   return base
 }
 
@@ -309,7 +336,9 @@ export function buildAreaSavePayload(
     upAreaId = 0
   }
   const upAreaNum = Number(upAreaId)
-  if (upAreaId !== '' && upAreaId !== null && upAreaId !== undefined && upAreaNum < 0) {
+  // 铁律四：upAreaId 空串（Jackson null -> ""）、null / undefined 或负值均纳入「取选中节点回填」分支，
+  // 严禁把空串原样赋给 payload.upAreaId（Number('') < 0 为假，空串会漏判直达 else；后端期望 Long 数字）
+  if (upAreaId === '' || upAreaId === null || upAreaId === undefined || upAreaNum < 0) {
     upAreaId = options.selectedArea ? (options.selectedArea.areaId ?? 0) : 0
     upcode = options.selectedArea ? (options.selectedArea.areaCode ?? '') : ''
   }

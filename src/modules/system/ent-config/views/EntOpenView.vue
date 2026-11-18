@@ -130,26 +130,26 @@ function handleAdd() {
 }
 
 /** 编辑 */
-function handleEdit(row: SmEntItem | Record<string, unknown>) {
-  currentEntRow.value = row as SmEntItem
+function handleEdit(row: SmEntItem) {
+  currentEntRow.value = row
   entEditVisible.value = true
 }
 
 /** 分配账号 */
-function handleAssignAccount(row: SmEntItem | Record<string, unknown>) {
-  currentEntRow.value = row as SmEntItem
+function handleAssignAccount(row: SmEntItem) {
+  currentEntRow.value = row
   entAdminVisible.value = true
 }
 
 /** 分配菜单：携带 entId 与 entUserId 跳转企业菜单分配页 */
-function handleAssignMenu(row: SmEntItem | Record<string, unknown>) {
-  const ent = row as SmEntItem
+function handleAssignMenu(row: SmEntItem) {
+  const ent = row
   router.push(`/system/entmenu?entId=${ent.entId}&entUserId=${ent.entUserId}`)
 }
 
 /** 启用/停用：按当前查询参数重查（旧 EntGrid.vue:285-303） */
-async function handleToggleState(row: SmEntItem | Record<string, unknown>) {
-  const ent = row as SmEntItem
+async function handleToggleState(row: SmEntItem) {
+  const ent = row
   const entName = ent.fullName || ent.shortName || ''
   const isEnabled = Number(ent.state) === 1
   const message = isEnabled
@@ -175,8 +175,8 @@ async function handleToggleState(row: SmEntItem | Record<string, unknown>) {
 }
 
 /** 删除：重置查询条件并回第 1 页（旧 EntGrid.vue:266-282 reloadData 语义） */
-async function handleDelete(row: SmEntItem | Record<string, unknown>) {
-  const ent = row as SmEntItem
+async function handleDelete(row: SmEntItem) {
+  const ent = row
   const entName = ent.fullName || ent.shortName || '未知'
   try {
     await ElMessageBox.confirm(`您确认删除企业【${entName}】吗？`, '提示', {
@@ -195,8 +195,8 @@ async function handleDelete(row: SmEntItem | Record<string, unknown>) {
 }
 
 /** 重置企业管理员密码为初始密码(000000)（旧 EntGrid.vue:397-409） */
-async function handleResetPwd(row: SmEntItem | Record<string, unknown>) {
-  const ent = row as SmEntItem
+async function handleResetPwd(row: SmEntItem) {
+  const ent = row
   const entName = ent.fullName || ent.shortName || '未知'
   try {
     await ElMessageBox.confirm(
@@ -320,33 +320,40 @@ onMounted(() => {
       <el-table-column label="操作" min-width="300" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+            <el-button link type="primary" @click="handleEdit(row as SmEntItem)">编辑</el-button>
             <el-button
               v-if="Number(row.state) === 1"
               link
               type="warning"
-              @click="handleToggleState(row)"
+              @click="handleToggleState(row as SmEntItem)"
             >
               停用
             </el-button>
-            <el-button v-else link type="success" @click="handleToggleState(row)">启用</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button v-else link type="success" @click="handleToggleState(row as SmEntItem)">
+              启用
+            </el-button>
+            <el-button link type="danger" @click="handleDelete(row as SmEntItem)">删除</el-button>
             <el-button
               v-if="canAssignEntAccount(row)"
               link
               type="primary"
-              @click="handleAssignAccount(row)"
+              @click="handleAssignAccount(row as SmEntItem)"
             >
               分配账号
             </el-button>
-            <el-button v-if="canResetEntPwd(row)" link type="warning" @click="handleResetPwd(row)">
+            <el-button
+              v-if="canResetEntPwd(row)"
+              link
+              type="warning"
+              @click="handleResetPwd(row as SmEntItem)"
+            >
               重置密码
             </el-button>
             <el-button
               v-if="canAssignEntMenu(row)"
               link
               type="primary"
-              @click="handleAssignMenu(row)"
+              @click="handleAssignMenu(row as SmEntItem)"
             >
               分配菜单
             </el-button>

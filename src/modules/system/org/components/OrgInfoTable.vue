@@ -8,23 +8,23 @@
  */
 import { computed, ref, watch } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
-import { getOrgInfoApi } from '@/api/sys/org'
-import { getOrgTypeLabel } from '../composables/orgPure'
-import { ORG_STATE_VALID } from '../types'
+import { getOrgInfoApi, type OrgInfoItem } from '@/api/sys/org'
+import { getOrgTypeLabel, toStateFlag } from '../composables/orgPure'
+import { ORG_STATE_VALID, type SelectedOrgNode } from '../types'
 
 const props = defineProps<{
   /** 当前选中机构（机构树节点深拷贝） */
-  org: Record<string, unknown> | null
+  org: SelectedOrgNode | null
   /** 选中机构是否与当前登录用户同企业 */
   entMatch: boolean
 }>()
 
 const emit = defineEmits<{
-  (e: 'edit', row: Record<string, unknown>): void
-  (e: 'toggle-state', row: Record<string, unknown>, state: 0 | 1): void
+  (e: 'edit', row: OrgInfoItem): void
+  (e: 'toggle-state', row: OrgInfoItem, state: 0 | 1): void
 }>()
 
-const orgInfo = ref<Record<string, unknown> | null>(null)
+const orgInfo = ref<OrgInfoItem | null>(null)
 const loading = ref(false)
 
 /** 空态文案：未选中机构提示选择，已选中但无数据提示暂无数据 */
@@ -39,7 +39,7 @@ async function loadData() {
   }
   loading.value = true
   try {
-    orgInfo.value = await getOrgInfoApi(orgId as number | string)
+    orgInfo.value = await getOrgInfoApi(orgId)
   } catch {
     orgInfo.value = null
   } finally {
@@ -78,8 +78,8 @@ defineExpose({ reload: loadData })
     <el-table-column prop="jobStaffNum" label="在职人数" width="100" />
     <el-table-column prop="state" label="状态" width="90">
       <template #default="{ row }">
-        <el-tag v-if="Number(row.state) === ORG_STATE_VALID" type="success">有效</el-tag>
-        <el-tag v-else-if="Number(row.state) === 0" type="danger">无效</el-tag>
+        <el-tag v-if="toStateFlag(row.state) === ORG_STATE_VALID" type="success">有效</el-tag>
+        <el-tag v-else-if="toStateFlag(row.state) === 0" type="danger">无效</el-tag>
         <span v-else>-</span>
       </template>
     </el-table-column>
@@ -87,15 +87,20 @@ defineExpose({ reload: loadData })
     <el-table-column label="操作" width="150" fixed="right">
       <template #default="{ row }">
         <div class="row-actions">
-          <el-button link type="primary" :disabled="!entMatch" @click="emit('edit', row)">
+          <el-button
+            link
+            type="primary"
+            :disabled="!entMatch"
+            @click="emit('edit', row as OrgInfoItem)"
+          >
             编辑
           </el-button>
           <el-button
-            v-if="Number(row.state) === ORG_STATE_VALID"
+            v-if="toStateFlag(row.state) === ORG_STATE_VALID"
             link
             type="warning"
             :disabled="!entMatch"
-            @click="emit('toggle-state', row, 0)"
+            @click="emit('toggle-state', row as OrgInfoItem, 0)"
           >
             停用
           </el-button>
@@ -104,7 +109,7 @@ defineExpose({ reload: loadData })
             link
             type="success"
             :disabled="!entMatch"
-            @click="emit('toggle-state', row, 1)"
+            @click="emit('toggle-state', row as OrgInfoItem, 1)"
           >
             启用
           </el-button>

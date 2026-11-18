@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import SystemUserView from '@/modules/system/user/views/SystemUserView.vue'
 import UserEditDialog from '@/modules/system/user/components/UserEditDialog.vue'
@@ -10,6 +10,25 @@ const pushMock = vi.fn()
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock })
 }))
+
+/**
+ * 按标题取弹窗根元素
+ * T-0063 移除 UserEditDialog 的内联挂载属性后，OaDialog 默认经 el-dialog Teleport
+ * 挂到 body，无法用 wrapper.find 查询，统一按标题取弹窗根元素
+ */
+function getDialogEl(title: string): HTMLElement {
+  const heading = Array.from(document.querySelectorAll<HTMLElement>('h2')).find((node) =>
+    node.textContent?.includes(title)
+  )
+  const dialog = heading?.closest('.el-dialog, .el-overlay') as HTMLElement | null
+  if (!dialog) throw new Error(`未找到标题包含「${title}」的弹窗`)
+  return dialog
+}
+
+/** 清理弹窗 Teleport 残留，避免跨用例串扰 */
+afterEach(() => {
+  document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
+})
 
 describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
   const mockUserList = [
@@ -278,8 +297,7 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     const wrapper = mount(UserEditDialog, {
       props: {
         modelValue: true,
-        editingUser: null,
-        appendToBody: false
+        editingUser: null
       },
       attachTo: container,
       global: { plugins: [ElementPlus] }
@@ -292,18 +310,20 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     await flushPromises()
     expect(ElMessage.warning).toHaveBeenCalledWith('员工必选')
 
+    const dialog = getDialogEl('用户编辑')
+
     // 2. 点击“选择员工”按钮，切换到员工选择页签并加载员工数据
-    const selectStaffBtn = wrapper
-      .findAll('.user-form button')
-      .find((b) => b.text().includes('选择员工'))
+    const selectStaffBtn = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+      (node) => node.textContent?.trim() === '选择员工'
+    )
     expect(selectStaffBtn).toBeTruthy()
-    await selectStaffBtn!.trigger('click')
+    await new DOMWrapper(selectStaffBtn as HTMLButtonElement).trigger('click')
     await flushPromises()
 
     expect(staffApi.pageStaffApi).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('王五')
+    expect(dialog.textContent).toContain('王五')
 
-    // 3. 点击员工行回填
+    // 3. 点击员工行回填（经 OaTable 组件树派发 row-click）
     const staffTable = wrapper.findAllComponents({ name: 'OaTable' })[0]
     staffTable.vm.$emit('row-click', {
       staffId: 30,
@@ -312,12 +332,12 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     await flushPromises()
 
     // 回填后验证切换回信息编辑，且有员工姓名
-    const userNameInput = wrapper.find('.staff-input input')
-    expect((userNameInput.element as HTMLInputElement).value).toBe('王五')
+    const userNameInput = dialog.querySelector<HTMLInputElement>('.staff-input input')
+    expect((userNameInput as HTMLInputElement).value).toBe('王五')
 
     // 4. 输入账号并保存（新增）
-    const loginCodeInput = wrapper.findAll('.user-form input')[1]
-    await loginCodeInput.setValue('wangwu_oa')
+    const loginCodeInput = dialog.querySelectorAll<HTMLInputElement>('.user-form input')[1]
+    await new DOMWrapper(loginCodeInput).setValue('wangwu_oa')
 
     oaDialog.vm.$emit('confirm')
     await flushPromises()
@@ -344,8 +364,7 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     const wrapper = mount(UserEditDialog, {
       props: {
         modelValue: true,
-        editingUser: null,
-        appendToBody: false
+        editingUser: null
       },
       attachTo: container,
       global: { plugins: [ElementPlus] }
@@ -362,9 +381,130 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
 
     // 验证触发 pageStaffApi 请求
     expect(staffApi.pageStaffApi).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('王五')
+    expect(getDialogEl('用户编辑').textContent).toContain('王五')
 
     wrapper.unmount()
     container.remove()
+  })
+
+  it('UserEditDialog 编辑态回填并做 Jackson 空串防御：userType/state 空串回退默认值', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    const wrapper = mount(UserEditDialog, {
+      props: {
+        modelValue: true,
+        // 后端 Jackson2Object 全局 null -> ""：userType/state 为空串
+        editingUser: {
+          userId: 5,
+          staffId: 30,
+          userName: '王五',
+          loginCode: 'wangwu_oa',
+          userType: '',
+          state: ''
+        }
+      },
+      attachTo: container,
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // 空串不得裸 Number('') 变 0，必须回退默认值 3 / 1
+    wrapper.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
+    await flushPromises()
+    expect(userApi.updateUserApi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 5,
+        staffId: 30,
+        userName: '王五',
+        loginCode: 'wangwu_oa',
+        userType: 3,
+        state: 1
+      })
+    )
+    wrapper.unmount()
+    container.remove()
+  })
+
+  it('UserEditDialog 关闭后重开新增态全量重置，不残留上一条记录', async () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+
+    const wrapper = mount(UserEditDialog, {
+      props: {
+        modelValue: true,
+        editingUser: {
+          userId: 5,
+          staffId: 30,
+          userName: '王五',
+          loginCode: 'wangwu_oa',
+          userType: 1,
+          state: 0
+        }
+      },
+      attachTo: container,
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // 关闭再以新增态打开（模拟弹窗重开）
+    await wrapper.setProps({ modelValue: false, editingUser: null })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+
+    const dialog = getDialogEl('用户编辑')
+    // 员工姓名与登录账号输入框必须清空，不得残留上一条记录
+    const formInputs = dialog.querySelectorAll<HTMLInputElement>('.user-form input')
+    expect((formInputs[0] as HTMLInputElement).value).toBe('')
+    expect((formInputs[1] as HTMLInputElement).value).toBe('')
+
+    // 账号类型回到默认「普通用户」，不得残留上一条的「系统管理员」
+    const typeSelect = wrapper.findAllComponents({ name: 'ElSelect' })[0]
+    expect(typeSelect.props('modelValue')).toBe(3)
+
+    // 空表单提交被必填校验拦截，证明 staffId/userId 无残留
+    wrapper.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
+    await flushPromises()
+    expect(ElMessage.warning).toHaveBeenCalledWith('员工必选')
+    expect(userApi.addUserApi).not.toHaveBeenCalled()
+    expect(userApi.updateUserApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+    container.remove()
+  })
+
+  it('P1-2b：state/lockState 为 Jackson 空串时落入 - 分支且不显启停/锁定按钮', async () => {
+    vi.mocked(userApi.pageUserApi).mockResolvedValue({
+      list: [
+        {
+          userId: 3,
+          staffId: 30,
+          userName: '空值用户',
+          loginCode: 'empty',
+          userType: 3,
+          orgName: '综合部',
+          lockState: '',
+          state: ''
+        }
+      ],
+      total: 1,
+      pageNo: 1,
+      pageSize: 10,
+      pages: 1
+    })
+    const wrapper = mount(SystemUserView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('空值用户')
+    // 锁定状态列与启用状态列均落入 v-else 的 '-' 分支（不得 Number("")===0 误显未锁定/已停用）
+    expect(wrapper.text()).toContain('-')
+    // state/lockState 空串：不显示停用/启用/锁定/解锁任一按钮
+    const rowButtons = wrapper.findAll('.row-actions button').map((b) => b.text())
+    expect(rowButtons).not.toContain('停用')
+    expect(rowButtons).not.toContain('启用')
+    expect(rowButtons).not.toContain('锁定')
+    expect(rowButtons).not.toContain('解锁')
+    wrapper.unmount()
   })
 })

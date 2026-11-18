@@ -74,9 +74,9 @@ function handleSaved() {
   void loadData()
 }
 
-/** 单行删除（对齐旧 BidOpen.vue:287-291,372-380；row 为 el-table 槽位 DefaultRow，按行契约断言取值） */
-async function handleDelete(row: BidOpenManItem | Record<string, unknown>) {
-  const item = row as BidOpenManItem
+/** 单行删除（对齐旧 BidOpen.vue:287-291,372-380；LI-086：一律以主键 seqId 为删除标识） */
+async function handleDelete(row: BidOpenManItem) {
+  const item = row
   try {
     await ElMessageBox.confirm('您确认要删除该开标人员?', '提示', {
       type: 'warning',
@@ -188,7 +188,9 @@ onMounted(() => {
       <el-table-column label="操作" min-width="100" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button link type="danger" @click="handleDelete(row as BidOpenManItem)"
+              >删除</el-button
+            >
           </div>
         </template>
       </el-table-column>

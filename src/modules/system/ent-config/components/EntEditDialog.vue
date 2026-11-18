@@ -23,6 +23,7 @@ import { buildFileUrlById } from '@/api/file-url'
 import {
   buildEntPayload,
   createEntFormModel,
+  toSortInputValue,
   validateEntForm,
   type EntFormModel
 } from '../composables/entConfigPure'
@@ -260,7 +261,7 @@ async function handleConfirm() {
       </el-form-item>
       <el-form-item label="排序：" required>
         <el-input-number
-          :model-value="Number(form.sort)"
+          :model-value="toSortInputValue(form.sort)"
           :min="0"
           :step="1"
           :precision="0"

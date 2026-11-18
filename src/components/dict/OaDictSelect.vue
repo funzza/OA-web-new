@@ -17,8 +17,10 @@ const props = withDefaults(
     disabled?: boolean
     readonly?: boolean
     emptyText?: string
-    valueKey?: string
-    labelKey?: string
+    /** 取值字段名（默认 keyValue；收敛为 DictValueItem 真实键，避免动态索引失去类型保护） */
+    valueKey?: keyof DictValueItem
+    /** 展示字段名（默认 valueName；收敛为 DictValueItem 真实键，避免动态索引失去类型保护） */
+    labelKey?: keyof DictValueItem
   }>(),
   {
     modelValue: null,

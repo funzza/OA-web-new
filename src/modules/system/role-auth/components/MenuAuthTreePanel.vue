@@ -5,10 +5,15 @@
  * 对照旧前端：src/views/system/role_menu/AuthTree.vue:1-259、src/views/system/auth_manage/AuthTree.vue:1-268
  * LI-073：父子勾选联动改用 el-tree 标准机制；保存 menuIds 含全选与半选（祖先）节点；
  * 未选择用户时根标题统一为「系统菜单【未选择用户】」（修正旧 auth_manage/AuthTree.vue:209 笔误）
+ * P0 越权修复：default-checked-keys 仅收叶子节点 menuId（collectMenuDefaultCheckedKeys）——
+ * 后端 checkChose 会把半选/祖先节点一并标为 checked（SysRoleController.java:277-294、
+ * SysUserController.java:588-605），若把父节点键放进 default-checked-keys，el-tree 会经
+ * setChecked(true, deep) 级联强制全选其下未授权子菜单（element-plus tree-store.mjs:90-97、
+ * node.mjs:264-298）；只收叶子键后父节点的全选/半选态由 el-tree 依据子态自动计算，
+ * 保存仍按 LI-073 收「全选 + 半选（祖先）」节点，未勾子节点绝不进入保存载荷
  */
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { TreeInstance } from 'element-plus'
 import {
   listRoleMenuApi,
   listUserMenuApi,
@@ -22,6 +27,7 @@ import {
   collectMenuDefaultCheckedKeys,
   collectMenuAuthIds,
   joinIds,
+  type AuthTreeInstance,
   type MenuTreeNodeView
 } from '../composables/roleAuthPure'
 
@@ -46,7 +52,7 @@ const emit = defineEmits<{
   (e: 'cleared'): void
 }>()
 
-const treeRef = ref<TreeInstance | null>(null)
+const treeRef = ref<AuthTreeInstance<MenuTreeNodeView> | null>(null)
 const treeData = ref<MenuTreeNodeView[]>([])
 const defaultCheckedKeys = ref<Array<number | string>>([])
 const loading = ref(false)
@@ -105,12 +111,7 @@ function filterNode(value: string, data: { menuName?: string }) {
  * （Element Plus 2.x 稳定内部结构，store 与 Node.expand/collapse 长期存在）
  */
 function setAllNodesExpanded(expanded: boolean) {
-  const store = (
-    treeRef.value as unknown as {
-      store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
-    } | null
-  )?.store
-  const nodes = store?._getAllNodes?.() ?? []
+  const nodes = treeRef.value?.store?._getAllNodes?.() ?? []
   nodes.forEach((node) => (expanded ? node.expand() : node.collapse()))
 }
 
@@ -126,7 +127,7 @@ function handleSearch() {
   treeRef.value?.filter(keyword.value.trim())
 }
 
-/** 节点标签分段渲染（命中关键字高亮，避免 v-html） */
+/** 节点标签分段渲染（命中关键字高亮，不走富文本直绑） */
 function renderLabelParts(label: string): Array<{ text: string; hit: boolean }> {
   const kw = keyword.value.trim()
   if (!kw) return [{ text: label, hit: false }]
@@ -153,8 +154,8 @@ async function handleSave() {
     ElMessage.warning('您还没有选择用户！')
     return
   }
-  const checkedNodes = (treeRef.value?.getCheckedNodes() ?? []) as MenuTreeNodeView[]
-  const halfCheckedNodes = (treeRef.value?.getHalfCheckedNodes() ?? []) as MenuTreeNodeView[]
+  const checkedNodes = treeRef.value?.getCheckedNodes() ?? []
+  const halfCheckedNodes = treeRef.value?.getHalfCheckedNodes() ?? []
   const menuIds = joinIds(collectMenuAuthIds(checkedNodes, halfCheckedNodes))
 
   if (!menuIds) {

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import * as roleAuthApi from '@/api/system/roleAuth'
+import type { FlowTreeNode } from '@/api/system/roleAuth'
 import SystemRoleView from '@/modules/system/role-auth/views/SystemRoleView.vue'
 import RoleMenuAuthView from '@/modules/system/role-auth/views/RoleMenuAuthView.vue'
 import RoleUserConfigView from '@/modules/system/role-auth/views/RoleUserConfigView.vue'
@@ -44,6 +45,29 @@ const mockFlowTree = [
     ]
   },
   { id: 200, name: '财务分类', checked: false, childrens: [] }
+]
+
+/**
+ * P0 越权修复专用流程树 fixture：
+ * 分类 100 被后端标为 checked（历史分类记录 / 查表撞号场景），其下子流程一勾一未勾；
+ * 且分类 100 与财务分类下的流程 100 构成 wfCateId === wfId 同号撞号
+ */
+const mockFlowTreeCollision: FlowTreeNode[] = [
+  {
+    id: 100,
+    name: '行政分类',
+    checked: true,
+    childrens: [
+      { id: 1001, name: '出差申请', checked: true, childrens: null },
+      { id: 1002, name: '休假申请', checked: false, childrens: null }
+    ]
+  },
+  {
+    id: 200,
+    name: '财务分类',
+    checked: false,
+    childrens: [{ id: 100, name: '报销流程', checked: false, childrens: null }]
+  }
 ]
 
 const mockUserRoles = [
@@ -99,6 +123,11 @@ function createContainer() {
   const container = document.createElement('div')
   document.body.appendChild(container)
   return container
+}
+
+/** 弹窗统一 appendToBody 挂载到 body，读取 body 文本用于断言 */
+function bodyText(): string {
+  return document.body.textContent || ''
 }
 
 describe('T-0015 视图单测：系统角色管理（SystemRoleView）', () => {
@@ -284,7 +313,12 @@ describe('T-0015 视图单测：角色编辑弹窗（RoleEditDialog）', () => {
     expect(ElMessage.warning).toHaveBeenCalledWith('角色名称不能为空')
 
     // 填写角色名称后提交（新增默认 sort=10、state=true）
-    await wrapper.find('.role-form input').setValue('新角色')
+    // 弹窗 appendToBody 后表单挂载到 body，改用 body 查询并触发原生 input
+    const nameInput = document.body.querySelector('.role-form input') as HTMLInputElement | null
+    expect(nameInput).not.toBeNull()
+    nameInput!.value = '新角色'
+    nameInput!.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
     wrapper.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
     await flushPromises()
     expect(roleAuthApi.addRoleApi).toHaveBeenCalledWith(
@@ -380,6 +414,32 @@ describe('T-0015 视图单测：角色菜单（RoleMenuAuthView + MenuAuthTreePa
       .trigger('click')
     await flushPromises()
     expect(roleAuthApi.saveRoleMenuApi).toHaveBeenCalledWith({ roleId: 7, menuIds: '11,2,1' })
+    expect(ElMessage.success).toHaveBeenCalledWith('配置成功！')
+    wrapper.unmount()
+  })
+
+  it('P0 越权修复：挂载后直接保存，未勾子菜单绝不被误勾且绝不随保存提交', async () => {
+    const wrapper = mount(MenuAuthTreePanel, {
+      props: { mode: 'role', subjectId: 7, subjectName: '测试角色' },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+    expect(roleAuthApi.listRoleMenuApi).toHaveBeenCalledWith(7)
+
+    // 不 mock 任何树方法：default-checked-keys 仅收叶子 11，父 1 呈半选态
+    // （旧实现会把父键 1 塞进 default-checked-keys，el-tree 级联误勾子 12）
+    const tree = wrapper.findComponent({ name: 'ElTree' })
+    expect(tree.vm.getCheckedKeys()).toEqual([11])
+
+    await wrapper
+      .findAll('.panel-toolbar button')
+      .find((b) => b.text() === '保存')!
+      .trigger('click')
+    await flushPromises()
+    // 载荷只含已勾选叶子 11 与半选祖先 1，绝不含未勾子菜单 12
+    expect(roleAuthApi.saveRoleMenuApi).toHaveBeenCalledWith({ roleId: 7, menuIds: '11,1' })
+    const payload = vi.mocked(roleAuthApi.saveRoleMenuApi).mock.calls[0][0]
+    expect(payload.menuIds.split(',')).not.toContain('12')
     expect(ElMessage.success).toHaveBeenCalledWith('配置成功！')
     wrapper.unmount()
   })
@@ -534,7 +594,7 @@ describe('T-0015 视图单测：角色用户（RoleUserConfigView，LI-074）', 
     expect(roleAuthApi.pageRoleApi).toHaveBeenCalledWith(
       expect.objectContaining({ pageNo: 1, pageSize: 10, entId: '', roleName: '' })
     )
-    expect(wrapper.text()).toContain('当前待配置角色用户：管理员甲')
+    expect(bodyText()).toContain('当前待配置角色用户：管理员甲')
 
     wrapper.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
     await flushPromises()
@@ -691,6 +751,34 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
     wrapper.unmount()
   })
 
+  it('P0 越权修复：分类 checked + wfCateId===wfId 同号撞号，挂载后直接保存只提交已授权叶子', async () => {
+    vi.spyOn(roleAuthApi, 'listRoleWfApi').mockResolvedValue(mockFlowTreeCollision)
+    const wrapper = mount(FlowAuthTreePanel, {
+      props: { mode: 'role', subjectId: 7 },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // nodeKey 命名空间隔离：分类 100 与流程 100 数值同号不撞 el-tree nodesMap 键；
+    // 分类 checked:true 也不得把子流程 1002 级联误勾（旧 node-key="id" + 父键入
+    // default-checked-keys 会同时触发这两个缺陷）
+    const tree = wrapper.findComponent({ name: 'ElTree' })
+    expect(tree.vm.getCheckedKeys()).toEqual(['wf_1001'])
+
+    await wrapper
+      .findAll('.panel-toolbar button')
+      .find((b) => b.text() === '保存')!
+      .trigger('click')
+    await flushPromises()
+    // 保存提交仅含已授权叶子 1001，绝不含未勾子流程 1002 与同号流程 100
+    expect(roleAuthApi.saveRoleWfApi).toHaveBeenCalledWith({ roleId: 7, wfIds: '1001' })
+    const payload = vi.mocked(roleAuthApi.saveRoleWfApi).mock.calls[0][0]
+    expect(payload.wfIds.split(',')).not.toContain('1002')
+    expect(payload.wfIds.split(',')).not.toContain('100')
+    expect(ElMessage.success).toHaveBeenCalledWith('配置成功！')
+    wrapper.unmount()
+  })
+
   it('清除角色流程权限走 clearRoleWf', async () => {
     const wrapper = mount(FlowAuthTreePanel, {
       props: { mode: 'role', subjectId: 7 },
@@ -716,7 +804,11 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
     await flushPromises()
 
     const tree = wrapper.findComponent({ name: 'ElTree' })
-    await tree.vm.$emit('check', { id: 1001, children: [] }, { checkedKeys: [1001] })
+    await tree.vm.$emit(
+      'check',
+      { id: 1001, nodeKey: 'wf_1001', children: [] },
+      { checkedKeys: ['wf_1001'] }
+    )
     await flushPromises()
 
     const orgDialog = wrapper.findComponent({ name: 'RoleWfOrgDialog' })
@@ -725,9 +817,9 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
     expect(orgDialog.props('wfId')).toBe(1001)
     await flushPromises()
     expect(roleAuthApi.pageRoleMenuOrgApi).toHaveBeenCalledWith({ roleId: 7, wfId: 1001 })
-    // 首屏展示第 1 页（前 10 条），第 11 条机构不渲染
-    expect(wrapper.text()).toContain('机构1')
-    expect(wrapper.text()).not.toContain('机构11')
+    // 首屏展示第 1 页（前 10 条），第 11 条机构不渲染（机构弹窗 appendToBody 挂到 body）
+    expect(bodyText()).toContain('机构1')
+    expect(bodyText()).not.toContain('机构11')
 
     // 已授权机构（isCheck=1）被回显为选中，确认后直接保存
     orgDialog.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
@@ -752,7 +844,11 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
     await flushPromises()
 
     const tree = wrapper.findComponent({ name: 'ElTree' })
-    await tree.vm.$emit('check', { id: 1001, children: [] }, { checkedKeys: [1001] })
+    await tree.vm.$emit(
+      'check',
+      { id: 1001, nodeKey: 'wf_1001', children: [] },
+      { checkedKeys: ['wf_1001'] }
+    )
     await flushPromises()
 
     const orgDialog = wrapper.findComponent({ name: 'RoleWfOrgDialog' })
@@ -775,17 +871,18 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
     await flushPromises()
 
     expect(roleAuthApi.pageRoleMenuOrgApi).toHaveBeenCalledWith({ roleId: 7, wfId: 1001 })
-    // currPage 初值 1：表格仅渲染前 10 条
-    const rows = wrapper.findAll('tbody tr')
-    expect(rows).toHaveLength(10)
-    expect(wrapper.text()).toContain('机构10')
-    expect(wrapper.text()).not.toContain('机构11')
+    // currPage 初值 1：表格仅渲染前 10 条（弹窗 appendToBody 挂到 body）
+    expect(document.body.querySelectorAll('tbody tr')).toHaveLength(10)
+    expect(bodyText()).toContain('机构10')
+    expect(bodyText()).not.toContain('机构11')
 
     // 全选当前页后保存，orgIds 为前 10 个机构
-    await wrapper
-      .findAll('.org-toolbar button')
-      .find((b) => b.text() === '全选')!
-      .trigger('click')
+    const allBtn = Array.from(document.body.querySelectorAll('.org-toolbar button')).find((b) =>
+      b.textContent?.includes('全选')
+    ) as HTMLButtonElement | undefined
+    expect(allBtn).toBeDefined()
+    allBtn!.click()
+    await flushPromises()
     wrapper.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
     await flushPromises()
     expect(roleAuthApi.saveRoleWfOrgApi).toHaveBeenCalledWith({
@@ -844,6 +941,33 @@ describe('T-0015 视图单测：用户流程发起/查询权限（LI-072）', ()
       wfIds: '1001',
       wfAuthType: 1
     })
+    wrapper.unmount()
+  })
+
+  it('P0 越权修复（user 模式）：分类 checked + 同号撞号，挂载后直接保存未勾子流程不提交', async () => {
+    vi.spyOn(roleAuthApi, 'listUserWfApi').mockResolvedValue(mockFlowTreeCollision)
+    const wrapper = mount(FlowAuthTreePanel, {
+      props: { mode: 'user', subjectId: 3, wfAuthType: 1 },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const tree = wrapper.findComponent({ name: 'ElTree' })
+    expect(tree.vm.getCheckedKeys()).toEqual(['wf_1001'])
+
+    await wrapper
+      .findAll('.panel-toolbar button')
+      .find((b) => b.text() === '保存')!
+      .trigger('click')
+    await flushPromises()
+    expect(roleAuthApi.saveUserWfApi).toHaveBeenCalledWith({
+      userId: 3,
+      wfIds: '1001',
+      wfAuthType: 1
+    })
+    const payload = vi.mocked(roleAuthApi.saveUserWfApi).mock.calls[0][0]
+    expect(payload.wfIds.split(',')).not.toContain('1002')
+    expect(payload.wfIds.split(',')).not.toContain('100')
     wrapper.unmount()
   })
 

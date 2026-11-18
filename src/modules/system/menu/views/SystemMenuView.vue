@@ -16,21 +16,32 @@ import {
   filterMenuTree,
   formatMenuTree,
   isRealMenuNode,
-  stripMenuTreeProps
+  stripMenuTreeProps,
+  toStateFlag
 } from '../composables/menuPure'
 import type { MenuTreeNodeView } from '../types'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
 
+/**
+ * el-tree 内部 store 访问形状
+ * Element Plus 2.x 未暴露 expandAll/collapseAll 公开方法，此处经其内部 store 节点集合实现
+ * （store 与 Node.expand/collapse 长期存在，手法同 role-auth/components/MenuAuthTreePanel.vue）
+ */
+interface ElTreeStoreAccess {
+  store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
+}
+
 /** 全量菜单树（含虚拟根，formatMenuTree 结果） */
 const treeData = ref<MenuTreeNodeView[]>([])
 /** 当前选中的真实菜单节点（虚拟根点击后置空） */
-const selectedMenu = ref<SmMenuItem | null>(null)
+const selectedMenu = ref<MenuTreeNodeView | null>(null)
 
 /** 编辑弹窗状态 */
 const editorModalShow = ref(false)
 const editorTitle = ref('菜单编辑')
 const addType = ref<'top' | 'sub' | 'edit'>('top')
-const parentMenu = ref<SmMenuItem | null>(null)
+const parentMenu = ref<MenuTreeNodeView | null>(null)
+/** 编辑回填行（已剥离树结构临时属性的菜单行数据） */
 const editingRow = ref<SmMenuItem | null>(null)
 
 /** 搜索：searchword 为输入值，filterKeyword 为已应用值（回车或点「搜索」后生效） */
@@ -60,17 +71,9 @@ async function loadData() {
   }
 }
 
-/**
- * 全部展开 / 全部折叠
- * el-tree 未提供 expandAll/collapseAll 公开方法，此处经其内部 store 节点集合实现
- * （Element Plus 2.x 稳定内部结构，手法同 role-auth/components/MenuAuthTreePanel.vue）
- */
+/** 全部展开 / 全部折叠（el-tree 未提供公开方法，经其内部 store 节点集合实现） */
 function setAllNodesExpanded(expanded: boolean) {
-  const store = (
-    treeRef.value as unknown as {
-      store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
-    } | null
-  )?.store
+  const store = (treeRef.value as ElTreeStoreAccess | null)?.store
   const nodes = store?._getAllNodes?.() ?? []
   nodes.forEach((node) => (expanded ? node.expand() : node.collapse()))
 }
@@ -89,16 +92,19 @@ watch(searchword, (val) => {
 
 /** 节点点击：仅真实菜单节点参与选中（旧 MenuTree.vue:219-225） */
 function handleNodeClick(node: MenuTreeNodeView) {
-  selectedMenu.value = isRealMenuNode(node) ? (node as unknown as SmMenuItem) : null
+  selectedMenu.value = isRealMenuNode(node) ? node : null
 }
 
 /**
  * 状态圆点颜色：有效 → 绿色、无效 → 红色、其他值不渲染（旧 MenuTree.vue:283-290）
  * 颜色一律取自设计令牌，零硬编码
+ * 铁律四：后端 Jackson null -> ""，空串经 toStateFlag 归一为 null，
+ * 严禁裸 Number("") === 0 把空值误判为「无效」红点
  */
 function nodeStateColor(node: MenuTreeNodeView): string {
-  if (Number(node.state) === 1) return 'var(--green)'
-  if (Number(node.state) === 0) return 'var(--red)'
+  const state = toStateFlag(node.state)
+  if (state === 1) return 'var(--green)'
+  if (state === 0) return 'var(--red)'
   return ''
 }
 
@@ -134,7 +140,8 @@ function handleEdit() {
 /** 删除菜单（旧 MenuTree.vue:160-172） */
 async function handleDelete() {
   const row = selectedMenu.value
-  if (!row) return
+  const menuId = row?.menuId
+  if (!menuId) return
   try {
     await ElMessageBox.confirm('您确认删除菜单【' + row.menuName + '】吗？', '提示', {
       type: 'warning',
@@ -145,7 +152,7 @@ async function handleDelete() {
     return
   }
   try {
-    await deleteSmMenuApi(row.menuId)
+    await deleteSmMenuApi(menuId)
     ElMessage.success('删除成功！')
   } catch {
     ElMessage.error('删除失败！')

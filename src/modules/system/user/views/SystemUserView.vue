@@ -9,6 +9,7 @@ import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import UserEditDialog from '../components/UserEditDialog.vue'
 import { useSystemUser } from '../composables/useSystemUser'
+import type { SystemUserItem } from '@/api'
 
 const {
   query,
@@ -34,7 +35,8 @@ const {
   handleToggleLock,
   handleDelete,
   handleConfigAuth,
-  handleResetPassword
+  handleResetPassword,
+  toStateFlag
 } = useSystemUser()
 
 onMounted(() => {
@@ -158,15 +160,15 @@ onMounted(() => {
       <el-table-column prop="orgName" label="机构" min-width="140" />
       <el-table-column prop="lockState" label="锁定状态" min-width="100">
         <template #default="{ row }">
-          <span v-if="Number(row.lockState) === 0">未锁定</span>
-          <span v-else-if="Number(row.lockState) === 1">已锁定</span>
+          <span v-if="toStateFlag(row.lockState) === 0">未锁定</span>
+          <span v-else-if="toStateFlag(row.lockState) === 1">已锁定</span>
           <span v-else>-</span>
         </template>
       </el-table-column>
       <el-table-column prop="state" label="启用状态" min-width="100">
         <template #default="{ row }">
-          <el-tag v-if="Number(row.state) === 0" type="danger">已停用</el-tag>
-          <span v-else-if="Number(row.state) === 1">已启用</span>
+          <el-tag v-if="toStateFlag(row.state) === 0" type="danger">已停用</el-tag>
+          <span v-else-if="toStateFlag(row.state) === 1">已启用</span>
           <span v-else>-</span>
         </template>
       </el-table-column>
@@ -174,42 +176,48 @@ onMounted(() => {
       <el-table-column label="操作" min-width="360" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+            <el-button link type="primary" @click="handleEdit(row as SystemUserItem)"
+              >编辑</el-button
+            >
             <el-button
-              v-if="Number(row.state) === 1"
+              v-if="toStateFlag(row.state) === 1"
               link
               type="warning"
-              @click="handleToggleEnable(row)"
+              @click="handleToggleEnable(row as SystemUserItem)"
             >
               停用
             </el-button>
             <el-button
-              v-else-if="Number(row.state) === 0"
+              v-else-if="toStateFlag(row.state) === 0"
               link
               type="success"
-              @click="handleToggleEnable(row)"
+              @click="handleToggleEnable(row as SystemUserItem)"
             >
               启用
             </el-button>
             <el-button
-              v-if="Number(row.lockState) === 1"
+              v-if="toStateFlag(row.lockState) === 1"
               link
               type="success"
-              @click="handleToggleLock(row)"
+              @click="handleToggleLock(row as SystemUserItem)"
             >
               解锁
             </el-button>
             <el-button
-              v-else-if="Number(row.lockState) === 0"
+              v-else-if="toStateFlag(row.lockState) === 0"
               link
               type="warning"
-              @click="handleToggleLock(row)"
+              @click="handleToggleLock(row as SystemUserItem)"
             >
               锁定
             </el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button link type="danger" @click="handleDelete(row as SystemUserItem)"
+              >删除</el-button
+            >
             <el-button link type="primary" @click="handleConfigAuth">配置权限</el-button>
-            <el-button link type="danger" @click="handleResetPassword(row)">重置密码</el-button>
+            <el-button link type="danger" @click="handleResetPassword(row as SystemUserItem)">
+              重置密码
+            </el-button>
           </div>
         </template>
       </el-table-column>

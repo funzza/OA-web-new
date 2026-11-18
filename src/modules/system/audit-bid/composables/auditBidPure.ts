@@ -170,11 +170,13 @@ export function formatFileAccessStatus(value: unknown): string {
 }
 
 /**
- * 文件权限申请是否可处理（同意/拒绝按钮可用性）：仅 Number(value) === 0 可点
+ * 文件权限申请是否可处理（同意/拒绝按钮可用性）：仅 toDisplayNumber(value) === 0 可点
  * 对照旧前端 FileAccessReqRecord.vue:77-81（authorized != 0 时禁用同意/拒绝）
+ * 铁律四：authorized 空串（Jackson null -> ""）经 toDisplayNumber 回落 null，
+ * 严禁裸 Number('') === 0 把空串误判为「未处理」致同意/拒绝按钮可点
  */
 export function canHandleFileAccess(value: unknown): boolean {
-  return Number(value) === 0
+  return toDisplayNumber(value) === 0
 }
 
 /**

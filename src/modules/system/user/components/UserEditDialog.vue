@@ -2,6 +2,8 @@
 /**
  * 用户新增/编辑与员工选择双页签弹窗
  * 对照旧前端：src/views/system/user/UserEdit.vue:1-278 与 src/views/crm/staff/StaffSelector.vue:1-270
+ * T-0063：移除 appendToBody 内联挂载（OaDialog 默认 teleport 至 body）；
+ *         新增/编辑切换经 createInitialUserForm() 全量重置，杜绝上一条记录残留
  */
 import { ref, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -22,11 +24,9 @@ const props = withDefaults(
   defineProps<{
     modelValue: boolean
     editingUser?: SystemUserItem | null
-    appendToBody?: boolean
   }>(),
   {
-    editingUser: null,
-    appendToBody: false
+    editingUser: null
   }
 )
 
@@ -38,24 +38,43 @@ const emit = defineEmits<{
 const activeTab = ref('info')
 const saveLoading = ref(false)
 
-/** 用户编辑表单数据 */
-const form = reactive<SaveUserPayload>({
-  userId: undefined,
-  staffId: '',
-  userName: '',
-  loginCode: '',
-  userType: 3,
-  state: 1
-})
-
-/** 账号类型选项 */
+/** 账号类型选项（旧 UserEdit.vue:97-106） */
 const userTypeOptions = [
   { value: 1, label: '系统管理员' },
   { value: 2, label: '管理员' },
   { value: 3, label: '普通用户' }
 ]
 
-/** 员工列表查询参数与状态 */
+/**
+ * 用户编辑表单初始模型（对齐旧 UserEdit.vue:51-80 formData：userType 默认 '3'、state 默认 1）
+ * 弹窗重开必须全量重置，严禁残留上一条记录主键 ID 与员工回填值
+ */
+function createInitialUserForm(): SaveUserPayload {
+  return {
+    userId: undefined,
+    staffId: '',
+    userName: '',
+    loginCode: '',
+    userType: 3,
+    state: 1
+  }
+}
+
+/** 用户编辑表单数据 */
+const form = reactive<SaveUserPayload>(createInitialUserForm())
+
+/**
+ * 枚举/数值字段归一
+ * Jackson2Object 全局 null -> "" 防御：空串与 null 回退默认值，
+ * 严禁裸 Number('') 变 0（会把账号类型错绑到不存在的 0 选项）
+ */
+function toEnumNumber(value: number | string | null | undefined, fallback: number): number {
+  if (value === '' || value === null || value === undefined) return fallback
+  const num = Number(value)
+  return Number.isFinite(num) ? num : fallback
+}
+
+/** 员工列表查询参数与状态（对齐旧 StaffSelector.vue:61-69 paramData） */
 const staffLoading = ref(false)
 const staffList = ref<StaffItem[]>([])
 const staffTotal = ref(0)
@@ -92,7 +111,7 @@ function handleStaffPagination(params: { pageNo: number; pageSize: number }) {
   loadStaffData()
 }
 
-/** 选中员工行回填 */
+/** 选中员工行回填（OaTable row-click 传出未知行，按员工契约收敛） */
 function handleStaffRowClick(row: unknown) {
   const staff = row as StaffItem
   form.staffId = staff.staffId
@@ -118,20 +137,17 @@ watch(
   (val) => {
     if (val) {
       activeTab.value = 'info'
-      if (props.editingUser) {
-        form.userId = props.editingUser.userId
-        form.staffId = props.editingUser.staffId ?? ''
-        form.userName = props.editingUser.userName || ''
-        form.loginCode = props.editingUser.loginCode || ''
-        form.userType = Number(props.editingUser.userType ?? 3)
-        form.state = Number(props.editingUser.state ?? 1)
+      const editing = props.editingUser
+      if (editing) {
+        form.userId = editing.userId
+        form.staffId = editing.staffId ?? ''
+        form.userName = editing.userName || ''
+        form.loginCode = editing.loginCode || ''
+        form.userType = toEnumNumber(editing.userType, 3)
+        form.state = toEnumNumber(editing.state, 1)
       } else {
-        form.userId = undefined
-        form.staffId = ''
-        form.userName = ''
-        form.loginCode = ''
-        form.userType = 3
-        form.state = 1
+        // 新增态全量重置，杜绝上一条记录残留
+        Object.assign(form, createInitialUserForm())
       }
     } else {
       activeTab.value = 'info'
@@ -192,7 +208,6 @@ function handleDialogUpdate(val: boolean) {
     :model-value="props.modelValue"
     title="用户编辑"
     width="780px"
-    :append-to-body="props.appendToBody"
     :confirm-loading="saveLoading"
     @update:model-value="handleDialogUpdate"
     @confirm="handleSubmit"

@@ -128,10 +128,11 @@ export interface EntMenuTreeNodeView extends EntMenuTreeNode {
   children: EntMenuTreeNodeView[]
 }
 
-/** 区域树展示节点（el-tree 直接消费） */
+/** 区域树展示节点（el-tree 直接消费；expanded 为旧 Area.vue:30-40 formtTreeData 的展开标记） */
 export interface AreaTreeNodeView extends AreaItem {
   title: string
   children: AreaTreeNodeView[]
+  expanded: boolean
 }
 
 /** 上下班时间按季节拆分结果（WorkScheduleDialog 使用） */
@@ -170,8 +171,14 @@ export const DEFAULT_SMS_STAFF_QUERY = {
   staffName: ''
 }
 
-/** 企业编辑表单初始模型（对齐旧 EntEdit.vue:97-183，sort 默认 10、state 默认启用） */
+/**
+ * 企业编辑表单初始模型（对齐旧 EntEdit.vue:97-183，sort 默认 10、state 默认启用）
+ * 铁律五（弹窗重开全字段重置）：显式声明 entId 自有键且值为 undefined，
+ * 使弹窗重开时 Object.assign(form, model) 能真正清除上一次编辑写入的 form.entId，
+ * 避免残留主键命中「有主键」分支误调 updateSmEntApi 覆写旧记录（对照旧 EntEdit.vue:98-101 新增态主键为空串）
+ */
 export const DEFAULT_ENT_FORM = {
+  entId: undefined,
   fullName: '',
   shortName: '',
   telPhone: '',
@@ -189,8 +196,14 @@ export const DEFAULT_ENT_FORM = {
   state: true
 }
 
-/** 区域编辑表单初始模型（对齐旧 AreaEdit.vue:59-96，upAreaId 初值 -1 驱动上级回填） */
+/**
+ * 区域编辑表单初始模型（对齐旧 AreaEdit.vue:59-96，upAreaId 初值 -1 驱动上级回填）
+ * 铁律五（弹窗重开全字段重置）：显式声明 areaId 自有键且值为 undefined，
+ * 使弹窗重开时 Object.assign(form, model) 能真正清除上一次编辑写入的 form.areaId，
+ * 避免残留主键命中「有主键」分支误调 updateAreaApi 覆写旧记录（对照旧 AreaEdit.vue:60-63 新增态主键为空串）
+ */
 export const DEFAULT_AREA_FORM = {
+  areaId: undefined,
   areaName: '',
   areaCode: '',
   upAreaId: -1,

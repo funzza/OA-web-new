@@ -9,12 +9,12 @@ import { computed, reactive, ref, watch } from 'vue'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { pageOrgApi, type OrgPageItem } from '@/api/sys/org'
-import { getOrgTypeLabel } from '../composables/orgPure'
-import { ORG_STATE_VALID } from '../types'
+import { getOrgTypeLabel, toStateFlag } from '../composables/orgPure'
+import { ORG_STATE_VALID, type SelectedOrgNode } from '../types'
 
 const props = defineProps<{
   /** 当前选中机构（机构树节点深拷贝） */
-  selectedOrg: Record<string, unknown> | null
+  selectedOrg: SelectedOrgNode | null
   /** 下属机构类型：2 分部 / 3 部门 */
   subType: 2 | 3
   /** 选中机构是否与当前登录用户同企业 */
@@ -57,10 +57,7 @@ async function loadData() {
   try {
     const res = await pageOrgApi({
       ...query,
-      upOrgId:
-        Number(props.selectedOrg?.orgType) === 1
-          ? ''
-          : (props.selectedOrg?.orgId as number | string),
+      upOrgId: Number(props.selectedOrg?.orgType) === 1 ? '' : (props.selectedOrg?.orgId ?? ''),
       orgType: props.subType
     })
     list.value = res.list || []
@@ -135,8 +132,8 @@ defineExpose({ reload: loadData })
     <el-table-column prop="jobStaffNum" label="在职人数" width="100" />
     <el-table-column prop="state" label="状态" width="90">
       <template #default="{ row }">
-        <el-tag v-if="Number(row.state) === ORG_STATE_VALID" type="success">有效</el-tag>
-        <el-tag v-else-if="Number(row.state) === 0" type="danger">无效</el-tag>
+        <el-tag v-if="toStateFlag(row.state) === ORG_STATE_VALID" type="success">有效</el-tag>
+        <el-tag v-else-if="toStateFlag(row.state) === 0" type="danger">无效</el-tag>
         <span v-else>-</span>
       </template>
     </el-table-column>

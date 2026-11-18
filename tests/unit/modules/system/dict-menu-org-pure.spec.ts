@@ -4,9 +4,11 @@
  * - dictPure：KEY/字典值表单校验、载荷归一化（state 0/1、sort 数字、keyType 默认值）、
  *   keyId 回填、批量删除 id 组装、LI-069 空查防火墙 shouldLoadDictVal
  * - menuPure：菜单树格式化（虚拟根与「尚未配置」）、搜索过滤、虚拟根判定、
- *   表单校验、编辑数据清洗、upperMenuId 归算与 menuType==2 图标联动
+ *   表单校验、编辑数据清洗、upperMenuId 归算与 menuType==2 图标联动、
+ *   T-0063 返工：menuType 数值归一、upperMenuId 空串归算、toStateFlag 空值判据
  * - orgPure：getSubOrgTypes 推导、isSameEnterprise 判空、节点标签格式化、
- *   LI-071 upOrgId 归算（含 selectedOrg=null 空值保护）、表单校验与载荷构造
+ *   LI-071 upOrgId 归算（含 selectedOrg=null 空值保护）、表单校验与载荷构造、
+ *   T-0063 返工：orgType/type 数值归一、pickId 空串排除、toStateFlag 空值判据
  */
 
 import { describe, it, expect } from 'vitest'
@@ -24,23 +26,39 @@ import {
 } from '@/modules/system/dict/composables/dictPure'
 import {
   buildMenuPayload,
+  fillMenuForm,
   filterMenuTree,
   formatMenuTree,
   isRealMenuNode,
   stripMenuTreeProps,
+  toStateFlag as menuToStateFlag,
   validateMenuForm,
   type MenuFormModel
 } from '@/modules/system/menu/composables/menuPure'
 import {
   buildOrgPayload,
+  buildOrgStatePayload,
+  createOrgForm,
   formatOrgTreeNodeLabel,
   getSubOrgTypes,
   isSameEnterprise,
+  pickId,
   resolveUpOrgId,
+  toStateFlag as orgToStateFlag,
   validateOrgForm,
   type OrgFormModel
 } from '@/modules/system/org/composables/orgPure'
 import { MENU_ICON_BUTTON, MENU_ICON_DEFAULT } from '@/modules/system/menu/types'
+
+/**
+ * 删除表单的排序字段（模拟后端未返回排序号）
+ * sort 在表单模型中为必填项，需经可选视图删除后才能构造缺字段表单
+ */
+function withoutSort(form: DictKeyFormModel): DictKeyFormModel {
+  const copy: DictKeyFormModel = { ...form }
+  delete (copy as { sort?: number | string }).sort
+  return copy
+}
 
 /* ------------------------------ 字典纯函数 ------------------------------ */
 
@@ -72,7 +90,7 @@ describe('字典 KEY 表单校验 validateDictKeyForm（T-0014）', () => {
 
   it('排序为空提示「无效的数字」，负数或非数字提示「大于等于0的数字」', () => {
     expect(validateDictKeyForm({ ...baseForm, sort: '' }).error).toBe('无效的数字')
-    expect(validateDictKeyForm({ ...baseForm, sort: undefined as never }).error).toBe('无效的数字')
+    expect(validateDictKeyForm(withoutSort(baseForm)).error).toBe('无效的数字')
     expect(validateDictKeyForm({ ...baseForm, sort: -1 }).error).toBe('大于等于0的数字')
     expect(validateDictKeyForm({ ...baseForm, sort: 'abc' }).error).toBe('大于等于0的数字')
   })
@@ -152,6 +170,72 @@ describe('新建表单默认值 createDictKeyForm / createDictValForm（T-0014�
     expect(
       createDictValForm({ valueId: 6, keyValue: 'y', valueName: '另', sort: 1, state: 1 })
     ).toMatchObject({ state: true })
+  })
+})
+
+describe('弹窗重开全字段重置 createDictKeyForm / createDictValForm（T-0063 铁律五）', () => {
+  it('新建态主键一律为 undefined：编辑后再新增不残留上一条记录 keyId', () => {
+    const edited = createDictKeyForm('sm', {
+      keyId: 7,
+      keyName: '旧键',
+      keyCode: 'old_code',
+      keyType: 2,
+      sort: 3,
+      state: 0
+    })
+    expect(edited.keyId).toBe(7)
+
+    // 弹窗重开：以 Object.assign 全量重置（与弹窗内 resetForm 同手法）
+    const reopened = { ...edited }
+    Object.assign(reopened, createDictKeyForm('sm'))
+    expect(reopened.keyId).toBeUndefined()
+    expect(reopened.keyName).toBe('')
+    expect(reopened.sort).toBe(10)
+    expect(reopened.state).toBe(1)
+  })
+
+  it('字典值新建态 valueId/keyId 均为 undefined，编辑后再新增不残留', () => {
+    const edited = createDictValForm({
+      valueId: 5,
+      keyId: 42,
+      keyValue: 'x',
+      valueName: '某',
+      sort: 2,
+      state: 0
+    })
+    expect(edited).toMatchObject({ valueId: 5, keyId: 42 })
+
+    const reopened = { ...edited }
+    Object.assign(reopened, createDictValForm())
+    expect(reopened.valueId).toBeUndefined()
+    expect(reopened.keyId).toBeUndefined()
+    expect(reopened.keyValue).toBe('')
+    expect(reopened.state).toBe(true)
+  })
+
+  it('后端 Jackson null -> "" 判空：state 空串不误判停用，排序/类型空串回落默认值', () => {
+    const key = createDictKeyForm('sm', {
+      keyId: 7,
+      keyName: '旧键',
+      keyCode: 'old_code',
+      keyType: '',
+      sort: '',
+      state: ''
+    })
+    expect(key.keyType).toBe(1)
+    expect(key.sort).toBe(10)
+    expect(key.state).toBe(1)
+
+    const val = createDictValForm({
+      valueId: 5,
+      keyId: 42,
+      keyValue: 'x',
+      valueName: '某',
+      sort: '',
+      state: ''
+    })
+    expect(val.sort).toBe(10)
+    expect(val.state).toBe(true)
   })
 })
 
@@ -336,7 +420,7 @@ describe('菜单表单校验 validateMenuForm（T-0014 / LI-070）', () => {
     expect(validateMenuForm({ ...baseForm, menuName: '' }).error).toBe('名称不能为空')
     expect(validateMenuForm({ ...baseForm, menuCode: '' }).error).toBe('编码不能为空')
     expect(validateMenuForm({ ...baseForm, menuUrl: '' }).error).toBe('菜单URL不能为空')
-    expect(validateMenuForm({ ...baseForm, menuType: '' as never }).error).toBe('类型不能为空')
+    expect(validateMenuForm({ ...baseForm, menuType: '' }).error).toBe('类型不能为空')
   })
 
   it('排序规则与字典一致', () => {
@@ -352,6 +436,66 @@ describe('菜单编辑数据清洗 stripMenuTreeProps（T-0014）', () => {
     const cleaned = stripMenuTreeProps(node)
     expect(cleaned).toEqual({ menuId: 1, menuName: '系统管理' })
     expect(node).toHaveProperty('children')
+  })
+})
+
+describe('菜单编辑回填 fillMenuForm（T-0063 铁律四/五）', () => {
+  it('新增态 menuId 复位为 undefined：编辑后再新增不残留上一条记录', () => {
+    const edited = fillMenuForm({ menuId: 9, menuName: '系统字典', upperMenuId: 5 })
+    expect(edited.menuId).toBe(9)
+
+    const reopened = { ...edited }
+    Object.assign(reopened, fillMenuForm(null))
+    expect(reopened.menuId).toBeUndefined()
+    expect(reopened.upperMenuId).toBe(-1)
+    expect(reopened.menuType).toBe(1)
+    expect(reopened.sort).toBe(10)
+  })
+
+  it('后端 Jackson null -> "" 判空：upperMenuId 空串回落 -1（不误绑虚拟根 0）', () => {
+    const form = fillMenuForm({
+      menuId: 9,
+      menuName: '系统字典',
+      upperMenuId: '',
+      menuType: '',
+      sort: '',
+      isLeaf: '',
+      state: ''
+    })
+    expect(form.upperMenuId).toBe(-1)
+    expect(form.menuType).toBe(1)
+    expect(form.sort).toBe(10)
+    expect(form.isLeaf).toBe(1)
+    expect(form.state).toBe(true)
+  })
+
+  it('合法行数据原样回填，state 数字转布尔', () => {
+    const form = fillMenuForm({
+      menuId: 9,
+      menuName: '系统字典',
+      menuType: 2,
+      upperMenuId: 5,
+      sort: 3,
+      isLeaf: 0,
+      state: 0
+    })
+    expect(form).toMatchObject({
+      menuId: 9,
+      menuName: '系统字典',
+      menuType: 2,
+      upperMenuId: 5,
+      sort: 3,
+      isLeaf: 0,
+      state: false
+    })
+  })
+
+  it('T-0063 返工：menuType 字符串形态归一为有限 number（el-select 严格相等）', () => {
+    // 旧前端 formData.menuType 初值为字符串 '1'（旧 MenuEdit.vue:126-132），
+    // Element Plus el-select 严格相等，字符串会错显裸字符
+    const form = fillMenuForm({ menuId: 9, menuName: '系统字典', menuType: '2' })
+    expect(form.menuType).toBe(2)
+    expect(typeof form.menuType).toBe('number')
   })
 })
 
@@ -399,6 +543,35 @@ describe('菜单载荷构造 buildMenuPayload（T-0014 / LI-070）', () => {
     expect(
       buildMenuPayload({ ...baseForm, upperMenuId: 5 }, { addType: 'edit', selectedMenu: null })
     ).toMatchObject({ upperMenuId: 5 })
+  })
+
+  it('T-0063 返工：upperMenuId 空串（Jackson null -> ""）不写入 payload，取选中菜单或 0', () => {
+    // Number('') === 0 不 < 0，旧实现会把空串原样赋给 payload.upperMenuId
+    expect(
+      buildMenuPayload(
+        { ...baseForm, upperMenuId: '' },
+        { addType: 'sub', selectedMenu: { menuId: 5 } }
+      )
+    ).toMatchObject({ upperMenuId: 5 })
+    expect(
+      buildMenuPayload({ ...baseForm, upperMenuId: '' }, { addType: 'sub', selectedMenu: null })
+    ).toMatchObject({ upperMenuId: 0 })
+    // 编辑态同样不得把空串写进 payload
+    expect(
+      buildMenuPayload({ ...baseForm, upperMenuId: '' }, { addType: 'edit', selectedMenu: null })
+    ).toMatchObject({ upperMenuId: 0 })
+  })
+
+  it('T-0063 返工：selectedMenu.menuId 为空串（?? 不防空串）时回落 0', () => {
+    expect(
+      buildMenuPayload(
+        { ...baseForm, upperMenuId: -1 },
+        { addType: 'sub', selectedMenu: { menuId: '' } }
+      )
+    ).toMatchObject({ upperMenuId: 0 })
+    expect(
+      buildMenuPayload({ ...baseForm, upperMenuId: -1 }, { addType: 'sub', selectedMenu: {} })
+    ).toMatchObject({ upperMenuId: 0 })
   })
 
   it('按钮类型（menuType==2）图标为空时默认 icon-shield', () => {
@@ -524,6 +697,193 @@ describe('上级机构归算 resolveUpOrgId（T-0014 / LI-071）', () => {
   })
 })
 
+describe('机构编辑表单 createOrgForm（T-0063 返工：铁律四/五）', () => {
+  it('新建默认值：全字段齐备，主键与员工 ID 为 undefined（重开不残留）', () => {
+    const form = createOrgForm(-1)
+    expect(form).toEqual({
+      orgId: undefined,
+      upOrgId: -1,
+      shortName: '',
+      fullName: '',
+      orgType: 1,
+      orgDesc: '',
+      orgMan: undefined,
+      orgManName: '',
+      orgLeader: undefined,
+      orgLeaderName: '',
+      sort: 10,
+      state: true,
+      type: ''
+    })
+  })
+
+  it('固定机构类型时默认类型取固定值', () => {
+    expect(createOrgForm(3).orgType).toBe(3)
+  })
+
+  it('T-0063 返工：orgType 初值为严格 number 1（对齐 ORG_TYPE_OPTIONS 数值，禁字符串）', () => {
+    // 旧前端 formData.orgType 初值为字符串 '1'（旧 OrgEdit.vue:126-132，依赖 bootstrap-vue
+    // 宽松相等）；Element Plus el-select 严格相等，字符串会错显裸字符 "1"
+    expect(createOrgForm(-1).orgType).toBe(1)
+    expect(typeof createOrgForm(-1).orgType).toBe('number')
+  })
+
+  it('弹窗重开全字段重置：上一条记录的 orgId 与员工选择不残留', () => {
+    const edited = createOrgForm(-1, {
+      orgId: 7,
+      fullName: '甲机构',
+      orgMan: 1001,
+      orgManName: '张三',
+      orgLeader: 2002,
+      orgLeaderName: '李四'
+    })
+    expect(edited).toMatchObject({ orgId: 7, orgMan: 1001, orgLeader: 2002 })
+
+    const reopened = { ...edited }
+    Object.assign(reopened, createOrgForm(-1, null))
+    expect(reopened.orgId).toBeUndefined()
+    expect(reopened.orgMan).toBeUndefined()
+    expect(reopened.orgLeader).toBeUndefined()
+    expect(reopened.orgManName).toBe('')
+    expect(reopened.fullName).toBe('')
+  })
+
+  it('后端 Jackson null -> "" 判空：上级/类型/排序/状态空串不误转 0 或误判停用', () => {
+    const form = createOrgForm(-1, {
+      orgId: 7,
+      fullName: '甲机构',
+      upOrgId: '',
+      orgType: '',
+      orgMan: '',
+      orgLeader: '',
+      sort: '',
+      state: '',
+      type: ''
+    })
+    expect(form.orgId).toBe(7)
+    expect(form.upOrgId).toBe(-1)
+    expect(form.orgType).toBe(1)
+    expect(form.sort).toBe(10)
+    expect(form.state).toBe(true)
+    expect(form.type).toBe('')
+    expect(form.orgMan).toBeUndefined()
+    expect(form.orgLeader).toBeUndefined()
+  })
+
+  it('T-0063 返工：orgType/type 字符串形态回填为有限 number（el-select/el-radio 严格相等）', () => {
+    const form = createOrgForm(-1, {
+      orgId: 7,
+      fullName: '甲机构',
+      orgType: '2',
+      type: '3'
+    })
+    expect(form.orgType).toBe(2)
+    expect(typeof form.orgType).toBe('number')
+    expect(form.type).toBe(3)
+    expect(typeof form.type).toBe('number')
+  })
+
+  it('T-0063 返工：company type 的 0（公司总部）为合法值，不得被真假值判断当空', () => {
+    const form = createOrgForm(-1, { orgId: 7, fullName: '甲机构', type: 0 })
+    expect(form.type).toBe(0)
+  })
+
+  it('T-0063 返工：orgType/type 非有限形态回落默认（空串回落默认 1 / 空串）', () => {
+    expect(createOrgForm(-1, { orgId: 7, orgType: '' }).orgType).toBe(1)
+    expect(createOrgForm(-1, { orgId: 7, orgType: undefined }).orgType).toBe(1)
+    expect(createOrgForm(-1, { orgId: 7, orgType: 'abc' }).orgType).toBe(1)
+    expect(createOrgForm(-1, { orgId: 7, type: 'abc' }).type).toBe('')
+    expect(createOrgForm(-1, { orgId: 7, type: undefined }).type).toBe('')
+  })
+
+  it('合法行数据原样回填（含 upOrgId=0 顶级机构）', () => {
+    const form = createOrgForm(-1, {
+      orgId: 7,
+      fullName: '甲机构',
+      upOrgId: 0,
+      orgType: 2,
+      orgMan: 1001,
+      sort: 3,
+      state: 0,
+      type: 1
+    })
+    expect(form).toMatchObject({
+      orgId: 7,
+      upOrgId: 0,
+      orgType: 2,
+      orgMan: 1001,
+      sort: 3,
+      state: false,
+      type: 1
+    })
+  })
+})
+
+describe('标识字段窄化 pickId（T-0063 返工：空串排除）', () => {
+  it('数字原样（含 0）、非空字符串原样、空串/null/undefined 回落 undefined', () => {
+    // 后端 Jackson2Object 全局把 null 序列化为 ""，空串不得进入 SaveOrgPayload
+    expect(pickId('')).toBeUndefined()
+    expect(pickId(0)).toBe(0)
+    expect(pickId('7')).toBe('7')
+    expect(pickId(null)).toBeUndefined()
+    expect(pickId(undefined)).toBeUndefined()
+    expect(pickId(12)).toBe(12)
+    expect(pickId('888888888888')).toBe('888888888888')
+  })
+
+  it('非 string/number 形态回落 undefined', () => {
+    expect(pickId(true)).toBeUndefined()
+    expect(pickId({})).toBeUndefined()
+    expect(pickId([])).toBeUndefined()
+  })
+
+  it('buildOrgStatePayload 不把空串 entId/orgType 写入载荷（旧实现会原样透传 ""）', () => {
+    const payload = buildOrgStatePayload(
+      {
+        orgId: 9,
+        fullName: '宏发路桥',
+        entId: '',
+        orgType: '',
+        upOrgId: '',
+        orgMan: '',
+        type: '',
+        sort: ''
+      },
+      0
+    )
+    expect(payload.entId).toBeUndefined()
+    expect(payload.orgType).toBeUndefined()
+    expect(payload.upOrgId).toBeUndefined()
+    expect(payload.orgMan).toBeUndefined()
+    expect(payload.type).toBeUndefined()
+    expect(payload.sort).toBeUndefined()
+  })
+})
+
+describe('状态列判据 toStateFlag（T-0063 返工：Number("") === 0 陷阱防御）', () => {
+  it('org 模块：空形态与非有限值 → null，有限数字 → number', () => {
+    expect(orgToStateFlag('')).toBeNull()
+    expect(orgToStateFlag(null)).toBeNull()
+    expect(orgToStateFlag(undefined)).toBeNull()
+    expect(orgToStateFlag('abc')).toBeNull()
+    expect(orgToStateFlag(0)).toBe(0)
+    expect(orgToStateFlag(1)).toBe(1)
+    expect(orgToStateFlag('0')).toBe(0)
+    expect(orgToStateFlag('1')).toBe(1)
+  })
+
+  it('menu 模块：空形态与非有限值 → null，有限数字 → number', () => {
+    expect(menuToStateFlag('')).toBeNull()
+    expect(menuToStateFlag(null)).toBeNull()
+    expect(menuToStateFlag(undefined)).toBeNull()
+    expect(menuToStateFlag('abc')).toBeNull()
+    expect(menuToStateFlag(0)).toBe(0)
+    expect(menuToStateFlag(1)).toBe(1)
+    expect(menuToStateFlag('0')).toBe(0)
+    expect(menuToStateFlag('1')).toBe(1)
+  })
+})
+
 describe('机构表单校验 validateOrgForm（T-0014）', () => {
   const baseForm: OrgFormModel = {
     fullName: '宏发路桥',
@@ -542,7 +902,7 @@ describe('机构表单校验 validateOrgForm（T-0014）', () => {
   })
 
   it('类型为空拦截', () => {
-    expect(validateOrgForm({ ...baseForm, orgType: '' as never }).error).toBe('类型不能为空')
+    expect(validateOrgForm({ ...baseForm, orgType: '' }).error).toBe('类型不能为空')
   })
 
   it('排序规则与字典菜单一致', () => {
@@ -582,5 +942,147 @@ describe('机构载荷构造 buildOrgPayload（T-0014）', () => {
         type: ''
       })
     ).toMatchObject({ orgId: 5, state: 0 })
+  })
+
+  it('编辑态回传行上非表单字段：全列更新（null字段也要更新）不致创建时间/创建人被置空', () => {
+    const payload = buildOrgPayload(
+      {
+        orgId: 5,
+        fullName: '宏发路桥',
+        shortName: '宏发',
+        orgType: 1,
+        orgDesc: '',
+        orgManName: '',
+        orgLeaderName: '',
+        sort: 1,
+        state: true,
+        type: ''
+      },
+      {
+        orgId: 5,
+        entId: '888888888888',
+        orgCode: '5',
+        fullName: '宏发路桥',
+        shortName: '宏发',
+        orgType: 1,
+        upOrgId: 0,
+        sort: 1,
+        isLeaf: 0,
+        state: 1,
+        type: 0,
+        createTime: '2024-01-01 10:00:00',
+        createManId: 99,
+        modifyTime: '2024-02-01 10:00:00',
+        modifyManId: 99,
+        deleteMark: 0,
+        isVirtual: 0,
+        disableSelfEvaluation: 0,
+        disableMutualEvaluation: 0,
+        disablePerformance: 0,
+        orgTypeName: '企业',
+        orgManName: '张三',
+        jobStaffNum: 12
+      }
+    )
+    expect(payload).toMatchObject({
+      orgId: 5,
+      entId: '888888888888',
+      orgCode: '5',
+      isLeaf: 0,
+      createTime: '2024-01-01 10:00:00',
+      createManId: 99,
+      deleteMark: 0,
+      isVirtual: 0,
+      disablePerformance: 0,
+      fullName: '宏发路桥',
+      state: 1
+    })
+    // 展示类扩展字段非 sm_org 列，不透传
+    expect(payload).not.toHaveProperty('orgTypeName')
+    expect(payload).not.toHaveProperty('jobStaffNum')
+  })
+
+  it('新增态不回传行上非表单字段，由后端 addOrg 兜底生成', () => {
+    const payload = buildOrgPayload({
+      fullName: '新机构',
+      shortName: '',
+      orgType: 2,
+      orgDesc: '',
+      orgManName: '',
+      orgLeaderName: '',
+      sort: 10,
+      state: true,
+      type: ''
+    })
+    expect(payload.createTime).toBeUndefined()
+    expect(payload.createManId).toBeUndefined()
+    expect(payload.entId).toBeUndefined()
+    expect(payload.orgCode).toBeUndefined()
+    expect(payload.orgId).toBeUndefined()
+  })
+})
+
+describe('机构停用启用载荷 buildOrgStatePayload（T-0063，旧 OrgInfo.vue:326-335）', () => {
+  const row = {
+    orgId: 9,
+    upOrgId: 0,
+    entId: '888888888888',
+    fullName: '宏发路桥',
+    shortName: '宏发',
+    orgType: 1,
+    orgMan: 1001,
+    orgDesc: '',
+    orgLeader: 2002,
+    isLeaf: 0,
+    state: 1,
+    type: 0,
+    sort: 10,
+    orgTypeName: '企业',
+    orgManName: '张三',
+    jobStaffNum: 12
+  }
+
+  it('停用落 state=0、启用落 state=1，并回传主键与上级', () => {
+    expect(buildOrgStatePayload(row, 0)).toMatchObject({ orgId: 9, upOrgId: 0, state: 0 })
+    expect(buildOrgStatePayload(row, 1)).toMatchObject({ orgId: 9, upOrgId: 0, state: 1 })
+  })
+
+  it('全列回传：创建时间/创建人/修改时间/修改人随载荷提交（全列更新不致置空）', () => {
+    const payload = buildOrgStatePayload(
+      {
+        orgId: 9,
+        fullName: '宏发路桥',
+        createTime: '2024-01-01 10:00:00',
+        createManId: 99,
+        modifyTime: '2024-02-01 10:00:00',
+        modifyManId: 99
+      },
+      0
+    )
+    expect(payload).toMatchObject({
+      createTime: '2024-01-01 10:00:00',
+      createManId: 99,
+      modifyTime: '2024-02-01 10:00:00',
+      modifyManId: 99,
+      state: 0
+    })
+  })
+
+  it('仅回传 SmOrg 可写字段，不透传展示类扩展字段', () => {
+    const payload = buildOrgStatePayload(row, 1)
+    expect(payload).not.toHaveProperty('orgTypeName')
+    expect(payload).not.toHaveProperty('orgManName')
+    expect(payload).not.toHaveProperty('jobStaffNum')
+    expect(payload).toMatchObject({
+      entId: '888888888888',
+      fullName: '宏发路桥',
+      shortName: '宏发',
+      orgType: 1,
+      orgMan: 1001,
+      orgLeader: 2002,
+      isLeaf: 0,
+      type: 0,
+      sort: 10
+    })
   })
 })

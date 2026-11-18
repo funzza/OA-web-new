@@ -10,8 +10,10 @@ import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { addBidOpenManApi, pageBidOpenStaffApi } from '@/api/system/auditBid'
+import type { StaffItem } from '@/api/staff'
 import { buildBidOpenStaffQuery, validateBidOpenStaffForm } from '../composables/auditBidPure'
 import {
+  createBidOpenStaffFormModel,
   DEFAULT_BID_OPEN_STAFF_QUERY,
   IS_HEAD_ORG_FORM_OPTIONS,
   type BidOpenStaffFormModel
@@ -26,24 +28,17 @@ const emit = defineEmits<{
   (e: 'saved'): void
 }>()
 
-/** 员工信息库分页行类型（接口层未单独导出行类型，按分页接口返回类型推导） */
-type BidOpenStaffItem = Awaited<ReturnType<typeof pageBidOpenStaffApi>>['list'][number]
-
 const saving = ref(false)
 /** 页签索引：0 员工信息 / 1 开标人员信息库 */
 const tabIndex = ref(0)
 
-/** 表单模型（对齐旧 BidOpen.vue:110-128 的 postData 默认值） */
-const form = reactive<BidOpenStaffFormModel>({
-  staffId: '',
-  staffName: '',
-  isHeadOrg: '1'
-})
+/** 表单模型（对齐旧 BidOpen.vue:110-128 的 postData 默认值，isHeadOrg 默认 '1'） */
+const form = reactive<BidOpenStaffFormModel>(createBidOpenStaffFormModel())
 
 /** 员工信息库查询参数（对齐旧 UserGrid.vue:51-58 的 paramData，pageSize 为 5） */
 const staffQuery = reactive({ ...DEFAULT_BID_OPEN_STAFF_QUERY })
 const staffLoading = ref(false)
-const staffList = ref<BidOpenStaffItem[]>([])
+const staffList = ref<StaffItem[]>([])
 const staffTotal = ref(0)
 
 async function loadStaffData() {
@@ -62,7 +57,8 @@ watch(
   () => props.modelValue,
   (visible) => {
     if (!visible) return
-    Object.assign(form, { staffId: '', staffName: '', isHeadOrg: '1' })
+    // 全量重置，杜绝上一条记录残留
+    Object.assign(form, createBidOpenStaffFormModel())
     Object.assign(staffQuery, DEFAULT_BID_OPEN_STAFF_QUERY)
     tabIndex.value = 0
     void loadStaffData()
@@ -89,10 +85,9 @@ function handleStaffPaginationChange(params: { pageNo: number; pageSize: number 
 }
 
 /** 选择员工：回填表单并切回「员工信息」页签（对齐旧 BidOpen.vue:235-240） */
-function selectStaff(row: BidOpenStaffItem | Record<string, unknown>) {
-  const staff = row as BidOpenStaffItem
-  form.staffId = staff.staffId
-  form.staffName = staff.staffName
+function selectStaff(row: StaffItem) {
+  form.staffId = row.staffId
+  form.staffName = row.staffName
   tabIndex.value = 0
 }
 
@@ -124,14 +119,14 @@ async function handleConfirm() {
 </script>
 
 <template>
-  <!-- append-to-body=false：弹窗随组件内联挂载（对齐 role-auth 各弹窗约定，保证作用域样式与内嵌表格可被查询） -->
+  <!-- T-0063：移除原内联挂载属性，改由 OaDialog 默认 teleport 至 body，
+       防止 SPA 切路由卸载时触发 Element Plus parentNode 空指针锁死 <router-view /> -->
   <OaDialog
     :model-value="props.modelValue"
     title="新增开标人员"
     width="760px"
     confirm-text="保存"
     :confirm-loading="saving"
-    :append-to-body="false"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >
@@ -182,7 +177,9 @@ async function handleConfirm() {
             <template #default="{ row }">
               <div class="staff-name-cell">
                 <span class="staff-name">{{ row.staffName }}</span>
-                <el-button link type="primary" @click="selectStaff(row)">选择</el-button>
+                <el-button link type="primary" @click="selectStaff(row as StaffItem)"
+                  >选择</el-button
+                >
               </div>
             </template>
           </el-table-column>

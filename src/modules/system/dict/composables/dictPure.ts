@@ -33,6 +33,15 @@ export interface DictFormCheckResult {
 }
 
 /**
+ * 非空判据（兼作类型窄化）：排除 undefined / null / 空串
+ * 后端 Jackson2Object 全局把 null 序列化为 ""，空串不得当作有效值参与数值/枚举运算
+ */
+function isProvided(value: unknown): value is string | number | boolean {
+  if (value === undefined || value === null || value === '') return false
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+}
+
+/**
  * 排序校验：空值 → 无效的数字；非有限数字或负数 → 大于等于0的数字
  * 对齐旧 validator 的 required|is_positive 与 ruleTexts "无效的数字|大于等于0的数字"
  */
@@ -77,12 +86,18 @@ export function validateDictValForm(form: DictValFormModel): DictFormCheckResult
   return { isOk: true, error: '' }
 }
 
-/** 新建 KEY 表单默认值（mode 决定排序默认值；传入行则为编辑回填） */
+/**
+ * 新建 KEY 表单默认值（mode 决定排序默认值；传入行则为编辑回填）
+ * 必须显式列出全部字段（可选主键置 undefined）：弹窗重开时以
+ * Object.assign(form, createDictKeyForm(...)) 全量重置，缺列字段会残留上一条记录 keyId（铁律五）；
+ * 数值/枚举字段显式判空，后端 Jackson 把 null 序列化为 ""，空串不得裸转 0（铁律四）
+ */
 export function createDictKeyForm(
   mode: DictModuleMode,
   row?: DictKeyItem | null
 ): DictKeyFormModel {
   const form: DictKeyFormModel = {
+    keyId: undefined,
     keyName: '',
     keyCode: '',
     keyType: DICT_KEY_TYPE_DEFAULT,
@@ -90,18 +105,18 @@ export function createDictKeyForm(
     state: 1
   }
   if (row) {
-    if (row.keyId !== undefined && row.keyId !== null && row.keyId !== '') {
+    if (isProvided(row.keyId)) {
       form.keyId = row.keyId
     }
     form.keyName = row.keyName ?? ''
     form.keyCode = row.keyCode ?? ''
-    if (row.keyType !== undefined && row.keyType !== null && row.keyType !== '') {
+    if (isProvided(row.keyType)) {
       form.keyType = row.keyType
     }
-    if (row.sort !== undefined && row.sort !== null && row.sort !== '') {
+    if (isProvided(row.sort)) {
       form.sort = row.sort
     }
-    if (row.state !== undefined && row.state !== null && row.state !== '') {
+    if (isProvided(row.state)) {
       form.state = row.state
     }
   }
@@ -111,6 +126,8 @@ export function createDictKeyForm(
 /** 新建字典值表单默认值（state 默认 true；传入行则为编辑回填并转布尔） */
 export function createDictValForm(row?: DictValItem | null): DictValFormModel {
   const form: DictValFormModel = {
+    valueId: undefined,
+    keyId: undefined,
     keyValue: '',
     valueName: '',
     valueDesc: '',
@@ -118,19 +135,19 @@ export function createDictValForm(row?: DictValItem | null): DictValFormModel {
     state: true
   }
   if (row) {
-    if (row.valueId !== undefined && row.valueId !== null && row.valueId !== '') {
+    if (isProvided(row.valueId)) {
       form.valueId = row.valueId
     }
-    if (row.keyId !== undefined && row.keyId !== null && row.keyId !== '') {
+    if (isProvided(row.keyId)) {
       form.keyId = row.keyId
     }
     form.keyValue = row.keyValue ?? ''
     form.valueName = row.valueName ?? ''
     form.valueDesc = row.valueDesc ?? ''
-    if (row.sort !== undefined && row.sort !== null && row.sort !== '') {
+    if (isProvided(row.sort)) {
       form.sort = row.sort
     }
-    form.state = Boolean(Number(row.state ?? 1))
+    form.state = isProvided(row.state) ? Number(row.state) === 1 : true
   }
   return form
 }
@@ -185,7 +202,7 @@ export function buildDictValBatchIds(
 ): Array<number | string> {
   return rows
     .map((row) => row.valueId)
-    .filter((id) => id !== undefined && id !== null && id !== '') as Array<number | string>
+    .filter((id): id is number | string => id !== undefined && id !== null && id !== '')
 }
 
 /**

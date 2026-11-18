@@ -46,6 +46,7 @@ import {
   resolveAreaLevel,
   splitWorkScheduleInfo,
   toDateKey,
+  toSortInputValue,
   toggleSeqIdSelection,
   validateAreaForm,
   validateEntForm,
@@ -118,6 +119,21 @@ describe('企业编辑表单初始模型 createEntFormModel（对齐旧 EntEdit.
     expect(form.sort).toBe(3)
     expect(form.state).toBe(true)
     expect(createEntFormModel({ entId: 6, state: 0 }).state).toBe(false)
+  })
+
+  it('P0-2：无行时返回对象携带 entId 自有键（值为 undefined），保证 Object.assign 能清除弹窗残留主键', () => {
+    const model = createEntFormModel()
+    expect('entId' in model).toBe(true)
+    expect(model.entId).toBeUndefined()
+  })
+
+  it('P1-1：area 归一为字符串（对齐字典 keyValue），空串与缺键回落空串', () => {
+    // 后端 SmEnt.area 为 Integer、SmDictValue.keyValue 为 String，需转字符串才能与 el-select 选项严格相等
+    expect(createEntFormModel({ entId: 1, area: 1 }).area).toBe('1')
+    expect(createEntFormModel({ entId: 2, area: '2' }).area).toBe('2')
+    // Jackson 空串与缺键（undefined，与 null 同命中 != null 分支）均回落空串
+    expect(createEntFormModel({ entId: 3, area: '' }).area).toBe('')
+    expect(createEntFormModel({ entId: 4 }).area).toBe('')
   })
 })
 
@@ -484,6 +500,63 @@ describe('地域树构建与表单（对照旧 Area.vue:30-40 / AreaEdit.vue:59-
     expect(form.state).toBe(true)
   })
 
+  it('P0-2：无行时返回对象携带 areaId 自有键（值为 undefined），upAreaId 空串回落 -1', () => {
+    const model = createAreaFormModel()
+    expect('areaId' in model).toBe(true)
+    expect(model.areaId).toBeUndefined()
+    // 铁律四：Jackson null -> "" 不触发 ??，空串须显式判空回落 -1 驱动上级回填
+    expect(createAreaFormModel({ areaId: 1, upAreaId: '' }).upAreaId).toBe(-1)
+  })
+
+  it('createEntFormModel：Jackson 空串防御——sort 空串回退 10、state 空串按未启用（T-0063）', () => {
+    // 后端 Jackson2Object 全局 null -> ""：sort/state 为空串
+    const emptyForm = createEntFormModel({
+      entId: 7,
+      fullName: '甲公司',
+      shortName: '甲',
+      sort: '',
+      state: ''
+    })
+    expect(emptyForm.sort).toBe(10)
+    expect(emptyForm.state).toBe(false)
+    // 缺省 state 仍按旧 EntEdit.vue:179-182 默认启用
+    expect(createEntFormModel({ entId: 8, fullName: '乙', shortName: '乙' }).state).toBe(true)
+    // 合法值不受影响：sort=0 为有效排序，state=1 为启用
+    const validForm = createEntFormModel({
+      entId: 9,
+      fullName: '丙',
+      shortName: '丙',
+      sort: 0,
+      state: 1
+    })
+    expect(validForm.sort).toBe(0)
+    expect(validForm.state).toBe(true)
+  })
+
+  it('createAreaFormModel：Jackson 空串防御——areaLevel 空串回退 1（严禁裸 Number 变 0）（T-0063）', () => {
+    const emptyForm = createAreaFormModel({
+      areaId: 8,
+      areaName: '杭州市',
+      areaLevel: '',
+      sort: '',
+      state: ''
+    })
+    expect(emptyForm.areaLevel).toBe(1)
+    expect(emptyForm.sort).toBe(10)
+    expect(emptyForm.state).toBe(false)
+    expect(createAreaFormModel({ areaId: 9, areaName: '宁波市' }).state).toBe(true)
+    const validForm = createAreaFormModel({
+      areaId: 10,
+      areaName: '苏州市',
+      areaLevel: 2,
+      sort: 3,
+      state: 1
+    })
+    expect(validForm.areaLevel).toBe(2)
+    expect(validForm.sort).toBe(3)
+    expect(validForm.state).toBe(true)
+  })
+
   it('validateAreaForm：区域名称必填（对照旧 AreaEdit.vue:68-73）', () => {
     expect(validateAreaForm(createAreaFormModel())).toEqual({ isOk: false, error: '名称不能为空' })
     expect(validateAreaForm({ ...createAreaFormModel(), areaName: '   ' })).toEqual({
@@ -503,6 +576,22 @@ describe('地域树构建与表单（对照旧 Area.vue:30-40 / AreaEdit.vue:59-
     expect(resolveAreaLevel(-1)).toBe(1)
     expect(resolveAreaLevel(0, 2)).toBe(2)
     expect(resolveAreaLevel('abc', 1)).toBe(1)
+  })
+})
+
+describe('排序输入显示值 toSortInputValue（T-0063 Jackson 空串防御）', () => {
+  it('空串与空值显示为空，严禁裸 Number("") 变 0 造假值', () => {
+    expect(toSortInputValue('')).toBeUndefined()
+    expect(toSortInputValue(null)).toBeUndefined()
+    expect(toSortInputValue(undefined)).toBeUndefined()
+    expect(toSortInputValue('abc')).toBeUndefined()
+  })
+
+  it('有限数字与数字字符串正常显示（含 0）', () => {
+    expect(toSortInputValue(10)).toBe(10)
+    expect(toSortInputValue(0)).toBe(0)
+    expect(toSortInputValue('8')).toBe(8)
+    expect(toSortInputValue('0')).toBe(0)
   })
 })
 
@@ -573,6 +662,28 @@ describe('地域保存载荷 buildAreaSavePayload（复刻旧 Area.vue:185-199�
     expect(payload.areaName).toBe('苏州市')
     expect(payload.sort).toBe(7)
     expect(payload.state).toBe(0)
+  })
+
+  it('P0-2：upAreaId 空串纳入回填分支——子级取选中节点、无选中归 0、顶级归 0（铁律四）', () => {
+    // 空串（Jackson null -> ""）不得原样赋给 payload.upAreaId；子级取选中节点
+    const subPayload = buildAreaSavePayload(
+      { ...createAreaFormModel(), upAreaId: '' },
+      { addType: 'sub', selectedArea: parentArea }
+    )
+    expect(subPayload.upAreaId).toBe(5)
+    expect(subPayload.upcode).toBe('110000')
+    // 子级但未选中上级：归 0
+    const subNoSel = buildAreaSavePayload(
+      { ...createAreaFormModel(), upAreaId: '' },
+      { addType: 'sub', selectedArea: null }
+    )
+    expect(subNoSel.upAreaId).toBe(0)
+    // 顶级：空串归 0
+    const topPayload = buildAreaSavePayload(
+      { ...createAreaFormModel(), upAreaId: '' },
+      { addType: 'top', selectedArea: null }
+    )
+    expect(topPayload.upAreaId).toBe(0)
   })
 })
 

@@ -14,122 +14,37 @@
  * listUserMenu/saveEntUserMenu 的 entId+entUserId、ent/page 的 entName、workSchedule/save 的
  * 数组载荷、exceptionDays/save 的单对象、sms/add 的 staffName 等），一律以旧前端+后端实测
  * 为准，差异逐条记录于 docs/checklists/system-ent-config.md「任务卡与实测契约差异」专节。
+ * T-0063：接口类型按真实字段收紧并拆至 entConfigTypes.ts（D18 单文件 400 行门禁），
+ * 此处以 export * 重导出，业务侧导入路径保持不变。
  */
 
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
 import { getSmDictValByKeyCodeApi, type DictValueItem } from '@/api/sys/dict'
-import { pageStaffApi, type StaffItem, type StaffQueryParams } from '@/api/staff'
+import { pageStaffApi, type StaffItem } from '@/api/staff'
+import type {
+  AreaItem,
+  AreaSavePayload,
+  AssignEntUserPayload,
+  EntMenuTreeNode,
+  ExceptionDayItem,
+  ListEntUserMenuParams,
+  ResetEntPwdPayload,
+  SaveEntUserMenuPayload,
+  SaveExceptionDayPayload,
+  SmsStaffQueryParams,
+  SmsUserItem,
+  SmsUserPageQueryParams,
+  SmsUserPayload,
+  SmEntItem,
+  SmEntPageQueryParams,
+  SmEntPayload,
+  WorkScheduleTimesItem
+} from './entConfigTypes'
+
+export * from './entConfigTypes'
 
 /* ------------------------------------------------------------------ 企业开通 */
-
-/** 企业列表行契约（GET /sm/ent/page，对齐 SmEntMapper.xml:33-55 的 entInfo 查询扩展字段） */
-export interface SmEntItem {
-  entId: number | string
-  fullName?: string
-  shortName?: string
-  entCode?: string
-  area?: number | string
-  provinceId?: number | string
-  cityId?: number | string
-  entAddress?: string
-  entIntro?: string
-  telPhone?: string
-  relaName?: string
-  email?: string
-  logoId?: number | string
-  logoPath?: string
-  webSite?: string
-  sort?: number | string
-  state?: number | string
-  /** 大区名称（字典 area 的 valueName） */
-  areaName?: string
-  province?: string
-  city?: string
-  /** 企业系统管理员账号（sm_user property=2） */
-  entLoginCode?: string
-  /** 企业系统管理员用户ID */
-  entUserId?: number | string
-  /** 企业系统管理员角色ID */
-  entRoleId?: number | string
-  /** 平台侧系统管理员账号（sm_user property=1） */
-  sysLoginCode?: string
-  [key: string]: unknown
-}
-
-/** 企业分页查询参数（对齐旧 EntGrid.vue:79-87 的 paramData，名称过滤字段为 entName） */
-export interface SmEntPageQueryParams {
-  pageNo?: number
-  pageSize?: number
-  entName?: string
-  deleteMark?: number
-  area?: number | string
-  provinceId?: number | string
-  cityId?: number | string
-  state?: number | string
-  [key: string]: unknown
-}
-
-/** 企业新增/修改请求体（对齐 SmEnt.java:15-141 域字段；旧 EntEdit.vue:333-339 原样提交全表单） */
-export interface SmEntPayload {
-  entId?: number | string
-  fullName: string
-  shortName: string
-  telPhone?: string
-  relaName?: string
-  email?: string
-  area?: number | string
-  provinceId?: number | string
-  cityId?: number | string
-  entAddress?: string
-  logoId?: number | string
-  logoPath?: string
-  webSite?: string
-  entIntro?: string
-  sort: number
-  state: number
-}
-
-/** 分配企业管理员账号请求体（后端 EntController.java:59-68 仅读取 entId 与 loginCode） */
-export interface AssignEntUserPayload {
-  entId: number | string
-  loginCode: string
-}
-
-/** 重置企业管理员密码请求体（后端 EntController.java:77-81 仅读取 entId） */
-export interface ResetEntPwdPayload {
-  entId: number | string
-}
-
-/** 查询企业管理员菜单树参数（后端 EntController.java:117-122 两者均断言非空） */
-export interface ListEntUserMenuParams {
-  entId: number | string
-  entUserId: number | string
-}
-
-/** 企业管理员菜单树节点（后端 MenuNode，旧 EntMenuConfig.vue:31-44 formtTreeData） */
-export interface EntMenuTreeNode {
-  menuId: number | string
-  menuName: string
-  menuType?: number | string
-  menuIcon?: string
-  menuUrl?: string
-  perms?: string
-  sort?: number | string
-  state?: number | string
-  /** 后端下发的子菜单 */
-  subMenus?: EntMenuTreeNode[]
-  /** 是否已授权 */
-  checked?: boolean
-  [key: string]: unknown
-}
-
-/** 保存企业管理员菜单请求体（menuIds 为逗号拼接字符串） */
-export interface SaveEntUserMenuPayload {
-  entId: number | string
-  entUserId: number | string
-  menuIds: string
-}
 
 /**
  * 分页查询企业列表
@@ -226,32 +141,6 @@ export function saveEntUserMenuApi(data: SaveEntUserMenuPayload): Promise<unknow
 
 /* ------------------------------------------------------------------ 地域管理 */
 
-/** 地域行契约（GET /sys/area/listProvince 与 /sys/area/listSubArea，对齐 SmAreaInfo.java:12-51） */
-export interface AreaItem {
-  areaId: number | string
-  areaName?: string
-  areaCode?: string
-  upAreaId?: number | string
-  upcode?: string
-  /** 地域等级 1:省 2:市 3:区县 */
-  areaLevel?: number | string
-  sort?: number | string
-  state?: number | string
-  [key: string]: unknown
-}
-
-/** 地域保存请求体（旧 Area.vue:185-199 与 AreaEdit.vue:214-220 的提交字段） */
-export interface AreaSavePayload {
-  areaId?: number | string
-  areaName: string
-  areaCode?: string
-  upAreaId?: number | string
-  upcode?: string
-  areaLevel?: number
-  sort: number
-  state: number
-}
-
 /**
  * 查询全部省份
  * 路径：GET /sys/area/listProvince
@@ -293,43 +182,6 @@ export function removeAreaApi(areaId: number | string): Promise<unknown> {
 }
 
 /* ------------------------------------------------------------ 系统工作日历 */
-
-/** 上下班时间行契约（对齐 WorkScheduleTimes.java:8-55） */
-export interface WorkScheduleTimesItem {
-  seqId?: number | string
-  /** 日期范围开始日期（MM-dd） */
-  effectiveDate?: string
-  /** 日期范围结束日期（MM-dd） */
-  endDate?: string
-  /** 1 夏令时 2 冬令时 */
-  season?: number | string
-  morningStartTime?: string
-  morningEndTime?: string
-  afternoonStartTime?: string
-  afternoonEndTime?: string
-  [key: string]: unknown
-}
-
-/** 节假日/调休上班行契约（对齐 StmExceptionDays.java:9-32） */
-export interface ExceptionDayItem {
-  seqId?: number | string
-  /** 日期（yyyy-MM-dd） */
-  date: string
-  /** 日期所在年份 */
-  year?: number | string
-  /** 0 法定节假日 1 周末补班 */
-  flag?: number | string
-  /** 备注 */
-  note?: string
-  [key: string]: unknown
-}
-
-/** 保存节假日/调休上班请求体（后端 ExceptionDaysController.java:52-62 为单对象） */
-export interface SaveExceptionDayPayload {
-  year?: number | string
-  date: string
-  note?: string
-}
 
 /**
  * 查询当前上下班时间配置（返回夏令时/冬令时两条）
@@ -388,43 +240,6 @@ export function saveWeekendWorkDayApi(data: SaveExceptionDayPayload): Promise<un
 }
 
 /* ------------------------------------------------------------------ 短信配置 */
-
-/** 短信配置行契约（GET /sm/sms/page，对齐 SmSmsUser.java:9-66 与后端 pageSmsUser 扩展字段） */
-export interface SmsUserItem {
-  /** 主键，勾选与删除唯一标识（LI-076） */
-  seqId: number | string
-  userId?: number | string
-  userName?: string
-  smsType?: number | string
-  smsTypeName?: string
-  orgName?: string
-  state?: number | string
-  [key: string]: unknown
-}
-
-/** 短信配置分页查询参数（对齐旧 Sms.vue:248-252） */
-export interface SmsUserPageQueryParams {
-  pageNo?: number
-  pageSize?: number
-  userName?: string
-  smsType?: number | string
-  [key: string]: unknown
-}
-
-/** 新增短信配置请求体（旧 Sms.vue:396-401 原样提交；staffName 为旧代码冗余保留项） */
-export interface SmsUserPayload {
-  userId: number | string
-  staffName?: string
-  smsType: number | string
-}
-
-/** 短信配置选人查询参数（对齐旧 processEntrust/UserGrid.vue:51-58 + mobile=1） */
-export interface SmsStaffQueryParams extends StaffQueryParams {
-  hasMobile?: number
-  pageNo?: number
-  pageSize?: number
-  staffName?: string
-}
 
 /**
  * 短信类型字典（sm 源 keyCode=smsType，旧 Sms.vue:205）

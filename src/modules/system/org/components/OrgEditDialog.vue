@@ -4,20 +4,27 @@
  * 对照旧前端：src/views/system/org/OrgEdit.vue（双页签表单 + 员工选择回填）
  * 保存动作由本弹窗统一收口（旧实现分散在 OrgTree/OrgGrid/OrgInfo 三处的 doOrgSaveHandler）
  * LI-071：upOrgId 归算增加 selectedOrg 判空，修复旧 OrgTree.vue:282 空指针
+ * 铁律四/五：回填逐字段做空串判空（后端 Jackson null -> ""），重开以 createOrgForm 全量重置
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaTable from '@/components/table/OaTable.vue'
-import { addOrgApi, updateOrgApi } from '@/api/sys/org'
+import { addOrgApi, updateOrgApi, type OrgPageItem } from '@/api/sys/org'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
-import { buildOrgPayload, resolveUpOrgId, validateOrgForm } from '../composables/orgPure'
+import {
+  buildOrgPayload,
+  createOrgForm,
+  resolveUpOrgId,
+  validateOrgForm
+} from '../composables/orgPure'
 import {
   COMPANY_TYPE_OPTIONS,
   ORG_SORT_DEFAULT,
   ORG_TYPE_OPTIONS,
-  type OrgFormModel
+  type OrgFormModel,
+  type SelectedOrgNode
 } from '../types'
 
 const props = withDefaults(
@@ -27,15 +34,13 @@ const props = withDefaults(
     /** 固定机构类型（>0 时禁用类型下拉）；-1 表示不固定 */
     fixedOrgType?: number
     /** 为空表示新增，否则为编辑回填 */
-    orgRow?: Record<string, unknown> | null
+    orgRow?: OrgPageItem | null
     /** 当前选中机构（upOrgId 归算用） */
-    selectedOrg?: Record<string, unknown> | null
+    selectedOrg?: SelectedOrgNode | null
     /** top 顶级 / sub 下属 / edit 编辑 */
     addType: 'top' | 'sub' | 'edit'
-    /** 弹窗是否挂载到 body（对齐 UserEditDialog / RoleEditDialog 约定，默认 false 行内渲染） */
-    appendToBody?: boolean
   }>(),
-  { title: '机构编辑', fixedOrgType: -1, orgRow: null, selectedOrg: null, appendToBody: false }
+  { title: '机构编辑', fixedOrgType: -1, orgRow: null, selectedOrg: null }
 )
 
 const emit = defineEmits<{
@@ -48,51 +53,11 @@ const tabIndex = ref(0)
 /** 员工回填目标：1 负责人 / 2 分管领导（旧 OrgEdit.vue:196 toUseType） */
 const toUseType = ref(1)
 const saving = ref(false)
-const form = reactive<OrgFormModel>(createForm())
-
-/** 新建表单默认值（旧 OrgEdit.vue:106-168 formData） */
-function createForm(): OrgFormModel {
-  return {
-    shortName: '',
-    fullName: '',
-    orgType: props.fixedOrgType > 0 ? props.fixedOrgType : '1',
-    orgDesc: '',
-    orgManName: '',
-    orgLeaderName: '',
-    sort: ORG_SORT_DEFAULT,
-    state: true,
-    upOrgId: -1,
-    type: ''
-  }
-}
-
-/** 数值归一：数字字符串转数字，空值回落默认值（兼容 el-select 选项值匹配） */
-function pickId(value: unknown, fallback: number | string): number | string {
-  if (value === undefined || value === null || value === '') return fallback
-  const num = Number(value)
-  return Number.isFinite(num) ? num : (value as number | string)
-}
+const form = reactive<OrgFormModel>(createOrgForm(props.fixedOrgType))
 
 /** 打开时重置表单：orgRow 回填或默认值（旧 OrgEdit.vue:244-271 loadFormFieldData） */
 function resetForm() {
-  const next = createForm()
-  const row = props.orgRow
-  if (row) {
-    next.orgId = row.orgId as number | string
-    next.upOrgId = pickId(row.upOrgId, -1)
-    next.shortName = (row.shortName as string) ?? ''
-    next.fullName = (row.fullName as string) ?? ''
-    next.orgType = pickId(row.orgType, next.orgType)
-    next.orgDesc = (row.orgDesc as string) ?? ''
-    next.orgMan = row.orgMan as number | string | undefined
-    next.orgManName = (row.orgManName as string) ?? ''
-    next.orgLeader = row.orgLeader as number | string | undefined
-    next.orgLeaderName = (row.orgLeaderName as string) ?? ''
-    next.sort = pickId(row.sort, ORG_SORT_DEFAULT)
-    next.state = Boolean(Number(row.state ?? 1))
-    next.type = pickId(row.type, '')
-  }
-  Object.assign(form, next)
+  Object.assign(form, createOrgForm(props.fixedOrgType, props.orgRow))
 }
 
 /** 排序输入桥接：表单 sort 允许字符串，el-input-number 需要 number */
@@ -117,11 +82,9 @@ watch(
 )
 
 watch(
-  () => props.fixedOrgType,
-  (val) => {
-    if (val > 0) {
-      form.orgType = val
-    }
+  () => [props.fixedOrgType, props.orgRow],
+  () => {
+    if (props.modelValue) resetForm()
   }
 )
 
@@ -215,7 +178,7 @@ async function handleConfirm() {
     ElMessage.warning(check.error)
     return
   }
-  const payload = buildOrgPayload(form)
+  const payload = buildOrgPayload(form, props.orgRow)
   payload.upOrgId = resolveUpOrgId({
     addType: props.addType,
     selectedOrg: props.selectedOrg,
@@ -246,7 +209,6 @@ async function handleConfirm() {
     :title="props.title"
     width="720px"
     :confirm-loading="saving"
-    :append-to-body="props.appendToBody"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >

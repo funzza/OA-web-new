@@ -107,8 +107,8 @@ function handleToggleAll() {
 }
 
 /** 单行配置角色 */
-function handleConfigRole(row: UserRoleItem | Record<string, unknown>) {
-  assignTargetUser.value = row as UserRoleItem
+function handleConfigRole(row: UserRoleItem) {
+  assignTargetUser.value = row
   assignBatchIds.value = []
   assignDialogVisible.value = true
 }
@@ -121,8 +121,8 @@ function handleBatchConfigRole() {
 }
 
 /** 单行清除角色 */
-async function handleClearRole(row: UserRoleItem | Record<string, unknown>) {
-  const target = row as UserRoleItem
+async function handleClearRole(row: UserRoleItem) {
+  const target = row
   try {
     await ElMessageBox.confirm(`您确认清除用户【${target.userName}】的角色吗？`, '提示', {
       type: 'warning',
@@ -232,8 +232,12 @@ onMounted(() => {
       <el-table-column label="操作" min-width="160" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="primary" @click="handleConfigRole(row)">配置角色</el-button>
-            <el-button link type="danger" @click="handleClearRole(row)">清除角色</el-button>
+            <el-button link type="primary" @click="handleConfigRole(row as UserRoleItem)">
+              配置角色
+            </el-button>
+            <el-button link type="danger" @click="handleClearRole(row as UserRoleItem)">
+              清除角色
+            </el-button>
           </div>
         </template>
       </el-table-column>

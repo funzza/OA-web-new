@@ -77,15 +77,22 @@ export function getCurrUserApi(): Promise<UserInfo> {
 /**
  * 递归把非数组的 subMenus（真机实测叶子节点为空字符串 ""，也可能为 null）归一为 []
  * 对齐旧前端 src/containers/Full.vue:29 的 `item.subMenus || []`（LI-053）
+ * 入参为 unknown：响应可能整体不是数组（旧 store 未做防护），此处统一收敛为 []
  */
 export function normalizeMenuNodes(nodes: unknown): MenuNode[] {
   if (!Array.isArray(nodes)) {
     return []
   }
-  return nodes.map((node: MenuNode) => ({
-    ...node,
-    subMenus: normalizeMenuNodes(node.subMenus)
-  }))
+  return nodes.map((node: unknown) => normalizeMenuNode(node))
+}
+
+/** 单个菜单节点归一：透传除 subMenus 外的全部字段，subMenus 递归归一为数组 */
+function normalizeMenuNode(node: unknown): MenuNode {
+  const item = (node ?? {}) as MenuNode
+  return {
+    ...item,
+    subMenus: normalizeMenuNodes(item.subMenus)
+  }
 }
 
 /**

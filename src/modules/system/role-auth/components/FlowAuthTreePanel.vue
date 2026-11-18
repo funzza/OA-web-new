@@ -7,10 +7,13 @@
  * src/views/system/user_search_auth/AuthTree.vue:1-277
  * LI-072：user 模式清空一律调 clearUserWfApi({ userId, wfAuthType })，严禁误调 clearRoleWf
  * LI-074：角色模式叶子流程勾选后打开机构范围弹窗（RoleWfOrgDialog，currPage 初值 1）
+ * P0 越权修复：node-key 用 formatFlowTree 生成的 nodeKey（分类 'cate_' / 流程叶子 'wf_' 前缀），
+ * 隔离 wfCateId 与 wfId 数值撞号导致的 el-tree nodesMap 键覆盖；default-checked-keys 仅收叶子
+ * 节点键，父/分类态由 el-tree 依据子态自动计算，未授权子流程绝不被级联误勾；
+ * checkedKeys/getCheckedKeys 返回的是 nodeKey，机构弹窗与保存提交仍传真实 id（wfId）
  */
 import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { TreeInstance } from 'element-plus'
 import {
   listRoleWfApi,
   listUserWfApi,
@@ -25,6 +28,7 @@ import {
   collectFlowLeafIds,
   isFlowLeafNode,
   joinIds,
+  type AuthTreeInstance,
   type FlowTreeNodeView
 } from '../composables/roleAuthPure'
 import RoleWfOrgDialog from './RoleWfOrgDialog.vue'
@@ -53,7 +57,7 @@ const emit = defineEmits<{
   (e: 'cleared'): void
 }>()
 
-const treeRef = ref<TreeInstance | null>(null)
+const treeRef = ref<AuthTreeInstance<FlowTreeNodeView> | null>(null)
 const treeData = ref<FlowTreeNodeView[]>([])
 const defaultCheckedKeys = ref<Array<number | string>>([])
 const loading = ref(false)
@@ -139,21 +143,25 @@ function openOrgDialog(wfId: number | string) {
   orgDialogVisible.value = true
 }
 
-/** 勾选事件：role 模式下叶子流程被勾选时打开机构弹窗 */
+/**
+ * 勾选事件：role 模式下叶子流程被勾选时打开机构弹窗
+ * node-key 为 nodeKey（分类/流程命名空间隔离），checkedKeys 返回的即 nodeKey；
+ * 机构弹窗仍传真实 wfId（data.id）
+ */
 function handleCheck(data: FlowTreeNodeView, checkedInfo: { checkedKeys: Array<number | string> }) {
   if (props.mode !== 'role') return
-  const isChecked = checkedInfo.checkedKeys.some((key) => String(key) === String(data.id))
+  const isChecked = checkedInfo.checkedKeys.some((key) => String(key) === String(data.nodeKey))
   if (isChecked && isFlowLeafNode(data)) {
     openOrgDialog(data.id)
   }
 }
 
-/** 节点点击：点击已勾选的叶子流程也打开机构弹窗 */
+/** 节点点击：点击已勾选的叶子流程也打开机构弹窗（getCheckedKeys 返回 nodeKey） */
 function handleNodeClick(data: FlowTreeNodeView) {
   if (props.mode !== 'role') return
   if (!isFlowLeafNode(data)) return
   const checkedKeys = treeRef.value?.getCheckedKeys() ?? []
-  const isChecked = checkedKeys.some((key) => String(key) === String(data.id))
+  const isChecked = checkedKeys.some((key) => String(key) === String(data.nodeKey))
   if (isChecked) {
     openOrgDialog(data.id)
   }
@@ -165,7 +173,7 @@ async function handleSave() {
     ElMessage.warning('您还没有选择用户！')
     return
   }
-  const checkedNodes = (treeRef.value?.getCheckedNodes() ?? []) as FlowTreeNodeView[]
+  const checkedNodes = treeRef.value?.getCheckedNodes() ?? []
   const wfIds = joinIds(collectFlowLeafIds(checkedNodes))
 
   if (!wfIds) {
@@ -240,12 +248,7 @@ async function handleClear() {
  * （Element Plus 2.x 稳定内部结构，store 与 Node.expand/collapse 长期存在）
  */
 function setAllNodesExpanded(expanded: boolean) {
-  const store = (
-    treeRef.value as unknown as {
-      store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
-    } | null
-  )?.store
-  const nodes = store?._getAllNodes?.() ?? []
+  const nodes = treeRef.value?.store?._getAllNodes?.() ?? []
   nodes.forEach((node) => (expanded ? node.expand() : node.collapse()))
 }
 
@@ -293,7 +296,7 @@ function handleOrgSaved() {
       ref="treeRef"
       :data="treeData"
       show-checkbox
-      node-key="id"
+      node-key="nodeKey"
       :default-checked-keys="defaultCheckedKeys"
       :filter-node-method="filterNode"
       default-expand-all

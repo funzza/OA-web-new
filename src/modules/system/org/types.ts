@@ -6,6 +6,14 @@
  * - src/views/system/org/OrgTree.vue:334-347（树节点类型前缀语义）
  */
 
+import type { OrgTreeNode } from '@/api/sys/org'
+
+/**
+ * 当前选中机构（机构树节点深拷贝，已剔除 children/subOrgs）
+ * 仅消费 OrgTreeNode 的展示与归算字段，虚拟/半加载节点缺字段时按可选处理
+ */
+export type SelectedOrgNode = Partial<OrgTreeNode>
+
 /** 机构编辑表单模型（OrgEditDialog 使用） */
 export interface OrgFormModel {
   /** 机构 id，仅编辑态回传 */

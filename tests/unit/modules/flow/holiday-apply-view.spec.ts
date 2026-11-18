@@ -49,7 +49,7 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     vi.spyOn(holidayApi, 'getWorkVacationResidueApi').mockResolvedValue(3)
     vi.spyOn(holidayApi, 'getExpatriateVacationResidueApi').mockResolvedValue(0)
     vi.spyOn(holidayApi, 'getMonthlyVacationResidueApi').mockResolvedValue(0)
-    vi.spyOn(orgApi, 'getOrgInfoApi').mockResolvedValue({ id: 10, name: '技术部', type: 1 })
+    vi.spyOn(orgApi, 'getOrgInfoApi').mockResolvedValue({ orgId: 10, shortName: '技术部', type: 1 })
     vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
       list: [],

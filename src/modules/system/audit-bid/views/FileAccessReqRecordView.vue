@@ -112,17 +112,17 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   void loadData()
 }
 
-/** 同意：与旧版一致，无二次确认弹窗（row 为 el-table 槽位 DefaultRow，按行契约断言取值） */
-async function handleAllow(row: FileAccessReqRecordItem | Record<string, unknown>) {
-  const record = row as FileAccessReqRecordItem
+/** 同意：与旧版一致，无二次确认弹窗 */
+async function handleAllow(row: FileAccessReqRecordItem) {
+  const record = row
   await allowFileAccessApi(record.requestId)
   ElMessage.success('处理成功！')
   await loadData()
 }
 
 /** 拒绝：与旧版一致，无二次确认弹窗 */
-async function handleReject(row: FileAccessReqRecordItem | Record<string, unknown>) {
-  const record = row as FileAccessReqRecordItem
+async function handleReject(row: FileAccessReqRecordItem) {
+  const record = row
   await rejectFileAccessApi(record.requestId)
   ElMessage.success('处理成功！')
   await loadData()
@@ -254,14 +254,14 @@ onUnmounted(() => {
             <el-button
               type="success"
               :disabled="!canHandleFileAccess(row.authorized)"
-              @click="handleAllow(row)"
+              @click="handleAllow(row as FileAccessReqRecordItem)"
             >
               同意
             </el-button>
             <el-button
               type="danger"
               :disabled="!canHandleFileAccess(row.authorized)"
-              @click="handleReject(row)"
+              @click="handleReject(row as FileAccessReqRecordItem)"
             >
               拒绝
             </el-button>

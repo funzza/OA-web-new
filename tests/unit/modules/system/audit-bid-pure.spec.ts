@@ -195,6 +195,13 @@ describe('文件权限申请状态与可用性（T-0017）', () => {
     expect(canHandleFileAccess(undefined)).toBe(false)
   })
 
+  it('P1-2c：canHandleFileAccess Jackson 空串防御——""/null 回落 false，不得 Number("")===0 误判', () => {
+    expect(canHandleFileAccess('')).toBe(false)
+    expect(canHandleFileAccess(null)).toBe(false)
+    expect(canHandleFileAccess(0)).toBe(true)
+    expect(canHandleFileAccess(1)).toBe(false)
+  })
+
   it('formatFileAccessType 0 阅览 / 1 下载，其他 -', () => {
     expect(formatFileAccessType(0)).toBe('阅览')
     expect(formatFileAccessType(1)).toBe('下载')

@@ -6,6 +6,8 @@
  * - src/views/system/menu/MenuTree.vue:46-57,87-94,136（虚拟根与树归一）
  */
 
+import type { SmMenuTreeNode } from '@/api/sys/menu'
+
 /** 菜单编辑弹窗表单模型（对照旧 MenuEdit.vue formData 全字段） */
 export interface MenuFormModel {
   menuId?: number | string
@@ -22,15 +24,15 @@ export interface MenuFormModel {
   state: boolean | number | string
 }
 
-/** 菜单树展示节点（el-tree 直接消费；对照旧 MenuTree.vue formtTreeData 归一结果） */
-export interface MenuTreeNodeView {
+/**
+ * 菜单树展示节点（el-tree 直接消费；对照旧 MenuTree.vue formtTreeData 归一结果）
+ * 继承 SmMenuTreeNode：真实节点携带后端 SmMenu 全字段 + 树临时属性，
+ * 虚拟根「系统菜单」无 menuId（旧 MenuTree.vue:87-94，LI-070）
+ */
+export interface MenuTreeNodeView extends SmMenuTreeNode {
   id?: number | string
-  menuId?: number | string
   menuName: string
   title: string
-  menuIcon?: string
-  menuType?: number | string
-  state?: number | string
   children: MenuTreeNodeView[]
   expanded: boolean
   searched?: boolean

@@ -6,7 +6,7 @@
  *         严禁调用旧代码废弃的 listEntRoleMenu（旧 EntMenuConfig.vue:302-329 onCollapsed）
  * 旧代码经 vuex(smEnt) 传递企业信息，新实现由 /system/open 跳转时以 query 携带 entId/entUserId
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { TreeInstance } from 'element-plus'
 import { Back } from '@element-plus/icons-vue'
@@ -26,9 +26,13 @@ import {
 const route = useRoute()
 const router = useRouter()
 
-/** 路由 query 携带的企业与管理员参数（旧代码由 /system/open 经 vuex 传入，统一归一为字符串） */
-const entId = String(route.query.entId ?? '')
-const entUserId = String(route.query.entUserId ?? '')
+/**
+ * 路由 query 携带的企业与管理员参数（旧代码由 /system/open 经 vuex 传入，统一归一为字符串）
+ * P1-2a：改为 computed，使同路由下 ?entId=&entUserId= 切换时能响应式重查
+ * （对齐旧 EntMenuConfig.vue:104-108 经 watch 'smEnt.roleId' 变化触发 loadData 的语义）
+ */
+const entId = computed(() => String(route.query.entId ?? ''))
+const entUserId = computed(() => String(route.query.entUserId ?? ''))
 
 /** 企业信息（用于标题展示，旧代码取 vuex smEnt） */
 const entInfo = ref<SmEntItem | null>(null)
@@ -43,7 +47,7 @@ const defaultCheckedKeys = ref<Array<number | string>>([])
 const loading = ref(false)
 
 /** 是否获取到企业管理员用户（旧 EntMenuConfig.vue:187-191 语义） */
-const hasEntUser = computed(() => entUserId !== '')
+const hasEntUser = computed(() => entUserId.value !== '')
 
 /** 顶部标题（旧 EntMenuConfig.vue:8） */
 const headTitle = computed(() => {
@@ -61,9 +65,9 @@ const treeTitle = computed(() => {
 
 /** 加载企业信息（标题展示） */
 async function loadEntInfo() {
-  if (!entId) return
+  if (!entId.value) return
   try {
-    entInfo.value = (await getSmEntInfoApi(entId)) || null
+    entInfo.value = (await getSmEntInfoApi(entId.value)) || null
   } catch {
     entInfo.value = null
   }
@@ -78,7 +82,7 @@ async function loadMenuTree() {
   }
   loading.value = true
   try {
-    const list = await listEntUserMenuApi({ entId, entUserId })
+    const list = await listEntUserMenuApi({ entId: entId.value, entUserId: entUserId.value })
     const nodes = buildEntMenuTreeData(list)
     defaultCheckedKeys.value = collectEntMenuLeafCheckedKeys(nodes)
     treeData.value = nodes
@@ -88,24 +92,38 @@ async function loadMenuTree() {
 }
 
 /**
+ * el-tree 内部 store 节点集合（Element Plus 2.x 稳定内部结构，见 tree-store.mjs:27-33）
+ * TreeInstance 已暴露 store: Ref<TreeStore>（含 _getAllNodes 与 Node.expand/collapse），
+ * 但未纳入公开文档 API，故以具名接口补充节点集合形状，替代原先的双重断言强转
+ */
+interface ElTreeAllNodesStore {
+  _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }>
+}
+
+/** 带内部 store 的 el-tree 实例（全部展开/全部折叠用） */
+type ElTreeWithStore = TreeInstance & { store?: ElTreeAllNodesStore }
+
+/** el-tree 勾选/半选节点数据（TreeNodeData 宽类型按菜单节点必要字段收敛） */
+interface CheckedMenuNodeLike {
+  menuId?: number | string
+}
+
+/**
  * 全部展开/全部折叠
  * el-tree 未提供 expandAll/collapseAll 公开方法，此处经其内部 store 节点集合实现
- * （与 role-auth/components/MenuAuthTreePanel.vue:107-115 写法一致，Element Plus 2.x 稳定内部结构）
+ * （Element Plus 2.x 稳定内部结构：TreeStore._getAllNodes 与 Node.expand/collapse 长期存在；
+ * 与 role-auth/components/MenuAuthTreePanel.vue:107-115 同一实现路径，但此处以具名接口收敛类型）
  */
 function setAllNodesExpanded(expanded: boolean) {
-  const store = (
-    treeRef.value as unknown as {
-      store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
-    } | null
-  )?.store
+  const store = (treeRef.value as ElTreeWithStore | null)?.store
   const nodes = store?._getAllNodes?.() ?? []
   nodes.forEach((node) => (expanded ? node.expand() : node.collapse()))
 }
 
 /** 收集勾选与半选节点 menuId 去重后逗号拼接（旧 EntMenuConfig.vue:227-247） */
 function collectMenuIds(): string {
-  const checkedNodes = (treeRef.value?.getCheckedNodes() ?? []) as EntMenuTreeNodeView[]
-  const halfCheckedNodes = (treeRef.value?.getHalfCheckedNodes() ?? []) as EntMenuTreeNodeView[]
+  const checkedNodes = (treeRef.value?.getCheckedNodes() ?? []) as CheckedMenuNodeLike[]
+  const halfCheckedNodes = (treeRef.value?.getHalfCheckedNodes() ?? []) as CheckedMenuNodeLike[]
   const idSet = new Set<string>()
   checkedNodes.concat(halfCheckedNodes).forEach((node) => {
     const menuId = node?.menuId
@@ -126,7 +144,7 @@ async function handleSave() {
     return
   }
   try {
-    await saveEntUserMenuApi({ entId, entUserId, menuIds })
+    await saveEntUserMenuApi({ entId: entId.value, entUserId: entUserId.value, menuIds })
     ElMessage.success('配置成功！')
     loadMenuTree()
   } catch {
@@ -139,10 +157,22 @@ function goBack() {
   router.replace('/system/open')
 }
 
-onMounted(() => {
-  loadEntInfo()
-  loadMenuTree()
-})
+/**
+ * P1-2a：entId/entUserId 变化时先重置状态再重载，immediate 接管首次加载
+ * 铁律五：参数变化必须清空 entInfo/treeData/defaultCheckedKeys，避免残留上一企业的菜单树
+ * （对齐旧 EntMenuConfig.vue:104-113 的 watch + created 双加载语义）
+ */
+watch(
+  [entId, entUserId],
+  () => {
+    entInfo.value = null
+    treeData.value = []
+    defaultCheckedKeys.value = []
+    void loadEntInfo()
+    void loadMenuTree()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

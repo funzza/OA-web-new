@@ -21,13 +21,10 @@ const props = withDefaults(
     modelValue: boolean
     roleId: number | string
     wfId: number | string
-    /** 弹窗是否挂载到 body（对齐 UserEditDialog 约定，默认 false） */
-    appendToBody?: boolean
   }>(),
   {
     roleId: '',
-    wfId: '',
-    appendToBody: false
+    wfId: ''
   }
 )
 
@@ -143,7 +140,6 @@ async function handleConfirm() {
     title="配置流程权限适用范围"
     width="640px"
     :confirm-loading="saving"
-    :append-to-body="props.appendToBody"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >

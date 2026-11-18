@@ -12,12 +12,17 @@ import OrgTreePanel from '../components/OrgTreePanel.vue'
 import OrgInfoTable from '../components/OrgInfoTable.vue'
 import OrgSubGrid from '../components/OrgSubGrid.vue'
 import OrgEditDialog from '../components/OrgEditDialog.vue'
-import { deleteOrgApi, updateOrgApi, type OrgTreeNode } from '@/api/sys/org'
+import { deleteOrgApi, updateOrgApi, type OrgInfoItem, type OrgTreeNode } from '@/api/sys/org'
 import { useAuthStore } from '@/stores/auth'
-import { getSubOrgTypes, isSameEnterprise } from '../composables/orgPure'
+import {
+  buildOrgStatePayload,
+  getSubOrgTypes,
+  isSameEnterprise,
+  type SelectedOrgNode
+} from '../composables/orgPure'
 
 /** 当前选中机构（树节点深拷贝，已剔除 children/subOrgs） */
-const selectedOrg = ref<Record<string, unknown> | null>(null)
+const selectedOrg = ref<SelectedOrgNode | null>(null)
 /** 是否展示当前机构详情（false 时展示下属机构列表） */
 const showinfo = ref(false)
 /** 右侧内容类型：2 分部 / 3 部门（旧 Index.vue:63 初值 2） */
@@ -32,33 +37,28 @@ const editorModalShow = ref(false)
 const editorTitle = ref('机构编辑')
 const editorAddType = ref<'top' | 'sub' | 'edit'>('sub')
 const editorFixedOrgType = ref(-1)
-const editorOrgRow = ref<Record<string, unknown> | null>(null)
+const editorOrgRow = ref<OrgInfoItem | null>(null)
 
 const authStore = useAuthStore()
 
 /** 选中机构是否与当前登录用户同企业（LI-071 修复旧代码未判空 userInfo） */
 const entMatch = computed<boolean>(() =>
-  isSameEnterprise(
-    selectedOrg.value?.entId as number | string | null | undefined,
-    authStore.userInfo?.entId
-  )
+  isSameEnterprise(selectedOrg.value?.entId, authStore.userInfo?.entId)
 )
 
 /** 下属机构类型（旧 Index.vue:76-84） */
-const subOrgTypes = computed<number[]>(() =>
-  getSubOrgTypes(selectedOrg.value?.orgType as number | string | null | undefined)
-)
+const subOrgTypes = computed<number[]>(() => getSubOrgTypes(selectedOrg.value?.orgType))
 
 /** 顶栏当前机构名称（旧 Index.vue:13） */
 const currOrgName = computed<string>(() => {
   const org = selectedOrg.value
   if (!org) return '未选择'
-  return (org.fullName as string) || (org.shortName as string) || '未选择'
+  return org.fullName || org.shortName || '未选择'
 })
 
 /** 机构树节点点击：深拷贝并剔除树结构字段（旧 Index.vue:114-124） */
 function handleNodeClick(node: OrgTreeNode) {
-  const copy = JSON.parse(JSON.stringify(node)) as Record<string, unknown>
+  const copy: SelectedOrgNode = JSON.parse(JSON.stringify(node))
   delete copy.children
   delete copy.subOrgs
   selectedOrg.value = copy
@@ -83,7 +83,7 @@ function reloadTree() {
 }
 
 /** 打开编辑弹窗：edit 编辑行数据 / sub 下属列表添加 */
-function openEditor(mode: 'edit' | 'sub', row?: Record<string, unknown>) {
+function openEditor(mode: 'edit' | 'sub', row?: OrgInfoItem) {
   editorTitle.value = '机构编辑'
   if (mode === 'edit') {
     editorAddType.value = 'edit'
@@ -98,9 +98,9 @@ function openEditor(mode: 'edit' | 'sub', row?: Record<string, unknown>) {
 }
 
 /** 停用/启用：经 updateOrgApi 修改 state（旧 OrgInfo.vue:326-335） */
-async function handleToggleState(row: Record<string, unknown>, state: 0 | 1) {
+async function handleToggleState(row: OrgInfoItem, state: 0 | 1) {
   try {
-    await updateOrgApi({ ...row, state })
+    await updateOrgApi(buildOrgStatePayload(row, state))
     ElMessage.success('修改成功！')
     infoTableRef.value?.reload()
     reloadTree()
@@ -110,9 +110,9 @@ async function handleToggleState(row: Record<string, unknown>, state: 0 | 1) {
 }
 
 /** 删除下属机构（旧 OrgGrid.vue:295-313） */
-async function handleSubDelete(row: Record<string, unknown>) {
+async function handleSubDelete(row: OrgInfoItem) {
   const subName = switchType.value === 2 ? '分部' : '部门'
-  const orgName = (row.fullName as string) || (row.shortName as string) || '未知'
+  const orgName = row.fullName || row.shortName || '未知'
   try {
     await ElMessageBox.confirm(`您确认删除${subName}【${orgName}】吗？`, '提示', {
       type: 'warning',
@@ -123,7 +123,7 @@ async function handleSubDelete(row: Record<string, unknown>) {
     return
   }
   try {
-    await deleteOrgApi(row.orgId as number | string)
+    await deleteOrgApi(row.orgId)
     ElMessage.success('删除成功！')
     subGridRef.value?.reload()
     reloadTree()

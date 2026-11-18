@@ -8,6 +8,8 @@
  * LI-070：各字段校验反馈独立——提交时用 validateMenuForm 整体校验并提示，
  *   不再沿用旧 MenuEdit.vue:64,71-72 把 perms/menuDesc 反馈错绑到 menuType 的写法；
  *   同时修正旧 MenuTree.vue:247 修改失败误提示「添加失败！」的笔误
+ * 铁律四/五：回填经 fillMenuForm 逐字段判空（后端 Jackson null -> ""），
+ *   重开以 createMenuForm 全量重置，不残留上一条记录 menuId
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -15,18 +17,15 @@ import OaDialog from '@/components/dialog/OaDialog.vue'
 import { addSmMenuApi, updateSmMenuApi, type SmMenuItem } from '@/api/sys/menu'
 import {
   buildMenuPayload,
-  createMenuForm,
-  stripMenuTreeProps,
+  fillMenuForm,
   validateMenuForm,
   type MenuSaveContext
 } from '../composables/menuPure'
 import {
   MENU_ICON_BUTTON,
-  MENU_ICON_DEFAULT,
   MENU_ICON_OPTIONS,
   MENU_SORT_DEFAULT,
   MENU_TYPE_OPTIONS,
-  MENU_URL_DEFAULT,
   type MenuFormModel
 } from '../types'
 
@@ -40,10 +39,8 @@ const props = withDefaults(
     addType?: 'top' | 'sub' | 'edit'
     /** 添加子级时的上级菜单 */
     selectedMenu?: SmMenuItem | null
-    /** 弹窗是否挂载到 body（对齐 UserEditDialog / RoleEditDialog 约定，默认 false 行内渲染） */
-    appendToBody?: boolean
   }>(),
-  { menuRow: null, addType: 'top', selectedMenu: null, appendToBody: false }
+  { menuRow: null, addType: 'top', selectedMenu: null }
 )
 
 const emit = defineEmits<{
@@ -52,7 +49,7 @@ const emit = defineEmits<{
 }>()
 
 const saving = ref(false)
-const form = reactive<MenuFormModel>(createMenuForm())
+const form = reactive<MenuFormModel>(fillMenuForm())
 
 /** 排序输入桥接：表单模型 sort 允许字符串，el-input-number 需要 number */
 const sortValue = computed<number>({
@@ -75,24 +72,7 @@ const stateValue = computed<boolean>({
 
 /** 打开时重置表单：有行数据则回填（去树属性、state 转布尔），否则用新增默认值 */
 function resetForm() {
-  Object.assign(form, createMenuForm())
-  const row = props.menuRow
-  if (!row) return
-  const data = stripMenuTreeProps(row)
-  if (data.menuId !== undefined && data.menuId !== null && data.menuId !== '') {
-    form.menuId = data.menuId
-  }
-  form.menuCode = data.menuCode ?? ''
-  form.menuName = data.menuName ?? ''
-  form.menuIcon = data.menuIcon ?? MENU_ICON_DEFAULT
-  form.menuType = data.menuType ?? 1
-  form.menuUrl = data.menuUrl ?? MENU_URL_DEFAULT
-  form.menuDesc = data.menuDesc ?? ''
-  form.upperMenuId = data.upperMenuId ?? -1
-  form.perms = data.perms ?? ''
-  form.sort = data.sort ?? MENU_SORT_DEFAULT
-  form.isLeaf = data.isLeaf ?? 1
-  form.state = data.state === undefined || data.state === null ? true : Number(data.state) === 1
+  Object.assign(form, fillMenuForm(props.menuRow))
 }
 
 watch(
@@ -156,7 +136,6 @@ async function handleConfirm() {
     :title="props.title"
     width="560px"
     :confirm-loading="saving"
-    :append-to-body="props.appendToBody"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >

@@ -20,6 +20,7 @@ import {
   buildRoleNamesText,
   formatUserTypeText,
   isOrgPageAllChecked,
+  toStateFlag,
   type RoleFormModel
 } from '@/modules/system/role-auth/composables/roleAuthPure'
 import type { MenuTreeNode, FlowTreeNode, RoleItem } from '@/api/system/roleAuth'
@@ -138,8 +139,11 @@ describe('菜单权限树格式化与默认勾选（T-0015）', () => {
     expect(formatMenuTree('x' as never)).toEqual([])
   })
 
-  it('collectMenuDefaultCheckedKeys 递归收集已勾选 menuId', () => {
-    expect(collectMenuDefaultCheckedKeys(formatMenuTree(rawTree))).toEqual([1, 11])
+  it('collectMenuDefaultCheckedKeys 仅收集叶子节点 menuId（父态由 el-tree 依据子态自动计算，P0 越权修复）', () => {
+    // fixture：父节点 1 checked:true、子 11 checked:true、子 12 checked:false
+    // 旧实现返回 [1, 11] 会把父键塞进 default-checked-keys，经 el-tree setChecked(true, deep)
+    // 级联强制全选子 12；新实现仅收叶子，只返回 [11]
+    expect(collectMenuDefaultCheckedKeys(formatMenuTree(rawTree))).toEqual([11])
   })
 
   it('collectMenuAuthIds 收集全选 + 半选（祖先）节点并去重（LI-073）', () => {
@@ -178,8 +182,72 @@ describe('流程权限树格式化与叶子收集（T-0015）', () => {
     expect(tree[0].children[0].children).toEqual([])
   })
 
-  it('collectFlowDefaultCheckedKeys 递归收集已勾选 id', () => {
-    expect(collectFlowDefaultCheckedKeys(formatFlowTree(rawTree))).toEqual([100, 1001])
+  it('formatFlowTree 生成 nodeKey：分类 cate_ 前缀、流程叶子 wf_ 前缀，且原 id 保持不动', () => {
+    const tree = formatFlowTree(rawTree)
+    expect(tree[0].nodeKey).toBe('cate_100')
+    expect(tree[0].id).toBe(100)
+    expect(tree[0].children[0].nodeKey).toBe('wf_1001')
+    expect(tree[0].children[0].id).toBe(1001)
+    // 财务分类 childrens 为空数组：按「有无子节点」规则归为叶子态 wf_ 前缀
+    // （后端 createWfNode 仅在 wfInfos 非空时才挂载分类，DataAuthController.java:161，
+    // 线上不会出现空 childrens 的分类节点）
+    expect(tree[1].nodeKey).toBe('wf_200')
+  })
+
+  it('formatFlowTree 对 wfCateId === wfId 同号场景生成不同 nodeKey（分类/流程命名空间隔离）', () => {
+    const collisionTree: FlowTreeNode[] = [
+      {
+        id: 100,
+        name: '行政分类',
+        checked: true,
+        childrens: [
+          { id: 1001, name: '出差申请', checked: true, childrens: null },
+          { id: 1002, name: '休假申请', checked: false, childrens: null }
+        ]
+      },
+      {
+        id: 200,
+        name: '财务分类',
+        checked: false,
+        childrens: [{ id: 100, name: '报销流程', checked: false, childrens: null }]
+      }
+    ]
+    const tree = formatFlowTree(collisionTree)
+    // 分类 100 与流程 100 数值同号，nodeKey 必须不同（旧 node-key="id" 会 nodesMap 键覆盖）
+    expect(tree[0].nodeKey).toBe('cate_100')
+    expect(tree[1].children[0].nodeKey).toBe('wf_100')
+    expect(tree[0].nodeKey).not.toBe(tree[1].children[0].nodeKey)
+  })
+
+  it('collectFlowDefaultCheckedKeys 仅收集叶子节点 nodeKey（父/分类键不进入，P0 越权修复）', () => {
+    // fixture：分类 100 checked:true、叶子 1001 checked:true、叶子 1002 checked:false
+    // 旧实现返回 [100, 1001] 会把分类键塞进 default-checked-keys 级联误勾 1002；
+    // 新实现仅收叶子 nodeKey，只返回 ['wf_1001']
+    expect(collectFlowDefaultCheckedKeys(formatFlowTree(rawTree))).toEqual(['wf_1001'])
+  })
+
+  it('collectFlowDefaultCheckedKeys 对 wfCateId === wfId 同号场景也只收已勾选叶子', () => {
+    const collisionTree: FlowTreeNode[] = [
+      {
+        id: 100,
+        name: '行政分类',
+        checked: true,
+        childrens: [
+          { id: 1001, name: '出差申请', checked: true, childrens: null },
+          { id: 1002, name: '休假申请', checked: false, childrens: null }
+        ]
+      },
+      {
+        id: 200,
+        name: '财务分类',
+        checked: false,
+        childrens: [{ id: 100, name: '报销流程', checked: true, childrens: null }]
+      }
+    ]
+    expect(collectFlowDefaultCheckedKeys(formatFlowTree(collisionTree))).toEqual([
+      'wf_1001',
+      'wf_100'
+    ])
   })
 
   it('isFlowLeafNode 仅无子节点为叶子', () => {
@@ -338,5 +406,25 @@ describe('展示辅助函数（T-0015）', () => {
     expect(isOrgPageAllChecked(pageList, [1, 2])).toBe(true)
     expect(isOrgPageAllChecked(pageList, [1])).toBe(false)
     expect(isOrgPageAllChecked([], [])).toBe(false)
+  })
+})
+
+describe('状态标记归一 toStateFlag（Jackson null→"" 空串陷阱防御）', () => {
+  it('空形态（空串 / null / undefined）返回 null，模板走 v-else "-" 分支', () => {
+    expect(toStateFlag('')).toBeNull()
+    expect(toStateFlag(null)).toBeNull()
+    expect(toStateFlag(undefined)).toBeNull()
+  })
+
+  it('有限数字（含数字字符串）归一为 number', () => {
+    expect(toStateFlag(0)).toBe(0)
+    expect(toStateFlag(1)).toBe(1)
+    expect(toStateFlag('0')).toBe(0)
+    expect(toStateFlag('1')).toBe(1)
+  })
+
+  it('非有限值（NaN / 非数字字符串）返回 null', () => {
+    expect(toStateFlag('abc')).toBeNull()
+    expect(toStateFlag(Number.NaN)).toBeNull()
   })
 })

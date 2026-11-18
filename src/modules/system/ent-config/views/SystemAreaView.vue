@@ -23,12 +23,13 @@ import {
 import { buildAreaTreeData, type AreaTreeNodeView } from '../composables/entConfigPure'
 import type { AreaAddType } from '../types'
 
-/** 「系统区域」根节点（无 areaId，点击不选中；对齐旧 Area.vue:70-77） */
+/** 「系统区域」根节点（无 areaId，点击不选中；对齐旧 Area.vue:70-77，expanded 默认展开） */
 const rootNode = reactive<AreaTreeNodeView>({
   areaId: '',
   areaName: '系统区域',
   title: '系统区域',
-  children: []
+  children: [],
+  expanded: true
 })
 
 /** el-tree 数据（lazy 模式下首层 load 结果即顶层可见节点） */

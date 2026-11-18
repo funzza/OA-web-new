@@ -20,7 +20,11 @@ import {
   disableRoleBatchApi,
   type RoleItem
 } from '@/api/system/roleAuth'
-import { checkRoleBatchOption, ROLE_BATCH_OPTION_META } from '../composables/roleAuthPure'
+import {
+  checkRoleBatchOption,
+  ROLE_BATCH_OPTION_META,
+  toStateFlag
+} from '../composables/roleAuthPure'
 import { DEFAULT_ROLE_QUERY, type RoleBatchOptionType } from '../types'
 import RoleEditDialog from '../components/RoleEditDialog.vue'
 
@@ -77,8 +81,8 @@ function handleAdd() {
 }
 
 /** 编辑 */
-function handleEdit(row: RoleItem | Record<string, unknown>) {
-  currentRole.value = row as RoleItem
+function handleEdit(row: RoleItem) {
+  currentRole.value = row
   dialogVisible.value = true
 }
 
@@ -118,9 +122,10 @@ async function handleBatchOption(type: RoleBatchOptionType) {
 }
 
 /** 单行启用/停用：保留当前页 */
-async function handleToggleEnable(row: RoleItem | Record<string, unknown>) {
-  const role = row as RoleItem
-  const isEnabled = Number(role.state) === 1
+async function handleToggleEnable(row: RoleItem) {
+  const role = row
+  // toStateFlag 防 Jackson null→"" 空串误判：空态与 0 一并不走「停用」动作
+  const isEnabled = toStateFlag(role.state) === 1
   const actionText = isEnabled ? '停用' : '启用'
   try {
     await ElMessageBox.confirm(`您确定${actionText}【${role.roleName}】角色吗？`, '提示', {
@@ -142,8 +147,8 @@ async function handleToggleEnable(row: RoleItem | Record<string, unknown>) {
 }
 
 /** 单行删除：重置查询条件并回第 1 页（对齐旧 Role.vue:60 的 rolePageReload 语义） */
-async function handleDelete(row: RoleItem | Record<string, unknown>) {
-  const role = row as RoleItem
+async function handleDelete(row: RoleItem) {
+  const role = row
   try {
     await ElMessageBox.confirm(`您确认删除角色【${role.roleName}】吗？`, '提示', {
       type: 'warning',
@@ -226,8 +231,9 @@ onMounted(() => {
       <el-table-column prop="sort" label="排序" min-width="80" align="center" />
       <el-table-column label="状态" min-width="90">
         <template #default="{ row }">
-          <el-tag v-if="Number(row.state) === 0" type="danger">已停用</el-tag>
-          <span v-else-if="Number(row.state) === 1">已启用</span>
+          <!-- toStateFlag 防 Jackson null→"" 空串误判：空态走 '-' 分支而非误显已停用 -->
+          <el-tag v-if="toStateFlag(row.state) === 0" type="danger">已停用</el-tag>
+          <span v-else-if="toStateFlag(row.state) === 1">已启用</span>
           <span v-else>-</span>
         </template>
       </el-table-column>
@@ -235,24 +241,24 @@ onMounted(() => {
       <el-table-column label="操作" min-width="220" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+            <el-button link type="primary" @click="handleEdit(row as RoleItem)">编辑</el-button>
             <el-button
-              v-if="Number(row.state) === 1"
+              v-if="toStateFlag(row.state) === 1"
               link
               type="warning"
-              @click="handleToggleEnable(row)"
+              @click="handleToggleEnable(row as RoleItem)"
             >
               停用
             </el-button>
             <el-button
-              v-else-if="Number(row.state) === 0"
+              v-else-if="toStateFlag(row.state) === 0"
               link
               type="success"
-              @click="handleToggleEnable(row)"
+              @click="handleToggleEnable(row as RoleItem)"
             >
               启用
             </el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button link type="danger" @click="handleDelete(row as RoleItem)">删除</el-button>
           </div>
         </template>
       </el-table-column>

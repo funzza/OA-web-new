@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { http } from '@/core/http'
 import { getNavMenuApi, normalizeMenuNodes, type MenuNode } from '@/api'
 
-/** 构造带任意 subMenus 值的菜单节点（模拟与类型声明不符的真实响应） */
+/**
+ * 构造带任意 subMenus 值的菜单节点（模拟与类型声明不符的真实响应：
+ * 真机实测叶子节点 subMenus 为空字符串 ""，也可能为 null）
+ */
 function node(id: number, subMenus: unknown): MenuNode {
-  return { menuId: id, menuName: `菜单${id}`, state: 1, subMenus } as unknown as MenuNode
+  const base: MenuNode = { menuId: id, menuName: `菜单${id}`, state: 1, subMenus: [] }
+  return { ...base, subMenus: subMenus as MenuNode['subMenus'] }
 }
 
 describe('菜单 subMenus 归一 (LI-053, nav-menu.spec.ts)', () => {
@@ -28,8 +32,8 @@ describe('菜单 subMenus 归一 (LI-053, nav-menu.spec.ts)', () => {
       const tree = normalizeMenuNodes([
         node(1, [node(2, [node(3, ''), node(4, null)]), node(5, '')])
       ])
-      const level1 = tree[0].subMenus as MenuNode[]
-      const level2 = level1[0].subMenus as MenuNode[]
+      const level1 = tree[0].subMenus ?? []
+      const level2 = level1[0].subMenus ?? []
       expect(level1).toHaveLength(2)
       expect(level1[1].subMenus).toEqual([])
       expect(level2.map((n) => n.menuId)).toEqual([3, 4])

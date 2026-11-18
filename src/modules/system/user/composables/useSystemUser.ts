@@ -28,6 +28,17 @@ import {
   type UserPageQueryParams
 } from '@/api'
 
+/**
+ * P1-2b：状态/锁定值归一为比较用数字；null / undefined / 空串 / 非有限数一律返回 null
+ * 铁律四：后端 Jackson 全局 null -> ""，裸 Number('') === 0 会把空串误判为「停用/未锁定」，
+ * 并使模板 v-else 的 '-' 兜底失效；空值与非法值回落 null，交由模板落入 '-' 分支
+ */
+export function toStateFlag(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
 export function useSystemUser() {
   const router = useRouter()
 
@@ -97,7 +108,7 @@ export function useSystemUser() {
     loadUserData()
   }
 
-  /** 多选变更 */
+  /** 多选变更（OaTable selection-change 槽位传出未知行数组，按行契约收敛） */
   function handleSelectionChange(rows: unknown[]) {
     selectedRows.value = rows as SystemUserItem[]
   }
@@ -109,8 +120,8 @@ export function useSystemUser() {
   }
 
   /** 打开编辑弹窗 */
-  function handleEdit(row: SystemUserItem | Record<string, unknown>) {
-    currentEditingUser.value = row as SystemUserItem
+  function handleEdit(row: SystemUserItem) {
+    currentEditingUser.value = row
     dialogVisible.value = true
   }
 
@@ -184,8 +195,8 @@ export function useSystemUser() {
   }
 
   /** 单行启用/停用 */
-  async function handleToggleEnable(row: SystemUserItem | Record<string, unknown>) {
-    const user = row as SystemUserItem
+  async function handleToggleEnable(row: SystemUserItem) {
+    const user = row
     const isEnabled = Number(user.state) === 1
     const actionText = isEnabled ? '停用' : '启用'
     try {
@@ -209,8 +220,8 @@ export function useSystemUser() {
   }
 
   /** 单行锁定/解锁 */
-  async function handleToggleLock(row: SystemUserItem | Record<string, unknown>) {
-    const user = row as SystemUserItem
+  async function handleToggleLock(row: SystemUserItem) {
+    const user = row
     const isLocked = Number(user.lockState) === 1
     const actionText = isLocked ? '解锁' : '锁定'
     try {
@@ -234,8 +245,8 @@ export function useSystemUser() {
   }
 
   /** 单行删除 */
-  async function handleDelete(row: SystemUserItem | Record<string, unknown>) {
-    const user = row as SystemUserItem
+  async function handleDelete(row: SystemUserItem) {
+    const user = row
     try {
       await ElMessageBox.confirm(`您确认删除【${user.userName}】用户吗？`, '提示', {
         type: 'warning',
@@ -259,8 +270,8 @@ export function useSystemUser() {
   }
 
   /** 重置单行密码 */
-  async function handleResetPassword(row: SystemUserItem | Record<string, unknown>) {
-    const user = row as SystemUserItem
+  async function handleResetPassword(row: SystemUserItem) {
+    const user = row
     try {
       await ElMessageBox.confirm(
         `您确定将用户【${user.userName}】密码重置为初始密码 000000 吗？`,
@@ -304,6 +315,7 @@ export function useSystemUser() {
     handleToggleLock,
     handleDelete,
     handleConfigAuth,
-    handleResetPassword
+    handleResetPassword,
+    toStateFlag
   }
 }

@@ -20,11 +20,10 @@ import type { OaRequestOptions } from '@/core/http'
 import type { PageResult } from '@/types/api'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
 
-/** 日志类型字典项（GET /sm/dict/getDictValByKeyCode?keyCode=logType 列表行） */
+/** 日志类型字典项（GET /sm/dict/getDictValByKeyCode?keyCode=logType 列表行，对齐 sm_dict_value 键值对） */
 export interface LogTypeDictItem {
   keyValue: string | number
   valueName: string
-  [key: string]: unknown
 }
 
 /**
@@ -36,7 +35,7 @@ export function getLogTypeDictApi(): Promise<LogTypeDictItem[]> {
   return http.get<LogTypeDictItem[]>('/sm/dict/getDictValByKeyCode', { keyCode: 'logType' })
 }
 
-/** 系统日志行契约（GET /sm/log/pageSysLog 列表行，字段见 StmSysLogMapper.xml:8-24） */
+/** 系统日志行契约（GET /sm/log/pageSysLog 列表行，字段见 StmSysLogMapper.xml:8-24 与 resultMap） */
 export interface SysLogItem {
   seqId?: number | string
   userName?: string
@@ -52,21 +51,28 @@ export interface SysLogItem {
   time?: number | string
   ip?: string
   createTime?: string
-  [key: string]: unknown
 }
 
-/** 系统日志分页查询参数（对齐旧 Log.vue:75-85 的 paramData，冗余参数原样保留） */
+/**
+ * 系统日志分页查询参数
+ * 对照旧前端 Log.vue:75-85 的 paramData（pageNo/pageSize/entId/userName/logType/operation/
+ * startTime/endTime/state）与后端 StmSysLogMapper.xml:22-57（findSysLog 动态条件：
+ * entId/logType/startTime/endTime/userName/loginCode/operation）
+ * 说明：state 为旧 paramData 冗余透传项（后端 mapper 未读取该字段），按接口契约零改动保留
+ */
 export interface SysLogPageParams {
   pageNo?: number
   pageSize?: number
   entId?: string | number
   userName?: string
+  /** 登录账号过滤：后端 mapper 实读条件（StmSysLogMapper.xml:48-50）；旧 paramData 与现有视图未使用，按后端契约声明保留 */
+  loginCode?: string
   logType?: string | number
   operation?: string
   startTime?: string
   endTime?: string
+  /** 冗余透传项：旧 paramData 携带（Log.vue:84），后端 mapper 未读取，按接口契约零改动保留 */
   state?: string | number
-  [key: string]: unknown
 }
 
 /**
@@ -78,7 +84,7 @@ export function pageSysLogApi(params?: SysLogPageParams): Promise<PageResult<Sys
   return http.get<PageResult<SysLogItem>>('/sm/log/pageSysLog', params)
 }
 
-/** 文件操作记录行契约（GET /sm/fileOperationRecord/listRecord 列表行，字段见 StmFileOperationRecordMapper.xml:19-28） */
+/** 文件操作记录行契约（GET /sm/fileOperationRecord/listRecord 列表行，字段见 StmFileOperationRecordMapper.xml:19-28 与 dto/FileOperationRecordDto.java:15-22） */
 export interface FileOperationRecordItem {
   staffName?: string
   orgName?: string
@@ -96,7 +102,6 @@ export interface FileOperationRecordItem {
   ua?: string
   clientType?: string
   operationTime?: string
-  [key: string]: unknown
 }
 
 /**
@@ -113,7 +118,6 @@ export interface FileOperationRecordPageParams {
   clientType?: string
   startTime?: string
   endTime?: string
-  [key: string]: unknown
 }
 
 /**
@@ -128,7 +132,7 @@ export function listFileOperationRecordApi(
   return http.get<PageResult<FileOperationRecordItem>>('/sm/fileOperationRecord/listRecord', params)
 }
 
-/** 文件权限申请记录行契约（GET /fileAccess/listRecord 列表行，字段见 StmFileAccessRequestsMapper.xml:4-38） */
+/** 文件权限申请记录行契约（GET /fileAccess/listRecord 列表行，字段见 StmFileAccessRequestsMapper.xml:4-21 与 domain/StmFileAccessRequests.java:15-70） */
 export interface FileAccessReqRecordItem {
   requestId: number | string
   requesterName?: string
@@ -146,9 +150,8 @@ export interface FileAccessReqRecordItem {
   /** 0 阅览 / 1 下载 */
   accessType?: number | string
   fileName?: string
-  /** 旧前端表格列展示用处理人姓名（FileNoticeInfo 扩展字段） */
+  /** 旧前端表格列展示用处理人姓名（FileNoticeInfo 扩展字段；后端 DTO 未下发，恒为空展示） */
   handlerName?: string
-  [key: string]: unknown
 }
 
 /** 文件权限申请记录分页查询参数（对齐旧 FileAccessReqRecord.vue:117-127 的 paramData） */
@@ -161,7 +164,6 @@ export interface FileAccessReqRecordPageParams {
   endTime?: string
   authorized?: string | number
   accessType?: string | number
-  [key: string]: unknown
 }
 
 /**
@@ -195,7 +197,7 @@ export function rejectFileAccessApi(reqId: number | string): Promise<unknown> {
   return http.get('/fileAccess/rejected', { reqId })
 }
 
-/** 开标人员行契约（POST /staff/base/pageBidOpenMan 列表行，字段见 DefOpenManConfigMapper.xml:15-19） */
+/** 开标人员行契约（POST /staff/base/pageBidOpenMan 列表行，字段见 DefOpenManConfigMapper.xml:15-19 与 resultMap） */
 export interface BidOpenManItem {
   seqId: number | string
   entId?: number | string
@@ -206,7 +208,6 @@ export interface BidOpenManItem {
   mobile?: string
   orgName?: string
   userId?: number | string
-  [key: string]: unknown
 }
 
 /** 开标人员分页查询参数（对齐旧 BidOpen.vue:249-255，isHeadOrg：null 全部 / '1' 是 / '0' 否） */
@@ -216,7 +217,6 @@ export interface BidOpenManPageParams {
   staffName?: string
   deleteMark?: number
   isHeadOrg?: string | number | null
-  [key: string]: unknown
 }
 
 /**

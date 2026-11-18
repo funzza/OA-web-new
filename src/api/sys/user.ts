@@ -7,7 +7,12 @@
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
 
-/** 系统用户项契约 */
+/**
+ * 系统用户项契约
+ * 对照后端：SmUserController.java:54-57（GET /sm/user/page 返回 PageInfo<SmUserExtend>）、
+ * SmUserServiceImpl.java:218-243（pageUser）、SmUserMapper.xml:84-120（userInfo 查询列）、
+ * dto/SmUserExtend.java:13-93（staffName/orgName/mobile 等扩展字段）
+ */
 export interface SystemUserItem {
   userId: number | string
   staffId?: number | string
@@ -22,22 +27,54 @@ export interface SystemUserItem {
   createTime?: string
   loginTimes?: number
   lastTime?: string
-  [key: string]: unknown
+  /** 员工姓名（def_staff_base.staff_name，IFNULL 兜底空串） */
+  staffName?: string
+  /** 机构编码（sm_org.org_code） */
+  orgCode?: string
+  /** 企业名称（IFNULL(full_name, short_name)） */
+  entName?: string
+  /** 企业简称 */
+  entShortName?: string
+  /** 企业编码 */
+  entCode?: string
+  /** 手机（def_staff_base.mobile） */
+  mobile?: string
+  /** 邮箱（def_staff_base.email） */
+  email?: string
+  /** 岗位名称（def_station_info.full_name） */
+  stationName?: string
+  /** 是否在线 1 在线 0 离线（stm_user_online 计数推导） */
+  online?: number | string
+  /** 是否已赋权限 1 是 0 否（sm_user_menu 存在性推导） */
+  hasAuth?: number | string
+  /** 是否超级管理员 1 是 0 否（user_id=1 或 login_code like 'sys%' 推导） */
+  isAdmin?: number | string
 }
 
-/** 分页查询系统用户请求参数契约 */
+/**
+ * 分页查询系统用户请求参数契约
+ * 对照后端：SmUserMapper.xml:124-169（findUser 动态条件：entId/loginName/state/deleteMark/
+ * orgId/isOnLine/hasAuth/keyword，服务端自动附带 currUserId 与 property=2）
+ */
 export interface UserPageQueryParams {
   loginName?: string
   keyword?: string
   state?: string | number | null
   entId?: string | number
   deleteMark?: number
+  orgId?: string | number
+  isOnLine?: string | number
+  hasAuth?: number
   pageNo?: number
   pageSize?: number
-  [key: string]: unknown
 }
 
-/** 保存/更新系统用户请求体契约 */
+/**
+ * 保存/更新系统用户请求体契约
+ * 对照后端：SysUserController.java:192-200（POST /sm/user/add，@RequestBody SmUser）、
+ * :206-230（POST /sm/user/update，仅读 userId/loginCode/loginPwd/userType/state）；
+ * 旧前端 UserEdit.vue:193-198 原样提交表单全字段
+ */
 export interface SaveUserPayload {
   userId?: number | string
   staffId: number | string
@@ -45,7 +82,6 @@ export interface SaveUserPayload {
   userType: number | string
   loginCode: string
   state?: number
-  [key: string]: unknown
 }
 
 /**

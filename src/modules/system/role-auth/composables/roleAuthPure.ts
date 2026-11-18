@@ -15,18 +15,47 @@ export interface MenuTreeNodeView {
   menuIcon?: string
   children: MenuTreeNodeView[]
   checked: boolean
-  [key: string]: unknown
 }
 
 /** 流程权限树展示节点（el-tree 直接消费） */
 export interface FlowTreeNodeView {
+  /** 真实 ID：分类节点为 wfCateId、流程叶子为 wfId（保存与机构范围均传此值） */
   id: number | string
+  /**
+   * el-tree 唯一树节点键（node-key="nodeKey"）
+   * 后端 Node.java:15-23 无类型字段，分类与流程仅能以有无子节点区分，且
+   * wfCateId 与 wfId 存在数值撞号可能（DataAuthController.java:158-183 createWfNode
+   * 分类 id=wfCateId、叶子 id=wfId），故按前缀隔离命名空间：
+   * 分类（children 非空）→ 'cate_' + id，流程叶子（children 为空）→ 'wf_' + id；
+   * 原 id 字段保持不动
+   */
+  nodeKey: string
   name: string
   code?: string
   icon?: string
   children: FlowTreeNodeView[]
   checked: boolean
-  [key: string]: unknown
+}
+
+/** el-tree 内部 store 节点契约（仅供全部展开/折叠使用） */
+export interface AuthTreeNode {
+  expand: () => void
+  collapse: () => void
+}
+
+/**
+ * 权限树 el-tree 实例契约
+ * 以具名接口收敛面板实际调用的公开方法与内部 store 节点集合，
+ * 替代原先对 Element Plus TreeInstance 的强制双重转换
+ */
+export interface AuthTreeInstance<T> {
+  filter: (value: string) => void
+  getCheckedNodes: () => T[]
+  getHalfCheckedNodes: () => T[]
+  getCheckedKeys: () => Array<number | string>
+  store?: {
+    _getAllNodes?: () => AuthTreeNode[]
+  }
 }
 
 /** 角色表单模型（RoleEditDialog 使用） */
@@ -100,13 +129,32 @@ export function formatMenuTree(list: MenuTreeNode[] | undefined | null): MenuTre
   }))
 }
 
-/** 收集菜单树默认勾选 menuId（checked 为真的节点） */
+/**
+ * 收集菜单树默认勾选 menuId：**仅取 checked 为真的叶子节点**（children 为空数组）
+ * 背景（P0 越权修复）：后端 SysRoleController.java:277-294 / SysUserController.java:588-605
+ * 的 checkChose 会把 sm_role_menu / sm_user_menu 中的菜单（含保存时一并入库的半选父节点）
+ * 统一置为 checked；而 el-tree 在父子联动（checkStrictly=false）下，把父节点 menuId 放进
+ * default-checked-keys 会经 setChecked(true, deep) 强制全选其全部子节点
+ * （element-plus tree-store.mjs:90-97、node.mjs:264-298），导致未授权子菜单被误勾。
+ * 故只收叶子键，由 el-tree 经 reInitChecked 向上自动计算父节点的全选/半选态
+ * （element-plus node.mjs:295-297）；旧前端 v-tree 无 default-checked-keys 覆盖行为
+ * （frontend/src/views/system/role_menu/AuthTree.vue:25-38 逐节点直接置 checked）
+ */
 export function collectMenuDefaultCheckedKeys(tree: MenuTreeNodeView[]): Array<number | string> {
   const keys: Array<number | string> = []
   const walk = (nodes: MenuTreeNodeView[]) => {
     nodes.forEach((node) => {
-      if (node.checked) keys.push(node.menuId)
-      walk(node.children)
+      const hasChildren = Array.isArray(node.children) && node.children.length > 0
+      if (
+        !hasChildren &&
+        node.checked &&
+        node.menuId !== undefined &&
+        node.menuId !== null &&
+        node.menuId !== ''
+      ) {
+        keys.push(node.menuId)
+      }
+      if (hasChildren) walk(node.children)
     })
   }
   walk(tree)
@@ -134,25 +182,44 @@ export function collectMenuAuthIds(
 /**
  * 把后端流程树归一为 el-tree 数据
  * children 取 childrens、checked 归一为布尔（对齐旧 formtTreeData）
+ * 同时生成唯一树节点键 nodeKey（分类/流程前缀隔离，理由见 FlowTreeNodeView.nodeKey）；
+ * 后端 Node.java 无类型字段，分类必有非空 childrens、叶子 childrens=null
+ * （DataAuthController.java:161-183），以此区分分类/流程
  */
 export function formatFlowTree(list: FlowTreeNode[] | undefined | null): FlowTreeNodeView[] {
   if (!Array.isArray(list)) return []
-  return list.map((item) => ({
-    id: item.id,
-    name: item.name ?? '',
-    code: item.code,
-    icon: item.icon,
-    children: formatFlowTree(Array.isArray(item.childrens) ? item.childrens : []),
-    checked: Boolean(item.checked)
-  }))
+  return list.map((item) => {
+    const children = formatFlowTree(Array.isArray(item.childrens) ? item.childrens : [])
+    const hasChildren = children.length > 0
+    return {
+      id: item.id,
+      nodeKey: `${hasChildren ? 'cate_' : 'wf_'}${item.id}`,
+      name: item.name ?? '',
+      code: item.code,
+      icon: item.icon,
+      children,
+      checked: Boolean(item.checked)
+    }
+  })
 }
 
-/** 收集流程树默认勾选 id（checked 为真的节点） */
+/**
+ * 收集流程树默认勾选 nodeKey：**仅取 checked 为真的叶子节点**（复用 isFlowLeafNode）
+ * 同 collectMenuDefaultCheckedKeys 的越权修复：父/分类节点键放入 default-checked-keys
+ * 会经 el-tree setChecked(true, deep) 级联强制全选其下未授权流程叶子
+ * （element-plus tree-store.mjs:90-97、node.mjs:264-298）；后端
+ * checkChoseByRole/checkChoseByUser 对分类节点同样查表置 checked
+ * （DataAuthController.java:255-298，分类按 wfId=node.getId() 查 sm_role_wf/sm_user_wf，
+ * 历史分类记录或 wfCateId===wfId 撞号时分类 checked=true），分类键绝不进入默认勾选
+ */
 export function collectFlowDefaultCheckedKeys(tree: FlowTreeNodeView[]): Array<number | string> {
   const keys: Array<number | string> = []
   const walk = (nodes: FlowTreeNodeView[]) => {
     nodes.forEach((node) => {
-      if (node.checked) keys.push(node.id)
+      const id = node.id
+      if (node.checked && isFlowLeafNode(node) && id !== undefined && id !== null && id !== '') {
+        keys.push(node.nodeKey)
+      }
       walk(node.children)
     })
   }
@@ -301,4 +368,17 @@ export function isOrgPageAllChecked(
   if (!Array.isArray(pageList) || pageList.length === 0) return false
   const checkedSet = new Set(checkedIds.map((id) => String(id)))
   return pageList.every((item) => checkedSet.has(String(item.orgId)))
+}
+
+/**
+ * 状态标记归一：把后端下发的 state / hasAuth / lockState 等 0/1 标记转为数字
+ * 后端 Jackson 全局把 JSON 响应中的 null 序列化为空字符串 ""（AGENTS.md §4 铁律 4），
+ * 裸 Number('') 会变 0，导致空值误显停用态/启用按钮、模板 v-else 的 '-' 分支失效。
+ * 故空形态（'' / null / undefined）与非有限值一律返回 null，由模板走 v-else '-' 分支，
+ * 有限数字（含 '0'/'1' 数字字符串）归一为 number 供 === 0 / === 1 比较
+ */
+export function toStateFlag(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
 }

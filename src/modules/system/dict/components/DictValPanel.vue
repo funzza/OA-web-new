@@ -47,6 +47,18 @@ const emit = defineEmits<{
 /** 未选中字典 KEY 时禁用添加/刷新（LI-069） */
 const keyDisabled = computed<boolean>(() => Number(props.selectedKeyId ?? 0) <= 0)
 
+/**
+ * 状态列判据归一（铁律四：后端 Jackson null -> ""）
+ * 空形态（""/null/undefined）与非有限值 → null；有限数字 → number
+ * 避免裸 Number("") === 0 把空值误判为「无效」；按「各模块 pure 各自导出、
+ * 避免跨模块 import」原则在组件内定义（dictPure 不属本次返工写范围）
+ */
+function toStateFlag(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
 /** 已勾选的字典值行数：未勾选时禁用「批量删除」（任务卡 §4.2(1)2，对齐旧 user/value/DictValGrid.vue:10） */
 const selectedCount = ref(0)
 
@@ -104,8 +116,8 @@ function onPaginationChange(params: { pageNo: number; pageSize: number }) {
     <el-table-column prop="valueName" label="字典值名称" min-width="120" show-overflow-tooltip />
     <el-table-column prop="state" label="状态" width="90">
       <template #default="{ row }">
-        <el-tag v-if="Number(row.state) === 1" type="success">有效</el-tag>
-        <el-tag v-else-if="Number(row.state) === 0" type="danger">无效</el-tag>
+        <el-tag v-if="toStateFlag(row.state) === 1" type="success">有效</el-tag>
+        <el-tag v-else-if="toStateFlag(row.state) === 0" type="danger">无效</el-tag>
         <span v-else>-</span>
       </template>
     </el-table-column>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import * as auditBidApi from '@/api/system/auditBid'
 import * as staffApi from '@/api/staff'
@@ -13,6 +13,34 @@ import BidOpenStaffDialog from '@/modules/system/audit-bid/components/BidOpenSta
 function page<T>(list: T[], total = list.length) {
   return { list, total, pageNo: 1, pageSize: 10, pages: 1 }
 }
+
+/**
+ * 按标题取弹窗根元素
+ * T-0063 后 OaDialog 默认 appendToBody=true，弹窗内容经 el-dialog Teleport 挂到 body，
+ * 无法用 wrapper.find 查询，统一按标题取弹窗根元素
+ */
+function getDialogEl(title: string): HTMLElement {
+  const heading = Array.from(document.querySelectorAll<HTMLElement>('h2')).find((node) =>
+    node.textContent?.includes(title)
+  )
+  const dialog = heading?.closest('.el-dialog, .el-overlay') as HTMLElement | null
+  if (!dialog) throw new Error(`未找到标题包含「${title}」的弹窗`)
+  return dialog
+}
+
+/** 取弹窗内指定文案的按钮（精确匹配） */
+function getDialogButton(dialog: HTMLElement, text: string): HTMLButtonElement {
+  const button = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button')).find(
+    (node) => node.textContent?.trim() === text
+  )
+  if (!button) throw new Error(`弹窗内未找到「${text}」按钮`)
+  return button
+}
+
+/** 清理弹窗 Teleport 残留，避免跨用例串扰 */
+afterEach(() => {
+  document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
+})
 
 const mockLogTypeDict = [
   { keyValue: '1', valueName: '登录日志' },
@@ -402,6 +430,19 @@ describe('T-0017 视图单测：文件访问请求记录（FileAccessReqRecordVi
     expect(ElMessage.success).toHaveBeenCalledWith('处理成功！')
     wrapper.unmount()
   })
+
+  it('P1-2c：authorized 为 Jackson 空串时同意/拒绝按钮禁用（不得 Number("")===0 误判可点）', async () => {
+    vi.mocked(auditBidApi.listFileAccessReqRecordApi).mockResolvedValue(
+      page([{ ...mockFileAccessList[0], authorized: '' }])
+    )
+    const wrapper = mount(FileAccessReqRecordView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    const rowButtons = wrapper.findAll('tbody tr')[0].findAll('button')
+    expect(rowButtons[0].attributes('disabled')).toBeDefined()
+    expect(rowButtons[1].attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
 })
 
 describe('T-0017 视图单测：文件访问请求记录轮询（LI-077 定时器防叠加与卸载清理）', () => {
@@ -627,8 +668,8 @@ describe('T-0017 视图单测：新增开标人员弹窗（BidOpenStaffDialog，
         pageSize: 5
       })
     )
-    // 打开即回到「员工信息」页签
-    expect(wrapper.text()).toContain('员工信息')
+    // 打开即回到「员工信息」页签（弹窗内容 teleport 至 body，经 document.body 断言）
+    expect(getDialogEl('新增开标人员').textContent).toContain('员工信息')
     wrapper.unmount()
     container.remove()
   })
@@ -651,20 +692,17 @@ describe('T-0017 视图单测：新增开标人员弹窗（BidOpenStaffDialog，
   it('员工信息库查询与重置回传 pageNo 与 staffName', async () => {
     const { wrapper, container } = await openDialog()
 
-    await wrapper.find('input[placeholder="请输入姓名"]').setValue('张三')
-    await wrapper
-      .findAll('.staff-toolbar button')
-      .find((item) => item.text() === '查询')!
-      .trigger('click')
+    const dialog = getDialogEl('新增开标人员')
+    const nameInput = dialog.querySelector<HTMLInputElement>('input[placeholder="请输入姓名"]')
+    expect(nameInput).toBeTruthy()
+    await new DOMWrapper(nameInput as HTMLInputElement).setValue('张三')
+    await new DOMWrapper(getDialogButton(dialog, '查询')).trigger('click')
     await flushPromises()
     expect(staffApi.pageStaffApi).toHaveBeenLastCalledWith(
       expect.objectContaining({ staffName: '张三', pageNo: 1, pageSize: 5 })
     )
 
-    await wrapper
-      .findAll('.staff-toolbar button')
-      .find((item) => item.text() === '重置')!
-      .trigger('click')
+    await new DOMWrapper(getDialogButton(dialog, '重置')).trigger('click')
     await flushPromises()
     expect(staffApi.pageStaffApi).toHaveBeenLastCalledWith(
       expect.objectContaining({ staffName: '', pageNo: 1, pageSize: 5 })
@@ -685,16 +723,19 @@ describe('T-0017 视图单测：新增开标人员弹窗（BidOpenStaffDialog，
   it('选择员工后保存并 emit saved', async () => {
     const { wrapper, container } = await openDialog()
 
-    const chooseBtn = wrapper
-      .findAll('tbody tr')[0]
-      .findAll('button')
-      .find((item) => item.text() === '选择')!
-    await chooseBtn.trigger('click')
+    const dialog = getDialogEl('新增开标人员')
+    const firstRow = dialog.querySelectorAll<HTMLElement>('tbody tr')[0]
+    expect(firstRow).toBeTruthy()
+    const chooseBtn = Array.from(firstRow.querySelectorAll<HTMLButtonElement>('button')).find(
+      (item) => item.textContent?.trim() === '选择'
+    )
+    expect(chooseBtn).toBeTruthy()
+    await new DOMWrapper(chooseBtn as HTMLButtonElement).trigger('click')
     await flushPromises()
 
     // 选择后回填表单并切回「员工信息」页签
-    const staffNameInput = wrapper.find('input[placeholder="请选择"]').element as HTMLInputElement
-    expect(staffNameInput.value).toBe('张三')
+    const staffNameInput = dialog.querySelector<HTMLInputElement>('input[placeholder="请选择"]')
+    expect((staffNameInput as HTMLInputElement).value).toBe('张三')
 
     wrapper.findComponent({ name: 'OaDialog' }).vm.$emit('confirm')
     await flushPromises()

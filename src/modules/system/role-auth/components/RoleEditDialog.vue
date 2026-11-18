@@ -15,12 +15,9 @@ const props = withDefaults(
     modelValue: boolean
     /** 为空表示新增，否则为编辑 */
     role: RoleItem | null
-    /** 弹窗是否挂载到 body（对齐 UserEditDialog 约定，默认 false） */
-    appendToBody?: boolean
   }>(),
   {
-    role: null,
-    appendToBody: false
+    role: null
   }
 )
 
@@ -42,8 +39,9 @@ const form = reactive<RoleFormModel>({
 /** 排序输入桥接：表单模型 sort 允许字符串，el-input-number 需要 number */
 const sortValue = computed<number>({
   get: () => {
+    // 防御性：form.sort 为 '' 或非有限值时回落默认 10（防 el-input-number 显示 NaN）
     const num = Number(form.sort)
-    return Number.isFinite(num) ? num : 0
+    return Number.isFinite(num) ? num : 10
   },
   set: (val: number | null | undefined) => {
     form.sort = typeof val === 'number' ? val : 0
@@ -55,8 +53,13 @@ function resetForm() {
     form.roleId = props.role.roleId
     form.roleName = props.role.roleName ?? ''
     form.roleDesc = props.role.roleDesc ?? ''
-    form.sort = Number(props.role.sort ?? 0)
-    form.state = Number(props.role.state) === 1
+    // Jackson 全局 null→"" 陷阱防御（AGENTS.md §4 铁律 4）：裸 Number('') 会变 0，
+    // 导致空排序变 0、空状态变 false；空形态回落旧 RoleEdit.vue:63-73 的默认值 10 / true
+    const sortRaw = props.role.sort
+    form.sort =
+      sortRaw !== '' && sortRaw != null && Number.isFinite(Number(sortRaw)) ? Number(sortRaw) : 10
+    const stateRaw = props.role.state
+    form.state = stateRaw !== '' && stateRaw != null ? Number(stateRaw) === 1 : true
   } else {
     form.roleId = undefined
     form.roleName = ''
@@ -118,7 +121,6 @@ async function handleConfirm() {
     title="角色编辑"
     width="520px"
     :confirm-loading="saving"
-    :append-to-body="props.appendToBody"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >

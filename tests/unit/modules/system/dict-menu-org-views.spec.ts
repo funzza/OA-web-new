@@ -5,15 +5,20 @@
  *   点行联动、刷新清空右侧、isAdmin 按钮控制、自定义字典批量删除闭环
  * - 系统菜单树：虚拟根标题、增删改按钮禁用联动、展开折叠、保存闭环
  * - 机构部门：点击企业节点展示 OrgInfoTable、切换下属分部/部门列表
+ * - T-0063 返工：字典值/机构详情/下属列表 state 空串（后端 Jackson null -> ""）
+ *   渲染「-」分支，不误判为「无效」（Number("") === 0 陷阱）
+ * 弹窗均挂载到 document.body（OaDialog 默认 appendToBody=true，T-0063 内联弹窗清零），
+ * 故弹窗内 DOM 交互统一经 body 查询，不能用 wrapper.find
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import SystemDictView from '@/modules/system/dict/views/SystemDictView.vue'
 import CustomDictView from '@/modules/system/dict/views/CustomDictView.vue'
 import DictKeyEditDialog from '@/modules/system/dict/components/DictKeyEditDialog.vue'
+import DictValPanel from '@/modules/system/dict/components/DictValPanel.vue'
 import SystemMenuView from '@/modules/system/menu/views/SystemMenuView.vue'
 import MenuEditDialog from '@/modules/system/menu/components/MenuEditDialog.vue'
 import SystemOrgView from '@/modules/system/org/views/SystemOrgView.vue'
@@ -21,6 +26,48 @@ import * as dictApi from '@/api/sys/dict'
 import * as menuApi from '@/api/sys/menu'
 import * as orgApi from '@/api/sys/org'
 import { useAuthStore } from '@/stores/auth'
+
+/* ------------------------------------------------------------------ 弹窗工具 */
+
+/** 按标题取弹窗根元素（el-dialog 经 Teleport 挂到 document.body） */
+function getDialogEl(title: string): HTMLElement {
+  const heading = Array.from(document.querySelectorAll<HTMLElement>('h2')).find(
+    (node) => node.textContent?.trim() === title
+  )
+  const dialog = heading?.closest('.el-dialog') as HTMLElement | null
+  if (!dialog) throw new Error(`未找到标题为「${title}」的弹窗`)
+  return dialog
+}
+
+/** 取弹窗内指定文案的按钮（精确匹配） */
+function getDialogButton(dialog: HTMLElement, text: string): HTMLElement {
+  const button = Array.from(dialog.querySelectorAll<HTMLElement>('button')).find(
+    (node) => node.textContent?.trim() === text
+  )
+  if (!button) throw new Error(`弹窗内未找到「${text}」按钮`)
+  return button
+}
+
+/** 点击弹窗内指定文案的按钮 */
+async function clickDialogButton(dialog: HTMLElement, text: string): Promise<void> {
+  await new DOMWrapper(getDialogButton(dialog, text)).trigger('click')
+}
+
+/** 给弹窗内指定 placeholder 的输入框赋值（Teleport 内容，经 DOMWrapper 赋值） */
+async function setDialogInput(
+  dialog: HTMLElement,
+  placeholder: string,
+  value: string
+): Promise<void> {
+  const input = dialog.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)
+  if (!input) throw new Error(`弹窗内未找到 placeholder 为「${placeholder}」的输入框`)
+  await new DOMWrapper(input).setValue(value)
+}
+
+/** 清理弹窗 Teleport 残留，避免跨用例串扰 */
+afterEach(() => {
+  document.querySelectorAll('.el-overlay').forEach((node) => node.remove())
+})
 
 const mockKeyList = [
   { keyId: 1, keyName: '信息大类', keyCode: 'infoBigCate', keyType: 1, sort: 10, state: 1 },
@@ -86,7 +133,13 @@ function mockDictMutations() {
 function mountWithAuth(isAdmin: number) {
   setActivePinia(createPinia())
   const authStore = useAuthStore()
-  authStore.userInfo = { userId: 1, userName: '管理员', isAdmin, entId: '888888888888' } as never
+  authStore.userInfo = {
+    userId: 1,
+    userName: '管理员',
+    loginCode: 'admin',
+    isAdmin,
+    entId: '888888888888'
+  }
 }
 
 describe('T-0014 视图测试：系统字典 SystemDictView（LI-069 主从联动）', () => {
@@ -187,11 +240,11 @@ describe('T-0014 视图测试：系统字典 SystemDictView（LI-069 主从联�
 
     const dialog = wrapper.findComponent(DictKeyEditDialog)
     expect(dialog.props('modelValue')).toBe(true)
-    // 填写必填项并确认
-    const inputs = dialog.findAll('input')
-    await inputs[0].setValue('新字典')
-    await inputs[1].setValue('new_code')
-    await dialog.find('.confirm-btn').trigger('click')
+    // 填写必填项并确认（弹窗内容已 Teleport 至 document.body）
+    const dialogEl = getDialogEl('字典编辑')
+    await setDialogInput(dialogEl, '请输入字典名称', '新字典')
+    await setDialogInput(dialogEl, '请输入字典编码', 'new_code')
+    await clickDialogButton(dialogEl, '确定')
     await flushPromises()
 
     expect(dictApi.addSmDictKeyApi).toHaveBeenCalledWith(
@@ -216,8 +269,7 @@ describe('T-0014 视图测试：系统字典 SystemDictView（LI-069 主从联�
     await wrapper.findComponent({ name: 'DictKeyPanel' }).vm.$emit('edit', mockKeyList[0])
     await flushPromises()
 
-    const dialog = wrapper.findComponent(DictKeyEditDialog)
-    await dialog.find('.confirm-btn').trigger('click')
+    await clickDialogButton(getDialogEl('字典编辑'), '确定')
     await flushPromises()
 
     expect(dictApi.updateSmDictKeyApi).toHaveBeenCalled()
@@ -241,6 +293,50 @@ describe('T-0014 视图测试：系统字典 SystemDictView（LI-069 主从联�
     await flushPromises()
     expect(dictApi.deleteSmDictValApi).toHaveBeenCalledWith(101)
     expect(ElMessage.success).toHaveBeenCalledWith('删除成功！')
+    wrapper.unmount()
+  })
+})
+
+describe('T-0063 返工视图测试：字典值状态列空串渲染「-」（Number("") === 0 陷阱）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockDictMutations()
+  })
+
+  it('state 为空串（后端 Jackson null -> ""）时渲染「-」而非「无效」', async () => {
+    const wrapper = mount(DictValPanel, {
+      props: {
+        list: [{ valueId: 101, keyId: 1, keyValue: '1', valueName: '通知', sort: 10, state: '' }],
+        selectedKeyId: 1
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // 空串不得命中 Number("") === 0 的「无效」分支，须落入 v-else 的「-」
+    const cells = wrapper.findAll('td')
+    expect(cells.some((cell) => cell.text() === '-')).toBe(true)
+    expect(wrapper.text()).not.toContain('无效')
+    expect(wrapper.text()).not.toContain('有效')
+    wrapper.unmount()
+  })
+
+  it('state 为 0/1 时仍正常渲染「无效/有效」', async () => {
+    const wrapper = mount(DictValPanel, {
+      props: {
+        list: [
+          { valueId: 101, keyId: 1, keyValue: '1', valueName: '通知', sort: 10, state: 1 },
+          { valueId: 102, keyId: 1, keyValue: '0', valueName: '公告', sort: 9, state: 0 }
+        ],
+        selectedKeyId: 1
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('有效')
+    expect(wrapper.text()).toContain('无效')
+    expect(wrapper.findAll('td').some((cell) => cell.text() === '-')).toBe(false)
     wrapper.unmount()
   })
 })
@@ -348,10 +444,10 @@ describe('T-0014 视图测试：自定义字典 CustomDictView（isAdmin 与批�
     const dialog = wrapper.findComponent(DictKeyEditDialog)
     expect(dialog.props('mode')).toBe('custom')
 
-    const inputs = dialog.findAll('input')
-    await inputs[0].setValue('自定义字典')
-    await inputs[1].setValue('custom_code')
-    await dialog.find('.confirm-btn').trigger('click')
+    const dialogEl = getDialogEl('字典编辑')
+    await setDialogInput(dialogEl, '请输入字典名称', '自定义字典')
+    await setDialogInput(dialogEl, '请输入字典编码', 'custom_code')
+    await clickDialogButton(dialogEl, '确定')
     await flushPromises()
 
     expect(dictApi.addUserDictKeyApi).toHaveBeenCalledWith(
@@ -388,7 +484,7 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
   beforeEach(() => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
-    vi.spyOn(menuApi, 'listSmMenuApi').mockResolvedValue(mockMenuTree as never)
+    vi.spyOn(menuApi, 'listSmMenuApi').mockResolvedValue(mockMenuTree)
     vi.spyOn(menuApi, 'addSmMenuApi').mockResolvedValue({})
     vi.spyOn(menuApi, 'updateSmMenuApi').mockResolvedValue({})
     vi.spyOn(menuApi, 'deleteSmMenuApi').mockResolvedValue({})
@@ -411,7 +507,7 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
   })
 
   it('后端返回空数组时虚拟根标题为「系统菜单【尚未配置】」', async () => {
-    vi.spyOn(menuApi, 'listSmMenuApi').mockResolvedValue([] as never)
+    vi.spyOn(menuApi, 'listSmMenuApi').mockResolvedValue([])
     const wrapper = mount(SystemMenuView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
@@ -507,9 +603,10 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
 
     const dialog = wrapper.findComponent(MenuEditDialog)
     expect(dialog.props('title')).toBe('菜单编辑【顶级菜单】')
-    await dialog.find('input[placeholder="名称,必填"]').setValue('新菜单')
-    await dialog.find('input[placeholder="编码必填,且必须唯一"]').setValue('new_menu')
-    await dialog.find('.confirm-btn').trigger('click')
+    const dialogEl = getDialogEl('菜单编辑【顶级菜单】')
+    await setDialogInput(dialogEl, '名称,必填', '新菜单')
+    await setDialogInput(dialogEl, '编码必填,且必须唯一', 'new_menu')
+    await clickDialogButton(dialogEl, '确定')
     await flushPromises()
 
     expect(menuApi.addSmMenuApi).toHaveBeenCalledWith(
@@ -542,9 +639,10 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
 
     const dialog = wrapper.findComponent(MenuEditDialog)
     expect(dialog.props('title')).toBe('菜单编辑【上级菜单：系统管理】')
-    await dialog.find('input[placeholder="名称,必填"]').setValue('子菜单')
-    await dialog.find('input[placeholder="编码必填,且必须唯一"]').setValue('sub_menu')
-    await dialog.find('.confirm-btn').trigger('click')
+    const dialogEl = getDialogEl('菜单编辑【上级菜单：系统管理】')
+    await setDialogInput(dialogEl, '名称,必填', '子菜单')
+    await setDialogInput(dialogEl, '编码必填,且必须唯一', 'sub_menu')
+    await clickDialogButton(dialogEl, '确定')
     await flushPromises()
 
     expect(menuApi.addSmMenuApi).toHaveBeenCalledWith(
@@ -567,11 +665,11 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
 
     const dialog = wrapper.findComponent(MenuEditDialog)
     expect(dialog.props('title')).toBe('菜单编辑')
-    // 回填行数据
-    expect((dialog.find('input[placeholder="名称,必填"]').element as HTMLInputElement).value).toBe(
-      '系统管理'
-    )
-    await dialog.find('.confirm-btn').trigger('click')
+    // 回填行数据（弹窗内容已 Teleport 至 document.body）
+    const dialogEl = getDialogEl('菜单编辑')
+    const nameInput = dialogEl.querySelector<HTMLInputElement>('input[placeholder="名称,必填"]')
+    expect(nameInput?.value).toBe('系统管理')
+    await clickDialogButton(dialogEl, '确定')
     await flushPromises()
 
     expect(menuApi.updateSmMenuApi).toHaveBeenCalledWith(
@@ -593,7 +691,7 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
       .find((b) => b.text().trim() === '编辑')!
       .trigger('click')
     await flushPromises()
-    await wrapper.findComponent(MenuEditDialog).find('.confirm-btn').trigger('click')
+    await clickDialogButton(getDialogEl('菜单编辑'), '确定')
     await flushPromises()
 
     expect(ElMessage.error).toHaveBeenCalledWith('修改失败！')
@@ -669,9 +767,15 @@ const mockOrgSubList = [
 function mountOrgPage() {
   setActivePinia(createPinia())
   const authStore = useAuthStore()
-  authStore.userInfo = { userId: 1, userName: '管理员', isAdmin: 1, entId: '888888888888' } as never
-  vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue(mockOrgTree as never)
-  vi.spyOn(orgApi, 'getOrgInfoApi').mockResolvedValue(mockOrgInfo as never)
+  authStore.userInfo = {
+    userId: 1,
+    userName: '管理员',
+    loginCode: 'admin',
+    isAdmin: 1,
+    entId: '888888888888'
+  }
+  vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue(mockOrgTree)
+  vi.spyOn(orgApi, 'getOrgInfoApi').mockResolvedValue(mockOrgInfo)
   vi.spyOn(orgApi, 'pageOrgApi').mockResolvedValue({
     list: mockOrgSubList,
     total: 2,
@@ -789,9 +893,10 @@ describe('T-0014 视图测试：机构部门 SystemOrgView（LI-071）', () => {
     authStore.userInfo = {
       userId: 2,
       userName: '他企用户',
+      loginCode: 'other',
       isAdmin: 1,
       entId: '999999999999'
-    } as never
+    }
     const wrapper = mount(SystemOrgView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
@@ -800,6 +905,41 @@ describe('T-0014 视图测试：机构部门 SystemOrgView（LI-071）', () => {
 
     const subBtn = wrapper.findAll('.org-switch-bar button').find((b) => b.text().includes('分部'))
     expect(subBtn!.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('T-0063 返工：详情表与下属列表 state 空串渲染「-」而非「无效」', async () => {
+    // 后端 Jackson null -> ""，Number('') === 0 为真，旧实现把空值误判为「无效」
+    vi.spyOn(orgApi, 'getOrgInfoApi').mockResolvedValue({ ...mockOrgInfo, state: '' })
+    vi.spyOn(orgApi, 'pageOrgApi').mockResolvedValue({
+      list: [{ ...mockOrgSubList[0], state: '' }],
+      total: 1,
+      pageNo: 1,
+      pageSize: 10,
+      pages: 1
+    })
+    const wrapper = mount(SystemOrgView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    await wrapper.findComponent({ name: 'OrgTreePanel' }).vm.$emit('node-click', mockOrgTree[0])
+    await flushPromises()
+
+    // 机构详情表：状态列落入 v-else 的「-」
+    const infoTable = wrapper.findComponent({ name: 'OrgInfoTable' })
+    expect(infoTable.text()).not.toContain('无效')
+    expect(infoTable.findAll('td').some((cell) => cell.text() === '-')).toBe(true)
+
+    // 下属分部列表：状态列同样落入「-」
+    await wrapper
+      .findAll('.org-switch-bar button')
+      .find((b) => b.text().includes('分部'))!
+      .trigger('click')
+    await flushPromises()
+
+    const subGrid = wrapper.findComponent({ name: 'OrgSubGrid' })
+    expect(subGrid.text()).toContain('分部甲')
+    expect(subGrid.text()).not.toContain('无效')
+    expect(subGrid.findAll('td').some((cell) => cell.text() === '-')).toBe(true)
     wrapper.unmount()
   })
 })

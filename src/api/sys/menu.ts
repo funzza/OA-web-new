@@ -11,9 +11,14 @@ import { http } from '@/core/http'
 /** 菜单类型：1 菜单 / 2 按钮（后端 DictConstant.MenuType） */
 export type MenuType = 1 | 2
 
-/** 系统菜单项契约（GET /sm/menu/list 列表行，子节点在 subMenus 字段） */
+/**
+ * 系统菜单项契约（GET /sm/menu/list 列表行，子节点在 subMenus 字段）
+ * 字段来源：后端 domain/SmMenu.java 全字段（menuId/menuCode/menuName/menuIcon/menuType/
+ * menuUrl/menuDesc/upperMenuId/perms/sort/isLeaf/state），旧 MenuTree.vue:46-57 将其
+ * subMenus 归一为 children 供 el-tree 消费
+ */
 export interface SmMenuItem {
-  menuId: number | string
+  menuId?: number | string
   menuCode?: string
   menuName?: string
   menuIcon?: string
@@ -27,10 +32,19 @@ export interface SmMenuItem {
   state?: number | string
   /** 后端下发的子菜单（旧前端 formtTreeData 取其归一为 children） */
   subMenus?: SmMenuItem[]
-  [key: string]: unknown
 }
 
-/** 菜单新增/修改请求体（对齐旧 MenuEdit.vue formData 全字段） */
+/**
+ * el-tree 消费的菜单节点：SmMenuItem 附加 Element Plus 树临时属性
+ * children/parent 非后端契约字段，提交前须经 stripMenuTreeProps 剥离
+ * （旧 MenuTree.vue:179-183 / OrgTree.vue:245-248 同款处理）
+ */
+export interface SmMenuTreeNode extends SmMenuItem {
+  children?: SmMenuTreeNode[]
+  parent?: SmMenuTreeNode | null
+}
+
+/** 菜单新增/修改请求体（对齐旧 MenuEdit.vue formData 全字段，@RequestBody SmMenu） */
 export interface SmMenuPayload {
   menuId?: number | string
   menuCode?: string
@@ -41,10 +55,9 @@ export interface SmMenuPayload {
   menuDesc?: string
   upperMenuId?: number | string
   perms?: string
-  sort?: number
+  sort?: number | string
   isLeaf?: number | string
-  state?: number
-  [key: string]: unknown
+  state?: number | string
 }
 
 /**

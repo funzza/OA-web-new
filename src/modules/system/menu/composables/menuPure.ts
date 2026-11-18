@@ -8,7 +8,7 @@
  * - src/views/system/menu/MenuEdit.vue:101-166（表单默认值与 ruleTexts 校验规则）
  */
 
-import type { SmMenuItem, SmMenuPayload } from '@/api/sys/menu'
+import type { SmMenuItem, SmMenuPayload, SmMenuTreeNode } from '@/api/sys/menu'
 import {
   MENU_ICON_BUTTON,
   MENU_ICON_DEFAULT,
@@ -34,6 +34,38 @@ export interface MenuFormCheckResult {
   error: string
 }
 
+/**
+ * 非空判据（兼作类型窄化）：排除 undefined / null / 空串
+ * 后端 Jackson2Object 全局把 null 序列化为 ""，空串不得裸转 0（菜单树中 0 代表顶级虚拟根）
+ */
+function isProvided(value: unknown): value is string | number | boolean {
+  if (value === undefined || value === null || value === '') return false
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+}
+
+/**
+ * 枚举/数值字段归一：非空值转有限 number，空值或非有限值回落 fallback
+ * 后端 Jackson2Object 全局把 null 序列化为 ""，严禁裸 Number('') 变 0——
+ * 旧 MenuEdit.vue:126-127 menuType 初值为字符串 '1'（依赖 bootstrap-vue 宽松相等），
+ * Element Plus el-select 为严格相等，须归一为 number 才能命中 MENU_TYPE_OPTIONS 数值项
+ */
+function toEnumNumber(value: unknown, fallback: number): number {
+  if (value === '' || value === null || value === undefined) return fallback
+  const num = Number(value)
+  return Number.isFinite(num) ? num : fallback
+}
+
+/**
+ * 状态列判据归一（铁律四：后端 Jackson null -> ""）
+ * 空形态（""/null/undefined）与非有限值 → null；有限数字 → number
+ * 供视图与单测复用，避免裸 Number("") === 0 把空值误判为「无效」
+ */
+export function toStateFlag(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
 /** 新增菜单默认表单（对照旧 MenuEdit.vue:101-166 formData 初值） */
 export function createMenuForm(): MenuFormModel {
   return {
@@ -53,8 +85,37 @@ export function createMenuForm(): MenuFormModel {
 }
 
 /**
+ * 编辑回填表单（旧 MenuEdit.vue:220-246 loadFormFieldData）
+ * 以新增默认值为基线全量重置（铁律五：可选主键置 undefined，不残留上一条记录 menuId），
+ * 再按行数据逐字段窄化写入；数值/枚举字段显式判空（铁律四：后端 Jackson 把 null
+ * 序列化为 ""，空串不得裸转 0——菜单树中 0 代表顶级虚拟根）
+ */
+export function fillMenuForm(row?: SmMenuItem | null): MenuFormModel {
+  const form = createMenuForm()
+  if (!row) return form
+  if (isProvided(row.menuId)) {
+    form.menuId = row.menuId
+  }
+  form.menuCode = row.menuCode ?? ''
+  form.menuName = row.menuName ?? ''
+  form.menuIcon = row.menuIcon ?? ''
+  // 非空 menuType 归一为有限 number（空值/非有限回落 1），与 MENU_TYPE_OPTIONS 数值严格相等
+  form.menuType = toEnumNumber(row.menuType, 1)
+  form.menuUrl = row.menuUrl ?? MENU_URL_DEFAULT
+  form.menuDesc = row.menuDesc ?? ''
+  form.upperMenuId = isProvided(row.upperMenuId) ? row.upperMenuId : -1
+  form.perms = row.perms ?? ''
+  form.sort = isProvided(row.sort) ? row.sort : MENU_SORT_DEFAULT
+  form.isLeaf = isProvided(row.isLeaf) ? row.isLeaf : 1
+  form.state = isProvided(row.state) ? Number(row.state) === 1 : true
+  return form
+}
+
+/**
  * 把后端菜单列表归一为 el-tree 数据并挂载虚拟根
  * 对照旧 MenuTree.vue:46-57（title/children/expanded 归一）与 87-94,136-138（虚拟根标题）
+ * LI-070：虚拟根 ID 固定为 'rootid'（旧 MenuTree.vue:90 treeData 初值；
+ * 旧 tpl:287 误写 'rootId' 大小写不匹配恒为真，此处以 isRealMenuNode 判定规避）
  */
 export function formatMenuTree(list: SmMenuItem[] | undefined | null): MenuTreeNodeView[] {
   const children = toMenuNodes(list, true)
@@ -141,28 +202,37 @@ export function validateMenuForm(form: MenuFormModel): MenuFormCheckResult {
   return { isOk: true, error: '' }
 }
 
-/** 剥离树结构临时属性（children / subMenus / parent），返回浅拷贝（旧 MenuTree.vue:179-183） */
-export function stripMenuTreeProps(node: SmMenuItem): SmMenuItem {
-  const copy: Record<string, unknown> = { ...node }
+/**
+ * 剥离树结构临时属性（children / subMenus / parent），返回浅拷贝（旧 MenuTree.vue:179-183）
+ * 入参取 SmMenuTreeNode：el-tree 会在节点上挂 children/parent，提交前必须剔除
+ */
+export function stripMenuTreeProps(node: SmMenuTreeNode): SmMenuItem {
+  const copy: SmMenuTreeNode = { ...node }
   delete copy.children
   delete copy.subMenus
   delete copy.parent
-  return copy as SmMenuItem
+  return copy
 }
 
 /**
  * 构造菜单新增/修改请求体（对照旧 MenuTree.vue:228-257 menuSaveHandler）
- * upperMenuId 归算：顶级添加固定 0；其余为负或缺失时取上级菜单 ID，缺省 0
+ * upperMenuId 归算：顶级添加固定 0；其余为空串/缺失或负值时取上级菜单 ID，缺省 0
  * menuType 为按钮且图标为空时补 'icon-shield'；state 转 0/1；sort 转数字；isLeaf 缺省 1；
  * menuId 仅编辑态回传
+ * 铁律四：后端 Jackson null -> ""，upperMenuId 空串与负值同样归算（Number('') === 0 不 < 0），
+ * 上级菜单 ID 亦须显式判空（?? 不防空串），严禁把 '' 或空串写进 payload.upperMenuId
  */
 export function buildMenuPayload(form: MenuFormModel, ctx: MenuSaveContext): SmMenuPayload {
   const upper = form.upperMenuId
   let upperMenuId: number | string = 0
   if (ctx.addType === 'top') {
     upperMenuId = 0
-  } else if (upper === undefined || upper === null || Number(upper) < 0) {
-    upperMenuId = ctx.selectedMenu?.menuId ?? 0
+  } else if (upper === undefined || upper === null || upper === '' || Number(upper) < 0) {
+    const selectedMenuId = ctx.selectedMenu?.menuId
+    upperMenuId =
+      selectedMenuId !== undefined && selectedMenuId !== null && selectedMenuId !== ''
+        ? selectedMenuId
+        : 0
   } else {
     upperMenuId = upper
   }

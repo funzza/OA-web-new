@@ -65,7 +65,7 @@ function itemsOfType(keyValue: unknown): UploadedFileItem[] {
 }
 
 /** 旧 onImport：上传结果回写 attachType 后合入全量列表 */
-function replaceTypeItems(keyValue: unknown, list: UploadedFileItem[]) {
+function replaceTypeItems(keyValue: ProjectBidDictItem['keyValue'], list: UploadedFileItem[]) {
   const next = props.modelValue.filter((item) => String(item.attachType) !== String(keyValue))
   list.forEach((item) => next.push({ ...item, attachType: keyValue }))
   emit('update:modelValue', next)

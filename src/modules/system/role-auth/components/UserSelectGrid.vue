@@ -9,8 +9,12 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import OaTable from '@/components/table/OaTable.vue'
-import { pageAuthUserApi, type AuthUserItem } from '@/api/system/roleAuth'
-import { formatUserTypeText } from '../composables/roleAuthPure'
+import {
+  pageAuthUserApi,
+  type AuthUserItem,
+  type AuthUserPageQueryParams
+} from '@/api/system/roleAuth'
+import { formatUserTypeText, toStateFlag } from '../composables/roleAuthPure'
 
 const props = withDefaults(
   defineProps<{
@@ -70,8 +74,8 @@ const isMulti = computed(() => props.mode === 'multi')
  * multi：{ pageNo, pageSize, entId:'', loginName, hasAuth, state:1, deleteMark:0 }
  * single：{ pageNo, pageSize, entId:'', loginName, state:1, deleteMark:0 }
  */
-function buildQuery() {
-  const base: Record<string, unknown> = {
+function buildQuery(): AuthUserPageQueryParams {
+  const base: AuthUserPageQueryParams = {
     pageNo: query.pageNo,
     pageSize: query.pageSize,
     entId: '',
@@ -222,23 +226,24 @@ onMounted(() => {
       <el-table-column prop="orgName" label="机构" min-width="120" show-overflow-tooltip />
       <el-table-column v-if="isMulti" label="是否赋权限" min-width="100">
         <template #default="{ row }">
-          <el-tag v-if="Number(row.hasAuth) === 0" type="danger">未赋权</el-tag>
-          <span v-else-if="Number(row.hasAuth) === 1">已赋权</span>
+          <!-- toStateFlag 防 Jackson null→"" 空串误判：空态走 '-' 分支而非误显未赋权 -->
+          <el-tag v-if="toStateFlag(row.hasAuth) === 0" type="danger">未赋权</el-tag>
+          <span v-else-if="toStateFlag(row.hasAuth) === 1">已赋权</span>
           <span v-else>-</span>
         </template>
       </el-table-column>
       <template v-else>
         <el-table-column label="锁定状态" min-width="95">
           <template #default="{ row }">
-            <span v-if="Number(row.lockState) === 0">未锁定</span>
-            <span v-else-if="Number(row.lockState) === 1">已锁定</span>
+            <span v-if="toStateFlag(row.lockState) === 0">未锁定</span>
+            <span v-else-if="toStateFlag(row.lockState) === 1">已锁定</span>
             <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column label="启用状态" min-width="95">
           <template #default="{ row }">
-            <span v-if="Number(row.state) === 0">已停用</span>
-            <span v-else-if="Number(row.state) === 1">已启用</span>
+            <span v-if="toStateFlag(row.state) === 0">已停用</span>
+            <span v-else-if="toStateFlag(row.state) === 1">已启用</span>
             <span v-else>-</span>
           </template>
         </el-table-column>

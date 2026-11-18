@@ -86,8 +86,8 @@ async function loadSmsTypeOptions() {
 }
 
 /** LI-076：按 seqId 切换选中态，严禁按 userId */
-function handleCheckChange(row: SmsUserItem | Record<string, unknown>) {
-  selectedSeqIds.value = toggleSeqIdSelection(selectedSeqIds.value, (row as SmsUserItem).seqId)
+function handleCheckChange(row: SmsUserItem) {
+  selectedSeqIds.value = toggleSeqIdSelection(selectedSeqIds.value, row.seqId)
 }
 
 /** 查询：回第 1 页并清空选中（旧 Sms.vue:270-273 loadData） */
@@ -120,8 +120,13 @@ function handleAdd() {
 
 /** 选人回填：userId 与 staffName（旧 Sms.vue:235-240 onRowClick） */
 function handleStaffSelected(row: StaffItem) {
-  smsForm.userId = (row.userId as number | string) ?? ''
+  smsForm.userId = toIdValue(row.userId)
   smsForm.staffName = row.staffName ?? ''
+}
+
+/** 员工行 userId 归一：仅保留数字与字符串，其余（null/undefined/空串）回退空串 */
+function toIdValue(value: unknown): number | string | '' {
+  return typeof value === 'number' || typeof value === 'string' ? value : ''
 }
 
 /** 新增保存（旧 Sms.vue:382-407 onOk：校验 → addSmsUserApi → 保存成功 → 重查） */
@@ -145,8 +150,8 @@ async function handleAddSubmit() {
 }
 
 /** 单行删除（旧 Sms.vue:286-291,372-380 removeUser/confirmDelete） */
-async function handleDelete(row: SmsUserItem | Record<string, unknown>) {
-  const target = row as SmsUserItem
+async function handleDelete(row: SmsUserItem) {
+  const target = row
   try {
     await ElMessageBox.confirm('您确认要删除该短信配置人员?', '提示', { type: 'warning' })
   } catch {
@@ -247,7 +252,7 @@ onMounted(() => {
         <template #default="{ row }">
           <el-checkbox
             :model-value="isSeqIdSelected(selectedSeqIds, row.seqId)"
-            @change="handleCheckChange(row)"
+            @change="handleCheckChange(row as SmsUserItem)"
           />
         </template>
       </el-table-column>
@@ -256,7 +261,7 @@ onMounted(() => {
       <el-table-column prop="orgName" label="部门" min-width="180" />
       <el-table-column label="操作" width="90" align="center">
         <template #default="{ row }">
-          <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+          <el-button link type="danger" @click="handleDelete(row as SmsUserItem)">删除</el-button>
         </template>
       </el-table-column>
     </OaTable>

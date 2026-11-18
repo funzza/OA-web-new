@@ -122,3 +122,16 @@ export interface BidOpenStaffFormModel {
   staffName: string
   isHeadOrg: string
 }
+
+/**
+ * 开标人员表单初始模型工厂
+ * 弹窗重开必须全量重置，严禁残留上一条记录的 staffId/staffName/isHeadOrg
+ * （对齐旧 BidOpen.vue:282-286 addBidOpenUser 的 form 重置语义）
+ */
+export function createBidOpenStaffFormModel(): BidOpenStaffFormModel {
+  return {
+    staffId: '',
+    staffName: '',
+    isHeadOrg: '1'
+  }
+}

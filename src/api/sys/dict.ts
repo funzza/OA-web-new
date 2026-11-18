@@ -7,15 +7,31 @@
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
 
-/** 数据字典值项 */
-export interface DictValueItem {
+/**
+ * 数据字典值项
+ * 字段来源：后端 domain/SmDictValue.java（valueId/keyId/keyValue/valueName/valueDesc/
+ * dataType/dataValue/sort/state/createTime/createManId/modifyTime/modifyManId/deleteMark）
+ * 与 domain/DefDictValue.java（自定义字典多 entId）；无 keyCode 字段（编码归属 SmDictKey）
+ * 后端 Jackson2Object 全局把 null 序列化为 ""，故全部字段声明为可选
+ * 采用 type 别名而非 interface：使卡外带索引签名的字典选项数组可合法承接本类型
+ * （TS 隐式索引签名仅对象类型别名享有），字段契约不变
+ */
+export type DictValueItem = {
   valueId?: number | string
   keyId?: number | string
-  keyCode?: string
+  entId?: number | string
   keyValue?: string | number
   valueName?: string
   valueDesc?: string
-  [key: string]: unknown
+  dataType?: number | string
+  dataValue?: string
+  sort?: number | string
+  state?: number | string
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
 /**
@@ -48,7 +64,10 @@ export function getCustomDictValByKeyCodeApi(keyCode: string): Promise<DictValue
 /* src/store/modules/system/dict/index.js 与 src/views/system/dict/ 下各网格 */
 /* ------------------------------------------------------------------ */
 
-/** 字典 KEY（分类）项契约（分页行） */
+/**
+ * 字典 KEY（分类）项契约（分页行）
+ * 字段来源：后端 domain/SmDictKey.java 与 domain/DefDictKey.java（字段一致）
+ */
 export interface DictKeyItem {
   keyId: number | string
   keyName?: string
@@ -56,41 +75,61 @@ export interface DictKeyItem {
   keyType?: number | string
   sort?: number | string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
-/** 字典值项契约（分页行） */
+/**
+ * 字典值项契约（分页行）
+ * 字段来源：后端 domain/SmDictValue.java 与 domain/DefDictValue.java（自定义多 entId）
+ */
 export interface DictValItem {
   valueId: number | string
   keyId?: number | string
+  entId?: number | string
   keyValue?: string | number
   valueName?: string
   valueDesc?: string
+  dataType?: number | string
+  dataValue?: string
   sort?: number | string
   state?: number | string
-  [key: string]: unknown
+  createTime?: string
+  createManId?: number | string
+  modifyTime?: string
+  modifyManId?: number | string
+  deleteMark?: number | string
 }
 
-/** 字典 KEY 分页查询参数（对齐旧 paramData：pageNo/pageSize/keyName/state） */
+/**
+ * 字典 KEY 分页查询参数（对齐旧 paramData：pageNo/pageSize/keyName/state）
+ * 后端 SysDictController.java:78-111 pageDictKey / CustomDictController.java:75-106
+ */
 export interface DictKeyPageQueryParams {
   pageNo?: number
   pageSize?: number
   keyName?: string
   state?: string | number
-  [key: string]: unknown
+  deleteMark?: number
 }
 
-/** 字典值分页查询参数（对齐旧 paramData：pageNo/pageSize/keyId/valueName/state） */
+/**
+ * 字典值分页查询参数（对齐旧 paramData：pageNo/pageSize/keyId/valueName/state）
+ * 后端 SysDictController.java:228-265 pageDictVal / CustomDictController pageDictVal
+ */
 export interface DictValPageQueryParams {
   pageNo?: number
   pageSize?: number
   keyId?: number | string
   valueName?: string
   state?: string | number
-  [key: string]: unknown
+  deleteMark?: number
 }
 
-/** 字典 KEY 新增/修改请求体（任务卡 §4.1(1)(3)） */
+/** 字典 KEY 新增/修改请求体（任务卡 §4.1(1)(3)，@RequestBody SmDictKey/DefDictKey） */
 export interface SaveDictKeyPayload {
   keyId?: number | string
   keyName: string
@@ -100,7 +139,7 @@ export interface SaveDictKeyPayload {
   state: number
 }
 
-/** 字典值新增/修改请求体（任务卡 §4.1(1)(3)） */
+/** 字典值新增/修改请求体（@RequestBody SmDictValue/DefDictValue） */
 export interface SaveDictValPayload {
   valueId?: number | string
   keyId?: number | string

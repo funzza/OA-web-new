@@ -8,13 +8,31 @@
 import { http, uploadFiles } from '@/core/http'
 import { getApiBaseUrl } from '../file-url'
 
-/** 上传成功返回的文件元数据 */
-export interface UploadedFileItem {
+/**
+ * 上传成功返回的文件元数据
+ * 对照后端：FileController.java:114-185（POST /upload 返回 List<FileInfo>）、
+ * dto/FileInfo.java:12-14（仅 fileId/fileName/filePath 三字段）、
+ * domain/SmFile.java:12-55（sm_file 表字段）
+ * 说明：
+ * - 旧前端上传成功后由客户端补 fileType（取文件名后缀），见旧 Sms.vue/EntGrid onImport
+ *   与 src/views/processEntrust/UserGrid.vue，故此处按真实在用字段声明为可选属性；
+ * - attachType 为旧代码 onImport 的附件分类下标语义（投标/中标等流程表单按类别拆分附件）；
+ * - url 为详情回填时由后端附带的访问地址（项目开销续户/进度登记等 info 接口）；
+ * - 采用 type 别名而非 interface：卡外既有消费方（src/api/project/contractTypes.ts 的
+ *   ContractFileInfo、src/api/drp-material/types.ts 的 UploadedAttachment 等）仍带字符串
+ *   索引签名，接口类型无隐式索引签名会破坏其可赋值性；类型别名的隐式索引签名仅影响
+ *   「赋给索引签名目标」方向，属性读取仍按声明字段严格收敛。
+ */
+export type UploadedFileItem = {
   fileId: number | string
   fileName: string
   filePath?: string
+  /** 文件扩展名（旧前端上传后客户端补全，非 SmFile.file_type 字典值） */
+  fileType?: string
+  /** 附件分类编码（旧 onImport 的 idx 语义，1 招标公告截图 / 2 招标文件 / ...） */
+  attachType?: number | string
+  /** 文件访问地址（部分 info 接口回填） */
   url?: string
-  [key: string]: unknown
 }
 
 /** 免登文件查阅申请入参 */

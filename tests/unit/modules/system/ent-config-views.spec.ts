@@ -33,6 +33,7 @@ import EntAdminConfigDialog from '@/modules/system/ent-config/components/EntAdmi
 import WorkScheduleDialog from '@/modules/system/ent-config/components/WorkScheduleDialog.vue'
 import SystemCalendarDayDialog from '@/modules/system/ent-config/components/SystemCalendarDayDialog.vue'
 import SmsStaffSelectDialog from '@/modules/system/ent-config/components/SmsStaffSelectDialog.vue'
+import AreaEditDialog from '@/modules/system/ent-config/components/AreaEditDialog.vue'
 import {
   buildYearMonths,
   getWeekdayOf
@@ -669,6 +670,85 @@ describe('T-0016 视图单测：企业编辑弹窗（EntEditDialog，LI-075）',
     expect(ElMessage.success).toHaveBeenCalledWith('修改成功！')
     wrapper.unmount()
   })
+
+  it('弹窗关闭后以新增态重开全量重置，不残留上一条企业的 entId 与表单值（T-0063 铁律五）', async () => {
+    const wrapper = mount(EntEditDialog, {
+      props: {
+        modelValue: true,
+        entRow: {
+          entId: 5,
+          fullName: '甲公司',
+          shortName: '甲',
+          provinceId: 110000,
+          cityId: 110100,
+          area: 1,
+          sort: 3,
+          state: 1
+        }
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // 关闭后以新增态重开（editingUser 置空）
+    await wrapper.setProps({ modelValue: false, entRow: null })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+
+    const dialog = getDialogEl('企业编辑')
+    const fullNameInput = dialog.querySelector<HTMLInputElement>(
+      'input[placeholder="企业全称,必填"]'
+    )
+    const shortNameInput = dialog.querySelector<HTMLInputElement>(
+      'input[placeholder="企业简称,必填"]'
+    )
+    expect((fullNameInput as HTMLInputElement).value).toBe('')
+    expect((shortNameInput as HTMLInputElement).value).toBe('')
+
+    // 空表单提交被首个必填项拦截，证明 entId 等无残留（不会误走 update 分支）
+    getDialogButton(dialog, '确定').click()
+    await flushPromises()
+    expect(ElMessage.warning).toHaveBeenCalledWith('企业全称不能为空')
+    expect(entConfigApi.addSmEntApi).not.toHaveBeenCalled()
+    expect(entConfigApi.updateSmEntApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('P0-2：编辑关闭后以新增态提交必走 addSmEntApi 且载荷不含 entId（铁律五全字段重置）', async () => {
+    const wrapper = mount(EntEditDialog, {
+      props: {
+        modelValue: true,
+        entRow: {
+          entId: 5,
+          fullName: '甲公司',
+          shortName: '甲',
+          provinceId: 110000,
+          cityId: 110100,
+          area: 1,
+          sort: 3,
+          state: 1
+        }
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // 关闭后以新增态重开（entRow 置空）
+    await wrapper.setProps({ modelValue: false, entRow: null })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+
+    // 填满必填项后提交，验证不会因残留 entId 误走 updateSmEntApi
+    await fillRequiredFields(wrapper)
+    getDialogButton(getDialogEl('企业编辑'), '确定').click()
+    await flushPromises()
+
+    expect(entConfigApi.addSmEntApi).toHaveBeenCalledTimes(1)
+    expect(entConfigApi.updateSmEntApi).not.toHaveBeenCalled()
+    const payload = vi.mocked(entConfigApi.addSmEntApi).mock.calls[0][0] as { entId?: unknown }
+    expect(payload.entId).toBeUndefined()
+    wrapper.unmount()
+  })
 })
 
 /* ---------------------------------------- 企业菜单分配视图（/system/entmenu，LI-075） */
@@ -806,6 +886,32 @@ describe('T-0016 视图单测：企业菜单分配（EntMenuConfigView，LI-075�
       .trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/system/open')
+    wrapper.unmount()
+  })
+
+  it('P1-2a：同路由仅切换 query 的 entId/entUserId 时重置并重查（不残留上一企业菜单树）', async () => {
+    router.push('/system/entmenu?entId=7&entUserId=99')
+    await router.isReady()
+    const wrapper = mount(EntMenuConfigView, { global: { plugins: [ElementPlus, router] } })
+    await flushPromises()
+    expect(entConfigApi.listEntUserMenuApi).toHaveBeenLastCalledWith({
+      entId: '7',
+      entUserId: '99'
+    })
+    const infoCallsBefore = vi.mocked(entConfigApi.getSmEntInfoApi).mock.calls.length
+
+    // 同路由仅改 query（组件实例不销毁，模拟从企业列表连续分配不同企业菜单）
+    await router.push('/system/entmenu?entId=8&entUserId=88')
+    await flushPromises()
+
+    expect(vi.mocked(entConfigApi.getSmEntInfoApi).mock.calls.length).toBeGreaterThan(
+      infoCallsBefore
+    )
+    expect(entConfigApi.getSmEntInfoApi).toHaveBeenLastCalledWith('8')
+    expect(entConfigApi.listEntUserMenuApi).toHaveBeenLastCalledWith({
+      entId: '8',
+      entUserId: '88'
+    })
     wrapper.unmount()
   })
 })
@@ -958,6 +1064,55 @@ describe('T-0016 视图单测：地域管理（SystemAreaView，/system/area）'
       expect.objectContaining({ areaId: 110000, areaName: '北京市' })
     )
     expect(entConfigApi.saveAreaApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+/* ------------------------------- 地域编辑弹窗（P0-2 铁律五：新增态主键必为空） */
+
+describe('T-0016 视图单测：地域编辑弹窗（AreaEditDialog，P0-2 铁律五）', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(entConfigApi, 'saveAreaApi').mockResolvedValue(undefined)
+    vi.spyOn(entConfigApi, 'updateAreaApi').mockResolvedValue(undefined)
+    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+  })
+
+  it('P0-2：编辑关闭后以新增态提交必走 saveAreaApi 且载荷不含 areaId', async () => {
+    const wrapper = mount(AreaEditDialog, {
+      props: {
+        modelValue: true,
+        areaRow: {
+          areaId: 110000,
+          areaName: '北京市',
+          areaCode: '110000',
+          upAreaId: 0,
+          areaLevel: 1,
+          sort: 1,
+          state: 1
+        },
+        addType: 'top',
+        selectedArea: null
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    // 关闭后以新增态重开（areaRow 置空）
+    await wrapper.setProps({ modelValue: false, areaRow: null })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+
+    const dialog = getDialogEl('区域编辑')
+    await setDialogInput(dialog, '区域名称,必填', '测试新省')
+    getDialogButton(dialog, '确定').click()
+    await flushPromises()
+
+    expect(entConfigApi.saveAreaApi).toHaveBeenCalledTimes(1)
+    expect(entConfigApi.updateAreaApi).not.toHaveBeenCalled()
+    const payload = vi.mocked(entConfigApi.saveAreaApi).mock.calls[0][0] as { areaId?: unknown }
+    expect(payload.areaId).toBeUndefined()
     wrapper.unmount()
   })
 })

@@ -12,6 +12,7 @@ import { saveAreaApi, updateAreaApi, type AreaItem } from '@/api/system/entConfi
 import {
   buildAreaSavePayload,
   createAreaFormModel,
+  toSortInputValue,
   validateAreaForm,
   type AreaFormModel
 } from '../composables/entConfigPure'
@@ -108,7 +109,7 @@ async function handleConfirm() {
       </el-form-item>
       <el-form-item label="排序：">
         <el-input-number
-          :model-value="Number(form.sort)"
+          :model-value="toSortInputValue(form.sort)"
           :min="0"
           :step="1"
           :precision="0"

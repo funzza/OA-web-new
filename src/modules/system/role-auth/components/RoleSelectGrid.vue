@@ -9,6 +9,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { Refresh, Search } from '@element-plus/icons-vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { pageRoleApi, type RoleItem } from '@/api/system/roleAuth'
+import { toStateFlag } from '../composables/roleAuthPure'
 
 const props = withDefaults(
   defineProps<{
@@ -137,8 +138,9 @@ onMounted(() => {
       <el-table-column prop="roleName" label="角色名称" min-width="120" show-overflow-tooltip />
       <el-table-column label="状态" min-width="90">
         <template #default="{ row }">
-          <el-tag v-if="Number(row.state) === 0" type="danger">已停用</el-tag>
-          <span v-else-if="Number(row.state) === 1">已启用</span>
+          <!-- toStateFlag 防 Jackson null→"" 空串误判：空态走 '-' 分支而非误显已停用 -->
+          <el-tag v-if="toStateFlag(row.state) === 0" type="danger">已停用</el-tag>
+          <span v-else-if="toStateFlag(row.state) === 1">已启用</span>
           <span v-else>-</span>
         </template>
       </el-table-column>

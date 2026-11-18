@@ -30,10 +30,8 @@ const props = withDefaults(
     mode?: DictModuleMode
     /** 为空表示新增，否则为编辑回填 */
     keyRow?: DictKeyItem | null
-    /** 弹窗是否挂载到 body（对齐 UserEditDialog / RoleEditDialog 约定，默认 false 行内渲染） */
-    appendToBody?: boolean
   }>(),
-  { mode: 'sm', keyRow: null, appendToBody: false }
+  { mode: 'sm', keyRow: null }
 )
 
 const emit = defineEmits<{
@@ -116,7 +114,6 @@ async function handleConfirm() {
     title="字典编辑"
     width="520px"
     :confirm-loading="saving"
-    :append-to-body="props.appendToBody"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >

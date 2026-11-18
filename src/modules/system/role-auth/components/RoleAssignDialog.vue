@@ -24,13 +24,10 @@ const props = withDefaults(
     user: UserRoleItem | null
     /** 批量配置的目标用户 ID 列表（非空时优先生效） */
     batchUserIds?: Array<number | string>
-    /** 弹窗是否挂载到 body（对齐 UserEditDialog 约定，默认 false） */
-    appendToBody?: boolean
   }>(),
   {
     user: null,
-    batchUserIds: () => [],
-    appendToBody: false
+    batchUserIds: () => []
   }
 )
 
@@ -151,7 +148,6 @@ onMounted(() => {
     title="添加角色"
     width="640px"
     :confirm-loading="saving"
-    :append-to-body="props.appendToBody"
     @update:model-value="handleClose"
     @confirm="handleConfirm"
   >
