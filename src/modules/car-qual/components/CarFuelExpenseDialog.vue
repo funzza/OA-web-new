@@ -10,7 +10,7 @@ import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { regOilExpenseApi, type CarNoOption, type StaffItem } from '@/api/car-qual'
 import { buildFuelExpenseSubmitPayload, validateFuelExpenseForm } from '../composables/fuelQualPure'
-import { FUEL_EXPENSE_FORM_DEFAULTS, type FuelExpenseFormModel } from '../types'
+import { createFuelExpenseForm, type FuelExpenseFormModel } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -30,14 +30,14 @@ const visible = computed({
   set: (val: boolean) => emit('update:modelValue', val)
 })
 
-const form = reactive<FuelExpenseFormModel>({ ...FUEL_EXPENSE_FORM_DEFAULTS })
+const form = reactive<FuelExpenseFormModel>(createFuelExpenseForm())
 const saving = ref(false)
 
-/** 打开即重置表单（对齐旧 :252-255 addFuelBill；immediate 覆盖初始可见态） */
+/** 打开即全量重置表单（铁律⑤，对齐旧 :252-255 addFuelBill 深拷 formData；immediate 覆盖初始可见态） */
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) Object.assign(form, FUEL_EXPENSE_FORM_DEFAULTS)
+    if (val) Object.assign(form, createFuelExpenseForm())
   },
   { immediate: true }
 )
@@ -69,7 +69,6 @@ async function handleConfirm() {
     title="车费邮费报销登记"
     width="600px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleConfirm"
   >
     <el-form :model="form" label-width="100px">

@@ -20,12 +20,15 @@ import {
   pageGoodsbaseInfoApi,
   updateGoodsbaseCheckApi,
   type GoodsTypeNode,
-  type GoodsbaseItem
+  type GoodsbaseItem,
+  type GoodsbaseSavePayload
 } from '@/api/drp-material'
 import {
   createGoodsbasePageParams,
   formatGoodsTypeTree,
-  isPageJumpOk
+  isPageJumpOk,
+  resolvePageCount,
+  resolvePrimaryId
 } from '../composables/drpMaterialPure'
 import { ALLOWANCE_OPTIONS, GOODS_LEDGER_COLUMNS, type GoodsLedgerPageParams } from '../types'
 import { useAuthStore } from '@/stores/auth'
@@ -69,8 +72,8 @@ async function loadData() {
   try {
     const res = await pageGoodsbaseInfoApi({ ...param.value })
     list.value = Array.isArray(res?.list) ? res.list : []
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -104,8 +107,9 @@ function goToCurrPage() {
 }
 
 function onNodeClick(node: GoodsTypeNode) {
-  param.value.typeId = node.typeId ?? 0
-  param.value.cateName = node.cateName as string | undefined
+  // 空串/null 均视为未选中，归一为 0（后端 null 序列化为 ""，严禁把 "" 当有效主键）
+  param.value.typeId = resolvePrimaryId(node.typeId)
+  param.value.cateName = node.cateName
   param.value.pageNo = 1
   toPage.value = ''
   void loadData()
@@ -116,15 +120,21 @@ function onCheck(row: GoodsbaseItem) {
   checkVisible.value = true
 }
 
-async function onCheckConfirm(payload: Record<string, unknown>) {
+/**
+ * 物资盘点确认（旧 GoodsMaintain.vue:282-295 onUpdate）
+ * 弹窗回传为 GoodsbaseSavePayload（含表单全字段），此处按盘点 update 的
+ * 4 字段契约（goodsId/price/num/physical）显式收敛为 GoodsbaseUpdatePayload，
+ * 主键取自当前行，单价/数量/盘点数量取自弹窗回填值。
+ */
+async function onCheckConfirm(payload: GoodsbaseSavePayload) {
   const row = checkRow.value
   if (!row) return
   try {
     await updateGoodsbaseCheckApi({
-      goodsId: row.goodsId as number | string,
-      price: payload.price as number,
-      num: payload.num as number,
-      physical: payload.physical as number
+      goodsId: resolvePrimaryId(row.goodsId),
+      price: payload.price ?? '',
+      num: payload.num ?? '',
+      physical: payload.physical ?? ''
     })
     ElMessage.success('修改成功')
     await loadData()
@@ -134,7 +144,7 @@ async function onCheckConfirm(payload: Record<string, unknown>) {
 }
 
 function onQrCode(row: GoodsbaseItem) {
-  qrGoodsId.value = row.goodsId ?? ''
+  qrGoodsId.value = resolvePrimaryId(row.goodsId, '')
   qrGoodsName.value = String(row.goodsName ?? '')
   qrVisible.value = true
 }

@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
@@ -168,25 +168,59 @@ function mountOptions(router?: Router) {
   }
 }
 
-function findButtonByText(wrapper: ReturnType<typeof mount>, text: string) {
-  return wrapper.findAll('button').find((item) => item.text().trim() === text)
+type MountedView = ReturnType<typeof mount>
+
+/**
+ * 按文本查找按钮（T-0066 内联弹窗清零后统一断言口径）
+ * 弹窗内容 teleport 至 document.body，故先查 body 再回查组件实例；
+ * 两种挂载形态下均可命中，弹窗内按钮优先于页面按钮。
+ */
+function findButtonByText(wrapper: MountedView, text: string): DOMWrapper<Element> | undefined {
+  const inBody = Array.from(document.body.querySelectorAll('button'))
+    .filter((item) => (item.textContent ?? '').trim() === text)
+    .map((element) => new DOMWrapper(element))
+  const inWrapper = wrapper.findAll('button').filter((item) => item.text().trim() === text)
+  return [...inBody, ...inWrapper][0]
 }
 
-/** 点击内联弹窗（append-to-body=false）footer 按钮 */
-async function clickDialogButton(wrapper: ReturnType<typeof mount>, text: string) {
-  const btn = wrapper
-    .findAll('.el-dialog__footer button')
-    .find((item) => item.text().trim() === text)
+/**
+ * 弹窗内元素集合（T-0066 内联弹窗清零后统一断言口径）
+ * OaDialog 默认 append-to-body=true，弹窗内容 teleport 至 document.body；
+ * 三片并行合流前个别视图仍为内联挂载，故同时回查组件实例，
+ * 保证两种挂载形态下单测均可用（合流后始终命中 body 分支）。
+ */
+function dialogNodes(wrapper: MountedView, selector: string): DOMWrapper<Element>[] {
+  const inBody = Array.from(document.body.querySelectorAll(selector)).map(
+    (element) => new DOMWrapper(element)
+  )
+  return [...inBody, ...wrapper.findAll(selector)]
+}
+
+/** 弹窗内首个元素 */
+function dialogFind(wrapper: MountedView, selector: string): DOMWrapper<Element> | undefined {
+  return dialogNodes(wrapper, selector)[0]
+}
+
+/** 弹窗内是否存在某元素 */
+function dialogHas(wrapper: MountedView, selector: string): boolean {
+  return dialogNodes(wrapper, selector).length > 0
+}
+
+/** 点击弹窗 footer 按钮（含取消/确定） */
+async function clickDialogButton(wrapper: MountedView, text: string) {
+  const btn = dialogNodes(wrapper, '.el-dialog__footer button').find(
+    (item) => (item.element.textContent ?? '').trim() === text
+  )
   if (!btn) throw new Error(`未找到弹窗按钮: ${text}`)
   await btn.trigger('click')
   await flushPromises()
 }
 
-/** 等待内联弹窗内的树节点渲染完成（弹窗内容懒挂载 + 树接口异步） */
-async function waitForTreeNodes(wrapper: ReturnType<typeof mount>) {
+/** 等待弹窗内的树节点渲染完成（弹窗内容懒挂载 + 树接口异步） */
+async function waitForTreeNodes(wrapper: MountedView) {
   for (let i = 0; i < 6; i += 1) {
     await flushPromises()
-    if (wrapper.findAll('.el-dialog .el-tree-node__content').length > 0) return
+    if (dialogNodes(wrapper, '.el-dialog .el-tree-node__content').length > 0) return
   }
 }
 
@@ -229,7 +263,7 @@ beforeEach(() => {
   installAdapter()
 })
 afterEach(() => {
-  document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
+  document.querySelectorAll('.el-overlay, .el-popper, .el-dialog').forEach((node) => node.remove())
   vi.restoreAllMocks()
 })
 
@@ -597,7 +631,7 @@ describe('T-0027 视图：物资类别设置（GoodsTypeSettingsView）', () => 
     await flushPromises()
     await findButtonByText(wrapper, '添加顶级')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input').setValue('新增顶级类别')
+    await dialogFind(wrapper, '.el-dialog input')?.setValue('新增顶级类别')
     await clickDialogButton(wrapper, '确定')
     const call = captured.filter((item) => item.url === '/drp/goodstype/save').at(-1)
     expect(call?.params).toEqual({ upTypeId: 0, typeName: '新增顶级类别' })
@@ -630,18 +664,22 @@ describe('T-0027 视图：物资类别设置（GoodsTypeSettingsView）', () => 
 
 describe('T-0027 视图：物资新增与编辑（GoodsEditView）', () => {
   it('添加弹窗确认后入队本地列表，勾选后保存为数组体', async () => {
-    const wrapper = mount(GoodsEditView, mountOptions())
+    // T-0066 返工：GoodsEditView 经 useRouter() 注入路由，挂载必须传入 createTestRouter()，
+    // 否则 Vue 告警 injection "Symbol(router)" not found
+    const wrapper = mount(GoodsEditView, mountOptions(createTestRouter()))
     await flushPromises()
 
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
     // 物资类别必填：先选类别
-    await wrapper.find('.el-dialog .category-text').trigger('click')
+    await dialogFind(wrapper, '.el-dialog .category-text')?.trigger('click')
     await flushPromises()
-    await wrapper.findAll('.el-dialog .el-tree-node__content')[1].trigger('click')
+    await dialogNodes(wrapper, '.el-dialog .el-tree-node__content')[1].trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input[placeholder="请输入物资名称"]').setValue('沥青混合料')
-    await wrapper.find('.el-dialog input[placeholder="请输入单价"]').setValue('120')
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入物资名称"]')?.setValue(
+      '沥青混合料'
+    )
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入单价"]')?.setValue('120')
     await clickDialogButton(wrapper, '确定')
     await flushPromises()
     expect(wrapper.text()).toContain('沥青混合料')
@@ -659,7 +697,9 @@ describe('T-0027 视图：物资新增与编辑（GoodsEditView）', () => {
     wrapper.unmount()
   })
   it('类别/名称/单价缺失时保存被拦截且不调用接口', async () => {
-    const wrapper = mount(GoodsEditView, mountOptions())
+    // T-0066 返工：GoodsEditView 经 useRouter() 注入路由，挂载必须传入 createTestRouter()，
+    // 否则 Vue 告警 injection "Symbol(router)" not found
+    const wrapper = mount(GoodsEditView, mountOptions(createTestRouter()))
     await flushPromises()
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
@@ -732,7 +772,7 @@ describe('T-0027 视图：物资盘点与维护（GoodsMaintainView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '物资盘点')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input[placeholder="请输入盘点数量"]').setValue('18')
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入盘点数量"]')?.setValue('18')
     await clickDialogButton(wrapper, '确定')
     // 单价/数量在盘点态为只读，取自行数据（旧 onUpdate 由 editGoodsShop 行回填）
     const call = captured.filter((item) => item.url === '/drp/goodsbase/update').at(-1)
@@ -771,7 +811,7 @@ describe('T-0027 视图：物资盘点及查询（GoodsSearchView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '二维码')?.trigger('click')
     await flushPromises()
-    expect(wrapper.find('.el-dialog').exists()).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog')).toBe(true)
     expect(wrapper.text()).toContain('沥青')
     wrapper.unmount()
   })
@@ -792,7 +832,7 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
-    const picker = wrapper.findAll('.el-dialog .el-date-editor')
+    const picker = dialogNodes(wrapper, '.el-dialog .el-date-editor')
     expect(picker.length).toBeGreaterThan(0)
     const input = picker[0].find('input')
     expect(input.attributes('placeholder')).toBe('入库时间')
@@ -807,7 +847,7 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '入库')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input').setValue('10')
+    await dialogFind(wrapper, '.el-dialog input')?.setValue('10')
     await clickDialogButton(wrapper, '确定')
     const call = captured.filter((item) => item.url === '/drp/instore/save').at(-1)
     expect(call?.body).toMatchObject({ goodsId: 55, num: '10', storeType: 0 })
@@ -832,12 +872,12 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog .category-text').trigger('click')
+    await dialogFind(wrapper, '.el-dialog .category-text')?.trigger('click')
     await flushPromises()
-    await wrapper.findAll('.el-dialog .el-tree-node__content')[1].trigger('click')
+    await dialogNodes(wrapper, '.el-dialog .el-tree-node__content')[1].trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input[placeholder="请输入物资名称"]').setValue('新物资')
-    await wrapper.find('.el-dialog input[placeholder="请输入单价"]').setValue('88')
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入物资名称"]')?.setValue('新物资')
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入单价"]')?.setValue('88')
     await clickDialogButton(wrapper, '确定')
     const call = captured.filter((item) => item.url === '/drp/goodsbase/save').at(-1)
     // 单对象而非数组（数组体会导致后端反序列化失败）
@@ -869,14 +909,14 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     // 新增：填写入库时间后提交
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog .category-text').trigger('click')
+    await dialogFind(wrapper, '.el-dialog .category-text')?.trigger('click')
     await flushPromises()
-    await wrapper.findAll('.el-dialog .el-tree-node__content')[1].trigger('click')
+    await dialogNodes(wrapper, '.el-dialog .el-tree-node__content')[1].trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input[placeholder="请输入物资名称"]').setValue('新物资')
-    await wrapper.find('.el-dialog input[placeholder="请输入单价"]').setValue('88')
-    const picker = wrapper.find('.el-dialog .el-date-editor input')
-    await picker.setValue('2026-03-09')
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入物资名称"]')?.setValue('新物资')
+    await dialogFind(wrapper, '.el-dialog input[placeholder="请输入单价"]')?.setValue('88')
+    const picker = dialogFind(wrapper, '.el-dialog .el-date-editor input')
+    await picker?.setValue('2026-03-09')
     await flushPromises()
     await clickDialogButton(wrapper, '确定')
     const saveCall = captured.filter((item) => item.url === '/drp/goodsbase/save').at(-1)
@@ -887,8 +927,8 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     // 编辑：入库时间回填为 YYYY-MM-DD 并可提交时间戳
     await findButtonByText(wrapper, '编辑')?.trigger('click')
     await flushPromises()
-    const editPicker = wrapper.find('.el-dialog .el-date-editor input')
-    expect((editPicker.element as HTMLInputElement).value).toBe('2026-03-09')
+    const editPicker = dialogFind(wrapper, '.el-dialog .el-date-editor input')
+    expect((editPicker?.element as HTMLInputElement).value).toBe('2026-03-09')
     await clickDialogButton(wrapper, '确定')
     const updateCall = captured.filter((item) => item.url === '/drp/goodsbase/update').at(-1)
     expect(typeof (updateCall?.body as Record<string, unknown>).entrepotDate).toBe('number')
@@ -910,23 +950,23 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     await flushPromises()
 
     // 编辑态可编辑项存在
-    expect(wrapper.find('.el-dialog .category-text').exists()).toBe(true)
-    expect(wrapper.find('.el-dialog input[placeholder="请输入单价"]').exists()).toBe(true)
-    expect(wrapper.find('.el-dialog input[placeholder="请输入首次录入数量"]').exists()).toBe(true)
-    expect(wrapper.find('.el-dialog .el-select').exists()).toBe(true)
-    expect(wrapper.find('.el-dialog .el-date-editor').exists()).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog .category-text')).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog input[placeholder="请输入单价"]')).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog input[placeholder="请输入首次录入数量"]')).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog .el-select')).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog .el-date-editor')).toBe(true)
     // 编辑态不展示盘点数量与物资图片上传
-    expect(wrapper.find('.el-dialog input[placeholder="请输入盘点数量"]').exists()).toBe(false)
-    expect(wrapper.findAll('.el-dialog .el-upload').length).toBe(0)
+    expect(dialogHas(wrapper, '.el-dialog input[placeholder="请输入盘点数量"]')).toBe(false)
+    expect(dialogNodes(wrapper, '.el-dialog .el-upload').length).toBe(0)
     // 单位与首次录入数量只读
-    const unitInput = wrapper.find('.el-dialog input[placeholder="请输入单位"]')
-    const numInput = wrapper.find('.el-dialog input[placeholder="请输入首次录入数量"]')
-    expect(unitInput.attributes('readonly')).toBeDefined()
-    expect(numInput.attributes('readonly')).toBeDefined()
+    const unitInput = dialogFind(wrapper, '.el-dialog input[placeholder="请输入单位"]')
+    const numInput = dialogFind(wrapper, '.el-dialog input[placeholder="请输入首次录入数量"]')
+    expect(unitInput?.attributes('readonly')).toBeDefined()
+    expect(numInput?.attributes('readonly')).toBeDefined()
     // 物资名称可编辑
-    const nameInput = wrapper.find('.el-dialog input[placeholder="请输入物资名称"]')
-    expect(nameInput.attributes('readonly')).toBeUndefined()
-    expect((nameInput.element as HTMLInputElement).value).toBe('沥青')
+    const nameInput = dialogFind(wrapper, '.el-dialog input[placeholder="请输入物资名称"]')
+    expect(nameInput?.attributes('readonly')).toBeUndefined()
+    expect((nameInput?.element as HTMLInputElement).value).toBe('沥青')
     wrapper.unmount()
   })
 
@@ -939,15 +979,15 @@ describe('T-0027 视图：物资入库（GoodsBaseAddView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '物资盘点')?.trigger('click')
     await flushPromises()
-    expect(wrapper.find('.el-dialog input[placeholder="请输入盘点数量"]').exists()).toBe(true)
-    expect(wrapper.find('.el-dialog .category-text').exists()).toBe(false)
-    expect(wrapper.find('.el-dialog input[placeholder="请输入单价"]').exists()).toBe(false)
-    expect(wrapper.find('.el-dialog input[placeholder="请输入首次录入数量"]').exists()).toBe(false)
-    expect(wrapper.find('.el-dialog .el-date-editor').exists()).toBe(false)
-    const nameInput = wrapper.find('.el-dialog input[placeholder="请输入物资名称"]')
-    const unitInput = wrapper.find('.el-dialog input[placeholder="请输入单位"]')
-    expect(nameInput.attributes('readonly')).toBeDefined()
-    expect(unitInput.attributes('readonly')).toBeDefined()
+    expect(dialogHas(wrapper, '.el-dialog input[placeholder="请输入盘点数量"]')).toBe(true)
+    expect(dialogHas(wrapper, '.el-dialog .category-text')).toBe(false)
+    expect(dialogHas(wrapper, '.el-dialog input[placeholder="请输入单价"]')).toBe(false)
+    expect(dialogHas(wrapper, '.el-dialog input[placeholder="请输入首次录入数量"]')).toBe(false)
+    expect(dialogHas(wrapper, '.el-dialog .el-date-editor')).toBe(false)
+    const nameInput = dialogFind(wrapper, '.el-dialog input[placeholder="请输入物资名称"]')
+    const unitInput = dialogFind(wrapper, '.el-dialog input[placeholder="请输入单位"]')
+    expect(nameInput?.attributes('readonly')).toBeDefined()
+    expect(unitInput?.attributes('readonly')).toBeDefined()
     wrapper.unmount()
   })
 
@@ -968,9 +1008,9 @@ describe('T-0027 视图：物资出库（GoodsOutStoreView）', () => {
   async function pickOneGoods(wrapper: ReturnType<typeof mount>) {
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog .el-table__row input[type="checkbox"]').setValue(true)
+    await dialogFind(wrapper, '.el-dialog .el-table__row input[type="checkbox"]')?.setValue(true)
     await flushPromises()
-    await wrapper.find('.el-dialog .el-table__row').trigger('click')
+    await dialogFind(wrapper, '.el-dialog .el-table__row')?.trigger('click')
     await flushPromises()
     await clickDialogButton(wrapper, '确定')
     await flushPromises()
@@ -1050,8 +1090,8 @@ describe('T-0027 视图：物资出库（GoodsOutStoreView）', () => {
     await findButtonByText(wrapper, '添加')?.trigger('click')
     await flushPromises()
 
-    const keywordInput = wrapper.find('.el-dialog .grid-toolbar input')
-    await keywordInput.setValue('改性')
+    const keywordInput = dialogFind(wrapper, '.el-dialog .grid-toolbar input')
+    await keywordInput?.setValue('改性')
     await flushPromises()
     await findButtonByText(wrapper, '查询')?.trigger('click')
     await flushPromises()
@@ -1153,7 +1193,8 @@ describe('T-0027 视图：物资出入库记录（StoreRecordView）', () => {
     await wrapper.find('.return-link').trigger('click')
     await flushPromises()
     expect(captured.some((item) => item.url === '/drp/instore/getReturnInfo')).toBe(true)
-    expect(wrapper.text()).toContain('退货信息详情')
+    // 退货信息详情弹窗 teleport 至 document.body
+    expect(document.body.textContent).toContain('退货信息详情')
     wrapper.unmount()
   })
 
@@ -1170,7 +1211,7 @@ describe('T-0027 视图：物资出入库记录（StoreRecordView）', () => {
     await clickDialogButton(wrapper, '确定')
     expect(ElMessage.error).toHaveBeenCalledWith('请检查是否填写备注！')
     // 填备注但数量越界
-    const dialogInputs = wrapper.findAll('.el-dialog input')
+    const dialogInputs = dialogNodes(wrapper, '.el-dialog input')
     await dialogInputs[1].setValue('5')
     await dialogInputs[2].setValue('退货说明')
     await clickDialogButton(wrapper, '确定')
@@ -1319,7 +1360,7 @@ describe('T-0027 视图：材料字典（MaterialCatalogView）', () => {
     // 选择所属材料类别（旧 :183-192 待批改行「请选择」按钮）
     await findButtonByText(wrapper, '请选择')?.trigger('click')
     await waitForTreeNodes(wrapper)
-    await wrapper.findAll('.el-dialog .el-tree-node__content')[1].trigger('click')
+    await dialogNodes(wrapper, '.el-dialog .el-tree-node__content')[1].trigger('click')
     await flushPromises()
     await clickDialogButton(wrapper, '确定')
     await flushPromises()
@@ -1353,7 +1394,8 @@ describe('T-0027 视图：材料字典（MaterialCatalogView）', () => {
     await findButtonByText(wrapper, '请选择')?.trigger('click')
     await flushPromises()
     expect(captured.some((item) => item.url === '/materialCategory/cateTree')).toBe(true)
-    expect(wrapper.find('.el-dialog').exists()).toBe(true)
+    // 选择类别弹窗 teleport 至 document.body
+    expect(dialogHas(wrapper, '.el-dialog')).toBe(true)
     wrapper.unmount()
   })
 })
@@ -1373,7 +1415,7 @@ describe('T-0027 视图：材料类别（MaterialCategoryView）', () => {
     await flushPromises()
     await findButtonByText(wrapper, '添加顶级')?.trigger('click')
     await flushPromises()
-    await wrapper.find('.el-dialog input').setValue('新增类别')
+    await dialogFind(wrapper, '.el-dialog input')?.setValue('新增类别')
     await clickDialogButton(wrapper, '确定')
     const call = captured.filter((item) => item.url === '/materialCategory/addCate').at(-1)
     expect(call?.body).toEqual({ upCategoryId: 0, categoryName: '新增类别' })
@@ -1650,9 +1692,8 @@ describe('T-0027 视图：材料分解表（MaterialDecomposeView）', () => {
     expect(captured.some((item) => item.url === '/drp/goodsbase/info')).toBe(false)
 
     // 勾选一行子材料 → 立即回写（旧 MaterialDecompose.vue:221-226）
-    await wrapper
-      .findAll('.el-dialog .el-table__row')[0]
-      .find('input[type="checkbox"]')
+    await dialogFind(wrapper, '.el-dialog .el-table__row')
+      ?.find('input[type="checkbox"]')
       .setValue(true)
     await flushPromises()
     const ratioRows = wrapper.findAll('.ratio-section .el-table__row')

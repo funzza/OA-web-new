@@ -1,12 +1,17 @@
 /**
- * 车辆管理与企业资质管理模块类型与常量（任务卡 T-0025）
+ * 车辆管理与企业资质管理模块类型与常量（任务卡 T-0025 / T-0066）
  * 线级契约类型统一定义于 src/api/car-qual/types.ts，此处 re-export 并收敛
  * 查询参数/选项/表单默认值等展示层常量
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95
+ * 铁律⑤：弹窗重开必须经 createXxxForm() 工厂全量重建表单，
+ * 严禁 Object.assign(form, partialDefaults) 局部覆盖残留主键 ID、图片附件或明细行
  */
+
+import type { CarUseDetailForm } from '@/api/car-qual/types'
 
 export type {
   CanUseCarItem,
+  CarInfoExportParams,
   CarInfoListItem,
   CarInfoPageParams,
   CarInfoSubmitItem,
@@ -23,9 +28,11 @@ export type {
   CarTypeSaveParams,
   CarUseDetailData,
   CarUseDetailForm,
+  CarUseExportParams,
   CarUseListItem,
   CarUsePageParams,
   CarUseSavePayload,
+  OilExpenseExportParams,
   OilExpenseListItem,
   OilExpensePageParams,
   OilExpenseSubmitItem,
@@ -105,13 +112,13 @@ export const DEFAULT_OIL_EXPENSE_QUERY = {
 }
 
 /** 车辆基础信息表单默认值（对齐旧 BasicMessage.vue:107-158 的 formData） */
-export const CAR_INFO_FORM_DEFAULTS = {
-  carId: '' as number | string,
+export const CAR_INFO_FORM_DEFAULTS: CarInfoFormModel = {
+  carId: '',
   carNo: '',
   vin: '',
   engineNum: '',
   certNo: '',
-  carTypeId: '' as number | string,
+  carTypeId: '',
   annualTime: '',
   maintenanceTime: '',
   insuranceTime: ''
@@ -130,10 +137,50 @@ export interface CarInfoFormModel {
   insuranceTime: string
 }
 
-/** 油费报销登记表单默认值（对齐旧 FuelbillsRegist.vue:71-108 的 formData） */
-export const FUEL_EXPENSE_FORM_DEFAULTS = {
+/** 车辆基础信息表单全量重置工厂（新增/编辑切换必须整单重建，禁残留主键与日期） */
+export function createCarInfoForm(): CarInfoFormModel {
+  return { ...CAR_INFO_FORM_DEFAULTS }
+}
+
+/**
+ * 用车详情表单默认值（对齐旧 carUseDetail.vue:123-225 的 19 个表单字段初值）
+ * 除数值语义字段 importance 旧初值为 '1'（旧 :138-140）外，其余一律 ''
+ */
+export const CAR_USE_DETAIL_FORM_DEFAULTS: CarUseDetailForm = {
+  wfInstId: '',
+  wfId: '',
+  wfTitle: '',
+  importance: '1',
+  applyMan: '',
+  applyManName: '',
+  applyDate: '',
+  useType: '',
+  useTypeName: '',
+  carId: '',
   carNo: '',
-  staffId: '' as number | string,
+  destination: '',
+  beginTime: '',
+  expectBackTime: '',
+  endTime: '',
+  beginMiles: '',
+  endMiles: '',
+  miles: '',
+  useReason: ''
+}
+
+/**
+ * 用车详情表单全量重置工厂（T-0066 返工项 2）
+ * SPA 内 route.query.wfInstId 切换会复用组件实例，loadDetail 入口必须先整单重建，
+ * 严禁只 Object.assign(form, 回填结果) 局部覆盖导致残留上一单的可选字段
+ */
+export function createCarUseDetailForm(): CarUseDetailForm {
+  return { ...CAR_USE_DETAIL_FORM_DEFAULTS }
+}
+
+/** 油费报销登记表单默认值（对齐旧 FuelbillsRegist.vue:71-108 的 formData） */
+export const FUEL_EXPENSE_FORM_DEFAULTS: FuelExpenseFormModel = {
+  carNo: '',
+  staffId: '',
   balance: '',
   amount: '',
   regDate: ''
@@ -148,6 +195,11 @@ export interface FuelExpenseFormModel {
   regDate: string
 }
 
+/** 油费报销登记表单全量重置工厂 */
+export function createFuelExpenseForm(): FuelExpenseFormModel {
+  return { ...FUEL_EXPENSE_FORM_DEFAULTS }
+}
+
 /** 资质类型下拉项（对齐旧 qualInfo/Index.vue:135-146 的 typeList） */
 export const QUAL_TYPE_OPTIONS = [
   { value: 1, label: '资质大类' },
@@ -159,10 +211,10 @@ export const QUAL_TYPE_OPTIONS = [
 export const QUAL_SORT_DEFAULT = '10'
 
 /** 资质编辑表单默认值（对齐旧 qualInfo/Index.vue:108-134 的 form） */
-export const QUAL_FORM_DEFAULTS = {
-  aptitudeId: '' as number | string,
+export const QUAL_FORM_DEFAULTS: QualFormModel = {
+  aptitudeId: '',
   aptitudeName: '',
-  aptitudeType: '' as number | string,
+  aptitudeType: '',
   sort: QUAL_SORT_DEFAULT
 }
 
@@ -172,6 +224,11 @@ export interface QualFormModel {
   aptitudeName: string
   aptitudeType: number | string
   sort: string
+}
+
+/** 资质编辑表单全量重置工厂（顶级/子级/编辑三种模式切换必须整单重建） */
+export function createQualForm(): QualFormModel {
+  return { ...QUAL_FORM_DEFAULTS }
 }
 
 /** 资质虚拟根节点 ID 与标题（对齐旧 qualInfo/Index.vue:149-155 的 infoList[0]） */

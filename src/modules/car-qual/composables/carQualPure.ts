@@ -1,5 +1,5 @@
 /**
- * 车辆管理与企业资质管理模块纯函数 —— 车辆域（任务卡 T-0025 §3.2）
+ * 车辆管理与企业资质管理模块纯函数 —— 车辆域（任务卡 T-0025 / T-0066 §3.2）
  * 全部为无副作用纯函数，供视图与组件复用，便于单测
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
  * - src/views/car/use_condition/UseCondition.vue（查询/导出/分页/跳转）
@@ -11,30 +11,69 @@
  * - src/common/js/utils/validator.js:49,54,84-100,357-412（is_positive/max_length/规则顺序）
  * 说明：油费报销与企业资质纯函数因 D18 单文件 400 行门禁拆分至 fuelQualPure.ts，
  * 公共日期助手与序号助手保留本文件（两个视图域共用）
+ * T-0066：收敛全部伪类型/强转，日期助手入参收敛为具体值类型（不再使用 unknown）
  */
 
 import type {
   CarInfoSubmitItem,
+  CarUseDetailData,
   CarUseDetailForm,
+  CarUseExportParams,
   CarUsePageParams,
   CarUseSavePayload
 } from '@/api/car-qual/types'
 import type {
+  CarInfoExportParams,
   CarInfoFormModel,
   CarInfoPageParams,
   CarMaintainPageParams,
-  CarTypeSaveParams,
   CarTypeRemoveParams,
+  CarTypeSaveParams,
   CarRemoveParams,
   CarStateParams,
   CarMaintainSubmitParams
 } from '../types'
+import { CAR_STATE_DISABLED, CAR_STATE_ENABLED, MAINTAIN_TYPE_LABELS } from '../types'
 
 /** 表单校验结果 */
 export interface FieldCheckResult {
   valid: boolean
   message: string
 }
+
+/**
+ * 日期值的通用输入形态
+ * 兼容后端 Jackson2Object 全局把 null 序列化为 '' 的空串，以及 Date / 毫秒串 / 秒级串
+ */
+type DateLikeValue = string | number | Date | null | undefined
+
+/** 用车详情表单字段键集（对齐旧 carUseDetail.vue:123-225 的 form 键，顺序即旧遍历序） */
+const CAR_USE_DETAIL_FIELDS: readonly (keyof CarUseDetailForm)[] = [
+  'wfInstId',
+  'wfId',
+  'wfTitle',
+  'importance',
+  'applyMan',
+  'applyManName',
+  'applyDate',
+  'useType',
+  'useTypeName',
+  'carId',
+  'carNo',
+  'destination',
+  'beginTime',
+  'expectBackTime',
+  'endTime',
+  'beginMiles',
+  'endMiles',
+  'miles',
+  'useReason'
+]
+
+/** 用车详情需格式化为 yyyy-MM-dd 的日期字段（对齐旧 carUseDetail.vue:304-319） */
+const CAR_USE_DETAIL_DATE_FIELDS: readonly (
+  'applyDate' | 'beginTime' | 'expectBackTime' | 'endTime'
+)[] = ['applyDate', 'beginTime', 'expectBackTime', 'endTime']
 
 /* ------------------------------------------------------------------ */
 /* 一、日期助手（复刻旧 util.js:117-175）                                 */
@@ -50,7 +89,7 @@ function pad2(value: number): string {
  * 兼容：'' / null / undefined → ''；Date；13 位毫秒串或数字；10 位秒级；
  * 'yyyy-MM-dd HH:mm:ss' 与 'yyyy-MM-dd' 字符串（旧 util.format 的 replace 语义）
  */
-export function formatDateSafe(value: unknown, pattern = 'YYYY-MM-DD'): string {
+export function formatDateSafe(value: DateLikeValue, pattern = 'YYYY-MM-DD'): string {
   if (value === null || value === undefined || value === '') return ''
   let date: Date | null = null
   if (value instanceof Date) {
@@ -78,7 +117,7 @@ export function formatDateSafe(value: unknown, pattern = 'YYYY-MM-DD'): string {
 }
 
 /** 把日期值转换为 el-date-picker（value-format="YYYY-MM-DD"）可识别的输入值 */
-export function toDateInputValue(value: unknown): string {
+export function toDateInputValue(value: DateLikeValue): string {
   if (value === null || value === undefined || value === '') return ''
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
     return value.trim()
@@ -91,7 +130,7 @@ export function toDateInputValue(value: unknown): string {
  * 空值 → ''；其余按 new Date(value).getTime()（与旧一致，'YYYY-MM-DD' 串按 UTC 午夜解析）；
  * 无法解析时返回 ''（旧实现返回 NaN，JSON 序列化为 null，等价空值语义）
  */
-export function toTimestampMs(value: unknown): number | string {
+export function toTimestampMs(value: DateLikeValue): number | string {
   if (value === null || value === undefined || value === '') return ''
   const date = value instanceof Date ? value : new Date(String(value))
   const time = date.getTime()
@@ -102,7 +141,7 @@ export function toTimestampMs(value: unknown): number | string {
  * 查询参数日期归一（复刻旧 util.formatTime(value,'yyyy-MM-dd')）
  * 'YYYY-MM-DD' 串原样透传；其余安全格式化为 yyyy-MM-dd；空值 → ''
  */
-export function normalizeDateParam(value: unknown): string {
+export function normalizeDateParam(value: DateLikeValue): string {
   if (value === null || value === undefined || value === '') return ''
   if (value instanceof Date) return formatDateSafe(value, 'YYYY-MM-DD')
   const text = String(value).trim()
@@ -116,8 +155,8 @@ export function normalizeDateParam(value: unknown): string {
  */
 export function checkDateRangeOrder(
   changed: 'begin' | 'end',
-  begin: unknown,
-  end: unknown
+  begin: DateLikeValue,
+  end: DateLikeValue
 ): FieldCheckResult {
   const beginText = begin === null || begin === undefined ? '' : String(begin)
   const endText = end === null || end === undefined ? '' : String(end)
@@ -134,7 +173,7 @@ export function checkDateRangeOrder(
 }
 
 /** 是否空值（对齐旧 validator.js:474-476 的 isEmpty，0 与非空串均非空） */
-export function isEmptyText(value: unknown): boolean {
+export function isEmptyText(value: string | number | null | undefined): boolean {
   return value === null || value === undefined || String(value).trim() === ''
 }
 
@@ -171,7 +210,7 @@ export function buildCarUseExportParams(search: {
   carNo?: string
   begin?: string
   end?: string
-}): Record<string, string | number> {
+}): CarUseExportParams {
   return {
     applyName: search.applyName ?? '',
     useType: search.useType ?? '',
@@ -186,72 +225,65 @@ export function buildCarUseDetailPath(instId: number | string): string {
   return `/car/carusedetail?wfInstId=${instId}`
 }
 
-/** 用车详情表单字段键集（对齐旧 carUseDetail.vue:123-225 的 form 键） */
-const CAR_USE_DETAIL_FIELDS = new Set([
-  'wfInstId',
-  'wfId',
-  'wfTitle',
-  'importance',
-  'applyMan',
-  'applyManName',
-  'applyDate',
-  'useType',
-  'useTypeName',
-  'carId',
-  'carNo',
-  'destination',
-  'beginTime',
-  'expectBackTime',
-  'endTime',
-  'beginMiles',
-  'endMiles',
-  'miles',
-  'useReason'
-])
-
-function isCarUseDetailField(key: string): boolean {
-  return CAR_USE_DETAIL_FIELDS.has(key)
-}
-
 /**
  * 用车详情回填（复刻旧 carUseDetail.vue:288-319）
  * 依次以 wfBaseMsg、carUse 覆盖表单同名字段，日期字段统一格式化为 yyyy-MM-dd 文本
  * （仅对响应中实际存在的日期字段归一，空详情返回空表单）
+ * 实现要点：按 CAR_USE_DETAIL_FIELDS 白名单从两个来源取键，避免动态键写入导致的伪类型
  */
 export function pickCarUseDetailForm(
-  detail:
-    | {
-        wfBaseMsg?: Record<string, unknown>
-        carUse?: Record<string, unknown>
-      }
-    | null
-    | undefined
+  detail: CarUseDetailData | null | undefined
 ): CarUseDetailForm {
-  const form: Record<string, unknown> = {}
+  const form: CarUseDetailForm = {}
   const sources = [detail?.wfBaseMsg ?? {}, detail?.carUse ?? {}]
   for (const source of sources) {
-    for (const [key, value] of Object.entries(source)) {
-      if (isCarUseDetailField(key)) {
-        form[key] = value
+    for (const field of CAR_USE_DETAIL_FIELDS) {
+      const value = source[field]
+      if (value !== undefined) {
+        form[field] = value
       }
     }
   }
-  const dateFields = ['applyDate', 'beginTime', 'expectBackTime', 'endTime'] as const
-  for (const key of dateFields) {
-    if (key in form) {
-      form[key] = formatDateSafe(form[key], 'YYYY-MM-DD')
+  for (const field of CAR_USE_DETAIL_DATE_FIELDS) {
+    const value = form[field]
+    if (value !== undefined) {
+      form[field] = formatDateSafe(value, 'YYYY-MM-DD')
     }
   }
-  return form as CarUseDetailForm
+  return form
 }
 
-/** 用车申请保存载荷组装（对齐旧 carUseDetail.vue:357-388 的 { carUse, wfBaseMsg }） */
-export function buildCarUseSavePayload(form: CarUseDetailForm): CarUseSavePayload {
-  const carUse: Record<string, unknown> = { ...form }
-  delete carUse.applyManName
-  delete carUse.applyDate
+/**
+ * 用车申请保存载荷 carUse 段（对齐旧 carUseDetail.vue:357-374 initformInfo）
+ * 旧实现为「全量 form 值 + delete applyManName/applyDate」，此处按旧实际下发字段显式列出，
+ * 展示专用字段 applyManName/applyDate 与审计字段一律不下发
+ */
+function buildCarUseEntity(form: CarUseDetailForm): CarUseSavePayload['carUse'] {
   return {
-    carUse,
+    wfInstId: form.wfInstId,
+    wfId: form.wfId,
+    wfTitle: form.wfTitle,
+    importance: form.importance,
+    carId: form.carId,
+    carNo: form.carNo,
+    useType: form.useType,
+    useTypeName: form.useTypeName,
+    destination: form.destination,
+    beginTime: form.beginTime,
+    expectBackTime: form.expectBackTime,
+    endTime: form.endTime,
+    beginMiles: form.beginMiles,
+    endMiles: form.endMiles,
+    miles: form.miles,
+    applyMan: form.applyMan,
+    useReason: form.useReason
+  }
+}
+
+/** 用车申请保存载荷组装（对齐旧 carUseDetail.vue:377-388 的 { carUse, wfBaseMsg }） */
+export function buildCarUseSavePayload(form: CarUseDetailForm): CarUseSavePayload {
+  return {
+    carUse: buildCarUseEntity(form),
     wfBaseMsg: {
       wfInstId: form.wfInstId,
       wfId: form.wfId,
@@ -266,7 +298,7 @@ export function buildCarUseSavePayload(form: CarUseDetailForm): CarUseSavePayloa
 /* ------------------------------------------------------------------ */
 
 /** 车辆类型名称校验（对齐旧 CarType.vue:190-193 的空值拦截与文案） */
-export function validateCarTypeName(name: unknown): FieldCheckResult {
+export function validateCarTypeName(name: string | null | undefined): FieldCheckResult {
   const text = name === null || name === undefined ? '' : String(name)
   if (!text || !text.length) {
     return { valid: false, message: '车辆类型名称不能为空！' }
@@ -347,12 +379,35 @@ export function buildCarStateParams(carId: number | string): CarStateParams {
   return { carId }
 }
 
+/**
+ * 车辆状态值形态
+ * 后端 BaseCarMsg.java:26 的 state 为可空 Integer，经全局 Jackson2Object
+ * （config/Jackson2Object.java:20-26 把 null 序列化为 ''）后可能为 ''
+ */
+export type CarStateValue = number | string | null | undefined
+
+/**
+ * 是否已停用（state=0，显示「启用」按钮）
+ * 显式防空串/null/undefined：Number('') === 0 会误判为停用，
+ * 严禁裸写 Number(row.state) === CAR_STATE_DISABLED
+ */
+export function isCarStateDisabled(state: CarStateValue): boolean {
+  if (state === '' || state == null) return false
+  return Number(state) === CAR_STATE_DISABLED
+}
+
+/** 是否启用中（state=1，显示「停用」按钮；空值一律 false，两个按钮均不渲染） */
+export function isCarStateEnabled(state: CarStateValue): boolean {
+  if (state === '' || state == null) return false
+  return Number(state) === CAR_STATE_ENABLED
+}
+
 /* ------------------------------------------------------------------ */
 /* 五、车辆基础信息维护                                                  */
 /* ------------------------------------------------------------------ */
 
 /** 维护费用校验（对齐旧 MsgMaintenance.vue:273-283：空 → 不能为空；parseFloat < 0 → 不能小于0） */
-export function validateMaintainFee(fee: unknown): FieldCheckResult {
+export function validateMaintainFee(fee: string | number | null | undefined): FieldCheckResult {
   const text = fee === null || fee === undefined ? '' : String(fee)
   if (!text || !text.length) {
     return { valid: false, message: '维护费用不能为空！' }
@@ -367,7 +422,7 @@ export function validateMaintainFee(fee: unknown): FieldCheckResult {
 export function buildCarMaintainParams(
   carId: number | string,
   maintainType: number,
-  fee: unknown
+  fee: string | number
 ): CarMaintainSubmitParams {
   return { carId, maintainType, maintainFee: parseFloat(String(fee)) }
 }
@@ -380,10 +435,10 @@ export function buildCarMaintainRecordQuery(
   return { carId, pageSize: page.pageSize, pageNo: page.pageNo }
 }
 
-/** 维护类型中文映射（对齐旧 MsgMaintenance.vue:89-93） */
-export function formatMaintainType(type: unknown): string {
-  const labels: Record<string, string> = { 1: '维修', 2: '保养', 3: '年检' }
-  return labels[String(type)] ?? ''
+/** 维护类型中文映射（对齐旧 MsgMaintenance.vue:89-93，后端字典 1 维修 2 保养 3 年检） */
+export function formatMaintainType(type: number | string | null | undefined): string {
+  const code = Number(type)
+  return Number.isInteger(code) ? (MAINTAIN_TYPE_LABELS[code] ?? '') : ''
 }
 
 /** 维护页列表参数（筛选原样 + 分页，对齐旧 MsgMaintenance.vue:337-339） */
@@ -407,7 +462,7 @@ export function buildCarInfoExportParams(search: {
   vin?: string
   engineNum?: string
   certNo?: string
-}): Record<string, string> {
+}): CarInfoExportParams {
   return {
     carNo: search.carNo ?? '',
     vin: search.vin ?? '',
@@ -420,10 +475,13 @@ export function buildCarInfoExportParams(search: {
 /* 六、列表公共                                                          */
 /* ------------------------------------------------------------------ */
 
-/** 前端自增序号（复刻旧各页 items.forEach((item, index) => item.serialNum = index + 1)，返回新数组） */
-export function withSerialNumbers<T extends Record<string, unknown>>(
+/**
+ * 前端自增序号（复刻旧各页 items.forEach((item, index) => item.serialNum = index + 1)，返回新数组）
+ * 返回类型保留 serialNum，便于调用侧直接赋值给带 serialNum 的列表 ref
+ */
+export function withSerialNumbers<T extends object>(
   list: T[] | null | undefined
-): T[] {
+): Array<T & { serialNum: number }> {
   if (!Array.isArray(list)) return []
   return list.map((item, index) => ({ ...item, serialNum: index + 1 }))
 }

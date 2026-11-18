@@ -3,6 +3,8 @@
  * 退货信息详情弹窗（T-0027）
  * 对照旧前端 src/views/drp/StoreRecord.vue:148-154（退货信息详情弹窗）与
  * :745-767（onDeleteStoreReturn）
+ *
+ * T-0066：弹窗移除内联挂载属性（appendToBody=false），改由默认 teleport 渲染。
  */
 import { computed } from 'vue'
 import type { ReturnInfoItem } from '@/api/drp-material'
@@ -44,7 +46,6 @@ function onDelete(row: ReturnInfoItem) {
     width="620px"
     :show-cancel="false"
     :show-confirm="false"
-    :append-to-body="false"
   >
     <el-table :data="list" border size="small">
       <template v-for="col in RETURN_INFO_COLUMNS" :key="col.key">

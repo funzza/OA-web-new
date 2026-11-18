@@ -9,8 +9,21 @@
  *
  * 旧 expandAllNodes/recursiveExpand 直接操作 $refs.tree.store.nodesMap
  * （Element Plus 已不暴露该内部结构），新仓改为受控 expandedKeys。
+ *
+ * T-0066：
+ * - 编辑弹窗移除内联挂载属性（appendToBody=false），改由默认 teleport 渲染；
+ * - check 事件判定移除 never 强转，改为 String 主键比对；
+ * - 新增/编辑弹窗改为 editorName 草稿 + 打开时全量重置（必查⑤）：
+ *   旧实现把输入框直接 v-model 到 selectedMenu.categoryName，取消编辑也会
+ *   让未保存的改名残留在树节点上；且旧 onAdd 不清空 categoryName，
+ *   连续新增会继承上一条输入。
+ *
+ * T-0066 返工（外部审查 P1）：节点主键改走 resolvePrimaryId 判空助手，
+ * 空串/null（后端 Jackson null -> ""）一律归一为 0，严防把 "" 当有效主键
+ * 提交至 MaterialCategoryController 的 Long.valueOf 触发 NumberFormatException
+ * （addCate:32 / updateCate:60 / deleteCategory:78）。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   addMaterialCategoryApi,
@@ -18,7 +31,11 @@ import {
   fetchMaterialCategoryTreeApi,
   updateMaterialCategoryApi
 } from '@/api/drp-material'
-import { MATERIAL_CATEGORY_ROOT, formatMaterialCategoryTree } from '../composables/drpMaterialPure'
+import {
+  MATERIAL_CATEGORY_ROOT,
+  formatMaterialCategoryTree,
+  resolvePrimaryId
+} from '../composables/drpMaterialPure'
 import type { MaterialCategoryNode } from '@/api/drp-material'
 
 withDefaults(
@@ -46,6 +63,11 @@ const emit = defineEmits<{
   (e: 'category-selected', node: MaterialCategoryNode | null): void
 }>()
 
+/** el-tree check 事件第二参数（Element Plus CheckedInfo，TreeKey = string | number） */
+interface TreeCheckedInfo {
+  checkedKeys?: Array<number | string>
+}
+
 const loading = ref(false)
 const treeData = ref<MaterialCategoryNode[]>([])
 /** 全部展开/折叠开关：既控制节点 expanded 字段，也作为 el-tree 的 key 后缀强制重挂载，
@@ -58,7 +80,8 @@ const editorVisible = ref(false)
 const isEdit = ref(false)
 const addType = ref<'top' | 'sub'>('top')
 const editorTitle = ref('')
-const categoryName = ref('')
+/** 弹窗名称输入草稿：新增/编辑打开时全量重置，不直接写树节点（必查⑤） */
+const editorName = ref('')
 
 const treeRef = ref<{
   filter: (value: string) => void
@@ -67,17 +90,17 @@ const treeRef = ref<{
 /** 后端返回的原始子级，用于切换展开态时重新格式化 */
 let rawSubCate: MaterialCategoryNode[] = []
 
-/** 编辑态回填：selectedMenu 可能为空，用可写 computed 兜底（旧 :60 直接绑 selectedMenu.categoryName） */
-const selectedMenuCategoryName = computed({
-  get: () => selectedMenu.value?.categoryName ?? '',
-  set: (val: string) => {
-    if (selectedMenu.value) selectedMenu.value.categoryName = val
-  }
-})
-
 const fullTree = computed<MaterialCategoryNode[]>(() => [
   { ...MATERIAL_CATEGORY_ROOT, children: treeData.value }
 ])
+
+/**
+ * 节点主键（T-0066 返工）：空串按缺失处理并归一为 0，
+ * 避免把 "" 当主键提交给后端 Long.valueOf（addCate:32 / updateCate:60）。
+ */
+function nodeId(node: MaterialCategoryNode | null): number | string {
+  return resolvePrimaryId(node?.categoryId, 0)
+}
 
 function applyFormat(expanded: boolean) {
   treeData.value = formatMaterialCategoryTree(rawSubCate, expanded)
@@ -97,20 +120,23 @@ async function loadTree() {
   }
 }
 
+/** 打开新增弹窗：全量重置名称草稿（旧 onAdd:154-164） */
 function onAdd(type: 'top' | 'sub') {
-  editorVisible.value = true
   isEdit.value = false
   addType.value = type
-  if (type === 'sub' && selectedMenu.value) {
-    editorTitle.value = `材料类型新增【上级类型:${selectedMenu.value.categoryName}】`
-  } else {
-    editorTitle.value = '材料类型新增【顶级材料类型】'
-  }
+  editorName.value = ''
+  editorTitle.value =
+    type === 'sub' && selectedMenu.value
+      ? `材料类型新增【上级类型:${selectedMenu.value.categoryName}】`
+      : '材料类型新增【顶级材料类型】'
+  editorVisible.value = true
 }
 
+/** 打开编辑弹窗：以当前节点名称初始化草稿（旧 onEdit:251-255） */
 function onEdit() {
-  editorTitle.value = '材料类型编辑'
   isEdit.value = true
+  editorName.value = selectedMenu.value?.categoryName ?? ''
+  editorTitle.value = '材料类型编辑'
   editorVisible.value = true
 }
 
@@ -127,7 +153,7 @@ async function onDelete() {
     return
   }
   try {
-    await deleteMaterialCategoryApi(node.categoryId as number | string)
+    await deleteMaterialCategoryApi(nodeId(node))
     ElMessage.success('删除成功！')
     selectedMenu.value = null
     emit('category-selected', null)
@@ -138,20 +164,18 @@ async function onDelete() {
 }
 
 async function onEditorConfirm() {
+  const name = editorName.value
+  if (!name.length) {
+    ElMessage.warning('请输入材料类型名称')
+    return
+  }
   if (isEdit.value) {
-    const name = selectedMenu.value?.categoryName
-    const id = selectedMenu.value?.categoryId
-    if (!name || !name.length) {
-      ElMessage.warning('请输入材料类型名称')
-      return
-    }
+    const menu = selectedMenu.value
+    if (!menu) return
     try {
-      await updateMaterialCategoryApi({
-        categoryId: id as number | string,
-        categoryName: name as string
-      })
+      await updateMaterialCategoryApi({ categoryId: nodeId(menu), categoryName: name })
       ElMessage.success('修改材料类型成功')
-      categoryName.value = ''
+      editorName.value = ''
       selectedMenu.value = null
       editorVisible.value = false
       await loadTree()
@@ -161,21 +185,12 @@ async function onEditorConfirm() {
     return
   }
 
-  if (addType.value === 'top') {
-    // 顶级新增 upCategoryId 固定 0
-  }
-  if (!categoryName.value || !categoryName.value.length) {
-    ElMessage.warning('请输入材料类型名称')
-    return
-  }
-  const upCategoryId = addType.value === 'top' ? 0 : (selectedMenu.value?.categoryId ?? 0)
+  // 顶级新增 upCategoryId 固定 0（旧 :193-197）
+  const upCategoryId = addType.value === 'top' ? 0 : nodeId(selectedMenu.value)
   try {
-    await addMaterialCategoryApi({
-      upCategoryId: upCategoryId as number,
-      categoryName: categoryName.value
-    })
+    await addMaterialCategoryApi({ upCategoryId, categoryName: name })
     ElMessage.success('添加材料类型成功')
-    categoryName.value = ''
+    editorName.value = ''
     selectedMenu.value = null
     editorVisible.value = false
     await loadTree()
@@ -199,9 +214,10 @@ function onNodeClick(node: MaterialCategoryNode) {
  * 旧 MaterialCategory.vue:240-248 checkChange 在勾选时调用
  * this.$refs.tree.setCheckedNodes([node]) 实现复选框单选互斥，此处等价实现。
  */
-function onCheckChange(node: MaterialCategoryNode, checkedInfo: { checkedKeys?: unknown }) {
-  const checked = Array.isArray(checkedInfo?.checkedKeys)
-    ? checkedInfo.checkedKeys.includes(node.categoryId as never)
+function onCheckChange(node: MaterialCategoryNode, checkedInfo: TreeCheckedInfo) {
+  const checkedKeys = checkedInfo?.checkedKeys
+  const checked = Array.isArray(checkedKeys)
+    ? checkedKeys.some((key) => String(key) === String(node.categoryId))
     : Boolean(checkedInfo)
   if (checked) {
     // 单选互斥：仅保留当前节点勾选
@@ -227,13 +243,6 @@ function toggleExpandAll(expand: boolean) {
   expandAll.value = expand
   applyFormat(expand)
 }
-
-watch(editorVisible, (val) => {
-  if (!val && isEdit.value) {
-    // 编辑弹窗关闭后清理输入
-    categoryName.value = ''
-  }
-})
 
 onMounted(() => {
   void loadTree()
@@ -309,19 +318,10 @@ defineExpose({ reload: loadTree })
       </el-tree>
     </div>
 
-    <OaDialog
-      v-model="editorVisible"
-      :title="editorTitle"
-      width="480px"
-      :append-to-body="false"
-      @confirm="onEditorConfirm"
-    >
+    <OaDialog v-model="editorVisible" :title="editorTitle" width="480px" @confirm="onEditorConfirm">
       <el-form label-width="120px">
-        <el-form-item v-if="isEdit" label="材料类型名称：" required>
-          <el-input v-model="selectedMenuCategoryName" />
-        </el-form-item>
-        <el-form-item v-else label="材料类型名称：" required>
-          <el-input v-model="categoryName" />
+        <el-form-item label="材料类型名称：" required>
+          <el-input v-model="editorName" />
         </el-form-item>
       </el-form>
     </OaDialog>

@@ -33,7 +33,9 @@ import {
 import {
   buildGoodsTypeLeafOptions,
   formatGoodsTypeTree,
-  isPageJumpOk
+  isPageJumpOk,
+  isStockDanger,
+  resolvePageCount
 } from '../composables/drpMaterialPure'
 import { IN_STOCK_OPTIONS, type GoodsInStorePageParams, type GoodsTypeSelectOption } from '../types'
 import { useDict } from '@/components/dict/useDict'
@@ -100,8 +102,8 @@ async function loadData() {
   try {
     const res = await pageGoodsbaseInfoApi({ ...param.value })
     list.value = Array.isArray(res?.list) ? res.list : []
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -157,12 +159,11 @@ function onEdit(row: GoodsbaseItem) {
 
 /**
  * 入库时间转毫秒时间戳（旧 util.formatTimeStamp，NewGoodsbaseAdd.vue:547）
- * 空值返回空串，避免把 undefined 提交给后端。
+ * 空值（含后端 null 序列化出的空串）返回空串，避免把 undefined 提交给后端。
  */
-function toTimestamp(value: unknown): number | string {
+function toTimestamp(value: number | string | null | undefined): number | string {
   if (value === null || value === undefined || value === '') return ''
-  const date = value instanceof Date ? value : new Date(String(value))
-  const time = date.getTime()
+  const time = new Date(String(value)).getTime()
   return Number.isNaN(time) ? '' : time
 }
 
@@ -199,7 +200,7 @@ async function onDelete(row: GoodsbaseItem) {
     return
   }
   try {
-    await deleteGoodsbaseInfoApi(row.goodsId as number | string)
+    await deleteGoodsbaseInfoApi(row.goodsId ?? '')
     ElMessage.success('删除成功！')
     await loadData()
   } catch {
@@ -209,7 +210,7 @@ async function onDelete(row: GoodsbaseItem) {
 
 function onInStore(row: GoodsbaseItem) {
   inStoreVisible.value = true
-  inStoreDialog.value?.reset(row.goodsId as number | string)
+  inStoreDialog.value?.reset(row.goodsId ?? '')
 }
 
 async function onInStoreConfirm(payload: InStoreSavePayload) {
@@ -222,7 +223,7 @@ async function onInStoreConfirm(payload: InStoreSavePayload) {
   }
 }
 
-function formatDate(value: unknown): string {
+function formatDate(value: number | string | null | undefined): string {
   if (!value) return ''
   const date = new Date(String(value))
   if (Number.isNaN(date.getTime())) return String(value)
@@ -284,9 +285,9 @@ onMounted(() => {
           <el-select v-model="param.operator" style="width: 160px" clearable>
             <el-option
               v-for="item in operatorList"
-              :key="String(item.keyValue)"
-              :label="item.valueName ?? ''"
-              :value="item.keyValue ?? ''"
+              :key="String(item.value)"
+              :label="item.text ?? ''"
+              :value="item.value ?? ''"
             />
           </el-select>
         </div>
@@ -309,7 +310,7 @@ onMounted(() => {
         <el-table-column prop="unit" label="单位" min-width="70" />
         <el-table-column label="余量" min-width="80">
           <template #default="{ row }">
-            <span :class="Number(row.allNum) <= 0 ? 'num-danger' : ''">{{ row.allNum }}</span>
+            <span :class="isStockDanger(row.allNum) ? 'num-danger' : ''">{{ row.allNum }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="entrepotName" label="仓库名称" min-width="120" />

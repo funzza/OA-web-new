@@ -22,7 +22,9 @@ import {
 import {
   createGoodsbasePageParams,
   formatGoodsTypeTree,
-  isPageJumpOk
+  isPageJumpOk,
+  resolvePageCount,
+  resolvePrimaryId
 } from '../composables/drpMaterialPure'
 import { GOODS_SEARCH_COLUMNS, type GoodsLedgerPageParams } from '../types'
 import { useAuthStore } from '@/stores/auth'
@@ -63,8 +65,8 @@ async function loadData() {
   try {
     const res = await pageGoodsbaseInfoApi({ ...param.value })
     list.value = Array.isArray(res?.list) ? res.list : []
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -99,20 +101,21 @@ function goToCurrPage() {
 }
 
 function onNodeClick(node: GoodsTypeNode) {
-  param.value.typeId = node.typeId ?? 0
-  param.value.cateName = node.cateName as string | undefined
+  // 空串/null 均视为未选中，归一为 0（后端 null 序列化为 ""，严禁把 "" 当有效主键）
+  param.value.typeId = resolvePrimaryId(node.typeId)
+  param.value.cateName = node.cateName
   param.value.pageNo = 1
   toPage.value = ''
   void loadData()
 }
 
 function onQrCode(row: GoodsbaseItem) {
-  qrGoodsId.value = row.goodsId ?? ''
+  qrGoodsId.value = resolvePrimaryId(row.goodsId, '')
   qrGoodsName.value = String(row.goodsName ?? '')
   qrVisible.value = true
 }
 
-function formatDate(value: unknown): string {
+function formatDate(value: number | string | null | undefined): string {
   if (!value) return ''
   const date = new Date(String(value))
   if (Number.isNaN(date.getTime())) return String(value)

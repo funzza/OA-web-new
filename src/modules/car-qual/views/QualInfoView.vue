@@ -23,9 +23,19 @@ import {
   canRemoveQualNode,
   formatQualTree,
   formatQualTreeWithRoot,
-  isRealQualNode
+  isRealQualNode,
+  resolveUpAptitudeId
 } from '../composables/fuelQualPure'
 import QualInfoEditDialog from '../components/QualInfoEditDialog.vue'
+
+/**
+ * el-tree 内部 store 访问形状
+ * Element Plus 2.x 未暴露 expandAll/collapseAll 公开方法，此处经其内部 store 节点集合实现
+ * （store 与 Node.expand/collapse 长期存在，手法同 system/menu/views/SystemMenuView.vue:74-79）
+ */
+interface ElTreeStoreAccess {
+  store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
+}
 
 /** 树数据（含虚拟根） */
 const treeData = ref<QualTreeNode[]>([])
@@ -54,11 +64,7 @@ async function loadTree(expanded = true) {
  * Element Plus 2.x 稳定内部结构，手法同 role-auth/components/MenuAuthTreePanel.vue
  */
 function setAllNodesExpanded(expanded: boolean) {
-  const store = (
-    treeRef.value as unknown as {
-      store?: { _getAllNodes?: () => Array<{ expand: () => void; collapse: () => void }> }
-    } | null
-  )?.store
+  const store = (treeRef.value as ElTreeStoreAccess | null)?.store
   const nodes = store?._getAllNodes?.() ?? []
   nodes.forEach((node) => (expanded ? node.expand() : node.collapse()))
 }
@@ -67,7 +73,10 @@ function setAllNodesExpanded(expanded: boolean) {
 async function handleNodeClick(node: QualTreeNode) {
   selectedMenu.value = isRealQualNode(node) ? node : null
   try {
-    const children = await listQualInfoByUpApi({ upAptitudeId: node.aptitudeId ?? 0 })
+    // T-0066 返工项 3：显式判空归算上级 ID，`?? 0` 不防空串（Jackson null -> ''）
+    const children = await listQualInfoByUpApi({
+      upAptitudeId: resolveUpAptitudeId(node.aptitudeId)
+    })
     node.children = formatQualTree(children, true)
   } catch {
     // 刷新失败保留既有子级

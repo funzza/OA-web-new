@@ -7,8 +7,10 @@
  * - DetectionAttachDialog（/detectionServiceManagement/detail 报告附件，「确定」）
  * - GoodsQrCodeDialog（物资二维码预览，「关闭」）
  *
- * 挂载口径：两处 OaDialog 均内联挂载（append-to-body=false 或缺省即内联于组件），
- * 统一 attachTo 文档内容器后即可查询 footer 按钮。
+ * 挂载口径：两处 OaDialog 均经 Teleport 挂载（append-to-body 缺省为 true），
+ * 统一以 `teleport: true` 桩关闭传送，使弹窗内容回到 wrapper 树内后查询 footer 按钮。
+ * 其中 GoodsQrCodeDialog 的 OaDialog 原带 `append-to-body="false"` 内联挂载，
+ * 已按 T-0066 内联弹窗清零硬指标改为默认 teleport 挂载，故此处同样以桩关闭传送。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -85,7 +87,8 @@ describe('T-0058 DEFECT-04：GoodsQrCodeDialog 二维码预览弹窗确认键关
     const wrapper = mount(GoodsQrCodeDialog, {
       props: { modelValue: true, goodsId: 88, goodsName: '办公椅', token: 'stub-token' },
       attachTo: container,
-      global: { plugins: [ElementPlus] }
+      // T-0066：OaDialog 已按内联弹窗清零硬指标改默认 teleport，以桩关闭传送保持 wrapper 树断言口径
+      global: { plugins: [ElementPlus], stubs: { teleport: true } }
     })
     await flushPromises()
 
@@ -106,7 +109,8 @@ describe('T-0058 DEFECT-04：GoodsQrCodeDialog 二维码预览弹窗确认键关
     const wrapper = mount(GoodsQrCodeDialog, {
       props: { modelValue: true, goodsId: '', goodsName: '未知物资', token: null },
       attachTo: container,
-      global: { plugins: [ElementPlus] }
+      // T-0066：OaDialog 已按内联弹窗清零硬指标改默认 teleport，以桩关闭传送保持 wrapper 树断言口径
+      global: { plugins: [ElementPlus], stubs: { teleport: true } }
     })
     await flushPromises()
 

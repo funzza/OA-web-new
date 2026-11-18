@@ -9,18 +9,13 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
-import {
-  saveQualInfoApi,
-  updateQualInfoApi,
-  type QualInfoItem,
-  type QualTreeNode
-} from '@/api/car-qual'
+import { saveQualInfoApi, updateQualInfoApi, type QualInfoItem } from '@/api/car-qual'
 import {
   buildQualSavePayload,
   buildQualUpdatePayload,
   validateQualForm
 } from '../composables/fuelQualPure'
-import { QUAL_FORM_DEFAULTS, QUAL_TYPE_OPTIONS, type QualFormModel } from '../types'
+import { createQualForm, QUAL_TYPE_OPTIONS, type QualFormModel } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -52,15 +47,20 @@ const dialogTitle = computed(() => {
     : '资质信息新增【顶级资质信息】'
 })
 
-const form = reactive<QualFormModel>({ ...QUAL_FORM_DEFAULTS })
+const form = reactive<QualFormModel>(createQualForm())
 const saving = ref(false)
 
-/** 打开时重置或回填（对齐旧 :213 onAdd 深拷 formData、:221-230 onEdit 拷 selectedMenu 同名字段；immediate 覆盖初始可见态） */
+/**
+ * 打开时全量重置或回填（铁律⑤）
+ * 对齐旧 :213 onAdd 深拷 formData、:221-230 onEdit 拷 selectedMenu 同名字段；
+ * immediate 覆盖初始可见态。三种模式（顶级/子级/编辑）切换必须整单重建，
+ * 严禁残留上一条记录的 aptitudeId、资质名称与排序
+ */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
-    Object.assign(form, QUAL_FORM_DEFAULTS)
+    Object.assign(form, createQualForm())
     if (props.mode === 'edit' && props.editing) {
       form.aptitudeId = props.editing.aptitudeId ?? ''
       form.aptitudeName = String(props.editing.aptitudeName ?? '')
@@ -84,12 +84,9 @@ async function handleConfirm() {
       await updateQualInfoApi(buildQualUpdatePayload(form))
       ElMessage.success('修改成功！')
     } else {
-      await saveQualInfoApi(
-        buildQualSavePayload(form, {
-          addType: props.mode,
-          selectedMenu: props.parentId ? ({ aptitudeId: props.parentId } as QualTreeNode) : null
-        })
-      )
+      // 子级新增取选中节点 aptitudeId 作为上级；空值由 buildQualSavePayload 归算为顶级 0
+      const selectedMenu = props.parentId ? { aptitudeId: props.parentId } : null
+      await saveQualInfoApi(buildQualSavePayload(form, { addType: props.mode, selectedMenu }))
       ElMessage.success('保存成功！')
     }
     visible.value = false
@@ -108,7 +105,6 @@ async function handleConfirm() {
     :title="dialogTitle"
     width="520px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleConfirm"
   >
     <el-form :model="form" label-width="100px">

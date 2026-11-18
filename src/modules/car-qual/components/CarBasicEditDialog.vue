@@ -22,7 +22,7 @@ import {
   toDateInputValue,
   validateCarInfoForm
 } from '../composables/carQualPure'
-import { CAR_INFO_FORM_DEFAULTS, type CarInfoFormModel } from '../types'
+import { createCarInfoForm, type CarInfoFormModel } from '../types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -44,27 +44,32 @@ const visible = computed({
 
 const dialogTitle = computed(() => (isEdit.value ? '修改车辆信息' : '新增车辆信息'))
 
-const form = reactive<CarInfoFormModel>({ ...CAR_INFO_FORM_DEFAULTS })
+const form = reactive<CarInfoFormModel>(createCarInfoForm())
 const saving = ref(false)
 
 const isEdit = computed(() => isCarInfoEdit(form))
 
-/** 打开时按编辑/新增回填（对齐旧 BasicMessage.vue:314-325 rowClicked 与 :331-334 addCarMessage） */
+/**
+ * 打开时按编辑/新增全量重建表单（铁律⑤）
+ * 对齐旧 BasicMessage.vue:314-325 rowClicked 与 :331-334 addCarMessage（深拷 formData 后按行回填）；
+ * 必须 createCarInfoForm() 整单重建，严禁 Object.assign 局部覆盖残留上一条记录的主键 ID 与日期
+ */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
-    Object.assign(form, CAR_INFO_FORM_DEFAULTS, {
-      carId: props.car?.carId ?? '',
-      carNo: props.car?.carNo ?? '',
-      vin: props.car?.vin ?? '',
-      engineNum: props.car?.engineNum ?? '',
-      certNo: props.car?.certNo ?? '',
-      carTypeId: props.car?.carTypeId ?? '',
-      annualTime: toDateInputValue(props.car?.annualTime),
-      maintenanceTime: toDateInputValue(props.car?.maintenanceTime),
-      insuranceTime: toDateInputValue(props.car?.insuranceTime)
-    })
+    Object.assign(form, createCarInfoForm())
+    if (props.car) {
+      form.carId = props.car.carId ?? ''
+      form.carNo = props.car.carNo ?? ''
+      form.vin = props.car.vin ?? ''
+      form.engineNum = props.car.engineNum ?? ''
+      form.certNo = props.car.certNo ?? ''
+      form.carTypeId = props.car.carTypeId ?? ''
+      form.annualTime = toDateInputValue(props.car.annualTime)
+      form.maintenanceTime = toDateInputValue(props.car.maintenanceTime)
+      form.insuranceTime = toDateInputValue(props.car.insuranceTime)
+    }
   },
   { immediate: true }
 )
@@ -102,7 +107,6 @@ async function handleConfirm() {
     :title="dialogTitle"
     width="600px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleConfirm"
   >
     <el-form :model="form" label-width="120px">

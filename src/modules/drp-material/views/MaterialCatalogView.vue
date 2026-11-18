@@ -8,10 +8,12 @@
  * - 待批改表格、完成批改/标记非材料、批量提交：MaterialCatalogPanel mode=2
  * - 选择类别弹窗：MaterialCategoryTreePanel showCheckBox=true（旧 :294-303）
  *
- * 差异说明：旧 enableV1 恒为 false（:395），导致"待批改信息"按钮永不渲染、
- * pageUnCheckedMaterials / saveCheckedMaterials 两个接口在旧系统中不可达。
- * 任务卡 §4.1.3 明确要求实现这两个接口，故新仓双模式均可达，详见
- * docs/checklists/drp-material.md 第七节。
+ * 差异说明（LI-106②，D17 保真项）：旧 enableV1 恒为 false（:395），导致"待批改信息"
+ * 按钮永不渲染、pageUnCheckedMaterials / saveCheckedMaterials 两个接口在旧系统中不可达。
+ * 新仓按任务卡 §4.1.3 要求实现这两个接口，双模式均可达；该偏差已在
+ * docs/checklists/drp-material.md 第七/十一节登记为显式偏差，未擅自改动旧源码语义。
+ *
+ * T-0066：选择类别弹窗移除内联挂载属性（appendToBody=false），改由默认 teleport 渲染。
  */
 import { computed, ref } from 'vue'
 import MaterialCatalogPanel from '../components/MaterialCatalogPanel.vue'
@@ -88,7 +90,6 @@ function onCategorySelectOk() {
       v-model="categorySelectVisible"
       title="选择类别"
       width="720px"
-      :append-to-body="false"
       @confirm="onCategorySelectOk"
     >
       <MaterialCategoryTreePanel

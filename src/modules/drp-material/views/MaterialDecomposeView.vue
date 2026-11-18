@@ -11,6 +11,8 @@
  *
  * 校验与组装全部下沉至 drpMaterialPure 纯函数（旧 :154-204）：
  * 至少 2 个材料、子材料必选且不得重复、数量必填；ratioQuantity parseFloat 后提交。
+ *
+ * T-0066：选子材料弹窗移除内联挂载属性（appendToBody=false），改由默认 teleport 渲染。
  */
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -195,7 +197,6 @@ function onChildCatalogSelected(catalog: MaterialCatalogItem | null) {
       v-model="childSelectorVisible"
       title="选择材料"
       width="820px"
-      :append-to-body="false"
       :show-cancel="true"
       :show-confirm="false"
     >

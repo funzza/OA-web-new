@@ -13,6 +13,13 @@
  * - 旧 @expand-change="handleExpandChange"（:17）未定义方法，移除该死绑定。
  * - 旧 import SealSetting（:310）从未使用，移除死引用。
  * - 旧待批改行底色硬编码 #ffcccc / #aff1b8（:667-670），改用设计令牌。
+ *
+ * T-0066 返工（外部审查 P1）：
+ * - 分页计数改走 resolvePageCount 判空助手，防空串被 Number("") 错算为 0；
+ * - checked / notMaterial 读取一律 `=== true` 判定（后端 Jackson null -> "" 下
+ *   兼容 `boolean | ''` 两种线级形态），提交前归一为布尔，杜绝后端
+ *   MaterialDictionaryController.saveCheckedMaterials 的 `if (getChecked())`
+ *   包装类拆箱 NPE。
  */
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -26,6 +33,7 @@ import {
   buildUncheckedTableRows,
   findFirstUnfinishedUncheckedRow,
   isPageJumpOk,
+  resolvePageCount,
   resolveUncheckedStatusText,
   validateUncheckedMaterialRow
 } from '../composables/drpMaterialPure'
@@ -88,8 +96,9 @@ async function loadStandard() {
       item.checked = false
     })
     list.value = rows
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    // 必查④：后端 Jackson null -> ""，空串不触发 ?? 且 Number("") 为 0，统一走判空助手
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -103,8 +112,9 @@ async function loadUnchecked() {
   try {
     const res = await pageUncheckedMaterialsApi({ pageNo: pageNo.value, pageSize: props.pageSize })
     list.value = buildUncheckedTableRows(res?.list)
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    // 必查④：同上，空串分页计数经判空助手归一
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -145,7 +155,8 @@ function goToCurrPage() {
 
 /** 行勾选回传（旧 handleCatalogSelected:505-527，单选语义） */
 function onRowCheckedChange(index: number, row: MaterialCatalogItem) {
-  if (row.checked) {
+  // T-0066 返工：checked 线级形态可能为 ""（后端 Jackson null -> ""），一律 === true 判定
+  if (row.checked === true) {
     list.value.forEach((item, idx) => {
       if (idx !== index) item.checked = false
     })
@@ -167,12 +178,13 @@ function setChecked(row: MaterialCatalogItem) {
     ElMessage.warning(check.message)
     return
   }
-  row.checked = !row.checked
+  // T-0066 返工："" / false 均视为未批改，切换后写回布尔，不把空串当有效勾选态
+  row.checked = row.checked !== true
 }
 
 /** 标记为非材料 / 恢复为材料（旧 setNotMaterial:623-642） */
 function setNotMaterial(row: MaterialCatalogItem) {
-  row.notMaterial = !row.notMaterial
+  row.notMaterial = row.notMaterial !== true
 }
 
 /** 提交（旧 submitCheckedMaterials:673-691） */
@@ -183,7 +195,15 @@ async function submitCheckedMaterials() {
     return
   }
   try {
-    await saveCheckedMaterialsApi(list.value)
+    // T-0066 返工：提交前把 checked / notMaterial 归一为布尔，
+    // 严防后端 Jackson null -> "" 形态经 `if (materialRaw.getChecked())` 拆箱 NPE
+    // （MaterialDictionaryController.java:130）
+    const payload = list.value.map((item) => ({
+      ...item,
+      checked: item.checked === true,
+      notMaterial: item.notMaterial === true
+    }))
+    await saveCheckedMaterialsApi(payload)
     ElMessage.success('保存成功')
     await loadUnchecked()
   } catch {
@@ -217,9 +237,9 @@ defineExpose({ reload: load, submit: submitCheckedMaterials })
         <el-table-column label="修正材料名称" width="200">
           <template #default="{ row }">
             <el-input
-              v-if="!row.notMaterial"
+              v-if="row.notMaterial !== true"
               v-model="row.standardMaterialName"
-              :readonly="row.checked"
+              :readonly="row.checked === true"
             />
             <span v-else>{{ row.standardMaterialName }}</span>
           </template>
@@ -244,16 +264,22 @@ defineExpose({ reload: load, submit: submitCheckedMaterials })
 
       <el-table-column v-if="isUnchecked" label="修正材料单位" width="110">
         <template #default="{ row }">
-          <el-input v-if="!row.notMaterial" v-model="row.standardUnit" :readonly="row.checked" />
+          <el-input
+            v-if="row.notMaterial !== true"
+            v-model="row.standardUnit"
+            :readonly="row.checked === true"
+          />
           <span v-else>{{ row.standardUnit }}</span>
         </template>
       </el-table-column>
 
       <el-table-column v-if="showCategoryNameColumn" label="材料类别" width="220">
         <template #default="{ row }">
-          <span v-if="isUnchecked && row.categoryName && row.checked">{{ row.categoryName }}</span>
+          <span v-if="isUnchecked && row.categoryName && row.checked === true">{{
+            row.categoryName
+          }}</span>
           <el-button
-            v-else-if="isUnchecked && !row.checked && !row.notMaterial"
+            v-else-if="isUnchecked && row.checked !== true && row.notMaterial !== true"
             link
             type="primary"
             size="small"
@@ -294,7 +320,15 @@ defineExpose({ reload: load, submit: submitCheckedMaterials })
         align="center"
       >
         <template #default="{ row }">
-          <span :class="row.notMaterial ? 'status-danger' : row.checked ? 'status-success' : ''">
+          <span
+            :class="
+              row.notMaterial === true
+                ? 'status-danger'
+                : row.checked === true
+                  ? 'status-success'
+                  : ''
+            "
+          >
             {{ resolveUncheckedStatusText(row) }}
           </span>
         </template>
@@ -302,11 +336,11 @@ defineExpose({ reload: load, submit: submitCheckedMaterials })
 
       <el-table-column v-if="isUnchecked && showOperationColumn" label="操作" width="200">
         <template #default="{ row }">
-          <el-button v-if="!row.notMaterial" link type="primary" @click="setChecked(row)">
-            {{ row.checked ? '重新批改' : '完成批改' }}
+          <el-button v-if="row.notMaterial !== true" link type="primary" @click="setChecked(row)">
+            {{ row.checked === true ? '重新批改' : '完成批改' }}
           </el-button>
-          <el-button v-if="!row.checked" link type="danger" @click="setNotMaterial(row)">
-            {{ row.notMaterial ? '恢复为材料' : '标记为非材料' }}
+          <el-button v-if="row.checked !== true" link type="danger" @click="setNotMaterial(row)">
+            {{ row.notMaterial === true ? '恢复为材料' : '标记为非材料' }}
           </el-button>
         </template>
       </el-table-column>

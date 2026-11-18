@@ -5,13 +5,21 @@
  * :592-699（onInUpdate / onOutUpdate / checkInUpdate / checkOutUpdate）
  *
  * 旧缺陷：StoreRecord.vue 的 @cancel 绑定 outUpdateCancel / inUpdateCancel，
- * 但两个方法均未定义，点击取消即抛错；新仓统一实现取消行为。
+ * 但两个方法均未定义，点击取消即抛错；新仓由 OaDialog 统一处理取消行为。
  * 校验规则与旧逐字一致：备注必填、退货数量 1~maxReturnValue。
+ *
+ * T-0066：
+ * - 弹窗移除内联挂载属性（appendToBody=false），改由默认 teleport 渲染，
+ *   防 SPA 切路由时 Element Plus 空指针锁死 router-view；
+ * - row 由索引签名敞口类型收敛为 StoreRecordTableRow（真实字段类型）；
+ * - 每次打开经 createInitialForm() 全量重置，杜绝上一条记录的主键/备注残留（必查⑤）；
+ * - 可退数量用 toCount 显式判空，防空串被 Number("") 变 0（必查④）。
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { InStoreReturnPayload, OutStoreReturnPayload } from '@/api/drp-material'
 import { buildReturnNote, validateReturnNum } from '../composables/drpMaterialPure'
+import { toCount, type StoreRecordTableRow } from '../composables/useStoreRecord'
 import type { ReturnEditMode } from '../types'
 
 const props = withDefaults(
@@ -19,8 +27,8 @@ const props = withDefaults(
     modelValue: boolean
     /** in 入库退货 / out 出库退货 */
     mode?: ReturnEditMode
-    /** 回填数据 */
-    row?: Record<string, unknown> | null
+    /** 回填数据（出入库记录行） */
+    row?: StoreRecordTableRow | null
   }>(),
   {
     modelValue: false,
@@ -54,16 +62,21 @@ interface ReturnEditForm {
   note: string
 }
 
-const form = reactive<ReturnEditForm>({
-  goodsId: '',
-  inStoreId: '',
-  outStoreId: '',
-  goodsName: '',
-  num: '',
-  neckNum: '',
-  remark: '',
-  note: ''
-})
+/** 弹窗初始态：每次打开全量重置，禁局部赋值残留（必查⑤） */
+function createInitialForm(): ReturnEditForm {
+  return {
+    goodsId: '',
+    inStoreId: '',
+    outStoreId: '',
+    goodsName: '',
+    num: '',
+    neckNum: '',
+    remark: '',
+    note: ''
+  }
+}
+
+const form = reactive<ReturnEditForm>(createInitialForm())
 
 /** 退货数量上限提示（旧 returnNote） */
 const returnNote = ref('')
@@ -74,21 +87,27 @@ watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
-    const row = props.row ?? {}
-    ;(Object.keys(form) as Array<keyof ReturnEditForm>).forEach((key) => {
-      ;(form[key] as number | string) = (row[key] ?? '') as number | string
-    })
+    // 全量重置后再回填，杜绝上一条记录的主键与文本残留
+    Object.assign(form, createInitialForm())
+    const row = props.row
+    if (row) {
+      form.goodsId = row.goodsId ?? ''
+      form.inStoreId = row.inStoreId ?? ''
+      form.outStoreId = row.outStoreId ?? ''
+      form.goodsName = row.goodsName ?? ''
+    }
     // 旧 onInUpdate:604-605 / onOutUpdate:622-623：清空退货数量与备注
     form.num = ''
     form.neckNum = ''
     form.remark = ''
     form.note = ''
-    const base = isIn.value ? Number(row.num ?? 0) : Number(row.neckNum ?? 0)
-    const returned = Number(row.returnNum ?? 0)
-    maxReturnValue.value = base + returned
-    returnUnit.value = String(row.unit ?? '')
+    // 旧 :601-603 / :619-621：可退数量 = 原数量 + 已退货数量（退货记录 num 为负）
+    const base = isIn.value ? row?.num : row?.neckNum
+    maxReturnValue.value = toCount(base) + toCount(row?.returnNum)
+    returnUnit.value = String(row?.unit ?? '')
     returnNote.value = buildReturnNote(maxReturnValue.value, returnUnit.value)
-  }
+  },
+  { immediate: true }
 )
 
 /** 校验（旧 checkInUpdate / checkOutUpdate） */
@@ -118,7 +137,7 @@ function onConfirm() {
       goodsName: form.goodsName,
       num: form.num,
       remark: form.remark
-    } as InStoreReturnPayload)
+    })
   } else {
     emit('confirm', {
       goodsId: form.goodsId,
@@ -126,20 +145,14 @@ function onConfirm() {
       goodsName: form.goodsName,
       neckNum: form.neckNum,
       note: form.note
-    } as OutStoreReturnPayload)
+    })
   }
   visible.value = false
 }
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    :title="title"
-    width="520px"
-    :append-to-body="false"
-    @confirm="onConfirm"
-  >
+  <OaDialog v-model="visible" :title="title" width="520px" @confirm="onConfirm">
     <el-form label-width="110px">
       <el-form-item label="商品名称：">
         <el-input v-model="form.goodsName" readonly />

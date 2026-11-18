@@ -12,24 +12,33 @@
  * LI-102 修复②：旧 NewGoodsbaseAdd.vue:132 与 GoodShopEdit.vue:49 使用
  * <vue-datepicker-local> 且未在 components 中注册，导致入库时间控件无法渲染；
  * 新仓统一使用 <el-date-picker value-format="YYYY-MM-DD">。
+ *
+ * T-0066 返工项 2（弹窗重开残留展开态）：打开弹窗时先无条件 resetForm()
+ * 全量重置（含类别下拉树浮层展开态 treeVisible），再按 edit/check 回填，
+ * watch 加 { immediate: true }；严禁仅 add 分支重置导致 edit/check 重开残留。
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { UploadRequestOptions } from 'element-plus'
 import { uploadAttachmentApi } from '@/api/file'
-import { fetchGoodsTypeTreeApi, type GoodsTypeNode } from '@/api/drp-material'
+import {
+  fetchGoodsTypeTreeApi,
+  type GoodsTypeNode,
+  type GoodsbaseItem,
+  type GoodsbaseSavePayload,
+  type UploadedAttachment
+} from '@/api/drp-material'
 import { formatDateYmd, formatGoodsTypeTree } from '../composables/drpMaterialPure'
 import { useDict } from '@/components/dict/useDict'
 import type { GoodsEditDialogMode } from '../types'
-import type { GoodsbaseSavePayload } from '@/api/drp-material'
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
     /** 模式：add 新增 / edit 修改 / check 盘点 */
     mode?: GoodsEditDialogMode
-    /** 回填数据（edit/check 模式） */
-    row?: Record<string, unknown> | null
+    /** 回填数据（edit/check 模式，GoodsbaseItem 行契约） */
+    row?: GoodsbaseItem | null
     /** 仓库名称字典项（entrepot，由外层加载后注入） */
     entrepotList?: Array<{ keyValue: number | string; valueName: string }>
   }>(),
@@ -85,23 +94,32 @@ interface GoodsEditForm {
   remark: FieldValue
 }
 
-const form = reactive<GoodsEditForm>({
-  goodsId: '',
-  typeId: '',
-  typeName: '',
-  goodsName: '',
-  price: '',
-  unit: '',
-  num: '',
-  physical: '',
-  entrepot: '',
-  entrepotDate: '',
-  remark: ''
-})
+/**
+ * 表单初始值工厂（T-0066 必查⑤）
+ * 新增/编辑/盘点弹窗重开必须经此工厂全量重置，
+ * 严禁局部 Object.assign 残留上一条记录的主键 ID、图片附件或明细行。
+ */
+function createInitialForm(): GoodsEditForm {
+  return {
+    goodsId: '',
+    typeId: '',
+    typeName: '',
+    goodsName: '',
+    price: '',
+    unit: '',
+    num: '',
+    physical: '',
+    entrepot: '',
+    entrepotDate: '',
+    remark: ''
+  }
+}
+
+const form = reactive<GoodsEditForm>(createInitialForm())
 
 const treeVisible = ref(false)
 const treeData = ref<GoodsTypeNode[]>([])
-const attachs = ref<Array<Record<string, unknown>>>([])
+const attachs = ref<UploadedAttachment[]>([])
 const uploading = ref(false)
 
 const { items: entrepotDict } = useDict('sm', 'entrepot')
@@ -124,9 +142,7 @@ async function loadTree() {
 }
 
 function resetForm() {
-  ;(Object.keys(form) as Array<keyof GoodsEditForm>).forEach((key) => {
-    form[key] = ''
-  })
+  Object.assign(form, createInitialForm())
   attachs.value = []
   treeVisible.value = false
 }
@@ -135,12 +151,13 @@ watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
-    if (props.mode === 'add') {
-      resetForm()
-    } else {
-      const row = props.row ?? {}
+    // 打开时先无条件全量重置（必查⑤）：严禁仅 add 分支重置，否则新增态点开
+    // 类别下拉树取消后，再点行「编辑」重开时类别树浮层仍残留展开态（treeVisible 未复位）
+    resetForm()
+    if (props.mode !== 'add') {
+      const row: GoodsbaseItem = props.row ?? {}
       ;(Object.keys(form) as Array<keyof GoodsEditForm>).forEach((key) => {
-        form[key] = (row[key] ?? '') as FieldValue
+        form[key] = row[key] ?? ''
       })
       // 入库时间回填为 YYYY-MM-DD（旧 GoodShopEdit.vue:215 util.format(..., "yyyy-MM-dd")），
       // 以匹配 el-date-picker 的 value-format；后端可能返回时间戳或日期字符串
@@ -150,12 +167,12 @@ watch(
       if (props.mode === 'check') {
         form.physical = ''
       }
-      attachs.value = Array.isArray(row.fileInfos)
-        ? (row.fileInfos as Array<Record<string, unknown>>)
-        : []
+      // 复制而非引用行数据附件数组，避免删除附件时反向污染列表行（必查⑤）
+      attachs.value = Array.isArray(row.fileInfos) ? [...row.fileInfos] : []
     }
     if (!treeData.value.length) void loadTree()
-  }
+  },
+  { immediate: true }
 )
 
 function onTreeNodeClick(node: GoodsTypeNode) {
@@ -209,7 +226,22 @@ function onConfirm() {
     ElMessage.warning(message)
     return
   }
-  const payload: GoodsbaseSavePayload = { ...form } as GoodsbaseSavePayload
+  // 显式组装载荷：字段与 GoodsbaseSavePayload 逐一对应，空值归一为空串
+  // （与旧 onOk:541-548 将 form 全量字段遍历进 dataInfo 的行为一致）；
+  // 文本字段经 String() 归一，数值/主键/日期字段保留 number | string 形态
+  const payload: GoodsbaseSavePayload = {
+    goodsId: form.goodsId ?? '',
+    typeId: form.typeId ?? '',
+    typeName: String(form.typeName ?? ''),
+    goodsName: String(form.goodsName ?? ''),
+    price: form.price ?? '',
+    unit: String(form.unit ?? ''),
+    num: form.num ?? '',
+    physical: form.physical ?? '',
+    entrepot: String(form.entrepot ?? ''),
+    entrepotDate: form.entrepotDate ?? '',
+    remark: String(form.remark ?? '')
+  }
   if (props.mode !== 'check') {
     payload.fileInfos = attachs.value
   }
@@ -229,7 +261,6 @@ function onCancel() {
     :title="title"
     width="620px"
     :show-cancel="true"
-    :append-to-body="false"
     @confirm="onConfirm"
     @cancel="onCancel"
   >

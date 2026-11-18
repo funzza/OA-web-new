@@ -10,7 +10,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { pageGoodsSelectorApi, type GoodsbaseItem } from '@/api/drp-material'
-import { isPageJumpOk } from '../composables/drpMaterialPure'
+import { isPageJumpOk, resolvePageCount } from '../composables/drpMaterialPure'
 import { GOODS_SELECTOR_COLUMNS } from '../types'
 
 const props = withDefaults(
@@ -63,8 +63,8 @@ async function loadData() {
       })
     }
     list.value = rows
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0

@@ -8,6 +8,11 @@
  * 真实字段绑定 index1~index4 被注释（:88,93,101,111）。
  * 按 D17 总则（纯前端 bug/死代码在新仓直接修好或剔除），此处恢复为
  * 字段绑定，无值时显示 '-'，不还原假数据。
+ *
+ * T-0066：
+ * - text() 入参由 unknown 收敛为真实可空标量类型（伪类型清零）；
+ * - 备注编辑改为 update:row 事件上报，由父级写回行对象（旧为直接改 row，
+ *   新仓杜绝跨组件改 prop；同时修复旧迁移后备注输入不生效的回归）。
  */
 import { computed } from 'vue'
 import type { MaterialSupplierItem } from '@/api/drp-material'
@@ -35,8 +40,9 @@ const notes = computed({
   }
 })
 
-function text(value: unknown): string {
-  if (value === null || value === undefined || value === '') return '-'
+/** 展示值兜底：后端 Jackson 把 null 序列化为 ""，空值统一显示 '-' */
+function text(value: string | number | null | undefined): string {
+  if (value === '' || value === null || value === undefined) return '-'
   return String(value)
 }
 </script>

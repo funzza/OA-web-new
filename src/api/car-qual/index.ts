@@ -1,5 +1,5 @@
 /**
- * 车辆管理与企业资质管理模块接口（任务卡 T-0025）
+ * 车辆管理与企业资质管理模块接口（任务卡 T-0025 / T-0066）
  * 覆盖路由：/car、/car/caruse、/car/carusedetail、/car/cartype、/car/bmenter、
  * /car/bmdefend、/car/fbregist、/car/fbsearch、/qualInfo、/qualInfo/index（共 10 条）
  * 接口契约逐条对齐旧前端（基准 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）与后端 Controller；
@@ -12,6 +12,8 @@ import type { PageResult } from '@/types/api'
 import { getSmDictValByKeyCodeApi as fetchCarUserTypeDict } from '@/api/sys/dict'
 import type {
   CanUseCarItem,
+  CanUseCarQueryParams,
+  CarInfoExportParams,
   CarInfoListItem,
   CarInfoPageParams,
   CarInfoSubmitItem,
@@ -27,9 +29,11 @@ import type {
   CarTypeRemoveParams,
   CarTypeSaveParams,
   CarUseDetailData,
+  CarUseExportParams,
   CarUseListItem,
   CarUsePageParams,
   CarUseSavePayload,
+  OilExpenseExportParams,
   OilExpenseListItem,
   OilExpensePageParams,
   OilExpenseSubmitItem,
@@ -37,6 +41,7 @@ import type {
   QualListByUpParams,
   QualRemoveParams,
   QualSavePayload,
+  QualTreeData,
   QualTreeParams,
   StaffItem
 } from './types'
@@ -70,7 +75,7 @@ export function listCarNoApi(params?: { assignOrg?: boolean }): Promise<CarNoOpt
  * 改为带鉴权头的 Blob 下载；接口路径与参数名零改动）
  */
 export function exportCarUseApi(
-  params?: Record<string, string | number | undefined>
+  params?: CarUseExportParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/car/manage/carUse/export', params, '车辆使用情况.xls')
 }
@@ -88,9 +93,10 @@ export function getCarUseInfoApi(params: { wfInstId: number | string }): Promise
  * 获取可用车辆列表
  * 路径：GET /busi/caruse/listCanUseCar
  * 对照旧 store/modules/flow/form/admin_office/index.js:30-32 与 carUseDetail.vue:275；
- * 后端 CarUseController.java:90-94 返回 List<BaseCarMsg>（carId/carNo）
+ * 后端 CarUseController.java:90-94 返回 List<BaseCarMsg>（carId/carNo 等）
+ * 入参收敛为真实字段的精确 interface，同时保持可选参数语义兼容（不传参即不带查询串）
  */
-export function listCanUseCarApi(params?: Record<string, unknown>): Promise<CanUseCarItem[]> {
+export function listCanUseCarApi(params?: CanUseCarQueryParams): Promise<CanUseCarItem[]> {
   return http.get<CanUseCarItem[]>('/busi/caruse/listCanUseCar', params ?? {})
 }
 
@@ -291,7 +297,7 @@ export function listCarCertNoApi(): Promise<string[]> {
  * 路径：GET /car/manage/carinfo/export，参数 carNo/vin/engineNum/certNo
  */
 export function exportCarInfoApi(
-  params?: Record<string, string | undefined>
+  params?: CarInfoExportParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/car/manage/carinfo/export', params, '车辆基础信息.xls')
 }
@@ -327,7 +333,7 @@ export function regOilExpenseApi(list: [OilExpenseSubmitItem]): Promise<unknown>
  * 参数 carNo/staffName/beginTime/endTime
  */
 export function exportOilExpenseApi(
-  params?: Record<string, string | undefined>
+  params?: OilExpenseExportParams
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/car/oil/expore/expense', params, '油费报销记录.xls')
 }
@@ -364,13 +370,8 @@ export function listQualInfoByUpApi(params: QualListByUpParams): Promise<QualInf
  * 路径：GET /sys/aptitude/tree，响应 data.subAptitudes 为一级子节点
  * 对照旧 store/modules/qualInfo/index.js:20-24、后端 AptitudeInfoController.java:132-142
  */
-export function getQualInfoTreeApi(
-  params?: QualTreeParams
-): Promise<{ aptitudeId: number; aptitudeName: string; subAptitudes: QualInfoItem[] }> {
-  return http.get<{ aptitudeId: number; aptitudeName: string; subAptitudes: QualInfoItem[] }>(
-    '/sys/aptitude/tree',
-    params
-  )
+export function getQualInfoTreeApi(params?: QualTreeParams): Promise<QualTreeData> {
+  return http.get<QualTreeData>('/sys/aptitude/tree', params)
 }
 
 /**
@@ -400,35 +401,11 @@ export function updateQualInfoApi(payload: QualSavePayload): Promise<unknown> {
   return http.post<unknown>('/sys/aptitude/update', payload)
 }
 
-export type {
-  CanUseCarItem,
-  CarInfoListItem,
-  CarInfoPageParams,
-  CarInfoSubmitItem,
-  CarMaintainPageParams,
-  CarMaintainRecordItem,
-  CarMaintainSubmitParams,
-  CarNoOption,
-  CarRemoveParams,
-  CarStateParams,
-  CarTypeListItem,
-  CarTypeOption,
-  CarTypePageParams,
-  CarTypeRemoveParams,
-  CarTypeSaveParams,
-  CarUseDetailData,
-  CarUseListItem,
-  CarUsePageParams,
-  CarUseSavePayload,
-  DictValueItem,
-  OilExpenseListItem,
-  OilExpensePageParams,
-  OilExpenseSubmitItem,
-  QualInfoItem,
-  QualListByUpParams,
-  QualRemoveParams,
-  QualSavePayload,
-  QualTreeNode,
-  QualTreeParams,
-  StaffItem
-} from './types'
+/**
+ * 对外类型再导出（兼容锁）
+ * src/api/flow/admin-general/car.ts 重导出 listCanUseCarApi 与 CanUseCarItem；
+ * src/modules/flow/project-bid/ 导入 listQualInfoByUpApi 与 QualInfoItem。
+ * 收紧类型时严禁更改既有导出路径、函数名及外部已消费属性名，
+ * 故此处对 ./types 全量再导出，保持既有导出面 100% 不变。
+ */
+export * from './types'

@@ -12,6 +12,17 @@
  *
  * 旧缺陷修复：旧新增行 id 为 'temp{n}'，取消时经 isNaN(Number(row.id)) 判断
  * 后移除新行（旧 :222-227）；新仓用显式 isNew 标记替代字符串嗅探。
+ *
+ * T-0066：
+ * - 新增行显式 isNew 标记收敛为 SupplierEditRow（告别索引签名敞口类型）；
+ * - 保存载荷显式列举后端 MaterialSuppliers 契约字段，不再 delete 临时键；
+ * - 展开行 keys 受控（旧 :11,218,250 expandRowKeys 单行展开语义），修复编辑态
+ *   不自动展开、以及展开区备注输入不生效两个迁移回归；
+ * - LI-172：后端隔离库缺 material_suppliers 表时 loadData 走 catch 空态降级，不白屏。
+ *
+ * T-0066 返工（外部审查 P1）：
+ * - 行内取消编辑完整还原编辑前快照（含展开区 notes），未保存改动不再污染表格展示；
+ * - 分页计数改走 resolvePageCount 判空助手，防空串被 Number("") 错算为 0。
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -21,18 +32,48 @@ import {
   saveMaterialSupplierApi,
   type MaterialSupplierItem
 } from '@/api/drp-material'
-import { isPageJumpOk } from '../composables/drpMaterialPure'
+import { isPageJumpOk, resolvePageCount } from '../composables/drpMaterialPure'
 import MaterialSupplierExpandPanel from '../components/MaterialSupplierExpandPanel.vue'
 
+/** 供应商行内编辑模型：接口契约行 + 纯前端临时行标记（isNew 不提交后端） */
+interface SupplierEditRow extends MaterialSupplierItem {
+  isNew?: boolean
+}
+
+/** 行内编辑可回滚字段集：表格行内 8 项 + 展开区备注 notes（旧 MaterialSuppliers.vue:12-78,121） */
+type SupplierEditableFields = Pick<
+  MaterialSupplierItem,
+  | 'companyName'
+  | 'contractName'
+  | 'contractTitle'
+  | 'contractPhone'
+  | 'province'
+  | 'city'
+  | 'detailedAddress'
+  | 'email'
+  | 'notes'
+>
+
+/**
+ * 编辑前行快照表（T-0066 返工：行内取消编辑未回滚）
+ * 键取行主键字符串形式；新增行 id 为 temp{n}，同样可缓存与还原。
+ */
+const editSnapshots = new Map<string, SupplierEditableFields>()
+
+function snapshotKey(row: SupplierEditRow): string {
+  return String(row.id)
+}
+
 const loading = ref(false)
-const list = ref<MaterialSupplierItem[]>([])
+const list = ref<SupplierEditRow[]>([])
 const total = ref(0)
 const pages = ref(1)
 const toPage = ref<string | number>('')
 const pageNo = ref(1)
 const pageSize = ref(10)
 const addRowIndex = ref(0)
-const expandedRowId = ref<string>('')
+/** 单行展开 keys（旧 expandedRowKeys，进入编辑态自动展开该行；键取 rowKey 字符串形式） */
+const expandedRowKeys = ref<string[]>([])
 
 const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 
@@ -41,9 +82,11 @@ async function loadData() {
   try {
     const res = await pageMaterialSuppliersApi({ pageNo: pageNo.value, pageSize: pageSize.value })
     list.value = Array.isArray(res?.list) ? res.list : []
-    total.value = Number(res?.total ?? 0)
-    pages.value = Number(res?.pages ?? 1)
+    // 必查④：后端 Jackson null -> ""，空串不触发 ?? 且 Number("") 为 0，统一走判空助手
+    total.value = resolvePageCount(res?.total, 0)
+    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
+    // LI-172：后端缺表等异常走空态降级，严禁白屏
     list.value = []
     total.value = 0
   } finally {
@@ -63,22 +106,61 @@ function goToCurrPage() {
   void loadData()
 }
 
-function toggleEdit(row: MaterialSupplierItem) {
+/**
+ * 进入行内编辑态：先按字段集缓存编辑前快照（T-0066 返工，必查⑤）
+ * 旧实现取消编辑仅置 editing=false，未保存的行内字段与展开区 notes 直接
+ * 污染表格展示；新仓取消时经快照完整还原。
+ */
+function toggleEdit(row: SupplierEditRow) {
+  editSnapshots.set(snapshotKey(row), {
+    companyName: row.companyName,
+    contractName: row.contractName,
+    contractTitle: row.contractTitle,
+    contractPhone: row.contractPhone,
+    province: row.province,
+    city: row.city,
+    detailedAddress: row.detailedAddress,
+    email: row.email,
+    notes: row.notes
+  })
   row.editing = true
-  expandedRowId.value = String(row.id)
+  expandedRowKeys.value = row.id === undefined ? [] : [String(row.id)]
 }
 
-/** 取消编辑：新增行直接移除，既有行退出编辑态（旧 :222-227 cancelEdit） */
-function cancelEdit(row: MaterialSupplierItem, index: number) {
+/**
+ * 展开行变化：保持单行展开语义（旧 handleExpandChange:256-258）
+ * Element Plus 的 expand-change 同时声明 (row, expandedRows) 与 (row, expanded)
+ * 两种签名，这里对两种入参都做兼容（运行时实际派发的是 expandedRows 数组）。
+ */
+function onExpandChange(
+  row: { id?: number | string },
+  expanded: boolean | Array<{ id?: number | string }>
+) {
+  const isExpanded = Array.isArray(expanded) ? expanded.length > 0 : expanded
+  expandedRowKeys.value = isExpanded && row.id !== undefined ? [String(row.id)] : []
+}
+
+/** 展开区备注编辑回写（旧 :121 直接 v-model 到 scope.row.notes） */
+function onRowUpdate(next: MaterialSupplierItem) {
+  const index = list.value.findIndex((item) => item.id === next.id)
+  if (index >= 0) list.value[index] = { ...list.value[index], ...next }
+}
+
+/** 取消编辑：新增行直接移除，既有行完整还原编辑前快照（旧 cancelEdit:222-227） */
+function cancelEdit(row: SupplierEditRow, index: number) {
   if (row.isNew) {
     list.value.splice(index, 1)
     return
   }
+  const key = snapshotKey(row)
+  const snapshot = editSnapshots.get(key)
+  if (snapshot) Object.assign(row, snapshot)
+  editSnapshots.delete(key)
   row.editing = false
 }
 
 function addSupplier() {
-  const newRow: MaterialSupplierItem = {
+  const newRow: SupplierEditRow = {
     id: `temp${addRowIndex.value}`,
     isNew: true,
     editing: true,
@@ -90,14 +172,36 @@ function addSupplier() {
     city: '',
     detailedAddress: '',
     email: '',
-    notes: ''
+    notes: '',
+    index1: '',
+    index2: '',
+    index3: '',
+    index4: ''
   }
   addRowIndex.value += 1
-  expandedRowId.value = String(newRow.id)
+  expandedRowKeys.value = [String(newRow.id)]
   list.value.push(newRow)
 }
 
-async function saveEdit(row: MaterialSupplierItem) {
+/** 组装保存载荷：仅提交后端契约字段，剔除 editing / isNew 等前端态标记 */
+function buildSupplierPayload(row: SupplierEditRow): MaterialSupplierItem {
+  const payload: MaterialSupplierItem = {
+    companyName: row.companyName,
+    contractName: row.contractName,
+    contractTitle: row.contractTitle,
+    contractPhone: row.contractPhone,
+    province: row.province,
+    city: row.city,
+    detailedAddress: row.detailedAddress,
+    email: row.email,
+    notes: row.notes
+  }
+  // 旧 :263-265：新增行不带 id（后端 id 为 null 走 doSave）
+  if (!row.isNew) payload.id = row.id
+  return payload
+}
+
+async function saveEdit(row: SupplierEditRow) {
   try {
     await ElMessageBox.confirm('请确认需要保存您本次编辑的数据么？', '提示', {
       confirmButtonText: '确定',
@@ -108,22 +212,17 @@ async function saveEdit(row: MaterialSupplierItem) {
     return
   }
   try {
-    // 新增行提交前清空临时 id（旧 :263-265 isNaN(Number(row.id)) → row.id = ''）
-    const payload: MaterialSupplierItem = { ...row }
-    if (row.isNew) {
-      delete payload.id
-      delete payload.isNew
-    }
-    await saveMaterialSupplierApi(payload)
+    await saveMaterialSupplierApi(buildSupplierPayload(row))
     ElMessage.success('保存成功')
     row.editing = false
+    editSnapshots.delete(snapshotKey(row))
     await loadData()
   } catch {
     // 错误提示由 http 统一拦截器弹出
   }
 }
 
-async function deleteRow(row: MaterialSupplierItem) {
+async function deleteRow(row: SupplierEditRow) {
   try {
     await ElMessageBox.confirm('请确认是否需要删除该条数据', '提醒', {
       confirmButtonText: '确定',
@@ -134,7 +233,7 @@ async function deleteRow(row: MaterialSupplierItem) {
     return
   }
   try {
-    await removeMaterialSupplierApi(row.id as number | string)
+    await removeMaterialSupplierApi(row.id ?? '')
     ElMessage.success('删除成功')
     await loadData()
   } catch {
@@ -154,10 +253,22 @@ onMounted(() => {
         <el-button type="primary" @click="addSupplier">添加供应商</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="list" border size="small" row-key="id">
+      <el-table
+        v-loading="loading"
+        :data="list"
+        border
+        size="small"
+        row-key="id"
+        :expand-row-keys="expandedRowKeys"
+        @expand-change="onExpandChange"
+      >
         <el-table-column type="expand" label="业务信息" width="90">
           <template #default="{ row }">
-            <MaterialSupplierExpandPanel :row="row" :editing="Boolean(row.editing)" />
+            <MaterialSupplierExpandPanel
+              :row="row"
+              :editing="Boolean(row.editing)"
+              @update:row="onRowUpdate"
+            />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="150" align="center">

@@ -1,8 +1,9 @@
 /**
- * 车辆管理与企业资质管理模块纯函数单元测试（任务卡 T-0025）
+ * 车辆管理与企业资质管理模块纯函数单元测试 · 车辆域（任务卡 T-0025 / T-0066）
  * 覆盖：日期助手（复刻旧 util.format/formatTime/formatTimeStamp）、车辆使用查询/导出/详情回填、
  * 车辆类型参数、车辆信息校验与载荷（LI-100② 日期时间戳）、维护费用校验与记录分页、
- * 油费报销校验（旧 validator is_positive/max_length 语义）与载荷、资质树归一/校验/保存归算
+ * 列表公共序号助手
+ * 油费报销与企业资质域纯函数见 car-qual-pure-more.spec.ts
  */
 
 import { describe, it, expect } from 'vitest'
@@ -25,6 +26,8 @@ import {
   formatDateSafe,
   formatMaintainType,
   isCarInfoEdit,
+  isCarStateDisabled,
+  isCarStateEnabled,
   normalizeDateParam,
   pickCarUseDetailForm,
   toDateInputValue,
@@ -35,20 +38,7 @@ import {
   withSerialNumbers,
   type FieldCheckResult
 } from '@/modules/car-qual/composables/carQualPure'
-import {
-  buildFuelExpenseSubmitPayload,
-  buildOilExpenseExportParams,
-  buildOilExpenseQuery,
-  buildQualSavePayload,
-  buildQualUpdatePayload,
-  canRemoveQualNode,
-  formatQualTree,
-  formatQualTreeWithRoot,
-  isRealQualNode,
-  validateFuelExpenseForm,
-  validateQualForm
-} from '@/modules/car-qual/composables/fuelQualPure'
-import { CAR_INFO_FORM_DEFAULTS, QUAL_FORM_DEFAULTS } from '@/modules/car-qual/types'
+import { CAR_INFO_FORM_DEFAULTS, createCarUseDetailForm } from '@/modules/car-qual/types'
 
 describe('T-0025 纯函数单测：日期助手（复刻旧 util.js:117-175）', () => {
   it('formatDateSafe 兼容多形态输入', () => {
@@ -151,8 +141,13 @@ describe('T-0025 纯函数单测：车辆使用情况汇总与用车详情', () 
   })
 
   it('pickCarUseDetailForm 合并 wfBaseMsg 与 carUse 并格式化日期', () => {
+    // wfBaseMsg 额外带入一个表单外杂键（旧后端可能多返回字段），验证白名单过滤
+    const wfBaseMsg = Object.assign(
+      { unknownKey: 'x' },
+      { wfInstId: '1001', wfTitle: '用车申请', importance: '1' }
+    )
     const form = pickCarUseDetailForm({
-      wfBaseMsg: { wfInstId: '1001', wfTitle: '用车申请', importance: '1', unknownKey: 'x' },
+      wfBaseMsg,
       carUse: {
         applyManName: '张三',
         applyDate: '2026-01-05 08:00:00',
@@ -193,9 +188,12 @@ describe('T-0025 纯函数单测：车辆使用情况汇总与用车详情', () 
       applyDate: '2026-01-05',
       carNo: '闽A12345'
     })
-    expect(payload.carUse.applyManName).toBeUndefined()
-    expect(payload.carUse.applyDate).toBeUndefined()
+    // 展示专用字段 applyManName / applyDate 一律不下发（旧 delete formInfo 语义）
+    expect('applyManName' in payload.carUse).toBe(false)
+    expect('applyDate' in payload.carUse).toBe(false)
     expect(payload.carUse.carNo).toBe('闽A12345')
+    expect(Object.keys(payload.carUse)).not.toContain('applyManName')
+    expect(Object.keys(payload.carUse)).not.toContain('applyDate')
     expect(payload.wfBaseMsg).toEqual({
       wfInstId: '1001',
       wfId: '2',
@@ -327,177 +325,9 @@ describe('T-0025 纯函数单测：车辆基础信息维护', () => {
   })
 })
 
-describe('T-0025 纯函数单测：车辆油费报销登记与查询', () => {
-  const validForm = {
-    carNo: '闽A12345',
-    staffId: 1001,
-    balance: '200',
-    amount: '500',
-    regDate: '2026-01-05'
-  }
-
-  it('validateFuelExpenseForm 必填校验（旧 ruleTexts 文案）', () => {
-    expect(validateFuelExpenseForm({ ...validForm, carNo: '' }).message).toBe('车牌号不能为空')
-    expect(validateFuelExpenseForm({ ...validForm, staffId: '' }).message).toBe('报销人不能为空')
-    expect(validateFuelExpenseForm({ ...validForm, balance: '' }).message).toBe('余额不能为空')
-    expect(validateFuelExpenseForm({ ...validForm, amount: '' }).message).toBe('报销金额不能为空')
-    expect(validateFuelExpenseForm({ ...validForm, regDate: '' }).message).toBe('登记日期不能为空')
-    expect(validateFuelExpenseForm(validForm)).toEqual({ valid: true, message: '' })
-  })
-
-  it('validateFuelExpenseForm is_positive 语义（validator.js:54,84-86）', () => {
-    expect(validateFuelExpenseForm({ ...validForm, balance: '0' }).valid).toBe(true)
-    expect(validateFuelExpenseForm({ ...validForm, balance: '-1' }).message).toBe(
-      '余额必须为有效数字'
-    )
-    expect(validateFuelExpenseForm({ ...validForm, balance: 'abc' }).message).toBe(
-      '余额必须为有效数字'
-    )
-    expect(validateFuelExpenseForm({ ...validForm, balance: '1'.repeat(17) }).message).toBe(
-      '余额超出范围'
-    )
-  })
-
-  it('buildFuelExpenseSubmitPayload regDate 归一为 yyyy-MM-dd（旧 :272）', () => {
-    expect(buildFuelExpenseSubmitPayload({ ...validForm, regDate: '2026-01-05 09:30:00' })).toEqual(
-      {
-        carNo: '闽A12345',
-        staffId: 1001,
-        balance: '200',
-        amount: '500',
-        regDate: '2026-01-05'
-      }
-    )
-  })
-
-  it('查询/导出参数组装（含 expore 路径对应的参数名）', () => {
-    expect(
-      buildOilExpenseQuery(
-        { carNo: '闽A', staffName: '张三', beginTime: '2026-01-01', endTime: '2026-01-31' },
-        { pageNum: 1, pageSize: 10 }
-      )
-    ).toEqual({
-      carNo: '闽A',
-      staffName: '张三',
-      beginTime: '2026-01-01',
-      endTime: '2026-01-31',
-      pageNum: 1,
-      pageSize: 10
-    })
-    expect(
-      buildOilExpenseExportParams({
-        carNo: '闽A',
-        staffName: '张三',
-        beginTime: '2026-01-01',
-        endTime: '2026-01-31'
-      })
-    ).toEqual({
-      carNo: '闽A',
-      staffName: '张三',
-      beginTime: '2026-01-01',
-      endTime: '2026-01-31'
-    })
-  })
-})
-
-describe('T-0025 纯函数单测：企业资质信息管理', () => {
-  const treeSource = [
-    {
-      aptitudeId: 10,
-      aptitudeName: '施工资质',
-      aptitudeType: 1,
-      upAptitudeId: 0,
-      sort: 10,
-      subAptitudes: [
-        {
-          aptitudeId: 101,
-          aptitudeName: '专业类型A',
-          aptitudeType: 2,
-          upAptitudeId: 10,
-          sort: 10,
-          subAptitudes: []
-        }
-      ]
-    }
-  ]
-
-  it('formatQualTree 递归归一 subAptitudes→children（复刻旧 formtTreeData）', () => {
-    const nodes = formatQualTree(treeSource, true)
-    expect(nodes).toHaveLength(1)
-    expect(nodes[0].title).toBe('施工资质')
-    expect(nodes[0].expanded).toBe(true)
-    expect(nodes[0].children).toHaveLength(1)
-    expect(nodes[0].children[0].title).toBe('专业类型A')
-    expect(nodes[0].children[0].children).toEqual([])
-    expect(formatQualTree(treeSource, false)[0].expanded).toBe(false)
-    expect(formatQualTree(null, true)).toEqual([])
-  })
-
-  it('formatQualTreeWithRoot 挂载虚拟根「资质信息」', () => {
-    const [root] = formatQualTreeWithRoot(treeSource, true)
-    expect(root.aptitudeId).toBe('0')
-    expect(root.title).toBe('资质信息')
-    expect(root.children).toHaveLength(1)
-  })
-
-  it('isRealQualNode 虚拟根不参与选中（旧 :317）', () => {
-    expect(isRealQualNode({ aptitudeId: '0' } as never)).toBe(false)
-    expect(isRealQualNode({ aptitudeId: 10 } as never)).toBe(true)
-    expect(isRealQualNode(null)).toBe(false)
-  })
-
-  it('canRemoveQualNode 有子级不可删除（旧 :239-242）', () => {
-    expect(canRemoveQualNode({ children: [] } as never)).toBe(true)
-    expect(canRemoveQualNode({ children: [{ children: [] }] } as never)).toBe(false)
-    expect(canRemoveQualNode(null)).toBe(true)
-  })
-
-  it('validateQualForm 三项必填（旧 ruleTexts 文案与顺序）', () => {
-    expect(validateQualForm({ ...QUAL_FORM_DEFAULTS }).message).toBe('资质名称不能为空')
-    expect(validateQualForm({ ...QUAL_FORM_DEFAULTS, aptitudeName: 'A' }).message).toBe(
-      '资质类型不能为空'
-    )
-    expect(
-      validateQualForm({ ...QUAL_FORM_DEFAULTS, aptitudeName: 'A', aptitudeType: 1, sort: '' })
-        .message
-    ).toBe('排序不能为空')
-    expect(validateQualForm({ ...QUAL_FORM_DEFAULTS, aptitudeName: 'A', aptitudeType: 1 })).toEqual(
-      { valid: true, message: '' }
-    )
-  })
-
-  it('buildQualSavePayload 顶级 upAptitudeId=0、子级取选中节点（旧 :277-281）', () => {
-    const form = { aptitudeName: 'A', aptitudeType: 1, sort: '10' }
-    expect(buildQualSavePayload(form, { addType: 'top' })).toEqual({
-      aptitudeName: 'A',
-      aptitudeType: 1,
-      sort: '10',
-      upAptitudeId: 0
-    })
-    expect(
-      buildQualSavePayload(form, {
-        addType: 'sub',
-        selectedMenu: { aptitudeId: 10 } as never
-      })
-    ).toEqual({ aptitudeName: 'A', aptitudeType: 1, sort: '10', upAptitudeId: 10 })
-    expect(buildQualSavePayload(form, { addType: 'sub' }).upAptitudeId).toBe(0)
-  })
-
-  it('buildQualUpdatePayload 编辑态回传 aptitudeId 且不带 upAptitudeId（旧 :266-269）', () => {
-    const payload = buildQualUpdatePayload({
-      aptitudeId: 10,
-      aptitudeName: 'A',
-      aptitudeType: 2,
-      sort: '20'
-    })
-    expect(payload).toEqual({ aptitudeId: 10, aptitudeName: 'A', aptitudeType: 2, sort: '20' })
-    expect('upAptitudeId' in payload).toBe(false)
-  })
-})
-
 describe('T-0025 纯函数单测：列表公共', () => {
   it('withSerialNumbers 生成序号且不修改入参', () => {
-    const source: Array<Record<string, unknown>> = [{ carNo: '闽A' }, { carNo: '闽B' }]
+    const source = [{ carNo: '闽A' }, { carNo: '闽B' }]
     const result = withSerialNumbers(source)
     expect(result.map((item) => item.serialNum)).toEqual([1, 2])
     expect('serialNum' in source[0]).toBe(false)
@@ -509,5 +339,62 @@ describe('T-0025 纯函数单测：校验结果类型契约', () => {
   it('FieldCheckResult 结构稳定', () => {
     const result: FieldCheckResult = { valid: true, message: '' }
     expect(result.valid).toBe(true)
+  })
+})
+
+describe("T-0066 返工项 1 纯函数：车辆状态显式判空（Jackson null -> '' 防御）", () => {
+  it('isCarStateEnabled 仅 state=1 为真，空串/null/缺省一律 false', () => {
+    expect(isCarStateEnabled(1)).toBe(true)
+    expect(isCarStateEnabled('1')).toBe(true)
+    expect(isCarStateEnabled(0)).toBe(false)
+    expect(isCarStateEnabled('')).toBe(false)
+    expect(isCarStateEnabled(null)).toBe(false)
+    expect(isCarStateEnabled(undefined)).toBe(false)
+  })
+
+  it('isCarStateDisabled 仅 state=0 为真，空串不得误判为停用', () => {
+    // 修复前 Number('') === 0 === CAR_STATE_DISABLED 恒真，空状态错显「启用」按钮
+    expect(isCarStateDisabled(0)).toBe(true)
+    expect(isCarStateDisabled('0')).toBe(true)
+    expect(isCarStateDisabled(1)).toBe(false)
+    expect(isCarStateDisabled('')).toBe(false)
+    expect(isCarStateDisabled(null)).toBe(false)
+    expect(isCarStateDisabled(undefined)).toBe(false)
+  })
+})
+
+describe('T-0066 返工项 2 纯函数：用车详情表单全量初始值工厂', () => {
+  it('createCarUseDetailForm 覆盖旧 carUseDetail.vue:123-225 全部 19 个表单字段', () => {
+    // importance 为数值语义字段，旧 :138-140 初值为 '1'；其余一律 ''
+    expect(createCarUseDetailForm()).toEqual({
+      wfInstId: '',
+      wfId: '',
+      wfTitle: '',
+      importance: '1',
+      applyMan: '',
+      applyManName: '',
+      applyDate: '',
+      useType: '',
+      useTypeName: '',
+      carId: '',
+      carNo: '',
+      destination: '',
+      beginTime: '',
+      expectBackTime: '',
+      endTime: '',
+      beginMiles: '',
+      endMiles: '',
+      miles: '',
+      useReason: ''
+    })
+    expect(Object.keys(createCarUseDetailForm())).toHaveLength(19)
+  })
+
+  it('createCarUseDetailForm 每次返回全新对象（就地改写不污染后续重置）', () => {
+    const first = createCarUseDetailForm()
+    first.useReason = '出差'
+    first.importance = '3'
+    expect(createCarUseDetailForm().useReason).toBe('')
+    expect(createCarUseDetailForm().importance).toBe('1')
   })
 })

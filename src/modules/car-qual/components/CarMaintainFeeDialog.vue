@@ -5,7 +5,7 @@
  * 校验：维护费用不能为空、不能小于 0（旧 :273-283）；
  * 保存：GET /car/manage/car/maintain，参数 { carId, maintainType, maintainFee }（旧 :284-288）
  */
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { maintainCarApi } from '@/api/car-qual'
@@ -35,6 +35,19 @@ const dialogTitle = computed(() => `${MAINTAIN_TYPE_LABELS[props.maintainType] ?
 const maintainFee = ref('')
 const saving = ref(false)
 
+/**
+ * 打开即清空费用（铁律⑤）
+ * 对齐旧 MsgMaintenance.vue:255-256 maintain(type) 中的 this.maintainFee = ''，
+ * 修复迁移遗漏：旧版每次打开都清空，漏清会把上一条车辆的维护费用残留为本次默认值
+ */
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val) maintainFee.value = ''
+  },
+  { immediate: true }
+)
+
 /** 确定：校验通过后保存并刷新（旧 :271-291，成功后由父层刷新列表） */
 async function handleConfirm() {
   const check = validateMaintainFee(maintainFee.value)
@@ -63,7 +76,6 @@ async function handleConfirm() {
     width="480px"
     confirm-text="保存"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleConfirm"
   >
     <el-form :model="{ maintainFee }" label-width="120px">

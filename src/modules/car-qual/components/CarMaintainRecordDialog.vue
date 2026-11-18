@@ -58,12 +58,14 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   void loadRecords()
 }
 
-/** 打开时回到第 1 页并重载（旧每次 showRecords 均调 pageRecords；immediate 覆盖初始可见态） */
+/** 打开时回到第 1 页并全量重置记录列表（铁律⑤；immediate 覆盖初始可见态） */
 watch(
   () => props.modelValue,
   (val) => {
     if (val) {
       pageNo.value = DEFAULT_CAR_MAINTAIN_RECORD_QUERY.pageNo
+      recList.value = []
+      recTotal.value = 0
       void loadRecords()
     }
   },
@@ -78,7 +80,6 @@ watch(
     width="720px"
     :show-confirm="false"
     :show-cancel="false"
-    :append-to-body="false"
   >
     <OaTable
       :list="recList"

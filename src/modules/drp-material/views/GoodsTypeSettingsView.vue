@@ -7,6 +7,9 @@
  * - 树：v-tree 改为 el-tree，typeId > 0 才可选（旧 :208-215 treeSel）
  * - 弹窗：物资类别名称（旧 :28-35）
  * - 接口：GET /drp/goodstype/typeTree|save|update|remove（契约零改动）
+ *
+ * T-0066 返工项 1（取消编辑残留脏改名）：编辑弹窗改用名称草稿 ref，
+ * 取消不再把未保存的改名写回树节点（旧 GoodsTypeSetting.vue:30 缺陷复刻清零）。
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -17,7 +20,7 @@ import {
   updateGoodsTypeApi,
   type GoodsTypeNode
 } from '@/api/drp-material'
-import { formatGoodsTypeTree } from '../composables/drpMaterialPure'
+import { formatGoodsTypeTree, resolvePrimaryId } from '../composables/drpMaterialPure'
 import DrpGoodsTypeTreePanel from '../components/DrpGoodsTypeTreePanel.vue'
 
 const loading = ref(false)
@@ -26,19 +29,20 @@ const selectedMenu = ref<GoodsTypeNode | null>(null)
 /** 全部展开/折叠（旧 onCollapsed，GoodsTypeSetting.vue:221-235） */
 const expandAll = ref(true)
 
-/** 编辑态回填：selectedMenu 可能为空，用可写 computed 兜底 */
-const selectedMenuTypeName = computed({
-  get: () => selectedMenu.value?.typeName ?? '',
-  set: (val: string) => {
-    if (selectedMenu.value) selectedMenu.value.typeName = val
-  }
-})
-
 const editorVisible = ref(false)
 const isEdit = ref(false)
 const addType = ref<'top' | 'sub'>('top')
 const editorTitle = ref('')
-const typeName = ref('')
+/**
+ * 弹窗名称输入草稿（T-0066 返工项 1）
+ * 旧实现以可写 computed 直接原地改写树节点 selectedMenu.typeName
+ * （复刻旧 GoodsTypeSetting.vue:30 `v-model="selectedMenu && selectedMenu.typeName"`
+ * 的缺陷）：改名后点「取消」关窗，树节点与后续重开「编辑 / 添加子级」
+ * 的标题均残留未保存的脏改名。
+ * 现统一为草稿 ref：onAdd 置 ''、onEdit 拷入 selectedMenu.typeName，
+ * 仅保存成功后刷新树并关窗；取消不改动树节点。
+ */
+const typeNameDraft = ref('')
 
 async function loadTree(expanded = true) {
   loading.value = true
@@ -58,7 +62,7 @@ function onAdd(type: 'top' | 'sub') {
   editorVisible.value = true
   addType.value = type
   isEdit.value = false
-  typeName.value = ''
+  typeNameDraft.value = ''
   if (type === 'sub' && selectedMenu.value) {
     editorTitle.value = `物资类别新增【上级类型：${selectedMenu.value.typeName}】`
   } else {
@@ -69,6 +73,7 @@ function onAdd(type: 'top' | 'sub') {
 function onEdit() {
   editorTitle.value = '物资类别编辑'
   isEdit.value = true
+  typeNameDraft.value = selectedMenu.value?.typeName ?? ''
   editorVisible.value = true
 }
 
@@ -85,7 +90,7 @@ async function onDelete() {
     return
   }
   try {
-    await removeGoodsTypeApi(node.typeId as number | string)
+    await removeGoodsTypeApi(resolvePrimaryId(node.typeId))
     ElMessage.success('删除成功！')
     selectedMenu.value = null
     await loadTree()
@@ -98,16 +103,17 @@ async function onEditorConfirm() {
   if (isEdit.value) {
     const node = selectedMenu.value
     if (!node) return
-    if (!node.typeName || !node.typeName.length) {
+    if (!typeNameDraft.value || !typeNameDraft.value.length) {
       ElMessage.warning('请输入物资类别名称')
       return
     }
     try {
       await updateGoodsTypeApi({
-        typeId: node.typeId as number | string,
-        typeName: node.typeName as string
+        typeId: resolvePrimaryId(node.typeId),
+        typeName: typeNameDraft.value
       })
       ElMessage.success('修改成功！')
+      typeNameDraft.value = ''
       selectedMenu.value = null
       editorVisible.value = false
       await loadTree()
@@ -117,15 +123,17 @@ async function onEditorConfirm() {
     return
   }
 
-  if (!typeName.value || !typeName.value.length) {
+  if (!typeNameDraft.value || !typeNameDraft.value.length) {
     ElMessage.warning('请输入物资类别名称')
     return
   }
-  const upTypeId = addType.value === 'top' ? 0 : (selectedMenu.value?.typeId ?? 0)
+  // 顶级新增固定 upTypeId=0；子级新增取选中节点主键，
+  // 空串/null（后端 null 序列化为 ""）一律归一为 0，严禁把空串当有效上级 ID
+  const upTypeId = addType.value === 'top' ? 0 : resolvePrimaryId(selectedMenu.value?.typeId)
   try {
-    await saveGoodsTypeApi({ upTypeId: upTypeId as number, typeName: typeName.value })
+    await saveGoodsTypeApi({ upTypeId, typeName: typeNameDraft.value })
     ElMessage.success('保存成功！')
-    typeName.value = ''
+    typeNameDraft.value = ''
     selectedMenu.value = null
     editorVisible.value = false
     await loadTree()
@@ -168,19 +176,10 @@ onMounted(() => {
       </div>
     </div>
 
-    <OaDialog
-      v-model="editorVisible"
-      :title="editorTitle"
-      width="480px"
-      :append-to-body="false"
-      @confirm="onEditorConfirm"
-    >
+    <OaDialog v-model="editorVisible" :title="editorTitle" width="480px" @confirm="onEditorConfirm">
       <el-form label-width="120px">
-        <el-form-item v-if="isEdit" label="物资类别名称：" required>
-          <el-input v-model="selectedMenuTypeName" maxlength="50" />
-        </el-form-item>
-        <el-form-item v-else label="物资类别名称：" required>
-          <el-input v-model="typeName" maxlength="50" />
+        <el-form-item label="物资类别名称：" required>
+          <el-input v-model="typeNameDraft" maxlength="50" />
         </el-form-item>
       </el-form>
     </OaDialog>

@@ -58,13 +58,7 @@ defineExpose({ reset })
 </script>
 
 <template>
-  <OaDialog
-    v-model="visible"
-    title="物品入库"
-    width="480px"
-    :append-to-body="false"
-    @confirm="onConfirm"
-  >
+  <OaDialog v-model="visible" title="物品入库" width="480px" @confirm="onConfirm">
     <el-form label-width="110px">
       <el-form-item :label="`${numTitle}：`">
         <el-input v-model="form.num" type="number" maxlength="50" />

@@ -9,8 +9,12 @@
  *
  * 输入框以 computed 受控于父级 param（只读派生 + update:field 回传），
  * 不直接修改 prop 对象；起止日期另派发 start/end-time-change 交由父级做联动校验。
+ *
+ * T-0066：update:field 的键收敛为 StoreRecordFilterField 白名单（与旧 paramData
+ * 字符串键一一对应），不再使用 string + unknown 敞口类型。
  */
 import { computed } from 'vue'
+import type { StoreRecordFilterField } from '../composables/useStoreRecord'
 import type { StoreRecordMode, StoreRecordPageParams } from '../types'
 
 const props = withDefaults(
@@ -27,7 +31,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'update:mode', value: StoreRecordMode): void
-  (e: 'update:field', key: string, value: unknown): void
+  (e: 'update:field', key: StoreRecordFilterField, value: string): void
   (e: 'search'): void
   (e: 'reset'): void
   (e: 'start-time-change', value: string): void
@@ -37,9 +41,9 @@ const emit = defineEmits<{
   (e: 'export-dept'): void
 }>()
 
-function field(key: string) {
+function field(key: StoreRecordFilterField) {
   return computed({
-    get: () => String(props.param[key] ?? ''),
+    get: () => props.param[key] ?? '',
     set: (value: string) => emit('update:field', key, value)
   })
 }

@@ -1,11 +1,14 @@
 /**
- * T-0027 进销存物资与材料库管理 —— 纯函数单元测试
- * 覆盖 drpMaterialPure.ts 全部导出：
+ * T-0027 进销存物资与材料库管理 —— 纯函数单元测试（物资域）
+ * T-0066：按自然职责拆分为「物资域」与「材料库域」两个 spec
+ * （原材料单文件 492 有效行超 D18 门禁，拆分后各文件 ≤ 400 有效行）。
+ *
+ * 本文件覆盖 drpMaterialPure.ts 物资域导出：
  * 1. 物资/材料类别树构建（subTypes / subCate → children、title、disabled、叶子展平）
- * 2. 出入库金额汇总、出库库存校验、退货数量校验与角标展示、选物资去重合并
- * 3. 查询参数组装、起止日期格式化与联动校验、页码跳转合法性
- * 4. 材料字典待批改行校验与首个未完成行定位
- * 5. 材料分解表校验与保存载荷组装
+ * 2. 空串陷阱防御助手（resolvePrimaryId / isStockDanger / resolvePageCount）
+ * 3. 数值转换与金额汇总、出库库存校验、退货数量校验与角标展示、选物资去重合并
+ * 4. 查询参数组装、起止日期格式化与联动校验、页码跳转合法性
+ * 材料库域（待批改校验 / 分解表）见 material-library-pure.spec.ts。
  *
  * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
  * - src/views/drp/GoodsTypeSetting.vue:42-55（formtTreeData）
@@ -14,41 +17,36 @@
  * - src/views/drp/GoodsMaintain.vue:200-202,329-337
  * - src/views/drp/StoreRecord.vue:462-479,523-534,601-621,663-699
  * - src/views/drp/GoodsOutStore.vue:154-171
- * - src/views/material/MaterialCatalog.vue:559-562,591-621,673-691
- * - src/views/material/MaterialDecompose.vue:154-204
  */
 
 import { describe, it, expect } from 'vitest'
 import {
   GOODS_TYPE_ROOT,
   MATERIAL_CATEGORY_ROOT,
-  buildDecomposePayload,
   buildExportParams,
   buildGoodsTypeLeafOptions,
   buildReturnNote,
   buildStoreRecordQueryParams,
-  buildUncheckedTableRows,
   createGoodsbasePageParams,
   createStoreRecordPageParams,
-  findFirstUnfinishedUncheckedRow,
   formatDateYmd,
   formatGoodsTypeTree,
   formatMaterialCategoryTree,
   formatReturnNumDisplay,
   isPageJumpOk,
   isSelectableTreeNode,
+  isStockDanger,
   mergeSelectedGoods,
   resolveAllowanceText,
-  resolveUncheckedStatusText,
+  resolvePageCount,
+  resolvePrimaryId,
   sumGoodsAmount,
   toNumber,
   validateDateRange,
-  validateDecomposeTable,
   validateOutStockNum,
-  validateReturnNum,
-  validateUncheckedMaterialRow
+  validateReturnNum
 } from '@/modules/drp-material/composables/drpMaterialPure'
-import type { GoodsTypeNode, MaterialCategoryNode } from '@/api/drp-material'
+import type { BackendScalar, GoodsTypeNode, MaterialCategoryNode } from '@/api/drp-material'
 
 /* ------------------------------------------------------------------ */
 /* 一、类别树构建                                                       */
@@ -181,7 +179,62 @@ describe('物资类别叶子下拉展平（buildGoodsTypeLeafOptions）', () => 
 })
 
 /* ------------------------------------------------------------------ */
-/* 二、金额汇总与出入库校验                                             */
+/* 二、空串陷阱防御助手（T-0066 必查④）                                  */
+/* ------------------------------------------------------------------ */
+
+describe('主键非空解析（resolvePrimaryId）', () => {
+  it('空串 / null / undefined 一律归一为 fallback（后端 null 序列化为 ""）', () => {
+    expect(resolvePrimaryId('')).toBe(0)
+    expect(resolvePrimaryId(null)).toBe(0)
+    expect(resolvePrimaryId(undefined)).toBe(0)
+    expect(resolvePrimaryId('', 7)).toBe(7)
+  })
+
+  it('有效主键原样返回（含字符串主键与 0）', () => {
+    expect(resolvePrimaryId(11)).toBe(11)
+    expect(resolvePrimaryId('11')).toBe('11')
+    expect(resolvePrimaryId(0)).toBe(0)
+  })
+})
+
+describe('余量标红判定（isStockDanger）', () => {
+  it('非正数与空串/非数字均标红（旧 allNum<=0 隐式转换语义）', () => {
+    expect(isStockDanger(-3)).toBe(true)
+    expect(isStockDanger(0)).toBe(true)
+    expect(isStockDanger('')).toBe(true)
+    expect(isStockDanger(null)).toBe(true)
+    expect(isStockDanger(undefined)).toBe(true)
+    expect(isStockDanger('abc')).toBe(true)
+  })
+
+  it('正数不标红', () => {
+    expect(isStockDanger(20)).toBe(false)
+    expect(isStockDanger('20')).toBe(false)
+  })
+})
+
+describe('分页计数安全解析（resolvePageCount）', () => {
+  it('空串/非数字归为 fallback，数值正常解析', () => {
+    expect(resolvePageCount('', 0)).toBe(0)
+    expect(resolvePageCount(null, 1)).toBe(1)
+    expect(resolvePageCount(undefined, 1)).toBe(1)
+    expect(resolvePageCount('abc', 1)).toBe(1)
+    expect(resolvePageCount(36, 0)).toBe(36)
+    expect(resolvePageCount('36', 0)).toBe(36)
+  })
+
+  it('结果形态：直接传分页对象取 pages，空值兜底 1 页（T-0066 返工项 4）', () => {
+    expect(resolvePageCount({ pages: 5 })).toBe(5)
+    expect(resolvePageCount({ pages: '' })).toBe(1)
+    expect(resolvePageCount({ pages: null })).toBe(1)
+    expect(resolvePageCount({})).toBe(1)
+    expect(resolvePageCount(null)).toBe(0)
+    expect(resolvePageCount(undefined, 2)).toBe(2)
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 三、金额汇总与出入库校验                                             */
 /* ------------------------------------------------------------------ */
 
 describe('数值转换与金额汇总（toNumber / sumGoodsAmount）', () => {
@@ -208,47 +261,46 @@ describe('数值转换与金额汇总（toNumber / sumGoodsAmount）', () => {
 })
 
 describe('出库数量校验（validateOutStockNum）', () => {
-  it('数量等于库存时通过', () => {
-    expect(validateOutStockNum(5, 5)).toEqual({ valid: true, message: '' })
+  const cases: Array<{
+    label: string
+    neckNum: BackendScalar
+    allNum: BackendScalar
+    valid: boolean
+  }> = [
+    { label: '数量等于库存时通过', neckNum: 5, allNum: 5, valid: true },
+    { label: '数量小于库存时通过', neckNum: '3', allNum: '10', valid: true },
+    { label: '数量大于库存时拦截', neckNum: 11, allNum: 10, valid: false },
+    { label: '数量为 0 拦截', neckNum: 0, allNum: 10, valid: false },
+    { label: '数量空串拦截', neckNum: '', allNum: 10, valid: false },
+    { label: '数量非数字拦截', neckNum: 'abc', allNum: 10, valid: false },
+    { label: '库存异常拦截', neckNum: 1, allNum: '', valid: false }
+  ]
+
+  it.each(cases)('$label', ({ neckNum, allNum, valid }) => {
+    expect(validateOutStockNum(neckNum, allNum).valid).toBe(valid)
   })
 
-  it('数量小于库存时通过', () => {
-    expect(validateOutStockNum('3', '10')).toEqual({ valid: true, message: '' })
-  })
-
-  it('数量大于库存时拦截并提示当前库存', () => {
+  it('数量大于库存时提示当前库存', () => {
     const result = validateOutStockNum(11, 10)
     expect(result.valid).toBe(false)
     expect(result.message).toContain('10')
   })
-
-  it('数量为 0 / 空 / 非数字时拦截', () => {
-    expect(validateOutStockNum(0, 10).valid).toBe(false)
-    expect(validateOutStockNum('', 10).valid).toBe(false)
-    expect(validateOutStockNum('abc', 10).valid).toBe(false)
-  })
-
-  it('库存异常时拦截', () => {
-    expect(validateOutStockNum(1, '').valid).toBe(false)
-  })
 })
 
 describe('退货数量校验（validateReturnNum）', () => {
-  it('1 ~ maxReturnValue 范围内通过（含边界）', () => {
-    expect(validateReturnNum(1, 5).valid).toBe(true)
-    expect(validateReturnNum(5, 5).valid).toBe(true)
-    expect(validateReturnNum('3', '5').valid).toBe(true)
-  })
+  const cases: Array<{ label: string; num: BackendScalar; max: BackendScalar; valid: boolean }> = [
+    { label: '1 ~ maxReturnValue 范围内通过（含边界）', num: 1, max: 5, valid: true },
+    { label: '上限边界通过', num: 5, max: 5, valid: true },
+    { label: '字符串数字通过', num: '3', max: '5', valid: true },
+    { label: '0 拦截', num: 0, max: 5, valid: false },
+    { label: '越界值拦截', num: 6, max: 5, valid: false },
+    { label: '空串拦截', num: '', max: 5, valid: false },
+    { label: '非数字拦截', num: 'abc', max: 5, valid: false },
+    { label: '上限非数字拦截', num: 1, max: '', valid: false }
+  ]
 
-  it('0 与越界值拦截', () => {
-    expect(validateReturnNum(0, 5).valid).toBe(false)
-    expect(validateReturnNum(6, 5).valid).toBe(false)
-    expect(validateReturnNum('', 5).valid).toBe(false)
-    expect(validateReturnNum('abc', 5).valid).toBe(false)
-  })
-
-  it('上限非数字时拦截', () => {
-    expect(validateReturnNum(1, '').valid).toBe(false)
+  it.each(cases)('$label', ({ num, max, valid }) => {
+    expect(validateReturnNum(num, max).valid).toBe(valid)
   })
 })
 
@@ -298,7 +350,7 @@ describe('选物资去重合并（mergeSelectedGoods）', () => {
 })
 
 /* ------------------------------------------------------------------ */
-/* 三、查询参数与分页                                                   */
+/* 四、查询参数与分页                                                   */
 /* ------------------------------------------------------------------ */
 
 describe('查询参数初始值', () => {
@@ -328,85 +380,86 @@ describe('查询参数初始值', () => {
 })
 
 describe('日期格式化（formatDateYmd）', () => {
-  it('Date 对象与字符串均输出 yyyy-MM-dd', () => {
-    expect(formatDateYmd(new Date(2026, 0, 5))).toBe('2026-01-05')
-    expect(formatDateYmd('2026-03-09T10:00:00')).toBe('2026-03-09')
-  })
+  const cases: Array<{ label: string; input: unknown; expected: string }> = [
+    { label: 'Date 对象', input: new Date(2026, 0, 5), expected: '2026-01-05' },
+    { label: '日期字符串', input: '2026-03-09T10:00:00', expected: '2026-03-09' },
+    {
+      label: '毫秒时间戳（后端 Date 字段序列化形态）',
+      input: new Date(2026, 2, 9).getTime(),
+      expected: '2026-03-09'
+    },
+    { label: '空串', input: '', expected: '' },
+    { label: 'null', input: null, expected: '' },
+    { label: '非法值原样返回', input: 'not-a-date', expected: 'not-a-date' }
+  ]
 
-  it('毫秒时间戳（后端 Date 字段序列化形态）同样输出 yyyy-MM-dd', () => {
-    expect(formatDateYmd(new Date(2026, 2, 9).getTime())).toBe('2026-03-09')
-  })
-
-  it('空值返回空串，非法值原样返回', () => {
-    expect(formatDateYmd('')).toBe('')
-    expect(formatDateYmd(null)).toBe('')
-    expect(formatDateYmd('not-a-date')).toBe('not-a-date')
+  it.each(cases)('$label', ({ input, expected }) => {
+    expect(formatDateYmd(input)).toBe(expected)
   })
 })
 
 describe('出入库记录查询参数组装（buildStoreRecordQueryParams）', () => {
+  const base = {
+    goodsName: '沥青',
+    userName: '张三',
+    typeId: 3,
+    pageNo: 2,
+    pageSize: 10,
+    startTime: '2026-01-01T00:00:00',
+    endTime: '2026-01-31T23:59:59',
+    storeType: '1',
+    receiverDept: '工程部'
+  }
+
   it('起止时间格式化为 yyyy-MM-dd，其余键原样保留（旧 buildQueryParams:523-534）', () => {
-    const result = buildStoreRecordQueryParams({
-      goodsName: '沥青',
-      userName: '张三',
-      typeId: 3,
-      pageNo: 2,
-      pageSize: 10,
-      startTime: '2026-01-01T00:00:00',
-      endTime: '2026-01-31T23:59:59',
-      storeType: '1',
-      receiverDept: '工程部'
+    expect(buildStoreRecordQueryParams(base)).toEqual({
+      ...base,
+      startTime: '2026-01-01',
+      endTime: '2026-01-31'
     })
-    expect(result.startTime).toBe('2026-01-01')
-    expect(result.endTime).toBe('2026-01-31')
-    expect(result.goodsName).toBe('沥青')
-    expect(result.userName).toBe('张三')
-    expect(result.typeId).toBe(3)
-    expect(result.pageNo).toBe(2)
-    expect(result.pageSize).toBe(10)
-    expect(result.receiverDept).toBe('工程部')
   })
 
   it('导出参数与查询参数同键（含看似冗余的 pageNo/pageSize，契约零改动）', () => {
     const param = createStoreRecordPageParams()
-    const query = buildStoreRecordQueryParams(param)
-    const exported = buildExportParams(param)
-    expect(exported).toEqual(query)
-    expect(Object.keys(exported)).toEqual(Object.keys(param))
+    expect(buildExportParams(param)).toEqual(buildStoreRecordQueryParams(param))
+    expect(Object.keys(buildExportParams(param))).toEqual(Object.keys(param))
   })
 })
 
 describe('页码跳转合法性（isPageJumpOk）', () => {
-  it('1 ~ pages 范围内放行（旧 GoodsMaintain.vue:200-202）', () => {
-    expect(isPageJumpOk(1, 5)).toBe(true)
-    expect(isPageJumpOk(5, 5)).toBe(true)
-    expect(isPageJumpOk('3', '5')).toBe(true)
-  })
+  const cases: Array<{ label: string; toPage: BackendScalar; pages: BackendScalar; ok: boolean }> =
+    [
+      {
+        label: '1 ~ pages 范围内放行（旧 GoodsMaintain.vue:200-202）',
+        toPage: 1,
+        pages: 5,
+        ok: true
+      },
+      { label: '上限边界放行', toPage: 5, pages: 5, ok: true },
+      { label: '字符串数字放行', toPage: '3', pages: '5', ok: true },
+      { label: '0 禁用', toPage: 0, pages: 5, ok: false },
+      { label: '越界禁用', toPage: 6, pages: 5, ok: false },
+      { label: '空串禁用', toPage: '', pages: 5, ok: false },
+      { label: '非数字禁用', toPage: 'abc', pages: 5, ok: false },
+      { label: '上限空串禁用', toPage: 1, pages: '', ok: false }
+    ]
 
-  it('越界与非数字禁用', () => {
-    expect(isPageJumpOk(0, 5)).toBe(false)
-    expect(isPageJumpOk(6, 5)).toBe(false)
-    expect(isPageJumpOk('', 5)).toBe(false)
-    expect(isPageJumpOk('abc', 5)).toBe(false)
-    expect(isPageJumpOk(1, '')).toBe(false)
+  it.each(cases)('$label', ({ toPage, pages, ok }) => {
+    expect(isPageJumpOk(toPage, pages)).toBe(ok)
   })
 })
 
 describe('起止时间联动校验（validateDateRange）', () => {
   it('开始晚于结束时提示「开始时间不能晚于结束时间」', () => {
-    const result = validateDateRange('2026-02-01', '2026-01-01')
-    expect(result.valid).toBe(false)
-    expect(result.message).toBe('开始时间不能晚于结束时间')
-  })
-
-  it('结束早于开始时提示「结束时间不能早于开始时间」', () => {
-    const result = validateDateRange('2026-01-01', '')
-    expect(result.valid).toBe(true)
-    const result2 = validateDateRange('', '2026-01-01')
-    expect(result2.valid).toBe(true)
+    expect(validateDateRange('2026-02-01', '2026-01-01')).toEqual({
+      valid: false,
+      message: '开始时间不能晚于结束时间'
+    })
   })
 
   it('任一端为空或成对合法时放行', () => {
+    expect(validateDateRange('2026-01-01', '').valid).toBe(true)
+    expect(validateDateRange('', '2026-01-01').valid).toBe(true)
     expect(validateDateRange('', '').valid).toBe(true)
     expect(validateDateRange('2026-01-01', '2026-01-31').valid).toBe(true)
   })
@@ -419,178 +472,11 @@ describe('余量查询选项文案（resolveAllowanceText）', () => {
     { text: '小于等于0', value: '4' }
   ]
 
-  it('按 value 反查 text', () => {
+  it('按 value 反查 text，空值映射到「全部」，未命中返回空串', () => {
     expect(resolveAllowanceText('1', options)).toBe('50-100')
     expect(resolveAllowanceText('', options)).toBe('全部')
-  })
-
-  it('未命中返回空串，空值映射到「全部」', () => {
     expect(resolveAllowanceText('99', options)).toBe('')
     expect(resolveAllowanceText(undefined, options)).toBe('全部')
     expect(resolveAllowanceText(null, options)).toBe('全部')
-  })
-})
-
-/* ------------------------------------------------------------------ */
-/* 四、材料字典待批改校验                                               */
-/* ------------------------------------------------------------------ */
-
-describe('待批改行校验（validateUncheckedMaterialRow）', () => {
-  it('三项齐全时通过（旧 MaterialCatalog.vue:591-621）', () => {
-    expect(
-      validateUncheckedMaterialRow({
-        standardMaterialName: '改性沥青',
-        standardUnit: '吨',
-        categoryId: 3,
-        categoryName: '路面材料'
-      }).valid
-    ).toBe(true)
-  })
-
-  it('缺修正材料名称 / 单位 / 类别分别拦截', () => {
-    expect(validateUncheckedMaterialRow({ standardUnit: '吨', categoryId: 3 }).message).toBe(
-      '请填写修正后的材料名称'
-    )
-    expect(
-      validateUncheckedMaterialRow({ standardMaterialName: '甲', categoryId: 3 }).message
-    ).toBe('请填写修正后的材料单位')
-    expect(
-      validateUncheckedMaterialRow({ standardMaterialName: '甲', standardUnit: '吨' }).message
-    ).toBe('请选择材料所属类型')
-    expect(
-      validateUncheckedMaterialRow({
-        standardMaterialName: '甲',
-        standardUnit: '吨',
-        categoryId: 3,
-        categoryName: ''
-      }).message
-    ).toBe('请选择材料所属类型')
-  })
-
-  it('空行按缺名称拦截', () => {
-    expect(validateUncheckedMaterialRow(null).valid).toBe(false)
-  })
-})
-
-describe('首个未完成批改行定位（findFirstUnfinishedUncheckedRow）', () => {
-  it('返回首个未勾选且未标记非材料的行（旧 submitCheckedMaterials:675-683）', () => {
-    const list = [
-      { materialName: '甲', checked: true },
-      { materialName: '乙', notMaterial: true },
-      { materialName: '丙' }
-    ]
-    expect(findFirstUnfinishedUncheckedRow(list)?.materialName).toBe('丙')
-  })
-
-  it('全部完成时返回 null', () => {
-    expect(
-      findFirstUnfinishedUncheckedRow([
-        { materialName: '甲', checked: true },
-        { materialName: '乙', notMaterial: true }
-      ])
-    ).toBeNull()
-  })
-
-  it('空列表返回 null', () => {
-    expect(findFirstUnfinishedUncheckedRow([])).toBeNull()
-    expect(findFirstUnfinishedUncheckedRow(null)).toBeNull()
-  })
-})
-
-describe('待批改行默认值回填（buildUncheckedTableRows）', () => {
-  it('standardMaterialName / standardUnit 初始取材料名称与单位（旧 :559-562）', () => {
-    const rows = buildUncheckedTableRows([{ materialName: '甲', unit: '吨' }])
-    expect(rows[0].standardMaterialName).toBe('甲')
-    expect(rows[0].standardUnit).toBe('吨')
-  })
-
-  it('已有修正值不被覆盖', () => {
-    const rows = buildUncheckedTableRows([
-      { materialName: '甲', unit: '吨', standardMaterialName: '甲(修正)', standardUnit: '千克' }
-    ])
-    expect(rows[0].standardMaterialName).toBe('甲(修正)')
-    expect(rows[0].standardUnit).toBe('千克')
-  })
-
-  it('空输入返回空数组', () => {
-    expect(buildUncheckedTableRows(null)).toEqual([])
-  })
-})
-
-describe('待批改行状态文案（resolveUncheckedStatusText）', () => {
-  it('非材料 / 已批改 / 未批改 三态（旧 :204-210）', () => {
-    expect(resolveUncheckedStatusText({ notMaterial: true })).toBe('非材料')
-    expect(resolveUncheckedStatusText({ notMaterial: true, checked: true })).toBe('非材料')
-    expect(resolveUncheckedStatusText({ checked: true })).toBe('已批改')
-    expect(resolveUncheckedStatusText({})).toBe('未批改')
-    expect(resolveUncheckedStatusText(null)).toBe('')
-  })
-})
-
-/* ------------------------------------------------------------------ */
-/* 五、材料分解表校验与组装                                             */
-/* ------------------------------------------------------------------ */
-
-describe('分解表校验（validateDecomposeTable）', () => {
-  const okRow = { childMaterialId: 1, ratioQuantity: 2 }
-
-  it('至少 2 个材料（旧 MaterialDecompose.vue:155-158）', () => {
-    expect(validateDecomposeTable([okRow]).message).toBe('请至少添加2个材料')
-    expect(validateDecomposeTable([]).message).toBe('请至少添加2个材料')
-    expect(validateDecomposeTable(null).message).toBe('请至少添加2个材料')
-  })
-
-  it('子材料必选', () => {
-    expect(
-      validateDecomposeTable([okRow, { childMaterialName: '乙', ratioQuantity: 1 }]).message
-    ).toBe('请选择配比材料')
-  })
-
-  it('子材料不得重复', () => {
-    expect(validateDecomposeTable([okRow, { childMaterialId: 1, ratioQuantity: 3 }]).message).toBe(
-      '所选材料不能重复'
-    )
-  })
-
-  it('数量必填', () => {
-    expect(validateDecomposeTable([okRow, { childMaterialId: 2, ratioQuantity: '' }]).message).toBe(
-      '所有材料的数量都必须填写'
-    )
-    expect(validateDecomposeTable([okRow, { childMaterialId: 2 }]).message).toBe(
-      '所有材料的数量都必须填写'
-    )
-  })
-
-  it('合法数据通过', () => {
-    expect(
-      validateDecomposeTable([
-        { childMaterialId: 1, ratioQuantity: 2 },
-        { childMaterialId: 2, ratioQuantity: '3.5' }
-      ]).valid
-    ).toBe(true)
-  })
-})
-
-describe('分解表保存载荷组装（buildDecomposePayload）', () => {
-  it('ratioQuantity 统一 parseFloat（旧 :184-193）', () => {
-    const payload = buildDecomposePayload(100, '复合沥青', [
-      { childMaterialId: 1, childMaterialName: '甲', unit: '吨', ratioQuantity: '2.5' },
-      { childMaterialId: 2, childMaterialName: '乙', unit: '千克', ratioQuantity: 3 }
-    ])
-    expect(payload.parentMaterialId).toBe(100)
-    expect(payload.parentMaterialName).toBe('复合沥青')
-    expect(payload.childMaterials).toHaveLength(2)
-    expect(payload.childMaterials[0].ratioQuantity).toBe(2.5)
-    expect(payload.childMaterials[1].ratioQuantity).toBe(3)
-    expect(payload.childMaterials[1]).toEqual({
-      childMaterialId: 2,
-      childMaterialName: '乙',
-      unit: '千克',
-      ratioQuantity: 3
-    })
-  })
-
-  it('空列表产出空 childMaterials', () => {
-    expect(buildDecomposePayload(1, '甲', []).childMaterials).toEqual([])
   })
 })

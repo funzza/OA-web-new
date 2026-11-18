@@ -49,7 +49,6 @@ const imgPath = computed(() =>
     width="360px"
     :show-cancel="false"
     confirm-text="关闭"
-    :append-to-body="false"
     @confirm="visible = false"
   >
     <div class="qr-body">

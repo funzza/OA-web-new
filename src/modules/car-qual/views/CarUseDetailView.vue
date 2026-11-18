@@ -6,21 +6,26 @@
  * 为死代码；本视图按真实只读详情展示，保留「返回使用情况汇总」操作，
  * 不再加载仅服务于死编辑分支的字典 carUserType 与可用车辆列表。
  * 详情接口：GET /busi/caruse/info（参数 wfInstId，旧 :279-281 路由查询参数名原样保留）
+ * T-0066 返工项 2：监听 route.query.wfInstId 切换重拉，loadDetail 入口先全量重置表单
  */
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCarUseInfoApi } from '@/api/car-qual'
 import { pickCarUseDetailForm } from '../composables/carQualPure'
 import type { CarUseDetailForm } from '../types'
+import { createCarUseDetailForm } from '../types'
 
 const route = useRoute()
 const router = useRouter()
 
 const loading = ref(false)
-const form = reactive<CarUseDetailForm>({})
+const form = reactive<CarUseDetailForm>(createCarUseDetailForm())
 
 /** 获取详情并回填（复刻旧 :288-323，日期统一 yyyy-MM-dd 文本） */
 async function loadDetail() {
+  // T-0066 返工项 2：入口（含无 wfInstId 早退分支之前）先全量重置，
+  // 防止 SPA 内 wfInstId 切换或变空时残留上一单的可选字段（铁律⑤）
+  Object.assign(form, createCarUseDetailForm())
   const wfInstId = route.query.wfInstId
   if (!wfInstId) return
   loading.value = true
@@ -37,9 +42,14 @@ function goBackUse() {
   router.push('/car/caruse')
 }
 
-onMounted(() => {
-  void loadDetail()
-})
+/** wfInstId 切换（含首屏 immediate）即重拉详情，替换裸 onMounted 单次加载 */
+watch(
+  () => route.query.wfInstId,
+  () => {
+    void loadDetail()
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

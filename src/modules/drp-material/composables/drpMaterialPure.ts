@@ -1,6 +1,17 @@
 /**
- * 进销存物资与材料库管理模块纯函数（任务卡 T-0027）
+ * 进销存物资与材料库管理模块纯函数（任务卡 T-0027；T-0066 契约收紧）
  * 全部为无副作用纯函数，供视图与组件复用，便于单测。
+ *
+ * T-0066 收紧说明：
+ * - 业务校验/组装函数入参由 unknown 收敛为 `BackendScalar`（`number | string | null | undefined`，
+ *   即后端字段经 Jackson null→"" 序列化后的真实线级形态）；
+ * - `toNumber` / `formatDateYmd` 为底层解析守卫（合法例外），入参保持 unknown，
+ *   函数体内逐类型收窄，供其余纯函数与视图复用；
+ * - 新增 `resolvePrimaryId` / `isStockDanger` / `resolvePageCount` 三个空串陷阱防御助手，
+ *   严禁裸写 `Number(val)`（"" 会变 0）或只用 `val ?? fallback`（"" 不触发 ??）。
+ * - T-0066 返工：`resolvePageCount` 扩展为「标量 + 分页结果对象」向后兼容双形态；
+ *   `buildUncheckedTableRows` 对 checked/notMaterial 做 `=== true` 归一化、
+ *   对 standardMaterialName/standardUnit 做显式非空串回填。
  *
  * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
  * - src/views/drp/GoodsTypeSetting.vue:42-55（formtTreeData）
@@ -19,9 +30,11 @@
  */
 
 import type {
+  BackendScalar,
   GoodsTypeNode,
   MaterialCatalogItem,
   MaterialCategoryNode,
+  MaterialDecomposeChild,
   MaterialDecomposeSavePayload,
   OutStoreGoodsItem,
   StoreRecordPageParams
@@ -127,7 +140,7 @@ export function buildGoodsTypeLeafOptions(
     list.forEach((item) => {
       const children = Array.isArray(item.children) ? item.children : []
       if (Number(item.isLeaf) === 1 || children.length === 0) {
-        options.push({ value: item.typeId as number | string, text: String(item.typeName ?? '') })
+        options.push({ value: item.typeId ?? '', text: String(item.typeName ?? '') })
       }
       if (children.length > 0) {
         walk(children)
@@ -145,10 +158,56 @@ export function isSelectableTreeNode(node: GoodsTypeNode | MaterialCategoryNode)
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、金额汇总与出入库校验                                             */
+/* 二、空串陷阱防御助手（T-0066 必查④）                                  */
 /* ------------------------------------------------------------------ */
 
-/** 数值安全转换：非数字返回 NaN，由调用方校验拦截 */
+/**
+ * 主键非空解析：后端 Jackson 将 null 序列化为 ""，空串与 null 均视为未赋值，
+ * 统一归一为 fallback。用于上级类别/类别树主键回填，严防空串被当作有效主键。
+ */
+export function resolvePrimaryId(
+  value: BackendScalar,
+  fallback: number | string = 0
+): number | string {
+  return value === '' || value === null || value === undefined ? fallback : value
+}
+
+/**
+ * 余量标红判定（旧 NewGoodsbaseAdd.vue:60-63 `allNum<=0` 隐式转换语义）
+ * 空串/非数字按 0 计入（与旧版 ""<=0 为真一致），避免裸 Number("") 把空值误判为 0。
+ */
+export function isStockDanger(allNum: BackendScalar): boolean {
+  const value = toNumber(allNum)
+  return Number.isNaN(value) || value <= 0
+}
+
+/**
+ * 分页计数安全解析（T-0066 返工项 4：向后兼容双形态，既有调用方零改动）
+ * - 标量形态：resolvePageCount(res?.total, 0) / resolvePageCount(res?.pages, 1)，
+ *   空串/null/非数字归为 fallback（后端 Jackson null 序列化为 ""，
+ *   严禁裸 Number("") 把空值变 0）；
+ * - 结果形态：resolvePageCount(res) 直接传分页结果对象，内部取 res.pages 归一，
+ *   空值默认至少保留 1 页（PageHelper 空结果 pages 为 0/""，分页组件至少 1 页）。
+ */
+export function resolvePageCount(
+  value: BackendScalar | { pages?: BackendScalar } | null | undefined,
+  fallback?: number
+): number {
+  if (value !== null && typeof value === 'object') {
+    return resolvePageCount(value.pages, fallback ?? 1)
+  }
+  const num = toNumber(value)
+  return Number.isNaN(num) ? (fallback ?? 0) : num
+}
+
+/* ------------------------------------------------------------------ */
+/* 三、金额汇总与出入库校验                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 数值安全转换（底层解析守卫，合法 unknown 例外）
+ * 空串/null/undefined 返回 NaN，由调用方校验拦截；非数字返回 NaN。
+ */
 export function toNumber(value: unknown): number {
   if (value === null || value === undefined || value === '') return NaN
   return Number(value)
@@ -159,7 +218,7 @@ export function toNumber(value: unknown): number {
  * 非数字行按 0 计入，与旧版隐式 Number 转换行为一致。
  */
 export function sumGoodsAmount(
-  items: Array<{ price?: unknown; num?: unknown }> | undefined | null
+  items: Array<{ price?: BackendScalar; num?: BackendScalar }> | undefined | null
 ): number {
   if (!Array.isArray(items)) return 0
   return items.reduce((total, item) => {
@@ -175,7 +234,7 @@ export function sumGoodsAmount(
  * 旧版仅在后端隐式扣减，前端无校验（GoodsOutStore.vue:199），
  * 此处按任务卡 §4.1.2「校验出库数量不超过当前库存」补齐前置校验。
  */
-export function validateOutStockNum(neckNum: unknown, allNum: unknown): CheckResult {
+export function validateOutStockNum(neckNum: BackendScalar, allNum: BackendScalar): CheckResult {
   const num = toNumber(neckNum)
   const stock = toNumber(allNum)
   if (Number.isNaN(num) || num <= 0) {
@@ -194,7 +253,7 @@ export function validateOutStockNum(neckNum: unknown, allNum: unknown): CheckRes
  * 退货数量校验：1 ~ 原单据数量（含已退货量）
  * 对照旧 StoreRecord.vue:663-699（checkOutUpdate / checkInUpdate）
  */
-export function validateReturnNum(num: unknown, maxReturnValue: unknown): CheckResult {
+export function validateReturnNum(num: BackendScalar, maxReturnValue: BackendScalar): CheckResult {
   const value = toNumber(num)
   const max = toNumber(maxReturnValue)
   if (Number.isNaN(value) || value < 1) {
@@ -210,12 +269,12 @@ export function validateReturnNum(num: unknown, maxReturnValue: unknown): CheckR
 }
 
 /** 退货数量占位提示（旧 StoreRecord.vue:601-603,619-621） */
-export function buildReturnNote(maxReturnValue: unknown, unit?: unknown): string {
+export function buildReturnNote(maxReturnValue: BackendScalar, unit?: BackendScalar): string {
   return `退货数量应为 1~${maxReturnValue}${unit ?? ''}`
 }
 
 /** 退货数量角标展示（旧 StoreRecord.vue:70-73,86-89：returnNum 非空时追加 (n)） */
-export function formatReturnNumDisplay(num: unknown, returnNum: unknown): string {
+export function formatReturnNumDisplay(num: BackendScalar, returnNum: BackendScalar): string {
   const base = num === null || num === undefined ? '' : String(num)
   if (returnNum === '' || returnNum === null || returnNum === undefined) return base
   return `${base}(${returnNum})`
@@ -241,7 +300,7 @@ export function mergeSelectedGoods(
 }
 
 /* ------------------------------------------------------------------ */
-/* 三、查询参数与分页                                                   */
+/* 四、查询参数与分页                                                   */
 /* ------------------------------------------------------------------ */
 
 /** 物资分页查询初始参数（旧 GoodsMaintain.vue:100-106） */
@@ -271,7 +330,7 @@ export function createStoreRecordPageParams(): StoreRecordPageParams {
 }
 
 /**
- * 日期格式化为 yyyy-MM-dd
+ * 日期格式化为 yyyy-MM-dd（底层解析守卫，合法 unknown 例外）
  * 兼容三种入参：Date 对象、毫秒时间戳（number，后端 Date 字段经 Jackson 序列化前的形态）、
  * 日期字符串；空值返回空串，非法值原样返回。
  */
@@ -307,7 +366,7 @@ export function buildExportParams(param: StoreRecordPageParams): StoreRecordPage
 }
 
 /** 页码跳转合法性（旧 GoodsMaintain.vue:200-202 isGoOk） */
-export function isPageJumpOk(toPage: unknown, pages: unknown): boolean {
+export function isPageJumpOk(toPage: BackendScalar, pages: BackendScalar): boolean {
   const page = toNumber(toPage)
   const total = toNumber(pages)
   if (Number.isNaN(page) || Number.isNaN(total)) return false
@@ -315,7 +374,7 @@ export function isPageJumpOk(toPage: unknown, pages: unknown): boolean {
 }
 
 /** 起止时间配对校验（旧 StoreRecord.vue:462-479 watch 语义） */
-export function validateDateRange(startTime: unknown, endTime: unknown): CheckResult {
+export function validateDateRange(startTime: BackendScalar, endTime: BackendScalar): CheckResult {
   if (startTime && endTime && String(startTime) > String(endTime)) {
     return { valid: false, message: '开始时间不能晚于结束时间' }
   }
@@ -327,14 +386,14 @@ export function validateDateRange(startTime: unknown, endTime: unknown): CheckRe
 
 /** 余量查询选项是否命中（供视图展示用，保持旧 goodsAllList 语义） */
 export function resolveAllowanceText(
-  value: unknown,
+  value: BackendScalar,
   options: Array<{ text: string; value: string }>
 ) {
   return options.find((item) => item.value === String(value ?? ''))?.text ?? ''
 }
 
 /* ------------------------------------------------------------------ */
-/* 四、材料字典待批改校验                                               */
+/* 五、材料字典待批改校验                                               */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -378,8 +437,14 @@ export function findFirstUnfinishedUncheckedRow(
 }
 
 /**
- * 回填待批改行默认值（旧 MaterialCatalog.vue:559-562）
- * standardMaterialName/standardUnit 初始取材料名称与单位。
+ * 回填待批改行默认值（旧 MaterialCatalog.vue:559-562；T-0066 返工项 3）
+ * standardMaterialName/standardUnit 初始取材料名称与单位——必须显式非空串
+ * 回填（`val !== '' && val != null`），后端 Jackson null->"" 不触发 `??`；
+ * checked/notMaterial 归一化为严格布尔值（`=== true`）：后端
+ * MaterialCatalogRaw.java:30,49 为包装类 Boolean，`not_material IS NULL`
+ * 真实存在（MaterialCatalogRawMapper.xml:27），空串原样提交会在
+ * MaterialDictionaryController.java:130 `if (materialRaw.getChecked())`
+ * 反序列化为 null 后触发自动拆箱 NPE。
  */
 export function buildUncheckedTableRows(
   list: MaterialCatalogItem[] | undefined | null
@@ -387,8 +452,14 @@ export function buildUncheckedTableRows(
   if (!Array.isArray(list)) return []
   return list.map((item) => ({
     ...item,
-    standardMaterialName: item.standardMaterialName ?? item.materialName,
-    standardUnit: item.standardUnit ?? item.unit
+    checked: item.checked === true,
+    notMaterial: item.notMaterial === true,
+    standardMaterialName:
+      item.standardMaterialName !== '' && item.standardMaterialName != null
+        ? item.standardMaterialName
+        : item.materialName,
+    standardUnit:
+      item.standardUnit !== '' && item.standardUnit != null ? item.standardUnit : item.unit
   }))
 }
 
@@ -401,7 +472,7 @@ export function resolveUncheckedStatusText(row: MaterialCatalogItem | null | und
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、材料分解表校验与组装                                             */
+/* 六、材料分解表校验与组装                                             */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -409,10 +480,7 @@ export function resolveUncheckedStatusText(row: MaterialCatalogItem | null | und
  * 至少 2 个材料、每个子项必须已选材料、材料不得重复、数量必须填写。
  */
 export function validateDecomposeTable(
-  list:
-    | Array<{ childMaterialId?: unknown; childMaterialName?: unknown; ratioQuantity?: unknown }>
-    | undefined
-    | null
+  list: MaterialDecomposeChild[] | undefined | null
 ): CheckResult {
   const rows = Array.isArray(list) ? list : []
   if (rows.length < 2) {
@@ -441,25 +509,20 @@ export function validateDecomposeTable(
 
 /**
  * 组装分解表保存载荷（旧 MaterialDecompose.vue:184-193）
- * ratioQuantity 统一 parseFloat 后提交。
+ * ratioQuantity 统一 parseFloat 后提交；父材料主键/名称空值归一为空串。
  */
 export function buildDecomposePayload(
-  parentMaterialId: unknown,
-  parentMaterialName: unknown,
-  list: Array<{
-    childMaterialId?: unknown
-    childMaterialName?: unknown
-    unit?: unknown
-    ratioQuantity?: unknown
-  }>
+  parentMaterialId: BackendScalar,
+  parentMaterialName: string | null | undefined,
+  list: MaterialDecomposeChild[]
 ): MaterialDecomposeSavePayload {
   return {
-    parentMaterialId: parentMaterialId as number | string,
-    parentMaterialName: parentMaterialName as string,
-    childMaterials: (list ?? []).map((item) => ({
-      childMaterialId: item.childMaterialId as number | string,
-      childMaterialName: item.childMaterialName as string,
-      unit: item.unit as string,
+    parentMaterialId: parentMaterialId ?? '',
+    parentMaterialName: parentMaterialName ?? '',
+    childMaterials: list.map((item) => ({
+      childMaterialId: item.childMaterialId,
+      childMaterialName: item.childMaterialName,
+      unit: item.unit,
       ratioQuantity: parseFloat(String(item.ratioQuantity ?? ''))
     }))
   }

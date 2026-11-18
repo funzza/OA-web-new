@@ -138,7 +138,6 @@ onMounted(() => {
       title="新增车辆类型"
       width="480px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="handleSubmit"
     >
       <el-form label-width="110px">

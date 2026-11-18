@@ -33,7 +33,7 @@ function onAdd() {
 
 /** 物资选择器行点击：回传当前勾选集合（旧 :146-152 onModRowClick） */
 function onRowClicked(_row: GoodsbaseItem, selected: GoodsbaseItem[]) {
-  selectGoodsList.value = selected as OutStoreGoodsItem[]
+  selectGoodsList.value = selected
 }
 
 /** 确定：去重合并入保存列表（旧 :154-171 onEditOk） */
@@ -130,13 +130,7 @@ async function onSave() {
       </el-table>
     </div>
 
-    <OaDialog
-      v-model="selectorVisible"
-      title="选择物资"
-      width="820px"
-      :append-to-body="false"
-      @confirm="onSelectorConfirm"
-    >
+    <OaDialog v-model="selectorVisible" title="选择物资" width="820px" @confirm="onSelectorConfirm">
       <GoodsInfoGridPanel :visible="selectorVisible" @row-clicked="onRowClicked" />
     </OaDialog>
   </div>

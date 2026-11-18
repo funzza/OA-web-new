@@ -6,6 +6,7 @@
  *   （LI-100④ 旧 :250 window.open 直拼 token → Blob 下载）、添加
  * - 表格列：序号/车牌号/车架号/型号/登记证书号/发动机号码/年检时间/维修保养时间/保险到期时间/操作
  * - 行操作：编辑、删除、停用（state=1）、启用（state=0），确认话术与旧版一致
+ *   （T-0066 返工项 1：state 显式判空后比较，空串/null/undefined 两按钮均不渲染）
  * - 弹窗：CarBasicEditDialog（LI-100② 日期控件统一 el-date-picker）
  */
 import { onMounted, reactive, ref } from 'vue'
@@ -29,9 +30,11 @@ import {
   buildCarRemoveParams,
   buildCarStateParams,
   formatDateSafe,
+  isCarStateDisabled,
+  isCarStateEnabled,
   withSerialNumbers
 } from '../composables/carQualPure'
-import { CAR_STATE_DISABLED, CAR_STATE_ENABLED, DEFAULT_CAR_INFO_QUERY } from '../types'
+import { DEFAULT_CAR_INFO_QUERY } from '../types'
 import CarBasicEditDialog from '../components/CarBasicEditDialog.vue'
 
 /** 分页参数（旧 :213-214，pageSize 固定 10） */
@@ -224,7 +227,7 @@ onMounted(() => {
               <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
               <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
               <el-button
-                v-if="Number(row.state) === CAR_STATE_ENABLED"
+                v-if="isCarStateEnabled(row.state)"
                 link
                 type="success"
                 @click="handleDisable(row)"
@@ -232,7 +235,7 @@ onMounted(() => {
                 停用
               </el-button>
               <el-button
-                v-if="Number(row.state) === CAR_STATE_DISABLED"
+                v-if="isCarStateDisabled(row.state)"
                 link
                 type="warning"
                 @click="handleEnable(row)"
