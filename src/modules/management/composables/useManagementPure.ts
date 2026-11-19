@@ -18,7 +18,8 @@
 
 import type {
   ManagementLegacyFormPayload,
-  ManagementLegacyListResult,
+  ManagementLegacyListResponse,
+  ManagementNumericValue,
   ManagementProjectItem,
   ManagementProjectQuery,
   ManagementSurrenderFields,
@@ -40,6 +41,14 @@ export interface ManagementCheckResult {
   valid: boolean
   message: string
 }
+
+/**
+ * 弹窗表单模型约束（旧 Index.vue:1149-1443 formData/formData1~form5 与 formData0
+ * 全部字段均为旧文本输入，模板 v-model 绑定，取值恒为 ManagementNumericValue）
+ * 用于 fillFormFromRow / buildLedgerPayload 泛型收紧：按各分区表单真实字段精确寻址，
+ * 严禁以字符串索引签名或 any 糊弄编译器（AGENTS.md §4 铁律①）
+ */
+export type ManagementFormModel<TForm> = { [K in keyof TForm]: ManagementNumericValue }
 
 /* ------------------------------------------------------------------ */
 /* 一、基础格式化与数值工具                                             */
@@ -73,9 +82,15 @@ export function formatDateText(value: unknown): string {
   return `${year}-${month}-${day}`
 }
 
-/** 安全数值转换（空串/非法值按 0） */
+/**
+ * 安全数值转换（空串/ null / undefined 与非法值按 0）
+ * 判空必须显式写 value !== '' && value != null（AGENTS.md §4 铁律④）：
+ * 后端 Jackson2Object 全局把 JSON 中的 null 序列化为空字符串 ""，
+ * 严禁裸写 Number(val)（Number("") === 0，会把「未填写」误算为「0」），
+ * 也严禁只写 val ?? fallback（"" 不会触发 ??）
+ */
 export function toNumber(value: unknown): number {
-  if (value === null || value === undefined || value === '') return 0
+  if (value === '' || value === null || value === undefined) return 0
   const num = Number(value)
   return Number.isNaN(num) ? 0 : num
 }
@@ -89,7 +104,9 @@ export function roundMoney(value: number): number {
 /* 二、遗留响应归一化与查询参数                                         */
 /* ------------------------------------------------------------------ */
 
-/** 归一化后的列表结果 */
+/**
+ * 归一化后的列表结果
+ */
 export interface NormalizedList<T> {
   list: T[]
   total: number
@@ -97,13 +114,25 @@ export interface NormalizedList<T> {
 }
 
 /**
+ * 分页值缺省判定（AGENTS.md §4 铁律④）
+ * 后端 Jackson2Object 全局把 JSON 响应中的 null 序列化为空字符串 ""，故旧 PHP 分页字段
+ * 的缺省形态有 undefined / null / '' 三种；仅写 === undefined 时，'' 会被 toNumber
+ * 折算为 0 而非回退 list.length，导致列表非空却按 0 条分页。
+ * 数值判空一律显式列出三种缺省值，严禁只写 value ?? fallback（"" 不触发 ??）
+ */
+function isAbsentPageValue(value: unknown): boolean {
+  return value === undefined || value === null || value === ''
+}
+
+/**
  * 遗留 PHP 响应归一化（任务卡 §6.1：兼容 data 数组或数组直返）
  * 旧代码读取 res.data / res.total / res.pages（managementinfo/index.vue:417-419、
  * Index.vue:2157-2159 等）；数组直返时 total 取长度、pages 按 pageSize 计算；
+ * total 缺省（undefined/null/''）时回退 list.length，pages 缺省时按 pageSize 计算；
  * total 为 0 时 pages 记 0（跳页按钮不可用）
  */
 export function normalizeLegacyList<T>(
-  raw: ManagementLegacyListResult<T> | T[] | null | undefined,
+  raw: ManagementLegacyListResponse<T> | null | undefined,
   pageSize = 10
 ): NormalizedList<T> {
   if (Array.isArray(raw)) {
@@ -115,13 +144,12 @@ export function normalizeLegacyList<T>(
   }
   const data = raw.data
   const list = Array.isArray(data) ? data : data ? [data] : []
-  const total = raw.total === undefined ? list.length : toNumber(raw.total)
-  const pages =
-    raw.pages === undefined
-      ? total > 0
-        ? Math.max(1, Math.ceil(total / pageSize))
-        : 0
-      : toNumber(raw.pages)
+  const total = isAbsentPageValue(raw.total) ? list.length : toNumber(raw.total)
+  const pages = isAbsentPageValue(raw.pages)
+    ? total > 0
+      ? Math.max(1, Math.ceil(total / pageSize))
+      : 0
+    : toNumber(raw.pages)
   return { list, total, pages }
 }
 
@@ -163,33 +191,53 @@ export function isGoOk(toPage: unknown, pages: number): boolean {
 /* 三、行数据回填与载荷组装                                             */
 /* ------------------------------------------------------------------ */
 
-/** 是否编辑态行（旧以 serialNumber 是否非空判定 insert/update，Index.vue:1678,1929 等） */
-export function isEditRow(row: { serialNumber?: unknown } | null | undefined): boolean {
-  if (!row) return false
-  const value = row.serialNumber
+/**
+ * 是否编辑态行（旧以 serialNumber 是否非空判定 insert/update，Index.vue:1678,1929 等）
+ * 入参收容行数据与弹窗表单两类调用方（useLedgerSection.save / UtilityFeeSection.save），
+ * 故按底层类型守卫收口为 unknown，经 typeof + in 收窄后读取主键（AGENTS.md §4 铁律① 豁免项）
+ */
+export function isEditRow(row: unknown): boolean {
+  if (!row || typeof row !== 'object') return false
+  const value = 'serialNumber' in row ? row.serialNumber : undefined
   return value !== undefined && value !== null && String(value).trim() !== ''
 }
 
 /**
- * 行数据回填表单（旧 rowClicked1~5/rowClicked，Index.vue:2053-2138）
- * 仅回填表单已声明的键；dateKeys 中的日期键统一截取为 yyyy-MM-dd
- * （对齐 el-date-picker value-format="YYYY-MM-DD"）
+ * 读取行/表单主键 serialNumber（旧删除传裸 serialNumber，Index.vue:1986,1973 等；
+ * 缺失或空值按空串返回，与旧代码「行上取到什么就传什么」语义一致）
  */
-export function fillFormFromRow<T extends Record<string, unknown>>(
-  row: Record<string, unknown> | null | undefined,
-  form: T,
-  dateKeys: (keyof T)[] = []
-): T {
-  const next: Record<string, unknown> = { ...form }
+export function readSerialNumber(row: unknown): ManagementNumericValue {
+  if (!row || typeof row !== 'object') return ''
+  const value = 'serialNumber' in row ? row.serialNumber : undefined
+  if (value === undefined || value === null) return ''
+  return typeof value === 'string' || typeof value === 'number' ? value : String(value)
+}
+
+/**
+ * 行数据回填表单（旧 rowClicked1~5/rowClicked，Index.vue:2053-2138）
+ * 旧逻辑 for (key in item) 逐键比对 form[key] !== undefined 后写入 value，
+ * 即仅回填表单已声明的键、行中多余键一律忽略；dateKeys 中的日期键统一截取为
+ * yyyy-MM-dd（对齐 el-date-picker value-format="YYYY-MM-DD"）。
+ * 泛型按各分区表单真实字段收紧（ManagementFormModel），回填值保留行原值，
+ * 不改写序列化类型（AGENTS.md §6）
+ */
+export function fillFormFromRow<TForm extends ManagementFormModel<TForm>>(
+  row: Partial<TForm> | null | undefined,
+  form: TForm,
+  dateKeys: (keyof TForm)[] = []
+): TForm {
+  const next: TForm = { ...form }
   if (row) {
-    for (const key of Object.keys(form)) {
+    for (const key of Object.keys(form) as Array<keyof TForm>) {
       const value = row[key]
       if (value !== undefined && value !== null) {
-        next[key] = dateKeys.includes(key as keyof T) ? formatDateText(value) : value
+        // 计算键对象经 Object.assign 原地写回：泛型下 keyof TForm 索引访问为延迟类型，
+        // 直接赋值无法收敛，Object.assign 的 U 形参收容该形状（同 useVacationRecordEntry.ts:229 手法）
+        Object.assign(next, { [key]: dateKeys.includes(key) ? formatDateText(value) : value })
       }
     }
   }
-  return next as T
+  return next
 }
 
 /**
@@ -203,13 +251,13 @@ export function fillFormFromRow<T extends Record<string, unknown>>(
  * 函数内构建的扁平 dataInfo 仅 console.log 后从未发送（死代码，不迁移）。
  * serialNumber 是否非空用于区分 insert/update 端点（旧 :1678,1722,1770,1811,1859,1929）。
  */
-export function buildLedgerPayload<T extends Record<string, unknown>>(
-  form: T,
+export function buildLedgerPayload<TForm extends ManagementFormModel<TForm>>(
+  form: TForm,
   projectId: string | number
 ): ManagementLegacyFormPayload {
   const payload: ManagementLegacyFormPayload = {}
-  for (const [key, value] of Object.entries(form)) {
-    payload[key] = { value, state: true }
+  for (const key of Object.keys(form) as Array<keyof TForm & string>) {
+    payload[key] = { value: form[key], state: true }
   }
   // 旧代码保存前赋值 form.code.value = projectId：code 键保持原位，不追加到末尾
   payload.code = { value: projectId, state: true }
@@ -226,22 +274,14 @@ const SURRENDER_DATE_KEYS: (keyof SurrenderInfoForm)[] = ['SurrenderDate']
 export function fillTenantFormFromRow(
   row: ManagementTenantInfo | null | undefined
 ): TenantInfoForm {
-  return fillFormFromRow<TenantInfoForm>(
-    row as Record<string, unknown> | undefined,
-    createTenantInfoForm(),
-    TENANT_DATE_KEYS
-  )
+  return fillFormFromRow<TenantInfoForm>(row, createTenantInfoForm(), TENANT_DATE_KEYS)
 }
 
 /** 退租行回填退租表单（任务卡 §6.2.7） */
 export function fillSurrenderFormFromRow(
   row: ManagementSurrenderFields | null | undefined
 ): SurrenderInfoForm {
-  return fillFormFromRow<SurrenderInfoForm>(
-    row as Record<string, unknown> | undefined,
-    createSurrenderInfoForm(),
-    SURRENDER_DATE_KEYS
-  )
+  return fillFormFromRow<SurrenderInfoForm>(row, createSurrenderInfoForm(), SURRENDER_DATE_KEYS)
 }
 
 /**
@@ -268,13 +308,17 @@ export function buildSurrenderUpdatePayload(
   return { ...(row ?? {}), ...surrender }
 }
 
-/** 项目弹窗回填（任务卡 §6.1 修改态） */
+/**
+ * 项目弹窗回填（任务卡 §6.1 修改态）
+ * types 判空按铁律④显式写 `val !== '' && val != null`：后端 Jackson2Object 全局把
+ * null 序列化为 ""，空串同样回落默认态 '0'（在建中），严禁只写 `?? '0'`——"" 不触发 ??
+ */
 export function fillProjectDialogForm(row: ManagementProjectItem): ProjectDialogForm {
   return {
     projectId: row.projectId ?? '',
     projectNo: row.projectNo ?? '',
     projectName: row.projectName ?? '',
-    types: row.types === undefined || row.types === null ? '0' : String(row.types),
+    types: row.types !== '' && row.types != null ? String(row.types) : '0',
     remarks: row.remarks ?? ''
   }
 }
@@ -283,12 +327,31 @@ export function fillProjectDialogForm(row: ManagementProjectItem): ProjectDialog
 /* 四、电费与水费自动计算（任务卡 §6.2.2）                               */
 /* ------------------------------------------------------------------ */
 
-/** 电实用量 = max(本月表底 - 上月表底, 0) */
-export function calcElectricityUsage(powerStart: unknown, powerEnd: unknown): number {
-  return Math.max(toNumber(powerEnd) - toNumber(powerStart), 0)
+/**
+ * 表底数解析（旧 Index.vue:770-777 两个表底输入均为文本）
+ * 返回 null 表示「无有效读数」：空串 / null / undefined / 非有限值一律不参与差值计算
+ * ——后端 Jackson2Object 全局把 null 序列化为 ""，若按 0 参与差值会虚增用量
+ * （AGENTS.md §4 铁律④：显式 val !== '' && val != null 判空，严禁裸写 Number(val)）
+ */
+function parseMeterReading(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
 }
 
-/** 基本电费 = 用量 × 电费价格 */
+/**
+ * 电实用量 = max(本月表底 - 上月表底, 0)
+ * 空串防御：任一侧表底数为空串（未抄表或后端 null -> ""）或非法值时返回 0，
+ * 严禁把空串按 0 参与差值虚增用量
+ */
+export function calcElectricityUsage(powerStart: unknown, powerEnd: unknown): number {
+  const start = parseMeterReading(powerStart)
+  const end = parseMeterReading(powerEnd)
+  if (start === null || end === null) return 0
+  return Math.max(end - start, 0)
+}
+
+/** 基本电费 = 用量 × 电费价格（单价为空串时不计费，按 0） */
 export function calcElectricityBaseFee(usage: number, unitPrice: unknown): number {
   return roundMoney(usage * toNumber(unitPrice))
 }

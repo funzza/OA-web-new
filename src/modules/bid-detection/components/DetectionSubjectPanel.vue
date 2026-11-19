@@ -5,9 +5,16 @@
  * - 列：检测类别 typeName、检测金额 amount、备注 note、状态 finishState、
  *   报告（reportState===1 显示「查看报告」按钮，否则「报告未提交或未通过审核」，旧 :123-126）、
  *   操作（「结束」，finishState===1 时禁用，旧 :128-130）
+ * - 空串防御：reportState / finishState 判等走 detectionPure 显式判空纯函数，
+ *   严禁裸写 Number(val)（后端 Jackson2Object 把 null 序列化为空串，'' 会被转成 0）
  */
 import type { LabCcSubjectItem } from '@/api/bid-detection'
-import { subjectFinishStateText } from '../composables/detectionPure'
+import {
+  isSubjectFinished,
+  isSubjectReportPassed,
+  pickIdValue,
+  subjectFinishStateText
+} from '../composables/detectionPure'
 
 withDefaults(
   defineProps<{
@@ -21,6 +28,13 @@ const emit = defineEmits<{
   (e: 'view-report', subjectId: number | string): void
   (e: 'finish-subject', row: LabCcSubjectItem): void
 }>()
+
+/** 查看指定科目的报告（主键判空：空 seqId 不下发，旧 :124 getSubjectReport(data.item.seqId)） */
+function onViewReport(row: LabCcSubjectItem) {
+  const subjectId = pickIdValue(row.seqId)
+  if (subjectId === null) return
+  emit('view-report', subjectId)
+}
 </script>
 
 <template>
@@ -37,10 +51,10 @@ const emit = defineEmits<{
       <el-table-column label="报告" min-width="180" align="center">
         <template #default="{ row }">
           <el-button
-            v-if="Number(row.reportState) === 1"
+            v-if="isSubjectReportPassed(row.reportState)"
             link
             type="primary"
-            @click="emit('view-report', row.seqId as number)"
+            @click="onViewReport(row)"
           >
             查看报告
           </el-button>
@@ -52,7 +66,7 @@ const emit = defineEmits<{
           <el-button
             link
             type="danger"
-            :disabled="Number(row.finishState) === 1"
+            :disabled="isSubjectFinished(row.finishState)"
             @click="emit('finish-subject', row)"
           >
             结束

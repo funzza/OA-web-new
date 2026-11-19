@@ -109,6 +109,9 @@ function applyDetail(detail: BidDetail) {
   // 主键类字段保留后端原始类型（旧直接赋 res.data 原值）
   form.bidId = detail.bidId ?? ''
   form.wfInstId = detail.wfInstId ?? ''
+  // 省内外标志：后端 StmBid.isProvince（StmBid.java:51-52）随详情返回，
+  // 旧 Edit.vue:574-578 通用回填 + :686-688 展平提交，新前端原样往返保持载荷形状
+  form.isProvince = detail.isProvince ?? ''
   form.province = detail.province ?? ''
   form.city = detail.city ?? ''
   form.applyMan = detail.registrant ?? ''
@@ -120,7 +123,9 @@ function applyDetail(detail: BidDetail) {
   form.otherRequest = toText(detail.otherRequest)
   form.projectOverview = toText(detail.projectOverview)
   form.biddingUrl = toText(detail.biddingUrl)
-  form.qualiRequest = toText(detail.qualiRequest)
+  // qualiRequest 保真：后端无该列（quali_request 仅存于 StmDepositPay.java:45-46），
+  // 旧 Edit.vue:103-111 资质要求模板整块注释、恒为空串，故详情不回填，
+  // 仅由 createBidFormModel() 初始化为 '' 并随提交体展平携带（旧 :679-710）
   form.applyManName = toText(detail.registrantName)
 
   // 费用支出明细（旧 :565-569）
@@ -138,7 +143,7 @@ function applyDetail(detail: BidDetail) {
 
   // 项目所在地（旧 :553 触发城市联动；province/city 已在上面赋原值）
   if (form.province !== '' && form.province !== null && form.province !== undefined) {
-    void loadCities(form.province as number | string)
+    void loadCities(form.province)
   }
 
   // 项目分类「其他」拆分回填（LI-109③）
@@ -165,14 +170,50 @@ async function getProject() {
   }
 }
 
-/** 表单字段更新 */
-function handleUpdateField(field: keyof BidFormModel, value: unknown) {
-  ;(form as Record<string, unknown>)[field] = value
+/** 全字段重置（AGENTS.md 铁律5：严禁残留上一条记录的 id/子表/附件） */
+function resetFormState() {
+  Object.assign(form, createBidFormModel())
+  Object.assign(outfee, createBidOutfeeModel())
+  Object.assign(wfBaseMsg, createBidWfBaseMsgModel())
+  attachs.value = []
+  sealUses.value = []
+  licUses.value = []
+  cities.value = []
+  isOtherProject.value = false
+  otherProjectCate.value = ''
 }
 
-/** 费用明细字段更新 */
+/** 同路由 ?bidId= 切换：先全字段重置再重载（SPA 同路由不重筑组件，防旧快照反向覆盖） */
+watch(
+  () => route.query.bidId,
+  () => {
+    resetFormState()
+    void getProject()
+  }
+)
+
+/** 表单字段更新（字段联合 + 分组收窄，清除字符串键弱类型映射） */
+function handleUpdateField(field: keyof BidFormModel, value: unknown) {
+  switch (field) {
+    // 主键与区域 ID 保留后端 Long 原始类型（number | string 联合）
+    case 'bidId':
+    case 'wfInstId':
+    case 'isProvince':
+    case 'province':
+    case 'city':
+    case 'applyMan':
+      form[field] = typeof value === 'number' || typeof value === 'string' ? value : ''
+      break
+    // 文本类字段收敛为字符串；null/undefined 归一为空串（防 Jackson null→"" 之外的裸空值）
+    default:
+      form[field] = value === null || value === undefined ? '' : String(value)
+      break
+  }
+}
+
+/** 费用明细字段更新（BidOutfeeModel 全为字符串字段，空值归一为空串） */
 function handleOutfeeUpdateField(field: keyof BidOutfeeModel, value: unknown) {
-  ;(outfee as Record<string, unknown>)[field] = value
+  outfee[field] = value === null || value === undefined ? '' : String(value)
 }
 
 /** 附件更新 */

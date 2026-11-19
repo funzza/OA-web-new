@@ -11,6 +11,8 @@
  * 字段英文键名为任务卡定义（旧代码无此字段），已在 docs/checklists/management.md
  * 第三/八/九节登记，待主控与遗留服务核定。
  * 联动（任务卡 §3）：实际应退金额 = 押金应退 - 水电物业结清扣款 - 违约扣款（最低 0）。
+ * T-0069 返工：tenantRows 回填与联动 watch 加 hydrating 守卫 + sync flush，
+ * 严防切空/换项目时把空值折算为 '0' 脏状态。
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -47,21 +49,48 @@ const readOnly = computed(() => props.isScan || !props.editMode)
 const form = reactive(createSurrenderInfoForm())
 const saving = ref(false)
 
-/** 租户行变化时回填退租表单 */
+/**
+ * 程序回填/重置守卫标记（T-0069 返工 P1-2，语义同 useLedgerSection.hydrating：
+ * 思路见 docs/legacy-issues.md LI-059「初始化守卫标记」）
+ * tenantRows 回填期间为 true，同步赋值窗口内的联动 watch 据此跳过重算，
+ * 严防「切空/换项目」时把空值折算为 '0' 脏状态；业务代码严禁写入本标记。
+ */
+const hydrating = ref(false)
+
+/**
+ * 租户行变化时回填退租表单
+ * hydrating 守卫（T-0069 返工 P1-2）：回填窗口内联动 watch 不重算，历史行上持久化的
+ * 派生值不被反向覆写；无租户行（切空/新项目未载入）时各字段回落初始空串 ''，
+ * 严禁折算为 '0'。
+ * 回填完成（守卫窗口外）后对「实际应退金额」按公式带出：该字段模板为 disabled 的
+ * 自动计算项（placeholder=自动计算），无手工输入路径，故不存在反向覆盖用户输入；
+ * 无租户行时直接返回，保持空串。
+ */
 watch(
   () => props.tenantRows,
   (rows) => {
+    hydrating.value = true
     Object.assign(form, fillSurrenderFormFromRow(rows[0]))
+    hydrating.value = false
+    if (rows.length === 0) return
+    Object.assign(form, calcSurrenderRefund(form))
   },
   { immediate: true }
 )
 
-/** 实际应退金额联动（任务卡 §3） */
+/**
+ * 实际应退金额联动（任务卡 §3）
+ * hydrating 守卫 + { flush: 'sync' }：tenantRows 回填窗口内不触发重算（防 '0' 脏状态），
+ * 仅用户实际编辑押金应退/结清扣款/违约扣款后才重算。sync flush 是必须的——默认 pre
+ * flush 的联动 watch 要到 Object.assign 之后的微任务才跑，届时守卫标记已被复位。
+ */
 watch(
   () => [form.DepositRefundable, form.UtilitySettlementDeduction, form.BreachDeduction],
   () => {
+    if (hydrating.value) return
     Object.assign(form, calcSurrenderRefund(form))
-  }
+  },
+  { flush: 'sync' }
 )
 
 /** 保存退租信息（整行回传 management_update.php，旧 onSubmit 语义） */

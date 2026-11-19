@@ -12,6 +12,8 @@
  * 总月数 = 停放起止月数；应缴金额 =（机动车 + 非机动车月租费）× 总月数；应缴合计 = 应缴金额。
  * 任务卡 §6.2.5 另列的临停收入/月卡收入/线上现金明细/登记人旧代码无对应字段，
  * 未臆造键名（已在 docs/checklists/management.md 第八节登记）。
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0069 铁律② 移除 append-to-body=false），
+ * 防 SPA 切路由卸载时 parentNode 空指针锁死 <router-view />。
  */
 import { onMounted, toRef, watch } from 'vue'
 import {
@@ -35,22 +37,40 @@ import {
 const props = defineProps<{ projectId: string; isScan: boolean }>()
 
 // 显式双泛型：行类型取接口契约、表单类型取模块表单（避免推断回落为行类型）
-const { loading, list, dialogVisible, saving, form, openCreate, openEdit, save, remove, load } =
-  useLedgerSection<ManagementParkingFeeStatItem, ParkingFeeStatForm>(
-    {
-      select: selectParkingFeeStatApi,
-      insert: insertParkingFeeStatApi,
-      update: updateParkingFeeStatApi,
-      remove: deleteParkingFeeStatApi
-    },
-    {
-      projectId: toRef(props, 'projectId'),
-      createForm: createParkingFeeStatForm,
-      dateKeys: PARKING_FEE_STAT_DATE_KEYS
-    }
-  )
+const {
+  loading,
+  list,
+  dialogVisible,
+  saving,
+  form,
+  hydrating,
+  openCreate,
+  openEdit,
+  save,
+  remove,
+  load
+} = useLedgerSection<ManagementParkingFeeStatItem, ParkingFeeStatForm>(
+  {
+    select: selectParkingFeeStatApi,
+    insert: insertParkingFeeStatApi,
+    update: updateParkingFeeStatApi,
+    remove: deleteParkingFeeStatApi
+  },
+  {
+    projectId: toRef(props, 'projectId'),
+    createForm: createParkingFeeStatForm,
+    dateKeys: PARKING_FEE_STAT_DATE_KEYS
+  }
+)
 
-/** 月数与应缴金额联动（停放起止或月租费变化时自动带出） */
+/**
+ * 月数与应缴金额联动（停放起止或月租费变化时自动带出）
+ * hydrating 守卫（T-0069 返工 P1-2）：openCreate/openEdit/项目切换全量重置表单期间
+ * 不触发重算，防止行上持久化值（或新增态初始空串 ''）被反向覆写为 '0'；
+ * 仅用户实际编辑起止时间/月租费后才重算。
+ * 必须 { flush: 'sync' }：默认 pre flush 的联动 watch 要到 Object.assign 之后的微任务
+ * 才跑，届时守卫标记已被复位，只有 sync flush 才能让守卫在同步赋值窗口内生效。
+ */
 watch(
   () => [
     form.ParkingTimeNow,
@@ -59,8 +79,10 @@ watch(
     form.MonthlyRentalFeeForNonMotorVehicles
   ],
   () => {
+    if (hydrating.value) return
     Object.assign(form, calcParkingFeeAmounts(form))
-  }
+  },
+  { flush: 'sync' }
 )
 
 /** 空值展示 /（对齐旧模板习惯） */
@@ -103,7 +125,6 @@ onMounted(load)
       title="停车费统计"
       width="640px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="save"
     >
       <el-form label-width="170px">

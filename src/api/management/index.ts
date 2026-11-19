@@ -17,7 +17,7 @@ import type {
   ManagementCarportItem,
   ManagementElectricityFeeItem,
   ManagementLegacyFormPayload,
-  ManagementLegacyListResult,
+  ManagementLegacyListResponse,
   ManagementParkingCardItem,
   ManagementParkingFeeStatItem,
   ManagementProjectItem,
@@ -34,7 +34,9 @@ export type {
   ManagementElectricityFeeItem,
   ManagementLegacyFormField,
   ManagementLegacyFormPayload,
+  ManagementLegacyListResponse,
   ManagementLegacyListResult,
+  ManagementNumericValue,
   ManagementParkingCardItem,
   ManagementParkingFeeStatItem,
   ManagementProjectItem,
@@ -77,8 +79,8 @@ export function resolveManagementUrl(endpoint: string): string {
  */
 export function selectManagementProjectApi(
   params: ManagementProjectQuery
-): Promise<ManagementLegacyListResult<ManagementProjectItem>> {
-  return http.post<ManagementLegacyListResult<ManagementProjectItem>>(
+): Promise<ManagementLegacyListResponse<ManagementProjectItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementProjectItem>>(
     resolveManagementUrl('management_select.php'),
     params
   )
@@ -113,8 +115,8 @@ export function deleteManagementProjectApi(projectId: string | number): Promise<
  */
 export function selectManagementTenantApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementTenantInfo>> {
-  return http.post<ManagementLegacyListResult<ManagementTenantInfo>>(
+): Promise<ManagementLegacyListResponse<ManagementTenantInfo>> {
+  return http.post<ManagementLegacyListResponse<ManagementTenantInfo>>(
     resolveManagementUrl('management_select1.php'),
     projectId
   )
@@ -145,8 +147,8 @@ export async function importManagementTenantApi(file: File): Promise<unknown> {
 /** 电费列表：POST /management_consumption_select.php，裸 projectId（旧 Index.vue:2171） */
 export function selectElectricityFeeApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementElectricityFeeItem>> {
-  return http.post<ManagementLegacyListResult<ManagementElectricityFeeItem>>(
+): Promise<ManagementLegacyListResponse<ManagementElectricityFeeItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementElectricityFeeItem>>(
     resolveManagementUrl('management_consumption_select.php'),
     projectId
   )
@@ -182,8 +184,8 @@ export function deleteElectricityFeeApi(id: string | number): Promise<unknown> {
 /** 水费列表：POST /management_water_select.php，裸 projectId（旧 Index.vue:2186） */
 export function selectWaterFeeApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementWaterFeeItem>> {
-  return http.post<ManagementLegacyListResult<ManagementWaterFeeItem>>(
+): Promise<ManagementLegacyListResponse<ManagementWaterFeeItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementWaterFeeItem>>(
     resolveManagementUrl('management_water_select.php'),
     projectId
   )
@@ -217,8 +219,8 @@ export function deleteWaterFeeApi(id: string | number): Promise<unknown> {
 /** 车位列表：POST /management_car_select.php，裸 projectId（旧 Index.vue:2154） */
 export function selectCarportApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementCarportItem>> {
-  return http.post<ManagementLegacyListResult<ManagementCarportItem>>(
+): Promise<ManagementLegacyListResponse<ManagementCarportItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementCarportItem>>(
     resolveManagementUrl('management_car_select.php'),
     projectId
   )
@@ -252,8 +254,8 @@ export function deleteCarportApi(id: string | number): Promise<unknown> {
 /** 租金列表：POST /management_zjdj_select.php，裸 projectId（旧 Index.vue:2230） */
 export function selectRentRegisterApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementRentRegisterItem>> {
-  return http.post<ManagementLegacyListResult<ManagementRentRegisterItem>>(
+): Promise<ManagementLegacyListResponse<ManagementRentRegisterItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementRentRegisterItem>>(
     resolveManagementUrl('management_zjdj_select.php'),
     projectId
   )
@@ -287,8 +289,8 @@ export function deleteRentRegisterApi(id: string | number): Promise<unknown> {
 /** 停车费统计列表：POST /management_parkingfees_select.php，裸 projectId（旧 Index.vue:2215） */
 export function selectParkingFeeStatApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementParkingFeeStatItem>> {
-  return http.post<ManagementLegacyListResult<ManagementParkingFeeStatItem>>(
+): Promise<ManagementLegacyListResponse<ManagementParkingFeeStatItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementParkingFeeStatItem>>(
     resolveManagementUrl('management_parkingfees_select.php'),
     projectId
   )
@@ -322,8 +324,8 @@ export function deleteParkingFeeStatApi(id: string | number): Promise<unknown> {
 /** 停车卡列表：POST /management_parking_select.php，裸 projectId（旧 Index.vue:2201） */
 export function selectParkingCardApi(
   projectId: string | number
-): Promise<ManagementLegacyListResult<ManagementParkingCardItem>> {
-  return http.post<ManagementLegacyListResult<ManagementParkingCardItem>>(
+): Promise<ManagementLegacyListResponse<ManagementParkingCardItem>> {
+  return http.post<ManagementLegacyListResponse<ManagementParkingCardItem>>(
     resolveManagementUrl('management_parking_select.php'),
     projectId
   )

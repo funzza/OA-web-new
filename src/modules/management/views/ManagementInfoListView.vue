@@ -17,6 +17,8 @@
  * 旧 getDetail 往 management_select.php POST 字符串 '1'、搜索字段从未随请求发送、
  * 删除传裸 serialNumber；新仓按任务卡以 { projectName, pageNo, pageSize } 查询、
  * 以 { projectId } 删除、弹窗提交 projectNo/projectName/types/remarks。
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0069 铁律② 移除 append-to-body=false），
+ * 防 SPA 切路由卸载时 parentNode 空指针锁死 <router-view />。
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -257,7 +259,6 @@ onMounted(loadData)
       title="租客项目"
       width="520px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="saveDialog"
     >
       <el-form label-width="90px">

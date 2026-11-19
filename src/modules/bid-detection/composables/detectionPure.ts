@@ -120,11 +120,77 @@ export function buildFinishProjectConfirmMessage(): string {
 /**
  * 结束科目确认文案（旧 detail.vue:396-407）
  * reportState 为 0（无已通过审核报告）时使用加强提示文案
+ * 空串防御：旧 detail.vue:402 为 reportState === 0 严格判等，后端 Jackson2Object
+ * 会把 null 序列化为空串，严禁裸写 Number(reportState) === 0（'' 会被转成 0 误落加强分支），
+ * 必须显式判空后再比较
  */
 export function buildFinishSubjectConfirmMessage(reportState: unknown): string {
   const unFinishReportMsg =
     '该类别下没有已通过审核的检测报告，结束后将无法继续提交该项目下该类别检测合同审批流程，请确认是否结束该检测服务'
   const finishReportMsg =
     '结束后将无法继续提交该项目下该类别检测合同审批流程，请确认是否结束该检测服务'
-  return Number(reportState) === 0 ? unFinishReportMsg : finishReportMsg
+  const noPassedReport = reportState !== '' && reportState != null && Number(reportState) === 0
+  return noPassedReport ? unFinishReportMsg : finishReportMsg
+}
+
+/* ------------------------------------------------------------------ */
+/* 四、空串防御与判空纯函数（AGENTS.md §4-4：后端 null -> "" 隐形陷阱）      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 状态旗标判等（是否已结束 / 是否已有通过审核的报告）
+ * 旧 index.vue:85-86,90 与 detail.vue:119-120,124,129 均为严格判等；
+ * 后端 Jackson2Object 全局把 null 序列化为空串，故必须先显式跳过空串与空值，
+ * 严禁裸写 Number(val) === 1（'' 会被转成 0）或 val ?? fallback（'' 不触发 ??）
+ */
+function isStateFlagOn(value: unknown): boolean {
+  return value !== '' && value != null && Number(value) === 1
+}
+
+/** 检测项目是否已结束（列表「结束项目」禁用与项目状态文案，旧 index.vue:85-86/90） */
+export function isDetectionProjectFinished(value: unknown): boolean {
+  return isStateFlagOn(value)
+}
+
+/** 检测科目是否已结束（科目面板「结束」禁用，旧 detail.vue:119-120/129） */
+export function isSubjectFinished(value: unknown): boolean {
+  return isStateFlagOn(value)
+}
+
+/** 检测科目是否已有通过审核的报告（旧 detail.vue:124：reportState === 1 才显示「查看报告」） */
+export function isSubjectReportPassed(value: unknown): boolean {
+  return isStateFlagOn(value)
+}
+
+/**
+ * 主键 / 外键 / 附件 id 判空取真值（分页与主键判空）
+ * 后端 Jackson2Object 全局把 null 序列化为空串，空串与 null/undefined 一律视为空值；
+ * 返回 null 表示空值（调用方据此跳过请求，避免把 '' 当成 0 或主键下发），
+ * 非空时原样保留数字或字符串形态（接口契约零擅改）
+ */
+export function pickIdValue(value: unknown): number | string | null {
+  if (value === '' || value === null || value === undefined) return null
+  return typeof value === 'number' ? value : String(value)
+}
+
+/**
+ * 筛选条件写入归一：Element Plus 清除下拉 / 日期控件时下发 null 或 undefined，
+ * 统一归一为空串，保证查询载荷与旧前端 obj2String（util.js:633-638）同形——
+ * 键恒在且空值以空串提交，切换条件 / 清空时不留 null 脏状态
+ */
+export function normalizeDetectionFilterValue(value: unknown): string {
+  return value === null || value === undefined ? '' : String(value)
+}
+
+/** 分页总数判空（Jackson null -> ""；空值按 0 条处理，严禁裸写 Number(val)） */
+export function toPageTotal(value: unknown): number {
+  return value !== '' && value != null ? Number(value) : 0
+}
+
+/**
+ * 分页列表判空（Jackson null -> ""：空串与 null/undefined 一律按空数组处理，
+ * 严禁只写 val ?? fallback——空串不会触发 ??）
+ */
+export function toRecordList<T>(value: T[] | string | null | undefined): T[] {
+  return Array.isArray(value) ? value : []
 }

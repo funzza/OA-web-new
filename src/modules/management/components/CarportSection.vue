@@ -9,6 +9,8 @@
  * LI-110①：旧硬编码 https://192.168.3.247:443/management_car_*.php 收敛至 src/api/management。
  * 任务卡 §6.2.3 另列的月租标准/租赁起止日期/应收实收/缴费日期旧代码无对应字段，
  * 未臆造键名（已在 docs/checklists/management.md 第八节登记）。
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0069 铁律② 移除 append-to-body=false），
+ * 防 SPA 切路由卸载时 parentNode 空指针锁死 <router-view />。
  */
 import { onMounted, toRef } from 'vue'
 import {
@@ -78,7 +80,6 @@ onMounted(load)
       title="车位登记"
       width="560px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="save"
     >
       <el-form label-width="110px">

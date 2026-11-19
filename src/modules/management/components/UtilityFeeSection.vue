@@ -16,6 +16,10 @@
  * 联动计算（任务卡 §6.2.2；旧代码无任何计算 watch，公式见 useManagementPure 文件头）：
  * 电实用量 = 本月表底 - 上月表底；总余额（基本电费）= 用量 × 电费价格；总结余 = 总余额。
  * 水表旧仅有抄表日期无表底数字段，水费各项保持手工输入。
+ * T-0069 返工：电费联动 watch 加 hydrating 守卫 + sync flush（回填/重置窗口不覆写 '0'），
+ * 并补 projectId 切换的全量重置与重载（铁律⑤）。
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0069 铁律② 移除 append-to-body=false），
+ * 防 SPA 切路由卸载时 parentNode 空指针锁死 <router-view />。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -39,7 +43,8 @@ import {
   fillFormFromRow,
   formatCellText,
   isEditRow,
-  normalizeLegacyList
+  normalizeLegacyList,
+  readSerialNumber
 } from '../composables/useManagementPure'
 import {
   createElectricityFeeForm,
@@ -59,18 +64,32 @@ const props = defineProps<{
   feeKind: 'power' | 'water'
 }>()
 
+/** 水电两账种行数据（电费/水费响应行；列表为二者之一的运行态联合） */
+type UtilityFeeRow = ManagementElectricityFeeItem | ManagementWaterFeeItem
+
+/** 水电两账种弹窗表单（保存时按当前账种取其一，字段以旧 formData1/formData5 为准） */
+type UtilityFeeForm = ElectricityFeeForm | WaterFeeForm
+
 const isPower = computed(() => props.feeKind === 'power')
 const columns = computed(() => (isPower.value ? ELECTRICITY_FEE_COLUMNS : WATER_FEE_COLUMNS))
 
 const loading = ref(false)
 const powerList = ref<ManagementElectricityFeeItem[]>([])
 const waterList = ref<ManagementWaterFeeItem[]>([])
-const list = computed(() => (isPower.value ? powerList.value : waterList.value))
+const list = computed<UtilityFeeRow[]>(() => (isPower.value ? powerList.value : waterList.value))
 
 const dialogVisible = ref(false)
 const saving = ref(false)
 const powerForm = reactive(createElectricityFeeForm())
 const waterForm = reactive(createWaterFeeForm())
+
+/**
+ * 程序回填/重置守卫标记（T-0069 返工 P1-2，语义同 useLedgerSection.hydrating：
+ * 思路见 docs/legacy-issues.md LI-059「初始化守卫标记」）
+ * openCreate / openEdit / 项目切换三处全量重置表单期间为 true，同步赋值窗口内的
+ * 联动 watch 据此跳过重算；业务代码严禁写入本标记。
+ */
+const hydrating = ref(false)
 
 async function load() {
   if (!props.projectId) return
@@ -90,16 +109,21 @@ async function load() {
 
 /** 新增：重置当前账种表单（旧 onhydropower/onwater） */
 function openCreate() {
+  // 守卫窗口：全量重置期间联动 watch 不重算，新增弹窗的派生字段保持工厂初始空串 ''
+  hydrating.value = true
   if (isPower.value) {
     Object.assign(powerForm, createElectricityFeeForm())
   } else {
     Object.assign(waterForm, createWaterFeeForm())
   }
+  hydrating.value = false
   dialogVisible.value = true
 }
 
 /** 编辑：行值回填当前账种表单（旧 rowClicked1/rowClicked5 + up* 组合行为） */
-function openEdit(row: Record<string, unknown>) {
+function openEdit(row: UtilityFeeRow) {
+  // 守卫窗口：行上持久化的派生值（如手工微调过的总结余、缺表底的历史行）不被覆写为 '0'
+  hydrating.value = true
   if (isPower.value) {
     Object.assign(
       powerForm,
@@ -111,12 +135,13 @@ function openEdit(row: Record<string, unknown>) {
       fillFormFromRow<WaterFeeForm>(row, createWaterFeeForm(), WATER_DATE_KEYS)
     )
   }
+  hydrating.value = false
   dialogVisible.value = true
 }
 
 /** 保存：serialNumber 判定 insert/update，载荷为旧嵌套线格式（旧 onhydropowerOk/onwaterOk） */
 async function save() {
-  const currentForm: Record<string, unknown> = isPower.value ? { ...powerForm } : { ...waterForm }
+  const currentForm: UtilityFeeForm = isPower.value ? { ...powerForm } : { ...waterForm }
   const payload = buildLedgerPayload(currentForm, props.projectId)
   saving.value = true
   try {
@@ -140,7 +165,7 @@ async function save() {
 }
 
 /** 删除：确认后传裸 serialNumber（旧 onhydropowerDelete/onwaterDelete） */
-async function remove(row: Record<string, unknown>) {
+async function remove(row: UtilityFeeRow) {
   try {
     await ElMessageBox.confirm('您确认删除该条信息吗？', '提示', {
       confirmButtonText: '确认',
@@ -150,7 +175,7 @@ async function remove(row: Record<string, unknown>) {
   } catch {
     return
   }
-  const id = row.serialNumber as string | number
+  const id = readSerialNumber(row)
   if (isPower.value) {
     await deleteElectricityFeeApi(id)
   } else {
@@ -160,11 +185,40 @@ async function remove(row: Record<string, unknown>) {
   await load()
 }
 
-/** 电费联动计算（任务卡 §6.2.2） */
+/**
+ * 电费联动计算（任务卡 §6.2.2）
+ * hydrating 守卫 + { flush: 'sync' }（T-0069 返工 P1-2）：openCreate/openEdit/项目切换
+ * 全量重置表单期间不触发重算，防止回填的持久化派生值（或新增态初始空串 ''）被反向
+ * 覆写为 '0'；仅用户实际编辑表底数/电费价格后才重算。sync flush 是必须的——默认 pre
+ * flush 的联动 watch 要到 Object.assign 之后的微任务才跑，届时守卫标记已被复位。
+ */
 watch(
   () => [powerForm.PowerStart, powerForm.PowerEnd, powerForm.PowerConsumptionCost],
   () => {
+    if (hydrating.value) return
     Object.assign(powerForm, calcElectricityFeeTotals(powerForm))
+  },
+  { flush: 'sync' }
+)
+
+/**
+ * 同路由 ?projectId= 切换（AGENTS.md §4 铁律⑤，T-0069 返工 P1-1）：
+ * SPA 同路由切换不重筑组件，先清空两账种列表、关闭弹窗并按工厂函数全量重置表单，
+ * 再按新项目重查，严禁残留上一条项目的列表数据与弹窗表单（跨项目串改风险）。
+ * 非 immediate：首载由 onMounted(load) 负责。
+ */
+watch(
+  () => props.projectId,
+  (next) => {
+    powerList.value = []
+    waterList.value = []
+    dialogVisible.value = false
+    hydrating.value = true
+    Object.assign(powerForm, createElectricityFeeForm())
+    Object.assign(waterForm, createWaterFeeForm())
+    hydrating.value = false
+    if (!next) return
+    void load()
   }
 )
 
@@ -208,7 +262,6 @@ onMounted(load)
       :title="isPower ? '电费登记' : '水费登记'"
       width="640px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="save"
     >
       <!-- 电费登记表单（旧 Index.vue:753-808 formData1） -->

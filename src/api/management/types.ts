@@ -11,22 +11,49 @@
  * 保存函数直接 POST 整个 this.form*，如 :1665-1709 等六个 on*Ok）。
  * 租户 management_update.php 为旧整行扁平回传（Index.vue:1635-1636）。
  * insert/update 判定（serialNumber 非空走 update）与保存前 code = projectId 语义不变。
+ * 列表响应统一按 ManagementLegacyListResponse<T>（{ data/total/pages } 或行数组直返）声明，
+ * 无任何索引签名兜底：字段名与可空性均以旧页面表单/列定义逐键核对为准。
  */
 
-/** 遗留 PHP 服务分页响应（旧页面读取 res.data / res.total / res.pages） */
+/** 遗留 PHP 服务分页响应（旧页面读取 res.data / res.total / res.pages，Index.vue:2157-2159 等） */
 export interface ManagementLegacyListResult<T> {
   data?: T[] | T
-  total?: number
-  pages?: number
-  [key: string]: unknown
+  /**
+   * 总行数（可空：后端 Jackson2Object 全局把 null 序列化为 ""（AGENTS.md §4 铁律④），
+   * 旧 PHP 端点亦可能不返回该字段，故放宽为 ManagementNumericValue | null；
+   * 缺省判定统一交 normalizeLegacyList 的 isAbsentPageValue 显式判空后回退 list.length）
+   */
+  total?: ManagementNumericValue | null
+  /**
+   * 总页数（可空：同 total，Jackson2Object 全局 null -> ""，
+   * 缺省时按 pageSize 计算，严禁把 '' 折算为 0 页）
+   */
+  pages?: ManagementNumericValue | null
 }
 
 /**
+ * 遗留 PHP 数值字段取值
+ * 旧库数值列（表底数、单价、金额、月数、主键 serialNumber、项目编码 code 等）可能原样
+ * 返回数字，也可能返回数字字符串；新增/编辑态为旧文本输入（b-form-input /
+ * el-input）写入的字符串。表单模型与行数据统一按 字符串|数字 表达，
+ * 回填时保留原值，不改写序列化类型（AGENTS.md §6 接口契约零擅改）。
+ */
+export type ManagementNumericValue = string | number
+
+/**
+ * 遗留 PHP 列表响应（旧代码统一读 res.data/res.total/res.pages；部分端点实测直接
+ * 返回行数组（任务卡 §6.1「兼容 data 数组或数组直返」），故联合表达两种形态，
+ * 归一化统一交 normalizeLegacyList 处理）
+ */
+export type ManagementLegacyListResponse<T> = ManagementLegacyListResult<T> | T[]
+
+/**
  * 旧系统表单字段包装（Index.vue:1149-1443 formData/formData1~form5 逐字段定义）
- * value 为字段值（旧全为文本输入，载荷即字符串），state 旧恒为 true。
+ * value 为字段值（旧全为文本输入，载荷即字符串；保存前 code 赋 projectId，
+ * 路由 query 可能为字符串或数字），state 旧恒为 true。
  */
 export interface ManagementLegacyFormField {
-  value: unknown
+  value: string | number
   state: boolean
 }
 
@@ -49,10 +76,14 @@ export interface ManagementProjectItem {
   projectId?: string | number
   projectNo?: string
   projectName?: string
-  /** 项目状态：0→在建中，1→已完结 */
-  types?: string | number
+  /**
+   * 项目状态：0→在建中，1→已完结
+   * 可空：旧 PHP 管理服务该列允许 NULL，且后端 Jackson2Object 全局把 null 序列化为 ""
+   * （AGENTS.md §4 铁律④）。消费点必须显式 `val !== '' && val != null` 判空——
+   * fillProjectDialogForm 已按此口径回落默认态 '0'，展示侧 formatProjectTypeText 收 unknown
+   */
+  types?: string | number | null
   remarks?: string
-  [key: string]: unknown
 }
 
 /** 租客项目查询参数（任务卡 §6.1：请求体含 projectName、pageNo、pageSize） */
@@ -75,7 +106,9 @@ export interface ManagementProjectPayload {
 /* 二、租户信息（management_select1/update/import，旧 Index.vue:1126-1147）*/
 /* ------------------------------------------------------------------ */
 
-/** 退租信息字段（任务卡 §6.2.7 定义，旧代码无此字段，随租户整行回传） */
+/**
+ * 退租信息字段（任务卡 §6.2.7 定义，旧代码无此字段，随租户整行回传）
+ */
 export interface ManagementSurrenderFields {
   SurrenderDate?: string
   SurrenderReason?: string
@@ -84,15 +117,36 @@ export interface ManagementSurrenderFields {
   BreachDeduction?: string | number
   ActualRefundAmount?: string | number
   RefundAccount?: string
-  SurrenderStatus?: string | number
+  SurrenderStatus?: string
 }
 
-/** 租户信息行（旧 Index.vue:1126-1147 formData0 + management_select1.php 响应整行） */
+/**
+ * 租户信息行（旧 Index.vue:1126-1147 formData0 + management_select1.php 响应整行）
+ * 含合同历史记录列字段（旧 type=10 fields，Index.vue:1495-1512：同一响应行复用为
+ * 只读历史表，字段名与旧列定义逐键一致）
+ */
 export interface ManagementTenantInfo extends ManagementSurrenderFields {
   serialNumber?: string | number
+  /**
+   * 唯一编码（项目编码）：旧 Index.vue:1510 合同历史记录列定义 {key: 'code', label: '唯一编码'}
+   * 与各台账行同源携带；旧 managementinfo 保存前 code = projectId（Index.vue:1681 等 10 处），
+   * 故租户行同样可能带回该键（AGENTS.md §6 接口契约零擅改）
+   */
+  code?: string | number
   UnitName?: string
+  contacts?: string
   Contacts?: string
   ContactsPhone?: string
+  ContractSigningDate?: string
+  PowerConsumption?: string
+  TenantArea?: string | number
+  TenantDeposit?: string | number
+  LegalRepresentative?: string
+  BusinessScope?: string
+  DateOfEstablishment?: string
+  RegistrationAuthority?: string
+  UnifiedSocialCreditCode?: string
+  CompanyRegisteredAddress?: string
   RentDeposit?: string | number
   ContractSigningTime?: string
   ContractExpirationDate?: string
@@ -110,7 +164,6 @@ export interface ManagementTenantInfo extends ManagementSurrenderFields {
   RentingTermination?: string
   VehicleFeeAgreement?: string
   Notes?: string
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -132,7 +185,6 @@ export interface ManagementElectricityFeeItem {
   Balance?: string | number
   MonthBalance?: string | number
   code?: string | number
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -151,7 +203,6 @@ export interface ManagementWaterFeeItem {
   /** 备注列旧键名为 PowerConsumption（旧 :1482 列定义） */
   PowerConsumption?: string
   code?: string | number
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -165,7 +216,6 @@ export interface ManagementCarportItem {
   ContactsPhone?: string
   notes?: string
   code?: string | number
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -183,7 +233,6 @@ export interface ManagementRentRegisterItem {
   receipt?: string
   state?: string
   code?: string | number
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -206,7 +255,6 @@ export interface ManagementParkingFeeStatItem {
   PaidAmount?: string | number
   notes?: string
   code?: string | number
-  [key: string]: unknown
 }
 
 /* ------------------------------------------------------------------ */
@@ -222,5 +270,4 @@ export interface ManagementParkingCardItem {
   AmountOfMoney?: string | number
   WhetherToTransferToFinance?: string
   code?: string | number
-  [key: string]: unknown
 }

@@ -32,17 +32,16 @@ export function readBidQueryCache(): Partial<BidManageQuery> {
  */
 export function updateBidQueryCache(query: BidManageQuery): void {
   const cached = readBidQueryCache()
-  const next: Record<string, unknown> = { ...cached }
-  for (const [key, value] of Object.entries(query)) {
-    next[key] = value
-  }
+  // next 精确定义为 Partial<BidManageQuery>（查询条件全集类型），清除字符串键弱类型映射；
+  // 展开合并等价于旧逐键写入：缓存旧键在前、本次查询键覆盖（旧 :244-247 语义）
+  const next: Partial<BidManageQuery> = { ...cached, ...query }
   swStorage.set(QUERY_CACHE_KEY, next)
 }
 
 /** 读取列表数据缓存（旧 getProjectPageDataCache('manage')，无缓存返回空列表） */
 export function readBidPageDataCache(): BidPageItem[] {
   const cached = swStorage.get<{ list?: BidPageItem[] }>(PAGE_DATA_CACHE_KEY)
-  return Array.isArray(cached?.list) ? (cached?.list as BidPageItem[]) : []
+  return Array.isArray(cached?.list) ? cached.list : []
 }
 
 /** 更新列表数据缓存（旧 updateProjectPageDataCache） */

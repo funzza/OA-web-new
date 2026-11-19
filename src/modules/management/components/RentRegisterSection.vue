@@ -9,6 +9,8 @@
  * 载荷为旧嵌套 { 字段: { value, state: true } } 线格式（AGENTS.md §6 原样保留）。
  * 联动（任务卡 §3，旧代码无计算逻辑）：未收金额 = max(租金 - 已收金额, 0)，
  * 公式已在 docs/checklists/management.md 第八节登记。
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0069 铁律② 移除 append-to-body=false），
+ * 防 SPA 切路由卸载时 parentNode 空指针锁死 <router-view />。
  */
 import { onMounted, toRef, watch } from 'vue'
 import {
@@ -32,27 +34,47 @@ import {
 const props = defineProps<{ projectId: string; isScan: boolean }>()
 
 // 显式双泛型：行类型取接口契约、表单类型取模块表单（避免推断回落为行类型）
-const { loading, list, dialogVisible, saving, form, openCreate, openEdit, save, remove, load } =
-  useLedgerSection<ManagementRentRegisterItem, RentRegisterForm>(
-    {
-      select: selectRentRegisterApi,
-      insert: insertRentRegisterApi,
-      update: updateRentRegisterApi,
-      remove: deleteRentRegisterApi
-    },
-    {
-      projectId: toRef(props, 'projectId'),
-      createForm: createRentRegisterForm,
-      dateKeys: RENT_DATE_KEYS
-    }
-  )
+const {
+  loading,
+  list,
+  dialogVisible,
+  saving,
+  form,
+  hydrating,
+  openCreate,
+  openEdit,
+  save,
+  remove,
+  load
+} = useLedgerSection<ManagementRentRegisterItem, RentRegisterForm>(
+  {
+    select: selectRentRegisterApi,
+    insert: insertRentRegisterApi,
+    update: updateRentRegisterApi,
+    remove: deleteRentRegisterApi
+  },
+  {
+    projectId: toRef(props, 'projectId'),
+    createForm: createRentRegisterForm,
+    dateKeys: RENT_DATE_KEYS
+  }
+)
 
-/** 未收金额联动（租金/已收金额变化时自动带出） */
+/**
+ * 未收金额联动（租金/已收金额变化时自动带出）
+ * hydrating 守卫（T-0069 返工 P1-2）：openCreate/openEdit/项目切换全量重置表单期间
+ * 不触发重算，防止行上持久化值（或新增态初始空串 ''）被反向覆写为 '0'；
+ * 仅用户实际编辑租金/已收金额后才重算。
+ * 必须 { flush: 'sync' }：默认 pre flush 的联动 watch 要到 Object.assign 之后的微任务
+ * 才跑，届时守卫标记已被复位，只有 sync flush 才能让守卫在同步赋值窗口内生效。
+ */
 watch(
   () => [form.ContractRent, form.RentDeposit],
   () => {
+    if (hydrating.value) return
     Object.assign(form, calcRentBalance(form))
-  }
+  },
+  { flush: 'sync' }
 )
 
 /** 空值展示 /（对齐旧模板习惯） */
@@ -95,7 +117,6 @@ onMounted(load)
       title="租金登记"
       width="640px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="save"
     >
       <el-form label-width="130px">

@@ -56,6 +56,12 @@ export interface BidFormModel {
   /** 主键类字段保留后端原始类型（Long），提交时原样透传（接口契约零改动） */
   bidId: string | number
   wfInstId: string | number
+  /**
+   * 工程所在省内外标志（后端 StmBid.isProvince，StmBid.java:51-52）
+   * 旧 Edit.vue:328-330 表单项 + :574-578 详情通用回填 + :686-688 展平提交，
+   * 新旧页均无 UI 绑定，随提交体原样往返以保持载荷形状一致（接口契约零擅改）
+   */
+  isProvince: string | number
   province: string | number
   city: string | number
   projectCate: string
@@ -66,6 +72,12 @@ export interface BidFormModel {
   projectName: string
   projectCost: string
   bidOpenDate: string
+  /**
+   * 资质要求（保真字段）：后端 StmBid/BidDto 均无该列（quali_request 仅存在于
+   * StmDepositPay.java:45-46），旧 Edit.vue:103-111 / Detail.vue:104-112 模板整块注释、
+   * 恒为空串，但旧 Edit.vue:679-688 getUploadData 展平提交体仍携带 qualiRequest:''。
+   * 新前端保留该键维持提交载荷形状，仅在此处初始化为 ''，详情回填不再赋值
+   */
   qualiRequest: string
   otherRequest: string
   projectOverview: string
@@ -94,6 +106,7 @@ export function createBidFormModel(): BidFormModel {
   return {
     bidId: '',
     wfInstId: '',
+    isProvince: '',
     province: '',
     city: '',
     projectCate: '',

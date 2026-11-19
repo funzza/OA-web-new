@@ -6,7 +6,7 @@
  *   公章名称（sealDescsName 以两个空格拼接，旧 :589-594）、用途说明 sealUse.useDesc
  * - 附件区域 fileInfos：预览 / 下载（旧 onPreview / onDownload）
  */
-import type { BidSealUseItem } from '@/api/bid-detection'
+import type { BidDetectionFileItem, BidSealUseItem } from '@/api/bid-detection'
 import { buildSealUseNames } from '../composables/useBidDetectionPure'
 import { useBidFileActions } from '../composables/useBidFileActions'
 
@@ -18,6 +18,11 @@ const { preview, download } = useBidFileActions()
 
 function sealNamesOf(item: BidSealUseItem): string {
   return buildSealUseNames(item)
+}
+
+/** 附件 ID 归一（undefined 归一为空串，由 preview/download 内部判空跳过，避免强转） */
+function fileIdOf(file: BidDetectionFileItem): number | string {
+  return file.fileId ?? ''
 }
 </script>
 
@@ -69,13 +74,11 @@ function sealNamesOf(item: BidSealUseItem): string {
                 :key="fileIndex"
                 class="file-item"
               >
-                <span class="file-name" @click="preview(file.fileId as number)">{{
-                  file.fileName
-                }}</span>
-                <el-button link type="primary" size="small" @click="preview(file.fileId as number)"
+                <span class="file-name" @click="preview(fileIdOf(file))">{{ file.fileName }}</span>
+                <el-button link type="primary" size="small" @click="preview(fileIdOf(file))"
                   >预览</el-button
                 >
-                <el-button link type="primary" size="small" @click="download(file.fileId as number)"
+                <el-button link type="primary" size="small" @click="download(fileIdOf(file))"
                   >下载</el-button
                 >
               </div>

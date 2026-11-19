@@ -33,6 +33,7 @@ import {
   isEditRow,
   isGoOk,
   normalizeLegacyList,
+  readSerialNumber,
   roundMoney,
   toNumber,
   validateProjectDialogForm
@@ -173,16 +174,23 @@ describe('查询参数克隆与清洗（LI-110④）', () => {
 /* ------------------------------------------------------------------ */
 
 describe('行回填与载荷组装', () => {
-  it('isEditRow：serialNumber 非空为编辑态', () => {
+  it('isEditRow：serialNumber 非空为编辑态；readSerialNumber 原值读取缺失按空串', () => {
     expect(isEditRow({ serialNumber: '12' })).toBe(true)
     expect(isEditRow({ serialNumber: 12 })).toBe(true)
     expect(isEditRow({ serialNumber: '' })).toBe(false)
     expect(isEditRow({ serialNumber: '  ' })).toBe(false)
     expect(isEditRow({})).toBe(false)
     expect(isEditRow(null)).toBe(false)
+    expect(isEditRow('serialNumber')).toBe(false)
+    expect(readSerialNumber({ serialNumber: 7 })).toBe(7)
+    expect(readSerialNumber({ serialNumber: '7' })).toBe('7')
+    expect(readSerialNumber({ serialNumber: '' })).toBe('')
+    expect(readSerialNumber({ serialNumber: null })).toBe('')
+    expect(readSerialNumber({})).toBe('')
+    expect(readSerialNumber(null)).toBe('')
   })
 
-  it('fillFormFromRow：仅回填表单声明键，日期键截取为 yyyy-MM-dd', () => {
+  it('fillFormFromRow：仅回填表单声明键，日期键截取为 yyyy-MM-dd，行数值原值保留', () => {
     const row = {
       serialNumber: '7',
       UnitName: '甲公司',
@@ -194,16 +202,14 @@ describe('行回填与载荷组装', () => {
     expect(filled.serialNumber).toBe('7')
     expect(filled.year).toBe('2026-01-05')
     // 表单未声明的键不被带入
-    expect((filled as Record<string, unknown>).CarNumber).toBeUndefined()
-    expect((filled as Record<string, unknown>).extraKey).toBeUndefined()
+    expect(Object.keys(filled)).not.toContain('extraKey')
     const carportFilled = fillFormFromRow(row, createCarportForm())
     expect(carportFilled.CarNumber).toBe('闽A12345')
     expect(carportFilled.UnitName).toBe('甲公司')
-  })
-
-  it('fillFormFromRow：空行返回初始表单', () => {
-    const filled = fillFormFromRow(null, createCarportForm())
-    expect(filled).toEqual(createCarportForm())
+    // 行原值为数字时按数字透传，不改写序列化类型（AGENTS.md §6 接口契约零擅改）
+    expect(fillFormFromRow({ serialNumber: 7 }, createCarportForm()).serialNumber).toBe(7)
+    // 空行返回初始表单
+    expect(fillFormFromRow(null, createCarportForm())).toEqual(createCarportForm())
   })
 
   it('buildLedgerPayload：嵌套 { value, state } 载荷，code 同构（旧 Index.vue:1665-1709 直接 post this.form）', () => {
@@ -268,10 +274,7 @@ describe('行回填与载荷组装', () => {
 
   it('buildTenantUpdatePayload：原始行 + 表单值合并（整行回传语义）', () => {
     const row = { serialNumber: '9', UnitName: '甲公司', TenantArea: '120' }
-    const payload = buildTenantUpdatePayload(row, {
-      ...createTenantInfoForm(),
-      Contacts: '李四'
-    })
+    const payload = buildTenantUpdatePayload(row, { ...createTenantInfoForm(), Contacts: '李四' })
     expect(payload.serialNumber).toBe('9')
     expect(payload.TenantArea).toBe('120')
     expect(payload.Contacts).toBe('李四')
@@ -306,6 +309,14 @@ describe('行回填与载荷组装', () => {
     })
     expect(fillProjectDialogForm({ projectNo: 'XM-002', projectName: '园区二期' }).types).toBe('0')
   })
+
+  it('fillProjectDialogForm：types 空串/null/undefined 均回落 0（铁律④ 空串防御）', () => {
+    // 后端 Jackson2Object 全局把 null 序列化为 ""：空串不得显示为空下拉，须回落在建中；
+    // 数字 0/'0'/'1' 等有效状态值的透传见上一用例（types: '1' 原样回填）
+    expect(fillProjectDialogForm({ projectNo: 'XM-003', types: '' }).types).toBe('0')
+    expect(fillProjectDialogForm({ projectNo: 'XM-004', types: null }).types).toBe('0')
+    expect(fillProjectDialogForm({ projectNo: 'XM-005', types: undefined }).types).toBe('0')
+  })
 })
 
 /* ------------------------------------------------------------------ */
@@ -316,13 +327,22 @@ describe('电费联动计算', () => {
   it('calcElectricityUsage：用量 = 本月表底 - 上月表底，倒挂按 0', () => {
     expect(calcElectricityUsage('100', '350')).toBe(250)
     expect(calcElectricityUsage('350', '100')).toBe(0)
-    expect(calcElectricityUsage('', '100')).toBe(100)
-    expect(calcElectricityUsage('abc', '100')).toBe(100)
+    expect(calcElectricityUsage('100.5', '200.25')).toBe(99.75)
   })
 
-  it('calcElectricityBaseFee：基本电费 = 用量 × 单价', () => {
+  it('calcElectricityUsage：表底数空串/非法值不按 0 参与差值（铁律④ 空串防御）', () => {
+    // 后端 Jackson2Object 全局把 null 序列化为 ""：空串表示未抄表，按 0 差值会虚增用量
+    expect(calcElectricityUsage('', '100')).toBe(0)
+    expect(calcElectricityUsage('100', '')).toBe(0)
+    expect(calcElectricityUsage(null, '100')).toBe(0)
+    expect(calcElectricityUsage(undefined, '100')).toBe(0)
+    expect(calcElectricityUsage('abc', '100')).toBe(0)
+  })
+
+  it('calcElectricityBaseFee：基本电费 = 用量 × 单价，单价空串不计费', () => {
     expect(calcElectricityBaseFee(250, '0.8')).toBe(200)
     expect(calcElectricityBaseFee(100, '')).toBe(0)
+    expect(calcElectricityBaseFee(100, null)).toBe(0)
   })
 
   it('calcElectricityFeeTotals：三项联动（用量/总余额/总结余）', () => {
@@ -336,6 +356,15 @@ describe('电费联动计算', () => {
       electricityConsumption: '250',
       Balance: '200',
       MonthBalance: '200'
+    })
+  })
+
+  it('calcElectricityFeeTotals：表底数为空串时三项均按 0，不虚增（铁律④）', () => {
+    const form = { ...createElectricityFeeForm(), PowerEnd: '350', PowerConsumptionCost: '0.8' }
+    expect(calcElectricityFeeTotals(form)).toEqual({
+      electricityConsumption: '0',
+      Balance: '0',
+      MonthBalance: '0'
     })
   })
 })

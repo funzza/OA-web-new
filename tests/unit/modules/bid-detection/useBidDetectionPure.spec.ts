@@ -9,7 +9,9 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
+import { swStorage } from '@/core/storage'
 import {
+  BID_EDIT_FIELD_ORDER,
   BID_EDIT_FIELD_RULES,
   buildBidManageQuery,
   buildBidUpdatePayload,
@@ -56,8 +58,18 @@ import {
   createBidOutfeeModel,
   createBidWfBaseMsgModel,
   DEFAULT_BID_MANAGE_QUERY,
-  DEFAULT_DETECTION_LIST_QUERY
+  DEFAULT_DETECTION_LIST_QUERY,
+  type BidFormModel,
+  type BidUpdatePayload
 } from '@/modules/bid-detection/types'
+
+/**
+ * 提交体运行时形状：BidUpdatePayload + 旧 Edit.vue:686-688 逐键展平的保真键。
+ * qualiRequest / applyMan / applyManName 后端 BidDto 无同名属性（Jackson 忽略），
+ * 类型层不可达；测试以窄联合类型显式断言其存在，避免弱类型映射强转。
+ */
+type BidPayloadWithLegacyKeys = BidUpdatePayload &
+  Pick<BidFormModel, 'isProvince' | 'qualiRequest' | 'applyMan' | 'applyManName'>
 
 /* ------------------------------------------------------------------ */
 /* 一、数据字典解析（LI-109③）                                          */
@@ -108,6 +120,12 @@ describe('项目分类值拆分（旧 Detail.vue:579-586）', () => {
       otherName: '其他',
       isOther: true
     })
+  })
+
+  it('多 | 角落：仅取第二段（旧 Detail.vue:581-583 arr[1] 口径，丢弃第三段及以后）', () => {
+    expect(splitProjectCateValue('9|甲|乙')).toEqual({ code: '9', otherName: '甲', isOther: true })
+    // 真实字典值形态「编码|名称」中 | 仅出现一次，此时与「首段之后全部」等价
+    expect(splitProjectCateValue('9|其他')).toEqual({ code: '9', otherName: '其他', isOther: true })
   })
 
   it('不含 | 时视为普通类别', () => {
@@ -229,6 +247,31 @@ describe('投标编辑字段校验（旧 Edit.vue:350-425 rules/ruleTexts + vali
     })
   })
 
+  it('LI-114：实际生效的 6 个顶层必填字段与旧 Edit.vue:350-425 逐条一致', () => {
+    // 旧 validator.js:478-507 validateForm 仅遍历表单顶层带 rules 的字段：
+    // outfee 四条与 wfBaseMsg.wfTitle 为嵌套对象，旧页永不参与校验（死校验，不擅自加严）
+    expect(BID_EDIT_FIELD_ORDER).toEqual([
+      'tenderee',
+      'projectName',
+      'projectCost',
+      'bidOpenDate',
+      'projectOverview',
+      'biddingUrl'
+    ])
+    expect(BID_EDIT_FIELD_RULES.projectName).toEqual({
+      rules: 'required',
+      ruleTexts: '项目名称不能为空'
+    })
+    expect(BID_EDIT_FIELD_RULES.bidOpenDate).toEqual({
+      rules: 'required',
+      ruleTexts: '开标时间不能为空'
+    })
+    expect(BID_EDIT_FIELD_RULES.projectOverview).toEqual({
+      rules: 'required',
+      ruleTexts: '项目概况不能为空'
+    })
+  })
+
   it('required 规则与文案', () => {
     expect(validateBidFieldValue('tenderee', '')).toBe('招标人不能为空')
     expect(validateBidFieldValue('tenderee', '某招标公司')).toBe('')
@@ -302,7 +345,7 @@ describe('提交体组装（旧 Edit.vue:679-710 getUploadData）', () => {
     const result = buildBidUpdatePayload(baseParams())
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    const payload = result.payload as Record<string, unknown>
+    const payload = result.payload as BidPayloadWithLegacyKeys
     expect(payload.tenderee).toBe('')
     expect(payload.outfee).toMatchObject({ ohterFee: '100', costIncome: '200' })
     expect(payload.wfBaseMsg).toMatchObject({ importance: '1', wfTitle: '某某公路投标' })
@@ -319,7 +362,7 @@ describe('提交体组装（旧 Edit.vue:679-710 getUploadData）', () => {
     })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect((result.payload as Record<string, unknown>).projectCateName).toBe('公路工程')
+    expect(result.payload.projectCateName).toBe('公路工程')
   })
 
   it('「其他」类别名称为空时返回旧错误文案', () => {
@@ -329,6 +372,48 @@ describe('提交体组装（旧 Edit.vue:679-710 getUploadData）', () => {
       otherProjectCate: ''
     })
     expect(result).toEqual({ ok: false, message: '您选择的其他工程，请填写项目类别' })
+  })
+
+  it('载荷保真：携带旧提交体同形键 qualiRequest/isProvince/applyMan（旧 Edit.vue:686-688 展平）', () => {
+    const result = buildBidUpdatePayload({
+      ...baseParams(),
+      form: {
+        ...createBidFormModel(),
+        bidOpenDate: '2026-01-02',
+        isProvince: 1,
+        applyMan: 5,
+        applyManName: '张三'
+      }
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const payload = result.payload as BidPayloadWithLegacyKeys
+    // 后端 StmBid/BidDto 无 qualiRequest 列（quali_request 仅 StmDepositPay.java:45-46），
+    // 旧提交体恒携空串，新前端原样携带维持载荷形状；未知键由 Jackson 忽略
+    expect(payload.qualiRequest).toBe('')
+    expect(payload.isProvince).toBe(1)
+    expect(payload.applyMan).toBe(5)
+    expect(payload.applyManName).toBe('张三')
+  })
+
+  it('空串防御：报价/开标时间/外付金额空串不转 0（Jackson null→""）', () => {
+    const result = buildBidUpdatePayload({
+      ...baseParams(),
+      form: { ...createBidFormModel() },
+      outfee: { ...createBidOutfeeModel() }
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const payload = result.payload as BidPayloadWithLegacyKeys
+    expect(payload.projectCost).toBe('')
+    // 空开标时间提交空串而非 Number('')→0 / new Date('')→NaN（旧 Edit.vue:707-708 隐患）
+    expect(payload.bidOpenDate).toBe('')
+    expect(payload.outfee).toEqual({
+      ohterFee: '',
+      costIncome: '',
+      partnerUnit: '',
+      partnerRela: ''
+    })
   })
 })
 
@@ -375,6 +460,57 @@ describe('招标公告链接与明细展示', () => {
     expect(needOriginalText(1)).toBe('是')
     expect(needOriginalText(0)).toBe('否')
     expect(needOriginalText(undefined)).toBe('否')
+  })
+
+  it('证照子表数值空串防御：数量/备注空串原样展示，needOriginal 空串判「否」', () => {
+    // Number('') === 0：若裸写 Number(val)===1 之外的宽松判等需防空串误判；
+    // 本端口显式判等，空串/空值一律「否」，与旧 Detail.vue:267 宽松相等结果一致
+    expect(needOriginalText('')).toBe('否')
+    expect(needOriginalText(null)).toBe('否')
+    expect(needOriginalText('0')).toBe('否')
+    expect(needOriginalText('1')).toBe('是')
+    // 三段拼接空串不产生 NaN/0，仅保留旧有的 '_' 分隔符
+    expect(formatLicenceName({ ownerName: '', professionalName: '', cateName: '' })).toBe('__')
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 七之二、表单模型重置基线（AGENTS.md 铁律5：createBidFormModel 全字段）        */
+/* ------------------------------------------------------------------ */
+
+describe('投标表单模型重置基线（铁律5：同路由 bidId 切换前全字段重置的依据）', () => {
+  it('createBidFormModel 全字段初始值（含保真键 qualiRequest/isProvince 为空串）', () => {
+    expect(createBidFormModel()).toEqual({
+      bidId: '',
+      wfInstId: '',
+      isProvince: '',
+      province: '',
+      city: '',
+      projectCate: '',
+      projectCateName: '',
+      tenderMethod: '',
+      tenderee: '',
+      projectCode: '',
+      projectName: '',
+      projectCost: '',
+      bidOpenDate: '',
+      qualiRequest: '',
+      otherRequest: '',
+      projectOverview: '',
+      biddingUrl: '',
+      applyMan: '',
+      applyManName: ''
+    })
+  })
+
+  it('createBidOutfeeModel / createBidWfBaseMsgModel 初始值（外付与流程信息重置基线）', () => {
+    expect(createBidOutfeeModel()).toEqual({
+      ohterFee: '',
+      costIncome: '',
+      partnerUnit: '',
+      partnerRela: ''
+    })
+    expect(createBidWfBaseMsgModel()).toEqual({ importance: '1', wfTitle: '', wfId: '' })
   })
 })
 
@@ -477,5 +613,26 @@ describe('投标项目管理缓存（旧 projectUtil.js 的 manage 逻辑键）'
     expect(readBidPageDataCache()).toEqual([])
     updateBidPageDataCache([{ bidId: 1, projectName: '某某公路' }])
     expect(readBidPageDataCache()).toEqual([{ bidId: 1, projectName: '某某公路' }])
+  })
+
+  it('查询缓存逐键合并：本次查询键覆盖缓存旧键，历史遗留额外键原样保留（旧 Manage.vue:244-247）', () => {
+    window.localStorage.setItem(
+      `${swStorage.prefix}projectSearchParams_manage`,
+      JSON.stringify({
+        value: { projectName: '旧缓存', registrantName: '张三', pageNo: 3, legacyExtra: '旧值' },
+        expires: 86400000,
+        time: Date.now()
+      })
+    )
+    updateBidQueryCache({ ...DEFAULT_BID_MANAGE_QUERY, projectName: '新查询', pageNo: 1 })
+    const merged = mergeBidQueryWithCache()
+    // 本次查询携带的全量键（含空串筛选项）覆盖缓存旧值，等价旧逐键写入
+    expect(merged.projectName).toBe('新查询')
+    expect(merged.pageNo).toBe(1)
+    expect(merged.registrantName).toBe('')
+    // 历史版本遗留、不在本次查询键集内的额外键原样保留（旧合并语义）
+    // 注意：swStorage.get 入参为逻辑键（内部自动附加 _SW_<ENV>_ 前缀）
+    const cachedExtra = swStorage.get<{ legacyExtra?: string }>('projectSearchParams_manage')
+    expect(cachedExtra?.legacyExtra).toBe('旧值')
   })
 })

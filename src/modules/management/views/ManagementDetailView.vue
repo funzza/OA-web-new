@@ -14,7 +14,7 @@
  * - 旧 init 一次性并发拉取 7 个台账列表（:1610-1618），新仓按当前页签懒加载；
  * - 旧 type=6 无模板分支、type=10 为永不填充的死表格，新仓按任务卡实现退租查看/编辑。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { selectManagementTenantApi, type ManagementTenantInfo } from '@/api/management'
 import { normalizeLegacyList } from '../composables/useManagementPure'
@@ -79,6 +79,21 @@ function goBack() {
 function handleTenantSaved() {
   void loadTenantInfo()
 }
+
+/**
+ * 同路由 ?projectId= 切换（AGENTS.md §4 铁律⑤，T-0069 返工 P1-1）：
+ * SPA 在 /management/index?projectId=P-1001 与 ?projectId=P-2002 间切换时不重筑组件，
+ * 仅 onMounted 拉一次会残留上一条项目的租户行（在页签内编辑保存即构成跨项目脏写）。
+ * 故切换时先清空租户行并把页签复位到租户信息登记（卸下当前台账子分区，
+ * 连带卸载其弹窗态），再按新项目重查租户信息。
+ * 非 immediate：首载由 onMounted(loadTenantInfo) 负责，避免重复请求。
+ */
+watch(projectId, (next) => {
+  tenantRows.value = []
+  activeType.value = MANAGEMENT_TYPE.TENANT
+  if (!next) return
+  void loadTenantInfo()
+})
 
 onMounted(loadTenantInfo)
 </script>

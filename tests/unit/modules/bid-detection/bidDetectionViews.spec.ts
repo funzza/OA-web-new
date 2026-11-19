@@ -10,6 +10,8 @@
  * 4. 接口契约：16 个接口的路径、HTTP 方法、请求参数（含裸数组体、常驻 finishState:1、
  *    检测 projectId=wfInstId 传参特征）
  * 5. 视图：投标管理 4 页 + 检测业务 2 页全链路（含 LI-109②③④ 专项）
+ * 6. T-0069 加固回归：同路由 ?bidId= 切换全字段重置（铁律5）、提交载荷保真
+ *    （qualiRequest 恒空串 / isProvince 往返）、空串防御（报价/外付/子表数值不转 0）
  *
  * 全部接口经 axios adapter 拦截 mock，不依赖真实后端（D19）
  */
@@ -34,7 +36,17 @@ import BidEditView from '@/modules/bid-detection/views/BidEditView.vue'
 import DetectionListView from '@/modules/bid-detection/views/DetectionListView.vue'
 import DetectionDetailView from '@/modules/bid-detection/views/DetectionDetailView.vue'
 import BidProjectFormSection from '@/modules/bid-detection/components/BidProjectFormSection.vue'
+import BidAttachSection from '@/modules/bid-detection/components/BidAttachSection.vue'
 import BidOutfeeSection from '@/modules/bid-detection/components/BidOutfeeSection.vue'
+import type { BidFormModel, BidUpdatePayload } from '@/modules/bid-detection/types'
+
+/**
+ * updateBid 提交体运行时形状：BidUpdatePayload + 旧 Edit.vue:686-688 逐键展平的保真键。
+ * qualiRequest / applyMan / applyManName 后端 BidDto 无同名属性（Jackson 忽略），
+ * 类型层不可达；测试以窄联合类型显式断言其存在，避免弱类型映射强转。
+ */
+type BidPayloadWithLegacyKeys = BidUpdatePayload &
+  Pick<BidFormModel, 'isProvince' | 'qualiRequest' | 'applyMan' | 'applyManName'>
 
 /* ------------------------------------------------------------------ 共享工具 */
 
@@ -74,10 +86,20 @@ function ok<T>(data: T) {
   return { code: 0, data }
 }
 
+/** 读取 updateBid 提交体（精确到 BidUpdatePayload + 旧系统展平保真键；无请求时返回 null） */
+function readBidUpdateBody(): BidPayloadWithLegacyKeys | null {
+  const call = captured.find((item) => item.url === '/busi/bid/updateBid')
+  return call && typeof call.body === 'object' && call.body !== null
+    ? (call.body as BidPayloadWithLegacyKeys)
+    : null
+}
+
 /** 投标项目详情 fixture（字段名对齐后端 BidDto / StmBid） */
 const BID_DETAIL = {
   bidId: 100,
   wfInstId: 0,
+  // 省内外标志（StmBid.isProvince，StmBid.java:51-52）：编辑提交体原样往返（载荷保真）
+  isProvince: 1,
   projectCode: 'PJ20260101001',
   projectName: '某某公路改建工程',
   projectCate: '1',
@@ -708,10 +730,7 @@ describe('T-0030 视图：投标项目管理（BidManageView，旧 Manage.vue）
     await flushPromises()
     const pickers = wrapper.findAllComponents({ name: 'ElDatePicker' })
     expect(pickers.length).toBeGreaterThanOrEqual(2)
-    ;(pickers[0].vm as unknown as { $emit: (e: string, v: unknown) => void }).$emit(
-      'update:modelValue',
-      '2026-01-10'
-    )
+    pickers[0].vm.$emit('update:modelValue', '2026-01-10')
     await flushPromises()
     wrapper.unmount()
   })
@@ -827,6 +846,79 @@ describe('T-0030 视图：投标项目详情（BidDetailView，旧 Detail.vue �
     wrapper.unmount()
   })
 
+  it('同路由 ?bidId= 切换：详情页同样全字段重置（铁律5）', async () => {
+    installAdapter({
+      '/busi/bid/getBid': (config) => {
+        const bidId = String((config.params as { bidId?: string | number })?.bidId ?? '')
+        return ok(bidId === '200' ? { bidId: 200 } : BID_DETAIL)
+      }
+    })
+    const router = createTestRouter()
+    await router.push('/bid/detail?bidId=100')
+    const wrapper = mount(BidDetailView, mountOptions(router))
+    await flushPromises()
+    const section = wrapper.findComponent(BidProjectFormSection)
+    expect(section.props('form')).toMatchObject({
+      bidId: 100,
+      projectName: '某某公路改建工程',
+      qualiRequest: ''
+    })
+    expect(wrapper.findComponent(BidAttachSection).props('attachs')).toHaveLength(1)
+    expect(wrapper.findComponent({ name: 'BidSealUseList' }).props('sealUses')).toHaveLength(1)
+
+    await router.push('/bid/detail?bidId=200')
+    await flushPromises()
+    await flushPromises()
+
+    expect(section.props('form')).toMatchObject({
+      bidId: 200,
+      projectName: '',
+      projectCost: '',
+      bidOpenDate: '',
+      province: '',
+      city: ''
+    })
+    expect(wrapper.findComponent(BidAttachSection).props('attachs')).toEqual([])
+    expect(wrapper.findComponent({ name: 'BidSealUseList' }).props('sealUses')).toEqual([])
+    expect(wrapper.findComponent({ name: 'BidLicenceUseList' }).props('licUses')).toEqual([])
+    wrapper.unmount()
+  })
+
+  it('空串防御：详情空值（Jackson null→""）回填空串，报价/外付/子表数值不转 0', async () => {
+    installAdapter({
+      '/busi/bid/getBid': () =>
+        ok({
+          bidId: 100,
+          projectCost: '',
+          bidOpenDate: '',
+          province: '',
+          city: '',
+          outfee: { ohterFee: '', costIncome: '', partnerUnit: '', partnerRela: '' },
+          licUses: [{ licenceUse: {}, licences: [{ licenceNum: '', needOriginal: '' }] }]
+        })
+    })
+    const router = createTestRouter()
+    await router.push('/bid/detail?bidId=100')
+    const wrapper = mount(BidDetailView, mountOptions(router))
+    await flushPromises()
+    const section = wrapper.findComponent(BidProjectFormSection)
+    expect(section.props('form')).toMatchObject({
+      projectCost: '',
+      bidOpenDate: '',
+      province: '',
+      city: ''
+    })
+    expect(wrapper.findComponent(BidOutfeeSection).props('outfee')).toEqual({
+      ohterFee: '',
+      costIncome: '',
+      partnerUnit: '',
+      partnerRela: ''
+    })
+    // 证照子表：needOriginal 空串判「否」（Number('')===0 若裸转会误判路径），数量空串原样
+    expect(wrapper.text()).toContain('否')
+    wrapper.unmount()
+  })
+
   it('「返回项目列表」跳 /bid/manage（旧 :730-734 goBidManage）', async () => {
     const router = createTestRouter()
     await router.push('/bid/detail?bidId=100')
@@ -866,7 +958,7 @@ describe('T-0030 视图：投标项目修改（BidEditView，旧 Edit.vue + LI-1
 
     const updateCall = captured.find((item) => item.url === '/busi/bid/updateBid')
     expect(updateCall?.method).toBe('POST')
-    const body = (updateCall?.body ?? {}) as Record<string, unknown>
+    const body = readBidUpdateBody()
     expect(body).toMatchObject({
       bidId: 100,
       tenderee: '某交通投资有限公司',
@@ -874,15 +966,19 @@ describe('T-0030 视图：投标项目修改（BidEditView，旧 Edit.vue + LI-1
       projectCost: '1200.5',
       biddingUrl: 'http://www.example.com/bid'
     })
-    expect(body.bidOpenDate).toBe(new Date(2026, 2, 1).getTime())
-    expect(body.outfee).toMatchObject({
+    expect(body?.bidOpenDate).toBe(new Date(2026, 2, 1).getTime())
+    expect(body?.outfee).toMatchObject({
       ohterFee: '100',
       costIncome: '200',
       partnerUnit: '某合作单位',
       partnerRela: '李某'
     })
-    expect(body.wfBaseMsg).toMatchObject({ importance: '1', wfTitle: '某某公路改建工程投标' })
-    expect(body.attachs).toEqual([{ fileId: 11, fileName: '招标公告.png' }])
+    expect(body?.wfBaseMsg).toMatchObject({ importance: '1', wfTitle: '某某公路改建工程投标' })
+    expect(body?.attachs).toEqual([{ fileId: 11, fileName: '招标公告.png' }])
+    // 载荷保真（T-0069）：qualiRequest 后端无列、旧提交体恒携空串，新前端原样携带；
+    // isProvince 为 StmBid 真实列，详情回填后随提交体往返（旧 Edit.vue:686-688 展平）
+    expect(body?.qualiRequest).toBe('')
+    expect(body?.isProvince).toBe(1)
     wrapper.unmount()
   })
 
@@ -901,10 +997,81 @@ describe('T-0030 视图：投标项目修改（BidEditView，旧 Edit.vue + LI-1
     captured.length = 0
     await findButtonByText(wrapper, '保存')?.trigger('click')
     await flushPromises()
-    const body = (captured.find((item) => item.url === '/busi/bid/updateBid')?.body ??
-      {}) as Record<string, unknown>
-    expect(body.projectCate).toBe('9')
-    expect(body.projectCateName).toBe('其他')
+    const body = readBidUpdateBody()
+    expect(body?.projectCate).toBe('9')
+    expect(body?.projectCateName).toBe('其他')
+    wrapper.unmount()
+  })
+
+  it('LI-109③：非「其他」类别回填编码且保留详情项目类别名称', async () => {
+    const router = createTestRouter()
+    await router.push('/bid/edit?bidId=100')
+    const wrapper = mount(BidEditView, mountOptions(router))
+    await flushPromises()
+    const section = wrapper.findComponent(BidProjectFormSection)
+    expect(section.props('form')).toMatchObject({ projectCate: '1', projectCateName: '房建' })
+    expect(section.props('isOtherProject')).toBe(false)
+    expect(section.props('otherProjectCate')).toBe('')
+    wrapper.unmount()
+  })
+
+  it('同路由 ?bidId= 切换：全字段重置，严禁残留上一条记录的 id/子表/附件（铁律5）', async () => {
+    installAdapter({
+      '/busi/bid/getBid': (config) => {
+        const bidId = String((config.params as { bidId?: string | number })?.bidId ?? '')
+        // 第二条为稀疏详情：除主键外几乎无字段，用于暴露任何残留
+        return ok(bidId === '200' ? { bidId: 200, projectCode: 'PJ2' } : BID_DETAIL)
+      }
+    })
+    const router = createTestRouter()
+    await router.push('/bid/edit?bidId=100')
+    const wrapper = mount(BidEditView, mountOptions(router))
+    await flushPromises()
+
+    const section = wrapper.findComponent(BidProjectFormSection)
+    expect(section.props('form')).toMatchObject({ bidId: 100, projectName: '某某公路改建工程' })
+    expect(wrapper.findComponent(BidAttachSection).props('attachs')).toHaveLength(1)
+    expect(wrapper.findComponent({ name: 'BidSealUseList' }).props('sealUses')).toHaveLength(1)
+    expect(wrapper.findComponent({ name: 'BidLicenceUseList' }).props('licUses')).toHaveLength(1)
+    expect(wrapper.findComponent(BidOutfeeSection).props('outfee')).toMatchObject({
+      ohterFee: '100'
+    })
+
+    // 同路由仅 query 变化（SPA 不重筑组件）：必须先全字段重置再重载
+    await router.push('/bid/edit?bidId=200')
+    await flushPromises()
+    await flushPromises()
+
+    expect(section.props('form')).toMatchObject({
+      bidId: 200,
+      projectName: '',
+      tenderee: '',
+      projectCost: '',
+      bidOpenDate: '',
+      projectCate: '',
+      projectCateName: '',
+      province: '',
+      city: '',
+      otherRequest: '',
+      projectOverview: '',
+      biddingUrl: '',
+      qualiRequest: '',
+      isProvince: '',
+      applyMan: '',
+      applyManName: ''
+    })
+    // 附件 / 公章 / 证照 / 外付子表全部清空（旧快照不得反向覆盖）
+    expect(wrapper.findComponent(BidAttachSection).props('attachs')).toEqual([])
+    expect(wrapper.findComponent({ name: 'BidSealUseList' }).props('sealUses')).toEqual([])
+    expect(wrapper.findComponent({ name: 'BidLicenceUseList' }).props('licUses')).toEqual([])
+    expect(wrapper.findComponent(BidOutfeeSection).props('outfee')).toEqual({
+      ohterFee: '',
+      costIncome: '',
+      partnerUnit: '',
+      partnerRela: ''
+    })
+    expect(section.props('isOtherProject')).toBe(false)
+    expect(section.props('otherProjectCate')).toBe('')
     wrapper.unmount()
   })
 
@@ -918,12 +1085,9 @@ describe('T-0030 视图：投标项目修改（BidEditView，旧 Edit.vue + LI-1
     expect(findButtonByText(wrapper, '保存')?.attributes('disabled')).toBeDefined()
 
     const section = wrapper.findComponent(BidProjectFormSection)
-    const emitField = (field: string, value: unknown) =>
-      (section.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit(
-        'update-field',
-        field,
-        value
-      )
+    // 经组件实例精确类型的 $emit 触发字段更新（defineEmits 已声明 update-field 签名）
+    const emitField = (field: keyof BidFormModel, value: unknown) =>
+      section.vm.$emit('update-field', field, value)
     emitField('tenderee', '某招标人')
     await flushPromises()
     expect(findButtonByText(wrapper, '保存')?.attributes('disabled')).toBeDefined()
@@ -1066,16 +1230,22 @@ describe('T-0030 视图：检测业务详情（DetectionDetailView，旧 detail.
       projectId: '777'
     })
 
-    // 项目基本信息回填（el-input 值在 DOM value，断言 setup 状态）
-    expect((wrapper.vm as unknown as { form: Record<string, unknown> }).form).toMatchObject({
-      projectName: '某某检测项目',
-      projectAddr: '某市某路 1 号',
-      totalServiceFee: '500000',
-      payType: '银行转账',
-      contractTypeName: '合同',
-      projectLeader: '李某',
-      dateContract: '2026-01-15'
-    })
+    // 项目基本信息回填：只读态渲染为 el-input 的 DOM value，按用户可见结果断言
+    // （不读取 script setup 内部状态，避免实例强转）
+    const inputValues = wrapper
+      .findAll('input')
+      .map((node) => (node.element as HTMLInputElement).value)
+    expect(inputValues).toEqual(
+      expect.arrayContaining([
+        '某某检测项目',
+        '某市某路 1 号',
+        '2026-01-15',
+        '500000',
+        '银行转账',
+        '合同',
+        '李某'
+      ])
+    )
     const text = wrapper.text()
     expect(text).toContain('见证取样检测')
     expect(text).toContain('BG2026001')
@@ -1128,10 +1298,10 @@ describe('T-0030 视图：检测业务详情（DetectionDetailView，旧 detail.
     const finishCall = captured.find((item) => item.url === '/busi/lab/subjectReport/finishSubject')
     expect(finishCall?.method).toBe('GET')
     expect(finishCall?.params).toEqual({ subjectId: 555 })
-    // reportState=1 → 使用普通确认文案
-    expect(
-      (ElMessageBox.confirm as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0]
-    ).toBe('结束后将无法继续提交该项目下该类别检测合同审批流程，请确认是否结束该检测服务')
+    // reportState=1 → 使用普通确认文案（vi.mocked 取 spy 的精确 mock 类型）
+    expect(vi.mocked(ElMessageBox.confirm).mock.calls[0][0]).toBe(
+      '结束后将无法继续提交该项目下该类别检测合同审批流程，请确认是否结束该检测服务'
+    )
     wrapper.unmount()
   })
 
@@ -1145,9 +1315,9 @@ describe('T-0030 视图：检测业务详情（DetectionDetailView，旧 detail.
     await flushPromises()
     await findButtonByText(wrapper, '结束')?.trigger('click')
     await flushPromises()
-    expect(
-      (ElMessageBox.confirm as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0]
-    ).toContain('该类别下没有已通过审核的检测报告')
+    expect(vi.mocked(ElMessageBox.confirm).mock.calls[0][0]).toContain(
+      '该类别下没有已通过审核的检测报告'
+    )
     wrapper.unmount()
   })
 

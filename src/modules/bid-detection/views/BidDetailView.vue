@@ -7,7 +7,7 @@
  * - 只读态展示立项主信息、费用支出明细、招标公告截图、公章明细、证照明细
  * - 命中旧 ignoreAuthPage 白名单（meta.skipMenuAuth，whitelist.ts:31）
  */
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import BidProjectFormSection from '../components/BidProjectFormSection.vue'
@@ -95,6 +95,9 @@ function applyDetail(detail: BidDetail) {
   // 主键类字段保留后端原始类型（旧直接赋 res.data 原值）
   form.bidId = detail.bidId ?? ''
   form.wfInstId = detail.wfInstId ?? ''
+  // 省内外标志：后端 StmBid.isProvince（StmBid.java:51-52）随详情返回，
+  // 旧 Detail.vue:573-577 通用回填，新前端同步回填保持与旧页展示数据一致
+  form.isProvince = detail.isProvince ?? ''
   form.province = detail.province ?? ''
   form.city = detail.city ?? ''
   form.applyMan = detail.registrant ?? ''
@@ -106,7 +109,9 @@ function applyDetail(detail: BidDetail) {
   form.otherRequest = toText(detail.otherRequest)
   form.projectOverview = toText(detail.projectOverview)
   form.biddingUrl = toText(detail.biddingUrl)
-  form.qualiRequest = toText(detail.qualiRequest)
+  // qualiRequest 保真：后端无该列（quali_request 仅存于 StmDepositPay.java:45-46），
+  // 旧 Detail.vue:104-112 资质要求模板整块注释、恒为空串，故详情不回填，
+  // 表单模型该键仅由 createBidFormModel() 初始化为 ''（提交体保真见 Edit 页）
   form.applyManName = toText(detail.registrantName)
 
   // 费用支出明细（旧 :565-569 outfee 回填）
@@ -118,7 +123,7 @@ function applyDetail(detail: BidDetail) {
 
   // 项目所在地（旧 :553 触发城市联动；province/city 已在上面赋原值）
   if (form.province !== '' && form.province !== null && form.province !== undefined) {
-    void loadCities(form.province as number | string)
+    void loadCities(form.province)
   }
 
   // 项目分类「其他」拆分回填（旧 :579-586）
@@ -149,6 +154,27 @@ async function getProject() {
     // 错误提示由 http 统一拦截器弹出（含缺 bidId 时后端「缺少bidId」）
   }
 }
+
+/** 全字段重置（AGENTS.md 铁律5：严禁残留上一条记录的 id/子表/附件） */
+function resetFormState() {
+  Object.assign(form, createBidFormModel())
+  Object.assign(outfee, createBidOutfeeModel())
+  attachs.value = []
+  sealUses.value = []
+  licUses.value = []
+  cities.value = []
+  isOtherProject.value = false
+  otherProjectCate.value = ''
+}
+
+/** 同路由 ?bidId= 切换：先全字段重置再重载（SPA 同路由不重筑组件，防旧快照反向覆盖） */
+watch(
+  () => route.query.bidId,
+  () => {
+    resetFormState()
+    void getProject()
+  }
+)
 
 /** 返回项目列表（旧 :730-734 goBidManage） */
 function goBidManage() {

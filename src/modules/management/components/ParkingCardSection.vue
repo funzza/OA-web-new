@@ -8,6 +8,8 @@
  * 载荷为旧嵌套 { 字段: { value, state: true } } 线格式（AGENTS.md §6 原样保留）。
  * 任务卡 §6.2.6 另列的办卡人/车牌号/卡类型/工本费/充值金额/有效起止日期旧代码无对应字段，
  * 未臆造键名（已在 docs/checklists/management.md 第八节登记）。
+ * 弹窗约定：OaDialog 默认挂载 document.body（T-0069 铁律② 移除 append-to-body=false），
+ * 防 SPA 切路由卸载时 parentNode 空指针锁死 <router-view />。
  */
 import { onMounted, toRef } from 'vue'
 import {
@@ -86,7 +88,6 @@ onMounted(load)
       title="停车卡费用"
       width="560px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="save"
     >
       <el-form label-width="130px">

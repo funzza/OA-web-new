@@ -4,11 +4,14 @@
  * 对照旧前端 src/views/detectionServiceManagement/detail.vue:157-174
  * - 报告附件列表：点击文件名 / 「预览」→ onlinePreview；「下载」→ 同源免登下载通道
  * - 附件经 GET /busi/lab/subjectReport/getAttach?wfInstId= 获取（旧 :388-395）
+ * - 纯展示弹窗：附件列表由调用方（详情视图）全量控制，重开 / 切换项目时的列表重置
+ *   见 DetectionDetailView 的 resetDetailState 与弹窗关闭监听
  */
 import { computed } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import type { BidDetectionFileItem } from '@/api/bid-detection'
 import { useBidFileActions } from '../composables/useBidFileActions'
+import { pickIdValue } from '../composables/detectionPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -25,6 +28,20 @@ const visible = computed({
   get: () => props.modelValue,
   set: (val: boolean) => emit('update:modelValue', val)
 })
+
+/** 附件预览（空 fileId 不下发，useBidFileActions 内部同款判空） */
+function previewAttach(item: BidDetectionFileItem) {
+  const fileId = pickIdValue(item.fileId)
+  if (fileId === null) return
+  preview(fileId)
+}
+
+/** 附件下载（空 fileId 不下发，useBidFileActions 内部同款判空） */
+function downloadAttach(item: BidDetectionFileItem) {
+  const fileId = pickIdValue(item.fileId)
+  if (fileId === null) return
+  download(fileId)
+}
 </script>
 
 <template>
@@ -41,13 +58,9 @@ const visible = computed({
   >
     <div class="report-attach-body">
       <div v-for="(item, index) in attaches" :key="index" class="file-item">
-        <span class="file-name" @click="preview(item.fileId as number)">{{ item.fileName }}</span>
-        <el-button link type="primary" size="small" @click="preview(item.fileId as number)"
-          >预览</el-button
-        >
-        <el-button link type="primary" size="small" @click="download(item.fileId as number)"
-          >下载</el-button
-        >
+        <span class="file-name" @click="previewAttach(item)">{{ item.fileName }}</span>
+        <el-button link type="primary" size="small" @click="previewAttach(item)">预览</el-button>
+        <el-button link type="primary" size="small" @click="downloadAttach(item)">下载</el-button>
       </div>
       <div v-if="!attaches.length" class="empty-tip">暂无附件</div>
     </div>

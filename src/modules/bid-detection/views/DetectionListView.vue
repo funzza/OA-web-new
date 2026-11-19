@@ -9,6 +9,8 @@
  *   旧将 wfInstId 作 projectId 传参，接口契约零改动原样保留）
  * - 导出明细表：GET /busi/lab/detailDown 走带鉴权头的 Blob 下载（LI-109④：
  *   旧 :283 window.open 直拼明文 token；loading 由 try/finally 控制，旧 :237 提前调用）
+ * - 筛选归一：下拉 / 日期清除时 Element Plus 下发 null/undefined，统一归一空串，
+ *   查询载荷键恒在且不留脏状态（对照旧 util.js:633-638 obj2String）
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -34,7 +36,12 @@ import {
   detectionContractTypeText,
   detectionDateContractText,
   detectionLeaderText,
-  detectionProjectFinishStateText
+  detectionProjectFinishStateText,
+  isDetectionProjectFinished,
+  normalizeDetectionFilterValue,
+  pickIdValue,
+  toPageTotal,
+  toRecordList
 } from '../composables/detectionPure'
 import { formatDateText } from '../composables/useBidDetectionPure'
 
@@ -42,6 +49,18 @@ const router = useRouter()
 
 /** 筛选条件（旧 :135-144 paramDate） */
 const param = reactive<DetectionListQuery>({ ...DEFAULT_DETECTION_LIST_QUERY })
+
+/** 走归一写入的筛选项键（下拉 / 日期清除时 Element Plus 下发 null/undefined） */
+type DetectionFilterKey =
+  'contractType' | 'projectFinishState' | 'dateContractBegin' | 'dateContractEnd'
+
+/**
+ * 筛选项写入：统一归一为空串（旧 b-form-select / type=date 清除值即为 ''）
+ * 切换条件 / 清空时不留 null 脏状态，查询载荷键恒在（对照旧 util.js:633-638 obj2String）
+ */
+function setFilterValue(key: DetectionFilterKey, value: unknown) {
+  param[key] = normalizeDetectionFilterValue(value)
+}
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -53,8 +72,8 @@ async function getProjectList() {
   loading.value = true
   try {
     const res = await getLabListApi(buildDetectionListQuery(param))
-    records.value = res.list || []
-    total.value = res.total || 0
+    records.value = toRecordList(res.list)
+    total.value = toPageTotal(res.total)
   } finally {
     loading.value = false
   }
@@ -85,6 +104,9 @@ function handleDetail(row: LabCcListItem) {
 
 /** 结束项目（旧 :269-278 finishProject） */
 async function handleFinishProject(row: LabCcListItem) {
+  // 主键判空：后端 Jackson2Object 把 null 序列化为空串，空值不下发完结请求
+  const projectId = pickIdValue(row.wfInstId)
+  if (projectId === null) return
   const message = buildFinishProjectConfirmMessage()
   try {
     await ElMessageBox.confirm(message, '提示', { type: 'warning' })
@@ -92,7 +114,7 @@ async function handleFinishProject(row: LabCcListItem) {
     return
   }
   try {
-    await finishLabProjectApi(row.wfInstId as number)
+    await finishLabProjectApi(projectId)
     await getProjectList()
   } catch {
     // 错误提示由 http 统一拦截器弹出
@@ -147,10 +169,11 @@ onMounted(() => {
       </el-form-item>
       <el-form-item label="合同类别：">
         <el-select
-          v-model="param.contractType"
+          :model-value="param.contractType"
           placeholder="请选择合同类别..."
           clearable
           class="query-select"
+          @update:model-value="(value) => setFilterValue('contractType', value)"
         >
           <el-option
             v-for="item in DETECTION_CONTRACT_TYPE_OPTIONS"
@@ -162,10 +185,11 @@ onMounted(() => {
       </el-form-item>
       <el-form-item label="业务状态：">
         <el-select
-          v-model="param.projectFinishState"
+          :model-value="param.projectFinishState"
           placeholder="请选择业务状态..."
           clearable
           class="query-select"
+          @update:model-value="(value) => setFilterValue('projectFinishState', value)"
         >
           <el-option
             v-for="item in DETECTION_STATUS_OPTIONS"
@@ -177,22 +201,24 @@ onMounted(() => {
       </el-form-item>
       <el-form-item label="合同签订时间范围：">
         <el-date-picker
-          v-model="param.dateContractBegin"
+          :model-value="param.dateContractBegin"
           type="date"
           value-format="YYYY-MM-DD"
           clearable
           placeholder="起始"
           class="query-date"
+          @update:model-value="(value) => setFilterValue('dateContractBegin', value)"
         />
       </el-form-item>
       <el-form-item label="结束：">
         <el-date-picker
-          v-model="param.dateContractEnd"
+          :model-value="param.dateContractEnd"
           type="date"
           value-format="YYYY-MM-DD"
           clearable
           placeholder="结束"
           class="query-date"
+          @update:model-value="(value) => setFilterValue('dateContractEnd', value)"
         />
       </el-form-item>
     </OaSearchBar>
@@ -240,7 +266,7 @@ onMounted(() => {
             <el-button
               link
               type="danger"
-              :disabled="Number(row.projectFinishState) === 1"
+              :disabled="isDetectionProjectFinished(row.projectFinishState)"
               @click="handleFinishProject(row)"
             >
               结束项目

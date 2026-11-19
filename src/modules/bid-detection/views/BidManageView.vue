@@ -46,7 +46,11 @@ const total = ref(0)
 const selectedIds = ref<Array<number | string>>([])
 
 /** 关联流程弹窗状态（旧 :186-191,340-344） */
-const relaProc = reactive({ visible: false, bidId: '' as number | string, title: '' })
+const relaProc = reactive<{ visible: boolean; bidId: number | string; title: string }>({
+  visible: false,
+  bidId: '',
+  title: ''
+})
 
 /** 分页查询（旧 :240-263 getList） */
 async function getList() {
@@ -81,9 +85,11 @@ function handlePaginationChange(payload: { pageNo: number; pageSize: number }) {
   void getList()
 }
 
-/** 勾选变化（旧 :302-317 checkedChange/isChecked） */
+/** 勾选变化（旧 :302-317 checkedChange/isChecked；OaTable 回传 unknown[]，经类型守卫收敛） */
 function handleSelectionChange(rows: unknown[]) {
-  selectedIds.value = (rows as BidPageItem[]).map((row) => row.bidId as number | string)
+  selectedIds.value = rows
+    .filter((row): row is BidPageItem => typeof row === 'object' && row !== null && 'bidId' in row)
+    .map((row) => row.bidId ?? '')
 }
 
 /** 删除（旧 :319-337 onDelete：id==0 走批量，否则单条） */
@@ -119,7 +125,7 @@ function handleEdit(bidId: number | string) {
 /** 查看关联流程（旧 :340-344 onScanRelaFlow） */
 function handleScanRelaFlow(row: BidPageItem) {
   relaProc.visible = true
-  relaProc.bidId = row.bidId as number | string
+  relaProc.bidId = row.bidId ?? ''
   relaProc.title = row.projectName || ''
 }
 

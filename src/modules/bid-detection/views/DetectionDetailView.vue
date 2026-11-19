@@ -9,8 +9,10 @@
  * - 报告用印记录：POST /busi/lab/subjectReport/getReportList（旧 :359-376）
  * - 报告附件：GET /busi/lab/subjectReport/getAttach?wfInstId=（旧 :388-395）
  * - 结束科目：GET /busi/lab/subjectReport/finishSubject?subjectId=（旧 :396-407）
+ * - 铁律5：同路由 ?wfInstId= 切换（SPA 不重筑组件）必须全字段重置后按新项目重载，
+ *   严禁残留上一条项目的表单 / 科目 / 报告 / 附件 / 面板态
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import DetectionSubjectPanel from '../components/DetectionSubjectPanel.vue'
@@ -34,15 +36,17 @@ import {
   buildDetectionSubjectQuery,
   buildFinishSubjectConfirmMessage,
   buildReportDetailQuery,
-  buildReportListQuery
+  buildReportListQuery,
+  pickIdValue,
+  toRecordList
 } from '../composables/detectionPure'
 import { useBidFileActions } from '../composables/useBidFileActions'
 
 const route = useRoute()
 const { preview, download } = useBidFileActions()
 
-/** 旧 init 仅在有 wfInstId 时发起请求（detail.vue:305-311） */
-const wfInstId = route.query.wfInstId ? String(route.query.wfInstId) : ''
+/** 旧 init 仅在有 wfInstId 时发起请求（detail.vue:305-311）；计算属性感知同路由 query 切换 */
+const wfInstId = computed(() => (route.query.wfInstId ? String(route.query.wfInstId) : ''))
 
 const form = reactive<DetectionDetailForm>(createDetectionDetailForm())
 const attachList = ref<BidDetectionFileItem[]>([])
@@ -63,6 +67,24 @@ function toText(value: unknown): string {
   return String(value)
 }
 
+/**
+ * 全量重置（铁律5：弹窗重开与路由切换严禁 Object.assign 局部覆盖残留）
+ * createDetectionDetailForm() 重建全部表单字段，子表 / 附件 / 面板态 / 加载态一并清零
+ */
+function resetDetailState() {
+  Object.assign(form, createDetectionDetailForm())
+  attachList.value = []
+  subjectList.value = []
+  reportList.value = []
+  loading.detail = false
+  loading.subject = false
+  loading.report = false
+  showSubject.value = true
+  showReport.value = false
+  attachDialog.visible = false
+  attachDialog.list = []
+}
+
 /** 项目详情回填（旧 :314-331） */
 function applyDetail(detail: LabCcDetail) {
   form.projectName = toText(detail.projectName)
@@ -80,7 +102,7 @@ function applyDetail(detail: LabCcDetail) {
 async function getProjectDetail() {
   loading.detail = true
   try {
-    const detail = await getLabDetailApi(wfInstId)
+    const detail = await getLabDetailApi(wfInstId.value)
     applyDetail(detail || {})
   } catch {
     // 错误提示由 http 统一拦截器弹出
@@ -93,8 +115,8 @@ async function getProjectDetail() {
 async function getSubjectList() {
   loading.subject = true
   try {
-    const res = await getLabSubjectListApi(buildDetectionSubjectQuery(wfInstId))
-    subjectList.value = res.list || []
+    const res = await getLabSubjectListApi(buildDetectionSubjectQuery(wfInstId.value))
+    subjectList.value = toRecordList(res.list)
   } catch {
     subjectList.value = []
   } finally {
@@ -106,8 +128,8 @@ async function getSubjectList() {
 async function loadDetailReports() {
   loading.report = true
   try {
-    const res = await getReportDetailListApi(buildReportDetailQuery(wfInstId))
-    reportList.value = res.list || []
+    const res = await getReportDetailListApi(buildReportDetailQuery(wfInstId.value))
+    reportList.value = toRecordList(res.list)
   } catch {
     reportList.value = []
   } finally {
@@ -120,7 +142,7 @@ async function getSubjectReport(subjectId: number | string) {
   loading.report = true
   try {
     const res = await getReportListApi(buildReportListQuery(subjectId))
-    reportList.value = res.list || []
+    reportList.value = toRecordList(res.list)
     showReport.value = true
     showSubject.value = false
   } catch {
@@ -145,9 +167,14 @@ async function showSubjectList() {
 
 /** 查看报告附件（旧 :388-395 getAttach） */
 async function getAttach(row: LabCcSubjectReportItem) {
+  // 主键判空：后端 Jackson2Object 把 null 序列化为空串，空值不开弹窗
+  const targetWfInstId = pickIdValue(row.wfInstId)
+  if (targetWfInstId === null) return
+  // 先清空：请求失败也不残留上一条报告的附件列表
+  attachDialog.list = []
   try {
-    const list = await getReportAttachApi(row.wfInstId as number)
-    attachDialog.list = Array.isArray(list) ? list : []
+    const list = await getReportAttachApi(targetWfInstId)
+    attachDialog.list = toRecordList(list)
     attachDialog.visible = true
   } catch {
     // 错误提示由 http 统一拦截器弹出
@@ -156,6 +183,9 @@ async function getAttach(row: LabCcSubjectReportItem) {
 
 /** 结束科目（旧 :396-407 finishSubject） */
 async function finishSubject(row: LabCcSubjectItem) {
+  // 主键判空：空值不下发完结请求
+  const subjectId = pickIdValue(row.seqId)
+  if (subjectId === null) return
   const message = buildFinishSubjectConfirmMessage(row.reportState)
   try {
     await ElMessageBox.confirm(message, '提示', { type: 'warning' })
@@ -163,15 +193,49 @@ async function finishSubject(row: LabCcSubjectItem) {
     return
   }
   try {
-    await finishSubjectApi(row.seqId as number)
+    await finishSubjectApi(subjectId)
     await getSubjectList()
   } catch {
     // 错误提示由 http 统一拦截器弹出
   }
 }
 
+/** 附件预览（空 fileId 不下发，useBidFileActions 内部同款判空） */
+function previewAttach(item: BidDetectionFileItem) {
+  const fileId = pickIdValue(item.fileId)
+  if (fileId === null) return
+  preview(fileId)
+}
+
+/** 附件下载（空 fileId 不下发，useBidFileActions 内部同款判空） */
+function downloadAttach(item: BidDetectionFileItem) {
+  const fileId = pickIdValue(item.fileId)
+  if (fileId === null) return
+  download(fileId)
+}
+
+/**
+ * 路由 ?wfInstId= 切换（铁律5）：SPA 同路由切换不重筑组件，
+ * 先全量重置再按新项目重载，严禁残留上一条项目的明细 / 附件 / 面板态
+ */
+watch(wfInstId, (next) => {
+  resetDetailState()
+  if (!next) return
+  void getProjectDetail()
+  void getSubjectList()
+  void loadDetailReports()
+})
+
+/** 附件弹窗关闭即清空列表：重开 / 切换项目时严禁残留上一条报告的附件 */
+watch(
+  () => attachDialog.visible,
+  (visible) => {
+    if (!visible) attachDialog.list = []
+  }
+)
+
 onMounted(() => {
-  if (!wfInstId) return
+  if (!wfInstId.value) return
   void getProjectDetail()
   void getSubjectList()
   void loadDetailReports()
@@ -245,13 +309,11 @@ onMounted(() => {
             <label class="field-label important">合同附件：</label>
             <div class="file-list">
               <div v-for="(item, index) in attachList" :key="index" class="file-item">
-                <span class="file-name" @click="preview(item.fileId as number)">{{
-                  item.fileName
-                }}</span>
-                <el-button link type="primary" size="small" @click="preview(item.fileId as number)"
+                <span class="file-name" @click="previewAttach(item)">{{ item.fileName }}</span>
+                <el-button link type="primary" size="small" @click="previewAttach(item)"
                   >预览</el-button
                 >
-                <el-button link type="primary" size="small" @click="download(item.fileId as number)"
+                <el-button link type="primary" size="small" @click="downloadAttach(item)"
                   >下载</el-button
                 >
               </div>

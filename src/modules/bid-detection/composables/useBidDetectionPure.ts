@@ -12,7 +12,7 @@
  * - src/common/js/utils/util.js:117-141,172-175（日期格式化与时间戳）
  */
 
-import type { BidManagePageParams, BidUpdatePayload } from '@/api/bid-detection'
+import type { BidAttachItem, BidManagePageParams, BidUpdatePayload } from '@/api/bid-detection'
 import type { BidFormModel, BidOutfeeModel, BidManageQuery, BidWfBaseMsgModel } from '../types'
 
 /* ------------------------------------------------------------------ */
@@ -67,7 +67,9 @@ export interface ProjectCateParts {
 
 /**
  * 拆分项目分类字典值：'9|其他' → { code: '9', otherName: '其他', isOther: true }
- * 对照旧 Detail.vue:579-586（Edit.vue 缺失该逻辑，本卡补齐，见 LI-109③）
+ * 对照旧 Detail.vue:579-586（split('|') 取 arr[0] 与 arr[1]；Edit.vue 缺失该逻辑，本卡补齐）
+ * 多 | 角落保真：旧行为仅取第二段、丢弃第三段及以后内容，本实现逐字一致；
+ * 真实字典值形态为「编码|名称」（| 仅出现一次），此时与「首段之后全部」等价
  */
 export function splitProjectCateValue(value: unknown): ProjectCateParts {
   if (value === null || value === undefined) {
@@ -78,11 +80,8 @@ export function splitProjectCateValue(value: unknown): ProjectCateParts {
   if (separatorIndex === -1) {
     return { code: raw, otherName: '', isOther: false }
   }
-  return {
-    code: raw.slice(0, separatorIndex),
-    otherName: raw.slice(separatorIndex + 1),
-    isOther: true
-  }
+  const segments = raw.split('|')
+  return { code: segments[0] ?? '', otherName: segments[1] ?? '', isOther: true }
 }
 
 /**
@@ -299,7 +298,7 @@ export interface BuildBidUpdatePayloadParams {
   outfee: BidOutfeeModel
   wfBaseMsg: BidWfBaseMsgModel
   /** 招标公告截图附件（旧 form.attachs.value 随提交体透传） */
-  attachs?: unknown[]
+  attachs?: BidAttachItem[]
   isOtherProject: boolean
   otherProjectCate: string
 }
@@ -312,12 +311,16 @@ export type BuildBidUpdatePayloadResult =
  * 组装投标项目修改提交体
  * 对照旧 Edit.vue:679-710（getUploadData）：展平表单 + outfee/wfBaseMsg 嵌套子对象 +
  * bidOpenDate 转时间戳 + 「其他」类别回写 projectCateName
+ * 载荷保真：展平携带旧提交体同形键（qualiRequest 恒空串 / isProvince / applyMan，
+ * 旧 :686-688 逐键展平所致），后端 BeanUtils.copyProperties 按同名属性拷贝、
+ * 未知键由 Jackson 忽略，行为与旧系统一致
  */
 export function buildBidUpdatePayload(
   params: BuildBidUpdatePayloadParams
 ): BuildBidUpdatePayloadResult {
   const { form, outfee, wfBaseMsg, attachs, isOtherProject, otherProjectCate } = params
-  const payload: Record<string, unknown> = { ...form }
+  // payload 精确定义为 BidUpdatePayload（A-1 收紧契约），无需尾部落任何强转
+  const payload: BidUpdatePayload = { ...form }
   payload.attachs = attachs ?? []
   payload.outfee = { ...outfee }
   payload.wfBaseMsg = { ...wfBaseMsg }
@@ -331,7 +334,7 @@ export function buildBidUpdatePayload(
   }
 
   payload.bidOpenDate = toTimestamp(form.bidOpenDate)
-  return { ok: true, payload: payload as BidUpdatePayload }
+  return { ok: true, payload }
 }
 
 /** 保存失败提示时长（旧 Edit.vue:716-718：超过 12 字展示 6 秒，否则 3 秒） */
@@ -383,7 +386,11 @@ export function formatLicenceName(
   return `${owner}_${professional}_${cate}`
 }
 
-/** 是否需要原件（旧 Detail.vue:267：needOriginal == 1 ? '是' : '否'） */
+/**
+ * 是否需要原件（旧 Detail.vue:267：needOriginal == 1 ? '是' : '否'）
+ * 宽松相等端口：兼容数字 1 与数字字符串 '1'，空串/空值一律「否」，
+ * 不落 Number(val)（空串会被转 0，虽此处判定结果相同仍显式判等更稳）
+ */
 export function needOriginalText(value: unknown): string {
-  return Number(value) === 1 ? '是' : '否'
+  return value === 1 || value === '1' ? '是' : '否'
 }
