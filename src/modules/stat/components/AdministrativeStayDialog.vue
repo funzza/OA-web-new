@@ -29,14 +29,23 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
   /** 确定（旧 @ok=onOk，是否关窗由父级校验/提交结果决定） */
   (e: 'ok'): void
-  (e: 'update-field', field: keyof StayRptFormState, value: unknown): void
+  /** 字段编辑回写（强类型：值域为表单字段联合类型，父级受控写回） */
+  (
+    e: 'update-field',
+    field: keyof StayRptFormState,
+    value: StayRptFormState[keyof StayRptFormState]
+  ): void
 }>()
 
 /** 字段级可写代理：读取 prop 表单、写入经 update-field 交父级回写 */
-function fieldModel<K extends keyof StayRptFormState>(field: K, empty: unknown = '') {
-  return computed({
+function fieldModel<K extends keyof StayRptFormState>(
+  field: K,
+  empty: StayRptFormState[K] = '' as StayRptFormState[K]
+) {
+  return computed<StayRptFormState[K]>({
     get: () => props.form[field],
-    set: (val: unknown) => emit('update-field', field, val ?? empty)
+    set: (val) =>
+      emit('update-field', field, (val ?? empty) as StayRptFormState[keyof StayRptFormState])
   })
 }
 

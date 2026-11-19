@@ -1,11 +1,13 @@
 /**
- * 财务管理模块视图单元测试（任务卡 T-0024）
+ * 财务管理模块视图单元测试（任务卡 T-0024 / T-0070）
  * 覆盖 5 个视图全链路：发票上传与查验详情（LI-091）、公司税号增删改查、
  * 费用类别树增删改（LI-092 编辑态判定）、报销付款单笔/批量付款与全选过滤及置为无效（LI-092）、
  * 银行账户增删改与选人取消保留（LI-092）
  * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）
- * 弹窗交互说明：本模块 OaDialog 均以 append-to-body=false 内联挂载（仓库先例
- * BidOpenStaffDialog.vue:134），故弹窗内输入框/按钮统一经 wrapper 查询驱动
+ * 弹窗交互说明（T-0070 铁律②）：本模块弹窗经 OaDialog 默认挂载至 document.body（已移除
+ * 内联 append-to-body=false），故弹窗内输入框/按钮统一面向 document.body 查询；
+ * 每个 describe 的 afterEach 通过 teardownActiveWrapper() 兜底 unmount 当前活动实例并清理残留挂载节点
+ * （用例中途断言失败也不残留），用例内仍保留显式 wrapper.unmount()。
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -33,6 +35,36 @@ function mountOptions(extra: Record<string, unknown> = {}) {
   return { global: { plugins: [ElementPlus] }, ...extra }
 }
 
+/** 挂载到 document.body 的弹窗宿主节点清理（防跨用例残留） */
+function cleanupTeleportedDialogs() {
+  document.body
+    .querySelectorAll('.el-overlay, .el-dialog, .el-message-box__wrapper')
+    .forEach((node) => node.remove())
+}
+
+/**
+ * 当前用例活动挂载实例（P1-2 兜底）：用例中途断言失败时，afterEach 仍能兜底 unmount 防残留。
+ * 每个 describe 通过 trackMount 记录，afterEach 统一解挂。
+ */
+let activeWrapper: ReturnType<typeof mount> | null = null
+
+/** 挂载并登记为当前活动实例（供 afterEach 兜底 unmount） */
+function trackMount(
+  component: Parameters<typeof mount>[0],
+  options?: Parameters<typeof mount>[1]
+): ReturnType<typeof mount> {
+  const wrapper = mount(component, options)
+  activeWrapper = wrapper
+  return wrapper
+}
+
+/** afterEach 兜底：解挂活动实例并清理挂载节点 */
+function teardownActiveWrapper() {
+  activeWrapper?.unmount()
+  activeWrapper = null
+  cleanupTeleportedDialogs()
+}
+
 /** 按文案查找视图内按钮 */
 function findButtonByText(wrapper: ReturnType<typeof mount>, text: string) {
   return wrapper.findAll('button').find((item) => item.text() === text)
@@ -44,21 +76,32 @@ async function clickSearch(wrapper: ReturnType<typeof mount>) {
   await flushPromises()
 }
 
-/** 设置内联弹窗输入框值 */
+/** 在 document.body 中按选择器查找弹窗元素 */
+function queryBody<T extends Element = HTMLElement>(selector: string): T | null {
+  return document.body.querySelector(selector) as T | null
+}
+
+/** 设置挂载到 document.body 的弹窗输入框值（触发原生 input 事件并派发 Vue 更新） */
 async function setDialogInput(
-  wrapper: ReturnType<typeof mount>,
+  _wrapper: ReturnType<typeof mount>,
   placeholder: string,
   value: string
 ) {
-  const input = wrapper.find(`.el-dialog input[placeholder="${placeholder}"]`)
-  await input.setValue(value)
+  const input = queryBody<HTMLInputElement>(`.el-dialog input[placeholder="${placeholder}"]`)
+  if (!input) throw new Error(`未找到弹窗输入框: ${placeholder}`)
+  input.value = value
+  input.dispatchEvent(new Event('input'))
+  await flushPromises()
 }
 
-/** 点击内联弹窗 footer 按钮 */
-async function clickDialogButton(wrapper: ReturnType<typeof mount>, text: string) {
-  const btn = wrapper.findAll('.el-dialog__footer button').find((item) => item.text() === text)
+/** 点击挂载到 document.body 的弹窗 footer 按钮 */
+async function clickDialogButton(_wrapper: ReturnType<typeof mount>, text: string) {
+  const buttons = Array.from(document.body.querySelectorAll('.el-dialog__footer button'))
+  const btn = buttons.find((item) => item.textContent?.trim() === text) as
+    HTMLButtonElement | undefined
   if (!btn) throw new Error(`未找到弹窗按钮: ${text}`)
-  await btn.trigger('click')
+  btn.click()
+  await flushPromises()
 }
 
 /* ------------------------------------------------------------------ */
@@ -94,6 +137,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
 
   afterEach(() => {
     vi.useRealTimers()
+    teardownActiveWrapper()
   })
 
   /** 经上传面板 emit 模拟选择文件 */
@@ -108,7 +152,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   }
 
   it('格式不支持的文件被拦截并分组提示，不上传', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
 
     await addFile(wrapper, { name: '说明.doc', size: 1024 })
@@ -122,7 +166,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   })
 
   it('重名文件按小写比较被拦截（防重名优先于格式与大小）', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
 
     await enqueueFile(wrapper, '发票A.pdf')
@@ -138,7 +182,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   })
 
   it('超过 4MB 的文件被拦截', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
 
     await addFile(wrapper, { name: '大文件.pdf', size: 4 * 1024 * 1024 + 1 })
@@ -147,7 +191,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   })
 
   it('开始处理后按旧契约调用 validateInvoice（仅 fileId）并渲染结果', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
 
     await enqueueFile(wrapper)
@@ -166,7 +210,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   })
 
   it('LI-091：购方识别号三级回退 buyerTaxId || buyerName || "-"', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
 
     // 仅有 buyerName
@@ -187,7 +231,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
 
     // 两者均无：显示 '-'，金额列显示 '/'
     validateMock.mockResolvedValue({ fileId: 501, verificationResult: '查无此票' })
-    const wrapper2 = mount(InvoiceVerificationView, mountOptions())
+    const wrapper2 = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
     await enqueueFile(wrapper2, '发票B.pdf')
     await findButtonByText(wrapper2, '开始处理')!.trigger('click')
@@ -199,7 +243,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   })
 
   it('LI-091：核验结果列点击打开详情弹窗，日期与金额经纯函数格式化', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
     await enqueueFile(wrapper)
     await findButtonByText(wrapper, '开始处理')!.trigger('click')
@@ -214,15 +258,15 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
     expect(dialog.props('detail')).toEqual(
       expect.objectContaining({ buyerTaxId: '91310000MA1K2ABCDE' })
     )
-    // 弹窗内容经纯函数格式化（旧过滤器多传参失灵的修复）
-    expect(wrapper.text()).toContain('2026年01月05日')
-    expect(wrapper.text()).toContain('¥230.00')
+    // 弹窗内容经纯函数格式化（旧过滤器多传参失灵的修复）；弹窗挂载至 body
+    expect(document.body.textContent).toContain('2026年01月05日')
+    expect(document.body.textContent).toContain('¥230.00')
     wrapper.unmount()
   })
 
   it('LI-091：查验失败态弹窗标签使用合法 type="danger"', async () => {
     validateMock.mockResolvedValue({ fileId: 501, verificationResult: '查无此票' })
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
     await enqueueFile(wrapper)
     await findButtonByText(wrapper, '开始处理')!.trigger('click')
@@ -231,9 +275,11 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
 
     await wrapper.find('.result-tag').trigger('click')
     await flushPromises()
-    const tag = wrapper.findComponent(InvoiceDetailDialog).find('.el-tag')
-    expect(tag.classes()).toContain('el-tag--danger')
-    expect(tag.text()).toBe('查无此票')
+    // 弹窗挂载至 document.body，面向 body 查询标签
+    const tag = queryBody('.el-dialog .el-tag')
+    expect(tag).not.toBeNull()
+    expect(tag!.classList).toContain('el-tag--danger')
+    expect(tag!.textContent).toBe('查无此票')
     wrapper.unmount()
   })
 
@@ -252,7 +298,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
             amountTotal: 230
           })
     )
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
     await enqueueFile(wrapper, '好票.pdf')
     await enqueueFile(wrapper, '坏票.pdf')
@@ -266,7 +312,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
   })
 
   it('清空队列重置文件、结果与不支持清单（LI-091：unSupportFileList 重置为 []）', async () => {
-    const wrapper = mount(InvoiceVerificationView, mountOptions())
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
     await vi.advanceTimersByTimeAsync(0)
     await enqueueFile(wrapper)
     await addFile(wrapper, { name: '坏.doc', size: 10 })
@@ -302,8 +348,12 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
     vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
   })
 
+  afterEach(() => {
+    teardownActiveWrapper()
+  })
+
   it('初始加载按旧契约传参（pageNo=1, pageSize=8, query=""）', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
     expect(financialApi.pageTaxpayerApi).toHaveBeenCalledWith(
       expect.objectContaining({ pageNo: 1, pageSize: 8, query: '' })
@@ -313,7 +363,7 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   })
 
   it('LI-092：翻页后点击查询 pageNo 重置为 1', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
 
     wrapper
@@ -333,12 +383,12 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   })
 
   it('新增：校验通过后按旧请求体提交 { identificationId: null, companyName, taxNumber }', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增')!.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('新增企业税号信息')
+    expect(document.body.textContent).toContain('新增企业税号信息')
 
     await setDialogInput(wrapper, '请输入公司名称', '丙公司')
     await setDialogInput(wrapper, '请输入纳税人识别号', '123456789012345')
@@ -354,7 +404,7 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   })
 
   it('新增：税号格式不合法被纯函数校验拦截，不提交', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增')!.trigger('click')
@@ -369,7 +419,7 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   })
 
   it('新增：公司名称为空被拦截', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增')!.trigger('click')
@@ -383,13 +433,13 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   })
 
   it('编辑：凭 identificationId 走 update 并回填表单', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
 
     const editBtn = wrapper.findAll('.row-actions button').find((item) => item.text() === '编辑')!
     await editBtn.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('编辑企业税号信息')
+    expect(document.body.textContent).toContain('编辑企业税号信息')
 
     await setDialogInput(wrapper, '请输入公司名称', '甲公司改名')
     await clickDialogButton(wrapper, '确定')
@@ -404,7 +454,7 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   })
 
   it('删除：确认后传整行对象', async () => {
-    const wrapper = mount(EnterpriseTaxNumberView, mountOptions())
+    const wrapper = trackMount(EnterpriseTaxNumberView, mountOptions())
     await flushPromises()
 
     const deleteBtn = wrapper.findAll('.row-actions button').find((item) => item.text() === '删除')!
@@ -444,8 +494,12 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
     vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
   })
 
+  afterEach(() => {
+    teardownActiveWrapper()
+  })
+
   it('平铺数据按点分编码组装为树形表格', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
     expect(wrapper.text()).toContain('6602')
     expect(wrapper.text()).toContain('6602.01')
@@ -454,23 +508,23 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   })
 
   it('LI-092：新增子级标题为“新增科目”且占位提示为 `例如：6602.01`', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     const addChildBtn = wrapper.findAll('button').find((item) => item.text() === '新增子级')!
     await addChildBtn.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('新增科目')
-    const codeInput = wrapper.find('.el-dialog input[placeholder="例如：6602.01"]')
-    expect(codeInput.exists()).toBe(true)
+    expect(document.body.textContent).toContain('新增科目')
+    const codeInput = queryBody<HTMLInputElement>('.el-dialog input[placeholder="例如：6602.01"]')
+    expect(codeInput).not.toBeNull()
     // 预设 code = parentCode + '.'（编辑态仍凭 id 判断，不误判为编辑）
-    expect((codeInput.element as HTMLInputElement).value).toBe('6602.')
+    expect(codeInput!.value).toBe('6602.')
     wrapper.unmount()
   })
 
   it('LI-092：新增子级重码被唯一性校验拦截（旧代码跳过该校验）', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     await wrapper
@@ -488,7 +542,7 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   })
 
   it('新增子级：合法编码按 { code, name, parentCode } 提交且不带 id', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     await wrapper
@@ -510,7 +564,7 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   })
 
   it('新增根科目：提交不带 parentCode', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增根科目')!.trigger('click')
@@ -528,7 +582,7 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   })
 
   it('新增：编码格式不合法被拦截', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增根科目')!.trigger('click')
@@ -543,7 +597,7 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   })
 
   it('编辑：凭 id 走 update，请求体 { id, code, name, parentCode }', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     // 树表第二行为子科目 6602.01（第一行为根科目 6602）
@@ -553,7 +607,7 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
       .find((item) => item.text() === '编辑')!
     await editBtn.trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('编辑科目')
+    expect(document.body.textContent).toContain('编辑科目')
 
     await setDialogInput(wrapper, '请输入科目名称', '办公费-改名')
     await clickDialogButton(wrapper, '确定')
@@ -569,7 +623,7 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   })
 
   it('删除：含子科目与叶子科目分别使用不同确认文案，请求体仅三项', async () => {
-    const wrapper = mount(ExpenseCategoriesView, mountOptions())
+    const wrapper = trackMount(ExpenseCategoriesView, mountOptions())
     await flushPromises()
 
     // 父科目（6602 含子科目）
@@ -674,6 +728,10 @@ describe('T-0024 视图单测：报销费用付款（ReimbursementPaymentView，
     vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
   })
 
+  afterEach(() => {
+    teardownActiveWrapper()
+  })
+
   /** 挂载（注入真实 router 以便断言 push） */
   function mountView() {
     const router = createRouter({
@@ -685,7 +743,7 @@ describe('T-0024 视图单测：报销费用付款（ReimbursementPaymentView，
       routerPushMock(target as never)
       return Promise.resolve() as never
     })
-    const wrapper = mount(ReimbursementPaymentView, {
+    const wrapper = trackMount(ReimbursementPaymentView, {
       global: { plugins: [ElementPlus, router] }
     })
     return { wrapper, router }
@@ -767,8 +825,8 @@ describe('T-0024 视图单测：报销费用付款（ReimbursementPaymentView，
     await payBtn.trigger('click')
     await flushPromises()
     // 打开待付款信息弹窗
-    expect(wrapper.text()).toContain('待付款信息')
-    expect(wrapper.text()).toContain('某银行')
+    expect(document.body.textContent).toContain('待付款信息')
+    expect(document.body.textContent).toContain('某银行')
 
     await clickDialogButton(wrapper, '已完成付款')
     expect(ElMessageBox.confirm).toHaveBeenCalledWith(
@@ -878,8 +936,12 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
     vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
   })
 
+  afterEach(() => {
+    teardownActiveWrapper()
+  })
+
   it('初始加载同时携带 pageNo 与 pageNum（任务卡 §4.1.5）', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
     expect(financialApi.pageBankAccountsApi).toHaveBeenCalledWith(
       expect.objectContaining({ pageNo: 1, pageNum: 1, pageSize: 8, isCorporateAccount: null })
@@ -889,7 +951,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('LI-092：翻页后点击查询 pageNo 重置为 1', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     wrapper
@@ -904,7 +966,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('筛选“是否对公账户”映射为 0/1 参与查询', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     const select = wrapper
@@ -923,7 +985,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('新增对私账户：Luhn 校验失败时不关窗且不提交（LI-092）', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增')!.trigger('click')
@@ -951,7 +1013,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('新增对私账户：Luhn 通过后保存成功才关窗（LI-092）', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增')!.trigger('click')
@@ -981,14 +1043,16 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('新增对公账户：8 位数字放行（旧代码对公强制 Luhn 导致无法保存）', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     await findButtonByText(wrapper, '新增')!.trigger('click')
     await flushPromises()
-    // 切换为对公账户（el-switch 点击触发 change）
-    const switchComp = wrapper.find('.el-dialog .el-switch')
-    await switchComp.trigger('click')
+    // 切换为对公账户（el-switch 触发 change；弹窗 teleport 至 body，经组件实例触发更稳）
+    const switchComp = wrapper
+      .findComponent({ name: 'BankAccountDialog' })
+      .findComponent({ name: 'ElSwitch' })
+    switchComp.vm.$emit('change', true)
     await flushPromises()
 
     await setDialogInput(wrapper, '请输入公司名称', '甲公司')
@@ -1007,18 +1071,25 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('LI-092：选人弹窗取消时保留原 accountOwner/accountByUserId', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     // 编辑已有账户（持有人张三）
     const editBtn = wrapper.findAll('.row-actions button').find((item) => item.text() === '编辑')!
     await editBtn.trigger('click')
     await flushPromises()
-    const ownerInput = wrapper.find('.el-dialog input[placeholder="请选择账号持有人"]')
-    expect((ownerInput.element as HTMLInputElement).value).toBe('张三')
+    const ownerInput = queryBody<HTMLInputElement>(
+      '.el-dialog input[placeholder="请选择账号持有人"]'
+    )
+    expect(ownerInput).not.toBeNull()
+    expect(ownerInput!.value).toBe('张三')
 
-    // 打开选人弹窗后取消
-    await findButtonByText(wrapper, '选择员工')!.trigger('click')
+    // 打开选人弹窗后取消（按钮在 teleport 至 body 的弹窗内）
+    const pickerBtn = Array.from(document.body.querySelectorAll('.el-dialog button')).find(
+      (item) => item.textContent?.trim() === '选择员工'
+    ) as HTMLButtonElement | undefined
+    expect(pickerBtn).toBeDefined()
+    pickerBtn!.click()
     await flushPromises()
     const picker = wrapper.findComponent({ name: 'OaStaffPickerDialog' })
     expect(picker.props('modelValue')).toBe(true)
@@ -1026,13 +1097,16 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
     await flushPromises()
 
     // 原值保留（旧代码取消置 null）
-    const ownerInputAfter = wrapper.find('.el-dialog input[placeholder="请选择账号持有人"]')
-    expect((ownerInputAfter.element as HTMLInputElement).value).toBe('张三')
+    const ownerInputAfter = queryBody<HTMLInputElement>(
+      '.el-dialog input[placeholder="请选择账号持有人"]'
+    )
+    expect(ownerInputAfter).not.toBeNull()
+    expect(ownerInputAfter!.value).toBe('张三')
     wrapper.unmount()
   })
 
   it('编辑：凭 accountId 走 update 请求体', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     await wrapper
@@ -1056,7 +1130,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   })
 
   it('删除：确认后传整行对象；自动记录行禁用编辑/删除', async () => {
-    const wrapper = mount(BankAccountsView, mountOptions())
+    const wrapper = trackMount(BankAccountsView, mountOptions())
     await flushPromises()
 
     const deleteBtn = wrapper.findAll('.row-actions button').find((item) => item.text() === '删除')!

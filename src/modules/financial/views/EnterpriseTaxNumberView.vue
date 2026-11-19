@@ -6,7 +6,7 @@
  * 查询交互：旧版为输入框 @input 逐字触发，新实现按仓库标准模式统一为 OaSearchBar 查询/重置按钮
  * （与 T-0014~T-0020 已合入模块一致，输入框保留同款 placeholder 与回车查询）
  * 弹窗校验：按仓库约定（docs/roles 与 audit-bid/role-auth 各弹窗先例）采用纯函数校验 +
- * ElMessage.warning，OaDialog 以 append-to-body=false 内联挂载保证作用域样式与可查询性
+ * ElMessage.warning，弹窗经 OaDialog 默认挂载至 document.body
  */
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -38,6 +38,28 @@ const form = reactive({
   companyName: '',
   taxNumber: ''
 })
+
+/**
+ * 构造弹窗初始表单（铁律 5：弹窗重开全量重置，杜绝上一条记录残留）
+ * 新增态即 identificationId 置 null 的空表单
+ */
+function createInitialForm(): {
+  identificationId: number | string | null
+  companyName: string
+  taxNumber: string
+} {
+  return { identificationId: null, companyName: '', taxNumber: '' }
+}
+
+/** 空串/缺失归一为 null（铁律 4：防后端 Jackson2Object `null -> ""` 污染主键判态，严禁裸 `??`） */
+function normalizeId(value: number | string | null | undefined): number | string | null {
+  return value === '' || value === null || value === undefined ? null : value
+}
+
+/** 空串/缺失归一为空串（避免 `'' ?? fallback` 保留脏空串） */
+function normalizeText(value: string | null | undefined): string {
+  return value === '' || value === null || value === undefined ? '' : value
+}
 
 /** 是否编辑态（凭主键 identificationId 判断，对齐旧 :151-153 的 dialogTitle） */
 const dialogTitle = ref('新增企业税号信息')
@@ -78,17 +100,18 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
 
 /** 新增：打开弹窗（对齐旧 :181-188，identificationId 置 null） */
 function handleAdd() {
-  Object.assign(form, { identificationId: null, companyName: '', taxNumber: '' })
+  Object.assign(form, createInitialForm())
   dialogTitle.value = '新增企业税号信息'
   dialogVisible.value = true
 }
 
-/** 编辑：整行回填（对齐旧 :191-194） */
+/** 编辑：整行回填（对齐旧 :191-194）；显式空串归一，全量重置式赋值杜绝残留 */
 function handleEdit(row: TaxpayerIdentificationItem) {
   Object.assign(form, {
-    identificationId: row.identificationId ?? null,
-    companyName: row.companyName ?? '',
-    taxNumber: row.taxNumber ?? ''
+    ...createInitialForm(),
+    identificationId: normalizeId(row.identificationId),
+    companyName: normalizeText(row.companyName),
+    taxNumber: normalizeText(row.taxNumber)
   })
   dialogTitle.value = '编辑企业税号信息'
   dialogVisible.value = true
@@ -201,7 +224,6 @@ onMounted(() => {
       :title="dialogTitle"
       width="550px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="handleSubmit"
     >
       <el-form :model="form" label-width="100px">

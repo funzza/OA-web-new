@@ -105,6 +105,20 @@ export const DEPOSIT_BACK_PIE_SWITCHES: Array<StatSwitchDef<DepositBackStatSumma
 /** 走势类目轴「未知」兜底：仅 bidResult/depositBack 两页旧代码有 `xAxis || '未知'` */
 export const TREND_UNKNOWN_LABEL = '未知'
 
+/**
+ * 分页页码归一（投标资金组 g3 四页 pageNum 回写空串防御）。
+ * 后端 `Jackson2Object` 全局把 `null` 序列化为 `''`，且无数据时可能返回 `pageNum: ''` 或 `0`；
+ * 裸 `val != null` 不拦截空串（`'' != null` 为真）会把 `''` 写入 `state.pageNo`，`Number('')` 又变 0。
+ * 仅当传入值为 ≥1 的有限数值（取整）时返回该页码，否则返回 fallback（调用方据此决定是否回写）。
+ * 与 g4 组 `normalizeProcCostPageNo` 同口径，这里自包含以实现 g3 内部零外部依赖。
+ */
+export function normalizeBidStatPageNo(value: unknown, fallback = 1): number {
+  if (value === '' || value === null || value === undefined) return fallback
+  const pageNo = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(pageNo) || pageNo < 1) return fallback
+  return Math.floor(pageNo)
+}
+
 /* ==================== 中标金额预设（旧 bidMoneyList / bidMoneyChange） ==================== */
 
 /** 中标金额预设项（旧 bidResult/Index.vue:304-311；min/max 为万元口径的元数据） */

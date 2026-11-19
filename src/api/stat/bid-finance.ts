@@ -46,7 +46,6 @@ export interface BidStatItem {
   provinceName?: string
   cityName?: string
   num?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：中标项目统计 ==================== */
@@ -82,7 +81,6 @@ export interface BidResultStatItem {
   cityName?: string
   createTime?: string
   bidId?: number | string
-  [key: string]: unknown
 }
 
 /** 中标分页响应（`res.data.pageInfo` + 顶层 `sumBidPrice` 中标金额合计） */
@@ -90,7 +88,6 @@ export interface BidResultPageResult extends PageResult<BidResultStatItem> {
   pageInfo: PageResult<BidResultStatItem>
   /** 中标金额合计（工具栏「中标金额合计：N 万元」，初始 0） */
   sumBidPrice?: number | string
-  [key: string]: unknown
 }
 
 /** 中标走势行（`{xAxis, yAxisNum, yAxisBidPrice}`；labels 取 xAxis || '未知'） */
@@ -104,7 +101,6 @@ export interface BidResultStatSummaryItem {
   bidOpenManName?: string
   num?: number | string
   bidPrice?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：保证金支付/返还统计 ==================== */
@@ -130,7 +126,6 @@ export interface DepositPayStatItem {
   bidAmount?: number | string
   projectCateName?: string
   applyDate?: string
-  [key: string]: unknown
 }
 
 /** 保证金支付走势行（四维度：次数/金额/转款/项目金额） */
@@ -148,7 +143,6 @@ export interface DepositPayStatSummaryItem {
   deposit?: number | string
   transferAmount?: number | string
   bidAmount?: number | string
-  [key: string]: unknown
 }
 
 /** 保证金返还明细行 */
@@ -162,7 +156,6 @@ export interface DepositBackStatItem {
   backDate?: string
   projectCateName?: string
   applyDate?: string
-  [key: string]: unknown
 }
 
 /** 保证金返还走势行（两维度：次数/返还金额） */
@@ -176,7 +169,6 @@ export interface DepositBackStatSummaryItem {
   depositTypeName?: string
   times?: number | string
   backAmount?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：工程款支付统计 ==================== */
@@ -197,7 +189,6 @@ export interface BidPayStatItem {
   currRec?: number | string
   currPay?: number | string
   applyDate?: string
-  [key: string]: unknown
 }
 
 /* ==================== 接口函数：投标项目统计（/stat/bid） ==================== */

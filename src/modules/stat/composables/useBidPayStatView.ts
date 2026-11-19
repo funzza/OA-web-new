@@ -15,6 +15,7 @@ import { useStatDateRange } from './useStatDateRange'
 import {
   BID_PAY_STAT_PARAM_DEFAULTS,
   buildBidPayStatParam,
+  normalizeBidStatPageNo,
   withStatDetailDates,
   type StatDateRangeSource
 } from './bidStatReportPure'
@@ -54,7 +55,9 @@ export function useBidPayStatView() {
       const res = await pageBidPayApi(withStatDetailDates(rawParam()))
       list.value = res?.list || []
       total.value = res?.total || 0
-      if (res?.pageNum != null) state.pageNo = res.pageNum
+      // 旧 pageNo 回写 pageNum：交由 normalizeBidStatPageNo 内部做空串/有限性/≥1 守卫，
+      // 非法值（''/null/undefined/0/负数/Infinity/NaN）回落 fallback=原 state.pageNo，不误改页码
+      state.pageNo = normalizeBidStatPageNo(res?.pageNum, state.pageNo)
     } catch {
       // DEFECT-06（T-0057）：明细失败落安全空列表并收 loading，不泄漏未捕获拒绝
       list.value = []

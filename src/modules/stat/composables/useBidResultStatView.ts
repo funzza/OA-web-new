@@ -28,6 +28,7 @@ import {
   BID_RESULT_TREND_SWITCHES,
   TREND_UNKNOWN_LABEL,
   buildBidResultStatParam,
+  normalizeBidStatPageNo,
   resolveBidMoneyRange,
   resolveStatSwitchDef,
   withStatDetailDates,
@@ -98,7 +99,8 @@ export function useBidResultStatView() {
       const pageInfo = res?.pageInfo
       list.value = pageInfo?.list || []
       total.value = pageInfo?.total || 0
-      if (pageInfo?.pageNum != null) state.pageNo = pageInfo.pageNum
+      // 空串/有限性/≥1 守卫由 normalizeBidStatPageNo 内部完成，非法值回落 fallback=原 state.pageNo
+      state.pageNo = normalizeBidStatPageNo(pageInfo?.pageNum, state.pageNo)
       sumBidPrice.value = res?.sumBidPrice ?? 0
       // 明细成功后链式发起走势与开标人员统计（旧 :417-420）
       void loadTrend(1)

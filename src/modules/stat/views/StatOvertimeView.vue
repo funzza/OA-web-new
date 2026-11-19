@@ -33,6 +33,7 @@ import {
   buildOvertimeQueryParam,
   buildStartToEndText,
   formatStatCellDate,
+  normalizeReportPageNo,
   REPORT_PAGE_SIZE,
   useAttendanceDateModDict,
   useReportDatePickers,
@@ -103,7 +104,7 @@ async function getPageInfo() {
   try {
     const page = await pageOvertimeApi(param)
     detailPage.value = page
-    pageNo.value = page?.pageNum ?? pageNo.value
+    pageNo.value = normalizeReportPageNo(page?.pageNum, pageNo.value)
     const stat = await overtimeStatApi(param)
     // 空串 data 归一（DEFECT-01）：防止空串流入表格数据
     statList.value = Array.isArray(stat?.list) ? stat.list : []

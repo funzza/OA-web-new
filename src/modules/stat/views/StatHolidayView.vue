@@ -35,6 +35,7 @@ import {
   buildHolidayTrendOption,
   buildStartToEndText,
   formatStatCellDate,
+  normalizeReportPageNo,
   REPORT_PAGE_SIZE,
   useAttendanceDateModDict,
   useReportDatePickers,
@@ -101,7 +102,7 @@ async function getPageInfo() {
   try {
     const page = await pageHolidayApi(param)
     detailPage.value = page
-    pageNo.value = page?.pageNum ?? pageNo.value
+    pageNo.value = normalizeReportPageNo(page?.pageNum, pageNo.value)
     const trend = await holidayStatTrendApi(param)
     // 空串 data 归一（DEFECT-01：Result.success() 无 data 序列化为 data: ""）
     trendList.value = Array.isArray(trend) ? trend : []

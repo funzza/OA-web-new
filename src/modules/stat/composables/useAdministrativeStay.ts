@@ -157,13 +157,30 @@ export function buildStayRptSavePayload(form: StayRptFormState): StayRptSavePayl
 
 /**
  * 行点击灌表单（旧④:452-462 rowClicked：仅回填表单已声明的同名字段，不开弹窗）
+ *
+ * 改为显式强类型字段复制（原暴力索引签名强转已清零）：
+ * 先以 createDefaultStayRptForm() 全量重置（防连续切行残留前一行可选字段值，
+ * 如第一行 remark='A'、第二行 remark 缺省 → 归默认空值而非残留 'A'），
+ * 再逐字段从 `StayRptItem` 复制到 `StayRptFormState`，仅覆盖表单与后端 Dto 同名共有的字段
+ * （seqId/stayPerson/deptName/sex/stayNumber/goodsName/inOutStay/isContinue/phone/
+ * stayDate/remark/staffName）；`state/companyState/orgId/stFileId` 后端 Dto 不含，
+ * 保持表单默认值（companyState 默认 1，与旧 `key in target` 过滤语义一致）。
  */
 export function applyStayRowToForm(row: StayRptItem, form: StayRptFormState): StayRptFormState {
-  const target = form as unknown as Record<string, unknown>
-  const source = row as unknown as Record<string, unknown>
-  for (const key of Object.keys(source)) {
-    if (key in target) target[key] = source[key]
-  }
+  // 全量初始化：先恢复全部字段默认值，杜绝上一行残留（尤其可选字段/seqId）
+  Object.assign(form, createDefaultStayRptForm())
+  if (row.seqId !== undefined) form.seqId = row.seqId
+  if (row.staffName !== undefined) form.staffName = row.staffName
+  if (row.deptName !== undefined) form.deptName = row.deptName
+  if (row.sex !== undefined) form.sex = row.sex
+  if (row.stayPerson !== undefined) form.stayPerson = row.stayPerson
+  if (row.stayNumber !== undefined) form.stayNumber = row.stayNumber
+  if (row.goodsName !== undefined) form.goodsName = row.goodsName
+  if (row.inOutStay !== undefined) form.inOutStay = row.inOutStay
+  if (row.isContinue !== undefined) form.isContinue = row.isContinue
+  if (row.phone !== undefined) form.phone = row.phone
+  if (row.stayDate !== undefined) form.stayDate = row.stayDate
+  if (row.remark !== undefined) form.remark = row.remark
   return form
 }
 
@@ -227,8 +244,13 @@ export function useAdministrativeStay() {
     void getDetail()
   }
 
-  /** 添加（旧④:352-355 addStaffComtract：开空表单弹窗） */
+  /**
+   * 添加（旧④:352-355 addStaffComtract：开空表单弹窗）
+   * 打开前先全量重置表单：防用户先点表行（rowClicked 灌入 seqId 但不开窗）再点「添加」时，
+   * 新增弹窗残留前一行 seqId，致 onOk() 的 `if (payload.seqId)` 静默走 update 覆盖旧记录。
+   */
   function addStaffComtract() {
+    Object.assign(form, createDefaultStayRptForm())
     title.value = '新增员工合同信息'
     showModal.value = true
   }

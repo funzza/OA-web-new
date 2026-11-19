@@ -250,7 +250,16 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
       // 明细分页；pageNo 回写 pageNum（旧①:321-323）
       const pageRes = await pageSealUseApi(base)
       page.value = pageRes
-      pageNo.value = pageRes.pageNum ?? pageNo.value
+      // pageNo 回写 pageNum（旧①:321-323）；防 Jackson2Object 空串 ""/0 污染分页态
+      const rawPageNum: unknown = pageRes.pageNum
+      if (
+        rawPageNum !== '' &&
+        rawPageNum != null &&
+        Number.isFinite(Number(rawPageNum)) &&
+        Number(rawPageNum) >= 1
+      ) {
+        pageNo.value = Number(rawPageNum)
+      }
       // 走势（旧①:325-332）；空串 data 归一（DEFECT-01：Result.success() 无 data
       // 序列化为 data: ""，旧 `?? []` 不拦截空串）
       const trend = await sealStatTrendApi(base)

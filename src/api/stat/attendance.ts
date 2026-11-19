@@ -22,15 +22,27 @@ export interface AttenAllegeStatParams extends StatDateRangeFields, StatPageFiel
   reason?: string
 }
 
-/** 考勤异常明细行 */
+/** 考勤异常明细行（后端 `StmAttenAllegeExtend extends StmAttenAllege` 逐字段核对） */
 export interface AttenAllegeStatItem {
+  wfInstId?: number | string
+  entId?: number | string
+  /** 考勤异常日期（后端 Date） */
+  clockDate?: string
+  /** 未打卡时间 */
+  clockTime?: string
+  /** 异常原因 */
+  clockReason?: string
+  applyMan?: number | string
+  applyDate?: string
+  createTime?: string
+  finishState?: number | string
+  finishTime?: string
+  /** 考勤类型（数字值） */
+  clockType?: number | string
   applyManName?: string
   orgName?: string
-  clockDate?: string
-  clockTime?: string
-  clockReason?: string
-  applyDate?: string
-  [key: string]: unknown
+  /** 考勤类型中文名（Extend 扩展） */
+  clockTypeName?: string
 }
 
 /** 考勤异常走势行（`{xAxis, yAxis}`） */
@@ -38,11 +50,15 @@ export interface AttenAllegeTrendItem extends StatTrendBase {
   yAxis?: number | string
 }
 
-/** 考勤异常部门占比行（`{orgName, times}`；注意该接口 res.data 直接为数组） */
+/** 考勤异常部门占比行（后端 `AttenAllegeData`；该接口 res.data 直接为数组） */
 export interface AttenAllegeTimesItem {
+  orgId?: number | string
   orgName?: string
+  /** 异常次数 */
   times?: number | string
-  [key: string]: unknown
+  days?: number | string
+  years?: number | string
+  months?: number | string
 }
 
 /* ==================== 类型：休假统计 ==================== */
@@ -59,17 +75,33 @@ export interface HolidayStatParams extends StatDateRangeFields, StatPageFields {
   statType?: number | string
 }
 
-/** 休假明细行（startToEnd 由前端拼接 beginDate - endDate） */
+/** 休假明细行（后端 `StmHolidayExtend extends StmHoliday`；startToEnd 由前端拼接） */
 export interface HolidayStatItem {
+  wfInstId?: number | string
+  entId?: number | string
+  /** 休假类型编码 */
+  holidayType?: string
+  /** 休假开始日期（后端 Date） */
+  beginDate?: string
+  /** 起始时刻 */
+  beginHour?: string
+  /** 休假结束日期（后端 Date） */
+  endDate?: string
+  /** 结束时刻 */
+  endHour?: string
+  /** 休假天数（后端 BigDecimal） */
+  totalDays?: number | string
+  /** 休假事由 */
+  tripReason?: string
+  applyMan?: number | string
+  applyDate?: string
+  createTime?: string
+  finishState?: number | string
+  finishTime?: string
   applyManName?: string
   orgName?: string
+  /** 休假类型名称（Extend 扩展） */
   holidayTypeName?: string
-  tripReason?: string
-  beginDate?: string
-  endDate?: string
-  totalDays?: number | string
-  applyDate?: string
-  [key: string]: unknown
 }
 
 /** 休假走势行（`{xAxis, yAxisTimes, yAxisTotalDays}`，双序列柱图） */
@@ -78,12 +110,18 @@ export interface HolidayTrendItem extends StatTrendBase {
   yAxisTotalDays?: number | string
 }
 
-/** 休假类别统计行（statHoliday 响应，喂「休假类别统计」表） */
+/** 休假类别统计行（后端 `HolidayData`，喂「休假类别统计」表） */
 export interface HolidayTypeStatItem {
+  applyManName?: string
+  orgName?: string
   holidayTypeName?: string
+  /** 休假次数 */
   times?: number | string
+  /** 休假天数 */
   totalDays?: number | string
-  [key: string]: unknown
+  days?: number | string
+  years?: number | string
+  months?: number | string
 }
 
 /* ==================== 类型：加班统计 ==================== */
@@ -96,26 +134,39 @@ export interface OvertimeStatParams extends StatDateRangeFields, StatPageFields 
   isHoliday?: string | number
 }
 
-/** 加班明细行（startToEnd 拼接 beginTime - endTime，格式 yyyy-MM-dd hh:mm） */
+/** 加班明细行（后端 `StmOvertimeExtend extends StmOvertime`；startToEnd 由前端拼接） */
 export interface OvertimeStatItem {
+  wfInstId?: number | string
+  entId?: number | string
+  /** 加班开始时间（后端 Date） */
+  beginTime?: string
+  /** 加班结束时间（后端 Date） */
+  endTime?: string
+  /** 加班时长（后端 BigDecimal） */
+  workHours?: number | string
+  /** 是否节假日：1 是 / 0 否 */
+  isHoliday?: number | string
+  /** 加班事由 */
+  workReason?: string
+  applyMan?: number | string
+  applyDate?: string
+  createTime?: string
+  finishState?: number | string
+  finishTime?: string
   applyManName?: string
   orgName?: string
-  workReason?: string
+  /** 是否法定假日中文名（Extend 扩展） */
   isHolidayName?: string
-  beginTime?: string
-  endTime?: string
-  workHours?: number | string
-  applyDate?: string
-  [key: string]: unknown
 }
 
-/** 加班统计行（pageStat 响应的 list 元素） */
+/** 加班统计行（后端 `OvertimeData`，pageStat 响应 list 元素） */
 export interface OvertimeStatSummaryItem {
   applyManName?: string
   orgName?: string
+  /** 加班次数 */
   times?: number | string
+  /** 加班总时长 */
   totalHours?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：外出统计 ==================== */
@@ -126,25 +177,37 @@ export interface OutStatParams extends StatDateRangeFields, StatPageFields {
   orgName?: string
 }
 
-/** 外出明细行 */
+/** 外出明细行（后端 `BusiOutDto extends StmOut` 逐字段核对） */
 export interface OutStatItem {
+  wfInstId?: number | string
+  entId?: number | string
+  /** 外出开始日期（后端 Date） */
+  beginDate?: string
+  /** 外出结束日期（后端 Date） */
+  endDate?: string
+  /** 外出时长（后端 BigDecimal） */
+  totalHours?: number | string
+  /** 外出原因 */
+  outReason?: string
+  applyMan?: number | string
+  applyDate?: string
+  createTime?: string
+  finishState?: number | string
+  finishTime?: string
   applyManName?: string
   orgName?: string
-  outReason?: string
-  beginDate?: string
-  endDate?: string
-  totalHours?: number | string
-  applyDate?: string
-  [key: string]: unknown
+  /** 流程标题（Dto 扩展） */
+  wfTitle?: string
 }
 
-/** 外出统计行（注意字段名与加班页不同：sumTotalHours） */
+/** 外出统计行（后端 `BusiOutData`；注意字段名与加班页不同：sumTotalHours） */
 export interface OutStatSummaryItem {
   applyManName?: string
   orgName?: string
+  /** 申请次数 */
   times?: number | string
+  /** 累计小时 */
   sumTotalHours?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：出差统计 ==================== */
@@ -154,26 +217,46 @@ export interface TripStatParams extends StatDateRangeFields, StatPageFields {
   applyManName?: string
 }
 
-/** 出差明细行 */
+/** 出差明细行（后端 `TripDto extends StmBusiTrip` 逐字段核对） */
 export interface TripStatItem {
+  wfInstId?: number | string
+  entId?: number | string
+  /** 目的地 */
+  dest?: string
+  /** 同行人员（字符串拼接，旧列表展示） */
+  together?: string
+  /** 交通工具编码 */
+  vehicle?: string
+  /** 出差开始日期（后端 Date） */
+  beginDate?: string
+  /** 出差结束日期（后端 Date） */
+  endDate?: string
+  /** 出差天数（后端 BigDecimal） */
+  totalDays?: number | string
+  /** 出差时长（后端 BigDecimal） */
+  totalHours?: number | string
+  /** 出差事由 */
+  tripReason?: string
+  applyMan?: number | string
+  applyDate?: string
+  createTime?: string
+  finishState?: number | string
+  finishTime?: string
+  /** 是否新版本（数字值） */
+  newVersion?: number | string
   applyManName?: string
   orgName?: string
-  dest?: string
-  beginDate?: string
-  endDate?: string
-  totalDays?: number | string
+  /** 交通工具名称（Dto 扩展） */
   vehicleName?: string
-  tripReason?: string
-  together?: string
-  [key: string]: unknown
+  /** 流程标题（Dto 扩展） */
+  wfTitle?: string
 }
 
-/** 出差分页响应（响应结构特殊：`res.data.pageInfo` + 顶层 `sumTotalDays` 累计天数） */
+/** 出差分页响应（后端 `rs = {pageInfo, sumTotalDays}` 累计天数） */
 export interface TripPageResult extends PageResult<TripStatItem> {
   pageInfo: PageResult<TripStatItem>
   /** 出差累计天数（表格上方工具栏「出差累计天数：N 天」） */
   sumTotalDays?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 接口函数：考勤异常统计（/stat/attenallege） ==================== */

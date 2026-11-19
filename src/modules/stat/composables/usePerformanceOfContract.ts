@@ -188,6 +188,8 @@ export function usePerformanceOfContract() {
 
   /** 查看费用明细（旧④:297-299 showDetail → 305-317 getDetail：成功后才开弹窗） */
   async function showDetail(wfInstId: number | string | undefined): Promise<void> {
+    // 切换记录重开先清空上一条明细，防止闪旧数据（D18 弹窗重开全量重置）
+    detailList.value = []
     try {
       const res = await performanceOfContractDetailApi({ wfInstId: wfInstId as number | string })
       detailList.value = Array.isArray(res) ? res : []
@@ -199,6 +201,8 @@ export function usePerformanceOfContract() {
 
   /** 查看附件（旧④:301-303 showAttach → 319-326 getAttach） */
   async function showAttach(wfInstId: number | string | undefined): Promise<void> {
+    // 切换记录重开先清空上一条附件，防止闪旧数据（D18 弹窗重开全量重置）
+    attaches.value = []
     try {
       const res = await performanceOfContractAttachesApi({ wfInstId: wfInstId as number | string })
       attaches.value = Array.isArray(res) ? res : []

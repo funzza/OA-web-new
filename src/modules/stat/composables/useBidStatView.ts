@@ -24,6 +24,7 @@ import {
   BID_STAT_TYPE_SWITCHES,
   BID_TREND_SWITCHES,
   buildBidStatParam,
+  normalizeBidStatPageNo,
   resolveStatSwitchDef,
   withStatDetailDates,
   withStatTrendDates,
@@ -95,8 +96,9 @@ export function useBidStatView() {
       const res = await pageBidApi(withStatDetailDates(rawParam()))
       list.value = res?.list || []
       total.value = res?.total || 0
-      // 旧 pageNo 回写：this.param.pageNo = res.data.pageNum
-      if (res?.pageNum != null) state.pageNo = res.pageNum
+      // 旧 pageNo 回写：this.param.pageNo = res.data.pageNum；空串/有限性/≥1 守卫由
+      // normalizeBidStatPageNo 内部完成，非法值回落 fallback=原 state.pageNo，不误改页码
+      state.pageNo = normalizeBidStatPageNo(res?.pageNum, state.pageNo)
       // 明细成功后链式发起走势与占比（旧 getBarDate(1) + getPieDate()）
       void loadTrend(1)
       void loadPie()

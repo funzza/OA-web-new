@@ -67,7 +67,6 @@ export interface ProcStatItem {
   processStateName?: string
   /** 回退标记（为真时流程名称标红 + title「此流程有回退记录」） */
   backFlag?: boolean | number | string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：建造师证照费用统计 ==================== */
@@ -100,7 +99,6 @@ export interface ConstructorCostSummary {
   numLicence?: number | string
   numCate?: number | string
   numCost?: number | string
-  [key: string]: unknown
 }
 
 /** 证照费用明细行（payMode/isCompany/addItems 列严格等于数字比较，g4·G-09） */
@@ -123,7 +121,6 @@ export interface ConstructorLicenceCostItem {
   dateEnd?: string
   applyManName?: string
   finishTime?: string
-  [key: string]: unknown
 }
 
 /* ==================== 类型：履约出场费用统计 ==================== */
@@ -150,7 +147,6 @@ export interface PerformanceOfContractItem {
   users?: string
   totalCost?: number | string
   wfInstId?: string | number
-  [key: string]: unknown
 }
 
 /** 履约出场费用明细弹窗行（detailPageInfo 响应，res.data 直接为数组） */
@@ -166,14 +162,12 @@ export interface PerformanceDetailItem {
   otherFee?: number | string
   subtotal?: number | string
   remark?: string
-  [key: string]: unknown
 }
 
 /** 履约出场附件行（getAttaches 响应，res.data 直接为数组） */
 export interface PerformanceAttachItem {
   fileId?: string | number
   fileName?: string
-  [key: string]: unknown
 }
 
 /* ==================== 接口函数：流程回退/超时统计 ==================== */

@@ -28,6 +28,7 @@ import {
   buildTripExportParam,
   buildTripQueryParam,
   formatStatCellDate,
+  normalizeReportPageNo,
   REPORT_PAGE_SIZE,
   useAttendanceDateModDict,
   useReportDatePickers,
@@ -86,7 +87,7 @@ async function getPageInfo() {
   try {
     const res = await pageTripApi(buildTripQueryParam(collectInput()))
     tripPage.value = res
-    pageNo.value = res?.pageInfo?.pageNum ?? pageNo.value
+    pageNo.value = normalizeReportPageNo(res?.pageInfo?.pageNum, pageNo.value)
   } catch {
     // 错误提示由 http 统一拦截器弹出；旧 catch 仅关闭全局 loading
   } finally {

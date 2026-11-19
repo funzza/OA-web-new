@@ -25,9 +25,9 @@ function onRowClick(row: unknown) {
   stat.rowClicked(row as StayRptRow)
 }
 
-/** 弹窗字段编辑回写（vue/no-mutating-props 范式：子 emit、父回写） */
-function onUpdateField(field: keyof StayRptFormState, value: unknown) {
-  ;(stat.form as unknown as Record<string, unknown>)[field] = value
+/** 弹窗字段编辑回写（vue/no-mutating-props 范式：子 emit、父回写；强类型受控写回） */
+function onUpdateField<K extends keyof StayRptFormState>(field: K, value: StayRptFormState[K]) {
+  stat.form[field] = value
 }
 
 /** 删除（旧④:463-472：confirm 由 composable 弹出；取消/失败静默，错误提示走统一拦截器） */

@@ -9,7 +9,7 @@
  * - 编码唯一性校验凭 id 排除自身，新增态任何重码均报"编码已存在"
  * 表格：旧版为 row-key=code 的树形表格且无分页，故使用原生 el-table
  * （OaTable 未暴露 tree-props，且本页旧版无分页；原生 el-table 先例见 InvoiceUploadSection.vue:56）
- * 弹窗校验：按仓库约定采用纯函数校验 + ElMessage.warning，OaDialog 内联挂载（append-to-body=false）
+ * 弹窗校验：按仓库约定采用纯函数校验 + ElMessage.warning，弹窗经 OaDialog 默认挂载至 document.body
  */
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -46,6 +46,23 @@ const currentCategory = reactive({
 /** 新增子级时的父编码（根级为空串） */
 const parentCode = ref('')
 
+/**
+ * 构造弹窗初始表单（铁律 5：弹窗重开全量重置）
+ * currentCategory 全部状态字段：id / code / name，三处 handle 均先以本函数展开覆盖，杜绝残留
+ */
+function createInitialCategory(): {
+  id: number | string | null
+  code: string
+  name: string
+} {
+  return { id: null, code: '', name: '' }
+}
+
+/** 空串/缺失归一为 null（铁律 4：防 Jackson2Object `null -> ""` 污染主键判态，严禁裸 `??`） */
+function normalizeId(value: number | string | null | undefined): number | string | null {
+  return value === '' || value === null || value === undefined ? null : value
+}
+
 /** 是否编辑态：凭主键 id 判断（LI-092，旧凭 Boolean(code) 误判） */
 const isEdit = computed(() => Boolean(currentCategory.id))
 
@@ -75,33 +92,32 @@ async function loadData() {
 /** 新增根科目（对齐旧 :253-261） */
 function handleAddRoot() {
   parentCode.value = ''
-  Object.assign(currentCategory, { id: null, code: '', name: '' })
+  Object.assign(currentCategory, createInitialCategory())
   dialogVisible.value = true
 }
 
 /** 新增子级：预设 code = parentCode + '.'，但编辑态凭 id 判断（LI-092） */
-function handleAddChildren(row: ExpenseCategoryTreeNode | Record<string, unknown>) {
-  parentCode.value = String((row as ExpenseCategoryTreeNode).code ?? '')
-  Object.assign(currentCategory, { id: null, code: `${parentCode.value}.`, name: '' })
+function handleAddChildren(row: ExpenseCategoryTreeNode) {
+  parentCode.value = String(row.code ?? '')
+  Object.assign(currentCategory, { ...createInitialCategory(), code: `${parentCode.value}.` })
   dialogVisible.value = true
 }
 
-/** 编辑：整行回填并带上父编码（对齐旧 :296-300） */
-function handleEdit(row: ExpenseCategoryTreeNode | Record<string, unknown>) {
-  const item = row as ExpenseCategoryTreeNode
-  parentCode.value = getParentCode(item.code)
+/** 编辑：整行回填并带上父编码（对齐旧 :296-300）；主键显式空串归一，全量重置式赋值杜绝残留 */
+function handleEdit(row: ExpenseCategoryTreeNode) {
+  parentCode.value = getParentCode(row.code)
   Object.assign(currentCategory, {
-    id: item.id ?? null,
-    code: String(item.code ?? ''),
-    name: String(item.name ?? '')
+    ...createInitialCategory(),
+    id: normalizeId(row.id),
+    code: String(row.code ?? ''),
+    name: String(row.name ?? '')
   })
   dialogVisible.value = true
 }
 
 /** 删除：按有无子科目区分确认文案（对齐旧 :272-295） */
-async function handleDelete(row: ExpenseCategoryTreeNode | Record<string, unknown>) {
-  const item = row as ExpenseCategoryTreeNode
-  const hasChildren = Array.isArray(item.children) && item.children.length > 0
+async function handleDelete(row: ExpenseCategoryTreeNode) {
+  const hasChildren = Array.isArray(row.children) && row.children.length > 0
   const message = hasChildren
     ? '含有子科目，确定要删除当前科目及其子科目？'
     : '确定要删除当前科目？'
@@ -114,7 +130,7 @@ async function handleDelete(row: ExpenseCategoryTreeNode | Record<string, unknow
   } catch {
     return
   }
-  await deleteExpenseCategoryApi(buildExpenseCategoryDeletePayload(item))
+  await deleteExpenseCategoryApi(buildExpenseCategoryDeletePayload(row))
   ElMessage.success('删除成功')
   void loadData()
 }
@@ -190,9 +206,18 @@ onMounted(() => {
         <el-table-column label="操作" width="260" align="center" fixed="right">
           <template #default="{ row }">
             <div class="row-actions">
-              <el-button link type="primary" @click="handleAddChildren(row)">新增子级</el-button>
-              <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+              <el-button
+                link
+                type="primary"
+                @click="handleAddChildren(row as ExpenseCategoryTreeNode)"
+                >新增子级</el-button
+              >
+              <el-button link type="primary" @click="handleEdit(row as ExpenseCategoryTreeNode)"
+                >编辑</el-button
+              >
+              <el-button link type="danger" @click="handleDelete(row as ExpenseCategoryTreeNode)"
+                >删除</el-button
+              >
             </div>
           </template>
         </el-table-column>
@@ -204,7 +229,6 @@ onMounted(() => {
       :title="dialogTitle"
       width="550px"
       :confirm-loading="saving"
-      :append-to-body="false"
       @confirm="handleSubmit"
     >
       <el-form :model="currentCategory" label-width="100px">

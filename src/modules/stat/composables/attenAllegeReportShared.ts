@@ -41,6 +41,22 @@ export type ReportChartOption = ReturnType<typeof buildBarOption>
 /** 旧 paramData 固定每页条数（五页一致 pageSize:10，页面不可切换） */
 export const REPORT_PAGE_SIZE = 10
 
+/**
+ * 分页 pageNo 回写守卫（防后端 Jackson2Object 全局 `null -> ""` 序列化陷阱）：
+ * 仅当值为非空、可转为有限数字且 ≥ 1 的正整数时才采用，否则保留原 pageNo。
+ * 严禁裸 `val ?? pageNo`（`"" != null` 为真，空串会把 pageNo 写坏）或裸 `Number(val)`
+ * （`Number("") === 0`）。返回归一后的页码（不可用时返回 fallback）。
+ */
+export function normalizeReportPageNo(
+  value: number | string | null | undefined,
+  fallback: number
+): number {
+  if (value === '' || value == null) return fallback
+  const num = Number(value)
+  if (!Number.isFinite(num) || num < 1) return fallback
+  return num
+}
+
 /* ==================== 单元格日期格式化（旧 time-filter.js:46-75 dateFormat） ==================== */
 
 /** 解析旧 dateFormat 的兼容形态：字符串先 `-`→`/`、去 T/Z 再 new Date（旧 :50-52） */
@@ -194,11 +210,9 @@ function exportRangeFields(input: ReportFilterBase) {
  * 动态 orgName 键附加（旧 holiday/out/overtime 三页 paramData 未声明 orgName，
  * 模板 v-model 动态写入——非空才携带，等价"用户输入过才存在该键"；g2·⑤/⑪）
  */
-function appendDynamicOrgName<T extends { orgName?: string } & Record<string, unknown>>(
-  param: T,
-  orgName: string
-): T {
-  if (orgName !== '') param.orgName = orgName
+function appendDynamicOrgName<T extends object>(param: T, orgName: string): T {
+  // 受控写回：仅当非空才携带 orgName 动态键（等价旧模板动态 v-model "输入过才存在"语义）
+  if (orgName !== '') Reflect.set(param, 'orgName', orgName)
   return param
 }
 

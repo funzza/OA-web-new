@@ -34,17 +34,45 @@ export interface SealUseStatParams extends StatDateRangeFields, StatPageFields {
   wfCode?: string
 }
 
-/** 公章/项目章使用统计明细行（旧① fields，核对表 2.2.5） */
+/**
+ * 公章/项目章使用统计明细行（后端 `StmSealUseExtend extends StmSealUse`，
+ * 核对表 2.2.5 与 `StmSealUse.java` / `StmSealUseExtend.java` 逐字段核对）
+ */
 export interface SealUseStatItem {
-  applyManName?: string
-  orgName?: string
-  sealName?: string
-  practiceSeal?: string
+  /** 业务流程实例 id（旧 table 的 row-key） */
+  wfInstId?: number | string
+  /** 流程编码：'projectSealUse' / 'sealUse' */
+  wfCode?: string
+  entId?: number | string
+  /** 是否关联项目：1 是 / 0 否（数字值；面板 Number(row.isProject)===1 判定） */
   isProject?: number | string
-  projectName?: string
+  /** 是否自营项目：1 是 / 0 否 */
+  isSelfSupportingProject?: number | string
+  bidId?: number | string
+  /** 执业印鉴名称 */
+  practiceSeal?: string
+  /** 用途说明 */
   useDesc?: string
+  /** 申请人 id */
+  applyMan?: number | string
+  /** 申请日期（后端 Date，序列化后为字符串/时间戳） */
   applyDate?: string
-  [key: string]: unknown
+  createTime?: string
+  /** 完成状态（数字值） */
+  finishState?: number | string
+  finishTime?: string
+  /** 项目编号 */
+  projectCode?: string
+  /** 项目名称（关联项目时展示） */
+  projectName?: string
+  /** 申请人姓名 */
+  applyManName?: string
+  /** 申请部门名称 */
+  orgName?: string
+  /** 公章名称 */
+  sealName?: string
+  /** 是否关联项目中文名（后端 isProjectName） */
+  isProjectName?: string
 }
 
 /** 用章走势响应行（契约 #2：`{xAxis, yAxis}`） */
@@ -52,12 +80,25 @@ export interface SealUseTrendItem extends StatTrendBase {
   yAxis?: number | string
 }
 
-/** 用章次数统计响应行（契约 #3：statType=1 取 orgName/times，=2 取 sealName/times） */
+/**
+ * 用章次数统计响应行（后端 `SealUseData`；statType=1 取 orgName/times，
+ * =2 取 sealName/times，其余为分组辅助字段）
+ */
 export interface SealUseTimesItem {
+  /** 公章申请部门 id */
+  orgId?: number | string
+  /** 公章申请部门名称（statType=1） */
   orgName?: string
+  /** 公章名（statType=2） */
   sealName?: string
+  /** 使用次数 */
   times?: number | string
-  [key: string]: unknown
+  /** 日（按天统计） */
+  days?: number | string
+  /** 年（按年统计） */
+  years?: number | string
+  /** 月（按月统计） */
+  months?: number | string
 }
 
 /* ==================== 类型：证照返还统计 ==================== */
@@ -74,30 +115,45 @@ export interface LicenceBackStatParams extends StatDateRangeFields, StatPageFiel
   cateId?: string | number
 }
 
-/** 证照返还统计明细行（旧③ fields，核对表 2.4.5） */
+/** 证照返还统计明细行（后端 `StmLicenceBackData`，核对表 2.4.5 逐字段核对） */
 export interface LicenceBackStatItem {
+  /** 主键 */
+  seqId?: number | string
+  /** 证照 id */
+  licenceId?: number | string
   applyManName?: string
   applyDate?: string
   ownerName?: string
   cateName?: string
   professionalName?: string
   useDesc?: string
+  /** 用证时间（后端 Date） */
   useTime?: string
+  /** 预计返还时间（后端 backTime Date） */
   backTime?: string
+  /** 返还时间（后端 backDate Date） */
+  backDate?: string
+  /** 申请使用次数 */
+  times?: number | string
   dayFee?: number | string
   useDay?: number | string
+  /** 产生的总费用（后端 totalFee） */
   totalFee?: number | string
   finishTime?: string
-  [key: string]: unknown
+  wfInstId?: number | string
+  procInstId?: number | string
 }
 
 /**
- * 证照返还统计分页响应（契约 #4：`res.data.pageInfo` 为分页对象；
- * `sum` 汇总对象旧展示被注释，不迁移，索引签名透传）
+ * 证照返还统计分页响应（后端 `rs = {pageInfo, sumFee, sumDays}`；
+ * `sumFee/sumDays` 汇总旧展示被注释不迁移，但仍随响应返回，故保留字段声明）
  */
 export interface LicenceBackPageResult extends PageResult<LicenceBackStatItem> {
   pageInfo: PageResult<LicenceBackStatItem>
-  [key: string]: unknown
+  /** 总费用汇总 */
+  sumFee?: number | string
+  /** 使用天数汇总 */
+  sumDays?: number | string
 }
 
 /* ==================== 类型：入退宿统计（administrative） ==================== */
@@ -111,24 +167,53 @@ export interface StayRptPageParams extends StatPageFields {
   remark?: string
 }
 
-/** 入退宿统计明细行（旧④ fields；ordNum/inOutStayName 由前端生成） */
+/**
+ * 入退宿统计明细行（后端 `StayRptDto extends StayRpt`，核对表 2.5.2；
+ * `ordNum`/`inOutStayName` 由前端表格生成，非后端字段）
+ */
 export interface StayRptItem {
+  /** 主键 id */
   seqId?: number | string
+  wfInstId?: number | string
+  entId?: number | string
+  deleteMark?: number | string
+  /** 入住人 */
   stayPerson?: string
+  /** 部门名称 */
   deptName?: string
-  goodsName?: string
-  phone?: string
-  /** 1 入宿 / 0 退宿（数字值） */
-  inOutStay?: number | string
+  /** 性别：1 男 / 0 女 */
+  sex?: number | string
+  /** 宿舍号 */
   stayNumber?: string
-  stayDate?: string | number
+  /** 领退物资 */
+  goodsName?: string
+  /** 入退宿：1 入宿 / 0 退宿 */
+  inOutStay?: number | string
+  /** 是否长期入住：1 是 / 0 否 */
+  isContinue?: number | string
+  /** 联系方式 */
+  phone?: string
+  /** 备注 */
   remark?: string
-  [key: string]: unknown
+  /** 入退宿日期（后端 Date，序列化后为字符串/时间戳） */
+  stayDate?: string | number
+  /** 申请人 id */
+  applyMan?: number | string
+  /** 申请人姓名（StayRptDto 扩展） */
+  staffName?: string
+  /** 部门名称（StayRptDto 扩展） */
+  orgName?: string
 }
 
-/** 入退宿新增/修改提交体（旧④ formData 展平，核对表 2.5.4；stayDate 为毫秒时间戳） */
+/**
+ * 入退宿新增/修改提交体（后端入参 `StayRptDto`，核对表 2.5.4；
+ * 前端表单展平上送，stayDate 为毫秒时间戳）
+ */
 export interface StayRptSavePayload {
   seqId?: number | string
+  wfInstId?: number | string
+  entId?: number | string
+  deleteMark?: number | string
   stayPerson?: string
   deptName?: string
   /** 性别：1 男 / 0 女（数字值） */
@@ -137,19 +222,32 @@ export interface StayRptSavePayload {
   inOutStay?: number | string
   /** 是否长期入住：1 是 / 0 否 */
   isContinue?: number | string
+  /** 宿舍号 */
   stayNumber?: string
   /** 入退宿日期（毫秒时间戳；空值 ''，旧 util.formatTimeStamp） */
   stayDate?: number | string
+  /** 领退物资 */
   goodsName?: string
+  /** 联系方式 */
   phone?: string
+  /** 备注 */
   remark?: string
-  /** 隐藏字段：随提交体一并上送（旧④ 144-152） */
+  /** 申请人 id（隐藏字段随提交体上送，旧④ 144-152） */
+  applyMan?: number | string
+  /** 申请人姓名（StayRptDto 扩展，隐藏字段上送） */
   staffName?: string
+  /** 部门名称（StayRptDto 扩展，隐藏字段上送） */
+  orgName?: string
+  /**
+   * 隐藏字段：旧表单 formData 全量 value 展平后原样上送（旧④:144-215）。
+   * 后端 `StayRptDto` 未声明这些属性，但旧前端始终随 `staffContractInfo` 提交，
+   * 契约零改动保留（`state`/`companyState`/`orgId`/`stFileId` 死字段群）。
+   */
   state?: number | string
+  /** 总公司/分公司：1 总公司 / 0 分公司（旧默认 1） */
   companyState?: number | string
   orgId?: number | string
   stFileId?: number | string
-  [key: string]: unknown
 }
 
 /* ==================== 接口函数 ==================== */

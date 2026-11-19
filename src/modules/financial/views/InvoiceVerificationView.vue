@@ -221,8 +221,8 @@ async function handleStartProcessing() {
 }
 
 /** 查看详情（LI-091：核验结果列仅绑定一次，旧内外层重复触发两次弹窗） */
-function showDetail(row: InvoiceResultRow | Record<string, unknown>) {
-  currentDetail.value = row as InvoiceResultRow
+function showDetail(row: InvoiceResultRow) {
+  currentDetail.value = row
   detailVisible.value = true
 }
 </script>
@@ -280,7 +280,7 @@ function showDetail(row: InvoiceResultRow | Record<string, unknown>) {
 
             <el-table-column label="核验结果" width="140">
               <template #default="{ row }">
-                <div class="result-tag" @click="showDetail(row)">
+                <div class="result-tag" @click="showDetail(row as InvoiceResultRow)">
                   <el-tooltip placement="top" content="点击查看详细核验信息">
                     <el-tag :type="row.status === 'success' ? 'success' : 'danger'" effect="dark">
                       {{ row.status === 'success' ? '核验正确' : '核验失败' }}

@@ -30,6 +30,7 @@ import {
   DEPOSIT_STAT_PARAM_DEFAULTS,
   TREND_UNKNOWN_LABEL,
   buildDepositStatParam,
+  normalizeBidStatPageNo,
   resolveStatSwitchDef,
   withStatDetailDates,
   withStatTrendDates,
@@ -70,14 +71,10 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
   const apis = isPay
     ? {
         page: pageDepositPayApi,
-        trend: depositPayStatTrendApi,
-        stat: depositPayStatApi,
         export: exportDepositPayApi
       }
     : {
         page: pageDepositBackApi,
-        trend: depositBackStatTrendApi,
-        stat: depositBackStatApi,
         export: exportDepositBackApi
       }
 
@@ -125,7 +122,8 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
       const res = await apis.page(withStatDetailDates(rawParam()))
       list.value = (res?.list as Array<DepositPayStatItem | DepositBackStatItem>) || []
       total.value = res?.total || 0
-      if (res?.pageNum != null) state.pageNo = res.pageNum
+      // 空串/有限性/≥1 守卫由 normalizeBidStatPageNo 内部完成，非法值回落 fallback=原 state.pageNo
+      state.pageNo = normalizeBidStatPageNo(res?.pageNum, state.pageNo)
       // 明细成功后链式发起走势与占比（旧 getBarDate(1) + getPieData(1)）
       void loadTrend(1)
       void loadPie(1)
@@ -144,12 +142,17 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
     trendLoading.value = true
     const def = resolveStatSwitchDef(trendSwitches, nextType)
     try {
-      const items = (await apis.trend(withStatTrendDates(rawParam()))) as Array<
-        Record<string, unknown>
-      >
+      const items = isPay
+        ? await depositPayStatTrendApi(withStatTrendDates(rawParam()))
+        : await depositBackStatTrendApi(withStatTrendDates(rawParam()))
       trendInput.value = buildTrendBarInput(
         items,
-        [{ name: def.name ?? '', field: def.field as string }],
+        [
+          {
+            name: def.name ?? '',
+            field: def.field as keyof (DepositPayTrendItem | DepositBackTrendItem) & string
+          }
+        ],
         isPay ? undefined : { unknownLabel: TREND_UNKNOWN_LABEL }
       )
     } catch {
@@ -166,10 +169,14 @@ export function useDepositPayBackStatView(mode: DepositStatMode) {
     pieLoading.value = true
     const def = resolveStatSwitchDef(pieSwitches, nextType)
     try {
-      const items = (await apis.stat(withStatTrendDates(rawParam()))) as Array<
-        Record<string, unknown>
-      >
-      pieInput.value = buildStatPieInput(items, 'depositTypeName', def.field as string)
+      const items = isPay
+        ? await depositPayStatApi(withStatTrendDates(rawParam()))
+        : await depositBackStatApi(withStatTrendDates(rawParam()))
+      pieInput.value = buildStatPieInput(
+        items,
+        'depositTypeName',
+        def.field as keyof (DepositPayStatSummaryItem | DepositBackStatSummaryItem) & string
+      )
     } catch {
       // DEFECT-06（T-0057）：占比失败落空输入，不泄漏未捕获拒绝
       pieInput.value = { labels: [], data: [] }

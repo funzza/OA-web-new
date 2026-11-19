@@ -7,8 +7,8 @@
  * - 选人弹窗取消时保留原 accountOwner/accountByUserId 不清空（旧 :312-316 取消置 null）；
  * - 银行账号按账户类型区分校验：对私 12~19 位数字 + Luhn 模 10，对公 8~32 位数字
  *   （化解旧 form 正则 16~32 位与 Luhn 12~19 位互相冲突的问题）
- * 弹窗约定：OaDialog 以 append-to-body=false 内联挂载（仓库先例见 BidOpenStaffDialog.vue:134），
- * 校验采用纯函数 + ElMessage.warning（audit-bid/role-auth 各弹窗同款模式）
+ * 弹窗约定：弹窗经 OaDialog 默认挂载至 document.body（不再内联挂载，防 SPA 切路由卸载时
+ * Element Plus parentNode 空指针锁死 router-view），校验采用纯函数 + ElMessage.warning
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -48,6 +48,25 @@ const dialogTitle = computed(() => (isEdit.value ? '编辑银行账户信息' : 
 /** 表单模型（编辑态整行浅拷贝，新增态用默认值） */
 const form = reactive<BankAccountFormModel>({ ...BANK_ACCOUNT_FORM_DEFAULTS })
 
+/**
+ * 构造弹窗初始表单（铁律 5：重开全量重置，严禁 Object.assign(form, partial) 局部覆盖）
+ * 编辑态整行回填，新增态复用默认值；accountId 空串归一为 null（防 Jackson2Object null -> ""）
+ */
+function createInitialForm(account: BankAccountItem | null): BankAccountFormModel {
+  if (!account) return { ...BANK_ACCOUNT_FORM_DEFAULTS }
+  return {
+    accountId:
+      account.accountId === '' || account.accountId === null || account.accountId === undefined
+        ? null
+        : account.accountId,
+    isCorporateAccount: Number(account.isCorporateAccount) === 1 ? 1 : 0,
+    accountByUserId: account.accountByUserId ?? '',
+    accountOwner: account.accountOwner ?? '',
+    accountNumber: account.accountNumber ?? '',
+    depositBank: account.depositBank ?? ''
+  }
+}
+
 /** 选人弹窗显隐 */
 const staffPickerVisible = ref(false)
 
@@ -58,16 +77,9 @@ watch(
   () => [props.modelValue, props.account],
   () => {
     if (!props.modelValue) return
-    if (props.account) {
-      form.accountId = props.account.accountId ?? null
-      form.isCorporateAccount = Number(props.account.isCorporateAccount) === 1 ? 1 : 0
-      form.accountByUserId = props.account.accountByUserId ?? ''
-      form.accountOwner = props.account.accountOwner ?? ''
-      form.accountNumber = props.account.accountNumber ?? ''
-      form.depositBank = props.account.depositBank ?? ''
-    } else {
-      Object.assign(form, BANK_ACCOUNT_FORM_DEFAULTS)
-    }
+    // 重开时必须重置选人弹窗与全字段，避免残留上一条记录状态
+    staffPickerVisible.value = false
+    Object.assign(form, createInitialForm(props.account ?? null))
   },
   { immediate: true }
 )
@@ -135,7 +147,6 @@ async function handleSubmit() {
     :title="dialogTitle"
     width="550px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="120px">

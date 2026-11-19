@@ -7,7 +7,6 @@
  */
 
 import type {
-  BankAccountPageParams,
   ExpenseCategoryDeletePayload,
   ExpenseCategoryItem,
   ReimbursementPaymentItem,
@@ -308,6 +307,17 @@ function compareTimeValues(valueA: unknown, valueB: unknown): number {
 }
 
 /**
+ * 数值排序归一（防后端 Jackson2Object `null -> ""` 隐形陷阱，铁律 4）
+ * 严禁裸 `Number("")`（会被误算为 0），必须显式 `val !== '' && val != null` 非空守卫；
+ * 空串/缺失/非有限数字一律返回 undefined，由排序分支按“相等”处理，避免污染排序结果
+ */
+function normalizeSortableNumber(value: unknown): number | undefined {
+  if (value === '' || value == null) return undefined
+  const num = Number(value)
+  return Number.isFinite(num) ? num : undefined
+}
+
+/**
  * 报销付款列表客户端排序（含 submitTime 分支）
  * 对照旧 ReimbursementPayment.vue:321-364；LI-092 补齐旧代码缺失的 submitTime case
  * @returns 新数组，不修改入参
@@ -322,6 +332,16 @@ export function sortPaymentRows(
   if (!prop || !order) return list
 
   const timeColumns = ['applyTime', 'finishTime', 'submitTime']
+  /** 时间列受控取值（仅限已声明的三列，避免动态字符串索引弱类型） */
+  const readTimeValue = (
+    row: ReimbursementPaymentItem,
+    key: string
+  ): string | number | undefined => {
+    if (key === 'applyTime') return row.applyTime
+    if (key === 'finishTime') return row.finishTime
+    if (key === 'submitTime') return row.submitTime
+    return undefined
+  }
   const sorted = list.sort((rowA, rowB) => {
     let valueA: unknown
     let valueB: unknown
@@ -333,16 +353,16 @@ export function sortPaymentRows(
       case 'applyTime':
       case 'finishTime':
       case 'submitTime':
-        valueA = (rowA as Record<string, unknown>)[prop]
-        valueB = (rowB as Record<string, unknown>)[prop]
+        valueA = readTimeValue(rowA, prop)
+        valueB = readTimeValue(rowB, prop)
         break
       case 'totalAmount':
         valueA = rowA.totalAmount
         valueB = rowB.totalAmount
         break
       case 'finishState':
-        valueA = Number(rowA.finishState)
-        valueB = Number(rowB.finishState)
+        valueA = normalizeSortableNumber(rowA.finishState)
+        valueB = normalizeSortableNumber(rowB.finishState)
         break
       default:
         return 0
@@ -350,6 +370,9 @@ export function sortPaymentRows(
     let result: number
     if (timeColumns.includes(prop)) {
       result = compareTimeValues(valueA, valueB)
+    } else if (prop === 'finishState') {
+      // 空串/缺失不参与数值比较，按相等处理（避免 Number('') -> 0 误判）
+      result = typeof valueA === 'number' && typeof valueB === 'number' ? valueA - valueB : 0
     } else if (typeof valueA === 'number' && typeof valueB === 'number') {
       result = valueA - valueB
     } else {
@@ -410,122 +433,17 @@ export function buildReimburseFlowUrl(row: {
 
 /* ------------------------------------------------------------------ */
 /* 五、银行账户信息管理（LI-092）                                       */
+/* 已拆分子纯函数文件 financialBankAccountPure.ts 并在此重导出（严守 400 有效行红线） */
 /* ------------------------------------------------------------------ */
 
-/** 是否对公账户文案（对照旧 BankAccounts.vue:273-275） */
-export function formatAccountType(value: unknown): string {
-  return Number(value) === 1 ? '是' : '否'
-}
-
-/** 是否允许编辑/删除：isRecordManually == 1 且 valid != 1（对照旧 BankAccounts.vue:96,104） */
-export function canEditBankAccount(
-  row:
-    | {
-        isRecordManually?: number | string
-        valid?: number | string
-      }
-    | null
-    | undefined
-): boolean {
-  if (!row) return false
-  return Number(row.isRecordManually) === 1 && row.valid != 1
-}
-
-/** Luhn 模 10 校验（对照旧 BankAccounts.vue:394-416 的 validateBankCard 核心算法） */
-export function luhnCheck(value: unknown): boolean {
-  const cleaned = String(value ?? '').replace(/\D/g, '')
-  if (!cleaned) return false
-  let sum = 0
-  const digits = cleaned.split('').reverse()
-  for (let i = 0; i < digits.length; i += 1) {
-    let digit = parseInt(digits[i], 10)
-    if (i % 2 === 1) {
-      digit *= 2
-      if (digit > 9) digit -= 9
-    }
-    sum += digit
-  }
-  return sum % 10 === 0
-}
-
-/**
- * 银行账号校验（按账户类型区分，LI-092）：
- * 对私账户（isCorporateAccount == 0）12~19 位数字 + Luhn 模 10；
- * 对公账户（isCorporateAccount == 1）8~32 位数字
- * 化解旧代码 form 正则 /^\d{16,32}$/（BankAccounts.vue:247）与 Luhn 12~19 位（:397,:415）互相冲突的问题
- */
-export function validateBankAccountNumber(
-  value: unknown,
-  isCorporateAccount: unknown
-): FieldCheckResult {
-  const accountNumber = String(value ?? '').trim()
-  if (!/^\d+$/.test(accountNumber)) {
-    return { valid: false, message: '银行账号格式不正确（仅支持数字）' }
-  }
-  if (Number(isCorporateAccount) === 1) {
-    if (accountNumber.length < 8 || accountNumber.length > 32) {
-      return { valid: false, message: '银行账号格式不正确（对公账户8-32位数字）' }
-    }
-    return { valid: true, message: '' }
-  }
-  if (accountNumber.length < 12 || accountNumber.length > 19) {
-    return { valid: false, message: '银行账号格式不正确（12-19位数字）' }
-  }
-  if (!luhnCheck(accountNumber)) {
-    return { valid: false, message: '银行账号格式不正确' }
-  }
-  return { valid: true, message: '' }
-}
-
-/**
- * 银行账户弹窗表单校验（纯函数，提交前调用）
- * 对照旧 BankAccounts.vue:240-255 的 rules（持有人/账号/开户行 required）+ :394-416 的 Luhn 手写校验；
- * 账号规则按对公/对私区分（LI-092）
- */
-export function validateBankAccountForm(form: {
-  accountOwner?: string
-  accountNumber?: string
-  depositBank?: string
-  isCorporateAccount?: number | string
-}): FieldCheckResult {
-  if (!String(form.accountOwner ?? '').trim()) {
-    return { valid: false, message: '账号持有人不能为空' }
-  }
-  const accountNumber = String(form.accountNumber ?? '').trim()
-  if (!accountNumber) {
-    return { valid: false, message: '银行账号不能为空' }
-  }
-  if (!String(form.depositBank ?? '').trim()) {
-    return { valid: false, message: '开户行不能为空' }
-  }
-  return validateBankAccountNumber(accountNumber, form.isCorporateAccount)
-}
-
-/**
- * 构造银行账户查询参数（LI-092：查询页码重置由视图层负责）
- * isCorporateAccount: null 全部 / true → '1' / false → '0'；
- * 任务卡 §4.1.5 要求同时携带 pageNo 与 pageNum（pageNum=pageNo）兼容后端
- */
-export function buildBankAccountsQuery(
-  search: { isCorporateAccount?: boolean | null; accountOwner?: string; accountNumber?: string },
-  page: { pageNo?: number; pageSize?: number }
-): BankAccountPageParams {
-  const corporate =
-    search.isCorporateAccount === null || search.isCorporateAccount === undefined
-      ? null
-      : search.isCorporateAccount
-        ? '1'
-        : '0'
-  const pageNo = page.pageNo ?? 1
-  return {
-    pageNo,
-    pageNum: pageNo,
-    pageSize: page.pageSize ?? 8,
-    isCorporateAccount: corporate,
-    accountOwner: search.accountOwner ?? '',
-    accountNumber: search.accountNumber ?? ''
-  }
-}
+export {
+  formatAccountType,
+  canEditBankAccount,
+  luhnCheck,
+  validateBankAccountNumber,
+  validateBankAccountForm,
+  buildBankAccountsQuery
+} from './financialBankAccountPure'
 
 /** 费用类别删除载荷构造（对齐旧 ExpenseCategories.vue:286-290，仅 id/code/parentCode 三项） */
 export function buildExpenseCategoryDeletePayload(

@@ -354,7 +354,6 @@ onMounted(() => {
       width="550px"
       :show-confirm="false"
       :show-cancel="false"
-      :append-to-body="false"
     >
       <el-descriptions v-if="currentRow" :column="1" border>
         <el-descriptions-item label="金额">{{ currentRow.totalAmount }} 元</el-descriptions-item>

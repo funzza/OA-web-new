@@ -46,7 +46,6 @@ const resultTagType = computed(() => (isInvoiceVerified(props.detail) ? 'success
     width="680px"
     :show-confirm="false"
     cancel-text="关闭"
-    :append-to-body="false"
   >
     <div v-if="detail" class="invoice-detail-content">
       <el-descriptions :column="2" border>

@@ -22,8 +22,11 @@ import {
   decorateStayRptRows,
   isStayRptValueEmpty,
   toStayDateTimestamp,
-  validateStayRptForm
+  useAdministrativeStay,
+  validateStayRptForm,
+  type StayRptRow
 } from '@/modules/stat/composables/useAdministrativeStay'
+import { normalizeReportPageNo } from '@/modules/stat/composables/attenAllegeReportShared'
 import AdministrativeStayDialog from '@/modules/stat/components/AdministrativeStayDialog.vue'
 import StatAdministrativeView from '@/modules/stat/views/StatAdministrativeView.vue'
 
@@ -181,12 +184,108 @@ describe('buildStayRptSavePayload 提交体（旧④:377-382）', () => {
 describe('applyStayRowToForm 行点击灌表单（旧④:452-462）', () => {
   it('仅回填表单已声明字段，行内其余键（如 ordNum）不灌入', () => {
     const form = createDefaultStayRptForm()
-    applyStayRowToForm({ ...STAY_ROW, ordNum: 1, inOutStayName: '入宿' }, form)
+    const row: StayRptRow = { ...STAY_ROW, ordNum: 1, inOutStayName: '入宿' }
+    applyStayRowToForm(row, form)
     expect(form.seqId).toBe(5)
     expect(form.stayPerson).toBe('张三')
     expect(form.deptName).toBe('工程部')
     expect(form.stayDate).toBe('2026-01-02 00:00:00')
-    expect((form as unknown as Record<string, unknown>).ordNum).toBeUndefined()
+    // 前端装饰列 ordNum 不在表单字段集内，不应被灌入（受控复制仅覆盖表单字段）
+    expect(Object.prototype.hasOwnProperty.call(form, 'ordNum')).toBe(false)
+  })
+
+  /* P1-1 审查强制用例②：连续切两行，后一行可选字段缺省时归默认值而非残留前一行值 */
+  it('连续切两行：后一行可选字段缺省时归默认空值，不残留前一行值（P1-1）', () => {
+    const form = createDefaultStayRptForm()
+    // 第一行：remark='A'、goodsName 有值、phone 有值
+    applyStayRowToForm(
+      { seqId: 5, stayPerson: '张三', inOutStay: 1, remark: 'A', goodsName: '被子', phone: '138' },
+      form
+    )
+    expect(form.remark).toBe('A')
+    expect(form.goodsName).toBe('被子')
+    // 第二行：仅必填，可选字段 remark/goodsName/phone 缺省（undefined）
+    applyStayRowToForm({ seqId: 6, stayPerson: '李四', inOutStay: 0 }, form)
+    expect(form.seqId).toBe(6)
+    expect(form.stayPerson).toBe('李四')
+    // 关键：全量初始化后未复制 → 归默认空值，而非残留第一行 'A'/'被子'/'138'
+    expect(form.remark).toBe('')
+    expect(form.goodsName).toBe('')
+    expect(form.phone).toBe('')
+    // companyState 保持默认 1
+    expect(form.companyState).toBe(1)
+  })
+})
+
+/* P1-1 审查强制用例①：先点表行灌 seqId，再点「添加」——新增弹窗应清空 seqId 走 save */
+describe('addStaffComtract 全量重置（P1-1：先点行再添加不得残留 seqId）', () => {
+  it('rowClicked 灌入 seqId 后再 addStaffComtract：form.seqId 归空，onOk 走 save 不走 update', async () => {
+    const stat = useAdministrativeStay()
+    const row: StayRptRow = {
+      seqId: 5,
+      stayPerson: '张三',
+      deptName: '工程部',
+      inOutStay: 1,
+      sex: 1,
+      stayDate: '2026-01-02 00:00:00',
+      ordNum: 1,
+      inOutStayName: '入宿'
+    }
+    // 先点行：灌入 seqId=5（不开弹窗）
+    stat.rowClicked(row)
+    expect(stat.form.seqId).toBe(5)
+
+    // 再点「添加」：应全量重置，seqId 归空
+    stat.addStaffComtract()
+    expect(stat.showModal.value).toBe(true)
+    expect(stat.form.seqId).toBe('')
+    expect(stat.form.stayPerson).toBe('')
+
+    // 补齐必填后提交：应走 save（新增）而非 update（覆盖旧记录）
+    stat.form.inOutStay = 1
+    stat.form.sex = 0
+    stat.form.stayDate = '2026-03-01'
+    const ok = await stat.onOk()
+
+    expect(ok).toBe(true)
+    expect(apiMocks.saveStayRptApi).toHaveBeenCalledTimes(1)
+    expect(apiMocks.updateStayRptApi).not.toHaveBeenCalled()
+    expect(apiMocks.saveStayRptApi.mock.calls[0][0]).toMatchObject({
+      seqId: '',
+      stayPerson: '',
+      inOutStay: 1,
+      sex: 0
+    })
+  })
+})
+
+/* normalizeReportPageNo 边界（g1/g2 共 7 处 pageNum 守卫公共函数） */
+describe('normalizeReportPageNo 分页页码归一（防 Jackson2Object 空串 "" 陷阱）', () => {
+  const FALLBACK = 3
+
+  it("空串 '' / null / undefined → 返回 fallback（不把 '' 当 0）", () => {
+    expect(normalizeReportPageNo('', FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo(null, FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo(undefined, FALLBACK)).toBe(FALLBACK)
+  })
+
+  it('0 / 负数 → 返回 fallback（页码必须 ≥ 1）', () => {
+    expect(normalizeReportPageNo(0, FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo(-1, FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo('-5', FALLBACK)).toBe(FALLBACK)
+  })
+
+  it("Infinity / 'abc' / 非有限数值 → 返回 fallback", () => {
+    expect(normalizeReportPageNo(Infinity, FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo(-Infinity, FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo('abc', FALLBACK)).toBe(FALLBACK)
+    expect(normalizeReportPageNo(Number.NaN, FALLBACK)).toBe(FALLBACK)
+  })
+
+  it("合法 '2'（字符串）/ 2（数字）→ 返回对应正整数", () => {
+    expect(normalizeReportPageNo('2', FALLBACK)).toBe(2)
+    expect(normalizeReportPageNo(2, FALLBACK)).toBe(2)
+    expect(normalizeReportPageNo(1, FALLBACK)).toBe(1)
   })
 })
 

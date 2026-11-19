@@ -53,7 +53,6 @@ export interface InvoiceVerificationItem {
   verificationStatus?: boolean
   verificationResultMsg?: string
   manualVerificationRequired?: boolean
-  [key: string]: unknown
 }
 
 /**
@@ -94,7 +93,6 @@ export interface TaxpayerIdentificationItem {
   modifyMan?: number | string
   modifyDate?: string
   deleteMark?: number | string
-  [key: string]: unknown
 }
 
 /** 公司税号分页查询参数（对齐旧 EnterpriseTaxNumber.vue:113-116 的 paramData，pageSize 固定 8） */
@@ -102,7 +100,6 @@ export interface TaxpayerIdentificationPageParams {
   pageNo?: number
   pageSize?: number
   query?: string
-  [key: string]: unknown
 }
 
 /** 公司税号新增/修改请求体（对齐旧 EnterpriseTaxNumber.vue:220,226；add 时 identificationId 为 null） */
@@ -162,7 +159,6 @@ export interface ExpenseCategoryItem {
   modifyMan?: number | string
   modifyDate?: string
   deleteMark?: number | string
-  [key: string]: unknown
 }
 
 /** 费用类别新增/修改请求体（对齐旧 ExpenseCategories.vue:311；add 时 parentCode 可缺省） */
@@ -171,7 +167,6 @@ export interface ExpenseCategoryPayload {
   code: string
   name: string
   parentCode?: string
-  [key: string]: unknown
 }
 
 /** 费用类别删除请求体（对齐旧 ExpenseCategories.vue:286-290，仅三项） */
@@ -237,7 +232,6 @@ export interface ReimbursementPaymentItem {
   /** 出纳（当前办理人）userId，仅本人可付款 */
   cashier?: number | string
   accountId?: number | string
-  [key: string]: unknown
 }
 
 /** 报销付款分页查询参数（对齐旧 ReimbursementPayment.vue:186-190 的 paramData；finishState '' 全部 / '0' 未付款 / '1' 已付款） */
@@ -246,7 +240,6 @@ export interface ReimbursementPaymentPageParams {
   pageSize?: number
   query?: string
   finishState?: string | number
-  [key: string]: unknown
 }
 
 /** 付款操作请求体（对齐旧 ReimbursementPayment.vue:265-271；note 固定'已完成付款'，wfInstId 后端不读但旧版原样传） */
@@ -309,7 +302,6 @@ export interface BankAccountItem {
   valid?: number | string
   /** 0 正常 / 1 收款信息有误 */
   invalid?: number | string
-  [key: string]: unknown
 }
 
 /**
@@ -324,7 +316,6 @@ export interface BankAccountPageParams {
   isCorporateAccount?: number | string | null
   accountOwner?: string
   accountNumber?: string
-  [key: string]: unknown
 }
 
 /** 银行账户新增/修改请求体（对齐旧 BankAccounts.vue:371,379 的 bankAccount 全对象） */
@@ -335,7 +326,6 @@ export interface BankAccountPayload {
   accountOwner?: string
   accountNumber?: string
   depositBank?: string
-  [key: string]: unknown
 }
 
 /**

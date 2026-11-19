@@ -386,6 +386,55 @@ describe('报销付款排序（LI-092：补齐 submitTime 分支）', () => {
     sortPaymentRows(input, { prop: 'submitTime', order: 'ascending' })
     expect(input.map((item) => item.wfInstId)).toEqual([1, 2, 3])
   })
+
+  it('finishState 空串/ null / undefined 不参与数值比较（防 Number("")→0 误判）', () => {
+    // 若裸 Number('') 会被当作 0，升序时 '空串行' 会排到 finishState=1 之前；
+    // 正确实现下空串归一为 undefined，与数值比较返回 0（相等），保持原相对顺序。
+    const withEmpty = [
+      { wfInstId: 1, finishState: 1 },
+      { wfInstId: 2, finishState: '' }
+    ] as ReimbursementPaymentItem[]
+    expect(
+      sortPaymentRows(withEmpty, { prop: 'finishState', order: 'ascending' }).map((i) => i.wfInstId)
+    ).toEqual([1, 2])
+    expect(
+      sortPaymentRows(withEmpty, { prop: 'finishState', order: 'descending' }).map(
+        (i) => i.wfInstId
+      )
+    ).toEqual([1, 2])
+
+    const withNull = [
+      { wfInstId: 1, finishState: 1 },
+      { wfInstId: 2, finishState: null }
+    ] as unknown as ReimbursementPaymentItem[]
+    expect(
+      sortPaymentRows(withNull, { prop: 'finishState', order: 'ascending' }).map((i) => i.wfInstId)
+    ).toEqual([1, 2])
+
+    const withUndefined = [
+      { wfInstId: 1, finishState: 1 },
+      { wfInstId: 2 }
+    ] as ReimbursementPaymentItem[]
+    expect(
+      sortPaymentRows(withUndefined, { prop: 'finishState', order: 'ascending' }).map(
+        (i) => i.wfInstId
+      )
+    ).toEqual([1, 2])
+  })
+
+  it('finishState 合法 0 仍按数值参与排序（不被空串防御误伤）', () => {
+    const list: ReimbursementPaymentItem[] = [
+      { wfInstId: 1, finishState: 1 },
+      { wfInstId: 2, finishState: 0 },
+      { wfInstId: 3, finishState: 1 }
+    ]
+    expect(
+      sortPaymentRows(list, { prop: 'finishState', order: 'ascending' }).map((i) => i.finishState)
+    ).toEqual([0, 1, 1])
+    expect(
+      sortPaymentRows(list, { prop: 'finishState', order: 'ascending' }).map((i) => i.wfInstId)
+    ).toEqual([2, 1, 3])
+  })
 })
 
 describe('报销付款状态映射、查询构造与流程跳转', () => {

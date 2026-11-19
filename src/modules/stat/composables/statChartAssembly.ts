@@ -66,15 +66,17 @@ function toNumberOrNull(value: unknown): number | null {
  * @param options.unknownLabel 传入时 labels 取 `xAxis || unknownLabel`（bidResult 等
  *   页行为）；缺省直接取 xAxis（sealUse/attenAllege/holiday/bid/depositPay 页行为）
  */
-export function buildTrendBarInput<T extends Record<string, unknown>>(
+export function buildTrendBarInput<T extends object>(
   items: ChartAssemblyItems<T>,
   seriesDefs: Array<TrendSeriesDef<T>>,
   options?: { unknownLabel?: string }
 ): TrendBarInput {
   // DEFECT-01 归一：空串/非数组 data 一律按安全空序列处理
   const rows: T[] = Array.isArray(items) ? items : []
+  // 泛型升级为 T extends object 后不再要求具名 interface 带字符串索引签名，
+  // 以 Reflect.get 受控读取公共类目字段 xAxis（避免直接属性访问触发索引签名约束）
   const xAxisOf = (item: T): string => {
-    const raw = item.xAxis
+    const raw = Reflect.get(item, 'xAxis')
     const text = raw === null || raw === undefined ? '' : String(raw)
     return text === '' && options?.unknownLabel ? options.unknownLabel : text
   }
@@ -94,7 +96,7 @@ export function buildTrendBarInput<T extends Record<string, unknown>>(
  * @param valueField 数值（times/num/deposit/backAmount/bidPrice 等）
  * labels 恒 `item[labelField] || '未知'`（旧行为统一兜底）
  */
-export function buildStatPieInput<T extends Record<string, unknown>>(
+export function buildStatPieInput<T extends object>(
   items: ChartAssemblyItems<T>,
   labelField: keyof T & string,
   valueField: keyof T & string
@@ -115,7 +117,7 @@ export function buildStatPieInput<T extends Record<string, unknown>>(
  * 分类统计响应 → 表格/下拉可直接消费的 `{label, value}` 选项列表
  * （供 statType 维度切换、休假日类别统计表等场景复用；纯形状转换）
  */
-export function toStatOptionList<T extends Record<string, unknown>>(
+export function toStatOptionList<T extends object>(
   items: ChartAssemblyItems<T>,
   labelField: keyof T & string,
   valueField: keyof T & string

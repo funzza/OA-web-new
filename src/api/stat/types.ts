@@ -35,8 +35,7 @@ export interface StatPageFields {
   pageSize?: number
 }
 
-/** 走势响应公共骨架：各页均以 xAxis 为类目轴（数值字段随域各异，索引签名透传） */
+/** 走势响应公共骨架：各页均以 xAxis 为类目轴（数值字段随域各异，由各域精确 DTO 独立声明） */
 export interface StatTrendBase {
   xAxis?: string
-  [key: string]: unknown
 }

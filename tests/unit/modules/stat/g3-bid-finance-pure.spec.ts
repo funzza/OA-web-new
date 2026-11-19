@@ -27,6 +27,7 @@ import {
   buildBidResultStatParam,
   buildBidStatParam,
   buildDepositStatParam,
+  normalizeBidStatPageNo,
   resolveBidMoneyRange,
   resolveStatSwitchDef,
   withStatDetailDates,
@@ -347,5 +348,38 @@ describe('g3 图表数据装配（statChartAssembly 纯函数组合）', () => {
       resolveStatSwitchDef(DEPOSIT_BACK_PIE_SWITCHES, 2).field
     )
     expect(backPie.data).toEqual([120])
+  })
+})
+
+describe('normalizeBidStatPageNo 页码归一（g3 四页 pageNum 回写空串/有限性守卫）', () => {
+  it('合法页码：数字/数字字符串原样，小数向下取整', () => {
+    expect(normalizeBidStatPageNo(2)).toBe(2)
+    expect(normalizeBidStatPageNo('2')).toBe(2)
+    expect(normalizeBidStatPageNo(3.9)).toBe(3)
+  })
+
+  it('非法值回落默认 fallback=1：空串/null/undefined/0/负数/Infinity/NaN/非数字串', () => {
+    // 后端 Jackson2Object 全局 null→"" 是重点靶心
+    expect(normalizeBidStatPageNo('')).toBe(1)
+    expect(normalizeBidStatPageNo(null)).toBe(1)
+    expect(normalizeBidStatPageNo(undefined)).toBe(1)
+    expect(normalizeBidStatPageNo(0)).toBe(1)
+    expect(normalizeBidStatPageNo(-2)).toBe(1)
+    // Infinity/NaN 必须回落 fallback，不得被 Number 后误判通过
+    expect(normalizeBidStatPageNo(Infinity)).toBe(1)
+    expect(normalizeBidStatPageNo(NaN)).toBe(1)
+    expect(normalizeBidStatPageNo('abc')).toBe(1)
+  })
+
+  it('非法值回落自定义 fallback（原 state.pageNo）：Infinity/NaN/空串均不误改当前页码', () => {
+    const fallback = 5
+    expect(normalizeBidStatPageNo('', fallback)).toBe(fallback)
+    expect(normalizeBidStatPageNo(null, fallback)).toBe(fallback)
+    expect(normalizeBidStatPageNo(0, fallback)).toBe(fallback)
+    expect(normalizeBidStatPageNo(Infinity, fallback)).toBe(fallback)
+    expect(normalizeBidStatPageNo(NaN, fallback)).toBe(fallback)
+    // 合法值仍按传入值更新，不受 fallback 影响
+    expect(normalizeBidStatPageNo('7', fallback)).toBe(7)
+    expect(normalizeBidStatPageNo(7, fallback)).toBe(7)
   })
 })

@@ -133,15 +133,17 @@ export function buildLicenceBackExportParams(
 
 /** 行点击跳转目标（旧③:461-473 rowClicked：isH 恒 '1'，g1·G-07） */
 export function buildLicenceBackRowRoute(row: LicenceBackStatItem): RouteLocationRaw {
+  // 旧代码读 row.tacheCode/taskId/userId，但后端 StmLicenceBackData 无此三字段，
+  // 运行时恒 undefined → `|| ''` 得空串；此处以 Reflect.get 受控读取保持同语义
   return {
     path: '/flow/useLicenceApply/',
     query: {
       wfInstId: String(row.wfInstId ?? ''),
       procInstId: String(row.procInstId ?? ''),
-      tacheCode: String(row.tacheCode ?? ''),
-      taskId: String(row.taskId ?? ''),
+      tacheCode: String(Reflect.get(row, 'tacheCode') ?? ''),
+      taskId: String(Reflect.get(row, 'taskId') ?? ''),
       isH: '1',
-      userId: String(row.userId ?? '')
+      userId: String(Reflect.get(row, 'userId') ?? '')
     }
   }
 }
@@ -194,7 +196,16 @@ export function useLicenceBackStat() {
       )
       // 响应取 res.data.pageInfo（旧③:382-383）；pageNo 回写 pageNum
       page.value = res.pageInfo
-      pageNo.value = res.pageInfo.pageNum ?? pageNo.value
+      // pageNo 回写 pageNum；防 Jackson2Object 空串 ""/0 污染分页态
+      const rawPageNum: unknown = res.pageInfo.pageNum
+      if (
+        rawPageNum !== '' &&
+        rawPageNum != null &&
+        Number.isFinite(Number(rawPageNum)) &&
+        Number(rawPageNum) >= 1
+      ) {
+        pageNo.value = Number(rawPageNum)
+      }
     } catch {
       // DEFECT-06（T-0057）：旧实现仅 try/finally，业务错误（如隔离库 stm_licence_back_list
       // 缺 sll.ent_id 列致后端 SQL 报错，LI-171）经 void getPageInfo() 成为未捕获

@@ -22,10 +22,10 @@ import { getSmDictValByKeyCodeApi, type DictValueItem } from '@/api/stat'
  * 行唯一键解析器工厂：同一行对象恒返回同一序号，不同行对象序号互不相同
  * （WeakMap 按对象身份记忆，列表整体替换后旧行自动回收）
  */
-export function createProcCostRowKey(): (row: Record<string, unknown>) => number {
+export function createProcCostRowKey(): (row: object) => number {
   const cache = new WeakMap<object, number>()
   let seq = 0
-  return (row: Record<string, unknown>) => {
+  return (row: object) => {
     let key = cache.get(row)
     if (key === undefined) {
       seq += 1
