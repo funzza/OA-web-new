@@ -5,7 +5,7 @@
  */
 import OaTable from '@/components/table/OaTable.vue'
 import type { BuildProjectItem } from '@/api/project/build'
-import { PROJECT_INDEX_COLUMNS } from '../types'
+import { PROJECT_INDEX_COLUMNS, type ProjectIndexRow } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -35,9 +35,9 @@ function projectStateText(value: unknown): string {
   return map[String(value ?? '')] ?? ''
 }
 
-/** 单元格文本：插槽 row 为宽类型，按 BuildProjectItem 列契约取值（null/undefined 回落空串） */
-function cellText(prop: string, row: unknown): string {
-  const value = (row as BuildProjectItem)[prop]
+/** 单元格文本：插槽 row 为宽类型，按 ProjectIndexRow 列契约取值（null/undefined 回落空串） */
+function cellText(prop: keyof ProjectIndexRow, row: unknown): string {
+  const value = (row as ProjectIndexRow)[prop]
   if (value === null || value === undefined) return ''
   return String(value)
 }

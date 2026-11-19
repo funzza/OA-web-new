@@ -17,6 +17,7 @@ import type {
   ConbookInvoiceItem,
   ConbookTakeItem
 } from '@/api/project/contract'
+import type { BuildProjectItem } from '@/api/project/build'
 
 /**
  * Element Plus 表格列配置（本模块通用）
@@ -205,8 +206,25 @@ export const ARCHIVE_STATE_TABS = [
   { label: '未提交', value: 3 }
 ] as const
 
+/**
+ * 项目总表渲染行（旧 ContractIndex.vue:130-205 的 14 列）
+ * build.ts 的 BuildProjectItem 未声明档号/合同编号/签约日期等展示列（build.ts 属
+ * 并行卡 T-0067 禁改区），故在本模块内以渲染行契约扩展，仅用于表格列取值；
+ * 列表入参仍为 BuildProjectItem[]，运行期语义不变。
+ */
+export interface ProjectIndexRow extends BuildProjectItem {
+  orderNum?: number
+  projectFileNo?: string
+  contractNo?: string
+  contractSignDate?: string
+  contractPeriod?: string
+  address?: string
+  developer?: string
+  projectRemark?: string
+}
+
 /** 项目索引表格列（旧 ContractIndex.vue:229-244） */
-export const PROJECT_INDEX_COLUMNS: ContractTableColumn[] = [
+export const PROJECT_INDEX_COLUMNS: ContractTableColumn<keyof ProjectIndexRow>[] = [
   { prop: 'orderNum', label: '序号', width: 60 },
   { prop: 'projectFileNo', label: '档号', minWidth: 110 },
   { prop: 'bidDate', label: '中标时间', minWidth: 110 },
@@ -296,8 +314,16 @@ export const INVOICE_COLUMNS: ContractTableColumn<keyof ConbookInvoiceItem>[] = 
   { prop: 'remark', label: '备注', minWidth: 140 }
 ]
 
+/**
+ * 合同登记项目渲染行（旧 ContractRegister.vue:350-355）
+ * 直接复用 BuildProjectItem（其 regDate?: string 对应后端 reg_date，Date 经
+ * application.yml date-format 序列化为字符串）；此处以别名收敛列 prop 键集，
+ * 使无索引签名的行类型可被安全取值。
+ */
+export type RegisterProjectItem = BuildProjectItem
+
 /** 合同登记项目表格列（旧 ContractRegister.vue:350-355） */
-export const REGISTER_PROJECT_COLUMNS: ContractTableColumn[] = [
+export const REGISTER_PROJECT_COLUMNS: ContractTableColumn<keyof RegisterProjectItem>[] = [
   { prop: 'projectName', label: '项目名称', minWidth: 200 },
   { prop: 'registrantName', label: '登记人', minWidth: 100 },
   { prop: 'regDate', label: '登记日期', minWidth: 120 }
