@@ -20,13 +20,12 @@ const emit = defineEmits<{
   (e: 'select', row: ProjectMaterialWindowRow | null): void
 }>()
 const param = reactive({ typeName: '', pageNo: 1, pageSize: 5 })
-const pageInfo = reactive<ProjectNormalizedPage<ProjectMaterialWindowRow>>({
-  list: [],
-  total: 0,
-  pageNo: 1,
-  pageSize: 5,
-  pages: 0
-})
+
+function createMaterialPage(): ProjectNormalizedPage<ProjectMaterialWindowRow> {
+  return { list: [], total: 0, pageNo: 1, pageSize: param.pageSize, pages: 0 }
+}
+
+const pageInfo = reactive(createMaterialPage())
 const loading = ref(false)
 const currentRow = ref<ProjectMaterialWindowRow | null>(null)
 
@@ -65,11 +64,13 @@ function onConfirm(): void {
 watch(
   () => props.modelValue,
   (visible) => {
-    if (visible) {
-      param.typeName = ''
-      param.pageNo = 1
-      void loadList()
-    }
+    if (!visible) return
+    // 每次打开都全量重置查询条件/页码/分页数据/选中行，严禁残留上一次项目的数据（铁律 5）
+    param.typeName = ''
+    param.pageNo = 1
+    currentRow.value = null
+    Object.assign(pageInfo, createMaterialPage())
+    void loadList()
   }
 )
 </script>

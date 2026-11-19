@@ -4,11 +4,12 @@
  * 用于保证金 / 项目资金 / 发票 / 物资结算单等简单列台账（旧 Detail.vue:707-876）。
  */
 import type { ProjectTableColumn } from '../../types'
+import type { ProjectLedgerSimpleRow } from '../../composables/useProjectDetail'
 
 const props = withDefaults(
   defineProps<{
     columns?: ProjectTableColumn[]
-    rows?: Array<Record<string, unknown>>
+    rows?: ProjectLedgerSimpleRow[]
     loading?: boolean
     total?: number
     pageNo?: number

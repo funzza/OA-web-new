@@ -3,7 +3,7 @@
  * 分项管理 - 材料清单（T-0032）
  * 对照旧 manageSubItem/BillOfMaterials.vue:1-269：材料名称查询/重置、详单/归总切换、排序、分页。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { pageProjectBillMaterialApi, pageProjectBillMaterialGroupApi } from '@/api/project/core'
 import { normalizePageResult } from '../../composables/useProjectCorePure'
 import type { ProjectBillMaterialRow } from '@/api/project/coreTypes'
@@ -26,6 +26,8 @@ const loading = ref(false)
 const isGroup = ref(false)
 const sortBy = ref<string | null>(null)
 const sortDesc = ref(false)
+/** 请求序号：连续切换 projectId 或翻页时丢弃过期响应，防止上一项目数据反向覆盖 */
+let loadSeq = 0
 const detailColumns = [
   { key: 'materialName', label: '材料名称' },
   { key: 'unitMaterial', label: '单位' },
@@ -39,6 +41,7 @@ const groupColumns = detailColumns.slice(0, 5)
 
 function getData(): Promise<void> {
   if (!props.projectId) return Promise.resolve()
+  const seq = ++loadSeq
   loading.value = true
   const query = {
     pageNo: params.pageNo,
@@ -53,10 +56,11 @@ function getData(): Promise<void> {
     : pageProjectBillMaterialApi(query)
   return request
     .then((res) => {
+      if (seq !== loadSeq) return
       Object.assign(tablePage, normalizePageResult<ProjectBillMaterialRow>(res))
     })
     .finally(() => {
-      loading.value = false
+      if (seq === loadSeq) loading.value = false
     })
 }
 
@@ -89,6 +93,33 @@ function onPageChange(pageNo: number): void {
   params.pageNo = pageNo
   void getData()
 }
+
+/**
+ * 切换 projectId 时全量重置查询/排序/归总态并重载，严禁残留上一项目数据（铁律 5）。
+ * projectId 为空（同路由切到无项目）时全量清空表格分页骨架与本地状态且不再发请求。
+ */
+async function resetAndLoad(): Promise<void> {
+  params.pageNo = 1
+  searchMaterialName.value = ''
+  sortBy.value = null
+  sortDesc.value = false
+  isGroup.value = false
+  Object.assign(tablePage, { list: [], total: 0, pageNo: 1, pageSize: 10, pages: 0 })
+  if (!props.projectId) {
+    loadSeq += 1
+    loading.value = false
+    return
+  }
+  await getData()
+}
+
+watch(
+  () => props.projectId,
+  (next, previous) => {
+    // 从有 projectId 切到空 projectId 也必须全量重置，严禁残留上一项目数据
+    if (next !== previous) void resetAndLoad()
+  }
+)
 
 onMounted(() => {
   void getData()

@@ -14,20 +14,23 @@
  *
  * LI-111④：本文件是所有项目导出的唯一收口点，统一使用 downloadAndSaveBlob（token 走请求头）；
  * 上传统一使用 uploadFiles（multipart 字段 file）；视图不出现 window.open(...token=) 或手写 XHR/Blob。
- * 注意：src/api/project/build.ts 为 T-0011 既有文件，本卡只读复用，严禁修改。
+ * 注意：src/api/project/build.ts 为 T-0011 既有文件；T-0067 返工任务卡 §3.1 已授权本卡修改该文件
+ * （仅做「加宽 / 新增可选字段」的向后兼容类型修正，严禁改既有导出函数名与必选属性集）。
  */
 
 import { http, downloadAndSaveBlob, uploadFiles } from '@/core/http'
 import type { PageResult } from '@/types/api'
+import type { BuildProjectQueryParams } from './build'
 import type {
   ProjectAccountQuery,
   ProjectAccountRow,
   ProjectAllDataQuery,
   ProjectAllDataRow,
+  ProjectBaseModel,
   ProjectBillMaterialQuery,
   ProjectBillMaterialRow,
+  ProjectContractPageResult,
   ProjectContractQuery,
-  ProjectContractRow,
   ProjectCostWorkQuery,
   ProjectCostWorkRow,
   ProjectDepositQuery,
@@ -53,7 +56,7 @@ import type {
 /* 一、项目查询/维护（/project/build/*）                                */
 /* ------------------------------------------------------------------ */
 
-/** 分页查询在建项目（直接复用 T-0011 既有函数，严禁修改 build.ts） */
+/** 分页查询在建项目（直接复用 T-0011 既有函数；build.ts 仅按 T-0067 授权做类型加宽） */
 export { listBuildRegistrantApi, pageBuildProjectApi } from './build'
 
 /** 根据项目 ID 获取项目详情（含子表）：GET /project/build/get */
@@ -81,24 +84,30 @@ export function removeBatchProjectApi(projectIds: Array<number | string>): Promi
   return http.post('/project/build/removeBatch', projectIds)
 }
 
-/** 导出项目清单：GET /project/build/outPutProject（Blob 鉴权下载） */
-export function exportProjectApi(params: Record<string, unknown>): Promise<{
-  blob: Blob
-  filename: string
-}> {
+/** 导出项目清单：GET /project/build/outPutProject（Blob 鉴权下载，filter 与 /page 一致） */
+export function exportProjectApi(
+  params: BuildProjectQueryParams
+): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/project/build/outPutProject', params, '项目清单.xls')
+}
+
+/** 产值/计量/累计支付汇总查询（getOutputStat：projectId + 登记起止日期） */
+export interface ProjectOutputStatQuery {
+  projectId?: number | string
+  startTime?: string
+  endTime?: string
+}
+
+/** 产值/计量/累计支付汇总：GET /project/build/getOutputStat */
+export function getProjectOutputStatApi(
+  params: ProjectOutputStatQuery
+): Promise<ProjectOutputStat> {
+  return http.get<ProjectOutputStat>('/project/build/getOutputStat', params)
 }
 
 /** 法务冻结数据：GET /project/build/getFrozenData */
 export function getProjectFrozenDataApi(projectId: number | string): Promise<ProjectFrozenData> {
   return http.get<ProjectFrozenData>('/project/build/getFrozenData', { projectId })
-}
-
-/** 产值/计量/累计支付汇总：GET /project/build/getOutputStat */
-export function getProjectOutputStatApi(
-  params: Record<string, unknown>
-): Promise<ProjectOutputStat> {
-  return http.get<ProjectOutputStat>('/project/build/getOutputStat', params)
 }
 
 /** 项目总台账：POST /project/build/getProjectAllData */
@@ -120,13 +129,25 @@ export function getProjectWindowDataApi(params: {
  * 主材应耗实耗对比弹窗：POST /project/build/getMaterialWindow
  * LI-111③：UI 输入 typeName，后端实际过滤 metericalType，此处完成映射。
  */
+export interface ProjectMaterialWindowRequest {
+  projectId?: number | string
+  pageNo?: number
+  pageSize?: number
+  metericalType?: number | string
+}
+
 export function getProjectMaterialWindowApi(
   params: ProjectMaterialWindowQuery
 ): Promise<{ pageInfo: PageResult<ProjectMaterialWindowRow> }> {
-  const payload: Record<string, unknown> = { ...params }
-  delete payload.typeName
+  const payload: ProjectMaterialWindowRequest = {
+    projectId: params.projectId,
+    pageNo: params.pageNo,
+    pageSize: params.pageSize
+  }
   if (params.typeName !== undefined && params.typeName !== null && params.typeName !== '') {
     payload.metericalType = params.typeName
+  } else if (params.metericalType !== undefined && params.metericalType !== null) {
+    payload.metericalType = params.metericalType
   }
   return http.post<{ pageInfo: PageResult<ProjectMaterialWindowRow> }>(
     '/project/build/getMaterialWindow',
@@ -139,9 +160,14 @@ export function listProjectRecApi(projectId: number | string): Promise<ProjectRe
   return http.get<ProjectRecItem[]>('/project/build/listProjectRec', { projectId })
 }
 
-/** 项目修改记录快照：POST /project/build/getProjectRec（query 参数 seqId） */
-export function getProjectRecApi(seqId: number | string): Promise<ProjectFormInfo> {
-  return http.request<ProjectFormInfo>({
+/**
+ * 项目修改记录快照：POST /project/build/getProjectRec（query 参数 seqId）
+ * 后端 controller/BuildProjectController.java:267-269 实返 BaseProjectDto
+ * （dto/BaseProjectDto.java:11 extends StmProjectBase，:12-17 追加 rowNum 等 5 个名称字段），
+ * 而非 ProjectFormInfoDto，故返回类型收敛为 ProjectBaseModel。
+ */
+export function getProjectRecApi(seqId: number | string): Promise<ProjectBaseModel> {
+  return http.request<ProjectBaseModel>({
     method: 'POST',
     url: '/project/build/getProjectRec',
     params: { seqId }
@@ -181,11 +207,16 @@ export function exportProjectAccountApi(): Promise<{ blob: Blob; filename: strin
   return downloadAndSaveBlob('/project/finance/outPutAccount', undefined, '项目台帐.xls')
 }
 
-/** 合同台账分页：POST /project/contract/pageContract */
+/**
+ * 合同台账分页：POST /project/contract/pageContract
+ * 后端 service/impl/StmProjectContractServiceImpl.java:218-224 实返
+ * { pageInfo: PageInfo<ContractVo>, sunContractData: List<SumContractData> }（sunContractData 为后端原样拼写），
+ * 消费方经 normalizePageResult(unknown) 自动解包 pageInfo，零涟漪。
+ */
 export function pageProjectContractApi(
   params: ProjectContractQuery
-): Promise<PageResult<ProjectContractRow>> {
-  return http.post<PageResult<ProjectContractRow>>('/project/contract/pageContract', params)
+): Promise<ProjectContractPageResult> {
+  return http.post<ProjectContractPageResult>('/project/contract/pageContract', params)
 }
 
 /** 导出合同台账：GET /project/conbook/exportConbook */

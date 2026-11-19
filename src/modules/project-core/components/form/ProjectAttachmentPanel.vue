@@ -83,8 +83,13 @@ async function onFileChange(event: Event): Promise<void> {
   const uploaded = await uploadAttachmentApi(files)
   const next = [...rows.value]
   uploaded.forEach((file) => {
+    // 仅写入后端 ProjectAttach 契约字段（fileId/fileName/filePath/attachType/attachTypeName，
+    // 见 backend dto/ProjectAttach.java:11-13 与 sys/dto/FileInfo.java:12-14），
+    // 不转发上传接口附带的 fileType/url 等非契约字段。
     next.push({
-      ...file,
+      fileId: file.fileId,
+      fileName: file.fileName,
+      filePath: file.filePath,
       attachType: activeAttachType.value,
       attachTypeName:
         groups.value.find((group) => String(group.keyValue) === String(activeAttachType.value))

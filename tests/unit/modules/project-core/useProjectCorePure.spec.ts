@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { swStorage } from '@/core/storage'
+import type { ProjectOutputRow } from '@/api/project/coreTypes'
 import {
   buildProjectListQuery,
   calcOutputPercent,
@@ -162,15 +163,25 @@ describe('项目登记表单校验', () => {
 })
 
 describe('产值合计与开累比例', () => {
-  it('产值/计量/支付累加保留两位', () => {
-    const rows = [
-      { output: '10.1', metering: '5', realRojectfunds: '1' },
-      { output: '20', metering: '6.25', realRojectfunds: '2' }
+  it('产值/计量/支付累加保留两位（泛型 sumOutputField + ProjectOutputRow 键）', () => {
+    const rows: ProjectOutputRow[] = [
+      { outputMonth: '2024-01', output: '10.1', metering: '5', realRojectfunds: '1' },
+      { outputMonth: '2024-02', output: '20', metering: '6.25', realRojectfunds: '2' }
     ]
     expect(sumOutputField(rows, 'output')).toBe('30.10')
     expect(sumOutputField(rows, 'metering')).toBe('11.25')
     expect(sumOutputField(rows, 'realRojectfunds')).toBe('3.00')
-    expect(sumOutputField([], 'output')).toBe('0.00')
+    expect(sumOutputField<ProjectOutputRow>([], 'output')).toBe('0.00')
+  })
+
+  it('空串与 null 不误算为 0（Jackson2Object null->"" 防御）', () => {
+    const rows: Array<{ output: string | number | null }> = [
+      { output: '' },
+      { output: null },
+      { output: '5.5' },
+      { output: 2 }
+    ]
+    expect(sumOutputField(rows, 'output')).toBe('7.50')
   })
 
   it('开累比例按旧 /100 口径，bidPrice 为 0 防 NaN', () => {
@@ -179,6 +190,29 @@ describe('产值合计与开累比例', () => {
     expect(calcOutputPercent(0, 100)).toBe('0.00%')
     expect(calcOutputPercent(100, 0)).toBe('0.00%')
     expect(calcOutputPercent('', '')).toBe('0.00%')
+  })
+})
+
+describe('项目登记默认表单', () => {
+  it('9 个费用/保证金字段默认 0，其余字段默认空串', () => {
+    const form = createProjectFormModel()
+    for (const key of [
+      'qualiManageRate',
+      'qualiManageFee',
+      'externalFee',
+      'paidFee',
+      'bidBond',
+      'performanceDeposit',
+      'wageDeposit',
+      'rightsDeposit',
+      'bankGuarantee'
+    ] as const) {
+      expect(form[key]).toBe('0')
+    }
+    expect(form.projectName).toBe('')
+    expect(form.bidPrice).toBe('')
+    expect(form.manageRate).toBe('')
+    expect(form.partnerPrincipal).toBe('')
   })
 })
 
@@ -214,6 +248,22 @@ describe('分页归一与查询缓存', () => {
       pageNo: 1,
       pageSize: 10,
       pages: 0
+    })
+  })
+
+  it('Jackson2Object null->""：total/pageNo/pageSize 空串显式回落，严禁空串被算成 0', () => {
+    expect(
+      normalizePageResult({ list: ['a'], total: '', pageNo: '', pageNum: 2, pageSize: '' })
+    ).toEqual({ list: ['a'], total: 1, pageNo: 2, pageSize: 10, pages: 1 })
+  })
+
+  it('pageNo 正常数字不被空串回归误伤', () => {
+    expect(normalizePageResult({ list: [1, 2], total: 2, pageNo: 3, pageSize: 20 })).toEqual({
+      list: [1, 2],
+      total: 2,
+      pageNo: 3,
+      pageSize: 20,
+      pages: 1
     })
   })
 

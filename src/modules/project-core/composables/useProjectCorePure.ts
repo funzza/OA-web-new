@@ -1,14 +1,13 @@
 /**
- * 在建项目核心管理纯函数（任务卡 T-0032）
+ * 在建项目核心管理纯函数（任务卡 T-0032 / T-0067）
  * 依据旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
  * - 查询/维护模式：Index.vue:446-448（旧仅 query.type，本卡按任务卡修复为路径兜底）
  * - 查询构建：Index.vue:489-512、ProjectDetail.vue:355-378
  * - 状态/省内外：Index.vue:76-87,114-120,215-219
- * - 表单校验：Edit.vue:776-1150、1786-1873
- * - 派驻人员手机号：Edit.vue:1812
+ * - 表单校验：Edit.vue:776-1150、1786-1873；派驻人员手机号：Edit.vue:1812
  * - 产值合计/开累比例：Edit.vue:1391-1414、Detail.vue:2103-2110
  * - 其他项目类别：Edit.vue:1547-1555,1852-1860
- * - 查询缓存：Index.vue:376-396,517-525、projectUtil.js:4-36
+ * - 查询缓存：Index.vue:376-396,517-525、projectUtil.js:4-36（projectSearchParams_project${type}）
  */
 
 import { swStorage } from '@/core/storage'
@@ -31,6 +30,23 @@ export interface ProjectRowsValidationResult {
   message: string
 }
 
+/** 项目列表查询参数缓存（旧 Index.vue:291-305 paramData + projectUtil 缓存键） */
+export interface ProjectQueryCache {
+  projectName?: string
+  manager?: string
+  engineer?: string
+  contractor?: string
+  isProvince?: string
+  areaName?: string
+  bidDate?: string
+  projectState?: string
+  startTime?: string
+  endTime?: string
+  pageNo?: number
+  pageSize?: number
+  projectCates?: string
+}
+
 /** 创建项目列表默认筛选参数（旧 Index.vue:291-305 paramData） */
 export function createProjectListFilter(): ProjectListFilterModel {
   return {
@@ -49,93 +65,78 @@ export function createProjectListFilter(): ProjectListFilterModel {
   }
 }
 
-/** 创建项目登记默认表单（旧 Edit.vue:776-1150 默认值） */
+/** 创建项目登记默认表单（旧 Edit.vue:776-1150 默认值，9 个费用/保证金字段默认 '0'） */
 export function createProjectFormModel(): ProjectFormModel {
-  const fields = [
-    'projectId',
-    'projectName',
-    'isProvince',
-    'province',
-    'city',
-    'provinceName',
-    'cityName',
-    'bidDate',
-    'bidPrice',
-    'period',
-    'finalPrice',
-    'qualityRequireName',
-    'qualityRequire',
-    'projectCateName',
-    'projectCate',
-    'manager',
-    'leaderManager',
-    'engineer',
-    'changeManager',
-    'changeLeaderManager',
-    'changeEngineer',
-    'openDate',
-    'finishDate',
-    'projectState',
-    'projectStateName',
-    'developer',
-    'signDate',
-    'projectContents',
-    'address',
-    'contractChange',
-    'importantClause',
-    'contractor',
-    'contractorPhone',
-    'contractSignDate',
-    'contractPrice',
-    'contractPeriod',
-    'humanContractNum',
-    'humanContractChangeNum',
-    'humanContractRemark',
-    'machineContractNum',
-    'machineContractChangeNum',
-    'machineContractRemark',
-    'materialsContractNum',
-    'materialsContractChangeNum',
-    'materialsContractRemark',
-    'otherContractNum',
-    'otherContractChangeNum',
-    'otherContractRemark',
-    'manageRate',
-    'manageFee',
-    'feeAgreement',
-    'qualiManageRate',
-    'qualiManageFee',
-    'externalFee',
-    'paidFee',
-    'otherInfo',
-    'bidBond',
-    'performanceDeposit',
-    'wageDeposit',
-    'rightsDeposit',
-    'bankGuarantee',
-    'projectSeal',
-    'accountStatement',
-    'cyberBank',
-    'projectRemark',
-    'operation',
-    'closeDate',
-    'partnerPrincipal'
-  ]
-  const model = Object.fromEntries(fields.map((key) => [key, ''])) as unknown as ProjectFormModel
-  ;[
-    'qualiManageRate',
-    'qualiManageFee',
-    'externalFee',
-    'paidFee',
-    'bidBond',
-    'performanceDeposit',
-    'wageDeposit',
-    'rightsDeposit',
-    'bankGuarantee'
-  ].forEach((key) => {
-    model[key] = '0'
-  })
-  return model
+  return {
+    projectId: '',
+    projectName: '',
+    isProvince: '',
+    province: '',
+    city: '',
+    provinceName: '',
+    cityName: '',
+    bidDate: '',
+    bidPrice: '',
+    period: '',
+    finalPrice: '',
+    qualityRequireName: '',
+    qualityRequire: '',
+    projectCateName: '',
+    projectCate: '',
+    manager: '',
+    leaderManager: '',
+    engineer: '',
+    changeManager: '',
+    changeLeaderManager: '',
+    changeEngineer: '',
+    openDate: '',
+    finishDate: '',
+    projectState: '',
+    projectStateName: '',
+    developer: '',
+    signDate: '',
+    projectContents: '',
+    address: '',
+    contractChange: '',
+    importantClause: '',
+    contractor: '',
+    contractorPhone: '',
+    contractSignDate: '',
+    contractPrice: '',
+    contractPeriod: '',
+    humanContractNum: '',
+    humanContractChangeNum: '',
+    humanContractRemark: '',
+    machineContractNum: '',
+    machineContractChangeNum: '',
+    machineContractRemark: '',
+    materialsContractNum: '',
+    materialsContractChangeNum: '',
+    materialsContractRemark: '',
+    otherContractNum: '',
+    otherContractChangeNum: '',
+    otherContractRemark: '',
+    manageRate: '',
+    manageFee: '',
+    feeAgreement: '',
+    qualiManageRate: '0',
+    qualiManageFee: '0',
+    externalFee: '0',
+    paidFee: '0',
+    otherInfo: '',
+    bidBond: '0',
+    performanceDeposit: '0',
+    wageDeposit: '0',
+    rightsDeposit: '0',
+    bankGuarantee: '0',
+    projectSeal: '',
+    accountStatement: '',
+    cyberBank: '',
+    projectRemark: '',
+    operation: '',
+    closeDate: '',
+    partnerPrincipal: ''
+  }
 }
 
 /** 查询/维护模式判定：query 合法值优先，否则 /project/maintain 为 2，其余为 1 */
@@ -176,7 +177,7 @@ export function formatMonthValue(value: unknown): string {
 export function buildProjectListQuery(
   filter: ProjectListFilterModel,
   selectedCateValues: Array<string | number> = []
-): Record<string, unknown> {
+): ProjectQueryCache {
   return {
     ...filter,
     pageNo: Number(filter.pageNo) || 1,
@@ -280,9 +281,20 @@ export function validateProjectPriceRows(
   return { valid: true, message: '' }
 }
 
-/** 产值/计量/实际支付合计（旧 Edit.vue:1391-1414、Detail.vue:2141-2164） */
-export function sumOutputField(rows: Array<Record<string, unknown>>, key: string): string {
-  const sum = rows.reduce((total, row) => total + Number(row[key] ?? 0), 0)
+/**
+ * 产值/计量/实际支付合计（旧 Edit.vue:1391-1414、Detail.vue:2141-2164）
+ * 泛型签名供 Slice B/C 传入严格具名行接口（如 ProjectOutputRow）与键 'output'/'metering'/'realRojectfunds'。
+ * Jackson2Object 全局 null->""：显式 raw !== '' && raw != null 非空守卫，严禁裸 Number 把空串误算为 0。
+ */
+export function sumOutputField<T extends object>(rows: T[], key: keyof T & string): string {
+  let sum = 0
+  for (const row of rows) {
+    const raw = Reflect.get(row, key)
+    if (raw !== '' && raw != null) {
+      const num = Number(raw)
+      if (Number.isFinite(num)) sum += num
+    }
+  }
   return sum.toFixed(2)
 }
 
@@ -316,48 +328,59 @@ export function composeProjectCate(base: unknown, other: unknown): string {
   return otherText ? `${baseText}|${otherText}` : baseText
 }
 
-/** 统一分页响应结构（兼容 pageInfo 包装与裸 PageHelper 结构） */
-export function normalizePageResult<T>(source: unknown): ProjectNormalizedPage<T> {
-  const sourceRecord =
-    source && typeof source === 'object' ? (source as Record<string, unknown>) : {}
-  const candidateRaw = sourceRecord.pageInfo ?? sourceRecord
-  const candidate =
-    candidateRaw && typeof candidateRaw === 'object'
-      ? (candidateRaw as Record<string, unknown>)
-      : {}
-  const list = Array.isArray(candidate.list) ? (candidate.list as T[]) : []
-  const total = Number(candidate.total ?? list.length)
-  const pageNo = Number(candidate.pageNo ?? candidate.pageNum ?? 1)
-  const pageSize = Number(candidate.pageSize ?? 10)
-  const pages = Number(candidate.pages ?? (pageSize > 0 ? Math.ceil(total / pageSize) : 0))
-  return {
-    list,
-    total: Number.isFinite(total) ? total : 0,
-    pageNo: Number.isFinite(pageNo) ? pageNo : 1,
-    pageSize: Number.isFinite(pageSize) ? pageSize : 10,
-    pages: Number.isFinite(pages) ? pages : 0
+/** 安全读取 unknown 对象的字符串键属性（typeof object 收窄 + in + Reflect.get） */
+function readObjectProp(source: unknown, key: string): unknown {
+  if (source !== null && typeof source === 'object' && key in source) {
+    return Reflect.get(source, key)
   }
+  return undefined
 }
 
-/** 读取项目列表查询参数缓存 */
-export function readProjectQueryCache(type: string | number): Record<string, unknown> {
-  return swStorage.get<Record<string, unknown>>(`projectSearchParams_project${type}`) ?? {}
+/**
+ * 数值归一：空值/空串回落 coalesce，非有限数回落 dflt（兼容 pageInfo 包装与裸 PageHelper 结构）
+ * Jackson2Object 全局 null->""：空串必须显式判掉，严禁 Number("")===0 把空串误算为 0，
+ * 也严禁仅用 ??（空串不触发 ??）。
+ */
+function toFiniteNumber(value: unknown, coalesce: number, dflt: number): number {
+  const raw = value === '' || value == null ? coalesce : value
+  const num = Number(raw)
+  return Number.isFinite(num) ? num : dflt
 }
 
-/** 写入项目列表查询参数缓存 */
-export function writeProjectQueryCache(
-  type: string | number,
-  param: Record<string, unknown>
-): void {
+/** 统一分页响应结构（兼容 pageInfo 包装与裸 PageHelper 结构；pageNo 空串/null 显式回落 pageNum） */
+export function normalizePageResult<T>(source: unknown): ProjectNormalizedPage<T> {
+  const wrapped = readObjectProp(source, 'pageInfo')
+  const candidate = wrapped === undefined || wrapped === null ? source : wrapped
+  const listValue = readObjectProp(candidate, 'list')
+  const list = Array.isArray(listValue) ? (listValue as T[]) : []
+  const total = toFiniteNumber(readObjectProp(candidate, 'total'), list.length, 0)
+  const pageNoRaw = readObjectProp(candidate, 'pageNo')
+  const pageNoValue =
+    pageNoRaw === '' || pageNoRaw == null ? readObjectProp(candidate, 'pageNum') : pageNoRaw
+  const pageNo = toFiniteNumber(pageNoValue, 1, 1)
+  const pageSize = toFiniteNumber(readObjectProp(candidate, 'pageSize'), 10, 10)
+  const pages = toFiniteNumber(
+    readObjectProp(candidate, 'pages'),
+    pageSize > 0 ? Math.ceil(total / pageSize) : 0,
+    0
+  )
+  return { list, total, pageNo, pageSize, pages }
+}
+
+/** 读取项目列表查询参数缓存（projectSearchParams_project${type}，按 type 隔离） */
+export function readProjectQueryCache(type: string | number): ProjectQueryCache {
+  return swStorage.get<ProjectQueryCache>(`projectSearchParams_project${type}`) ?? {}
+}
+
+/** 写入项目列表查询参数缓存（合并语义，按 type 隔离，查询/维护模式互不串味） */
+export function writeProjectQueryCache(type: string | number, param: ProjectQueryCache): void {
   const key = `projectSearchParams_project${type}`
-  const cache = swStorage.get<Record<string, unknown>>(key) ?? {}
-  Object.entries(param).forEach(([field, value]) => {
-    cache[field] = value
-  })
+  const cache = swStorage.get<ProjectQueryCache>(key) ?? {}
+  Object.assign(cache, param)
   swStorage.set(key, cache)
 }
 
-/** 读取项目列表数据缓存 */
+/** 读取项目列表数据缓存（projectPageData_project${type}） */
 export function readProjectPageCache<T>(type: string | number): ProjectNormalizedPage<T> | null {
   return swStorage.get<ProjectNormalizedPage<T>>(`projectPageData_project${type}`)
 }

@@ -34,11 +34,21 @@ const canDelete = computed(() => hasPermission(['project:build:remove', 'project
 function createFilterFromCache(type: string): ProjectListFilterModel {
   const base = createProjectListFilter()
   const cache = readProjectQueryCache(type)
-  const record = base as unknown as Record<string, unknown>
-  Object.entries(cache).forEach(([key, value]) => {
-    if (key in record && value !== undefined && value !== null) record[key] = value
-  })
-  return base
+  return {
+    ...base,
+    projectName: cache.projectName ?? base.projectName,
+    manager: cache.manager ?? base.manager,
+    engineer: cache.engineer ?? base.engineer,
+    contractor: cache.contractor ?? base.contractor,
+    isProvince: cache.isProvince ?? base.isProvince,
+    areaName: cache.areaName ?? base.areaName,
+    bidDate: cache.bidDate ?? base.bidDate,
+    projectState: cache.projectState ?? base.projectState,
+    startTime: cache.startTime ?? base.startTime,
+    endTime: cache.endTime ?? base.endTime,
+    pageNo: cache.pageNo ?? base.pageNo,
+    pageSize: cache.pageSize ?? base.pageSize
+  }
 }
 
 function createInitialPage(type: string): ProjectNormalizedPage<ProjectListRow> {
@@ -63,23 +73,36 @@ const pageInfo = reactive<ProjectNormalizedPage<ProjectListRow>>(createInitialPa
 const sumBidPrice = ref<number | string>(0)
 const selectedRows = ref<ProjectListRow[]>([])
 const loading = ref(false)
+/**
+ * 列表请求序号（T-0067 返工）：查询/维护模式切换时，旧模式慢响应必须整体丢弃，
+ * 严禁覆盖新模式已渲染的列表、合计与 projectPageData_project${type} 缓存。
+ */
+let loadSeq = 0
 
 async function loadList(): Promise<void> {
+  // 请求发出瞬间锚定模式，后续 await 期间 route/mode 变化不影响本次写入的目标缓存键
+  const requestMode = mode.value
+  const seq = ++loadSeq
   loading.value = true
   try {
     const query = buildProjectListQuery(filter, selectedCates.value)
-    writeProjectQueryCache(mode.value, query)
+    writeProjectQueryCache(requestMode, query)
     const result = await pageBuildProjectApi(query)
+    // 过期响应（期间发生了更新的请求）不得再触碰页面状态与缓存
+    if (seq !== loadSeq) return
     const normalized = normalizePageResult<ProjectListRow>(result)
     normalized.list.forEach((item, index) => {
       item.orderNum = (normalized.pageNo - 1) * normalized.pageSize + index + 1
     })
     Object.assign(pageInfo, normalized)
-    sumBidPrice.value = (result as { sumBidPrice?: number | string })?.sumBidPrice ?? 0
-    writeProjectPageCache(mode.value, normalized)
+    // Jackson2Object 全局 null->""：顶层 sumBidPrice 可能为空串，显式判空后回落 0（严禁 ?? 裸链）
+    const rawSum = result?.sumBidPrice
+    sumBidPrice.value = rawSum !== '' && rawSum != null ? rawSum : 0
+    writeProjectPageCache(requestMode, normalized)
     selectedRows.value = []
   } finally {
-    loading.value = false
+    // 仅最新请求负责结束 loading，避免过期响应提前关闭加载态
+    if (seq === loadSeq) loading.value = false
   }
 }
 

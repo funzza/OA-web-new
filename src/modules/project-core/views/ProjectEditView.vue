@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /**
- * 项目登记 / 修改（/project/edit，任务卡 T-0032）
+ * 项目登记 / 修改（/project/edit，任务卡 T-0032；T-0067 三方契约加固）
  * 对照旧前端 Edit.vue:1-1893（项目登记表单全部区块）。
  * 拆分：字段由 components/form/* 子组件承接；本文件仅负责数据加载、省市区联动、校验与保存编排。
+ * T-0067：新增（/project/edit）与编辑（/project/edit?projectId=）进入及路由参数切换，
+ * 均经 resetEditState → resetProjectFormModel 全量重建（主键 ID、四张子表、附件一个不落），
+ * 严禁 Object.assign(form, partialDefaults) 局部覆盖残留；连续切换按载入序号丢弃过期响应。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { listProvinceApi, listSubAreaApi } from '@/api/system/entConfig'
@@ -17,11 +20,12 @@ import type {
 } from '@/api/project/coreTypes'
 import { useAuthStore } from '@/stores/auth'
 import {
-  provideProjectFormContext,
   applyProjectBase,
   buildProjectSavePayload,
   createEmptyProjectForm,
   loadProjectDetailData,
+  provideProjectFormContext,
+  resetProjectFormModel,
   saveProjectData
 } from '../composables/useProjectForm'
 import {
@@ -60,6 +64,11 @@ const atts = ref<ProjectAttachmentRow[]>([])
 const loading = ref(false)
 const saving = ref(false)
 
+/** 载入序号：路由参数连续切换时丢弃过期响应，防止上一个项目的快照反向覆盖 */
+let loadSeq = 0
+/** 城市序号：连续切换省份时丢弃旧省份慢响应，防止旧列表覆盖最新选择 */
+let citySeq = 0
+
 const projectId = computed(() => {
   const value = route.query.projectId
   return typeof value === 'string' ? value : ''
@@ -68,12 +77,14 @@ const isEdit = computed(() => projectId.value !== '')
 const isScan = computed(() => route.query.isScan === '1')
 
 async function loadCities(upAreaId: string, keepCity: boolean): Promise<void> {
+  const seq = ++citySeq
   if (!upAreaId) {
     cities.value = []
     if (!keepCity) form.city = ''
     return
   }
   const list = await listSubAreaApi(upAreaId)
+  if (seq !== citySeq) return
   cities.value = list as ProjectAreaItem[]
   if (!keepCity) form.city = ''
 }
@@ -82,13 +93,31 @@ async function handleProvinceChange(value: string): Promise<void> {
   await loadCities(value, false)
 }
 
+/** 全量重建编辑态：表单模型 + 城市 + 四张子表 + 附件 + 其他类别状态，一个不落 */
+function resetEditState(): void {
+  resetProjectFormModel(form)
+  cities.value = []
+  citySeq += 1
+  otherProjectCate.value = ''
+  isOtherProject.value = false
+  persons.value = []
+  priceChanges.value = []
+  outputs.value = []
+  materials.value = []
+  atts.value = []
+}
+
 async function init(): Promise<void> {
+  const seq = ++loadSeq
   loading.value = true
+  resetEditState()
   try {
     const provinceList = await listProvinceApi()
+    if (seq !== loadSeq) return
     provinces.value = provinceList as ProjectAreaItem[]
     if (isEdit.value) {
       const data = await loadProjectDetailData(projectId.value)
+      if (seq !== loadSeq) return
       const state = applyProjectBase(form, data.projectBase)
       if (!form.projectId) form.projectId = projectId.value
       otherProjectCate.value = state.otherProjectCate
@@ -105,7 +134,7 @@ async function init(): Promise<void> {
       await loadCities(provinceId, true)
     }
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -148,6 +177,10 @@ async function onSave(): Promise<void> {
   }
 }
 
+watch([projectId, isScan], () => {
+  void init()
+})
+
 onMounted(() => {
   void init()
 })
@@ -177,7 +210,7 @@ onMounted(() => {
       <ProjectOutputTable v-model="outputs" :readonly="isScan" />
       <ProjectMaterialCostTable v-model="materials" :readonly="isScan" />
       <ProjectRemarkFields :readonly="isScan" />
-      <ProjectAttachmentPanel v-model="atts" :readonly="isScan" />
+      <ProjectAttachmentPanel :key="projectId" v-model="atts" :readonly="isScan" />
     </el-card>
   </div>
 </template>

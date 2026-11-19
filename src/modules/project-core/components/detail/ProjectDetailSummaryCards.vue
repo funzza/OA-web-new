@@ -18,7 +18,22 @@ const emit = defineEmits<{
   (e: 'link-legal'): void
 }>()
 const form = useProjectFormContext()
-const percent = computed(() => calcOutputPercent(props.outputStat.output, form.bidPrice))
+
+/** 后端 Jackson2Object 把 null 序列化为 ""：空串/null 均视为无数据（无数据 ≠ 0） */
+function isEmptyValue(value: number | string | null | undefined): boolean {
+  return value === '' || value == null
+}
+
+/** 汇总数值展示：无数据显式展示 --，严禁裸 Number("") 把空串错显成 0 */
+function displayValue(value: number | string | undefined): string {
+  return isEmptyValue(value) ? '--' : String(value)
+}
+
+const percent = computed(() => {
+  // 任一侧无数据（空串/null）时不强行按 0 计算比例，避免把"无产值/无中标价"错显成 0.00%
+  if (isEmptyValue(props.outputStat.output) || isEmptyValue(form.bidPrice)) return '--'
+  return calcOutputPercent(props.outputStat.output, form.bidPrice)
+})
 </script>
 
 <template>
@@ -39,13 +54,13 @@ const percent = computed(() => calcOutputPercent(props.outputStat.output, form.b
     </div>
     <div class="summary-row">
       <span class="summary-label">开累完成产值(元)：</span
-      ><span class="summary-value">{{ props.outputStat.output }}</span>
+      ><span class="summary-value">{{ displayValue(props.outputStat.output) }}</span>
       <span class="summary-label">开累完成比例：</span
       ><span class="summary-value">{{ percent }}</span>
       <span class="summary-label">开累批复计量(元)：</span
-      ><span class="summary-value">{{ props.outputStat.metering }}</span>
+      ><span class="summary-value">{{ displayValue(props.outputStat.metering) }}</span>
       <span class="summary-label">开累支付(元)：</span
-      ><span class="summary-value">{{ props.outputStat.realrojectfunds }}</span>
+      ><span class="summary-value">{{ displayValue(props.outputStat.realrojectfunds) }}</span>
     </div>
     <div class="summary-row">
       <span class="summary-label">人工费：</span
@@ -69,12 +84,14 @@ const percent = computed(() => calcOutputPercent(props.outputStat.output, form.b
       <span class="summary-title">法务诉讼情况（针对整个项目）</span>
       <span
         >案件数量：<el-button type="primary" link @click="emit('link-legal')">{{
-          props.frozen.frozenNum ?? 0
+          displayValue(props.frozen.frozenNum)
         }}</el-button>
         个</span
       >
       <span
-        >冻结金额：<strong class="frozen-amount">{{ props.frozen.frozenAccount ?? 0 }}</strong>
+        >冻结金额：<strong class="frozen-amount">{{
+          displayValue(props.frozen.frozenAccount)
+        }}</strong>
         元</span
       >
     </div>

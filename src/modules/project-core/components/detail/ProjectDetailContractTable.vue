@@ -21,6 +21,12 @@ const emit = defineEmits<{ (e: 'page-change', pageNo: number): void }>()
 function speciesList(row: ProjectContractRow) {
   return Array.isArray(row.species) ? row.species : []
 }
+
+/** 按列配置取单元格文本（列 key 与 ProjectContractRow 同源，收敛为 keyof 保证类型安全） */
+function cellText(row: ProjectContractRow, key: string): string {
+  const value = row[key as keyof ProjectContractRow]
+  return value === null || value === undefined ? '' : String(value)
+}
 </script>
 
 <template>
@@ -49,7 +55,7 @@ function speciesList(row: ProjectContractRow) {
               {{ item.unitPrice }}
             </div></template
           >
-          <template v-else>{{ row[column.key] }}</template>
+          <template v-else>{{ cellText(row, column.key) }}</template>
         </template>
       </el-table-column>
     </el-table>

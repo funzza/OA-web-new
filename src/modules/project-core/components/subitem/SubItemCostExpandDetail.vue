@@ -1,10 +1,15 @@
 <script setup lang="ts">
 /**
  * 成本/工作量清单 - 展开明细（T-0032）
- * 对照旧 CostAndWorkTable.vue:142-233。
+ * 对照旧 CostAndWorkTable.vue:142-233（材料费/人工费/机械费三组展开字段）。
  */
+import type { ProjectCostWorkRow } from '@/api/project/coreTypes'
+
+/** 展开明细字段键（对应后端 ProjectWorkItems.java:10-247，与成本工作表行同构） */
+type CostWorkFieldKey = keyof ProjectCostWorkRow & string
+
 interface DetailField {
-  key: string
+  key: CostWorkFieldKey
   label: string
 }
 interface DetailGroup {
@@ -12,10 +17,10 @@ interface DetailGroup {
   fields: DetailField[]
 }
 
-const props = withDefaults(defineProps<{ row: Record<string, unknown>; editing?: boolean }>(), {
+const props = withDefaults(defineProps<{ row: ProjectCostWorkRow; editing?: boolean }>(), {
   editing: false
 })
-const emit = defineEmits<{ (e: 'update:field', key: string, value: string): void }>()
+const emit = defineEmits<{ (e: 'update:field', key: CostWorkFieldKey, value: string): void }>()
 const groups: DetailGroup[] = [
   {
     title: '材料费（不含税）',
@@ -51,7 +56,8 @@ const groups: DetailGroup[] = [
   }
 ]
 
-function valueOf(row: Record<string, unknown>, key: string): string {
+/** 取单元格文本（Jackson2Object：null -> ""，空串/null 统一展示为空串） */
+function valueOf(row: ProjectCostWorkRow, key: CostWorkFieldKey): string {
   const value = row[key]
   return value === null || value === undefined ? '' : String(value)
 }

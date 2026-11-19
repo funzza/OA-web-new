@@ -4,7 +4,7 @@
  * 对照旧 manageSubItem/CostAndWorkTable.vue:1-669：Excel 上传、查询、添加、行内编辑/完成/取消/删除、展开明细、分页。
  * LI-111④：上传统一 uploadProjectCostExcelApi，保存/删除走 API 层，无手写 XHR / 硬编码登录跳转。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   deleteProjectCostRowApi,
@@ -17,11 +17,14 @@ import type { ProjectCostWorkRow } from '@/api/project/coreTypes'
 import type { ProjectNormalizedPage } from '../../types'
 import SubItemCostExpandDetail from './SubItemCostExpandDetail.vue'
 
+/** 主表列键（对应后端 ProjectWorkItems.java:10-247，收敛为 keyof 保证类型安全） */
+type CostWorkFieldKey = keyof ProjectCostWorkRow & string
+
 const props = withDefaults(defineProps<{ projectId?: string; readonly?: boolean }>(), {
   projectId: '',
   readonly: false
 })
-const columns: Array<{ key: string; label: string; width?: number }> = [
+const columns: Array<{ key: CostWorkFieldKey; label: string; width?: number }> = [
   { key: 'chapterCategory', label: '章节类目', width: 220 },
   { key: 'subItemCode', label: '子目编号', width: 110 },
   { key: 'subItemDescription', label: '子目名称', width: 300 },
@@ -49,9 +52,12 @@ const uploading = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const tempRow = ref<ProjectCostWorkRow | null>(null)
 const addRowIndex = ref(0)
+/** 请求序号：连续切换 projectId 或翻页时丢弃过期响应，防止上一项目数据反向覆盖 */
+let loadSeq = 0
 
 async function getData(): Promise<void> {
   if (!props.projectId) return
+  const seq = ++loadSeq
   loading.value = true
   try {
     const res = await pageProjectCostWorkApi({
@@ -61,11 +67,12 @@ async function getData(): Promise<void> {
       chapterCategory: searchForm.chapterCategory,
       subItemDescription: searchForm.subItemDescription
     })
+    if (seq !== loadSeq) return
     const normalized = normalizePageResult<ProjectCostWorkRow>(res)
     rows.value = normalized.list
     Object.assign(tablePage, normalized)
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -206,6 +213,45 @@ function onPageChange(pageNo: number): void {
   void getData()
 }
 
+/** 取单元格文本（Jackson2Object：null -> ""，空串/null 统一展示为空串） */
+function cellText(row: ProjectCostWorkRow, key: CostWorkFieldKey): string {
+  const value = row[key]
+  return value === null || value === undefined ? '' : String(value)
+}
+
+/** 行内编辑写回（列键为成本工作表字段键，Reflect 动态写入兼容联合键交叉类型） */
+function setField(row: ProjectCostWorkRow, key: CostWorkFieldKey, value: string): void {
+  Reflect.set(row, key, value)
+}
+
+/**
+ * 切换 projectId 时全量重置查询/编辑态并重载，严禁残留上一项目数据（铁律 5）。
+ * projectId 为空（同路由切到无项目）时全量清空表格分页骨架与本地状态且不再发请求。
+ */
+async function resetAndLoad(): Promise<void> {
+  params.pageNo = 1
+  searchForm.chapterCategory = ''
+  searchForm.subItemDescription = ''
+  addRowIndex.value = 0
+  tempRow.value = null
+  rows.value = []
+  Object.assign(tablePage, { list: [], total: 0, pageNo: 1, pageSize: 10, pages: 0 })
+  if (!props.projectId) {
+    loadSeq += 1
+    loading.value = false
+    return
+  }
+  await getData()
+}
+
+watch(
+  () => props.projectId,
+  (next, previous) => {
+    // 从有 projectId 切到空 projectId 也必须全量重置，严禁残留上一项目数据
+    if (next !== previous) void resetAndLoad()
+  }
+)
+
 onMounted(() => {
   void getData()
 })
@@ -266,9 +312,12 @@ onMounted(() => {
         :width="column.width"
       >
         <template #default="{ row }"
-          ><el-input v-if="row.editing" v-model="row[column.key]" size="small" /><span v-else>{{
-            row[column.key]
-          }}</span></template
+          ><el-input
+            v-if="row.editing"
+            :model-value="cellText(row, column.key)"
+            size="small"
+            @update:model-value="(value: string) => setField(row, column.key, value)"
+          /><span v-else>{{ cellText(row, column.key) }}</span></template
         >
       </el-table-column>
       <el-table-column type="expand" label="详细信息" width="110">
@@ -276,7 +325,7 @@ onMounted(() => {
           <SubItemCostExpandDetail
             :row="row"
             :editing="Boolean(row.editing)"
-            @update:field="(key: string, value: string) => (row[key] = value)"
+            @update:field="(key, value) => setField(row, key, value)"
           />
         </template>
       </el-table-column>

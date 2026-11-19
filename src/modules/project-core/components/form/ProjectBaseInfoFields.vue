@@ -28,9 +28,17 @@ function onProvinceChange(value: string): void {
 }
 
 function onProjectCateChange(_value: string | number | null, item?: { valueName?: string }): void {
-  if (!item) return
+  // 清空分支（clearable 置空）必须同步重置派生状态，严禁残留上一个类别的名称与其他类别输入（铁律 5）
+  if (!item) {
+    form.projectCateName = ''
+    isOtherProject.value = false
+    otherProjectCate.value = ''
+    return
+  }
   form.projectCateName = String(item.valueName ?? '')
   isOtherProject.value = form.projectCateName.includes('其他')
+  // 切回非「其他」类别必须清空其他类别输入，严禁残留上一个类别的自定义值（铁律 5）
+  if (!isOtherProject.value) otherProjectCate.value = ''
 }
 
 function onQualityChange(_value: string | number | null, item?: { valueName?: string }): void {

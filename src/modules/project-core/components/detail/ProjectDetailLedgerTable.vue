@@ -4,6 +4,7 @@
  * 对照旧 Detail.vue:1049-1103。
  */
 import { PROJECT_LEDGER_COLUMNS } from '../../constants'
+import { getContractBigCategoryName } from '../../composables/useProjectCorePure'
 import type { ProjectAllDataRow } from '@/api/project/coreTypes'
 
 const props = withDefaults(
@@ -23,9 +24,16 @@ const emit = defineEmits<{
   (e: 'page-change', pageNo: number): void
 }>()
 
-function formatDate(value: unknown): string {
-  const text = value == null ? '' : String(value)
+/** 诉讼时间截取日期部分（后端可能返回 null -> ""，显式判空后取前 10 位） */
+function formatDate(value: string | number | null | undefined): string {
+  const text = value === null || value === undefined ? '' : String(value)
   return text.length >= 10 ? text.slice(0, 10) : text
+}
+
+/** 按列配置取单元格文本（列 key 与 ProjectAllDataRow 同源，收敛为 keyof 保证类型安全） */
+function cellText(row: ProjectAllDataRow, key: string): string {
+  const value = row[key as keyof ProjectAllDataRow]
+  return value === null || value === undefined ? '' : String(value)
 }
 </script>
 
@@ -59,7 +67,10 @@ function formatDate(value: unknown): string {
           <template v-else-if="column.key === 'courtDate'">{{
             formatDate(row.courtDate)
           }}</template>
-          <template v-else>{{ row[column.key] }}</template>
+          <template v-else-if="column.key === 'contractBigCategoryName'">{{
+            getContractBigCategoryName(row.contractBigCategory) || row.contractBigCategoryName || ''
+          }}</template>
+          <template v-else>{{ cellText(row, column.key) }}</template>
         </template>
       </el-table-column>
     </el-table>

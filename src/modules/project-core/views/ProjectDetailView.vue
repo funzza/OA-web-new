@@ -3,11 +3,11 @@
  * 项目详情（/project/detail，任务卡 T-0032，命中旧 ignoreAuthPage 白名单）
  * 对照旧前端 Detail.vue:1-3007：顶部保存/删除 + 6 个页签 + 项目详情全部字段区块 + 台账表格 + 弹窗。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listProvinceApi, listSubAreaApi } from '@/api/system/entConfig'
-import { getProjectWindowDataApi, removeProjectApi } from '@/api/project/core'
+import { listProvinceApi } from '@/api/system/entConfig'
+import { removeProjectApi } from '@/api/project/core'
 import type {
   ProjectAttachmentRow,
   ProjectMaterialRow,
@@ -29,7 +29,11 @@ import {
   validateProjectPersonRows,
   validateProjectPriceRows
 } from '../composables/useProjectCorePure'
-import { useProjectDetailData, createProjectLedgerFilter } from '../composables/useProjectDetail'
+import {
+  createProjectLedgerFilter,
+  loadSubAreaOptions,
+  useProjectDetailData
+} from '../composables/useProjectDetail'
 import type { ProjectDetailTabKey, ProjectAreaItem } from '../types'
 import ProjectBaseInfoFields from '../components/form/ProjectBaseInfoFields.vue'
 import ProjectBidTeamFields from '../components/form/ProjectBidTeamFields.vue'
@@ -82,20 +86,47 @@ const recordVisible = ref(false)
 const ledgerFilter = reactive(createProjectLedgerFilter())
 const detailData = useProjectDetailData()
 
+/** 载入序号：连续切换 projectId/isScan 时丢弃过期响应，防止上一项目快照反向覆盖 */
+let loadToken = 0
+/** 城市序号：连续切换省份时丢弃旧省份慢响应，防止旧列表覆盖最新选择 */
+let citySeq = 0
+
 const projectId = computed(() =>
   typeof route.query.projectId === 'string' ? route.query.projectId : ''
 )
 const isScan = computed(() => route.query.isScan === '1')
 const readonly = computed(() => isScan.value)
 
-async function loadCities(upAreaId: string, keepCity: boolean): Promise<void> {
-  if (!upAreaId) {
-    cities.value = []
-    if (!keepCity) form.city = ''
-    return
-  }
-  const list = await listSubAreaApi(upAreaId)
-  cities.value = list as ProjectAreaItem[]
+/**
+ * 全量重建详情页状态（加固铁律 5：同路由切换 projectId 或重新初始化时，
+ * 必须整表重置，严禁 Object.assign 局部覆盖导致残留上一项目的主键、子表明细与附件）。
+ * createEmptyProjectForm() 覆盖 ProjectFormModel 全部字段，故此处为完整重建而非局部叠加。
+ */
+function resetDetailState(): void {
+  Object.assign(form, createEmptyProjectForm())
+  otherProjectCate.value = ''
+  isOtherProject.value = false
+  persons.value = []
+  priceChanges.value = []
+  outputs.value = []
+  materials.value = []
+  atts.value = []
+  cities.value = []
+  citySeq += 1
+  windowVisible.value = false
+  materialVisible.value = false
+  recordVisible.value = false
+  windowCategory.value = ''
+  windowAccount.value = 0
+  Object.assign(ledgerFilter, createProjectLedgerFilter())
+  detailData.resetAll()
+}
+
+async function loadCities(upAreaId: string | number | undefined, keepCity: boolean): Promise<void> {
+  const seq = ++citySeq
+  const list = await loadSubAreaOptions(upAreaId)
+  if (seq !== citySeq) return
+  cities.value = list
   if (!keepCity) form.city = ''
 }
 
@@ -104,12 +135,16 @@ async function handleProvinceChange(value: string): Promise<void> {
 }
 
 async function init(): Promise<void> {
+  const token = ++loadToken
+  resetDetailState()
   loading.value = true
   try {
     const provinceList = await listProvinceApi()
+    if (token !== loadToken) return
     provinces.value = provinceList as ProjectAreaItem[]
     if (projectId.value) {
       const data = await loadProjectDetailData(projectId.value)
+      if (token !== loadToken) return
       const state = applyProjectBase(form, data.projectBase)
       if (!form.projectId) form.projectId = projectId.value
       otherProjectCate.value = state.otherProjectCate
@@ -120,40 +155,31 @@ async function init(): Promise<void> {
       materials.value = data.materialCostLists ?? []
       atts.value = data.atts ?? []
       if (form.province) await loadCities(form.province, true)
-      await Promise.all([
-        detailData.loadFrozen(projectId.value),
-        detailData.loadOutputStat(projectId.value, ledgerFilter)
-      ])
+      if (token !== loadToken) return
+      // 汇总卡片（冻结 + 开累产值统计）随项目加载，旧 Detail.vue:2225-2228、2622-2639
+      await detailData.loadSummary(projectId.value, ledgerFilter)
+      if (token !== loadToken) return
+      await detailData.loadTab(activeTab.value, projectId.value, ledgerFilter)
     } else {
       const provinceId = String(authStore.userInfo?.provinceId ?? '')
       form.province = provinceId
       await loadCities(provinceId, true)
+      if (token !== loadToken) return
     }
   } finally {
-    loading.value = false
+    if (token === loadToken) loading.value = false
   }
 }
 
 async function onTabChange(name: string | number): Promise<void> {
   activeTab.value = name as ProjectDetailTabKey
   if (!projectId.value) return
-  if (name === 'ledger') {
-    await Promise.all([
-      detailData.loadLedger(projectId.value, ledgerFilter),
-      detailData.loadOutputStat(projectId.value, ledgerFilter)
-    ])
-  } else if (name === 'deposit') await detailData.loadDeposit(projectId.value)
-  else if (name === 'contract') await detailData.loadContract(projectId.value)
-  else if (name === 'invoice') await detailData.loadInvoice(projectId.value)
-  else if (name === 'account') await detailData.loadAccount(projectId.value)
+  await detailData.loadTab(activeTab.value, projectId.value, ledgerFilter)
 }
 
 function onLedgerSearch(): void {
   if (!projectId.value) return
-  void Promise.all([
-    detailData.loadLedger(projectId.value, ledgerFilter),
-    detailData.loadOutputStat(projectId.value, ledgerFilter)
-  ])
+  void detailData.searchLedger(projectId.value, ledgerFilter)
 }
 
 function onLedgerReset(): void {
@@ -163,12 +189,8 @@ function onLedgerReset(): void {
 
 async function showWindow(category: number | string): Promise<void> {
   if (!projectId.value) return
-  const res = await getProjectWindowDataApi({
-    projectId: projectId.value,
-    contractBigCategory: category
-  })
   windowCategory.value = category
-  windowAccount.value = res?.account ?? 0
+  windowAccount.value = await detailData.loadWindowAccount(projectId.value, category)
   windowVisible.value = true
 }
 
@@ -231,6 +253,11 @@ function go(path: string): void {
   if (!projectId.value) return
   router.push({ path, query: { projectId: projectId.value } })
 }
+
+/** 同路由仅 query.projectId / isScan 变化时组件不会重建，必须监听并全量重载（铁律 5） */
+watch([projectId, isScan], () => {
+  void init()
+})
 
 onMounted(() => {
   void init()
@@ -303,7 +330,7 @@ onMounted(() => {
           <ProjectOutputTable v-model="outputs" :readonly="readonly" />
           <ProjectMaterialCostTable v-model="materials" :readonly="readonly" />
           <ProjectRemarkFields :readonly="readonly" />
-          <ProjectAttachmentPanel v-model="atts" :readonly="readonly" />
+          <ProjectAttachmentPanel :key="projectId" v-model="atts" :readonly="readonly" />
         </el-tab-pane>
 
         <el-tab-pane label="保证金查询" name="deposit">

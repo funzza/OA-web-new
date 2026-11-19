@@ -6,7 +6,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { getProjectRecApi, listProjectRecApi } from '@/api/project/core'
-import type { ProjectFormInfo, ProjectRecItem } from '@/api/project/coreTypes'
+import type { ProjectBaseModel, ProjectRecItem } from '@/api/project/coreTypes'
 
 const props = withDefaults(defineProps<{ modelValue?: boolean; projectId?: string }>(), {
   modelValue: false,
@@ -15,32 +15,33 @@ const props = withDefaults(defineProps<{ modelValue?: boolean; projectId?: strin
 const emit = defineEmits<{ (e: 'update:modelValue', value: boolean): void }>()
 const records = ref<ProjectRecItem[]>([])
 const loading = ref(false)
-const snapshot = ref<ProjectFormInfo | null>(null)
+// 后端 BuildProjectController.java:267-269 实返 BaseProjectDto，快照类型收敛为 ProjectBaseModel
+const snapshot = ref<ProjectBaseModel | null>(null)
 const snapshotLoading = ref(false)
 
 const snapshotRows = computed(() => {
   if (!snapshot.value) return []
   return Object.entries(snapshot.value)
-    .filter(
-      ([key, value]) =>
-        key !== 'projectManagePersons' && value !== null && value !== undefined && value !== ''
-    )
+    .filter(([, value]) => value !== null && value !== undefined && value !== '')
     .slice(0, 60)
     .map(([key, value]) => ({ key, value: String(value) }))
 })
 
 async function loadRecords(): Promise<void> {
+  // 每次打开都全量重置：严禁残留上一项目/上一次打开的记录列表与历史快照（铁律 5）
+  records.value = []
+  snapshot.value = null
   if (!props.projectId) return
   loading.value = true
   try {
     records.value = await listProjectRecApi(props.projectId)
-    snapshot.value = null
   } finally {
     loading.value = false
   }
 }
 
 async function onViewSnapshot(row: ProjectRecItem): Promise<void> {
+  // Jackson2Object 会把 null 序列化为 ""：主键判空必须显式包含空串
   if (row.seqId === undefined || row.seqId === null || row.seqId === '') return
   snapshotLoading.value = true
   try {

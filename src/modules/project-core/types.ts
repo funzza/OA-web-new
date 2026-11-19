@@ -104,14 +104,12 @@ export interface ProjectListFilterModel {
 export interface ProjectDictItem {
   keyValue: string | number
   valueName: string
-  [key: string]: unknown
 }
 
 /** 省市区行政区域项 */
 export interface ProjectAreaItem {
   areaId: string | number
   areaName: string
-  [key: string]: unknown
 }
 
 /** 表格列配置 */

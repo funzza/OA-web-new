@@ -18,6 +18,12 @@ import type { ProjectListRow } from '@/api/project/coreTypes'
 import type { ProjectListFilterModel, ProjectNormalizedPage } from '../types'
 import ProjectListFilterBar from '../components/list/ProjectListFilterBar.vue'
 
+/** 按列配置取单元格文本（列 key 与 ProjectListRow 同源，收敛为 keyof 保证类型安全） */
+function cellText(row: ProjectListRow, key: string): string {
+  const value = row[key as keyof ProjectListRow]
+  return value === null || value === undefined ? '' : String(value)
+}
+
 const router = useRouter()
 const filter = reactive<ProjectListFilterModel>(createProjectListFilter())
 const selectedCates = ref<Array<string | number>>([])
@@ -115,7 +121,7 @@ onMounted(() => {
             <template v-else-if="column.key === 'regDate'">{{
               row.regDate ? String(row.regDate).slice(0, 10) : ''
             }}</template>
-            <template v-else>{{ row[column.key] }}</template>
+            <template v-else>{{ cellText(row, column.key) }}</template>
           </template>
         </el-table-column>
       </el-table>

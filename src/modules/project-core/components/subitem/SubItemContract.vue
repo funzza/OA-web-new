@@ -3,7 +3,7 @@
  * 分项管理 - 合同列表（T-0032）
  * 对照旧 manageSubItem/Contract.vue:1-428。
  */
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { pageProjectSubItemContractApi } from '@/api/project/core'
 import { useDict } from '@/components/dict/useDict'
 import { useProjectFileActions } from '../../composables/useProjectFileActions'
@@ -44,6 +44,8 @@ const tablePage = reactive<ProjectNormalizedPage<ProjectSubItemContractRow>>({
 const loading = ref(false)
 const sortBy = ref<string | null>(null)
 const sortDesc = ref(false)
+/** 请求序号：连续切换 projectId 或翻页时丢弃过期响应，防止上一项目数据反向覆盖 */
+let loadSeq = 0
 const contractTypeItems = computed(() => {
   const map: Record<string, typeof humanItems.value> = {
     '1': humanItems.value,
@@ -56,6 +58,7 @@ const contractTypeItems = computed(() => {
 
 function getData(): Promise<void> {
   if (!props.projectId) return Promise.resolve()
+  const seq = ++loadSeq
   loading.value = true
   return pageProjectSubItemContractApi({
     pageNo: params.pageNo,
@@ -71,10 +74,11 @@ function getData(): Promise<void> {
     sortOrder: sortDesc.value ? 'desc' : 'asc'
   })
     .then((res) => {
+      if (seq !== loadSeq) return
       Object.assign(tablePage, normalizePageResult<ProjectSubItemContractRow>(res))
     })
     .finally(() => {
-      loading.value = false
+      if (seq === loadSeq) loading.value = false
     })
 }
 
@@ -121,6 +125,39 @@ function truncateMiddle(text: string | undefined, maxLength: number): string {
 function attachmentList(row: ProjectSubItemContractRow) {
   return Array.isArray(row.contractAttachment) ? row.contractAttachment : []
 }
+
+/**
+ * 切换 projectId 时全量重置查询/排序态并重载，严禁残留上一项目数据（铁律 5）。
+ * projectId 为空（同路由切到无项目）时全量清空表格分页骨架与本地状态且不再发请求。
+ */
+async function resetAndLoad(): Promise<void> {
+  params.pageNo = 1
+  Object.assign(searchForm, {
+    contractNumber: '',
+    contractName: '',
+    signer: '',
+    contractBigCategory: '',
+    contractCategory: '',
+    contractExecutionStatus: ''
+  })
+  sortBy.value = null
+  sortDesc.value = false
+  Object.assign(tablePage, { list: [], total: 0, pageNo: 1, pageSize: 10, pages: 0 })
+  if (!props.projectId) {
+    loadSeq += 1
+    loading.value = false
+    return
+  }
+  await getData()
+}
+
+watch(
+  () => props.projectId,
+  (next, previous) => {
+    // 从有 projectId 切到空 projectId 也必须全量重置，严禁残留上一项目数据
+    if (next !== previous) void resetAndLoad()
+  }
+)
 
 onMounted(() => {
   void getData()
