@@ -16,31 +16,35 @@ import {
   exportConbookApi,
   importConbookApi,
   pageConbookApi,
-  type ConbookItem
+  type ConbookItem,
+  type ConbookRowItem
 } from '@/api/project/contract'
 import ConbookFilterBar from '../components/ConbookFilterBar.vue'
 import ConbookTable from '../components/ConbookTable.vue'
 import ConbookEditDialog from '../components/ConbookEditDialog.vue'
 import ExcelImportButton from '../components/ExcelImportButton.vue'
 import { buildConbookQueryParams, createConbookQueryForm } from '../composables/contractQueryPure'
+import type { ContractRouteQuery } from '../composables/contractQueryPure'
 import { decorateConbookRows } from '../composables/contractPayloadPure'
+import { toNumber } from '../composables/useProjectContractPure'
 import type { ConbookQueryForm } from '../types'
 
 const route = useRoute()
 const router = useRouter()
 const queryForm = ref<ConbookQueryForm>(createConbookQueryForm())
-const list = ref<ConbookItem[]>([])
+const list = ref<ConbookRowItem[]>([])
 const total = ref(0)
 const pageNo = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
 const exporting = ref(false)
 const importing = ref(false)
-const selectedRows = ref<ConbookItem[]>([])
+const selectedRows = ref<ConbookRowItem[]>([])
 const dialogVisible = ref(false)
 const editingRow = ref<ConbookItem | null>(null)
 
-function routeQuery(): Record<string, unknown> {
+/** 路由 query 透传的合同上下文（旧 Contract.vue 从 $route.query 取 projectId/projectName） */
+function routeQuery(): ContractRouteQuery {
   return {
     projectId: route.query.projectId,
     projectName: route.query.projectName
@@ -54,10 +58,13 @@ async function loadList() {
       buildConbookQueryParams(queryForm.value, pageNo.value, pageSize.value, routeQuery())
     )
     list.value = decorateConbookRows(res?.list ?? [], pageNo.value, pageSize.value)
-    total.value = Number(res?.total ?? 0)
+    total.value = toNumber(res?.total)
   } catch {
+    // LI-172：隔离库 stm_conbook.contract_price 含非数值自由文本时后端 BigDecimal 映射抛异常，
+    // 此处必须稳健空态降级 + 错误提示，严禁白屏或未捕获异常
     list.value = []
     total.value = 0
+    ElMessage.error('合同台账加载失败，请稍后重试')
   } finally {
     loading.value = false
   }

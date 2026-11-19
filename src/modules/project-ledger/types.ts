@@ -69,6 +69,17 @@ export interface InvoicePayFormModel {
   contractPrice: string
   contractAppoint: string
   signatory: string
+  /** T-0068 返工：10 个遗留列统一按表单字符串承载（旧 invoiceFrom 全量回填/提交） */
+  invoiceNo: string
+  invoiceType: string
+  specifications: string
+  unit: string
+  num: string
+  taxes: string
+  openInvoiceDate: string
+  payBank: string
+  finalNum: string
+  finalUnit: string
   register: string
   registerName: string
   registerTime: string
@@ -113,7 +124,7 @@ export interface EquipmentRentalFormModel {
   invoiceNo: string
   currentSettlementAmount: string
   accruedSettlementAmount: string
-  bySettlemenAamount: string
+  bySettlementAmount: string
   byOweAmount: string
   byInvoiceAmount: string
   detail: string
@@ -149,6 +160,10 @@ export interface GoodsPurFormModel {
   partyB: string
   invoiceNo: string
   deductions: string
+  /** 合计（旧 :561-564；不参与重算，仅编辑回填，与旧前端口径一致） */
+  total: string
+  /** 供货数量合计（旧 :566-569 dealAccount 计算列；明细增删后经 applyGoodsPurTotals 重算） */
+  totalNum: string
   monthSupplyMoney: string
   totalSupplyMoney: string
   overMoney: string
@@ -262,6 +277,16 @@ export function createInvoicePayForm(): InvoicePayFormModel {
     contractPrice: '',
     contractAppoint: '',
     signatory: '',
+    invoiceNo: '',
+    invoiceType: '',
+    specifications: '',
+    unit: '',
+    num: '',
+    taxes: '',
+    openInvoiceDate: '',
+    payBank: '',
+    finalNum: '',
+    finalUnit: '',
     register: '',
     registerName: '',
     registerTime: '',
@@ -308,7 +333,7 @@ export function createEquipmentRentalForm(): EquipmentRentalFormModel {
     invoiceNo: '',
     currentSettlementAmount: '',
     accruedSettlementAmount: '',
-    bySettlemenAamount: '',
+    bySettlementAmount: '',
     byOweAmount: '',
     byInvoiceAmount: '',
     detail: '',
@@ -346,6 +371,8 @@ export function createGoodsPurForm(): GoodsPurFormModel {
     partyB: '',
     invoiceNo: '',
     deductions: '',
+    total: '',
+    totalNum: '',
     monthSupplyMoney: '',
     totalSupplyMoney: '',
     overMoney: '',
@@ -445,33 +472,8 @@ export const DEFAULT_LEGAL_QUERY = { ...LEDGER_PAGE_QUERY_BASE, seqId: '', plain
 
 /* ------------------------------------------------------------------ */
 /* 四、下拉选项与字典 keyCode 常量                                      */
+/* T-0068：为守住 types.ts 400 有效行门禁，本节已整体迁至                */
+/* src/modules/project-ledger/constants.ts（IS_PROJECT_OPTIONS /         */
+/* CASE_CLOSE_OPTIONS / YES_NO_SELECT_OPTIONS / LEDGER_DICT_KEY），      */
+/* 引用方请直接从 '../../constants' 导入。                                */
 /* ------------------------------------------------------------------ */
-
-/** 是否与项目关联（旧 LegalStanding.vue:52-56 内联 options） */
-export const IS_PROJECT_OPTIONS = [
-  { value: '1', label: '是' },
-  { value: '0', label: '否' }
-]
-
-/** 案件结案情况（旧 LegalStanding.vue:219-224 内联 options） */
-export const CASE_CLOSE_OPTIONS = [
-  { value: '', label: '请选择' },
-  { value: '1', label: '已结案' },
-  { value: '2', label: '未结案' }
-]
-
-/** 是否冻结账户 / 执行情况（旧 LegalStanding.vue:242-246、:256-261 内联 options，是=1/否=2） */
-export const YES_NO_SELECT_OPTIONS = [
-  { value: '', label: '请选择' },
-  { value: '1', label: '是' },
-  { value: '2', label: '否' }
-]
-
-/** 各页字典 keyCode 常量（旧 getDictValByKeyCode 入参） */
-export const LEDGER_DICT_KEY = {
-  depositType: 'depositType',
-  invoiceCate: 'invoiceCate',
-  metericalType: 'metericalType',
-  unit: 'unit',
-  equipment: 'equipment'
-} as const

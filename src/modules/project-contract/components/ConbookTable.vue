@@ -4,12 +4,13 @@
  * 旧 Contract.vue:319-448：勾选列、19 列数据、项目名称/开票金额/付款金额链接、操作列、分页。
  */
 import OaTable from '@/components/table/OaTable.vue'
-import type { ConbookItem } from '@/api/project/contract'
+import type { ConbookRowItem } from '@/api/project/contract'
 import { CONBOOK_COLUMNS } from '../types'
+import { formatDateYmd } from '../composables/useProjectContractPure'
 
 const props = withDefaults(
   defineProps<{
-    list: ConbookItem[]
+    list: ConbookRowItem[]
     total?: number
     pageNo?: number
     pageSize?: number
@@ -21,36 +22,41 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:pageNo', value: number): void
   (e: 'update:pageSize', value: number): void
-  (e: 'selection-change', rows: ConbookItem[]): void
-  (e: 'open-project', row: ConbookItem): void
-  (e: 'open-invoice', row: ConbookItem): void
-  (e: 'open-ticket', row: ConbookItem): void
-  (e: 'edit', row: ConbookItem): void
-  (e: 'delete', row: ConbookItem): void
+  (e: 'selection-change', rows: ConbookRowItem[]): void
+  (e: 'open-project', row: ConbookRowItem): void
+  (e: 'open-invoice', row: ConbookRowItem): void
+  (e: 'open-ticket', row: ConbookRowItem): void
+  (e: 'edit', row: ConbookRowItem): void
+  (e: 'delete', row: ConbookRowItem): void
 }>()
 
+// el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 ConbookRowItem 必填主键）；
+// 按行契约收敛后上抛（写法同 performance-v2-eval/finalRating/FinalTargetsTable.vue:111-115）。
 function emitOpenProject(row: unknown) {
-  emit('open-project', row as ConbookItem)
+  emit('open-project', row as ConbookRowItem)
 }
 
 function emitOpenInvoice(row: unknown) {
-  emit('open-invoice', row as ConbookItem)
+  emit('open-invoice', row as ConbookRowItem)
 }
 
 function emitOpenTicket(row: unknown) {
-  emit('open-ticket', row as ConbookItem)
+  emit('open-ticket', row as ConbookRowItem)
 }
 
 function emitEdit(row: unknown) {
-  emit('edit', row as ConbookItem)
+  emit('edit', row as ConbookRowItem)
 }
 
 function emitDelete(row: unknown) {
-  emit('delete', row as ConbookItem)
+  emit('delete', row as ConbookRowItem)
 }
 
-function cellText(prop: string, row: Record<string, unknown>): string {
-  const value = row[prop]
+/** 单元格文本：插槽 row 为宽类型，按 ConbookRowItem 列契约取值；合同签订日期按 yyyy-MM-dd 展示，其余原样转字符串 */
+function cellText(prop: keyof ConbookRowItem, row: unknown): string {
+  const item = row as ConbookRowItem
+  if (prop === 'contractDate') return formatDateYmd(item.contractDate)
+  const value = item[prop]
   return value === null || value === undefined ? '' : String(value)
 }
 </script>
@@ -65,7 +71,7 @@ function cellText(prop: string, row: Record<string, unknown>): string {
     row-key="conbookId"
     @update:page-no="emit('update:pageNo', $event)"
     @update:page-size="emit('update:pageSize', $event)"
-    @selection-change="emit('selection-change', $event as ConbookItem[])"
+    @selection-change="emit('selection-change', $event as ConbookRowItem[])"
   >
     <el-table-column type="selection" width="46" />
     <el-table-column

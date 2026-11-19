@@ -9,6 +9,10 @@
  * - B3：旧 onSave（:1164-1165）用空实例属性覆盖表单项目值，新仓直接用表单值；
  * - LI-112④：旧 controllerSubmit（:822）残留 alert(sqlId) 调试语句，不迁移；
  * 提交审核按「先保存再提交」实现（旧代码提交按钮对未保存记录同样可用，实为空提交）。
+ * T-0068 外部审查 [FAIL] 缺陷 2/5 整改：
+ * - 缺陷 2：编辑回填改经 fillEquipmentRentalFormFromRow 全字段
+ *   （补 register/registerName，旧 EquipmentRental.vue:994-998 从 row 回填）；
+ * - 缺陷 5：详情异步加载增加请求序号守卫，防慢响应把旧单附件/明细写回新增表单。
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -27,12 +31,11 @@ import type { EquipmentDetailRow, EquipmentRentalItem } from '@/api/project/ledg
 import type { UploadedFileItem } from '@/api/file'
 import { createEquipmentRentalForm, type EquipmentRentalFormModel } from '../../types'
 import EquipmentItemDialog from './EquipmentItemDialog.vue'
+import { todayDateInput, validateEquipmentForm } from '../../composables/useProjectLedgerPure'
 import {
-  formatDateSafe,
-  toLegacyTimestamp,
-  todayDateInput,
-  validateEquipmentForm
-} from '../../composables/useProjectLedgerPure'
+  buildEquipmentRentalSavePayload,
+  fillEquipmentRentalFormFromRow
+} from '../../composables/ledgerFormPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -76,37 +79,35 @@ const itemDialogVisible = ref(false)
 const itemEditIndex = ref<number | null>(null)
 const editingItem = ref<EquipmentDetailRow | null>(null)
 
+/**
+ * 详情异步加载序号守卫（缺陷 5）
+ * 「打开编辑 → 立即关闭重开新增」时慢响应可能把旧单附件/明细写回新增表单，
+ * 每次打开自增序号，.then 内比对不一致直接丢弃过期响应。
+ */
+let detailToken = 0
+
 /** 打开时重置或回填（旧 onAdd/onEdit/onDetail） */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
+    detailToken += 1
     Object.assign(form, createEquipmentRentalForm())
     mrList.value = []
     attachs.value = []
+    // 全量重置子弹窗状态，防止上一条记录的子明细弹窗/勾选残留（铁律五）
+    itemDialogVisible.value = false
+    itemEditIndex.value = null
+    editingItem.value = null
     const row = props.equipment
     if (row) {
-      form.seqId = row.seqId == null ? '' : String(row.seqId)
-      form.projectId = row.projectId == null ? '' : String(row.projectId)
-      form.projectName = row.projectName ?? ''
-      form.contractor = row.contractor ?? ''
-      form.contractId = row.contractId == null ? '' : String(row.contractId)
-      form.contractNo = row.contractNo ?? ''
-      form.tenantryName = row.tenantryName ?? ''
-      form.lessorName = row.lessorName ?? ''
-      form.invoiceNo = row.invoiceNo ?? ''
-      form.currentSettlementAmount =
-        row.currentSettlementAmount == null ? '' : String(row.currentSettlementAmount)
-      form.accruedSettlementAmount =
-        row.accruedSettlementAmount == null ? '' : String(row.accruedSettlementAmount)
-      form.bySettlemenAamount = row.bySettlemenAamount == null ? '' : String(row.bySettlemenAamount)
-      form.byOweAmount = row.byOweAmount == null ? '' : String(row.byOweAmount)
-      form.byInvoiceAmount = row.byInvoiceAmount == null ? '' : String(row.byInvoiceAmount)
-      form.detail = row.detail ?? ''
-      form.registerTime = row.registerTime ? formatDateSafe(row.registerTime) : ''
+      fillEquipmentRentalFormFromRow(form, row)
       // 旧 onEdit/onDetail：加载详情（attach/mrList）
+      const token = detailToken
       void getEquByIdApi(form.seqId).then((res) => {
-        attachs.value = (res.attach || []) as UploadedFileItem[]
+        if (token !== detailToken) return
+        // LedgerAttachFile[] 与 UploadedFileItem 结构兼容，无需强转
+        attachs.value = res.attach || []
         mrList.value = res.mrList || []
       })
     } else {
@@ -173,16 +174,6 @@ async function handleDeleteItem(index: number) {
   mrList.value.splice(index, 1)
 }
 
-/** 组装保存体（旧 onSave：mrList + 表单值 + registerTime 时间戳 + fileIds） */
-function buildPayload() {
-  return {
-    ...form,
-    registerTime: toLegacyTimestamp(form.registerTime),
-    mrList: mrList.value,
-    fileIds: attachs.value.map((item) => item.fileId)
-  }
-}
-
 /** 保存并返回台账 seqId（供提交审核复用） */
 async function saveRecord(): Promise<string> {
   const error = validateEquipmentForm(form)
@@ -190,7 +181,12 @@ async function saveRecord(): Promise<string> {
     ElMessage.warning({ message: error, duration: 2000 })
     return ''
   }
-  const payload = buildPayload()
+  // 缺陷 2：载荷组装收敛至纯函数（表单值 + registerTime 时间戳 + mrList + fileIds）
+  const payload = buildEquipmentRentalSavePayload(
+    form,
+    mrList.value,
+    attachs.value.map((item) => item.fileId)
+  )
   if (form.seqId) {
     await modEquirementRetalApi(payload)
     return form.seqId
@@ -255,7 +251,6 @@ async function onSubmit() {
     :show-confirm="!props.readonly"
     :confirm-text="props.readonly ? '关闭' : '保存'"
     :show-cancel="!props.readonly"
-    :append-to-body="false"
     @confirm="onSave"
     @cancel="visible = false"
   >
@@ -372,7 +367,7 @@ async function onSubmit() {
         </el-col>
         <el-col :span="12">
           <el-form-item label="截止本次结算已付金额：">
-            <el-input v-model="form.bySettlemenAamount" placeholder="" />
+            <el-input v-model="form.bySettlementAmount" placeholder="" />
           </el-form-item>
         </el-col>
         <el-col :span="12">

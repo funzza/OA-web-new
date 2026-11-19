@@ -47,7 +47,14 @@ const form = props.modelValue
       <el-input v-model="form.modifyTime" readonly />
     </el-form-item>
     <el-form-item label="成本费用归集">
-      <el-select v-model="form.contractBigCategory" placeholder="请选择" :disabled="props.readonly">
+      <!-- 切换大类即清空子类别：字典按大类联动，严禁跨大类保留相同字典值的错配子类别；
+           用显式 @change 而非 watch，避免无守卫 watch 在编辑初始回填时反向冲掉已选值 -->
+      <el-select
+        v-model="form.contractBigCategory"
+        placeholder="请选择"
+        :disabled="props.readonly"
+        @change="form.contractCategory = ''"
+      >
         <el-option
           v-for="item in CONTRACT_BIG_CATEGORY_OPTIONS"
           :key="item.value"

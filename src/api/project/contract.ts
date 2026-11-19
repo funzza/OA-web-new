@@ -32,6 +32,7 @@ import type {
   ConbookTakeSavePayload,
   ContractArchiveItem,
   ContractArchiveQueryParams,
+  ContractExportParams,
   ContractFileInfo,
   ContractItem,
   ContractPageResult,
@@ -55,18 +56,24 @@ export type {
   ConbookInvoiceSavePayload,
   ConbookItem,
   ConbookQueryParams,
+  ConbookRowExtras,
+  ConbookRowItem,
   ConbookSavePayload,
   ConbookSpeciesItem,
   ConbookTakeItem,
   ConbookTakeQueryParams,
+  ConbookTakeRowItem,
   ConbookTakeSavePayload,
   ContractArchiveItem,
   ContractArchiveQueryParams,
+  ContractExportParams,
   ContractFileInfo,
   ContractItem,
   ContractOtherSpeciesItem,
   ContractPageResult,
   ContractQueryParams,
+  ContractRowExtras,
+  ContractRowItem,
   ContractSavePayload,
   ContractSpeciesItem,
   ContractSummaryItem,
@@ -254,7 +261,7 @@ export function removeContractAttachApi(attachIds: Array<number | string>): Prom
 
 /** 导出合同台账 V2：GET /project/contract/outputContract（旧 ContractTest.vue:1480-1490，LI-113 ③） */
 export function exportContractApi(
-  params: Record<string, unknown> = {}
+  params: ContractExportParams = {}
 ): Promise<{ blob: Blob; filename: string }> {
   return downloadAndSaveBlob('/project/contract/outputContract', params, '合同台账.xls')
 }

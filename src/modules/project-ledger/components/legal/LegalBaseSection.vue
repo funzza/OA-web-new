@@ -6,7 +6,9 @@
  * 与 :122-209（案由/承办法院/承办法官/开庭时间）
  */
 import { computed } from 'vue'
-import { IS_PROJECT_OPTIONS, type LegalFormModel } from '../../types'
+import { IS_PROJECT_OPTIONS } from '../../constants'
+import { clearLegalProjectLink } from '../../composables/ledgerFormPure'
+import type { LegalFormModel } from '../../types'
 
 const props = defineProps<{
   /** 表单模型（弹窗外壳持有的响应式对象） */
@@ -25,6 +27,16 @@ const emit = defineEmits<{
   (e: 'pick-project'): void
   (e: 'pick-contract'): void
 }>()
+
+/**
+ * 是否与项目关联切换（T-0068 缺陷 2）
+ * 旧 LegalStanding.vue:800-810 cleanProject 为带副作用的 computed（保存按钮
+ * :disabled 触发求值即清空项目字段），新仓改为 el-select @change 显式调用：
+ * 切为「否」时清空项目/合同关联六字段，且不用无守卫 watch（会冲掉编辑初始回填）。
+ */
+function onIsProjectChange(value: string) {
+  if (value !== '1') clearLegalProjectLink(props.form)
+}
 </script>
 
 <template>
@@ -37,7 +49,12 @@ const emit = defineEmits<{
       </el-col>
       <el-col :span="12">
         <el-form-item label="是否与项目关联：">
-          <el-select v-model="form.isProject" placeholder="请选择" class="form-input">
+          <el-select
+            v-model="form.isProject"
+            placeholder="请选择"
+            class="form-input"
+            @change="onIsProjectChange"
+          >
             <el-option
               v-for="item in IS_PROJECT_OPTIONS"
               :key="item.value"

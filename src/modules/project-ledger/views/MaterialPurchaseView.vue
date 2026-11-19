@@ -18,6 +18,7 @@ import type { GoodsPurItem } from '@/api/project/ledgerTypes'
 import { DEFAULT_GOODS_PUR_QUERY } from '../types'
 import MaterialPurchaseEditDialog from '../components/material-purchase/MaterialPurchaseEditDialog.vue'
 import LedgerAttachDialog from '../components/LedgerAttachDialog.vue'
+import { isLedgerDraftState } from '../composables/ledgerFormPure'
 import { formatDateSafe } from '../composables/useProjectLedgerPure'
 
 const router = useRouter()
@@ -221,8 +222,14 @@ onMounted(() => {
       <el-table-column label="操作" width="220" align="center" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
+            <!--
+              缺陷 4：后端新增保存不给 isState 赋值，库表 NULL 经 Jackson2Object
+              全局 null -> "" 序列化为 isState: ""；旧前端 isState == 0 因
+              "" == 0 松散比较为真而正常显示，原 String(row.isState ?? 0) === '0'
+              得 "" 判否致按钮消失。改用 isLedgerDraftState 显式判空。
+            -->
             <el-button
-              v-if="String(row.isState ?? 0) === '0'"
+              v-if="isLedgerDraftState(row.isState)"
               link
               type="primary"
               @click="handleEdit(row)"
@@ -230,7 +237,7 @@ onMounted(() => {
               修改
             </el-button>
             <el-button
-              v-if="String(row.isState ?? 0) === '0'"
+              v-if="isLedgerDraftState(row.isState)"
               link
               type="danger"
               @click="handleDelete(row)"

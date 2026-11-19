@@ -73,16 +73,26 @@ function fillForm(row: ConbookItem) {
   species.value = (row.species ?? []).map((item) => ({ ...item }))
 }
 
+/**
+ * 详情加载请求序号（缺陷 5.1 修复：弹窗重开与在途异步回调防护）
+ * 「打开编辑 → 立即关闭重开新增」时慢响应会把旧单附件/品种写回新增表单，
+ * 每次打开自增序号，.then 内比对，过期响应直接丢弃。
+ */
+let detailToken = 0
+
 async function loadDetail(id: number | string) {
   loadingDetail.value = true
+  const token = detailToken
   try {
     const detail = await getConbookApi({ id })
+    if (token !== detailToken) return
     attachs.value = detail?.attach ?? []
     species.value = (detail?.species ?? []).map((item) => ({ ...item }))
   } catch {
+    if (token !== detailToken) return
     attachs.value = []
   } finally {
-    loadingDetail.value = false
+    if (token === detailToken) loadingDetail.value = false
   }
 }
 
@@ -90,6 +100,8 @@ watch(
   () => props.modelValue,
   (open) => {
     if (!open) return
+    // 每次打开都自增序号：令上一轮在途详情响应立即过期
+    detailToken += 1
     attachs.value = []
     species.value = []
     if (props.row?.conbookId) {
@@ -135,6 +147,10 @@ async function onSave() {
     }
     visible.value = false
     emit('saved')
+  } catch {
+    // 后端异常（LI-172：contract_price 非数值文本致 BigDecimal 映射失败等）时
+    // 保持弹窗开启并提示，严禁白屏或未捕获异常
+    ElMessage.error('保存失败，请稍后重试')
   } finally {
     saving.value = false
   }

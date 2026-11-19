@@ -57,18 +57,30 @@ function fillForm(row: ConbookTakeItem) {
   attachs.value = (row.attach ?? []).map((item) => ({ ...item }))
 }
 
+/**
+ * 详情加载请求序号（缺陷 5.1 修复：弹窗重开与在途异步回调防护）
+ * 「打开编辑 → 立即关闭重开新增」时慢响应会把旧单附件写回新增表单，
+ * 每次打开自增序号，回调内比对，过期响应直接丢弃。
+ */
+let detailToken = 0
+
 watch(
   () => props.modelValue,
   (open) => {
     if (!open) return
+    // 每次打开都自增序号：令上一轮在途详情响应立即过期
+    detailToken += 1
+    const token = detailToken
     attachs.value = []
     if (props.row?.takeId) {
       fillForm(props.row)
       void getTakeApi({ id: props.row.takeId })
         .then((detail) => {
+          if (token !== detailToken) return
           attachs.value = detail?.attach ?? []
         })
         .catch(() => {
+          if (token !== detailToken) return
           attachs.value = []
         })
     } else {

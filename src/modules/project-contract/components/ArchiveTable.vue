@@ -24,11 +24,12 @@ const emit = defineEmits<{
   (e: 'open-flow', row: ContractArchiveItem): void
 }>()
 
-function emitOpenFlow(row: unknown) {
-  emit('open-flow', row as ContractArchiveItem)
+function emitOpenFlow(row: ContractArchiveItem) {
+  emit('open-flow', row)
 }
 
-function cellText(prop: string, row: Record<string, unknown>): string {
+/** 单元格文本：T-0068 将 row 收敛为 ContractArchiveItem，按 keyof 安全取值；null/undefined 回落空串 */
+function cellText(prop: keyof ContractArchiveItem, row: ContractArchiveItem): string {
   const value = row[prop]
   return value === null || value === undefined ? '' : String(value)
 }

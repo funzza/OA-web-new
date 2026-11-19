@@ -21,7 +21,7 @@ import TakeTable from '../components/TakeTable.vue'
 import TakeEditDialog from '../components/TakeEditDialog.vue'
 import ExcelImportButton from '../components/ExcelImportButton.vue'
 import { buildTakeQueryParams, createTakeQueryForm } from '../composables/contractQueryPure'
-import { resolveBackToContractRoute } from '../composables/useProjectContractPure'
+import { resolveBackToContractRoute, toNumber } from '../composables/useProjectContractPure'
 import type { TakeQueryForm } from '../types'
 
 const route = useRoute()
@@ -46,7 +46,7 @@ async function loadList() {
       buildTakeQueryParams(queryForm.value, conbookId.value, pageNo.value, pageSize.value)
     )
     list.value = res?.list ?? []
-    total.value = Number(res?.total ?? 0)
+    total.value = toNumber(res?.total)
   } catch {
     list.value = []
     total.value = 0
@@ -120,9 +120,12 @@ async function onImport(file: File) {
   }
 }
 
-function openProject(row: ConbookTakeItem) {
-  const projectId = row.projectId ?? route.query.projectId
-  void router.push({ path: '/project/detail', query: { projectId: String(projectId ?? '') } })
+function openProject() {
+  // 旧 TicketDetail.vue:483 仅取路由 query 的 projectId（StmConbookTakeMapper 不返回 row.projectId，恒 undefined）
+  void router.push({
+    path: '/project/detail',
+    query: { projectId: String(route.query.projectId ?? '') }
+  })
 }
 
 function goBack() {

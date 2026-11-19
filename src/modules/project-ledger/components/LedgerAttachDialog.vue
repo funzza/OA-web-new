@@ -91,10 +91,17 @@ async function handleDeleteChecked() {
   emit('saved')
 }
 
+/**
+ * 打开时全量重置（缺陷 5）
+ * 旧实现仅重置 selectedFileIds，重开时 attachs 残留上一条记录的附件列表，
+ * 且 reloadAttachs 为异步，旧列表会先渲染一帧。改为打开即清空附件列表与勾选，
+ * 再重新加载。immediate 保持初始语义（挂载时 rowId 多为空，不会发请求）。
+ */
 watch(
   () => props.modelValue,
   (val) => {
     if (val) {
+      attachs.value = []
       selectedFileIds.value = []
       void reloadAttachs()
     }
@@ -111,7 +118,6 @@ watch(
     :confirm-text="props.readonly ? '我知道了' : '删除选中'"
     :show-cancel="!props.readonly"
     :confirm-loading="loading"
-    :append-to-body="false"
     @confirm="props.readonly ? (visible = false) : handleDeleteChecked()"
     @cancel="visible = false"
   >

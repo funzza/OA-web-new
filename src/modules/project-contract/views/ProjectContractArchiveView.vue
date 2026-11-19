@@ -19,6 +19,7 @@ import ArchiveStateTabs from '../components/ArchiveStateTabs.vue'
 import ArchiveTable from '../components/ArchiveTable.vue'
 import { buildArchiveQueryParams } from '../composables/contractQueryPure'
 import { resolveArchiveFlowPath } from '../composables/contractPayloadPure'
+import { toNumber } from '../composables/useProjectContractPure'
 
 const router = useRouter()
 const state = ref(0)
@@ -56,7 +57,7 @@ async function loadList() {
       buildArchiveQueryParams(state.value, pageNo.value, pageSize.value)
     )
     list.value = decorateRows(res?.list ?? [])
-    total.value = Number(res?.total ?? 0)
+    total.value = toNumber(res?.total)
   } catch {
     list.value = []
     total.value = 0

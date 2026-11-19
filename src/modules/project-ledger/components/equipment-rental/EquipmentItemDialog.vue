@@ -11,7 +11,8 @@ import { computed, reactive, watch } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaDictSelect from '@/components/dict/OaDictSelect.vue'
 import type { EquipmentDetailRow } from '@/api/project/ledgerTypes'
-import { createEquipmentItemForm, LEDGER_DICT_KEY, type EquipmentItemFormModel } from '../../types'
+import { createEquipmentItemForm, type EquipmentItemFormModel } from '../../types'
+import { LEDGER_DICT_KEY } from '../../constants'
 
 const props = defineProps<{
   modelValue: boolean
@@ -78,7 +79,6 @@ function onConfirm() {
     v-model="visible"
     title="新增设备管理信息"
     width="620px"
-    :append-to-body="false"
     @confirm="onConfirm"
     @cancel="visible = false"
   >

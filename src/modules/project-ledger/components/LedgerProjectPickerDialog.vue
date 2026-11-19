@@ -117,19 +117,28 @@ function onCancel() {
   visible.value = false
 }
 
+/**
+ * 打开时重置查询条件并加载（缺陷 5）
+ * 旧实现仅在 onMounted 无条件发两次请求（弹窗未开也请求），且重开不重置
+ * keyword/registrant/pageNo，导致上次筛选条件与页码残留。
+ * immediate: 兼容「挂载即处于打开态」的用法（初始打开同样重置并加载）。
+ */
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      currRow.value = null
-      void loadList()
-    }
-  }
+    if (!val) return
+    param.keyword = ''
+    param.registrant = ''
+    param.pageNo = 1
+    currRow.value = null
+    void loadList()
+  },
+  { immediate: true }
 )
 
+/** 登记人下拉与弹窗打开态解耦：仅挂载时加载一次（旧 listStaff） */
 onMounted(() => {
   void loadStaff()
-  void loadList()
 })
 </script>
 
@@ -139,7 +148,6 @@ onMounted(() => {
     title="选择项目"
     width="760px"
     :show-cancel="true"
-    :append-to-body="false"
     @confirm="onConfirm"
     @cancel="onCancel"
   >
@@ -179,6 +187,7 @@ onMounted(() => {
           <template #default="{ row }">
             <el-radio
               :model-value="currRow !== null && String(currRow.projectId) === String(row.projectId)"
+              :value="true"
               @change="selectRow(row)"
             >
               <span />

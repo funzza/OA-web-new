@@ -24,6 +24,8 @@ const emit = defineEmits<{
   (e: 'open-project', row: BuildProjectItem): void
 }>()
 
+// el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 BuildProjectItem 必填 projectId/projectName）；
+// 按行契约收敛后上抛（写法同 performance-v2-eval/finalRating/FinalTargetsTable.vue:111-115）。
 function emitOpenProject(row: unknown) {
   emit('open-project', row as BuildProjectItem)
 }
@@ -33,8 +35,9 @@ function projectStateText(value: unknown): string {
   return map[String(value ?? '')] ?? ''
 }
 
-function cellText(prop: string, row: Record<string, unknown>): string {
-  const value = row[prop]
+/** 单元格文本：插槽 row 为宽类型，按 BuildProjectItem 列契约取值（null/undefined 回落空串） */
+function cellText(prop: string, row: unknown): string {
+  const value = (row as BuildProjectItem)[prop]
   if (value === null || value === undefined) return ''
   return String(value)
 }

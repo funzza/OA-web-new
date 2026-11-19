@@ -22,6 +22,7 @@ import {
   buildProjectQueryParams,
   createProjectIndexForm
 } from '../composables/contractQueryPure'
+import { toNumber } from '../composables/useProjectContractPure'
 import type { ProjectIndexForm } from '../types'
 
 const router = useRouter()
@@ -60,11 +61,12 @@ async function loadList() {
       ...item,
       orderNum: (pageNo.value - 1) * pageSize.value + index + 1
     }))
-    total.value = Number(pageInfo?.total ?? 0)
+    total.value = toNumber(pageInfo?.total)
     sumBidPrice.value = res?.sumBidPrice ?? ''
   } catch {
     list.value = []
     total.value = 0
+    ElMessage.error('项目列表加载失败，请稍后重试')
   } finally {
     loading.value = false
   }

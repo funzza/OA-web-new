@@ -33,16 +33,29 @@ const selectedIds = ref<Array<number | string>>([])
 const loading = ref(false)
 const { preview, download } = useProjectContractFiles()
 
+/**
+ * 附件加载请求序号（缺陷 5.2 修复：弹窗重开脏状态防护）
+ * 每次加载自增序号，回调内比对，过期响应直接丢弃；
+ * 打开时另同步清空 files/selectedIds，杜绝请求慢或 contractId 为空时残留上一单数据。
+ */
+let requestToken = 0
+
 async function loadFiles() {
   if (!props.contractId) return
+  requestToken += 1
+  const token = requestToken
   loading.value = true
   try {
-    files.value = (await getContractAttachApi({ contractId: props.contractId })) ?? []
+    const list = (await getContractAttachApi({ contractId: props.contractId })) ?? []
+    if (token !== requestToken) return
+    files.value = list
     selectedIds.value = []
   } catch {
+    if (token !== requestToken) return
     files.value = []
+    selectedIds.value = []
   } finally {
-    loading.value = false
+    if (token === requestToken) loading.value = false
   }
 }
 
@@ -69,7 +82,11 @@ async function onDeleteSelected() {
 watch(
   () => props.modelValue,
   (open) => {
-    if (open) void loadFiles()
+    if (!open) return
+    // 打开 → 先同步全量清空（含空 contractId 提前返回的分支）→ 再发起请求
+    files.value = []
+    selectedIds.value = []
+    void loadFiles()
   }
 )
 </script>

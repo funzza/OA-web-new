@@ -12,6 +12,7 @@
 import type {
   ConbookQueryParams,
   ContractArchiveQueryParams,
+  ContractExportParams,
   ContractQueryParams,
   InvoiceQueryParams,
   ProjectIndexQueryParams,
@@ -29,6 +30,31 @@ import type {
   TakeEditForm,
   TakeQueryForm
 } from '../types'
+
+/**
+ * 路由 query 透传的合同上下文（旧 Contract.vue / ContractTest.vue 从 $route.query 取 projectId/projectName）
+ * route.query 取值形态为 string | null | 数组，此处按 unknown 承接，交由 pickQueryScalar 收敛
+ */
+export interface ContractRouteQuery {
+  projectId?: unknown
+  projectName?: unknown
+}
+
+/** 路由 query 单值收敛：仅原样保留字符串/数字标量，重复参数数组等异常形态一律剔除 */
+function pickQueryScalar(value: unknown): string | number | undefined {
+  if (typeof value === 'string' || typeof value === 'number') return value
+  return undefined
+}
+
+/** 路由 query 文本收敛：仅保留字符串标量（项目名称等后端 String 字段） */
+function pickQueryText(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
+/** 导出参数文本化：数值型查询值统一转字符串（后端导出接口按 Map<String, String> 接收） */
+function toParamText(value: string | number | undefined): string | undefined {
+  return value === undefined ? undefined : String(value)
+}
 
 /** 项目索引默认查询表单（旧 ContractIndex.vue:214-228） */
 export function createProjectIndexForm(): ProjectIndexForm {
@@ -120,6 +146,7 @@ export function createContractEditForm(): ContractEditForm {
     contractPeriod: '',
     receiveInvoice: '',
     receiveAccount: '',
+    receiveCount: '',
     contractEnd: '',
     contractRelieve: '',
     confirmationLetter: '',
@@ -183,11 +210,11 @@ export function buildProjectQueryParams(
     isProvince: form.isProvince,
     pageNo,
     pageSize
-  }) as ProjectIndexQueryParams
+  })
 }
 
 /** 项目索引导出参数（去掉分页，旧 ContractIndex.vue:485-496） */
-export function buildProjectExportParams(form: ProjectIndexForm): Record<string, unknown> {
+export function buildProjectExportParams(form: ProjectIndexForm): ProjectIndexQueryParams {
   const params = buildProjectQueryParams(form, 1, 10)
   return cleanQueryParams({
     projectCates: params.projectCates,
@@ -209,17 +236,17 @@ export function buildConbookQueryParams(
   form: ConbookQueryForm,
   pageNo = 1,
   pageSize = 10,
-  routeQuery: Record<string, unknown> = {}
+  routeQuery: ContractRouteQuery = {}
 ): ConbookQueryParams {
   return cleanQueryParams({
     conbookId: form.conbookId,
     contractName: form.contractName,
     contractor: form.contractor,
-    projectId: routeQuery.projectId,
-    projectName: routeQuery.projectName,
+    projectId: pickQueryScalar(routeQuery.projectId),
+    projectName: pickQueryText(routeQuery.projectName),
     pageNo,
     pageSize
-  }) as ConbookQueryParams
+  })
 }
 
 /** V2 合同台账查询参数（旧 ContractTest.vue:1524-1526） */
@@ -227,10 +254,10 @@ export function buildContractQueryParams(
   form: ContractQueryForm,
   pageNo = 1,
   pageSize = 10,
-  routeQuery: Record<string, unknown> = {}
+  routeQuery: ContractRouteQuery = {}
 ): ContractQueryParams {
   return cleanQueryParams({
-    projectId: routeQuery.projectId,
+    projectId: pickQueryScalar(routeQuery.projectId),
     projectName: form.projectName,
     contractNo: form.contractNo,
     contractName: form.contractName,
@@ -240,32 +267,32 @@ export function buildContractQueryParams(
     contractCategory: form.contractCategory,
     pageNo,
     pageSize
-  }) as ContractQueryParams
+  })
 }
 
 /** V2 合同导出参数（旧 ContractTest.vue:1480-1490，去掉分页） */
-export function buildContractExportParams(form: ContractQueryForm): Record<string, unknown> {
+export function buildContractExportParams(form: ContractQueryForm): ContractExportParams {
   const params = buildContractQueryParams(form, 1, 10)
   return cleanQueryParams({
     projectName: params.projectName,
     contractNo: params.contractNo,
     contractName: params.contractName,
-    contractBigCategory: params.contractBigCategory,
-    contractCategory: params.contractCategory,
+    contractBigCategory: toParamText(params.contractBigCategory),
+    contractCategory: toParamText(params.contractCategory),
     signatory: params.signatory,
-    contractState: params.contractState
+    contractState: toParamText(params.contractState)
   })
 }
 
 /** 付款查询参数（旧 TicketDetail.vue:583-600，日期转时间戳） */
 export function buildTakeQueryParams(
   form: TakeQueryForm,
-  conbookId: unknown,
+  conbookId: string | number | null | undefined,
   pageNo = 1,
   pageSize = 10
 ): ConbookTakeQueryParams {
   return cleanQueryParams({
-    conbookId,
+    conbookId: conbookId === null ? undefined : conbookId,
     payAccount: form.payAccount,
     payPeople: form.payPeople,
     payee: form.payee,
@@ -273,18 +300,18 @@ export function buildTakeQueryParams(
     payDateTo: toTimestamp(form.payDateTo),
     pageNo,
     pageSize
-  }) as ConbookTakeQueryParams
+  })
 }
 
 /** 开票查询参数（旧 InvoiceDetail.vue:580-601，日期转时间戳） */
 export function buildInvoiceQueryParams(
   form: InvoiceQueryForm,
-  conbookId: unknown,
+  conbookId: string | number | null | undefined,
   pageNo = 1,
   pageSize = 10
 ): InvoiceQueryParams {
   return cleanQueryParams({
-    conbookId,
+    conbookId: conbookId === null ? undefined : conbookId,
     goodsDesc: form.goodsDesc,
     invoiceUnit: form.invoiceUnit,
     invoiceCate: form.invoiceCate,
@@ -292,7 +319,7 @@ export function buildInvoiceQueryParams(
     invoiceDateTo: toTimestamp(form.invoiceDateTo),
     pageNo,
     pageSize
-  }) as InvoiceQueryParams
+  })
 }
 
 /** 合同归档查询参数（旧 ContractArchive.vue:52-56,137-149；state 必传） */

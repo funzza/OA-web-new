@@ -5,12 +5,16 @@
  * - src/views/project/MaterialPurchase.vue:7-197（表单态）、:500-602（主单模型）、
  *   :1010-1036（onEdit 加载 attach/osList 并重算本月合计）、:1174-1224（保存）、
  *   :1226-1241（提交审核）
- * 落实与修复（核对表第九节）：
+ * 落实与修复（核对表第九节 / T-0068 外部审查 [FAIL] 缺陷 1/2/5）：
  * - LI-112①：单行/批量删除统一 POST /project/goosPur/delGoodsPur（视图层，旧 :1091 批量 404）；
  * - B2：旧 formatField（:1152-1171）引用未声明变量致一输入即报错，新仓按正确意图实现；
  * - B3：旧 onSave（:1203-1204）用空实例属性覆盖表单项目值，新仓直接用表单值；
  * - B4：旧提交审核因 if(this.onSave()) 恒为 undefined 而永不执行，新仓按「先保存再提交」实现；
- * - 汇总改纯函数：旧 :726-741 带副作用 computed，新仓经 calcGoodsPurTotals 显式重算。
+ * - 缺陷 1：明细增删改后由隐式 watch 改为显式调用 applyGoodsPurTotals 重算
+ *   （旧 watch 未开 deep，push/splice 原地改数组不改变引用、汇总完全不重算，
+ *   新增保存直传 '0'）；空子表时保留列表行回填的主表金额，消除初始化竞态覆盖；
+ * - 缺陷 2：编辑回填改经 fillGoodsPurFormFromRow 全字段（补 register/registerName/total/totalNum）；
+ * - 缺陷 5：详情异步加载增加请求序号守卫，防慢响应把旧单明细写回新增表单。
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -29,13 +33,12 @@ import type { GoodsPurDetailRow, GoodsPurItem } from '@/api/project/ledgerTypes'
 import type { UploadedFileItem } from '@/api/file'
 import { createGoodsPurForm, type GoodsPurFormModel } from '../../types'
 import MaterialItemDialog from './MaterialItemDialog.vue'
+import { todayDateInput, validateGoodsPurForm } from '../../composables/useProjectLedgerPure'
 import {
-  calcGoodsPurTotals,
-  formatDateSafe,
-  toLegacyTimestamp,
-  todayDateInput,
-  validateGoodsPurForm
-} from '../../composables/useProjectLedgerPure'
+  applyGoodsPurTotals,
+  buildGoodsPurSavePayload,
+  fillGoodsPurFormFromRow
+} from '../../composables/ledgerFormPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -77,43 +80,38 @@ const itemDialogVisible = ref(false)
 const itemEditIndex = ref<number | null>(null)
 const editingItem = ref<GoodsPurDetailRow | null>(null)
 
-/** 明细变化后重算合计（替代旧带副作用 computed dealAccount） */
-watch(osList, (rows) => {
-  const totals = calcGoodsPurTotals(rows)
-  form.totalSupplyMoney = String(totals.totalSupplyMoney)
-  form.monthSupplyMoney = String(totals.monthSupplyMoney)
-})
+/**
+ * 详情异步加载序号守卫（缺陷 5）
+ * 「打开编辑 → 立即关闭重开新增」时慢响应可能把旧单附件/明细写回新增表单，
+ * 每次打开自增序号，.then 内比对不一致直接丢弃过期响应。
+ */
+let detailToken = 0
 
 /** 打开时重置或回填（旧 onAdd/onEdit/onDetail） */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
+    detailToken += 1
     Object.assign(form, createGoodsPurForm())
     osList.value = []
     attachs.value = []
+    // 全量重置子弹窗状态，防止上一条记录的子明细弹窗/勾选残留（铁律五）
+    itemDialogVisible.value = false
+    itemEditIndex.value = null
+    editingItem.value = null
     const row = props.goodsPur
     if (row) {
-      form.seqId = row.seqId == null ? '' : String(row.seqId)
-      form.projectId = row.projectId == null ? '' : String(row.projectId)
-      form.projectName = row.projectName ?? ''
-      form.partyA = row.partyA ?? ''
-      form.contractId = row.contractId == null ? '' : String(row.contractId)
-      form.contractNo = row.contractNo ?? ''
-      form.partyB = row.partyB ?? ''
-      form.invoiceNo = row.invoiceNo ?? ''
-      form.deductions = row.deductions == null ? '' : String(row.deductions)
-      form.monthSupplyMoney = row.monthSupplyMoney == null ? '' : String(row.monthSupplyMoney)
-      form.totalSupplyMoney = row.totalSupplyMoney == null ? '' : String(row.totalSupplyMoney)
-      form.overMoney = row.overMoney == null ? '' : String(row.overMoney)
-      form.oweMoney = row.oweMoney == null ? '' : String(row.oweMoney)
-      form.invoiceMoney = row.invoiceMoney == null ? '' : String(row.invoiceMoney)
-      form.remark = row.remark ?? ''
-      form.registerTime = row.registerTime ? formatDateSafe(row.registerTime) : ''
+      fillGoodsPurFormFromRow(form, row)
       // 旧 onEdit/onDetail：加载详情（attach/osList）
+      const token = detailToken
       void getGoodsPurApi(form.seqId).then((res) => {
-        attachs.value = (res.attach || []) as UploadedFileItem[]
+        if (token !== detailToken) return
+        // LedgerAttachFile[] 与 UploadedFileItem 结构兼容，无需强转
+        attachs.value = res.attach || []
         osList.value = res.osList || []
+        // 明细非空才显式重算合计；空明细保留列表行回填金额（缺陷 1 竞态修复）
+        if (osList.value.length > 0) applyGoodsPurTotals(form, osList.value)
       })
     } else {
       // 旧 onAdd：台账登记人/登记日期默认值
@@ -163,6 +161,8 @@ function handleItemOk(row: GoodsPurDetailRow) {
     osList.value.push(row)
   }
   itemEditIndex.value = null
+  // 缺陷 1：明细变更后显式重算合计（旧隐式 watch 未开 deep，原地改数组不触发）
+  applyGoodsPurTotals(form, osList.value)
 }
 
 /** 明细删除（旧 onDeleteGoods：确认后 splice） */
@@ -177,16 +177,8 @@ async function handleDeleteItem(index: number) {
     return
   }
   osList.value.splice(index, 1)
-}
-
-/** 组装保存体（旧 onSave：osList + 表单值 + registerTime 时间戳 + fileIds） */
-function buildPayload() {
-  return {
-    ...form,
-    registerTime: toLegacyTimestamp(form.registerTime),
-    osList: osList.value,
-    fileIds: attachs.value.map((item) => item.fileId)
-  }
+  // 缺陷 1：删除明细后同样显式重算合计
+  applyGoodsPurTotals(form, osList.value)
 }
 
 /** 保存并返回台账 seqId（供提交审核复用） */
@@ -196,7 +188,12 @@ async function saveRecord(): Promise<string> {
     ElMessage.warning({ message: error, duration: 2000 })
     return ''
   }
-  const payload = buildPayload()
+  // 缺陷 1/2：载荷组装收敛至纯函数（表单值 + 时间戳 + 明细 + fileIds）
+  const payload = buildGoodsPurSavePayload(
+    form,
+    osList.value,
+    attachs.value.map((item) => item.fileId)
+  )
   if (form.seqId) {
     await modmodGoosPurApi(payload)
     return form.seqId
@@ -261,7 +258,6 @@ async function onSubmit() {
     :show-confirm="!props.readonly"
     :confirm-text="props.readonly ? '关闭' : '保存'"
     :show-cancel="!props.readonly"
-    :append-to-body="false"
     @confirm="onSave"
     @cancel="visible = false"
   >

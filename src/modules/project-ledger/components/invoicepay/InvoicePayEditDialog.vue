@@ -8,6 +8,14 @@
  * - 汇总改纯函数：旧 :971-1001 四个带副作用 computed（模板经非标准事件绑定、永不触发），
  *   新仓在明细增删改与详情加载后经 calcInvoiceTotals 显式重算（核对表 B5）
  * - statementList（结算单）旧版入口不可达，仅保留详情加载与保存回传（核对表 B6）
+ * T-0068 外部审查 [FAIL] 缺陷 1/2/5 整改：
+ * - 缺陷 1：明细增删改后由隐式 watch 改为显式调用 applyInvoiceTotals 重算
+ *   （旧 watch 未开 deep，push/splice 原地改数组不改变引用、汇总完全不重算；
+ *   且打开编辑时先清空 invoiceList 再回填主表金额，watch 微任务冲刷会用空数组
+ *   算出的 '0' 反向覆盖回填金额——历史无明细行但主表有金额的记录一编辑保存即清零）；
+ *   空子表时保留列表行回填金额，彻底消除初始化竞态；
+ * - 缺陷 2：编辑回填改经 fillInvoicePayFormFromRow 全字段（补 notTaxRate/finalAccount/register）；
+ * - 缺陷 5：详情异步加载增加请求序号守卫，防慢响应把旧单明细写回新增表单。
  */
 import { computed, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
@@ -26,12 +34,15 @@ import type { UploadedFileItem } from '@/api/file'
 import { createInvoicePayForm, type InvoicePayFormModel } from '../../types'
 import InvoiceItemDialog from './InvoiceItemDialog.vue'
 import {
-  calcInvoiceTotals,
   formatDateSafe,
-  toLegacyTimestamp,
   todayDateInput,
   validateInvoicePayForm
 } from '../../composables/useProjectLedgerPure'
+import {
+  applyInvoiceTotals,
+  buildInvoicePaySavePayload,
+  fillInvoicePayFormFromRow
+} from '../../composables/ledgerFormPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -75,48 +86,40 @@ const itemDialogVisible = ref(false)
 const itemEditIndex = ref<number | null>(null)
 const editingItem = ref<InvoiceDetailRow | null>(null)
 
-/** 明细变化后重算汇总（替代旧带副作用 computed） */
-watch(invoiceList, (rows) => {
-  const totals = calcInvoiceTotals(rows)
-  form.invoiceAccount = String(totals.invoiceAccount)
-  form.payMoney = String(totals.payMoney)
-  form.finalAccount = String(totals.finalAccount)
-})
+/**
+ * 详情异步加载序号守卫（缺陷 5）
+ * 「打开编辑 → 立即关闭重开新增」时慢响应可能把旧单附件/明细写回新增表单，
+ * 每次打开自增序号，.then 内比对不一致直接丢弃过期响应。
+ */
+let detailToken = 0
 
 /** 打开时重置或回填（旧 onAddDeposit/onEdit/onDetail） */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
+    detailToken += 1
     Object.assign(form, createInvoicePayForm())
     invoiceList.value = []
     statementList.value = []
     attachs.value = []
+    // 全量重置子弹窗状态，防止上一条记录的子明细弹窗/勾选残留（铁律五）
+    itemDialogVisible.value = false
+    itemEditIndex.value = null
+    editingItem.value = null
     const row = props.invoice
     if (row) {
-      form.seqId = row.seqId == null ? '' : String(row.seqId)
-      form.projectId = row.projectId == null ? '' : String(row.projectId)
-      form.projectName = row.projectName ?? ''
-      form.taxShopName = row.taxShopName ?? ''
-      form.contractId = row.contractId == null ? '' : String(row.contractId)
-      form.contractNo = row.contractNo ?? ''
-      form.contractName = row.contractName ?? ''
-      form.contractDate = row.contractDate ? formatDateSafe(row.contractDate) : ''
-      form.contractPrice = row.contractPrice == null ? '' : String(row.contractPrice)
-      form.contractAppoint = row.contractAppoint ?? ''
-      form.signatory = row.signatory ?? ''
-      form.registerName = row.registerName ?? ''
-      form.registerTime = row.registerTime ? formatDateSafe(row.registerTime) : ''
-      form.invoiceAccount = row.invoiceAccount == null ? '' : String(row.invoiceAccount)
-      form.payMoney = row.payMoney == null ? '' : String(row.payMoney)
-      form.taxRate = row.taxRate == null ? '' : String(row.taxRate)
-      form.payDate = row.payDate ? formatDateSafe(row.payDate, 'YYYY-MM') : ''
-      form.remark = row.remark ?? ''
+      fillInvoicePayFormFromRow(form, row)
       // 旧 onEdit/onDetail：加载详情（attach/invoiceList/statementList）
+      const token = detailToken
       void getInvoiceByIdApi(form.seqId).then((res) => {
-        attachs.value = (res.attach || []) as UploadedFileItem[]
+        if (token !== detailToken) return
+        // LedgerAttachFile[] 与 UploadedFileItem 结构兼容，无需强转
+        attachs.value = res.attach || []
         invoiceList.value = res.invoiceList || []
         statementList.value = res.statementList || []
+        // 明细非空才显式重算汇总；空明细保留列表行回填金额（缺陷 1 竞态修复）
+        if (invoiceList.value.length > 0) applyInvoiceTotals(form, invoiceList.value)
       })
     } else {
       // 旧 onAddDeposit：台账登记人/登记日期默认值
@@ -174,6 +177,8 @@ function handleItemOk(row: InvoiceDetailRow) {
     invoiceList.value.push(row)
   }
   itemEditIndex.value = null
+  // 缺陷 1：明细变更后显式重算汇总（旧隐式 watch 未开 deep，原地改数组不触发）
+  applyInvoiceTotals(form, invoiceList.value)
 }
 
 /** 明细删除（旧 onDeleteGoods：确认后 splice） */
@@ -188,6 +193,8 @@ async function handleDeleteItem(index: number) {
     return
   }
   invoiceList.value.splice(index, 1)
+  // 缺陷 1：删除明细后同样显式重算汇总
+  applyInvoiceTotals(form, invoiceList.value)
 }
 
 /** 保存（旧 onSave：validateForm → 日期时间戳 + 明细 + fileIds → seqId 分支） */
@@ -199,15 +206,13 @@ async function onSave() {
   }
   saving.value = true
   try {
-    const payload = {
-      ...form,
-      registerTime: toLegacyTimestamp(form.registerTime),
-      payDate: toLegacyTimestamp(form.payDate),
-      contractDate: toLegacyTimestamp(form.contractDate),
-      invoiceList: invoiceList.value,
-      statementList: statementList.value,
-      fileIds: attachs.value.map((item) => item.fileId)
-    }
+    // 缺陷 1/2：载荷组装收敛至纯函数（表单值 + 三类日期时间戳 + 两类明细 + fileIds）
+    const payload = buildInvoicePaySavePayload(
+      form,
+      invoiceList.value,
+      statementList.value,
+      attachs.value.map((item) => item.fileId)
+    )
     if (form.seqId) {
       await modInvoiceApi(payload)
       ElMessage.success({ message: '修改成功！', duration: 800 })
@@ -232,7 +237,6 @@ async function onSave() {
     :show-confirm="!props.readonly"
     :confirm-text="props.readonly ? '关闭' : '确定'"
     :show-cancel="!props.readonly"
-    :append-to-body="false"
     @confirm="onSave"
     @cancel="visible = false"
   >

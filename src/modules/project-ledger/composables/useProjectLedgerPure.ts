@@ -14,6 +14,7 @@ import type {
   GoodsPurDetailRow,
   InvoiceDetailRow,
   InvoiceStatementRow,
+  LegalQueryParams,
   LedgerAttachEntry,
   LedgerAttachFile
 } from '@/api/project/ledgerTypes'
@@ -27,8 +28,14 @@ import type {
   InvoicePayFormModel
 } from '../types'
 
-/** 日期展示支持的模式 */
-export type DatePattern = 'YYYY-MM-DD' | 'YYYY-MM'
+/**
+ * 日期展示支持的模式
+ * T-0068 缺陷 2：法务开庭时间后端 @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss",
+ * timezone = "GMT+8")（StmProjectLegal.java:81）且 LegalBaseSection.vue 日期控件
+ * value-format 为 "YYYY-MM-DD HH:mm:ss"，原仅 'YYYY-MM-DD' 会截断时分秒，
+ * 故增补完整时间模式。
+ */
+export type DatePattern = 'YYYY-MM-DD' | 'YYYY-MM' | 'YYYY-MM-DD HH:mm:ss'
 
 /** 旧 validator.js:494 无 ruleTexts 字段时的兜底文案 */
 const INVALID_TIP = '信息有误，请检查。'
@@ -77,6 +84,8 @@ export function toLegacyTimestamp(value: unknown): number | string {
 /**
  * 日期值安全格式化为展示字符串（展示侧）
  * 兼容 '' / null / Date / 13 位毫秒（串或数字）/ 10 位秒 / 'yyyy-MM-dd[ HH:mm:ss]' 字符串
+ * T-0068 缺陷 2：新增 'YYYY-MM-DD HH:mm:ss' 分支（法务开庭时间，旧版截断为
+ * 'YYYY-MM-DD' 与后端 @JsonFormat 及 el-date-picker value-format 失配）
  */
 export function formatDateSafe(value: unknown, pattern: DatePattern = 'YYYY-MM-DD'): string {
   const date = toDate(value)
@@ -84,7 +93,11 @@ export function formatDateSafe(value: unknown, pattern: DatePattern = 'YYYY-MM-D
   if (pattern === 'YYYY-MM') {
     return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`
   }
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+  const dateText = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+  if (pattern === 'YYYY-MM-DD HH:mm:ss') {
+    return `${dateText} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
+  }
+  return dateText
 }
 
 /** 把后端/本地日期值转换为 el-date-picker（value-format="YYYY-MM-DD"）可识别的输入值 */
@@ -130,8 +143,15 @@ export function shouldWarnAmountDigits(value: unknown): boolean {
   return String(num).length === 5
 }
 
-/** 汇总累加安全取值（非有限数字按 0 计，避免旧版 NaN 透传） */
-function toAmount(value: unknown): number {
+/**
+ * 空串防御数值转换（Jackson2Object 全局 null -> "" 陷阱防御，AGENTS.md 铁律四）
+ * 显式守卫 '' / null / undefined，严禁裸 Number('') === 0 把空值静默变 0，
+ * 亦严禁仅用 val ?? fallback（'' 不触发 ??）；非有限数字（NaN/Infinity）按 0 兜底，
+ * 防止 NaN 透传进入保存体。适用于工程款拨付、保证金万元、单价×数量小计、
+ * 主表总金额、发票付款、法务涉案金额、税率等全部金额口径。
+ */
+export function toLedgerAmount(value: unknown): number {
+  if (value === '' || value === null || value === undefined) return 0
   const num = Number(value)
   return Number.isFinite(num) ? num : 0
 }
@@ -139,10 +159,10 @@ function toAmount(value: unknown): number {
 /**
  * 物资采购明细行结算金额（旧 MaterialPurchase.vue:740 原样：供货数量 × 结算单价）
  * 旧版依赖 JS 隐式转换（空值与非数字均产出 0，非数字会进一步产生 NaN 透传）；
- * 新实现按 0 计兜底，避免 NaN 进入保存体（核对表第九节 B 类候选问题）
+ * 新实现经 toLedgerAmount 显式防空串并按 0 兜底，避免 NaN 进入保存体（核对表第九节 B 类候选问题）
  */
 export function calcGoodsDetailAmount(supNum: unknown, price: unknown): number {
-  return toAmount(supNum) * toAmount(price)
+  return toLedgerAmount(supNum) * toLedgerAmount(price)
 }
 
 /** 物资采购三类合计（旧 MaterialPurchase.vue:726-741 computed dealAccount 带副作用改纯函数） */
@@ -159,10 +179,10 @@ export function calcGoodsPurTotals(
   const totals: GoodsPurTotals = { totalNum: 0, totalSupplyMoney: 0, monthSupplyMoney: 0 }
   if (!Array.isArray(rows)) return totals
   rows.forEach((row) => {
-    totals.totalNum += toAmount(row.supNum)
-    totals.totalSupplyMoney += toAmount(row.account)
+    totals.totalNum += toLedgerAmount(row.supNum)
+    totals.totalSupplyMoney += toLedgerAmount(row.account)
     if (String(row.setPeriod ?? '') === month) {
-      totals.monthSupplyMoney += toAmount(row.account)
+      totals.monthSupplyMoney += toLedgerAmount(row.account)
     }
   })
   return totals
@@ -179,9 +199,9 @@ export function calcInvoiceTotals(rows: InvoiceDetailRow[]): InvoiceTotals {
   const totals: InvoiceTotals = { invoiceAccount: 0, payMoney: 0, finalAccount: 0 }
   if (!Array.isArray(rows)) return totals
   rows.forEach((row) => {
-    totals.invoiceAccount += toAmount(row.currInvoiceAccount)
-    totals.payMoney += toAmount(row.monPayMoney)
-    totals.finalAccount += toAmount(row.finalAccount)
+    totals.invoiceAccount += toLedgerAmount(row.currInvoiceAccount)
+    totals.payMoney += toLedgerAmount(row.monPayMoney)
+    totals.finalAccount += toLedgerAmount(row.finalAccount)
   })
   return totals
 }
@@ -189,7 +209,7 @@ export function calcInvoiceTotals(rows: InvoiceDetailRow[]): InvoiceTotals {
 /** 结算单数量合计（旧 InvoicePay.vue:987-993 dealFinalnum） */
 export function calcStatementNumTotal(rows: InvoiceStatementRow[]): number {
   if (!Array.isArray(rows)) return 0
-  return rows.reduce((total, row) => total + toAmount(row.num), 0)
+  return rows.reduce((total, row) => total + toLedgerAmount(row.num), 0)
 }
 
 /* ------------------------------------------------------------------ */
@@ -269,12 +289,11 @@ export function validateGoodsItemForm(form: GoodsItemFormModel): string {
 /**
  * 构建法务台账导出查询参数（LI-112② 修复）
  * 旧 LegalStanding.vue:818-830 buildQueryParams 读取不存在的 this.paramData.startTime/endTime
- * （组件 data 实为 accountParam）导致 TypeError；新实现只读传入的查询对象并格式化起止日期
+ * （组件 data 实为 accountParam）导致 TypeError；新实现只读传入的查询对象并格式化起止日期。
+ * 参数与返回值收敛为 LegalQueryParams 精确类型（清除弱类型字典伪类型）。
  */
-export function buildLegalExportParams<T extends Record<string, unknown>>(
-  param: T
-): Record<string, unknown> {
-  const result: Record<string, unknown> = { ...param }
+export function buildLegalExportParams(param: LegalQueryParams): LegalQueryParams {
+  const result: LegalQueryParams = { ...param }
   if (result.startTime) {
     result.startTime = formatDateSafe(result.startTime, 'YYYY-MM-DD')
   }
@@ -282,6 +301,25 @@ export function buildLegalExportParams<T extends Record<string, unknown>>(
     result.endTime = formatDateSafe(result.endTime, 'YYYY-MM-DD')
   }
   return result
+}
+
+/**
+ * 法务结案列双键名兼容读取（LI-116：后端/旧前端键名不一致）
+ * 后端列表/导出键名为 caseIdCloseName（LegalProjectDto:16 / LegalData:54），
+ * 旧前端表单显示键名为 caseIsCloseName（LegalStanding.vue:687）；
+ * T-0068 缺陷 4：原裸 `??` 在 caseIsCloseName 为 ""（Jackson2Object 全局
+ * null -> ""）时不回退 caseIdCloseName，改为显式 `!== '' && != null` 非空守卫
+ * （与 ledgerFormPure.firstNonEmptyText 同口径），避免列恒空。
+ */
+export function pickLegalCaseCloseName(row: {
+  caseIsCloseName?: string
+  caseIdCloseName?: string
+}): string {
+  const primary = row.caseIsCloseName
+  if (primary !== '' && primary != null) return primary
+  const fallback = row.caseIdCloseName
+  if (fallback !== '' && fallback != null) return fallback
+  return ''
 }
 
 /** 案件结案情况标签（旧 LegalStanding.vue:1049-1059） */

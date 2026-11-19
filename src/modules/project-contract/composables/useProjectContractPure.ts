@@ -12,11 +12,14 @@
 
 import type { ContractSummaryItem } from '@/api/project/contract'
 
-/** 字典项最小结构（旧 getDictValByKeyCode 返回值） */
-export interface DictOptionItem {
+/**
+ * 字典项最小结构（旧 getDictValByKeyCode 返回值）
+ * 字段与 @/api/sys/dict 的 DictValueItem 对齐（keyValue/valueName），
+ * 采用类型别名以保持 useDict 返回数组的可赋值性（T-0068 移除索引签名）
+ */
+export type DictOptionItem = {
   keyValue?: string | number
   valueName?: string
-  [key: string]: unknown
 }
 
 /** 表单校验结果 */
@@ -98,23 +101,36 @@ export function isPageJumpOk(toPage: unknown, pages: unknown): boolean {
   return Number.isFinite(page) && Number.isFinite(total) && page >= 1 && page <= total
 }
 
-/** 查询参数清洗：仅剔除 undefined/null/''，保留 0 与 false（归档 state=0 必须保留） */
-export function cleanQueryParams<T extends Record<string, unknown>>(
-  params: T
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
-  Object.entries(params).forEach(([key, value]) => {
+/**
+ * 查询参数清洗：仅剔除 undefined/null/''，保留 0 与 false（归档 state=0 必须保留）
+ * T-0068 泛型升级：入参约束由字符串索引签名放宽为 object，返回收敛为 Partial<T>，
+ * 使移除索引签名后的具名 interface 同样满足约束并获得精确推导。
+ */
+export function cleanQueryParams<T extends object>(params: T): Partial<T> {
+  const result: Partial<T> = {}
+  const keys = Object.keys(params) as Array<keyof T & keyof typeof params>
+  keys.forEach((key) => {
+    const value: unknown = params[key]
     if (value === undefined || value === null || value === '') return
-    result[key] = value
+    result[key] = value as T[keyof T]
   })
   return result
 }
 
-/** 数值转换（空值/非法值回 0） */
+/**
+ * 数值转换（Jackson2Object null -> "" 陷阱防御：空串/空值/非法值一律回 0）
+ * 严禁在金额、税率、单价×数量小计处裸写 Number(val)：Number('') === 0 会把空值静默变 0。
+ */
 export function toNumber(value: unknown): number {
   if (value === '' || value === null || value === undefined) return 0
   const num = Number(value)
   return Number.isFinite(num) ? num : 0
+}
+
+/** 分页总页数收敛（空串/空值/0 页按 1 页处理，替代旧代码 Number(x ?? 1) 在 '' 上失效的缺陷） */
+export function toPageCount(value: unknown): number {
+  const pages = toNumber(value)
+  return pages > 0 ? pages : 1
 }
 
 /** 保留两位小数（金额展示与计算统一口径） */
@@ -165,14 +181,18 @@ export function summarizeContractByBigCategory(
     }
     result[key].count += toNumber(item.bigCount)
     result[key].price += toNumber(item.bigPrice)
-    result[key].invoice += toNumber(item.bigInvocie ?? item.bigInvoice)
+    // 后端 Jackson2Object 全局 null -> ""：SumContractData.bigInvocie 为 BigDecimal，
+    // NULL 会被序列化为空串，裸用 ?? 不会回退备选键，必须显式判空串与空值
+    const invoiceValue =
+      item.bigInvocie !== '' && item.bigInvocie != null ? item.bigInvocie : item.bigInvoice
+    result[key].invoice += toNumber(invoiceValue)
     result[key].account += toNumber(item.bigAccount)
   })
   return result
 }
 
-/** 列表金额字段求和（合同价/开票金额/付款金额等） */
-export function sumAmounts<T extends Record<string, unknown>>(list: T[], key: keyof T): number {
+/** 列表金额字段求和（合同价/开票金额/付款金额等；T-0068 泛型升级为 object 约束） */
+export function sumAmounts<T extends object>(list: T[], key: keyof T): number {
   return roundAmount(list.reduce((sum, item) => sum + toNumber(item[key]), 0))
 }
 
@@ -282,6 +302,22 @@ export function validateInvoiceForm(form: {
 /** 允许的合同台账来源路由（LI-113 ②） */
 const ALLOWED_CONTRACT_SOURCES = ['/project/contract', '/project/contractTest']
 
+/** 返回合同台账时需保留的合同上下文查询键（LI-113 ②，顺序即旧页面透传顺序） */
+const CONTRACT_CONTEXT_KEYS: Array<keyof ContractContextQuery> = [
+  'conbookId',
+  'projectId',
+  'projectName',
+  'contractPrice'
+]
+
+/** 合同上下文查询参数（值取自 route.query，形态为 unknown，由本函数统一判空收敛） */
+export interface ContractContextQuery {
+  conbookId?: unknown
+  projectId?: unknown
+  projectName?: unknown
+  contractPrice?: unknown
+}
+
 /** 从路径/完整 URL 中提取 pathname（兼容 hash 路由写法） */
 function extractPath(raw: unknown): string {
   if (!raw) return ''
@@ -299,7 +335,7 @@ function extractPath(raw: unknown): string {
  */
 export function resolveBackToContractRoute(
   from: unknown,
-  currentQuery: Record<string, unknown> = {},
+  currentQuery: ContractContextQuery = {},
   historyBack?: unknown
 ): { path: string; query: Record<string, string> } {
   const fromPath = extractPath(from)
@@ -311,7 +347,7 @@ export function resolveBackToContractRoute(
     path = backPath
   }
   const query: Record<string, string> = {}
-  ;['conbookId', 'projectId', 'projectName', 'contractPrice'].forEach((key) => {
+  CONTRACT_CONTEXT_KEYS.forEach((key) => {
     const value = currentQuery[key]
     if (value !== undefined && value !== null && value !== '') {
       query[key] = String(value)

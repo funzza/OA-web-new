@@ -12,7 +12,8 @@ import OaDictSelect from '@/components/dict/OaDictSelect.vue'
 import LedgerProjectPickerDialog from '../LedgerProjectPickerDialog.vue'
 import { saveDepositApi, updateDepositApi } from '@/api/project/ledger'
 import type { DepositItem } from '@/api/project/ledgerTypes'
-import { createDepositForm, LEDGER_DICT_KEY, type DepositFormModel } from '../../types'
+import { createDepositForm, type DepositFormModel } from '../../types'
+import { LEDGER_DICT_KEY } from '../../constants'
 import { validateDepositForm } from '../../composables/useProjectLedgerPure'
 
 const props = defineProps<{
@@ -95,7 +96,6 @@ async function onSave() {
     :title="form.seqId ? '项目保证金修改' : '项目保证金登记'"
     width="680px"
     :confirm-loading="saving"
-    :append-to-body="false"
     @confirm="onSave"
     @cancel="visible = false"
   >

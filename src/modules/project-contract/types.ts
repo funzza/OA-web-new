@@ -1,5 +1,5 @@
 /**
- * 项目合同台账模块 UI 类型、列定义与下拉选项（任务卡 T-0034）
+ * 项目合同台账模块 UI 类型、列定义与下拉选项（任务卡 T-0034，T-0068 类型收敛）
  * 旧前端对照（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
  * - ContractIndex.vue:229-244（项目列）、:214-228（查询默认值）
  * - Contract.vue:643-663（V1 台账列）、:548-628（表单）
@@ -10,9 +10,20 @@
  * - ContractArchive.vue:97-108（归档列）、:4-10（状态页签）
  */
 
-/** Element Plus 表格列配置（本模块通用） */
-export interface ContractTableColumn {
-  prop: string
+import type {
+  ConbookRowItem,
+  ContractArchiveItem,
+  ContractRowItem,
+  ConbookInvoiceItem,
+  ConbookTakeItem
+} from '@/api/project/contract'
+
+/**
+ * Element Plus 表格列配置（本模块通用）
+ * TProp 用于把列 prop 收敛为行对象的真实键，使无索引签名的行类型可被安全取值
+ */
+export interface ContractTableColumn<TProp extends string = string> {
+  prop: TProp
   label: string
   width?: number
   minWidth?: number
@@ -112,6 +123,7 @@ export interface ContractEditForm {
   contractPeriod: string
   receiveInvoice: string
   receiveAccount: string
+  receiveCount: string
   contractEnd: string
   contractRelieve: string
   confirmationLetter: string
@@ -212,7 +224,7 @@ export const PROJECT_INDEX_COLUMNS: ContractTableColumn[] = [
 ]
 
 /** V1 合同台账表格列（旧 Contract.vue:643-663） */
-export const CONBOOK_COLUMNS: ContractTableColumn[] = [
+export const CONBOOK_COLUMNS: ContractTableColumn<keyof ConbookRowItem>[] = [
   { prop: 'conbookId', label: '合同台账ID', width: 100 },
   { prop: 'projectName', label: '项目名称', minWidth: 160 },
   { prop: 'contractNo', label: '合同编号', minWidth: 130 },
@@ -233,7 +245,7 @@ export const CONBOOK_COLUMNS: ContractTableColumn[] = [
 ]
 
 /** V2 合同台账表格列（旧 ContractTest.vue:1356-1396） */
-export const CONTRACT_STANDING_COLUMNS: ContractTableColumn[] = [
+export const CONTRACT_STANDING_COLUMNS: ContractTableColumn<keyof ContractRowItem>[] = [
   { prop: 'orderNum', label: '序号', width: 60 },
   { prop: 'projectName', label: '项目名称', minWidth: 160 },
   { prop: 'contractBigCategoryName', label: '成本费用归集', width: 100 },
@@ -258,7 +270,7 @@ export const CONTRACT_STANDING_COLUMNS: ContractTableColumn[] = [
 ]
 
 /** 付款信息表格列（旧 TicketDetail.vue:459-471） */
-export const TAKE_COLUMNS: ContractTableColumn[] = [
+export const TAKE_COLUMNS: ContractTableColumn<keyof ConbookTakeItem>[] = [
   { prop: 'conbookId', label: '合同台账ID', width: 100 },
   { prop: 'projectName', label: '项目名称', minWidth: 160 },
   { prop: 'contractPrice', label: '合同价(元)', minWidth: 110 },
@@ -271,7 +283,7 @@ export const TAKE_COLUMNS: ContractTableColumn[] = [
 ]
 
 /** 开票信息表格列（旧 InvoiceDetail.vue:481-494） */
-export const INVOICE_COLUMNS: ContractTableColumn[] = [
+export const INVOICE_COLUMNS: ContractTableColumn<keyof ConbookInvoiceItem>[] = [
   { prop: 'conbookId', label: '合同台账ID', width: 100 },
   { prop: 'projectName', label: '项目名称', minWidth: 160 },
   { prop: 'contractPrice', label: '合同价(元)', minWidth: 110 },
@@ -292,7 +304,7 @@ export const REGISTER_PROJECT_COLUMNS: ContractTableColumn[] = [
 ]
 
 /** 合同归档表格列（旧 ContractArchive.vue:97-108） */
-export const ARCHIVE_COLUMNS: ContractTableColumn[] = [
+export const ARCHIVE_COLUMNS: ContractTableColumn<keyof ContractArchiveItem>[] = [
   { prop: 'index', label: '序号', width: 60 },
   { prop: 'wfTitle', label: '相关流程', minWidth: 220 },
   { prop: 'contractNum', label: '合同编号', minWidth: 130 },

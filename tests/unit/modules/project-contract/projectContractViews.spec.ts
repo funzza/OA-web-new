@@ -1,7 +1,9 @@
 /**
- * T-0034 项目合同台账 —— 视图单元测试
- * 覆盖 7 条路由、7 个视图的列表加载/筛选/跳转/删除/导出/返回导航，
+ * T-0034 项目合同台账 —— 视图单元测试（上篇：路由注册与 V1/V2 台账主视图）
+ * 覆盖 7 条路由、项目索引视图、V1/V2 合同台账列表的加载/查询/跳转/删除/导出/下载模板，
  * 全部接口经 vi.spyOn mock，不依赖真实后端（D19）。
+ * 付款/开票/登记/归档详情视图见同目录 projectContractViews.details.spec.ts，
+ * 台账编辑弹窗重开全字段重置见同目录 projectContractViews.dialogs.spec.ts。
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -9,6 +11,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import type { MessageBoxData, MessageHandler } from 'element-plus'
 import * as contractApi from '@/api/project/contract'
 import * as buildApi from '@/api/project/build'
 import * as dictApi from '@/api/sys/dict'
@@ -16,11 +19,13 @@ import { projectContractRoutes } from '@/modules/project-contract/routes'
 import ProjectContractIndexView from '@/modules/project-contract/views/ProjectContractIndexView.vue'
 import ProjectConbookView from '@/modules/project-contract/views/ProjectConbookView.vue'
 import ProjectContractStandingView from '@/modules/project-contract/views/ProjectContractStandingView.vue'
-import ProjectTicketDetailView from '@/modules/project-contract/views/ProjectTicketDetailView.vue'
-import ProjectInvoiceDetailView from '@/modules/project-contract/views/ProjectInvoiceDetailView.vue'
-import ProjectContractRegisterView from '@/modules/project-contract/views/ProjectContractRegisterView.vue'
-import ProjectContractArchiveView from '@/modules/project-contract/views/ProjectContractArchiveView.vue'
 import { clearDictCache } from '@/components/dict/useDict'
+// 懒加载路由目标预热（对齐原文件顶层静态 import 覆盖全部 7 个视图的模块缓存副作用）：
+// 拆分后本文件不再直接挂载 ProjectInvoiceDetailView，若其缓存冷启动，「开票金额穿透」
+// 用例的点击导航将跨宏任务、flushPromises 等待不足而失败（routes.ts:41 懒加载声明；
+// 同机制见 tests/unit/modules/stat/statRoutes.spec.ts:17-24）。无绑定导入仅作预热，
+// 不新增用例、不改动任何断言。
+import '@/modules/project-contract/views/ProjectInvoiceDetailView.vue'
 
 let router: Router
 
@@ -46,13 +51,19 @@ function findButton(wrapper: ReturnType<typeof mount>, text: string) {
   return wrapper.findAll('button').find((item) => item.text().trim() === text)
 }
 
+/** ElMessage 静默桩：返回合法 MessageHandler，不弹真实消息 */
+const silentMessageHandler: MessageHandler = { close: () => undefined }
+
+/** ElMessageBox.confirm 桩：模拟用户点击「确认」（element-plus 真实 resolve 形态） */
+const confirmedBoxData = { value: '', action: 'confirm' } as MessageBoxData
+
 beforeEach(() => {
   vi.clearAllMocks()
   clearDictCache()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  vi.spyOn(ElMessage, 'success').mockReturnValue(silentMessageHandler)
+  vi.spyOn(ElMessage, 'warning').mockReturnValue(silentMessageHandler)
+  vi.spyOn(ElMessage, 'error').mockReturnValue(silentMessageHandler)
+  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmedBoxData)
   vi.spyOn(window, 'open').mockImplementation(() => null)
   vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([
     { keyValue: '1', valueName: '工费' },
@@ -209,6 +220,62 @@ describe('V2 合同台账视图', () => {
     expect(wrapper.text()).toContain('2 份')
   })
 
+  it('汇总兼容后端 bigInvocie 拼写（LI-117）', async () => {
+    vi.spyOn(contractApi, 'pageContractApi').mockResolvedValue({
+      pageInfo: page([]),
+      sunContractData: [{ bigType: 1, bigCount: 3, bigPrice: 300.5, bigInvocie: 88.25 }]
+    })
+    const wrapper = await mountView(ProjectContractStandingView, '/project/contractTest')
+    expect(wrapper.text()).toContain('3 份')
+    expect(wrapper.text()).toContain('300.50 元')
+  })
+
+  it('单条删除入参为 [id] 而非 [id,id]（LI-117）', async () => {
+    vi.spyOn(contractApi, 'pageContractApi').mockResolvedValue({
+      pageInfo: page([
+        {
+          contractId: 77,
+          projectName: '测试项目',
+          contractName: '合同B',
+          contractNo: 'HT-2',
+          contractBigCategory: 1,
+          contractState: 1,
+          attach: []
+        }
+      ]),
+      sunContractData: []
+    })
+    const deleteSpy = vi.spyOn(contractApi, 'delContractApi').mockResolvedValue(undefined)
+    const wrapper = await mountView(ProjectContractStandingView, '/project/contractTest')
+    const deleteButton = wrapper.findAll('button').find((item) => item.text().trim() === '删除')
+    expect(deleteButton).toBeTruthy()
+    await deleteButton!.trigger('click')
+    await flushPromises()
+    expect(deleteSpy).toHaveBeenCalledTimes(1)
+    expect(deleteSpy.mock.calls[0][0]).toEqual([77])
+  })
+
+  it('批量删除入参为勾选 ID 列表', async () => {
+    vi.spyOn(contractApi, 'pageContractApi').mockResolvedValue({
+      pageInfo: page([
+        { contractId: 1, contractName: '合同B', contractNo: 'HT-2', attach: [] },
+        { contractId: 2, contractName: '合同C', contractNo: 'HT-3', attach: [] }
+      ]),
+      sunContractData: []
+    })
+    const deleteSpy = vi.spyOn(contractApi, 'delContractApi').mockResolvedValue(undefined)
+    const wrapper = await mountView(ProjectContractStandingView, '/project/contractTest')
+    // jsdom 下 el-table 勾选框不派发原生 change，按仓库既有口径经 OaTable 注入 selection-change
+    wrapper
+      .findComponent({ name: 'OaTable' })
+      .vm.$emit('selection-change', [{ contractId: 1, contractName: '合同B' }])
+    await flushPromises()
+    await findButton(wrapper, '批量删除')?.trigger('click')
+    await flushPromises()
+    expect(deleteSpy).toHaveBeenCalledTimes(1)
+    expect(deleteSpy.mock.calls[0][0]).toEqual([1])
+  })
+
   it('导出走 Blob API 而非 window.open', async () => {
     vi.spyOn(contractApi, 'pageContractApi').mockResolvedValue({
       pageInfo: page([]),
@@ -222,130 +289,6 @@ describe('V2 合同台账视图', () => {
     await findButton(wrapper, '导出')?.trigger('click')
     await flushPromises()
     expect(exportSpy).toHaveBeenCalled()
-    expect(window.open).not.toHaveBeenCalled()
-  })
-})
-
-describe('付款信息详情视图', () => {
-  beforeEach(() => {
-    vi.spyOn(contractApi, 'pageTakeApi').mockResolvedValue(page([]))
-    vi.spyOn(contractApi, 'downloadTakeTemplateApi').mockResolvedValue({
-      blob: new Blob(),
-      filename: '付款金额.xls'
-    })
-    vi.spyOn(contractApi, 'importTakeApi').mockResolvedValue(undefined)
-    vi.spyOn(contractApi, 'delTakeApi').mockResolvedValue(undefined)
-  })
-
-  it('从 /project/contractTest 进入时返回来源页（LI-113 ②）', async () => {
-    const wrapper = await mountView(
-      ProjectTicketDetailView,
-      '/project/ticket?conbookId=5&projectId=9&projectName=项目&from=/project/contractTest'
-    )
-    await findButton(wrapper, '返回')?.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/project/contractTest')
-    expect(router.currentRoute.value.query.conbookId).toBe('5')
-  })
-
-  it('无 from 时兜底 /project/contract', async () => {
-    const wrapper = await mountView(ProjectTicketDetailView, '/project/ticket?conbookId=5')
-    await findButton(wrapper, '返回')?.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/project/contract')
-  })
-
-  it('下载模板走 Blob API 而非 window.open', async () => {
-    const wrapper = await mountView(ProjectTicketDetailView, '/project/ticket?conbookId=5')
-    await findButton(wrapper, '下载模板')?.trigger('click')
-    await flushPromises()
-    expect(contractApi.downloadTakeTemplateApi).toHaveBeenCalled()
-    expect(window.open).not.toHaveBeenCalled()
-  })
-})
-
-describe('开票信息详情视图', () => {
-  beforeEach(() => {
-    vi.spyOn(contractApi, 'pageInvoiceApi').mockResolvedValue(page([]))
-    vi.spyOn(contractApi, 'downloadInvoiceTemplateApi').mockResolvedValue({
-      blob: new Blob(),
-      filename: '开票金额.xls'
-    })
-    vi.spyOn(contractApi, 'importInvoiceApi').mockResolvedValue(undefined)
-    vi.spyOn(contractApi, 'delInvoiceApi').mockResolvedValue(undefined)
-  })
-
-  it('从 /project/contractTest 进入时返回来源页（LI-113 ②）', async () => {
-    const wrapper = await mountView(
-      ProjectInvoiceDetailView,
-      '/project/invoice?conbookId=6&from=/project/contractTest'
-    )
-    await findButton(wrapper, '返回')?.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/project/contractTest')
-  })
-
-  it('下载模板走 Blob API 而非 window.open', async () => {
-    const wrapper = await mountView(ProjectInvoiceDetailView, '/project/invoice?conbookId=6')
-    await findButton(wrapper, '下载模板')?.trigger('click')
-    await flushPromises()
-    expect(contractApi.downloadInvoiceTemplateApi).toHaveBeenCalled()
-    expect(window.open).not.toHaveBeenCalled()
-  })
-})
-
-describe('合同登记视图', () => {
-  it('加载项目列表并在查看合同时查询合同', async () => {
-    const contractSpy = vi
-      .spyOn(contractApi, 'getRegisterContractApi')
-      .mockResolvedValue([{ contractId: 1, type: 0, contractName: '分包合同', fileInfos: [] }])
-    const wrapper = await mountView(ProjectContractRegisterView, '/project/contractRegister')
-    expect(buildApi.pageBuildProjectApi).toHaveBeenCalled()
-    await findButton(wrapper, '查看合同')?.trigger('click')
-    await flushPromises()
-    expect(contractSpy).toHaveBeenCalledWith({ projectId: 9 })
-  })
-})
-
-describe('合同归档视图', () => {
-  beforeEach(() => {
-    vi.spyOn(contractApi, 'pageContractArchiveApi').mockResolvedValue(
-      page([{ wfInstId: 100, wfTitle: '合同用章流程', contractName: '合同C' }])
-    )
-    vi.spyOn(contractApi, 'exportContractArchiveApi').mockResolvedValue({
-      blob: new Blob(),
-      filename: '合同流程归档表.xls'
-    })
-  })
-
-  it('默认读取 sessionStorage.state 并加载对应状态', async () => {
-    sessionStorage.setItem('state', '2')
-    await mountView(ProjectContractArchiveView, '/project/ContractArchive')
-    expect(contractApi.pageContractArchiveApi).toHaveBeenCalledWith({
-      state: 2,
-      pageNo: 1,
-      pageSize: 10
-    })
-    sessionStorage.removeItem('state')
-  })
-
-  it('切换页签写回 sessionStorage 并重新查询', async () => {
-    const wrapper = await mountView(ProjectContractArchiveView, '/project/ContractArchive')
-    const record = vi.mocked(contractApi.pageContractArchiveApi)
-    record.mockClear()
-    const tab = findButton(wrapper, '未备案')
-    expect(tab).toBeTruthy()
-    await tab!.trigger('click')
-    await flushPromises()
-    expect(record).toHaveBeenCalledWith(expect.objectContaining({ state: 1, pageNo: 1 }))
-    expect(sessionStorage.getItem('state')).toBe('1')
-  })
-
-  it('导出走 Blob API 而非 window.open', async () => {
-    const wrapper = await mountView(ProjectContractArchiveView, '/project/ContractArchive')
-    await findButton(wrapper, '导出所有数据')?.trigger('click')
-    await flushPromises()
-    expect(contractApi.exportContractArchiveApi).toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 })

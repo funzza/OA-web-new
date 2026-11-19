@@ -10,6 +10,7 @@ import { computed, ref, watch } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { listBuildRegistrantApi, pageBuildProjectApi } from '@/api/project/build'
 import type { BuildProjectItem, BuildRegistrantItem } from '@/api/project/build'
+import { toNumber, toPageCount } from '../composables/useProjectContractPure'
 
 const props = withDefaults(
   defineProps<{
@@ -67,8 +68,8 @@ async function loadList() {
     })
     const pageInfo = res?.pageInfo
     list.value = pageInfo?.list ?? []
-    total.value = Number(pageInfo?.total ?? 0)
-    pages.value = Number(pageInfo?.pages ?? 1)
+    total.value = toNumber(pageInfo?.total)
+    pages.value = toPageCount(pageInfo?.pages)
     if (props.projectId) {
       selectedRow.value =
         list.value.find((item) => String(item.projectId) === String(props.projectId)) ?? null
@@ -91,8 +92,10 @@ function onPageChange(page: number) {
   void loadList()
 }
 
-function onRowClick(row: Record<string, unknown>) {
-  selectedRow.value = row as unknown as BuildProjectItem
+// el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 BuildProjectItem 必填 projectId/projectName）；
+// 按行契约收敛为选中行（写法同 performance-v2-eval/finalRating/FinalTargetsTable.vue:111-115）。
+function onRowClick(row: unknown) {
+  selectedRow.value = row as BuildProjectItem
 }
 
 function onConfirm() {

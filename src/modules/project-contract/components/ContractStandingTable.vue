@@ -5,13 +5,13 @@
  * 附件按钮仅当 row.attach.length>0 显示（旧 :727-730）。
  */
 import OaTable from '@/components/table/OaTable.vue'
-import type { ContractItem } from '@/api/project/contract'
+import type { ContractRowItem } from '@/api/project/contract'
 import { CONTRACT_STANDING_COLUMNS } from '../types'
 import { formatDateYmd } from '../composables/useProjectContractPure'
 
 const props = withDefaults(
   defineProps<{
-    list: ContractItem[]
+    list: ContractRowItem[]
     total?: number
     pageNo?: number
     pageSize?: number
@@ -23,50 +23,53 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:pageNo', value: number): void
   (e: 'update:pageSize', value: number): void
-  (e: 'selection-change', rows: ContractItem[]): void
-  (e: 'open-project', row: ContractItem): void
-  (e: 'edit', row: ContractItem): void
-  (e: 'detail', row: ContractItem): void
-  (e: 'delete', row: ContractItem): void
-  (e: 'open-attach', row: ContractItem): void
-  (e: 'open-invoice', row: ContractItem): void
-  (e: 'open-ticket', row: ContractItem): void
+  (e: 'selection-change', rows: ContractRowItem[]): void
+  (e: 'open-project', row: ContractRowItem): void
+  (e: 'edit', row: ContractRowItem): void
+  (e: 'detail', row: ContractRowItem): void
+  (e: 'delete', row: ContractRowItem): void
+  (e: 'open-attach', row: ContractRowItem): void
+  (e: 'open-invoice', row: ContractRowItem): void
+  (e: 'open-ticket', row: ContractRowItem): void
 }>()
 
+// el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 ContractRowItem 必填主键）；
+// 按行契约收敛后上抛（写法同 performance-v2-eval/finalRating/FinalTargetsTable.vue:111-115）。
 function emitOpenProject(row: unknown) {
-  emit('open-project', row as ContractItem)
+  emit('open-project', row as ContractRowItem)
 }
 
 function emitEdit(row: unknown) {
-  emit('edit', row as ContractItem)
+  emit('edit', row as ContractRowItem)
 }
 
 function emitDetail(row: unknown) {
-  emit('detail', row as ContractItem)
+  emit('detail', row as ContractRowItem)
 }
 
 function emitDelete(row: unknown) {
-  emit('delete', row as ContractItem)
+  emit('delete', row as ContractRowItem)
 }
 
 function emitOpenAttach(row: unknown) {
-  emit('open-attach', row as ContractItem)
+  emit('open-attach', row as ContractRowItem)
 }
 
 function emitOpenInvoice(row: unknown) {
-  emit('open-invoice', row as ContractItem)
+  emit('open-invoice', row as ContractRowItem)
 }
 
 function emitOpenTicket(row: unknown) {
-  emit('open-ticket', row as ContractItem)
+  emit('open-ticket', row as ContractRowItem)
 }
 
-function cellText(prop: string, row: Record<string, unknown>): string {
-  const value = row[prop]
-  if (value === null || value === undefined) return ''
+/** 单元格文本：插槽 row 为宽类型，按 ContractRowItem 列契约取值；签约/生效日期按 yyyy-MM-dd 展示，其余原样转字符串 */
+function cellText(prop: keyof ContractRowItem, row: unknown): string {
   if (prop === 'contractSingnDate' || prop === 'contractOperantDate') {
-    return formatDateYmd(value as string)
+    return formatDateYmd((row as ContractRowItem)[prop])
   }
+  const value = (row as ContractRowItem)[prop]
+  if (value === null || value === undefined) return ''
   return String(value)
 }
 </script>
@@ -81,7 +84,7 @@ function cellText(prop: string, row: Record<string, unknown>): string {
     row-key="contractId"
     @update:page-no="emit('update:pageNo', $event)"
     @update:page-size="emit('update:pageSize', $event)"
-    @selection-change="emit('selection-change', $event as ContractItem[])"
+    @selection-change="emit('selection-change', $event as ContractRowItem[])"
   >
     <el-table-column type="selection" width="46" />
     <el-table-column label="操作" width="300" fixed="left">

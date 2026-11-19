@@ -16,6 +16,7 @@ import RegisterProjectTable from '../components/RegisterProjectTable.vue'
 import ContractRegisterViewDialog from '../components/ContractRegisterViewDialog.vue'
 import ContractRegisterEditDialog from '../components/ContractRegisterEditDialog.vue'
 import { buildProjectQueryParams, createProjectIndexForm } from '../composables/contractQueryPure'
+import { toNumber } from '../composables/useProjectContractPure'
 import type { ProjectIndexForm } from '../types'
 
 const router = useRouter()
@@ -44,7 +45,7 @@ async function loadList() {
       buildProjectQueryParams(queryForm.value, pageNo.value, pageSize.value)
     )
     list.value = res?.pageInfo?.list ?? []
-    total.value = Number(res?.pageInfo?.total ?? 0)
+    total.value = toNumber(res?.pageInfo?.total)
   } catch {
     list.value = []
     total.value = 0

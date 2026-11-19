@@ -1,8 +1,10 @@
 /**
- * T-0034 项目合同台账 —— 纯函数单元测试
- * 覆盖 useProjectContractPure.ts / contractQueryPure.ts / contractPayloadPure.ts：
- * 合同分类树、结算比例/未开票/未收款计算、四套表单校验、大类汇总、返回路径解析、
- * 查询参数组装与清洗、行装饰、时间戳转换。
+ * T-0034 项目合同台账 —— 纯函数单元测试（上篇：合同基础纯函数）
+ * 覆盖 useProjectContractPure.ts：合同分类树与大类/状态/数量暂定文案、结算比例与
+ * 未开票/未收款计算、大类汇总（兼容后端 bigInvocie 拼写）、日期与金额工具、
+ * 四套表单必填校验、返回路径解析（LI-113②）。
+ * 查询参数组装与表单工厂全字段重置见同目录 contractQueryPure.spec.ts；
+ * 保存载荷与行装饰见同目录 contractPayloadPure.spec.ts。
  * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
  * - Contract.vue:563-616,965-1015
  * - ContractTest.vue:1146-1342,1415-1430,1880-1965,2159-2203
@@ -17,7 +19,6 @@ import {
   calcSettlementRatio,
   calcUninvoicedAmount,
   calcUnpaidAmount,
-  cleanQueryParams,
   formatDateYmd,
   getContractBigCategoryName,
   getContractStateName,
@@ -29,39 +30,14 @@ import {
   summarizeContractByBigCategory,
   sumAmounts,
   toNumber,
+  toPageCount,
   toTimestamp,
   validateConbookForm,
   validateContractForm,
   validateInvoiceForm,
   validateTakeForm
 } from '@/modules/project-contract/composables/useProjectContractPure'
-import {
-  buildArchiveQueryParams,
-  buildConbookQueryParams,
-  buildContractExportParams,
-  buildContractQueryParams,
-  buildInvoiceQueryParams,
-  buildProjectExportParams,
-  buildProjectQueryParams,
-  buildTakeQueryParams,
-  createConbookEditForm,
-  createContractEditForm,
-  createInvoiceEditForm,
-  createProjectIndexForm,
-  createTakeEditForm
-} from '@/modules/project-contract/composables/contractQueryPure'
-import {
-  buildConbookSavePayload,
-  buildContractSavePayload,
-  buildInvoiceSavePayload,
-  buildRegisterAttachPayload,
-  buildRegisterContractPayload,
-  buildTakeSavePayload,
-  decorateConbookRows,
-  decorateContractRows,
-  getFileIdsFromAttachs,
-  resolveArchiveFlowPath
-} from '@/modules/project-contract/composables/contractPayloadPure'
+import type { ConbookItem } from '@/api/project/contract'
 
 describe('合同分类树与大类/状态文案', () => {
   const dicts = {
@@ -120,6 +96,28 @@ describe('金额计算', () => {
     expect(toNumber('abc')).toBe(0)
     expect(toNumber(0)).toBe(0)
   })
+
+  it('sumAmounts 兼容无索引签名的具名 interface（T-0068 泛型升级）', () => {
+    const conbookRows: ConbookItem[] = [
+      { conbookId: 1, contractPrice: '100.005' },
+      { conbookId: 2, contractPrice: '200.004' }
+    ]
+    expect(sumAmounts(conbookRows, 'contractPrice')).toBe(300.01)
+    expect(sumAmounts(conbookRows, 'conbookId')).toBe(3)
+    // 空串（Jackson null -> ""）按 0 计入，不会把空值变成脏数据
+    const withEmptyPrice: ConbookItem[] = [
+      { conbookId: 3, contractPrice: '' },
+      { conbookId: 4, contractPrice: '5' }
+    ]
+    expect(sumAmounts(withEmptyPrice, 'contractPrice')).toBe(5)
+  })
+
+  it('toPageCount 空串/0 页按 1 页兜底', () => {
+    expect(toPageCount(3)).toBe(3)
+    expect(toPageCount('')).toBe(1)
+    expect(toPageCount(null)).toBe(1)
+    expect(toPageCount(0)).toBe(1)
+  })
 })
 
 describe('合同大类汇总（兼容后端 bigInvocie 拼写）', () => {
@@ -131,6 +129,33 @@ describe('合同大类汇总（兼容后端 bigInvocie 拼写）', () => {
     expect(result['1']).toMatchObject({ count: 2, price: 100, invoice: 10, account: 20 })
     expect(result['2']).toMatchObject({ count: 1, price: 50, invoice: 5, account: 6 })
     expect(result['3']).toMatchObject({ count: 0, price: 0 })
+  })
+
+  it('双键并存时优先取后端 bigInvocie 拼写（LI-117）', () => {
+    const result = summarizeContractByBigCategory([
+      { bigType: 1, bigCount: 1, bigPrice: 1, bigInvocie: 11, bigInvoice: 99 }
+    ])
+    expect(result['1'].invoice).toBe(11)
+  })
+
+  it('仅有 bigInvoice 时兜底取数（LI-117）', () => {
+    const result = summarizeContractByBigCategory([
+      { bigType: 3, bigCount: 1, bigPrice: 1, bigInvoice: 7 }
+    ])
+    expect(result['3'].invoice).toBe(7)
+  })
+
+  it('bigInvocie 为空串（Jackson null -> ""）时显式回退 bigInvoice（T-0068 缺陷 4）', () => {
+    // SumContractData.bigInvocie 为 BigDecimal，后端 null -> "" 序列化后裸 ?? 不会触发回退
+    const result = summarizeContractByBigCategory([
+      { bigType: 1, bigCount: 1, bigPrice: 1, bigInvocie: '', bigInvoice: 42 }
+    ])
+    expect(result['1'].invoice).toBe(42)
+    // 主选键为合法值时仍优先取 bigInvocie，不受空串守卫影响
+    const preferred = summarizeContractByBigCategory([
+      { bigType: 2, bigCount: 1, bigPrice: 1, bigInvocie: 5, bigInvoice: 99 }
+    ])
+    expect(preferred['2'].invoice).toBe(5)
   })
 
   it('空数据返回四类全 0', () => {
@@ -255,187 +280,5 @@ describe('返回路径解析（LI-113 ②）', () => {
       '/project/contract'
     )
     expect(resolveBackToContractRoute(undefined, {}).path).toBe('/project/contract')
-  })
-})
-
-describe('查询参数组装与清洗', () => {
-  it('项目查询：类别逗号拼接、去年字、日期格式化', () => {
-    const form = {
-      ...createProjectIndexForm(),
-      projectCates: '1,2',
-      bidDate: '2026年',
-      startTime: '2026-01-01',
-      endTime: '2026-02-01',
-      projectState: '1'
-    }
-    const params = buildProjectQueryParams(form, 2, 20)
-    expect(params).toMatchObject({
-      projectCates: '1,2',
-      bidDate: '2026',
-      startTime: '2026-01-01',
-      endTime: '2026-02-01',
-      projectState: '1',
-      pageNo: 2,
-      pageSize: 20
-    })
-    const exportParams = buildProjectExportParams(form)
-    expect(exportParams).not.toHaveProperty('pageNo')
-    expect(exportParams).not.toHaveProperty('pageSize')
-  })
-
-  it('V1 查询沿用路由 projectId/projectName', () => {
-    const params = buildConbookQueryParams(
-      { conbookId: '1', contractName: 'A', contractor: 'B' },
-      1,
-      10,
-      { projectId: '9', projectName: '项目' }
-    )
-    expect(params).toMatchObject({ conbookId: '1', projectId: '9', projectName: '项目' })
-  })
-
-  it('V2 查询与导出参数', () => {
-    const form = {
-      projectName: '项目',
-      contractNo: 'HT-1',
-      contractName: '合同',
-      signatory: '甲',
-      contractState: '1',
-      contractBigCategory: '2',
-      contractCategory: '21'
-    }
-    expect(buildContractQueryParams(form, 1, 10)).toMatchObject({
-      projectName: '项目',
-      contractBigCategory: '2',
-      contractCategory: '21'
-    })
-    const exportParams = buildContractExportParams(form)
-    expect(exportParams).not.toHaveProperty('pageNo')
-    expect(exportParams.signatory).toBe('甲')
-  })
-
-  it('付款/开票查询日期转时间戳', () => {
-    const take = buildTakeQueryParams(
-      { payAccount: '', payPeople: '', payee: '', payDateFrom: '2026-01-01', payDateTo: '' },
-      '5'
-    )
-    expect(take.conbookId).toBe('5')
-    expect(take.payDateFrom).toBe(new Date('2026-01-01').getTime())
-    expect(take.payDateTo).toBeUndefined()
-    const invoice = buildInvoiceQueryParams(
-      { goodsDesc: 'A', invoiceUnit: '', invoiceCate: '', invoiceDateFrom: '', invoiceDateTo: '' },
-      '6'
-    )
-    expect(invoice.conbookId).toBe('6')
-    expect(invoice.goodsDesc).toBe('A')
-  })
-
-  it('归档 state=0 必须保留', () => {
-    expect(buildArchiveQueryParams(0, 1, 10)).toEqual({ state: 0, pageNo: 1, pageSize: 10 })
-    expect(cleanQueryParams({ state: 0, pageNo: 1, empty: '' })).toEqual({
-      state: 0,
-      pageNo: 1
-    })
-  })
-})
-
-describe('保存载荷与行装饰', () => {
-  it('V1 保存载荷组装 fileIds 与品种', () => {
-    const form = { ...createConbookEditForm(), contractName: ' 合同A ', contractNo: ' HT-1 ' }
-    const payload = buildConbookSavePayload(
-      form,
-      [{ fileId: 1, fileName: 'a.pdf' }],
-      [{ species: '螺纹钢', unitPrice: '10', num: '2' }]
-    )
-    expect(payload.contractName).toBe('合同A')
-    expect(payload.contractNo).toBe('HT-1')
-    expect(payload.fileIds).toEqual([1])
-    expect(payload.species).toHaveLength(1)
-  })
-
-  it('V2 保存载荷日期转时间戳', () => {
-    const form = {
-      ...createContractEditForm(),
-      contractName: '合同',
-      contractNo: 'HT',
-      contractSingnDate: '2026-01-01',
-      contractOperantDate: '2026-02-01'
-    }
-    const payload = buildContractSavePayload(form, [{ fileId: 2, fileName: 'b.pdf' }])
-    expect(payload.contractSingnDate).toBe(new Date('2026-01-01').getTime())
-    expect(payload.contractOperantDate).toBe(new Date('2026-02-01').getTime())
-    expect(payload.fileIds).toEqual([2])
-  })
-
-  it('付款/开票保存载荷', () => {
-    const take = buildTakeSavePayload(
-      { ...createTakeEditForm(), payDate: '2026-01-01', payAccount: 'A' },
-      [],
-      '8'
-    )
-    expect(take.conbookId).toBe('8')
-    expect(take.payDate).toBe(new Date('2026-01-01').getTime())
-    const invoice = buildInvoiceSavePayload(
-      { ...createInvoiceEditForm(), invoiceDate: '2026-01-02', goodsDesc: '货' },
-      '9'
-    )
-    expect(invoice.conbookId).toBe('9')
-    expect(invoice.invoiceDate).toBe(new Date('2026-01-02').getTime())
-  })
-
-  it('合同登记载荷与附件 ID 提取', () => {
-    expect(buildRegisterContractPayload('1', '2', '合同', [])).toEqual({
-      projectId: '1',
-      type: '2',
-      contractName: '合同',
-      fileInfos: []
-    })
-    expect(buildRegisterAttachPayload('10', '20')).toEqual({ contractId: '10', attachId: '20' })
-    expect(
-      getFileIdsFromAttachs([
-        { fileId: 3, fileName: 'x' },
-        { fileId: '', fileName: 'y' }
-      ])
-    ).toEqual([3])
-  })
-
-  it('V2 行装饰生成名称/√/序号', () => {
-    const [row] = decorateContractRows(
-      [
-        {
-          contractId: 1,
-          contractBigCategory: 1,
-          contractEnd: 1,
-          contractRelieve: 2,
-          contractState: 3,
-          numTentative: 1
-        }
-      ],
-      2,
-      10
-    )
-    expect(row).toMatchObject({
-      orderNum: 11,
-      contractBigCategoryName: '工费',
-      contractEndName: '√',
-      contractRelieveName: '',
-      contractStateName: '已终止',
-      numTentativeName: '是'
-    })
-  })
-
-  it('V1 行装饰拼接品种并生成序号', () => {
-    const [row] = decorateConbookRows(
-      [{ conbookId: 1, species: [{ species: 'A', unitPrice: '1', num: '2' }] }],
-      1,
-      10
-    )
-    expect(row.orderNum).toBe(1)
-    expect(row.speciesText).toBe('A')
-    expect(row.unitPriceText).toBe('1')
-    expect(row.numText).toBe('2')
-  })
-
-  it('归档流程路径', () => {
-    expect(resolveArchiveFlowPath(123)).toBe('/flow/contractCachetApplyNew?wfInstId=123')
   })
 })

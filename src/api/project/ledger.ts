@@ -320,10 +320,7 @@ export function delLegalApi(ids: Array<number | string>) {
  * 导出法务台账：GET /project/legal/outPutLegal（后端仅用 projectName/legalNo 过滤）
  * LI-112②④：查询参数经 buildLegalExportParams 修复后随 Blob 下载传递，不再拼 ?token=
  */
-export function outPutLegalApi(
-  params?: Record<string, unknown>,
-  fallbackFilename = '法务台账.xls'
-) {
+export function outPutLegalApi(params?: LegalQueryParams, fallbackFilename = '法务台账.xls') {
   return downloadAndSaveBlob('/project/legal/outPutLegal', params, fallbackFilename)
 }
 

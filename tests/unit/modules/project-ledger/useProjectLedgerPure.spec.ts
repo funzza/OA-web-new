@@ -19,9 +19,11 @@ import {
   legalCaseCloseLabel,
   legalIsProjectLabel,
   normalizeLedgerAttachRows,
+  pickLegalCaseCloseName,
   shouldWarnAmountDigits,
   toDateInputValue,
   toLegacyTimestamp,
+  toLedgerAmount,
   todayDateInput,
   validateAccountForm,
   validateDepositForm,
@@ -30,6 +32,7 @@ import {
   validateGoodsPurForm,
   validateInvoicePayForm
 } from '@/modules/project-ledger/composables/useProjectLedgerPure'
+import type { LegalQueryParams } from '@/api/project/ledgerTypes'
 import {
   createAccountForm,
   createDepositForm,
@@ -282,7 +285,7 @@ describe('LI-112② 法务台账导出参数构建（旧 LegalStanding.vue:818-8
       startTime: '2026-01-05',
       endTime: '2026-02-01'
     }
-    let result: Record<string, unknown> = {}
+    let result: LegalQueryParams = {}
     expect(() => {
       result = buildLegalExportParams(param)
     }).not.toThrow()
@@ -303,6 +306,71 @@ describe('LI-112② 法务台账导出参数构建（旧 LegalStanding.vue:818-8
     const param = { startTime: '2026-01-05' }
     buildLegalExportParams(param)
     expect(param.startTime).toBe('2026-01-05')
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 五-B、空串防御数值转换（Jackson2Object 全局 null -> "" 陷阱，铁律四）   */
+/* ------------------------------------------------------------------ */
+
+describe('空串防御数值转换 toLedgerAmount（铁律四：严禁裸 Number("") === 0）', () => {
+  it('空串 / null / undefined 显式按 0 计（不依赖 Number("") 隐式转换）', () => {
+    expect(toLedgerAmount('')).toBe(0)
+    expect(toLedgerAmount(null)).toBe(0)
+    expect(toLedgerAmount(undefined)).toBe(0)
+  })
+
+  it('合法数字串与数字正常转换', () => {
+    expect(toLedgerAmount('0')).toBe(0)
+    expect(toLedgerAmount('12.5')).toBe(12.5)
+    expect(toLedgerAmount(100)).toBe(100)
+    expect(toLedgerAmount('3')).toBe(3)
+  })
+
+  it('非数字 / NaN / Infinity 按 0 兜底，防止 NaN 透传保存体', () => {
+    expect(toLedgerAmount('abc')).toBe(0)
+    expect(toLedgerAmount(NaN)).toBe(0)
+    expect(toLedgerAmount(Infinity)).toBe(0)
+  })
+
+  it('单价 × 数量小计防空串：空单价/空数量均产出 0 而非 NaN', () => {
+    expect(calcGoodsDetailAmount('', '5')).toBe(0)
+    expect(calcGoodsDetailAmount('3', '')).toBe(0)
+    expect(calcGoodsDetailAmount('', '')).toBe(0)
+    expect(calcGoodsDetailAmount('2.5', '4')).toBe(10)
+  })
+
+  it('合计函数遇空串字段安全累加（不产生 NaN）', () => {
+    const goods = calcGoodsPurTotals([{ supNum: '', account: '', setPeriod: '2026-01' }], '2026-01')
+    expect(goods).toEqual({ totalNum: 0, totalSupplyMoney: 0, monthSupplyMoney: 0 })
+    const invoice = calcInvoiceTotals([
+      { currInvoiceAccount: '', monPayMoney: '', finalAccount: '' }
+    ])
+    expect(invoice).toEqual({ invoiceAccount: 0, payMoney: 0, finalAccount: 0 })
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 五-C、法务结案列双键名兼容（LI-116：caseIsCloseName ?? caseIdCloseName）*/
+/* ------------------------------------------------------------------ */
+
+describe('法务结案列双键名兼容 pickLegalCaseCloseName（LI-116）', () => {
+  it('仅有 caseIdCloseName（后端列表键名）时读取该键', () => {
+    expect(pickLegalCaseCloseName({ caseIdCloseName: '未结案' })).toBe('未结案')
+  })
+
+  it('仅有 caseIsCloseName（旧前端表单键名）时读取该键', () => {
+    expect(pickLegalCaseCloseName({ caseIsCloseName: '已结案' })).toBe('已结案')
+  })
+
+  it('双键并存时优先 caseIsCloseName', () => {
+    expect(pickLegalCaseCloseName({ caseIsCloseName: '一审', caseIdCloseName: '未结案' })).toBe(
+      '一审'
+    )
+  })
+
+  it('双键均缺省时返回空串', () => {
+    expect(pickLegalCaseCloseName({})).toBe('')
   })
 })
 

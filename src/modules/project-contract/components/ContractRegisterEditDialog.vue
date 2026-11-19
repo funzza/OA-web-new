@@ -53,15 +53,27 @@ const newAttachs = ref<ContractFileInfo[]>([])
 const uploadingType = ref('')
 const { preview, download } = useProjectContractFiles()
 
+/**
+ * 合同列表加载请求序号（缺陷 5.2 修复：弹窗重开脏状态防护）
+ * 每次加载自增序号，回调内比对，过期响应直接丢弃；
+ * 打开时另同步清空 contracts 与新增临时态，杜绝残留上一单已上传合同。
+ */
+let requestToken = 0
+
 async function loadContracts() {
   if (!props.projectId) return
+  requestToken += 1
+  const token = requestToken
   loading.value = true
   try {
-    contracts.value = (await getRegisterContractApi({ projectId: props.projectId })) ?? []
+    const list = (await getRegisterContractApi({ projectId: props.projectId })) ?? []
+    if (token !== requestToken) return
+    contracts.value = list
   } catch {
+    if (token !== requestToken) return
     contracts.value = []
   } finally {
-    loading.value = false
+    if (token === requestToken) loading.value = false
   }
 }
 
@@ -164,7 +176,9 @@ watch(
   () => props.modelValue,
   (open) => {
     if (!open) return
+    // 打开 → 先同步全量清空（cancelAdd 清新增临时态，contracts 清空杜绝上一单残留）→ 再发起请求
     cancelAdd()
+    contracts.value = []
     void loadContracts()
   }
 )
@@ -216,7 +230,7 @@ watch(
             <SimpleFileUploadButton
               :loading="uploadingType === String(contract.contractId)"
               button-text="上传附件"
-              @select="(files) => onUploadAttach(contract, files)"
+              @select="(files: File[]) => onUploadAttach(contract, files)"
             />
             <el-button type="danger" size="small" @click="onDeleteContract(contract)"
               >删除合同</el-button

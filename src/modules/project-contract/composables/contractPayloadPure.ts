@@ -1,5 +1,5 @@
 /**
- * 项目合同台账载荷组装与行数据装饰（任务卡 T-0034）
+ * 项目合同台账载荷组装与行数据装饰（任务卡 T-0034，T-0068 类型收敛）
  * 旧前端对照（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
  * - Contract.vue:979-1014（V1 保存载荷）
  * - ContractTest.vue:2159-2203（V2 保存载荷，日期转毫秒时间戳）
@@ -11,12 +11,15 @@
 
 import type {
   ConbookItem,
+  ConbookRowItem,
   ConbookSavePayload,
   ConbookSpeciesItem,
   ConbookTakeItem,
+  ConbookTakeRowItem,
   ConbookTakeSavePayload,
   ContractFileInfo,
   ContractItem,
+  ContractRowItem,
   ContractSavePayload,
   RegisterContractAttachPayload,
   RegisterContractSavePayload
@@ -30,7 +33,7 @@ import {
 } from './useProjectContractPure'
 import type { ConbookInvoiceSavePayload } from '@/api/project/contract'
 
-/** 提取附件 fileId 列表（旧各页面保存时 fileIds 组装） */
+/** 提取附件 fileId 列表（旧各页面保存时 fileIds 组装；空串主键按 Jackson null->"" 陷阱剔除） */
 export function getFileIdsFromAttachs(attachs: ContractFileInfo[] = []): Array<number | string> {
   return attachs
     .map((item) => item.fileId)
@@ -50,7 +53,10 @@ export function buildConbookSavePayload(
     contractName: form.contractName.trim(),
     contractNo: form.contractNo.trim(),
     contractPrice: form.contractPrice,
-    contractDate: form.contractDate,
+    // 后端 ConbookDto.contractDate 为 Date（application.yml 全局 date-format=yyyy-MM-dd HH:mm:ss），
+    // el-date-picker 产出的 "YYYY-MM-DD" 会触发 Jackson InvalidFormatException 400，
+    // 必须转毫秒时间戳下发（口径同 payDate/invoiceDate/contractSingnDate；空值保持空串）
+    contractDate: toTimestamp(form.contractDate),
     contractDuration: form.contractDuration,
     contractPlace: form.contractPlace,
     payment: form.payment,
@@ -62,7 +68,13 @@ export function buildConbookSavePayload(
   }
 }
 
-/** V2 合同台账保存载荷（旧 ContractTest.vue:2159-2203，日期转时间戳） */
+/**
+ * V2 合同台账保存载荷（旧 ContractTest.vue:2159-2203，日期转时间戳）
+ * 旧页面按 contractForm 全量提交（含 receiveInvoice/receiveAccount/receiveCount），
+ * 此处保持同口径，避免选择性更新把后端已有值清空。
+ * 说明：contractRemark 在旧表单中无任何输入绑定（恒为空串），新表单同样不含该字段，
+ * 故不再下发，交由后端 updateByPrimaryKeySelective 保留库内原值（见 T-0068 汇报）。
+ */
 export function buildContractSavePayload(
   form: ContractEditForm,
   attachs: ContractFileInfo[],
@@ -84,19 +96,20 @@ export function buildContractSavePayload(
     taxTax: form.taxTax,
     contractPrice: form.contractPrice,
     contractAppoint: form.contractAppoint,
+    remark: form.remark,
     numTentative: form.numTentative,
     contractSingnDate: toTimestamp(form.contractSingnDate),
     contractOperantDate: toTimestamp(form.contractOperantDate),
     contractPeriod: form.contractPeriod,
     receiveInvoice: form.receiveInvoice,
     receiveAccount: form.receiveAccount,
+    receiveCount: form.receiveCount,
     contractEnd: form.contractEnd,
     contractRelieve: form.contractRelieve,
     confirmationLetter: form.confirmationLetter,
     listingCount: form.listingCount,
     contractState: form.contractState,
     contractDate: form.contractDate,
-    remark: form.remark,
     registerName: form.registerName,
     fileIds: getFileIdsFromAttachs(attachs),
     species: extras.species ?? [],
@@ -164,7 +177,7 @@ export function decorateConbookRows(
   rows: ConbookItem[],
   pageNo: number,
   pageSize: number
-): ConbookItem[] {
+): ConbookRowItem[] {
   return rows.map((row, index) => {
     const species = row.species ?? []
     return {
@@ -182,7 +195,7 @@ export function decorateContractRows(
   rows: ContractItem[],
   pageNo: number,
   pageSize: number
-): ContractItem[] {
+): ContractRowItem[] {
   return rows.map((row, index) => ({
     ...row,
     orderNum: (pageNo - 1) * pageSize + index + 1,
@@ -198,7 +211,7 @@ export function decorateContractRows(
 }
 
 /** 付款/开票行装饰：合同台账ID 与项目名称保持接口原值（旧 TicketDetail.vue:249-258） */
-export function decorateTakeRows(rows: ConbookTakeItem[]): ConbookTakeItem[] {
+export function decorateTakeRows(rows: ConbookTakeItem[]): ConbookTakeRowItem[] {
   return rows.map((row) => ({ ...row, conbookIdText: row.conbookId ?? '' }))
 }
 

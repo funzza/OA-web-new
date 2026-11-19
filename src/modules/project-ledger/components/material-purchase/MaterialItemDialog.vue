@@ -12,7 +12,8 @@ import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaDictSelect from '@/components/dict/OaDictSelect.vue'
 import type { GoodsPurDetailRow } from '@/api/project/ledgerTypes'
-import { createGoodsItemForm, LEDGER_DICT_KEY, type GoodsItemFormModel } from '../../types'
+import { createGoodsItemForm, type GoodsItemFormModel } from '../../types'
+import { LEDGER_DICT_KEY } from '../../constants'
 import {
   calcGoodsDetailAmount,
   validateGoodsItemForm
@@ -94,7 +95,6 @@ function onConfirm() {
     v-model="visible"
     title="新增物资采购信息"
     width="620px"
-    :append-to-body="false"
     @confirm="onConfirm"
     @cancel="visible = false"
   >

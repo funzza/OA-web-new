@@ -8,7 +8,7 @@
  * LI-112②：旧 buildQueryParams（:818-830）读不存在的 this.paramData 致导出崩溃，
  * 新仓经 buildLegalExportParams 从查询对象读取；LI-112④：导出/模板下载改 Blob 鉴权下载。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
@@ -24,7 +24,11 @@ import type { LegalItem } from '@/api/project/ledgerTypes'
 import { DEFAULT_LEGAL_QUERY } from '../types'
 import LegalEditDialog from '../components/legal/LegalEditDialog.vue'
 import LedgerAttachDialog from '../components/LedgerAttachDialog.vue'
-import { buildLegalExportParams, formatDateSafe } from '../composables/useProjectLedgerPure'
+import {
+  buildLegalExportParams,
+  formatDateSafe,
+  pickLegalCaseCloseName
+} from '../composables/useProjectLedgerPure'
 
 const route = useRoute()
 const router = useRouter()
@@ -188,6 +192,18 @@ onMounted(() => {
   routeProjectId.value = queryProjectId == null ? '' : String(queryProjectId)
   void loadData()
 })
+
+// 缺陷 5：路由 query.projectId 切换（项目详情跳转/返回）时同步查询过滤并回到第一页
+// 写法对齐 src/modules/project-contract/views/ProjectConbookView.vue:178-184
+watch(
+  () => route.query.projectId,
+  () => {
+    const queryProjectId = route.query.projectId
+    routeProjectId.value = queryProjectId == null ? '' : String(queryProjectId)
+    page.pageNo = 1
+    void loadData()
+  }
+)
 </script>
 
 <template>
@@ -299,12 +315,9 @@ onMounted(() => {
       />
       <el-table-column prop="acceptOrg" label="受理机构" min-width="100" show-overflow-tooltip />
       <el-table-column prop="caseProceess" label="案件进程" min-width="180" show-overflow-tooltip />
-      <el-table-column
-        prop="caseIdCloseName"
-        label="案件结案情况"
-        min-width="100"
-        show-overflow-tooltip
-      />
+      <el-table-column label="案件结案情况" min-width="100" show-overflow-tooltip>
+        <template #default="{ row }">{{ pickLegalCaseCloseName(row) }}</template>
+      </el-table-column>
       <el-table-column
         prop="propertyPreservation"
         label="财产保全情况"

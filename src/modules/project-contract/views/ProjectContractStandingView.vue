@@ -15,6 +15,7 @@ import {
   exportContractApi,
   pageContractApi,
   type ContractItem,
+  type ContractRowItem,
   type ContractSummaryItem
 } from '@/api/project/contract'
 import { useDict } from '@/components/dict/useDict'
@@ -32,6 +33,7 @@ import {
 import { decorateContractRows } from '../composables/contractPayloadPure'
 import {
   summarizeContractByBigCategory,
+  toNumber,
   type ContractCategoryDicts
 } from '../composables/useProjectContractPure'
 import type { ContractQueryForm } from '../types'
@@ -40,13 +42,13 @@ const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
 const queryForm = ref<ContractQueryForm>(createContractQueryForm())
-const list = ref<ContractItem[]>([])
+const list = ref<ContractRowItem[]>([])
 const total = ref(0)
 const pageNo = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
 const exporting = ref(false)
-const selectedRows = ref<ContractItem[]>([])
+const selectedRows = ref<ContractRowItem[]>([])
 const summaryItems = ref<ContractSummaryItem[]>([])
 const dialogVisible = ref(false)
 const readonly = ref(false)
@@ -78,12 +80,14 @@ async function loadList() {
     )
     const pageInfo = res?.pageInfo
     list.value = decorateContractRows(pageInfo?.list ?? [], pageNo.value, pageSize.value)
-    total.value = Number(pageInfo?.total ?? 0)
+    total.value = toNumber(pageInfo?.total)
     summaryItems.value = res?.sunContractData ?? []
   } catch {
+    // LI-172：stm_project_contract 金额列异常时后端映射抛异常，必须稳健空态降级 + 错误提示
     list.value = []
     total.value = 0
     summaryItems.value = []
+    ElMessage.error('合同台账加载失败，请稍后重试')
   } finally {
     loading.value = false
   }
@@ -123,19 +127,19 @@ function openAdd() {
   dialogVisible.value = true
 }
 
-function openEdit(row: ContractItem) {
+function openEdit(row: ContractRowItem) {
   editingRow.value = row
   readonly.value = false
   dialogVisible.value = true
 }
 
-function openDetail(row: ContractItem) {
+function openDetail(row: ContractRowItem) {
   editingRow.value = row
   readonly.value = true
   dialogVisible.value = true
 }
 
-async function onDelete(row: ContractItem | null) {
+async function onDelete(row: ContractRowItem | null) {
   const ids = row ? [row.contractId] : selectedRows.value.map((item) => item.contractId)
   if (ids.length === 0) {
     ElMessage.warning('请选择要删除的合同台账')
@@ -164,20 +168,21 @@ async function onExport() {
   }
 }
 
-function openProject(row: ContractItem) {
+function openProject(row: ContractRowItem) {
   void router.push({ path: '/project/detail', query: { projectId: String(row.projectId ?? '') } })
 }
 
-function openAttach(row: ContractItem) {
+function openAttach(row: ContractRowItem) {
   attachContractId.value = row.contractId
   attachDialogVisible.value = true
 }
 
-function openInvoice(row: ContractItem) {
+function openInvoice(row: ContractRowItem) {
   void router.push({
     path: '/project/invoice',
     query: {
-      conbookId: String(row.conbookId ?? row.contractId),
+      // V2 台账无 conbookId 字段（后端 ContractVo 未定义），按合同ID 透传开票/付款上下文
+      conbookId: String(row.contractId),
       projectId: String(row.projectId ?? ''),
       projectName: String(row.projectName ?? ''),
       contractPrice: String(row.contractPrice ?? ''),
@@ -186,11 +191,12 @@ function openInvoice(row: ContractItem) {
   })
 }
 
-function openTicket(row: ContractItem) {
+function openTicket(row: ContractRowItem) {
   void router.push({
     path: '/project/ticket',
     query: {
-      conbookId: String(row.conbookId ?? row.contractId),
+      // V2 台账无 conbookId 字段（后端 ContractVo 未定义），按合同ID 透传开票/付款上下文
+      conbookId: String(row.contractId),
       projectId: String(row.projectId ?? ''),
       projectName: String(row.projectName ?? ''),
       contractPrice: String(row.contractPrice ?? ''),

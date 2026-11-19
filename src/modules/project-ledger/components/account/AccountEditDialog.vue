@@ -21,6 +21,7 @@ import type { AccountItem } from '@/api/project/ledgerTypes'
 import type { UploadedFileItem } from '@/api/file'
 import { createAccountForm, type AccountFormModel } from '../../types'
 import {
+  formatDateSafe,
   shouldWarnAmountDigits,
   toLegacyTimestamp,
   validateAccountForm
@@ -50,11 +51,19 @@ const projectPickerVisible = ref(false)
 /** 表单附件（旧 attachs，编辑时经 getAccountAttachs 加载） */
 const attachs = ref<UploadedFileItem[]>([])
 
+/**
+ * 附件异步加载序号守卫（AGENTS.md 铁律五 / T-0068 缺陷 5）
+ * 「打开编辑 → 立即关闭重开新增」时慢响应可能把旧单附件写回新增表单，
+ * 每次打开自增序号，.then 内比对不一致直接丢弃过期响应。
+ */
+let detailToken = 0
+
 /** 打开时重置或回填（旧 onAdd/onEdit/onDetail） */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
+    detailToken += 1
     Object.assign(form, createAccountForm())
     attachs.value = []
     const row = props.account
@@ -63,7 +72,11 @@ watch(
       form.projectId = row.projectId == null ? '' : String(row.projectId)
       form.projectName = row.projectName ?? ''
       form.contractor = row.contractor ?? ''
-      form.regDate = row.regDate ? String(row.regDate).slice(0, 10) : ''
+      // T-0068：旧 Account.vue:864-872 onEdit 直接赋 row.regDate 未截断，
+      // 原 String(row.regDate).slice(0, 10) 为新仓自加行为且对毫秒时间戳语义隐式；
+      // 改用 formatDateSafe 统一输出 yyyy-MM-dd（对齐 el-date-picker value-format
+      // 与其余台账弹窗回填口径），空值/不可解析值安全返回空串
+      form.regDate = row.regDate ? formatDateSafe(row.regDate) : ''
       form.currOwnerMeasure = row.currOwnerMeasure == null ? '' : String(row.currOwnerMeasure)
       form.totalOwnerMeasure = row.totalOwnerMeasure == null ? '' : String(row.totalOwnerMeasure)
       form.currOwnerPay = row.currOwnerPay == null ? '' : String(row.currOwnerPay)
@@ -80,8 +93,13 @@ watch(
       form.remark = row.remark ?? ''
       // 旧 onEdit：加载台账附件
       if (form.seqId) {
+        const token = detailToken
         void getAccountAttachsApi(form.seqId).then((res) => {
-          attachs.value = (res || []) as UploadedFileItem[]
+          // 过期响应直接丢弃（打开编辑后立即关闭重开新增的竞态防护）
+          if (token !== detailToken) return
+          // getAccountAttachsApi 返回 LedgerAttachFile[]，与 UploadedFileItem 结构兼容，
+          // 无需强转；res || [] 兜住 Jackson2Object 全局 null -> "" 的空响应
+          attachs.value = res || []
         })
       }
     }
@@ -171,7 +189,6 @@ async function onSave() {
     :show-confirm="!props.readonly"
     :confirm-text="props.readonly ? '关闭' : '确定'"
     :show-cancel="!props.readonly"
-    :append-to-body="false"
     @confirm="onSave"
     @cancel="visible = false"
   >

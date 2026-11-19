@@ -5,7 +5,8 @@
  * - src/views/project/LegalStanding.vue:202-273（案件进程/结案情况/财产保全/是否冻结/执行情况/备注）
  */
 import { computed } from 'vue'
-import { CASE_CLOSE_OPTIONS, YES_NO_SELECT_OPTIONS, type LegalFormModel } from '../../types'
+import { CASE_CLOSE_OPTIONS, YES_NO_SELECT_OPTIONS } from '../../constants'
+import type { LegalFormModel } from '../../types'
 
 const props = defineProps<{
   /** 表单模型（弹窗外壳持有的响应式对象） */

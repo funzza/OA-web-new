@@ -92,15 +92,18 @@ function onCancel() {
 }
 
 // 旧懒加载语义：父组件打开弹窗时先带入 projectId 再请求（ProjectContractList.vue:191-201）
+// 缺陷 5：重开时重置 contractName/pageNo，防止上次筛选条件与页码残留
 watch(
   () => props.modelValue,
   (val) => {
-    if (val) {
-      param.projectId = props.projectId
-      currRow.value = null
-      void loadList()
-    }
-  }
+    if (!val) return
+    param.projectId = props.projectId
+    param.contractName = ''
+    param.pageNo = 1
+    currRow.value = null
+    void loadList()
+  },
+  { immediate: true }
 )
 </script>
 
@@ -110,7 +113,6 @@ watch(
     title="选择合同"
     width="760px"
     :show-cancel="true"
-    :append-to-body="false"
     @confirm="onConfirm"
     @cancel="onCancel"
   >
@@ -143,6 +145,7 @@ watch(
               :model-value="
                 currRow !== null && String(currRow.contractId) === String(row.contractId)
               "
+              :value="true"
               @change="selectRow(row)"
             >
               <span />

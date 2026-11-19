@@ -28,6 +28,8 @@ const emit = defineEmits<{
   (e: 'delete', row: ConbookInvoiceItem): void
 }>()
 
+// el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 ConbookInvoiceItem 必填主键）；
+// 按行契约收敛后上抛（写法同 performance-v2-eval/finalRating/FinalTargetsTable.vue:111-115）
 function emitOpenProject(row: unknown) {
   emit('open-project', row as ConbookInvoiceItem)
 }
@@ -40,10 +42,14 @@ function emitDelete(row: unknown) {
   emit('delete', row as ConbookInvoiceItem)
 }
 
-function cellText(prop: string, row: Record<string, unknown>): string {
-  const value = row[prop]
+/** 单元格文本：T-0068 按行契约收敛后按 keyof 安全取值；开票时间按 yyyy-MM-dd 展示 */
+function cellText(prop: keyof ConbookInvoiceItem, row: unknown): string {
+  // el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 ConbookInvoiceItem 必填主键）；
+  // 收敛为行契约后安全取值（写法同 performance-v2-eval/finalRating/FinalTargetsTable.vue:111-115）
+  const item = row as ConbookInvoiceItem
+  if (prop === 'invoiceDate') return formatDateYmd(item.invoiceDate)
+  const value = item[prop]
   if (value === null || value === undefined) return ''
-  if (prop === 'invoiceDate') return formatDateYmd(value as string)
   return String(value)
 }
 </script>

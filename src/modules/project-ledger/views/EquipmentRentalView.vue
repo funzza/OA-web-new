@@ -6,7 +6,7 @@
  *   :1046-1085（单行/批量删除）、:701-715（init 读 $route.query.projectId）
  * LI-112④：旧导出按钮误指 /project/conbook/exportConbook 且后端无设备导出接口，新仓移除。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
@@ -21,6 +21,7 @@ import type { EquipmentRentalItem } from '@/api/project/ledgerTypes'
 import { DEFAULT_EQUIPMENT_QUERY } from '../types'
 import EquipmentRentalEditDialog from '../components/equipment-rental/EquipmentRentalEditDialog.vue'
 import LedgerAttachDialog from '../components/LedgerAttachDialog.vue'
+import { isLedgerDraftState } from '../composables/ledgerFormPure'
 
 const route = useRoute()
 const router = useRouter()
@@ -166,6 +167,18 @@ onMounted(() => {
   routeProjectId.value = queryProjectId == null ? '' : String(queryProjectId)
   void loadData()
 })
+
+// 缺陷 5：路由 query.projectId 切换（项目详情跳转/返回）时同步项目过滤并回到第一页
+// 写法对齐 src/modules/project-contract/views/ProjectConbookView.vue:178-184
+watch(
+  () => route.query.projectId,
+  () => {
+    const queryProjectId = route.query.projectId
+    routeProjectId.value = queryProjectId == null ? '' : String(queryProjectId)
+    page.pageNo = 1
+    void loadData()
+  }
+)
 </script>
 
 <template>
@@ -231,8 +244,14 @@ onMounted(() => {
       <el-table-column label="操作" width="220" align="center" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
+            <!--
+              缺陷 4：后端新增保存不给 isState 赋值，库表 NULL 经 Jackson2Object
+              全局 null -> "" 序列化为 isState: ""；旧前端 isState == 0 因
+              "" == 0 松散比较为真而正常显示，原 String(row.isState ?? 0) === '0'
+              得 "" 判否致按钮消失。改用 isLedgerDraftState 显式判空。
+            -->
             <el-button
-              v-if="String(row.isState ?? 0) === '0'"
+              v-if="isLedgerDraftState(row.isState)"
               link
               type="primary"
               @click="handleEdit(row)"
@@ -240,7 +259,7 @@ onMounted(() => {
               修改
             </el-button>
             <el-button
-              v-if="String(row.isState ?? 0) === '0'"
+              v-if="isLedgerDraftState(row.isState)"
               link
               type="danger"
               @click="handleDelete(row)"
@@ -272,7 +291,7 @@ onMounted(() => {
       <el-table-column prop="invoiceNo" label="发票号码" min-width="110" show-overflow-tooltip />
       <el-table-column prop="currentSettlementAmount" label="本次结算金额" min-width="110" />
       <el-table-column prop="accruedSettlementAmount" label="开累结算金额)" min-width="110" />
-      <el-table-column prop="bySettlemenAamount" label="截至本次结算已付金额" min-width="130" />
+      <el-table-column prop="bySettlementAmount" label="截至本次结算已付金额" min-width="130" />
       <el-table-column prop="byOweAmount" label="截止本次结算欠付金额" min-width="130" />
       <el-table-column prop="byInvoiceAmount" label="截止本次结算发票到位金额" min-width="150" />
       <el-table-column
