@@ -25,10 +25,11 @@
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "check:colors": "node scripts/check-hardcoded-colors.mjs",
+    "check:hardening": "node scripts/check-hardening-gates.mjs",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "api:gen": "node scripts/gen-api-types.mjs",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:colors && pnpm test:unit && pnpm build"
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:colors && pnpm check:hardening && pnpm test:unit && pnpm build"
   },
   "dependencies": {
     "@element-plus/icons-vue": "2.3.2",
