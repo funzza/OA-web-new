@@ -1,7 +1,7 @@
 # OA 网页前端上线前深度梳理与缺陷清剿收官规划（REFACTOR-PLAN）
 
-> **编制时间**：2026-11-18 ｜ **当前代码基线**：`main` @ `f757cbe`（未 `git push`）
-> **核心目标**：在保留 Stage 1～3 既有高质量加固成果的基础上，结合内部高阶严审与外部执行 Agent 剩余算力，100% 完成 Stage 4 封存分支收口、Stage 5 全部 19 个常规管理模块三方穿透重构及 Stage 6 真机终极回归。
+> **编制时间**：2026-11-18 ｜ **最新更新**：2026-11-19 ｜ **当前代码基线**：`main` @ `e101b4f`（未 `git push`）
+> **当前阶段结论**：**Stage 1～3 + Stage 4（S4-1～S4-3）+ Stage 5（`T-0062`～`T-0070` 全部 9 卡）已 100% 严审合入 `main`**；全仓 `src/modules/`（1,130 文件）+ `src/api/`（177 文件）四项硬指标实测全部清零，全仓 `:append-to-body="false"` / 未净化 `v-html` / 绕过注释均为 `0`，正式进入 **Stage 6 终极收官（`T-0071` 永久门禁固化 + 双构建 + `14930` 真机总回归）**。
 
 ---
 
@@ -109,12 +109,12 @@ flowchart LR
 
 ---
 
-## 五、 Stage 6：全仓终极清零门禁与 `14930` 真机总回归
+## 五、 Stage 6：全仓终极清零门禁与 `14930` 真机总回归（进行中）
 
-当 Stage 4（3 分支）与 Stage 5（`T-0062`～`T-0070` 共 9 卡）全部合入 `main` 后，执行最后一道总收口：
-1. **全仓残余审计**：扫描整个 `src/`（含公共层 `src/core`、`src/components`、`src/flow` 极少量合法底层泛型边界），确认全仓业务代码伪类型 = `0`、`:append-to-body="false"` = `0`、未净化 `v-html` = `0`、ESLint warning 合理可控且 error = `0`；同步考虑将禁止 `Record<string, unknown>` / `:append-to-body="false"` 固化入门禁脚本永久防回退。
-2. **双构建门禁**：`pnpm verify` 六段全绿 + `pnpm build:gray`（`/next/` 灰度包）构建全绿。
-3. **`14930` 本机隔离验收栈终极真机回归**：启动 `stack-control.ps1 -Action start`，全量实跑 `tests/e2e/` Playwright 套件（含 Stage 3 新加固的流程单抽检、Stage 4 绩效全链路、Stage 5 常规模块及 `/next/` 同域灰度演练），确认零未捕获 `pageerror`、零路由锁死、测试数据清理完毕后停栈收官。
+Stage 4（3 分支：`f1cab91`、`63c9ff9`、`3e66b8c`）与 Stage 5（`T-0062`～`T-0070` 共 9 卡：`34293de` ～ `e101b4f`）已全部合入 `main`，执行最后三道总收口：
+1. **全仓残余审计（✅ 已完成，`main` @ `e101b4f`）**：实测 `src/modules/`（1,130 文件）+ `src/api/`（177 文件）四项硬指标全 `0`；全仓 `src/`（1,394 源码文件）`:append-to-body="false"` = `0`、未净化 `v-html` = `0`、绕过注释 = `0`；仅 `src/core/`（1）、`src/components/`（3）、`src/flow/`（57）保留合法底层泛型/动态 JSON 边界；Stage 5 遗留问题已核实源码并统一编号登记入 `docs/legacy-issues.md`（`LI-180`～`LI-182`）。
+2. **防回退永久门禁固化与双构建验证（派发工程卡 `docs/tasks/T-0071.md`）**：新增 `scripts/check-hardening-gates.mjs`（及 `.d.mts` 与单测 `tests/unit/hardening-gates.spec.ts`）并接入 `pnpm verify`（`check:hardening`），永久锁死业务域零伪类型/强转与全仓零内联弹窗/零裸 `v-html`/零绕过注释，同时实跑新七段 `pnpm verify` 与 `pnpm build:gray`（`/next/` 灰度包）双构建全绿。
+3. **`14930` 本机隔离验收栈终极真机回归（`T-0071` 合入后执行）**：经 Owner 授权启动 `stack-control.ps1 -Action start`，全量实跑 `tests/e2e/` 全部 22 个 Playwright 套件（含 Stage 3 流程单抽检、Stage 4 绩效全链路、Stage 5 常规模块及 `/next/` 同域灰度演练），确认零未捕获 `pageerror`、零路由锁死、测试数据清理完毕后停栈收官并输出终极验收报告。
 
 ---
 

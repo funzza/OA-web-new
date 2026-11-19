@@ -77,11 +77,12 @@
 - **收到审查 `[FAIL]` 时**：在原任务 worktree `D:\hf-project\oa-worktrees\oa-web-<任务号>` 内派 Subagent 逐条修复退回清单 → 重跑 `Self-Auditor` 与 `pnpm verify` 全绿 → 提交新 commit → 重新输出带新 40 位 `HEAD` 的 `[READY_FOR_REVIEW]`。
 - **收到绑定当前 `HEAD` 的 `[PASS]` 且获 Owner 指示合并时**：
   1. 核对 worktree `git rev-parse HEAD` 与 `[PASS]` 绑定的 40 位哈希完全一致且 worktree 干净；
-  2. 在主工作区合并并清理临时分支与 worktree：
+  2. **跨卡类型集成预检（防“文件零交集但上游类型收缩”隐性失配）**：若 `main` 自任务分支切出后已有其他并行卡合入（尤其涉及被本卡只读复用的上游 `src/api/**` 或共享类型），合入前须先确认与最新 `main` 的编译兼容性，或在 `squash` 暂存后、`commit` 前于合并态跑通一次 `pnpm typecheck`；如检出跨卡类型失配，**严禁在 `main` 上直接手改**，须按协议在独立热修 worktree 闭环修复并全绿验证后再合入；
+  3. 在主工作区合并并清理临时分支与 worktree：
      ```powershell
      git -C D:\hf-project\oa\oa-web merge --squash feat/<任务号>-<简述>
      git -C D:\hf-project\oa\oa-web commit -m "fix(<模块>): <中文简述（任务号 T-xxxx）>"
      git -C D:\hf-project\oa\oa-web worktree remove D:\hf-project\oa-worktrees\oa-web-<任务号>
      git -C D:\hf-project\oa\oa-web branch -D feat/<任务号>-<简述>
      ```
-  3. 核验 `git -C D:\hf-project\oa\oa-web log --oneline -2` 并向 Owner 回报新 `main` commit 哈希。
+  4. 核验 `git -C D:\hf-project\oa\oa-web log --oneline -2` 与受管工作区干净度（`git status --short --untracked-files=no` 为空），并向 Owner 回报新 `main` commit 哈希。
