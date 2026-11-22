@@ -64,9 +64,7 @@ function cellText(row: ProjectContractRow, key: string): string {
         :current-page="props.pageNo"
         :page-size="props.pageSize"
         :total="props.total"
-        layout="prev, pager, next, jumper, total"
-        prev-text="上页"
-        next-text="下页"
+        layout="total, prev, pager, next, jumper"
         @current-change="(page: number) => emit('page-change', page)"
       />
     </div>

@@ -298,7 +298,7 @@ onMounted(() => {
           <el-button v-if="!row.editing" type="primary" link size="small" @click="toggleEdit(row)"
             >编辑</el-button
           >
-          <el-button v-if="row.editing" type="success" link size="small" @click="saveEdit(row)"
+          <el-button v-if="row.editing" type="primary" link size="small" @click="saveEdit(row)"
             >完成</el-button
           >
           <el-button v-if="row.editing" link size="small" @click="cancelEdit(row)">取消</el-button>
@@ -335,9 +335,7 @@ onMounted(() => {
         :current-page="tablePage.pageNo"
         :page-size="tablePage.pageSize"
         :total="tablePage.total"
-        layout="prev, pager, next, jumper, total"
-        prev-text="上页"
-        next-text="下页"
+        layout="total, prev, pager, next, jumper"
         @current-change="onPageChange"
       />
     </div>

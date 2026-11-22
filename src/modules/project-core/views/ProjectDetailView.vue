@@ -36,17 +36,7 @@ import {
   useProjectDetailData
 } from '../composables/useProjectDetail'
 import type { ProjectDetailTabKey, ProjectAreaItem } from '../types'
-import ProjectBaseInfoFields from '../components/form/ProjectBaseInfoFields.vue'
-import ProjectBidTeamFields from '../components/form/ProjectBidTeamFields.vue'
-import ProjectContentFields from '../components/form/ProjectContentFields.vue'
-import ProjectFinanceFields from '../components/form/ProjectFinanceFields.vue'
-import ProjectBudgetFields from '../components/form/ProjectBudgetFields.vue'
-import ProjectPersonTable from '../components/form/ProjectPersonTable.vue'
-import ProjectPriceChangeTable from '../components/form/ProjectPriceChangeTable.vue'
-import ProjectOutputTable from '../components/form/ProjectOutputTable.vue'
-import ProjectMaterialCostTable from '../components/form/ProjectMaterialCostTable.vue'
-import ProjectRemarkFields from '../components/form/ProjectRemarkFields.vue'
-import ProjectAttachmentPanel from '../components/form/ProjectAttachmentPanel.vue'
+import ProjectFormSections from '../components/form/ProjectFormSections.vue'
 import ProjectDetailSummaryCards from '../components/detail/ProjectDetailSummaryCards.vue'
 import ProjectDetailLedgerFilter from '../components/detail/ProjectDetailLedgerFilter.vue'
 import ProjectDetailSimpleTable from '../components/detail/ProjectDetailSimpleTable.vue'
@@ -255,6 +245,14 @@ function go(path: string): void {
   router.push({ path, query: { projectId: projectId.value } })
 }
 
+function onBack(): void {
+  if (window.history.length > 1) {
+    router.back()
+    return
+  }
+  router.push({ path: '/project/index', query: { type: '1' } })
+}
+
 /** 同路由仅 query.projectId / isScan 变化时组件不会重建，必须监听并全量重载（铁律 5） */
 watch([projectId, isScan], () => {
   void init()
@@ -271,6 +269,7 @@ onMounted(() => {
       <div class="detail-header">
         <span class="detail-title">项目详情</span>
         <div class="detail-actions">
+          <el-button @click="onBack">返回</el-button>
           <el-button v-if="projectId" @click="recordVisible = true">修改记录</el-button>
           <el-button
             v-if="!readonly && activeTab === 'detail'"
@@ -314,29 +313,25 @@ onMounted(() => {
         </el-tab-pane>
 
         <el-tab-pane label="项目详情" name="detail">
-          <ProjectBaseInfoFields
+          <ProjectFormSections
             v-model:other-project-cate="otherProjectCate"
             v-model:is-other-project="isOtherProject"
+            v-model:persons="persons"
+            v-model:price-changes="priceChanges"
+            v-model:outputs="outputs"
+            v-model:materials="materials"
+            v-model:atts="atts"
+            :project-id="projectId"
             :readonly="readonly"
             :provinces="provinces"
             :cities="cities"
             @province-change="handleProvinceChange"
           />
-          <ProjectBidTeamFields :readonly="readonly" />
-          <ProjectContentFields :readonly="readonly" />
-          <ProjectFinanceFields :readonly="readonly" />
-          <ProjectBudgetFields :readonly="readonly" />
-          <ProjectPersonTable v-model="persons" :readonly="readonly" />
-          <ProjectPriceChangeTable v-model="priceChanges" :readonly="readonly" />
-          <ProjectOutputTable v-model="outputs" :readonly="readonly" />
-          <ProjectMaterialCostTable v-model="materials" :readonly="readonly" />
-          <ProjectRemarkFields :readonly="readonly" />
-          <ProjectAttachmentPanel :key="projectId" v-model="atts" :readonly="readonly" />
         </el-tab-pane>
 
         <el-tab-pane label="保证金查询" name="deposit">
           <div class="tab-toolbar">
-            <el-button type="success" @click="detailData.exportDeposit()">导出</el-button>
+            <el-button @click="detailData.exportDeposit()">导出</el-button>
           </div>
           <ProjectDetailSimpleTable
             :columns="PROJECT_DEPOSIT_COLUMNS"
@@ -351,7 +346,7 @@ onMounted(() => {
 
         <el-tab-pane label="合同台账查询" name="contract">
           <div class="tab-toolbar">
-            <el-button type="success" @click="detailData.exportContract(projectId)">导出</el-button>
+            <el-button @click="detailData.exportContract(projectId)">导出</el-button>
           </div>
           <ProjectDetailContractTable
             :rows="detailData.contractPage.list"
@@ -377,7 +372,7 @@ onMounted(() => {
 
         <el-tab-pane label="项目资金台账查询" name="account">
           <div class="tab-toolbar">
-            <el-button type="success" @click="detailData.exportAccount()">导出</el-button>
+            <el-button @click="detailData.exportAccount()">导出</el-button>
           </div>
           <ProjectDetailSimpleTable
             :columns="PROJECT_ACCOUNT_COLUMNS"

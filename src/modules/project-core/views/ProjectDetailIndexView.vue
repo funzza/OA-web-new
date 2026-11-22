@@ -111,7 +111,7 @@ onMounted(() => {
               }}</el-button>
             </template>
             <template v-else-if="column.key === 'operation'">
-              <el-button type="success" link size="small" @click="onView(row.projectId, '0')"
+              <el-button type="primary" link size="small" @click="onView(row.projectId, '0')"
                 >查看项目</el-button
               >
               <el-button type="primary" link size="small" @click="onView(row.projectId, '1')"
@@ -130,9 +130,7 @@ onMounted(() => {
           :current-page="pageInfo.pageNo"
           :page-size="pageInfo.pageSize"
           :total="pageInfo.total"
-          layout="prev, pager, next, jumper, total"
-          prev-text="上页"
-          next-text="下页"
+          layout="total, prev, pager, next, jumper"
           @current-change="onPageChange"
         />
       </div>

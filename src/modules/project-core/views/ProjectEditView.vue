@@ -35,17 +35,7 @@ import {
   validateProjectPriceRows
 } from '../composables/useProjectCorePure'
 import type { ProjectAreaItem } from '../types'
-import ProjectBaseInfoFields from '../components/form/ProjectBaseInfoFields.vue'
-import ProjectBidTeamFields from '../components/form/ProjectBidTeamFields.vue'
-import ProjectContentFields from '../components/form/ProjectContentFields.vue'
-import ProjectFinanceFields from '../components/form/ProjectFinanceFields.vue'
-import ProjectBudgetFields from '../components/form/ProjectBudgetFields.vue'
-import ProjectPersonTable from '../components/form/ProjectPersonTable.vue'
-import ProjectPriceChangeTable from '../components/form/ProjectPriceChangeTable.vue'
-import ProjectOutputTable from '../components/form/ProjectOutputTable.vue'
-import ProjectMaterialCostTable from '../components/form/ProjectMaterialCostTable.vue'
-import ProjectRemarkFields from '../components/form/ProjectRemarkFields.vue'
-import ProjectAttachmentPanel from '../components/form/ProjectAttachmentPanel.vue'
+import ProjectFormSections from '../components/form/ProjectFormSections.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -178,6 +168,14 @@ async function onSave(): Promise<void> {
   }
 }
 
+function onBack(): void {
+  if (window.history.length > 1) {
+    router.back()
+    return
+  }
+  router.push({ path: '/project/index', query: { type: '1' } })
+}
+
 watch([projectId, isScan], () => {
   void init()
 })
@@ -192,26 +190,27 @@ onMounted(() => {
     <el-card class="project-edit-card">
       <div class="project-edit-header">
         <span class="project-edit-title">项目登记</span>
-        <el-button v-if="!isScan" type="primary" :loading="saving" @click="onSave">保存</el-button>
+        <div class="project-edit-actions">
+          <el-button @click="onBack">返回</el-button>
+          <el-button v-if="!isScan" type="primary" :loading="saving" @click="onSave"
+            >保存</el-button
+          >
+        </div>
       </div>
-      <ProjectBaseInfoFields
+      <ProjectFormSections
         v-model:other-project-cate="otherProjectCate"
         v-model:is-other-project="isOtherProject"
+        v-model:persons="persons"
+        v-model:price-changes="priceChanges"
+        v-model:outputs="outputs"
+        v-model:materials="materials"
+        v-model:atts="atts"
+        :project-id="projectId"
         :readonly="isScan"
         :provinces="provinces"
         :cities="cities"
         @province-change="handleProvinceChange"
       />
-      <ProjectBidTeamFields :readonly="isScan" />
-      <ProjectContentFields :readonly="isScan" />
-      <ProjectFinanceFields :readonly="isScan" />
-      <ProjectBudgetFields :readonly="isScan" />
-      <ProjectPersonTable v-model="persons" :readonly="isScan" />
-      <ProjectPriceChangeTable v-model="priceChanges" :readonly="isScan" />
-      <ProjectOutputTable v-model="outputs" :readonly="isScan" />
-      <ProjectMaterialCostTable v-model="materials" :readonly="isScan" />
-      <ProjectRemarkFields :readonly="isScan" />
-      <ProjectAttachmentPanel :key="projectId" v-model="atts" :readonly="isScan" />
     </el-card>
   </div>
 </template>
@@ -226,6 +225,11 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 12px;
+}
+
+.project-edit-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .project-edit-title {

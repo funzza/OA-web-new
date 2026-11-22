@@ -114,9 +114,7 @@ watch(
         :current-page="pageInfo.pageNo"
         :page-size="pageInfo.pageSize"
         :total="pageInfo.total"
-        layout="prev, pager, next, jumper, total"
-        prev-text="上页"
-        next-text="下页"
+        layout="total, prev, pager, next, jumper"
         @current-change="onPageChange"
       />
     </div>

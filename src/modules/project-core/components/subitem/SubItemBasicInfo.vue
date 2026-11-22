@@ -302,6 +302,10 @@ onMounted(async () => {
 </template>
 
 <style scoped lang="scss">
+.subitem-basic-info :deep(.el-date-editor.el-input) {
+  width: 100%;
+  --el-date-editor-width: 100%;
+}
 .region-row {
   display: flex;
   gap: 12px;

@@ -207,7 +207,7 @@ onMounted(() => {
     />
     <div class="project-list-toolbar card">
       <div class="toolbar-actions">
-        <el-button type="success" @click="onExport">导出</el-button>
+        <el-button @click="onExport">导出</el-button>
         <el-button v-if="maintain" v-permission="'project:build:save'" type="primary" @click="onAdd"
           >新增</el-button
         >

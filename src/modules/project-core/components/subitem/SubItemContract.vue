@@ -248,9 +248,7 @@ onMounted(() => {
         :current-page="tablePage.pageNo"
         :page-size="tablePage.pageSize"
         :total="tablePage.total"
-        layout="prev, pager, next, jumper, total"
-        prev-text="上页"
-        next-text="下页"
+        layout="total, prev, pager, next, jumper"
         @current-change="onPageChange"
       />
     </div>

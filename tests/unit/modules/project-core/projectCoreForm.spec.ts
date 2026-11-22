@@ -397,7 +397,10 @@ describe('ProjectEditView 立项编辑与路由切换全字段重置', () => {
     expect(rowsOf(wrapper, 'ProjectAttachmentPanel')).toHaveLength(1)
 
     const updateSpy = vi.spyOn(projectCoreApi, 'updateProjectApi').mockResolvedValue(undefined)
-    await wrapper.find('.project-edit-header button').trigger('click')
+    const saveButton = wrapper
+      .findAll('.project-edit-header button')
+      .find((button) => button.text().includes('保存'))
+    await saveButton?.trigger('click')
     await flushPromises()
     const payload = updateSpy.mock.calls[0]?.[0]
     expect(payload?.projectBase.projectId).toBe('1002')

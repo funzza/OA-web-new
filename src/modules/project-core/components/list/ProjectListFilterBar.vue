@@ -63,7 +63,7 @@ function onEndChange(value: string | null): void {
       />
       <el-button type="primary" @click="emit('search')">查询</el-button>
       <el-button @click="emit('reset')">重置</el-button>
-      <el-button type="success" plain @click="showAdvanced = !showAdvanced">{{
+      <el-button @click="showAdvanced = !showAdvanced">{{
         showAdvanced ? '收起筛选' : '高级筛选'
       }}</el-button>
     </div>

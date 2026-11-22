@@ -40,7 +40,7 @@
 }
 
 .project-form-label {
-  flex: 0 0 148px;
+  flex: 0 0 208px;
   padding-right: 12px;
   text-align: right;
   font-size: var(--font-size-small);
@@ -64,6 +64,11 @@
 .project-form-control .el-select,
 .project-form-control .el-date-editor {
   width: 100%;
+}
+
+.project-form-control :deep(.el-date-editor.el-input) {
+  width: 100%;
+  --el-date-editor-width: 100%;
 }
 
 .project-form-readonly-text {
