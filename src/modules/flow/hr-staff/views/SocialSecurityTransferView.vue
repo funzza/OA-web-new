@@ -23,6 +23,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import SocialSecurityInsuranceTable from '../components/regular-social/SocialSecurityInsuranceTable.vue'
+import { HR_STAFF_IMPORTANCE_OPTIONS, formatDisplayWfTitle } from '../composables/hrStaffProgress'
 import { useSocialSecurityTransferForm } from '../composables/useSocialSecurityTransferForm'
 import { resolveInsuranceLabel } from '../composables/socialSecurityPure'
 
@@ -39,6 +40,8 @@ const {
   shellActions,
   actionController,
   isFormEdit,
+  sectionStatus,
+  saveHint,
   defWfTitle,
   addInsuranceRow,
   removeInsuranceRow,
@@ -92,11 +95,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     key: 'importance',
     label: '紧急程度',
     type: 'select',
-    options: [
-      { label: '普通', value: '0' },
-      { label: '紧急', value: '1' },
-      { label: '特急', value: '2' }
-    ]
+    options: HR_STAFF_IMPORTANCE_OPTIONS
   },
   { key: 'applyManName', label: '申请人', readonly: true },
   { key: 'orgName', label: '申请部门', readonly: true },
@@ -174,6 +173,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -201,6 +202,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="包含流程标题、申请信息与办理类型"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -210,7 +212,7 @@ function onFieldChange(key: string, value: unknown) {
       >
         <!-- 流程标题恒为只读，展示 defWfTitle（旧 41 行绑定 defWfTitle） -->
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defWfTitle) }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -221,6 +223,7 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="社保增、减员信息"
       subtitle="包含人员社保基数、险种明细与办理时间"
+      :status="sectionStatus['section-social']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -250,7 +253,13 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
   </FlowShell>

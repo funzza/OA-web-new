@@ -15,6 +15,7 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import RelevanceFlowSection from '../components/regular-social/RelevanceFlowSection.vue'
+import { HR_STAFF_IMPORTANCE_OPTIONS, formatDisplayWfTitle } from '../composables/hrStaffProgress'
 import { useRegularWorkerForm } from '../composables/useRegularWorkerForm'
 
 const route = useRoute()
@@ -29,6 +30,8 @@ const {
   shellActions,
   actionController,
   isFormEdit,
+  sectionStatus,
+  saveHint,
   isHRProcessTache,
   defWfTitle,
   openProjectDialog,
@@ -77,11 +80,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     key: 'importance',
     label: '紧急程度',
     type: 'select',
-    options: [
-      { label: '普通', value: '0' },
-      { label: '紧急', value: '1' },
-      { label: '特急', value: '2' }
-    ]
+    options: HR_STAFF_IMPORTANCE_OPTIONS
   }
 ])
 
@@ -143,6 +142,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -170,6 +171,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="包含流程标题与紧急程度"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -179,7 +181,7 @@ function onFieldChange(key: string, value: unknown) {
       >
         <!-- 流程标题恒为只读，展示 defWfTitle（旧 44 行绑定 defWfTitle） -->
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defWfTitle) }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -190,6 +192,7 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="转正申请信息"
       subtitle="入职记录关联、所在项目与试用期信息"
+      :status="sectionStatus['section-apply']"
     >
       <!-- 员工入职记录（关联求职申请）：旧 63-97 行，仅非编辑态展示 -->
       <RelevanceFlowSection
@@ -236,7 +239,13 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
 

@@ -19,7 +19,7 @@ import {
   submitRecruitApi
 } from '@/api/flow/hr-staff'
 import type { UploadedFileItem } from '@/api/file'
-import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
+import type { FlowFieldSchema } from '@/flow/types'
 import {
   applyProjectSelection,
   clearProjectSelection,
@@ -28,7 +28,14 @@ import {
 } from '../types'
 import { useHrStaffFlowBase, type HrStaffFormMeta } from './useHrStaffFlowBase'
 import {
+  HR_STAFF_IMPORTANCE_OPTIONS,
+  computeRecruitApplyProgress,
+  normalizeImportanceValue
+} from './hrStaffProgress'
+import {
+  RECRUIT_APPLY_INSTRUCTIONS,
   RECRUIT_APPLY_REQUIRED_RULES,
+  RECRUIT_APPLY_SECTIONS,
   RECRUIT_JOB_CATEGORY_OPTIONS,
   RECRUIT_REQUIRE_AGE_OPTIONS,
   RECRUIT_REQUIRE_EDUCATION_OPTIONS,
@@ -83,21 +90,7 @@ export type RecruitApplyFormData = HrStaffFormMeta & {
   projectName: string
 }
 
-/** 紧急程度选项（旧 form.importance 默认 '1'，旧模板未渲染控件，新框架按请假申请先例渲染） */
-const IMPORTANCE_OPTIONS: Array<{ label: string; value: string }> = [
-  { label: '普通', value: '0' },
-  { label: '紧急', value: '1' },
-  { label: '特急', value: '2' }
-]
-
-/** 用表说明（旧 RecruitApply.vue:244-256） */
-export const RECRUIT_APPLY_INSTRUCTIONS: string[] = [
-  '基层岗位（专员级）招聘周期：1个月；',
-  '中层岗位（部门正副职）、中级专业性人才招聘周期：1-2个月；',
-  '高层岗位（中心正副职、副总级）、高级专业性人才招聘周期：2-3个月；',
-  '（实际情况可根据岗位的需求紧急程度进行小幅度调整）',
-  '招聘执行人根据以上招聘要求进行招聘，并向岗位复试人提供符合以上要求的不少于3位候选人，若岗位复试人均不予聘用则进入下一个招聘周期。'
-]
+export { RECRUIT_APPLY_INSTRUCTIONS }
 
 function createDefaultForm(): RecruitApplyFormData {
   return {
@@ -181,7 +174,13 @@ export function useRecruitApplyForm() {
       readonly: true,
       placeholder: defaultWfTitle.value
     },
-    { key: 'importance', label: '紧急程度', type: 'select', span: 2, options: IMPORTANCE_OPTIONS }
+    {
+      key: 'importance',
+      label: '紧急程度',
+      type: 'select',
+      span: 2,
+      options: HR_STAFF_IMPORTANCE_OPTIONS
+    }
   ])
 
   const applicantFields = computed<FlowFieldSchema[]>(() => [
@@ -276,28 +275,17 @@ export function useRecruitApplyForm() {
     ]
   })
 
-  const sections: FlowSectionItem[] = [
-    { id: 'section-base', number: '01', title: '流程基础信息', subtitle: '流程标题与紧急程度' },
-    {
-      id: 'section-applicant',
-      number: '02',
-      title: '招聘申请基本信息',
-      subtitle: '招聘岗位与期望到岗时间'
-    },
-    {
-      id: 'section-requirement',
-      number: '03',
-      title: '招聘要求',
-      subtitle: '性别、年龄、学历与岗位职责等要求'
-    },
-    {
-      id: 'section-project',
-      number: '04',
-      title: '项目关联',
-      subtitle: '与项目相关时选择相应项目'
-    },
-    { id: 'section-attach', number: '05', title: '附件区域', subtitle: '相关附件上传与查看' }
-  ]
+  const sections = RECRUIT_APPLY_SECTIONS
+
+  const progressState = computed(() =>
+    computeRecruitApplyProgress({
+      form,
+      attachCount: attaches.value.length,
+      state: flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
 
   function resetFormState() {
     Object.assign(form, createDefaultForm())
@@ -318,7 +306,7 @@ export function useRecruitApplyForm() {
     mergeFormValues(form, wfBaseMsg)
     mergeFormValues(form, recruitExtend)
 
-    if (form.importance != null && form.importance !== '') form.importance = String(form.importance)
+    form.importance = normalizeImportanceValue(form.importance)
     if (form.requireSex != null && form.requireSex !== '') form.requireSex = Number(form.requireSex)
     if (form.requireAge != null && form.requireAge !== '') form.requireAge = Number(form.requireAge)
     if (form.requireEducation != null && form.requireEducation !== '') {
@@ -440,6 +428,8 @@ export function useRecruitApplyForm() {
     requirementFields,
     projectFields,
     sections,
+    sectionStatus,
+    saveHint,
     flowState,
     isFormEdit,
     shellActions,

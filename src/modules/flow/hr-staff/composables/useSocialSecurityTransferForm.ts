@@ -32,6 +32,7 @@ import {
   type HrStaffInsuranceRow,
   type SocialSecurityFormModel
 } from './socialSecurityPure'
+import { computeSocialSecurityProgress } from './hrStaffProgress'
 import { extractSavedWfInstId } from './regularSocialPure'
 import type { HrStaffInsuranceKey } from '../types'
 
@@ -64,6 +65,16 @@ export function useSocialSecurityTransferForm() {
   const selected = computed<HrStaffInsuranceKey[]>(() =>
     collectSelectedInsuranceKeys(insuranceRows.value)
   )
+
+  const progressState = computed(() =>
+    computeSocialSecurityProgress({
+      form,
+      attachCount: attachs.value.length,
+      state: flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
 
   /** 缴费公司下拉选项：显示 valueName、取值 keyValue（旧 511-514） */
   const companyOptions = computed(() => buildPayCompanyOptions(companyList.value))
@@ -203,6 +214,8 @@ export function useSocialSecurityTransferForm() {
     shellActions,
     actionController,
     isFormEdit,
+    sectionStatus,
+    saveHint,
     defWfTitle,
     addInsuranceRow,
     removeInsuranceRow,

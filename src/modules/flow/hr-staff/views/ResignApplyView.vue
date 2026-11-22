@@ -10,6 +10,8 @@
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -38,6 +40,7 @@
       :number="sectionNumberOf('section-base')"
       title="离职申请单"
       subtitle="发起人离职信息、离职类型与离职原因"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :fields="baseFields"
@@ -46,7 +49,7 @@
         @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defWfTitle) }}</span>
         </template>
 
         <template #field-project>
@@ -112,7 +115,7 @@
               <el-option label="是" value="1" />
               <el-option label="否" value="0" />
             </el-select>
-            <el-button size="small" :disabled="form.haveCertificate === '0'" @click="addLicence">
+            <el-button size="small" :disabled="form.haveCertificate !== '1'" @click="addLicence">
               选择证照
             </el-button>
           </div>
@@ -140,6 +143,7 @@
       :number="sectionNumberOf('section-licences')"
       title="在公司注册的证照信息"
       subtitle="发起人在公司注册的证照清单"
+      :status="sectionStatus['section-licences']"
     >
       <ResignLicenceTable
         :licences="licences"
@@ -155,6 +159,7 @@
       :number="sectionNumberOf('section-attach')"
       title="离职申请表"
       subtitle="请上传《离职申请表》附件"
+      :status="sectionStatus['section-attach']"
     >
       <ResignAttachUpload
         :model-value="attach"
@@ -170,6 +175,7 @@
       :number="sectionNumberOf('section-handover')"
       title="交接汇总"
       subtitle="各部门交接结果（只读）"
+      :status="sectionStatus['section-handover']"
     >
       <HandoverSummarySection :forms="exchangeForms" />
     </FlowSection>
@@ -264,7 +270,6 @@ import { computed } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
-import type { FlowFieldSchema } from '@/flow/types'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import CertExchangeDialog from '../components/resign/CertExchangeDialog.vue'
 import CertFeeExchangeDialog from '../components/resign/CertFeeExchangeDialog.vue'
@@ -276,6 +281,7 @@ import ResignLicenceTable from '../components/resign/ResignLicenceTable.vue'
 import ResignLicenceSelectDialog from '../components/resign/ResignLicenceSelectDialog.vue'
 import ResignAttachUpload from '../components/resign/ResignAttachUpload.vue'
 import HandoverSummarySection from '../components/resign/HandoverSummarySection.vue'
+import { buildResignBaseFields, formatDisplayWfTitle } from '../composables/hrStaffProgress'
 import { HANDOVER_TACHE_MAP, isOtherDimissionType } from '../composables/resignPure'
 import { useResignApplyForm } from '../composables/useResignApplyForm'
 import { HR_STAFF_DIMISSION_TYPE_OPTIONS } from '../types'
@@ -287,6 +293,8 @@ const {
   licences,
   exchangeForms,
   sections,
+  sectionStatus,
+  saveHint,
   isFormEdit,
   showCertificateRow,
   handoverSummaryVisible,
@@ -327,54 +335,13 @@ const {
 
 const dimissionTypeOptions = HR_STAFF_DIMISSION_TYPE_OPTIONS
 
-const baseFields = computed<FlowFieldSchema[]>(() => {
-  const fields: FlowFieldSchema[] = [
-    { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 },
-    { key: 'applyManName', label: '申请人', readonly: true },
-    { key: 'applyDate', label: '申请日期', readonly: true },
-    { key: 'orgName', label: '所在部门', readonly: true },
-    { key: 'stationName', label: '所在岗位', readonly: true }
-  ]
-  // 旧 :78-90：编辑态或已关联项目时展示关联项目行
-  if (isFormEdit.value || String(form.projectId ?? '') !== '') {
-    fields.push({
-      key: 'projectName',
-      label: '关联项目',
-      span: 2,
-      slotName: 'field-project',
-      readonly: !isFormEdit.value
-    })
-  }
-  fields.push(
-    { key: 'hireDate', label: '入职日期', required: true, slotName: 'field-hireDate' },
-    {
-      key: 'expectedDepartureTime',
-      label: '预计离职日期',
-      required: true,
-      slotName: 'field-expectedDepartureTime'
-    },
-    { key: 'dimissionTypeName', label: '离职类型', required: true, slotName: 'field-dimissionType' }
-  )
-  // 旧 :120-132：归档态与审批办理态隐藏「是否有证书在公司注册」
-  if (showCertificateRow.value) {
-    fields.push({
-      key: 'haveCertificate',
-      label: '是否有证书在公司注册',
-      required: true,
-      slotName: 'field-haveCertificate'
-    })
-  }
-  fields.push({
-    key: 'cause',
-    label: '离职原因',
-    type: 'textarea',
-    span: 2,
-    rows: 3,
-    required: true,
-    placeholder: '请输入离职原因..'
+const baseFields = computed(() =>
+  buildResignBaseFields({
+    isFormEdit: isFormEdit.value,
+    projectId: form.projectId,
+    showCertificateRow: showCertificateRow.value
   })
-  return fields
-})
+)
 
 function sectionNumberOf(id: string): string {
   const index = sections.value.findIndex((item) => item.id === id)

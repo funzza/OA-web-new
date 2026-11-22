@@ -14,6 +14,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import JobWorkExperienceSection from '../components/job-recruit/JobWorkExperienceSection.vue'
+import { formatDisplayWfTitle } from '../composables/hrStaffProgress'
 import { useJobApplyForm } from '../composables/useJobApplyForm'
 
 const {
@@ -29,6 +30,8 @@ const {
   projectFields,
   suggestFields,
   sections,
+  sectionStatus,
+  saveHint,
   flowState,
   isFormEdit,
   shellActions,
@@ -61,6 +64,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -83,7 +88,13 @@ function onFieldChange(key: string, value: unknown) {
     @print="handlePrint"
   >
     <!-- 区块 01: 流程基础信息 -->
-    <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题与紧急程度">
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程基础信息"
+      subtitle="流程标题与紧急程度"
+      :status="sectionStatus['section-base']"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="baseFields"
@@ -91,7 +102,7 @@ function onFieldChange(key: string, value: unknown) {
         @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defaultWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -102,6 +113,7 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="求职者基本信息"
       subtitle="求职者信息与应聘岗位"
+      :status="sectionStatus['section-candidate']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -117,6 +129,7 @@ function onFieldChange(key: string, value: unknown) {
       number="03"
       title="项目关联"
       subtitle="是否与项目相关及关联项目"
+      :status="sectionStatus['section-project']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -136,12 +149,23 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 04: 工作经历 -->
-    <FlowSection id="section-experience" number="04" title="工作经历" subtitle="两段工作经历信息">
+    <FlowSection
+      id="section-experience"
+      number="04"
+      title="工作经历"
+      subtitle="两段工作经历信息"
+      :status="sectionStatus['section-experience']"
+    >
       <JobWorkExperienceSection :form="form" :is-form-edit="isFormEdit" @change="onFieldChange" />
     </FlowSection>
 
     <!-- 区块 05: 申请人意见 -->
-    <FlowSection id="section-suggest" number="05" title="申请人意见">
+    <FlowSection
+      id="section-suggest"
+      number="05"
+      title="申请人意见"
+      :status="sectionStatus['section-suggest']"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="suggestFields"
@@ -151,7 +175,13 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 06: 附件区域 -->
-    <FlowSection id="section-attach" number="06" title="附件区域" subtitle="相关附件上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="06"
+      title="附件区域"
+      subtitle="相关附件上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
   </FlowShell>

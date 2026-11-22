@@ -12,6 +12,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
+import { formatDisplayWfTitle } from '../composables/hrStaffProgress'
 import { useStaffContractSignForm } from '../composables/useStaffContractSignForm'
 import ContractRowsSection from '../components/entry-contract-sign/ContractRowsSection.vue'
 import SealSelectDialog from '../components/entry-contract-sign/SealSelectDialog.vue'
@@ -22,6 +23,8 @@ const {
   form,
   defWfTitle,
   isFormEdit,
+  sectionStatus,
+  saveHint,
   flowState,
   shellActions,
   actionController,
@@ -103,6 +106,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -130,6 +135,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题、申请人与签署对象"
+      :status="sectionStatus['section-base']"
     >
       <template #extra>
         <el-button
@@ -149,11 +155,11 @@ function onFieldChange(key: string, value: unknown) {
         @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defWfTitle) }}</span>
         </template>
         <template #field-signByStaffName>
           <div class="picker-group">
-            <el-input :model-value="form.signByStaffName" readonly placeholder="请选签署对象" />
+            <el-input :model-value="form.signByStaffName" readonly placeholder="请选择签署对象" />
             <el-button :disabled="!isFormEdit" @click="staffPickerVisible = true"
               >选择员工</el-button
             >
@@ -168,6 +174,7 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="签署合同/协议"
       subtitle="合同有效期、类别与附件用印"
+      :status="sectionStatus['section-contract']"
     >
       <ContractRowsSection
         :rows="contractInfos"

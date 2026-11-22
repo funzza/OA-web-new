@@ -28,6 +28,11 @@ import {
 } from '../types'
 import { useHrStaffFlowBase, type HrStaffFormMeta } from './useHrStaffFlowBase'
 import {
+  HR_STAFF_IMPORTANCE_OPTIONS,
+  computeJobApplyProgress,
+  normalizeImportanceValue
+} from './hrStaffProgress'
+import {
   JOB_APPLY_IS_PROJECT_OPTIONS,
   JOB_APPLY_MAX_EDUCATION_OPTIONS,
   JOB_APPLY_REQUIRED_RULES,
@@ -84,13 +89,6 @@ export type JobApplyFormData = HrStaffFormMeta & {
   projectId: string
   projectName: string
 }
-
-/** 紧急程度选项（旧 form.importance 默认 '1'，旧模板未渲染控件，新框架按请假申请先例渲染） */
-const IMPORTANCE_OPTIONS: Array<{ label: string; value: string }> = [
-  { label: '普通', value: '0' },
-  { label: '紧急', value: '1' },
-  { label: '特急', value: '2' }
-]
 
 function createDefaultForm(): JobApplyFormData {
   return {
@@ -177,7 +175,13 @@ export function useJobApplyForm() {
       readonly: true,
       placeholder: defaultWfTitle.value
     },
-    { key: 'importance', label: '紧急程度', type: 'select', span: 2, options: IMPORTANCE_OPTIONS }
+    {
+      key: 'importance',
+      label: '紧急程度',
+      type: 'select',
+      span: 2,
+      options: HR_STAFF_IMPORTANCE_OPTIONS
+    }
   ])
 
   const candidateFields = computed<FlowFieldSchema[]>(() => [
@@ -260,6 +264,16 @@ export function useJobApplyForm() {
     { id: 'section-attach', number: '06', title: '附件区域', subtitle: '相关附件上传与查看' }
   ]
 
+  const progressState = computed(() =>
+    computeJobApplyProgress({
+      form,
+      attachCount: attachs.value.length,
+      state: flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
+
   function resetFormState() {
     Object.assign(form, createDefaultForm())
     attachs.value = []
@@ -279,9 +293,7 @@ export function useJobApplyForm() {
     mergeFormValues(form, wfBaseMsg)
     mergeFormValues(form, jobApply)
 
-    if (form.importance !== '' && form.importance !== null && form.importance !== undefined) {
-      form.importance = String(form.importance)
-    }
+    form.importance = normalizeImportanceValue(form.importance)
     if (form.sex !== '' && form.sex !== null && form.sex !== undefined) {
       form.sex = String(form.sex)
     }
@@ -409,6 +421,8 @@ export function useJobApplyForm() {
     projectFields,
     suggestFields,
     sections,
+    sectionStatus,
+    saveHint,
     flowState,
     isFormEdit,
     shellActions,

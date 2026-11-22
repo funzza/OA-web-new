@@ -36,6 +36,7 @@ import {
   normalizeEnumText,
   type FormCheckResult
 } from './regularSocialPure'
+import { normalizeImportanceValue } from './hrStaffProgress'
 
 /** 社保增、减员表单模型（键集合与旧 SocialSecurityTransfer.vue:283-413 的 form 一致） */
 export type SocialSecurityFormModel = {
@@ -290,7 +291,7 @@ export function mergeSocialSecurityDetail(
 ): void {
   mergeKnownKeys(form, detail.wfBaseMsg)
   mergeKnownKeys(form, detail.socialSecurityTransfer)
-  form.importance = normalizeEnumText(form.importance)
+  form.importance = normalizeImportanceValue(form.importance)
   form.type = normalizeEnumText(form.type)
   form.relatedCompany = normalizeEnumText(form.relatedCompany)
   form.applyDate = formatDateText(form.applyDate)

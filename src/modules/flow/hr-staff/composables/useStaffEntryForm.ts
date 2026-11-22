@@ -41,6 +41,7 @@ import {
   validateContractRows,
   validateStaffEntryFields
 } from '../components/entry-contract-sign/entryContractSignPure'
+import { computeStaffEntryProgress, normalizeImportanceValue } from './hrStaffProgress'
 import { formatDateText } from '../types'
 
 /** 员工入职表单模型（旧 StaffEntryApply.vue:442-633 逐字段，键名与提交载荷零改动） */
@@ -157,6 +158,16 @@ export function useStaffEntryForm() {
     })
   )
 
+  const progressState = computed(() =>
+    computeStaffEntryProgress({
+      form,
+      contractInfos: contract.contractInfos.value,
+      state: base.flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
+
   function resolveStationName(): string {
     const station = postList.value.find((item) => String(item.stationId) === String(form.stationId))
     return station?.shortName ?? ''
@@ -254,9 +265,7 @@ export function useStaffEntryForm() {
         detail.staffBaseExtend,
         detail.staffEntryApplyExtend
       )
-      if (form.importance !== '' && form.importance !== null && form.importance !== undefined) {
-        form.importance = String(form.importance)
-      }
+      form.importance = normalizeImportanceValue(form.importance)
       if (form.sex !== '' && form.sex !== null && form.sex !== undefined) {
         form.sex = Number(form.sex)
       }
@@ -428,6 +437,8 @@ export function useStaffEntryForm() {
     form,
     defWfTitle,
     isFormEdit,
+    sectionStatus,
+    saveHint,
     flowState: base.flowState,
     shellActions: base.shellActions,
     actionController: base.actionController,

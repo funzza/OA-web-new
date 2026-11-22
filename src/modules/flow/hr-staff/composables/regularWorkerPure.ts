@@ -18,12 +18,8 @@ import type {
   RegularWorkerSavePayload
 } from '@/api/flow/hr-staff'
 import { HR_STAFF_WF_CODES, formatDateText, toTimeStamp } from '../types'
-import {
-  isEmptyFieldValue,
-  mergeKnownKeys,
-  normalizeEnumText,
-  type FormCheckResult
-} from './regularSocialPure'
+import { isEmptyFieldValue, mergeKnownKeys, type FormCheckResult } from './regularSocialPure'
+import { normalizeImportanceValue } from './hrStaffProgress'
 
 /** 员工转正表单模型（键集合与旧 RegularWorkerApply.vue:284-390 的 form 完全一致） */
 export type RegularWorkerFormModel = {
@@ -179,7 +175,7 @@ export function mergeRegularWorkerDetail(
 ): void {
   mergeKnownKeys(form, detail.wfBaseMsg)
   mergeKnownKeys(form, detail.regularWorkerExtend)
-  form.importance = normalizeEnumText(form.importance)
+  form.importance = normalizeImportanceValue(form.importance)
   form.applyDate = formatDateText(form.applyDate)
   form.hireDate = formatDateText(form.hireDate)
   form.probationPeriodEndDate = formatDateText(form.probationPeriodEndDate)

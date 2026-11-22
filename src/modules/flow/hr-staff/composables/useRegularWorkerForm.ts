@@ -31,6 +31,7 @@ import {
   validateRegularWorkerForm,
   type RegularWorkerFormModel
 } from './regularWorkerPure'
+import { computeRegularWorkerProgress } from './hrStaffProgress'
 import { extractSavedWfInstId, isEmptyFieldValue } from './regularSocialPure'
 
 /** 旧 RegularWorkerApply.vue:405 硬编码的人事部机构 ID（HRProcess 环节改关联入职记录用） */
@@ -52,6 +53,16 @@ export function useRegularWorkerForm() {
   const defWfTitle = computed(() =>
     buildRegularWorkerDefWfTitle({ orgName: form.orgName, applyManName: form.applyManName })
   )
+
+  const progressState = computed(() =>
+    computeRegularWorkerProgress({
+      form,
+      attachCount: attachs.value.length,
+      state: flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
 
   /**
    * 人事部机构用户在 HRProcess 环节可改关联入职记录
@@ -273,6 +284,8 @@ export function useRegularWorkerForm() {
     shellActions,
     actionController,
     isFormEdit,
+    sectionStatus,
+    saveHint,
     isHRProcessTache,
     defWfTitle,
     openProjectDialog,

@@ -14,6 +14,7 @@
 
 import type { UploadedFileItem } from '@/api/file'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type { FlowSectionItem } from '@/flow/types'
 import type {
   JobApplyEntity,
   JobApplySavePayload,
@@ -77,6 +78,39 @@ export const RECRUIT_REQUIRE_EDUCATION_OPTIONS: Array<{ label: string; value: nu
 export const RECRUIT_JOB_CATEGORY_OPTIONS: Array<{ label: string; value: number }> = [
   { label: '合同工', value: 0 },
   { label: '实习生', value: 1 }
+]
+
+/** 招聘申请-用表说明（旧 RecruitApply.vue:244-256） */
+export const RECRUIT_APPLY_INSTRUCTIONS: string[] = [
+  '基层岗位（专员级）招聘周期：1个月；',
+  '中层岗位（部门正副职）、中级专业性人才招聘周期：1-2个月；',
+  '高层岗位（中心正副职、副总级）、高级专业性人才招聘周期：2-3个月；',
+  '（实际情况可根据岗位的需求紧急程度进行小幅度调整）',
+  '招聘执行人根据以上招聘要求进行招聘，并向岗位复试人提供符合以上要求的不少于3位候选人，若岗位复试人均不予聘用则进入下一个招聘周期。'
+]
+
+/** 招聘申请-表单分节导航 */
+export const RECRUIT_APPLY_SECTIONS: FlowSectionItem[] = [
+  { id: 'section-base', number: '01', title: '流程基础信息', subtitle: '流程标题与紧急程度' },
+  {
+    id: 'section-applicant',
+    number: '02',
+    title: '招聘申请基本信息',
+    subtitle: '招聘岗位与期望到岗时间'
+  },
+  {
+    id: 'section-requirement',
+    number: '03',
+    title: '招聘要求',
+    subtitle: '性别、年龄、学历与岗位职责等要求'
+  },
+  {
+    id: 'section-project',
+    number: '04',
+    title: '项目关联',
+    subtitle: '与项目相关时选择相应项目'
+  },
+  { id: 'section-attach', number: '05', title: '附件区域', subtitle: '相关附件上传与查看' }
 ]
 
 /* ------------------------------------------------------------------ */

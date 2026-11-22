@@ -37,6 +37,7 @@ import {
   validateContractRows,
   validateSignByStaffId
 } from '../components/entry-contract-sign/entryContractSignPure'
+import { computeStaffContractSignProgress, normalizeImportanceValue } from './hrStaffProgress'
 import { formatDateText } from '../types'
 
 /** 员工合同签署表单模型（旧 StaffContractSignApply.vue:303-356 逐字段，键名与提交载荷零改动） */
@@ -113,6 +114,16 @@ export function useStaffContractSignForm() {
     })
   )
 
+  const progressState = computed(() =>
+    computeStaffContractSignProgress({
+      form,
+      contractInfos: contract.contractInfos.value,
+      state: base.flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
+
   /** 旧 :740-742 onStaffInputSelect */
   function onSignStaffConfirmed(staff: StaffItem | StaffItem[]) {
     // OaStaffPickerDialog 的 confirm 载荷为 StaffItem | StaffItem[]；本弹窗为单选，取首个
@@ -139,9 +150,7 @@ export function useStaffContractSignForm() {
   async function loadDetail(wfInstId: string) {
     const detail = await getStaffContractSignInfoApi(wfInstId)
     mergeDetailIntoForm(form, detail.wfBaseMsg, detail.staffContractSignApply)
-    if (form.importance !== '' && form.importance !== null && form.importance !== undefined) {
-      form.importance = String(form.importance)
-    }
+    form.importance = normalizeImportanceValue(form.importance)
     // 旧代码把后端时间戳原值赋给申请时间（只读态显示裸时间戳），此处规范化为 YYYY-MM-DD
     form.applyDate = formatDateText(form.applyDate as string)
     contract.contractInfos.value = mapDetailContractRows(detail.staffContractDtoList)
@@ -287,6 +296,8 @@ export function useStaffContractSignForm() {
     form,
     defWfTitle,
     isFormEdit,
+    sectionStatus,
+    saveHint,
     flowState: base.flowState,
     shellActions: base.shellActions,
     actionController: base.actionController,

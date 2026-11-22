@@ -28,6 +28,7 @@ import {
   type ResignApplyDetailResponse
 } from '@/api/flow/hr-staff'
 import type { UploadedFileItem } from '@/api/file'
+import { computeResignApplyProgress, normalizeImportanceValue } from './hrStaffProgress'
 import { useHrStaffFlowBase, extractSavedWfInstId } from './useHrStaffFlowBase'
 import {
   applyHandoverSummary,
@@ -88,40 +89,35 @@ export function useResignApplyForm() {
   )
   const defWfTitle = computed(() => buildResignDefWfTitle(form))
 
-  /** 表单分节导航（证照区块与交接汇总区块按状态动态出现） */
+  /** 表单分节导航（证照区块与交接汇总区块按状态动态出现，动态顺序编号避免跳号与撞号） */
   const sections = computed<FlowSectionItem[]>(() => {
-    const list: FlowSectionItem[] = [
-      {
-        id: 'section-base',
-        number: '01',
-        title: '离职申请单',
-        subtitle: '发起人离职信息与离职原因'
-      }
-    ]
-    if (licences.value.length > 0) {
-      list.push({
-        id: 'section-licences',
-        number: '02',
-        title: '在公司注册的证照信息',
-        subtitle: '发起人在公司注册的证照清单'
-      })
+    const list: FlowSectionItem[] = []
+    const pushSection = (id: string, title: string, subtitle: string) => {
+      list.push({ id, number: String(list.length + 1).padStart(2, '0'), title, subtitle })
     }
-    list.push({
-      id: 'section-attach',
-      number: '03',
-      title: '离职申请表',
-      subtitle: '请上传《离职申请表》附件'
-    })
+    pushSection('section-base', '离职申请单', '发起人离职信息与离职原因')
+    if (licences.value.length > 0) {
+      pushSection('section-licences', '在公司注册的证照信息', '发起人在公司注册的证照清单')
+    }
+    pushSection('section-attach', '离职申请表', '请上传《离职申请表》附件')
     if (handoverSummaryVisible.value) {
-      list.push({
-        id: 'section-handover',
-        number: '04',
-        title: '交接汇总',
-        subtitle: '各部门交接结果（只读）'
-      })
+      pushSection('section-handover', '交接汇总', '各部门交接结果（只读）')
     }
     return list
   })
+
+  const progressState = computed(() =>
+    computeResignApplyProgress({
+      form,
+      showCertificateRow: showCertificateRow.value,
+      licences: licences.value,
+      attach: attach.value,
+      handoverSummaryVisible: handoverSummaryVisible.value,
+      state: base.flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const saveHint = computed(() => progressState.value.saveHint)
 
   // 旧 ok 计算属性的副作用：haveCertificate === '0' 时清空证照（旧 :932-938）
   watch(
@@ -139,7 +135,7 @@ export function useResignApplyForm() {
         if (Object.prototype.hasOwnProperty.call(form, key)) Reflect.set(form, key, value)
       }
     }
-    if (form.importance != null && form.importance !== '') form.importance = String(form.importance)
+    form.importance = normalizeImportanceValue(form.importance)
     if (form.haveCertificate != null && form.haveCertificate !== '') {
       form.haveCertificate = String(form.haveCertificate)
     }
@@ -408,6 +404,8 @@ export function useResignApplyForm() {
     licences,
     exchangeForms,
     sections,
+    sectionStatus,
+    saveHint,
     isFormEdit,
     isHandOver,
     showCertificateRow,

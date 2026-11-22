@@ -14,6 +14,7 @@ import OaOrgSelectDialog from '@/components/org/OaOrgSelectDialog.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
 import { HR_STAFF_STAFF_ENTRY_SEX_OPTIONS, HR_STAFF_JOB_LEVEL_OPTIONS } from '../types'
+import { formatDisplayWfTitle } from '../composables/hrStaffProgress'
 import { useStaffEntryForm } from '../composables/useStaffEntryForm'
 import ContractRowsSection from '../components/entry-contract-sign/ContractRowsSection.vue'
 import SealSelectDialog from '../components/entry-contract-sign/SealSelectDialog.vue'
@@ -23,6 +24,8 @@ const {
   form,
   defWfTitle,
   isFormEdit,
+  sectionStatus,
+  saveHint,
   flowState,
   shellActions,
   actionController,
@@ -175,6 +178,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -202,6 +207,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题、申请人与员工状态"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -210,7 +216,7 @@ function onFieldChange(key: string, value: unknown) {
         @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defWfTitle) }}</span>
         </template>
         <template #field-staffState>
           <el-select
@@ -239,6 +245,7 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="员工基本信息"
       subtitle="员工档案、机构上级与职务岗位"
+      :status="sectionStatus['section-staff']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -254,7 +261,7 @@ function onFieldChange(key: string, value: unknown) {
         </template>
         <template #field-superior>
           <div class="picker-group">
-            <el-input :model-value="form.superior" readonly placeholder="请选员工上级" />
+            <el-input :model-value="form.superior" readonly placeholder="请选择员工上级" />
             <el-button :disabled="!isFormEdit" @click="staffPickerVisible = true"
               >选择上级</el-button
             >
@@ -306,6 +313,7 @@ function onFieldChange(key: string, value: unknown) {
       number="03"
       title="联系与户籍信息"
       subtitle="联系方式、户籍与证件信息"
+      :status="sectionStatus['section-contact']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -321,6 +329,7 @@ function onFieldChange(key: string, value: unknown) {
       number="04"
       title="入职签署合同/协议"
       subtitle="合同有效期、类别与附件用印"
+      :status="sectionStatus['section-contract']"
     >
       <ContractRowsSection
         :rows="contractInfos"
