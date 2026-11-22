@@ -3,7 +3,15 @@
  * 依据：docs/tasks/T-0003.md §3.6 及 docs/decisions.md (D15)
  */
 
-import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
+import { nextTick } from 'vue'
+import {
+  createRouter,
+  createWebHashHistory,
+  type NavigationFailure,
+  type RouteLocationNormalized,
+  type RouteRecordRaw,
+  type RouterScrollBehavior
+} from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppShell from '@/layouts/AppShell.vue'
 import LoginView from '@/modules/auth/views/LoginView.vue'
@@ -286,14 +294,113 @@ export const routes: RouteRecordRaw[] = [
   }
 ]
 
+/** 可能承担垂直滚动的内层内容容器选择器 */
+export const SCROLL_CONTAINER_SELECTORS = ['.content-area', '.app-main'] as const
+
+export interface RouterScrollHandlers {
+  scrollBehavior: RouterScrollBehavior
+  onAfterEach: (
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized,
+    failure?: NavigationFailure | void
+  ) => void
+}
+
+/** 复位外壳内层可能存在滚动偏移的容器（`.content-area` / `.app-main`） */
+export function resetScrollContainers(root: ParentNode = document): void {
+  for (const selector of SCROLL_CONTAINER_SELECTORS) {
+    const containers = root.querySelectorAll<HTMLElement>(selector)
+    for (const container of containers) {
+      container.scrollTop = 0
+      container.scrollLeft = 0
+    }
+  }
+}
+
+/** 将文档视口与内层滚动容器同步复位至顶部（兼容 window / documentElement / body / 内层容器） */
+export function resetViewportScroll(root?: ParentNode): void {
+  if (typeof document !== 'undefined') {
+    if (document.documentElement) {
+      document.documentElement.scrollTop = 0
+      document.documentElement.scrollLeft = 0
+    }
+    if (document.body) {
+      document.body.scrollTop = 0
+      document.body.scrollLeft = 0
+    }
+    resetScrollContainers(root ?? document)
+  }
+
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    try {
+      window.scrollTo({ top: 0, left: 0 })
+    } catch {
+      try {
+        window.scrollTo(0, 0)
+      } catch {
+        // 忽略受限运行环境不支持 window.scrollTo 的情况
+      }
+    }
+  }
+}
+
+/**
+ * 创建路由滚动管理处理器（W3-02 P1-1）：
+ * 1. 浏览器前进/后退存在 savedPosition 时优先保留原滚动位置，且 afterEach 兜底不覆盖；
+ * 2. 同路径仅 hash 变化时按 hash 锚点定位，同路径仅 query 变化保持当前位置；
+ * 3. 跨路径切换返回 { top: 0, left: 0 }，并在 afterEach nextTick 兜底复位视口与内层滚动容器。
+ */
+export function createRouterScrollHandlers(): RouterScrollHandlers {
+  let preservedFullPath: string | null = null
+
+  const scrollBehavior: RouterScrollBehavior = (to, from, savedPosition) => {
+    if (savedPosition) {
+      preservedFullPath = to.path !== from.path ? to.fullPath : null
+      return savedPosition
+    }
+    preservedFullPath = null
+
+    if (to.path === from.path) {
+      return to.hash ? { el: to.hash } : undefined
+    }
+
+    return { top: 0, left: 0 }
+  }
+
+  const onAfterEach = (
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized,
+    failure?: NavigationFailure | void
+  ): void => {
+    if (failure || to.path === from.path) {
+      return
+    }
+
+    void nextTick(() => {
+      if (preservedFullPath === to.fullPath) {
+        preservedFullPath = null
+        return
+      }
+      resetViewportScroll()
+    })
+  }
+
+  return { scrollBehavior, onAfterEach }
+}
+
+const routerScrollHandlers = createRouterScrollHandlers()
+
 export const router = createRouter({
   // 使用 hash 模式，确保同域部署与旧前端路由机制平滑承接
   history: createWebHashHistory(import.meta.env.BASE_URL),
   // 严禁开启 sensitive 与 strict，确保大小写兼容（LI-043 / D15）
   sensitive: false,
   strict: false,
+  scrollBehavior: routerScrollHandlers.scrollBehavior,
   routes
 })
+
+router.afterEach(routerScrollHandlers.onAfterEach)
 
 router.afterEach((to) => {
   let entName = '宏发路桥'
