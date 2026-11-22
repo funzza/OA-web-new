@@ -225,6 +225,28 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  /* 澄空只读表面区分：覆盖 Element Plus readonly 输入框默认白底，与编辑态视觉区分 */
+  :deep(.el-input__wrapper),
+  :deep(.el-textarea__inner) {
+    background-color: var(--input-readonly-bg);
+    box-shadow: 0 0 0 1px var(--input-readonly-border) inset;
+
+    &:hover {
+      box-shadow: 0 0 0 1px var(--input-readonly-border) inset;
+    }
+
+    &:focus,
+    &.is-focus {
+      box-shadow: 0 0 0 1px var(--readonly-focus-outline) inset;
+    }
+  }
+
+  :deep(.el-input__inner),
+  :deep(.el-textarea__inner) {
+    color: var(--input-readonly-text);
+    cursor: default;
+  }
 }
 
 .detail-card {

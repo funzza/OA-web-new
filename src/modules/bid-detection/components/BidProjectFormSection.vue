@@ -220,7 +220,7 @@ const linkableBiddingUrl = computed(() => isBiddingUrlLinkable(props.form.biddin
             type="date"
             value-format="YYYY-MM-DD"
             clearable
-            placeholder="请选择结束时间"
+            placeholder="请选择开标时间"
             class="full-width"
           />
           <el-input v-else :model-value="bidOpenDateText" readonly />
@@ -306,6 +306,12 @@ const linkableBiddingUrl = computed(() => isBiddingUrlLinkable(props.form.biddin
 }
 
 .full-width {
+  width: 100%;
+}
+
+/* 覆盖 Element Plus el-date-picker 默认 --el-date-editor-width: 220px，撑满所属栅格列宽 */
+.field-group :deep(.el-date-editor.el-input) {
+  --el-date-editor-width: 100%;
   width: 100%;
 }
 

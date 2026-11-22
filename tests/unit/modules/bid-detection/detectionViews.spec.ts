@@ -16,6 +16,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
+import { useAuthStore } from '@/stores/auth'
 import { bidDetectionRoutes } from '@/modules/bid-detection/routes'
 import DetectionListView from '@/modules/bid-detection/views/DetectionListView.vue'
 import DetectionDetailView from '@/modules/bid-detection/views/DetectionDetailView.vue'
@@ -176,6 +177,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   captured.length = 0
   setActivePinia(createPinia())
+  useAuthStore().authMenuList = [
+    { menuId: 1, menuName: '检测业务管理', menuUrl: '/detectionServiceManagement/index', state: 1 }
+  ]
   vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(CONFIRM_RESULT)
   installAdapter()
 })

@@ -147,7 +147,9 @@ onMounted(() => {
   <div class="detection-list-view">
     <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <template #extra>
-        <el-button type="success" :loading="exporting" @click="handleExport">导出明细表</el-button>
+        <el-button type="primary" plain :loading="exporting" @click="handleExport">
+          导出明细表
+        </el-button>
       </template>
       <el-form-item label="项目名称：">
         <el-input

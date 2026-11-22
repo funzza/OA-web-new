@@ -257,7 +257,9 @@ onMounted(() => {
       <el-table-column prop="projectCode" label="项目编号" min-width="150" show-overflow-tooltip />
       <el-table-column label="项目名称" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
-          <span class="link blue" @click="handleScan(row.bidId)">{{ row.projectName }}</span>
+          <el-button type="primary" link @click="handleScan(row.bidId)">{{
+            row.projectName
+          }}</el-button>
         </template>
       </el-table-column>
       <el-table-column prop="tenderee" label="招标人" min-width="140" show-overflow-tooltip />
@@ -265,7 +267,7 @@ onMounted(() => {
       <el-table-column prop="cityName" label="所在地" min-width="100" show-overflow-tooltip />
       <el-table-column prop="projectCost" label="工程造价" min-width="110" show-overflow-tooltip />
       <el-table-column prop="registrantName" label="登记人" min-width="100" show-overflow-tooltip />
-      <el-table-column label="登记时间" min-width="120" show-overflow-tooltip>
+      <el-table-column label="登记时间" width="130" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatDateText(row.createTime) }}</span>
         </template>

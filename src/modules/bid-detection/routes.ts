@@ -13,7 +13,31 @@
  * IGNORE_AUTH_PAGES（旧 Constant.js:46 白名单原样承接），标记 skipMenuAuth: true（D15）。
  */
 
-import type { RouteRecordRaw } from 'vue-router'
+import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
+import { isRouteAuthed } from '@/core/permission'
+import { useAuthStore } from '@/stores/auth'
+
+/**
+ * 创建子路由父级菜单继承守卫（Carbon #135 安全护栏）：
+ * 子详情页未单独挂在后台左侧菜单时，先通过 meta.skipMenuAuth 跳过全局精确 URL 匹配，
+ * 再由路由级 beforeEnter 校验当前用户是否持有本页或对应父级列表菜单权限，
+ * 避免无权普通员工手输 URL 越权访问检测业务详情与写接口（如 finishSubject）。
+ */
+function createParentMenuAuthGuard(
+  allowedMenuPaths: readonly string[]
+): NavigationGuardWithThis<undefined> {
+  return () => {
+    const authStore = useAuthStore()
+    const menus = authStore.authMenuList
+    const permitted = allowedMenuPaths.some((path) => isRouteAuthed(path, menus))
+    return permitted ? true : '/auth/noauth'
+  }
+}
+
+const requireDetectionDetailAuth = createParentMenuAuthGuard([
+  '/detectionServiceManagement/detail',
+  '/detectionServiceManagement/index'
+])
 
 export const bidDetectionRoutes: RouteRecordRaw[] = [
   {
@@ -74,10 +98,12 @@ export const bidDetectionRoutes: RouteRecordRaw[] = [
         meta: { title: '首页' }
       },
       {
+        // 子详情页未单独挂左侧菜单时，继承父列表 /detectionServiceManagement/index 菜单权限（Carbon #135）
         path: 'detail',
         name: 'DetectionDetail',
         component: () => import('@/modules/bid-detection/views/DetectionDetailView.vue'),
-        meta: { title: '详情' }
+        meta: { title: '详情', skipMenuAuth: true },
+        beforeEnter: requireDetectionDetailAuth
       }
     ]
   }

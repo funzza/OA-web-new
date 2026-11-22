@@ -295,9 +295,9 @@ onMounted(() => {
   <div class="bid-edit-view">
     <div class="detail-card">
       <div class="detail-toolbar">
-        <el-button type="primary" @click="goBidManage">返回项目列表</el-button>
+        <el-button @click="goBidManage">返回项目列表</el-button>
         <el-button
-          type="success"
+          type="primary"
           class="save-button"
           :disabled="invalidField !== null"
           @click="handleSubmit"

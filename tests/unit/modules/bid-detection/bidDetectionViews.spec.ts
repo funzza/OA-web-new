@@ -27,6 +27,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { httpClient } from '@/core/http'
 import { swStorage } from '@/core/storage'
+import { useAuthStore } from '@/stores/auth'
 import { bidDetectionRoutes } from '@/modules/bid-detection/routes'
 import { exportLabDetailApi } from '@/api/bid-detection'
 import BidManageView from '@/modules/bid-detection/views/BidManageView.vue'
@@ -329,6 +330,9 @@ beforeEach(() => {
   window.localStorage.clear()
   httpClient.defaults.adapter = undefined
   setActivePinia(createPinia())
+  useAuthStore().authMenuList = [
+    { menuId: 1, menuName: '检测业务管理', menuUrl: '/detectionServiceManagement/index', state: 1 }
+  ]
   vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
   vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
   vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
@@ -657,7 +661,7 @@ describe('T-0030 视图：投标项目管理（BidManageView，旧 Manage.vue）
     await router.push('/bid/manage')
     const wrapper = mount(BidManageView, mountOptions(router))
     await flushPromises()
-    await wrapper.find('.link.blue').trigger('click')
+    await findButtonByText(wrapper, '某某公路改建工程')?.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/bid/detail')
     expect(router.currentRoute.value.query.bidId).toBe('100')
