@@ -22,9 +22,14 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { OfficeToolFormModel } from '../types'
-import { buildNowDate, buildOfficeToolWfTitle } from '../utils/adminGeneralPure'
+import {
+  buildAdminGeneralSaveHint,
+  buildNowDate,
+  buildOfficeToolWfTitle,
+  hasNonEmptyText
+} from '../utils/adminGeneralPure'
 import {
   buildOfficeToolPayload,
   checkGoodsList,
@@ -84,6 +89,30 @@ export function useOfficeToolForm() {
       subtitle: '添加物资并填写领用数量与备注'
     }
   ]
+
+  /* ---------------- 填写进度状态联动（W3-02 P1-2） ---------------- */
+
+  const itemsMissingLabels = computed<string[]>(() => {
+    if (saveGoodsList.value.length === 0) return ['领用明细']
+    if (!checkGoodsList(saveGoodsList.value)) return ['有效领用数量']
+    return []
+  })
+
+  const itemsStatusText = computed(() => {
+    if (saveGoodsList.value.length === 0) return '待添加明细'
+    if (!checkGoodsList(saveGoodsList.value)) return '待完善数量'
+    return `已添 ${saveGoodsList.value.length} 项`
+  })
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base':
+      hasNonEmptyText(form.applyManName) && hasNonEmptyText(form.applyDate) ? 'done' : 'todo',
+    'section-items': itemsMissingLabels.value.length === 0 ? 'done' : 'todo'
+  }))
+
+  const saveHint = computed(() =>
+    buildAdminGeneralSaveHint(flowState.value, itemsMissingLabels.value)
+  )
 
   async function initForm() {
     const instId = route.query.wfInstId
@@ -223,6 +252,9 @@ export function useOfficeToolForm() {
     goodsDialogVisible,
     removedGoodsId,
     sections,
+    sectionStatus,
+    itemsStatusText,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

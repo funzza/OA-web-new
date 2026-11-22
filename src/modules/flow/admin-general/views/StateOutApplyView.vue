@@ -15,7 +15,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { IN_OUT_STAY_OPTIONS, IS_CONTINUE_OPTIONS, STAY_SEX_OPTIONS } from '../types'
-import { assignFormField } from '../utils/adminGeneralPure'
+import { assignFormField, formatWfTitleDisplay } from '../utils/adminGeneralPure'
 import { useStateOutApplyForm } from '../composables/useStateOutApplyForm'
 
 const route = useRoute()
@@ -26,6 +26,9 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  stayStatusText,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -39,6 +42,8 @@ const {
   handleCancel,
   handlePrint
 } = useStateOutApplyForm()
+
+const displayWfTitle = computed(() => formatWfTitleDisplay(form.wfTitle))
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 },
@@ -91,10 +96,12 @@ function onFieldChange(key: string, value: unknown) {
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="入退宿申请单"
-    eyebrow="ADMINISTRATION & LOGISTICS"
+    eyebrow="ADMINISTRATION"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -122,17 +129,29 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题、申请人与申请部门"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
         :fields="baseFields"
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
-      />
+      >
+        <template #field-wfTitle-readonly>
+          <span>{{ displayWfTitle }}</span>
+        </template>
+      </FlowFieldGrid>
     </FlowSection>
 
     <!-- 区块 02: 入退宿信息 -->
-    <FlowSection id="section-stay" number="02" title="入退宿信息" subtitle="入住人、宿舍与联系方式">
+    <FlowSection
+      id="section-stay"
+      number="02"
+      title="入退宿信息"
+      subtitle="入住人、宿舍与联系方式"
+      :status="sectionStatus['section-stay']"
+      :status-text="stayStatusText"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="stayFields"
@@ -142,7 +161,13 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachFiles" :readonly="!isFormEdit" />
     </FlowSection>
 

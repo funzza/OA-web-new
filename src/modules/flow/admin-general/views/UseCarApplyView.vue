@@ -13,6 +13,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import type { UseCarFormModel } from '../types'
+import { formatWfTitleDisplay } from '../utils/adminGeneralPure'
 import { useUseCarForm } from '../composables/useUseCarForm'
 
 const route = useRoute()
@@ -23,6 +24,9 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  carPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -36,6 +40,9 @@ const {
   handleCancel,
   handlePrint
 } = useUseCarForm()
+
+/** 展示层流程标题（收敛新建空段双下划线，提交载荷仍保留原 form.wfTitle） */
+const displayWfTitle = computed(() => formatWfTitleDisplay(form.wfTitle))
 
 /** 流程基础信息（旧 UseCarApply.vue:36-69） */
 const baseFields = computed<FlowFieldSchema[]>(() => [
@@ -81,6 +88,8 @@ function handleFieldUpdate(next: Partial<UseCarFormModel>) {
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -97,17 +106,34 @@ function handleFieldUpdate(next: Partial<UseCarFormModel>) {
     @print="handlePrint"
   >
     <!-- 区块 01: 流程基础信息 -->
-    <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题与申请信息">
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程基础信息"
+      subtitle="流程标题与申请信息"
+      :status="sectionStatus['section-base']"
+    >
       <FlowFieldGrid
         :fields="baseFields"
         :model-value="form"
         :is-form-edit="isFormEdit"
         @update:model-value="handleFieldUpdate"
-      />
+      >
+        <template #field-wfTitle-readonly>
+          <span>{{ displayWfTitle }}</span>
+        </template>
+      </FlowFieldGrid>
     </FlowSection>
 
     <!-- 区块 02: 用车信息 -->
-    <FlowSection id="section-car" number="02" title="用车信息" subtitle="用途、车辆、路线与里程">
+    <FlowSection
+      id="section-car"
+      number="02"
+      title="用车信息"
+      subtitle="用途、车辆、路线与里程"
+      :status="sectionStatus['section-car']"
+      :status-text="carPendingCount > 0 ? `待填 ${carPendingCount} 项` : '已完成'"
+    >
       <FlowFieldGrid
         :fields="carFields"
         :model-value="form"

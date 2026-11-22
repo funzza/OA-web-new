@@ -26,12 +26,14 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { UseCarFormModel } from '../types'
 import {
+  buildAdminGeneralSaveHint,
   buildNowDate,
   buildUseCarWfTitle,
   formatDateStr,
+  hasNonEmptyText,
   mergeDetailFields
 } from '../utils/adminGeneralPure'
 import {
@@ -87,6 +89,30 @@ export function useUseCarForm() {
     { id: 'section-base', number: '01', title: '流程基础信息', subtitle: '流程标题与申请信息' },
     { id: 'section-car', number: '02', title: '用车信息', subtitle: '用途、车辆、路线与里程' }
   ]
+
+  /* ---------------- 填写进度状态联动（W3-02 P1-2） ---------------- */
+
+  const carMissingLabels = computed<string[]>(() => {
+    const missing: string[] = []
+    if (!hasNonEmptyText(form.useType)) missing.push('申请用途')
+    if (!hasNonEmptyText(form.destination)) missing.push('目的地')
+    if (!hasNonEmptyText(form.beginTime)) missing.push('出发时间')
+    if (!hasNonEmptyText(form.expectBackTime)) missing.push('预计返回时间')
+    if (!hasNonEmptyText(form.useReason)) missing.push('用车事由')
+    return missing
+  })
+
+  const carPendingCount = computed(() => carMissingLabels.value.length)
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base':
+      hasNonEmptyText(form.applyManName) && hasNonEmptyText(form.applyDate) ? 'done' : 'todo',
+    'section-car': carPendingCount.value === 0 ? 'done' : 'todo'
+  }))
+
+  const saveHint = computed(() =>
+    buildAdminGeneralSaveHint(flowState.value, carMissingLabels.value)
+  )
 
   /**
    * 流程标题生成式覆盖（旧 UseCarApply.vue:371-375）
@@ -282,6 +308,9 @@ export function useUseCarForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    carPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

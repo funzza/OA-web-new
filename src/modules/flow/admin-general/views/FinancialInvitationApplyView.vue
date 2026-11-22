@@ -8,13 +8,14 @@
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import FinPayAttachSections from './FinPayAttachSections.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
-import { assignFormField } from '../utils/adminGeneralPure'
+import { assignFormField, formatWfTitleDisplay } from '../utils/adminGeneralPure'
 import {
   DEPOSIT_DISPLAY_PLACEHOLDER,
   ZZ_INFO_PLACEHOLDER,
@@ -34,6 +35,10 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  projectPendingCount,
+  transferPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -48,6 +53,8 @@ const {
   handleCancel,
   handlePrint
 } = useFinancialInvitationForm()
+
+const displayWfTitle = computed(() => formatWfTitleDisplay(form.wfTitle))
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 },
@@ -140,10 +147,12 @@ function onFieldChange(key: string, value: unknown) {
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     :title="flowTitle"
-    eyebrow="FINANCE & LOGISTICS"
+    eyebrow="ADMINISTRATION"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -171,13 +180,18 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题、申请人与申请日期"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
         :fields="baseFields"
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
-      />
+      >
+        <template #field-wfTitle-readonly>
+          <span>{{ displayWfTitle }}</span>
+        </template>
+      </FlowFieldGrid>
     </FlowSection>
 
     <!-- 区块 02: 项目与金额信息 -->
@@ -186,6 +200,8 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="项目与金额信息"
       subtitle="关联项目与请款金额"
+      :status="sectionStatus['section-project']"
+      :status-text="projectPendingCount > 0 ? `待填 ${projectPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -193,10 +209,24 @@ function onFieldChange(key: string, value: unknown) {
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
       >
-        <!-- 项目名称可编辑态：点击区域打开共享项目选择弹窗（旧 :51-53,734-739） -->
+        <!-- 项目名称可编辑态：flex 组合选择控件，点击输入框或按钮均打开项目选单（W3-02 P1-7） -->
         <template #field-projectName>
-          <div class="sel-project-box" @click="openProjectDialog">
-            <el-input :model-value="form.projectName" placeholder="点击选择项目" readonly />
+          <div class="project-picker-row">
+            <el-input
+              :model-value="form.projectName"
+              placeholder="点击选择项目"
+              readonly
+              class="project-picker-input"
+              @click="openProjectDialog"
+            >
+              <template #suffix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+            <el-button type="primary" plain class="project-picker-btn" @click="openProjectDialog">
+              <el-icon><Search /></el-icon>
+              <span>选择项目</span>
+            </el-button>
           </div>
         </template>
         <!-- 项目名称只读态 -->
@@ -212,6 +242,8 @@ function onFieldChange(key: string, value: unknown) {
       number="03"
       title="转出单位信息"
       subtitle="转出账户与转账信息"
+      :status="sectionStatus['section-transfer']"
+      :status-text="transferPendingCount > 0 ? `待填 ${transferPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -235,7 +267,13 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 04: 附件区域 -->
-    <FlowSection id="section-attach" number="04" title="附件区域" subtitle="分类上传与查看请款附件">
+    <FlowSection
+      id="section-attach"
+      number="04"
+      title="附件区域"
+      subtitle="分类上传与查看请款附件"
+      :status="sectionStatus['section-attach']"
+    >
       <FinPayAttachSections
         v-model="attachFiles"
         :attach-types="attachTypes"
@@ -271,12 +309,26 @@ function onFieldChange(key: string, value: unknown) {
 </template>
 
 <style scoped lang="scss">
-.sel-project-box {
-  cursor: pointer;
+.project-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
 
-.sel-project-box :deep(.el-input__inner) {
+.project-picker-input {
+  flex: 1;
+  min-width: 0;
   cursor: pointer;
+
+  :deep(.el-input__wrapper),
+  :deep(.el-input__inner) {
+    cursor: pointer;
+  }
+}
+
+.project-picker-btn {
+  flex: none;
 }
 
 .contant-group {

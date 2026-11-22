@@ -1,6 +1,6 @@
 <template>
   <!--
-    采购申请流程视图（任务卡 T-0050）
+    采购申请流程视图（任务卡 T-0050 / W3-02 P1-2 & P1-3）
     对照旧前端：PurchaseApply.vue（834 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
   -->
   <div class="purchase-apply-view">
@@ -12,6 +12,8 @@
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -33,96 +35,98 @@
       @cancel="handleCancel"
       @print="handlePrint"
     >
-      <!-- 区块 01: 采购基础信息（旧 :35-97） -->
+      <!-- 区块 01: 采购基础信息（旧 :35-97，迁入 FlowFieldGrid 单份定义多态） -->
       <FlowSection
         id="section-base"
         number="01"
         title="采购基础信息"
         subtitle="项目关联、采购原因与申请信息"
+        :status="sectionStatus['section-base']"
       >
-        <el-row :gutter="16" class="base-info-row">
-          <el-col :xs="24" :sm="24">
-            <div class="field-cell">
-              <label class="field-label">流程标题</label>
-              <el-input :model-value="form.wfTitle" readonly />
+        <FlowFieldGrid
+          :model-value="form"
+          :fields="baseFields"
+          :is-form-edit="isFormEdit"
+          @change="onFieldChange"
+        >
+          <template #field-wfTitle-readonly>
+            <span>{{ displayWfTitle }}</span>
+          </template>
+          <!-- 是否与项目关联：编辑态下拉，只读态回显“是/否”（旧 :65-76） -->
+          <template #field-isProject>
+            <el-select v-model="form.isProject" placeholder="请选择" style="width: 100%">
+              <el-option
+                v-for="opt in yesNoOptions"
+                :key="String(opt.value)"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-select>
+          </template>
+          <template #field-isProject-readonly>
+            <span>{{ isProjectName }}</span>
+          </template>
+          <!-- 关联项目名称：isProject==1 展示，flex 组合选单控件 -->
+          <template #field-projectName>
+            <div class="project-picker-row">
+              <el-input
+                :model-value="form.projectName"
+                readonly
+                placeholder="点击选择项目"
+                class="project-picker-input"
+                @click="openProjectDialog"
+              >
+                <template #suffix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+              <el-button type="primary" plain @click="openProjectDialog">
+                <el-icon><Search /></el-icon>
+                <span>选择项目</span>
+              </el-button>
             </div>
-          </el-col>
-          <el-col :xs="24" :sm="8">
-            <div class="field-cell">
-              <label class="field-label">申请人</label>
-              <el-input :model-value="form.applyManName" readonly />
-            </div>
-          </el-col>
-          <el-col :xs="24" :sm="8">
-            <div class="field-cell">
-              <label class="field-label">申请部门</label>
-              <el-input :model-value="form.orgName" readonly />
-            </div>
-          </el-col>
-          <el-col :xs="24" :sm="8">
-            <div class="field-cell">
-              <label class="field-label">申请日期</label>
-              <el-input :model-value="form.applyDate" readonly />
-            </div>
-          </el-col>
-          <!-- 是否与项目关联：编辑态下拉，其余态只读回显（旧 :65-76） -->
-          <el-col :xs="24" :sm="8">
-            <div class="field-cell">
-              <label class="field-label">是否与项目关联</label>
-              <el-select v-if="isFormEdit" v-model="form.isProject" placeholder="请选择">
-                <el-option
-                  v-for="opt in yesNoOptions"
-                  :key="String(opt.value)"
-                  :label="opt.label"
-                  :value="opt.value"
-                />
-              </el-select>
-              <el-input v-else :model-value="isProjectName" readonly />
-            </div>
-          </el-col>
-          <!-- 关联项目名称：仅 isProject==1 展示（旧 :78-89） -->
-          <el-col v-if="String(form.isProject) === '1'" :xs="24" :sm="16">
-            <div class="field-cell">
-              <label class="field-label">关联项目名称</label>
-              <div v-if="isFormEdit" class="project-select-trigger" @click="openProjectDialog">
-                <el-input :model-value="form.projectName" readonly placeholder="点击选择项目" />
-              </div>
-              <el-input v-else :model-value="form.projectName" readonly />
-            </div>
-          </el-col>
-          <el-col :xs="24" :sm="24">
-            <div class="field-cell">
-              <label class="field-label">采购原因</label>
-              <el-input v-model="form.reason" type="textarea" :rows="3" :readonly="!isFormEdit" />
-            </div>
-          </el-col>
-        </el-row>
+          </template>
+          <template #field-projectName-readonly>
+            <span>{{ form.projectName || '—' }}</span>
+          </template>
+        </FlowFieldGrid>
       </FlowSection>
 
       <!-- 区块 02: 附件区域（旧 :98-118） -->
-      <FlowSection id="section-attach" number="02" title="附件区域" subtitle="相关材料上传与查看">
+      <FlowSection
+        id="section-attach"
+        number="02"
+        title="附件区域"
+        subtitle="相关材料上传与查看"
+        :status="sectionStatus['section-attach']"
+      >
         <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" class="purchase-attaches" />
       </FlowSection>
 
-      <!-- 区块 03: 采购明细（旧 :119-148，含合计金额） -->
+      <!-- 区块 03: 采购明细（旧 :119-148，含合计金额汇总条与 #extra 主按钮） -->
       <FlowSection
         id="section-items"
         number="03"
         title="采购明细"
         subtitle="添加拟采购物品并汇总金额"
+        :status="sectionStatus['section-items']"
+        :status-text="itemsStatusText"
       >
-        <el-row :gutter="16" class="total-row">
-          <el-col :xs="24" :sm="8">
-            <div class="field-cell">
-              <label class="field-label">合计(元)</label>
-              <el-input :model-value="String(form.totalMoney)" readonly />
-            </div>
-          </el-col>
-        </el-row>
+        <template v-if="isFormEdit" #extra>
+          <el-button type="primary" plain size="small" @click="openItemDialog">
+            <el-icon><Plus /></el-icon>
+            <span>添加物品</span>
+          </el-button>
+        </template>
+
+        <div class="purchase-total-bar">
+          <span class="total-label">合计金额</span>
+          <strong class="total-value oa-num">¥ {{ form.totalMoney }}</strong>
+          <span class="total-unit">元</span>
+        </div>
         <PurchaseItemsTable
           :items="osList"
           :is-form-edit="isFormEdit"
-          @add="openItemDialog"
           @edit="openItemEditDialog"
           @delete="handleDeleteItem"
         />
@@ -149,20 +153,24 @@
 
 <script setup lang="ts">
 /**
- * 采购申请流程视图组件（任务卡 T-0050）
+ * 采购申请流程视图组件（任务卡 T-0050 / W3-02）
  * 对照旧前端：PurchaseApply.vue:29-149（表单区）、:151-177（明细弹窗）、:194（项目弹窗）
  * 依据：D11、D15、D18；单份定义驱动 6 状态多态
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { Plus, Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
+import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import type { FlowFieldSchema } from '@/flow/types'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import PurchaseItemsTable from './PurchaseItemsTable.vue'
 import PurchaseItemEditDialog from './PurchaseItemEditDialog.vue'
 import { usePurchaseApplyForm } from '../composables/usePurchaseApplyForm'
 import { resolveIsProjectName } from '../composables/toolPurchasePure'
+import { assignFormField, formatWfTitleDisplay } from '../utils/adminGeneralPure'
 import { YES_NO_OPTIONS } from '../types'
 
 const route = useRoute()
@@ -177,6 +185,9 @@ const {
   itemDialogVisible,
   projectDialogVisible,
   sections,
+  sectionStatus,
+  itemsStatusText,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -203,6 +214,42 @@ const yesNoOptions = YES_NO_OPTIONS
 
 /** 是否与项目关联只读回显（旧 getDetail :499） */
 const isProjectName = computed(() => resolveIsProjectName(form.isProject))
+
+/** 展示层流程标题（收敛空段双下划线，提交载荷保留原 form.wfTitle） */
+const displayWfTitle = computed(() => formatWfTitleDisplay(form.wfTitle))
+
+/** 区块 01 采购基础信息字段定义（单份 Schema 驱动编辑/只读多态） */
+const baseFields = computed<FlowFieldSchema[]>(() => {
+  const fields: FlowFieldSchema[] = [
+    { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 },
+    { key: 'applyManName', label: '申请人', readonly: true },
+    { key: 'orgName', label: '申请部门', readonly: true },
+    { key: 'applyDate', label: '申请日期', readonly: true },
+    { key: 'isProject', label: '是否与项目关联', slotName: 'field-isProject' }
+  ]
+  if (String(form.isProject) === '1') {
+    fields.push({
+      key: 'projectName',
+      label: '关联项目名称',
+      span: 2,
+      slotName: 'field-projectName'
+    })
+  }
+  fields.push({
+    key: 'reason',
+    label: '采购原因',
+    type: 'textarea',
+    rows: 3,
+    span: 2,
+    placeholder: '请输入采购原因'
+  })
+  return fields
+})
+
+/** FlowFieldGrid 单键原地写回（遵循 T-0053 契约） */
+function onFieldChange(key: string, value: unknown) {
+  assignFormField(form, key, value)
+}
 </script>
 
 <style scoped lang="scss">
@@ -210,29 +257,50 @@ const isProjectName = computed(() => resolveIsProjectName(form.isProject))
   width: 100%;
 }
 
-.base-info-row {
-  margin-bottom: 8px;
+.project-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
 }
 
-.field-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 8px;
+.project-picker-input {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
 
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
+  :deep(.el-input__wrapper),
+  :deep(.el-input__inner) {
+    cursor: pointer;
   }
 }
 
-.project-select-trigger {
-  cursor: pointer;
-}
+.purchase-total-bar {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
 
-.total-row {
-  margin-bottom: 12px;
+  .total-label {
+    font-size: var(--font-size-caption);
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .total-value {
+    font-size: var(--font-size-medium);
+    font-weight: 700;
+    color: var(--blue);
+  }
+
+  .total-unit {
+    font-size: var(--font-size-caption);
+    color: var(--muted);
+  }
 }
 
 .purchase-attaches {

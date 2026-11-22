@@ -19,7 +19,7 @@ import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { ensureArray } from '@/core/utils/safeArray'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import { FIN_PAY_DEPOSIT_TYPE, type FinPayFormModel } from '../types'
 import {
   buildFinPayPayload,
@@ -29,9 +29,12 @@ import {
   validateFinPaySubmit
 } from './finPayStayPure'
 import {
+  buildAdminGeneralSaveHint,
   buildFinPayWfTitle,
   buildNowDate,
   formatDateStr,
+  hasNonEmptyText,
+  isPositiveValue,
   mergeDetailFields,
   resolveFinPayFlowTitle
 } from '../utils/adminGeneralPure'
@@ -271,6 +274,42 @@ export function useFinancialInvitationForm() {
     { id: 'section-attach', number: '04', title: '附件区域', subtitle: '分类上传与查看请款附件' }
   ]
 
+  /* ---------------- 填写进度状态联动（W3-02 P1-2） ---------------- */
+
+  const projectMissingLabels = computed<string[]>(() => {
+    const missing: string[] = []
+    if (!hasNonEmptyText(form.projectName)) missing.push('项目名称')
+    if (!hasNonEmptyText(form.depositDisplay) || !Number.isFinite(Number(form.depositDisplay))) {
+      missing.push('申请金额')
+    }
+    if (!hasNonEmptyText(form.transferAmount) || !isPositiveValue(form.transferAmount)) {
+      missing.push('累计付款金额')
+    }
+    return missing
+  })
+
+  const transferMissingLabels = computed<string[]>(() =>
+    hasNonEmptyText(form.outBank) ? [] : ['转出开户行']
+  )
+
+  const projectPendingCount = computed(() => projectMissingLabels.value.length)
+  const transferPendingCount = computed(() => transferMissingLabels.value.length)
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base':
+      hasNonEmptyText(form.applyManName) && hasNonEmptyText(form.applyDate) ? 'done' : 'todo',
+    'section-project': projectPendingCount.value === 0 ? 'done' : 'todo',
+    'section-transfer': transferPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() =>
+    buildAdminGeneralSaveHint(flowState.value, [
+      ...projectMissingLabels.value,
+      ...transferMissingLabels.value
+    ])
+  )
+
   watch(
     () => [
       route.query.wfInstId,
@@ -302,6 +341,10 @@ export function useFinancialInvitationForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    projectPendingCount,
+    transferPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

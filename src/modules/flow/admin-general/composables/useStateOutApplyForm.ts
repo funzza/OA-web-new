@@ -15,7 +15,7 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import {
   IN_OUT_STAY_OPTIONS,
   IS_CONTINUE_OPTIONS,
@@ -24,9 +24,11 @@ import {
 } from '../types'
 import { buildStayPayload, createInitialStayForm } from './finPayStayPure'
 import {
+  buildAdminGeneralSaveHint,
   buildNowDate,
   buildStayWfTitle,
   formatDateStr,
+  hasNonEmptyText,
   mergeDetailFields,
   resolveOptionLabel
 } from '../utils/adminGeneralPure'
@@ -186,6 +188,39 @@ export function useStateOutApplyForm() {
     { id: 'section-attach', number: '03', title: '附件区域', subtitle: '相关证明材料上传与查看' }
   ]
 
+  /* ---------------- 填写进度状态联动（W3-02 P1-2，保持无强制校验兼容） ---------------- */
+
+  const stayFilledCount = computed(() => {
+    const candidates = [
+      form.stayPerson,
+      form.sex,
+      form.stayNumber,
+      form.inOutStay,
+      form.isContinue,
+      form.phone,
+      form.remark
+    ]
+    return candidates.filter((val) => hasNonEmptyText(val)).length
+  })
+
+  const stayStatusText = computed(() =>
+    stayFilledCount.value > 0 ? `已填 ${stayFilledCount.value} 项` : '待填写'
+  )
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': hasNonEmptyText(form.applyManName) ? 'done' : 'todo',
+    'section-stay': stayFilledCount.value > 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    const readyText =
+      stayFilledCount.value > 0
+        ? '入退宿信息已填写，可保存或提交申请。'
+        : '建议补充入住人、宿舍号等入退宿信息后保存或提交申请。'
+    return buildAdminGeneralSaveHint(flowState.value, [], readyText)
+  })
+
   watch(
     () => [
       route.query.wfInstId,
@@ -210,6 +245,9 @@ export function useStateOutApplyForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    stayStatusText,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

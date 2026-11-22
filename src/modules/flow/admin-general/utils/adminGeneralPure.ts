@@ -13,7 +13,53 @@
  * 本文件为主 Agent 冻结的共享实现，各分片 Subagent 只读。
  */
 
+import type { FlowState } from '@/flow/types'
 import { FIN_PAY_ATTACH_TYPES } from '../types'
+
+/** 只读/已归档态统一底部操作提示（W3-02 P1-2） */
+export const READONLY_SAVE_HINT = '当前为只读/已归档查看态，仅支持打印与流转查阅'
+
+/** 审批办理态统一底部操作提示 */
+export const OPERATE_SAVE_HINT = '当前为审批办理态，填写意见后可执行办理或回退。'
+
+/** 非空文本/键值守卫（防御后端 Jackson2Object null -> ""，保留数字 0） */
+export function hasNonEmptyText(value: unknown): boolean {
+  if (value === null || value === undefined) return false
+  return String(value).trim() !== ''
+}
+
+/**
+ * 行政办公流程动态底部提示文案（W3-02 P1-2）
+ * - 编辑态：有缺填项时按顺序列出缺失必填项，全部就绪后给出可保存/提交提示
+ * - 审批办理态（非归档且 isOprate）：提示填写意见后办理或回退
+ * - 只读/已归档态：统一提示仅支持打印与流转查阅
+ */
+export function buildAdminGeneralSaveHint(
+  state: Pick<FlowState, 'isFormEdit' | 'isH' | 'isOprate'>,
+  missingLabels: ReadonlyArray<string>,
+  readyText = '必填信息已完整，可保存或提交申请。'
+): string {
+  if (state.isFormEdit) {
+    if (missingLabels.length === 0) return readyText
+    return `还差 ${missingLabels.length} 项必填：${missingLabels.join('、')}`
+  }
+  if (!state.isH && state.isOprate) {
+    return OPERATE_SAVE_HINT
+  }
+  return READONLY_SAVE_HINT
+}
+
+/**
+ * 流程标题纯展示归一化（W3-02 P2-4）
+ * 仅用于表单只读标题展示槽，严禁回写 form.wfTitle（提交载荷严格保持旧前端拼接协议）：
+ * 收敛空段拼接产生的连续双下划线（如“张三__用车申请”→“张三_用车申请”）及首尾悬空下划线。
+ */
+export function formatWfTitleDisplay(raw: string | null | undefined): string {
+  const text = String(raw ?? '').trim()
+  if (!text) return '—'
+  const normalized = text.replace(/_{2,}/g, '_').replace(/^_+|_+$/g, '')
+  return normalized || '—'
+}
 
 /** 补零 */
 function pad2(value: number): string {

@@ -8,6 +8,7 @@
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
@@ -15,7 +16,7 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { CAR_LOCATION_OPTIONS, type CarSpottingFormModel } from '../types'
-import { resolveCarLocationName } from '../utils/adminGeneralPure'
+import { formatWfTitleDisplay, resolveCarLocationName } from '../utils/adminGeneralPure'
 import { useCarSpottingForm } from '../composables/useCarSpottingForm'
 
 const route = useRoute()
@@ -37,6 +38,9 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  spottingPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -49,6 +53,8 @@ const {
   handleCancel,
   handlePrint
 } = useCarSpottingForm()
+
+const displayWfTitle = computed(() => formatWfTitleDisplay(defWfTitle.value))
 
 /** 流程基础信息（旧 CarSpotting.vue:37-75） */
 const baseFields = computed<FlowFieldSchema[]>(() => [
@@ -140,6 +146,8 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -156,7 +164,13 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
       @print="handlePrint"
     >
       <!-- 区块 01: 流程基础信息 -->
-      <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题与申请信息">
+      <FlowSection
+        id="section-base"
+        number="01"
+        title="流程基础信息"
+        subtitle="流程标题与申请信息"
+        :status="sectionStatus['section-base']"
+      >
         <FlowFieldGrid
           :fields="baseFields"
           :model-value="form"
@@ -165,7 +179,7 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
         >
           <!-- 流程标题只读展示生成式（旧 defWfTitle，取申请人姓名） -->
           <template #field-wfTitle-readonly>
-            <span>{{ defWfTitle }}</span>
+            <span>{{ displayWfTitle }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -176,6 +190,8 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
         number="02"
         title="车辆调配信息"
         subtitle="借调双方、路线与交接安排"
+        :status="sectionStatus['section-spotting']"
+        :status-text="spottingPendingCount > 0 ? `待填 ${spottingPendingCount} 项` : '已完成'"
       >
         <FlowFieldGrid
           :fields="spottingFields"
@@ -225,10 +241,14 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
             <el-input
               :model-value="form.originalProject"
               readonly
-              placeholder="请选择车辆原所在项目部"
+              placeholder="点击选择车辆原所在项目部"
               class="project-trigger-input"
               @click="openOriginalProjectDialog"
-            />
+            >
+              <template #suffix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
           </template>
 
           <!-- 调配目的地 -->
@@ -273,10 +293,14 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
             <el-input
               :model-value="form.destinationProject"
               readonly
-              placeholder="请选择调配项目部"
+              placeholder="点击选择调配项目部"
               class="project-trigger-input"
               @click="openDestinationProjectDialog"
-            />
+            >
+              <template #suffix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
           </template>
 
           <!-- 交接时间 -->
@@ -320,6 +344,7 @@ function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
         number="03"
         title="附件区域"
         subtitle="相关证明材料上传与查看"
+        :status="sectionStatus['section-attach']"
       >
         <OaAttachmentUpload v-model="attaches" :readonly="!isFormEdit" />
       </FlowSection>

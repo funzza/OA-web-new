@@ -23,9 +23,9 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { PurchaseFormModel } from '../types'
-import { buildNowDate } from '../utils/adminGeneralPure'
+import { buildAdminGeneralSaveHint, buildNowDate, hasNonEmptyText } from '../utils/adminGeneralPure'
 import {
   buildPurchasePayload,
   buildPurchaseTitle,
@@ -92,6 +92,27 @@ export function usePurchaseApplyForm() {
     { id: 'section-attach', number: '02', title: '附件区域', subtitle: '相关材料上传与查看' },
     { id: 'section-items', number: '03', title: '采购明细', subtitle: '添加拟采购物品并汇总金额' }
   ]
+
+  /* ---------------- 填写进度状态联动（W3-02 P1-2） ---------------- */
+
+  const purchaseMissingLabels = computed<string[]>(() =>
+    osList.value.length === 0 ? ['采购明细'] : []
+  )
+
+  const itemsStatusText = computed(() =>
+    osList.value.length > 0 ? `已添 ${osList.value.length} 项` : '待添加明细'
+  )
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base':
+      hasNonEmptyText(form.applyManName) && hasNonEmptyText(form.applyDate) ? 'done' : 'todo',
+    'section-attach': 'optional',
+    'section-items': osList.value.length > 0 ? 'done' : 'todo'
+  }))
+
+  const saveHint = computed(() =>
+    buildAdminGeneralSaveHint(flowState.value, purchaseMissingLabels.value)
+  )
 
   /** 明细弹窗当前编辑行（null 为新增态） */
   const editingRow = computed<PurchaseItem | null>(() =>
@@ -325,6 +346,9 @@ export function usePurchaseApplyForm() {
     itemDialogVisible,
     projectDialogVisible,
     sections,
+    sectionStatus,
+    itemsStatusText,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

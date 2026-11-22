@@ -28,12 +28,14 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { CarSpottingFormModel } from '../types'
 import {
+  buildAdminGeneralSaveHint,
   buildNowDate,
   buildCarSpottingWfTitle,
   formatDateStr,
+  hasNonEmptyText,
   mergeDetailFields,
   resolveCarLocationName
 } from '../utils/adminGeneralPure'
@@ -105,6 +107,47 @@ export function useCarSpottingForm() {
   const isOriginalProject = computed(() => String(form.original) === '3')
   const isDestinationCompany = computed(() => String(form.destination) === '2')
   const isDestinationProject = computed(() => String(form.destination) === '3')
+
+  /* ---------------- 填写进度状态联动（W3-02 P1-2） ---------------- */
+
+  const spottingMissingLabels = computed<string[]>(() => {
+    const missing: string[] = []
+    if (!hasNonEmptyText(form.borrower)) missing.push('借用人')
+    if (!hasNonEmptyText(form.recipient)) missing.push('接收人')
+    if (!hasNonEmptyText(form.original)) missing.push('车辆原所在地')
+    if (isOriginalCompany.value && !hasNonEmptyText(form.originalCompany)) {
+      missing.push('车辆所在分公司')
+    }
+    if (isOriginalProject.value && !hasNonEmptyText(form.originalProject)) {
+      missing.push('车辆所在项目部')
+    }
+    if (!hasNonEmptyText(form.destination)) missing.push('调配目的地')
+    if (isDestinationCompany.value && !hasNonEmptyText(form.destinationCompany)) {
+      missing.push('调配分公司')
+    }
+    if (isDestinationProject.value && !hasNonEmptyText(form.destinationProject)) {
+      missing.push('调配项目部')
+    }
+    if (!hasNonEmptyText(form.handoverTime)) missing.push('交接时间')
+    if (!hasNonEmptyText(form.licensePlate)) missing.push('车牌号')
+    if (!hasNonEmptyText(form.annualInspectionTime)) missing.push('年检时间')
+    if (!hasNonEmptyText(form.durationInsurance)) missing.push('保险到期时间')
+    if (!hasNonEmptyText(form.remark)) missing.push('借调事由')
+    return missing
+  })
+
+  const spottingPendingCount = computed(() => spottingMissingLabels.value.length)
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base':
+      hasNonEmptyText(form.applyManName) && hasNonEmptyText(form.applyDate) ? 'done' : 'todo',
+    'section-spotting': spottingPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() =>
+    buildAdminGeneralSaveHint(flowState.value, spottingMissingLabels.value)
+  )
 
   /** 详情回填（旧 CarSpotting.vue:771-801 getDetail） */
   async function loadDetail(instId: string) {
@@ -274,6 +317,9 @@ export function useCarSpottingForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    spottingPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,
