@@ -1,68 +1,155 @@
 <template>
-  <el-card class="flow-center-card" shadow="never">
-    <template #header>
-      <div class="card-header-row">
-        <div class="card-title-group">
-          <HomeCardTitle :icon="Connection">流程中心</HomeCardTitle>
-        </div>
-        <div class="segmented-tabs">
-          <button
-            type="button"
-            class="seg-btn"
-            :class="{ active: activeType === 1 }"
-            @click="handleSwitch(1)"
-          >
-            待办事宜
-          </button>
-          <button
-            type="button"
-            class="seg-btn"
-            :class="{ active: activeType === 2 }"
-            @click="handleSwitch(2)"
-          >
-            已办事宜
-          </button>
-        </div>
-
-        <el-button link type="primary" class="more-link" @click="handleMore"> 更多 &gt; </el-button>
+  <section class="flow-center-card" aria-label="流程中心">
+    <header class="card-header-row">
+      <div class="card-title-group">
+        <HomeCardTitle :icon="Connection">流程中心</HomeCardTitle>
       </div>
-    </template>
+
+      <div
+        ref="tabsRef"
+        class="sliding-seg"
+        :class="{ 'ind-ready': isReady }"
+        role="tablist"
+        aria-label="流程状态切换"
+      >
+        <span class="seg-ind" :style="indicatorStyle" aria-hidden="true" />
+        <button
+          type="button"
+          role="tab"
+          class="seg-btn"
+          :class="{ 'is-active': activeType === 1 }"
+          :aria-selected="activeType === 1"
+          @click="handleSwitch(1)"
+        >
+          <span>待办事宜</span>
+          <span v-if="waitDealTotal > 0" class="seg-cnt oa-num">{{ waitDealTotal }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="seg-btn"
+          :class="{ 'is-active': activeType === 2 }"
+          :aria-selected="activeType === 2"
+          @click="handleSwitch(2)"
+        >
+          <span>已办事宜</span>
+        </button>
+      </div>
+
+      <button type="button" class="card-more-link" @click="handleMore">
+        <span>查看全部</span>
+        <svg class="link-arrow" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />
+        </svg>
+      </button>
+    </header>
 
     <div v-loading="loading" class="flow-list-container">
       <div v-if="tasks.length === 0" class="flow-empty-state">
         <span class="empty-icon-wrap">
           <el-icon><Check /></el-icon>
         </span>
-        <strong>{{ activeType === 1 ? '当前暂无待办事宜' : '当前暂无已办事宜' }}</strong>
+        <div class="empty-copy">
+          <strong>{{ activeType === 1 ? '当前暂无待办事宜' : '当前暂无已办事宜' }}</strong>
+          <span>{{ activeType === 1 ? '所有待办均已处理完毕' : '近期暂无已流转办结记录' }}</span>
+        </div>
         <button type="button" class="empty-link" @click="handleCreate">
-          新建流程
+          <span>新建流程</span>
           <el-icon><Right /></el-icon>
         </button>
       </div>
 
-      <ul v-else class="flow-task-list">
+      <ul v-else :key="activeType" class="flow-task-list">
         <li
           v-for="(task, idx) in tasks"
           :key="String(task.taskId || task.wfInstId || idx)"
           class="flow-task-item"
           @click="emit('select', task)"
         >
-          <span class="task-title">
-            {{ task.wfTitle || '无标题流程' }}
-          </span>
-          <span class="task-creator">{{ task.createMan || '' }}</span>
-          <time class="task-date">{{ formatMonthDay(task.createTime) }}</time>
+          <span
+            class="queue-pri"
+            :class="`pri-${resolvePriorityLevel(task.importance)}`"
+            aria-hidden="true"
+          />
+
+          <div class="queue-main">
+            <div class="queue-top">
+              <span
+                class="queue-tag"
+                :class="`cat-tone-${resolveTaskCategoryTone(task.wfCateName || task.wfName)}`"
+              >
+                {{ task.wfCateName || task.wfName || '流程审批' }}
+              </span>
+              <span class="task-title" :title="task.wfTitle || '无标题流程'">
+                {{ task.wfTitle || '无标题流程' }}
+              </span>
+            </div>
+
+            <div class="queue-meta">
+              <span v-if="task.createMan" class="meta-chip">{{ task.createMan }}</span>
+              <span v-if="task.actName" class="meta-chip">{{ task.actName }}</span>
+              <time v-if="task.createTime" class="meta-chip oa-tnum">
+                {{ formatMonthDay(task.createTime) }}
+              </time>
+            </div>
+          </div>
+
+          <div class="queue-side">
+            <template v-if="activeType === 1">
+              <span
+                v-if="waitInfo(task.createTime)"
+                class="wait-chip oa-tnum"
+                :class="{ 'is-overdue': waitInfo(task.createTime)?.isOverdue }"
+              >
+                {{ waitInfo(task.createTime)?.label }}
+              </span>
+              <button type="button" class="queue-action-btn" @click.stop="emit('select', task)">
+                办理
+              </button>
+            </template>
+            <template v-else>
+              <span class="done-chip">
+                {{ task.processStateName || '已处理' }}
+              </span>
+              <button
+                type="button"
+                class="queue-action-btn is-subtle"
+                @click.stop="emit('select', task)"
+              >
+                查看
+              </button>
+            </template>
+          </div>
         </li>
       </ul>
     </div>
-  </el-card>
+
+    <footer class="queue-footer">
+      <div v-if="activeType === 1" class="priority-legend">
+        <span class="legend-item"><i class="legend-dot pri-urgent" />紧急</span>
+        <span class="legend-item"><i class="legend-dot pri-high" />较急</span>
+        <span class="legend-item"><i class="legend-dot pri-normal" />一般</span>
+      </div>
+      <span v-else class="footer-note">展示最近已办流程记录</span>
+
+      <button type="button" class="footer-link" @click="handleMyRequests">我的请求 &gt;</button>
+    </footer>
+  </section>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Check, Connection, Right } from '@element-plus/icons-vue'
 import type { FlowTaskItem } from '@/api'
+import { useSlidingIndicator } from '@/core/motion/useSlidingIndicator'
 import { formatMonthDay } from '../composables/formatDate'
+import {
+  formatWaitDuration,
+  resolvePriorityLevel,
+  resolveTaskCategoryTone,
+  type WaitDurationInfo
+} from '../composables/homePresentation'
 import HomeCardTitle from './HomeCardTitle.vue'
 
 const props = withDefaults(
@@ -70,11 +157,13 @@ const props = withDefaults(
     activeType?: number
     tasks?: FlowTaskItem[]
     loading?: boolean
+    waitDealTotal?: number
   }>(),
   {
     activeType: 1,
     tasks: () => [],
-    loading: false
+    loading: false,
+    waitDealTotal: 0
   }
 )
 
@@ -84,6 +173,12 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const tabsRef = ref<HTMLElement | null>(null)
+const { indicatorStyle, isReady } = useSlidingIndicator(tabsRef, () => props.activeType)
+
+function waitInfo(createTime?: string): WaitDurationInfo | null {
+  return formatWaitDuration(createTime)
+}
 
 function handleSwitch(type: number): void {
   if (type !== props.activeType) {
@@ -99,180 +194,10 @@ function handleMore(): void {
   const target = props.activeType === 1 ? '/flow/waitdeal' : '/flow/dealed'
   void router.push(target)
 }
+
+function handleMyRequests(): void {
+  void router.push('/flow/index')
+}
 </script>
 
-<style scoped lang="scss">
-.flow-center-card {
-  border-radius: var(--radius-card);
-  border: 1px solid var(--line);
-  background-color: var(--card);
-}
-
-.card-header-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.card-title-group {
-  flex: 1;
-  min-width: 0;
-}
-
-.segmented-tabs {
-  display: flex;
-  background-color: var(--bg);
-  border-radius: var(--radius-button);
-  padding: 3px;
-  gap: 2px;
-}
-
-.seg-btn {
-  font-size: var(--font-size-small);
-  background: transparent;
-  color: var(--muted);
-  border: none;
-  padding: 4px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: all 0.16s;
-
-  &.active {
-    background-color: var(--card);
-    color: var(--blue);
-    font-weight: 600;
-    box-shadow: var(--segmented-active-shadow);
-  }
-}
-
-.more-link {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
-
-  &:hover {
-    color: var(--blue);
-  }
-}
-
-.flow-task-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.flow-task-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 4px;
-  border-bottom: 1px solid var(--divider-color);
-  cursor: pointer;
-  font-size: var(--font-size-small);
-
-  &:hover {
-    color: var(--blue);
-
-    .task-title {
-      color: var(--blue);
-    }
-  }
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-.task-title {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text);
-
-  &::before {
-    content: '';
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--dot-color);
-    flex: none;
-  }
-}
-
-.flow-task-item:hover .task-title::before {
-  background: var(--blue);
-}
-
-.task-creator {
-  width: 90px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--muted);
-  font-size: var(--font-size-mini);
-}
-
-.task-date {
-  color: var(--muted);
-  font-size: var(--font-size-mini);
-  flex-shrink: 0;
-}
-
-.flow-empty-state {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 4px 3px;
-  color: var(--muted);
-
-  strong {
-    font-size: var(--font-size-small);
-    font-weight: 500;
-    color: var(--muted);
-  }
-}
-
-.empty-icon-wrap {
-  width: 41px;
-  height: 41px;
-  border-radius: 50%;
-  background-color: var(--empty-icon-bg);
-  color: var(--empty-icon-color);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  font-size: 21px;
-}
-
-.empty-link {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--font-size-small);
-  color: var(--blue);
-  white-space: nowrap;
-  cursor: pointer;
-  background: transparent;
-  border: none;
-  padding: 0;
-
-  &:hover {
-    color: var(--blue-hover);
-  }
-}
-
-@media (max-width: 540px) {
-  .flow-empty-state {
-    flex-wrap: wrap;
-    gap: 11px;
-  }
-}
-</style>
+<style scoped lang="scss" src="./home-flow-center-card.scss"></style>

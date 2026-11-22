@@ -170,4 +170,50 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     )
     expect(pushMock).toHaveBeenCalledWith('/index/mfindex')
   })
+
+  it('视觉门面重设计：展示矢量斜拉桥组件、灰度状态胶囊与正确企业口号（消灭旧文案）', () => {
+    const wrapper = mount(LoginView, {
+      global: {
+        stubs: {
+          ...stubs,
+          BrandBridgeArt: {
+            name: 'BrandBridgeArt',
+            props: ['variant'],
+            template: '<svg class="bridge-art-stub" :data-variant="variant"></svg>'
+          }
+        }
+      }
+    })
+
+    const art = wrapper.find('.bridge-art-stub')
+    expect(art.exists()).toBe(true)
+    expect(art.attributes('data-variant')).toBe('login')
+    expect(wrapper.text()).toContain('宏发路桥 · 协同办公平台')
+    expect(wrapper.text()).toContain('/next/ 新版')
+    expect(wrapper.find('.brand-slogan').attributes('aria-label')).toBe('取精用宏，踔厉奋发')
+    expect(wrapper.text()).not.toContain('笃行实干')
+  })
+
+  it('免登录文件预览入口（LI-043）点击跳转到预览路由', async () => {
+    const wrapper = mount(LoginView, { global: { stubs } })
+    await wrapper.find('.preview-entry-btn').trigger('click')
+    expect(pushMock).toHaveBeenCalledWith('/notLoginOnlineFilePreview/Index')
+  })
+
+  it('密码框开启 CapsLock 时显示大写锁定提示，关闭后隐藏', async () => {
+    const wrapper = mount(LoginView, { global: { stubs } })
+    const pwdInput = wrapper.find('input[autocomplete="current-password"]')
+    const onEvent = new KeyboardEvent('keydown', { key: 'A' })
+    Object.defineProperty(onEvent, 'getModifierState', { value: (k: string) => k === 'CapsLock' })
+    pwdInput.element.dispatchEvent(onEvent)
+    await flushPromises()
+    expect(wrapper.find('.caps-tip').exists()).toBe(true)
+    expect(wrapper.find('.caps-tip').text()).toContain('大写锁定已开启')
+
+    const offEvent = new KeyboardEvent('keyup', { key: 'a' })
+    Object.defineProperty(offEvent, 'getModifierState', { value: () => false })
+    pwdInput.element.dispatchEvent(offEvent)
+    await flushPromises()
+    expect(wrapper.find('.caps-tip').exists()).toBe(false)
+  })
 })

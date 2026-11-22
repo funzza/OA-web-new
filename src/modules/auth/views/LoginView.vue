@@ -1,21 +1,51 @@
 <template>
   <div class="login-page">
-    <!-- 品牌侧：公路图 + 字标，窄屏下收成顶部横幅 -->
+    <!-- 左侧品牌视觉区：高精矢量双塔斜拉桥光影与光轨 -->
     <section class="login-visual" aria-label="企业形象">
-      <div class="visual-overlay" />
+      <div class="login-art">
+        <BrandBridgeArt variant="login" id-prefix="login-hero" />
+      </div>
+      <div class="login-scrim" aria-hidden="true" />
+
+      <div class="login-top">
+        <span class="login-pill">
+          <i class="pill-dot" aria-hidden="true" />
+          <span>协同办公平台 · /next/ 新版</span>
+        </span>
+      </div>
+
       <div class="login-brand">
-        <BrandMark size="lg" />
-        <div class="brand-text">
-          <h1 class="brand-title">宏发路桥 · 协同办公平台</h1>
-          <p class="brand-subtitle">笃行实干 · 铺就通途</p>
+        <div class="brand-logo-badge" aria-hidden="true">
+          <svg class="brand-logo-svg" viewBox="0 0 24 24">
+            <path d="M7.5 4.5v15M16.5 4.5v15" />
+            <path d="M7.5 11.6c1.4-1.5 2.9-2.3 4.5-2.3s3.1.8 4.5 2.3" />
+            <path d="M3.5 19.5h17" />
+            <path d="M7.5 7 4 11.5M16.5 7 20 11.5" opacity="0.55" />
+          </svg>
         </div>
+        <h1 class="brand-title">宏发路桥 · 协同办公平台</h1>
+        <p class="brand-slogan" :aria-label="BRAND_SLOGAN">
+          <span
+            v-for="(ch, idx) in sloganChars"
+            :key="idx"
+            class="slogan-char"
+            :class="{ 'is-sep': ch === '，' }"
+            :style="{ '--char-idx': idx }"
+          >
+            {{ ch }}
+          </span>
+        </p>
+        <p class="brand-en">HONGFA ROAD &amp; BRIDGE · COLLABORATIVE OFFICE</p>
       </div>
     </section>
 
+    <!-- 右侧登录表单面板 -->
     <div class="login-panel">
       <div class="login-container">
-        <el-card class="login-card" shadow="never">
+        <div class="login-card" :class="{ 'is-shaking': formShake }">
+          <div class="card-eyebrow">Welcome back</div>
           <h2 class="card-title">账号登录</h2>
+          <p class="card-sub">使用 OA 账号登录；兼职多岗位人员登录后选择岗位</p>
 
           <el-form
             ref="formRef"
@@ -23,6 +53,7 @@
             :rules="rules"
             label-position="top"
             size="large"
+            class="login-form"
             @keyup.enter="handleLogin"
           >
             <el-form-item label="账号" prop="loginCode">
@@ -31,7 +62,14 @@
                 placeholder="请输入用户名 / 账号"
                 clearable
                 autocomplete="username"
-              />
+              >
+                <template #prefix>
+                  <svg class="field-prefix-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="8" r="3.6" />
+                    <path d="M5 19.5c.8-3.4 3.4-5.2 7-5.2s6.2 1.8 7 5.2" />
+                  </svg>
+                </template>
+              </el-input>
             </el-form-item>
 
             <el-form-item label="密码" prop="loginPwd">
@@ -41,7 +79,24 @@
                 placeholder="请输入密码"
                 show-password
                 autocomplete="current-password"
-              />
+                @keydown="handlePasswordKeyState"
+                @keyup="handlePasswordKeyState"
+                @blur="capsLockOn = false"
+              >
+                <template #prefix>
+                  <svg class="field-prefix-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4.5" y="10.5" width="15" height="9.5" rx="2.5" />
+                    <path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7" />
+                  </svg>
+                </template>
+              </el-input>
+              <p v-if="capsLockOn" class="caps-tip" role="alert">
+                <svg class="caps-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4.5 5 12h4.2v4.5h5.6V12H19z" />
+                  <path d="M9.2 19.5h5.6" />
+                </svg>
+                <span>大写锁定已开启</span>
+              </p>
             </el-form-item>
 
             <div class="login-options">
@@ -52,19 +107,30 @@
             </div>
 
             <el-button type="primary" class="submit-btn" :loading="loading" @click="handleLogin">
-              登 录
+              <span>{{ loading ? '登录中…' : '登 录' }}</span>
+              <svg v-if="!loading" class="submit-arrow" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />
+              </svg>
             </el-button>
 
-            <div class="aux-actions">
-              <el-button link type="info" @click="handlePreviewRedirect">
-                免登录文件预览入口
-              </el-button>
+            <div class="login-divider">
+              <span>或</span>
             </div>
+
+            <button type="button" class="preview-entry-btn" @click="handlePreviewRedirect">
+              <svg class="preview-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />
+                <path d="M14 3.5v5h5" />
+                <path d="M8.5 12.5h7M8.5 16h5" />
+              </svg>
+              <span>免登录文件预览入口</span>
+            </button>
           </el-form>
-        </el-card>
+        </div>
 
         <footer class="login-footer">
           <p>© 宏发路桥建设有限公司 版权所有</p>
+          <p>推荐使用 Chrome / Edge 新版或 360 浏览器极速模式</p>
         </footer>
       </div>
     </div>
@@ -80,14 +146,17 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { StaffPartTimeJob } from '@/api'
+import BrandBridgeArt from '@/components/brand/BrandBridgeArt.vue'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
-import BrandMark from '@/components/BrandMark.vue'
 import PartTimeJobDialog from '../components/PartTimeJobDialog.vue'
+
+const BRAND_SLOGAN = '取精用宏，踔厉奋发'
+const sloganChars = [...BRAND_SLOGAN]
 
 const router = useRouter()
 const route = useRoute()
@@ -96,6 +165,9 @@ const authStore = useAuthStore()
 const formRef = ref<FormInstance>()
 const loading = ref<boolean>(false)
 const rememberMe = ref<boolean>(false)
+const capsLockOn = ref<boolean>(false)
+const formShake = ref<boolean>(false)
+let shakeTimer: ReturnType<typeof setTimeout> | null = null
 
 const form = reactive({
   loginCode: '',
@@ -123,6 +195,34 @@ onMounted(() => {
     rememberMe.value = false
   }
 })
+
+onBeforeUnmount(() => {
+  if (shakeTimer !== null) {
+    clearTimeout(shakeTimer)
+    shakeTimer = null
+  }
+})
+
+function handlePasswordKeyState(event: Event | KeyboardEvent): void {
+  if (event instanceof KeyboardEvent && typeof event.getModifierState === 'function') {
+    capsLockOn.value = event.getModifierState('CapsLock')
+  }
+}
+
+function triggerFormShake(): void {
+  if (shakeTimer !== null) {
+    clearTimeout(shakeTimer)
+    shakeTimer = null
+  }
+  formShake.value = false
+  void nextTick(() => {
+    formShake.value = true
+    shakeTimer = setTimeout(() => {
+      formShake.value = false
+      shakeTimer = null
+    }, 480)
+  })
+}
 
 function saveRememberCode(): void {
   const status = rememberMe.value ? 'accepted' : 'not_accepted'
@@ -164,7 +264,10 @@ async function postLoginSuccess(): Promise<void> {
 async function handleLogin(): Promise<void> {
   if (!formRef.value) return
   const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) return
+  if (!valid) {
+    triggerFormShake()
+    return
+  }
 
   saveRememberCode()
   loading.value = true
@@ -218,164 +321,5 @@ function handlePreviewRedirect(): void {
 }
 </script>
 
-<style scoped lang="scss">
-.login-page {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(420px, 0.85fr);
-  background: var(--login-bg);
-}
-
-/* 品牌侧：公路图铺底，深蓝渐变保证白字对比度 */
-.login-visual {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  padding: 48px 56px;
-  background-image: url('@/assets/images/owner-road.jpg');
-  background-position: center 30%;
-  background-size: cover;
-  overflow: hidden;
-}
-
-.visual-overlay {
-  position: absolute;
-  inset: 0;
-  background: var(--login-visual-overlay);
-}
-
-.login-brand {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  color: var(--card);
-}
-
-.brand-title {
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: 1px;
-  margin: 0;
-  color: var(--card);
-}
-
-.brand-subtitle {
-  font-size: var(--font-size-small);
-  color: var(--login-subtitle-text);
-  margin: 4px 0 0;
-  letter-spacing: 1px;
-}
-
-.login-panel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 24px;
-}
-
-.login-container {
-  width: 100%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.login-card {
-  border-radius: var(--radius-dialog);
-  border: 1px solid var(--login-card-border);
-  box-shadow: var(--login-shadow);
-  padding: 16px 20px 24px;
-  background-color: var(--card);
-}
-
-.card-title {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text);
-  margin: 0 0 20px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.login-options {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.forget-btn {
-  font-size: var(--font-size-small);
-}
-
-.submit-btn {
-  width: 100%;
-  height: 44px;
-  font-size: var(--font-size-base);
-  font-weight: 600;
-  letter-spacing: 2px;
-}
-
-.aux-actions {
-  display: flex;
-  justify-content: center;
-  margin-top: 16px;
-}
-
-.login-footer {
-  text-align: center;
-  color: var(--nav-caption-text);
-  font-size: var(--font-size-mini);
-}
-
-/* 平板与手机：品牌侧收成顶部横幅，表单在下 */
-@media (max-width: 960px) {
-  .login-page {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
-
-  .login-visual {
-    align-items: center;
-    padding: 28px 24px;
-    min-height: 140px;
-  }
-
-  .brand-title {
-    font-size: 20px;
-  }
-
-  .login-panel {
-    align-items: flex-start;
-    padding: 24px 20px 32px;
-  }
-}
-
-@media (max-width: 540px) {
-  .login-visual {
-    padding: 22px 18px;
-    min-height: 112px;
-  }
-
-  .login-brand {
-    gap: 12px;
-  }
-
-  .brand-title {
-    font-size: 18px;
-  }
-
-  .login-panel {
-    padding: 18px 16px 28px;
-  }
-
-  .login-card {
-    padding: 12px 14px 20px;
-  }
-}
-</style>
+<style scoped lang="scss" src="./login-view.scss"></style>
+<style scoped lang="scss" src="./login-view-responsive.scss"></style>

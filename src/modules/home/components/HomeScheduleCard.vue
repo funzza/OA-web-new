@@ -1,78 +1,99 @@
 <template>
-  <el-card class="schedule-card" shadow="never">
-    <template #header>
-      <div class="card-header-row">
-        <HomeCardTitle :icon="Calendar">工作日程</HomeCardTitle>
-        <el-button link type="primary" class="more-link" @click="handleMore"> 更多 &gt; </el-button>
+  <section class="schedule-card" aria-label="工作日程">
+    <header class="card-header-row">
+      <HomeCardTitle :icon="Calendar">工作日程</HomeCardTitle>
+      <div class="header-actions">
+        <button type="button" class="add-btn" @click="dialogVisible = true">+ 新建</button>
+        <button type="button" class="card-more-link" @click="handleMore">更多 &gt;</button>
       </div>
-    </template>
+    </header>
 
-    <div class="schedule-filter-row">
+    <!-- 7 日横向周条 -->
+    <div class="week-strip" role="tablist" aria-label="选择日程日期">
+      <button
+        v-for="cell in weekCells"
+        :key="cell.dateStr"
+        type="button"
+        role="tab"
+        class="day-cell"
+        :class="{ 'is-selected': cell.isSelected, 'is-today': cell.isToday }"
+        :aria-selected="cell.isSelected"
+        @click="handleSelectDay(cell.dateStr)"
+      >
+        <span class="day-week">{{ cell.weekLabel }}</span>
+        <b class="day-num oa-num">{{ cell.dayNum }}</b>
+        <i
+          class="day-dot"
+          :class="{ 'has-event': cell.isSelected && schedules.length > 0 }"
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+
+    <!-- 任意日期跳转控件 -->
+    <div class="schedule-date-row">
       <el-date-picker
         :model-value="selectedDay"
         type="date"
-        placeholder="选择日期"
+        placeholder="跳转指定日期"
         format="YYYY-MM-DD"
         value-format="YYYY-MM-DD"
         size="small"
         class="date-picker-input"
-        @update:model-value="emit('update:selectedDay', $event)"
+        @update:model-value="handlePickerChange"
       />
-      <el-button type="primary" size="small" :loading="loading" @click="emit('query')">
-        查询
-      </el-button>
+      <el-button size="small" :loading="loading" @click="emit('query')">刷新</el-button>
     </div>
 
-    <div class="schedule-list-container">
+    <!-- 时间轴日程列表 -->
+    <div v-loading="loading" class="schedule-list-container">
       <div v-if="schedules.length === 0" class="empty-tip">当日暂无日程安排</div>
-      <ul v-else class="schedule-list">
+      <ul v-else :key="selectedDay" class="schedule-timeline">
         <li
-          v-for="item in schedules"
-          :key="String(item.schId || item.startTime)"
-          class="schedule-item"
+          v-for="(item, idx) in schedules"
+          :key="String(item.schId || item.startTime || idx)"
+          class="timeline-item"
         >
-          <div class="schedule-time">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              class="cal-svg"
-            >
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-            <span>{{ formatRange(item.startTime, item.endTime) }}</span>
+          <time class="timeline-time oa-num">
+            <span>{{ formatClock(item.startTime) }}</span>
+            <small>{{ formatClock(item.endTime) }}</small>
+          </time>
+          <span
+            class="timeline-bar"
+            :class="`bar-${resolvePriorityLevel(item.importance)}`"
+            aria-hidden="true"
+          />
+          <div class="timeline-body">
+            <strong class="schedule-title" :title="item.schTitle || item.schTypeName">
+              {{ item.schTitle || item.schTypeName || '未命名日程' }}
+            </strong>
+            <div class="schedule-meta">
+              <span v-if="item.schTypeName" class="type-pill">{{ item.schTypeName }}</span>
+              <span v-if="item.schRecord" class="record-text">{{ item.schRecord }}</span>
+            </div>
           </div>
-          <span class="schedule-title" :title="item.schTitle || item.schTypeName">
-            {{ item.schTitle || item.schTypeName || '未命名日程' }}
-          </span>
         </li>
       </ul>
     </div>
 
-    <div class="schedule-action-bar">
-      <el-button link type="primary" class="add-schedule-btn" @click="dialogVisible = true">
-        + 新增日程
-      </el-button>
-    </div>
-
     <ScheduleCreateDialog v-model:visible="dialogVisible" @success="handleScheduleCreated" />
-  </el-card>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { ScheduleItem } from '@/api'
 import { Calendar } from '@element-plus/icons-vue'
+import type { ScheduleItem } from '@/api'
+import {
+  buildWeekStrip,
+  formatScheduleClock,
+  resolvePriorityLevel
+} from '../composables/homePresentation'
 import HomeCardTitle from './HomeCardTitle.vue'
 import ScheduleCreateDialog from './ScheduleCreateDialog.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     selectedDay?: string
     schedules?: ScheduleItem[]
@@ -93,19 +114,25 @@ const emit = defineEmits<{
 const router = useRouter()
 const dialogVisible = ref<boolean>(false)
 
-function formatTime(val?: number | string): string {
-  if (!val) return ''
-  const d = new Date(val)
-  if (isNaN(d.getTime())) return String(val)
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  const h = String(d.getHours()).padStart(2, '0')
-  const min = String(d.getMinutes()).padStart(2, '0')
-  return `${m}-${day} ${h}:${min}`
+const weekCells = computed(() => buildWeekStrip(props.selectedDay))
+
+function formatClock(val?: number | string): string {
+  return formatScheduleClock(val)
 }
 
-function formatRange(start?: number | string, end?: number | string): string {
-  return `${formatTime(start)} ~ ${formatTime(end)}`
+function handleSelectDay(dateStr: string): void {
+  if (dateStr !== props.selectedDay) {
+    emit('update:selectedDay', dateStr)
+  }
+  emit('query')
+}
+
+function handlePickerChange(val: string | null): void {
+  const nextVal = val || ''
+  emit('update:selectedDay', nextVal)
+  if (nextVal) {
+    emit('query')
+  }
 }
 
 function handleMore(): void {
@@ -121,28 +148,134 @@ function handleScheduleCreated(): void {
 .schedule-card {
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
-  background-color: var(--card);
+  background: var(--card);
+  box-shadow: var(--shadow-base);
+  overflow: hidden;
 }
 
 .card-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  padding: 15px 18px 10px;
 }
 
-.more-link {
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-btn {
+  border: 0;
+  background: var(--blue-pale);
+  color: var(--blue);
   font-size: var(--font-size-mini);
-  color: var(--muted);
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    color: var(--blue);
+    background: var(--blue);
+    color: var(--on-primary);
   }
 }
 
-.schedule-filter-row {
+.card-more-link {
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: var(--font-size-mini);
+  color: var(--muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--blue);
+    background: var(--blue-pale);
+  }
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 14px 12px;
+}
+
+.day-cell {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 2px;
+  border: 0;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-out);
+
+  &:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  &.is-today:not(.is-selected) .day-num {
+    color: var(--blue);
+  }
+
+  &.is-selected {
+    background: var(--primary-gradient);
+    color: var(--hero-muted);
+    box-shadow: var(--shadow-primary);
+
+    .day-num {
+      color: var(--on-primary);
+    }
+
+    .day-dot.has-event {
+      background: var(--on-primary);
+    }
+  }
+}
+
+.day-week {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.day-num {
+  font-size: 15px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.day-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: transparent;
+
+  &.has-event {
+    background: var(--blue);
+  }
+}
+
+.schedule-date-row {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  padding: 0 18px 12px;
 }
 
 .date-picker-input {
@@ -151,62 +284,99 @@ function handleScheduleCreated(): void {
 
 .schedule-list-container {
   min-height: 120px;
+  padding: 0 18px 16px;
 }
 
-.schedule-list {
+.schedule-timeline {
   list-style: none;
   padding: 0;
   margin: 0;
+  animation: oa-rise-sm var(--motion-slow) var(--ease-out) both;
 }
 
-.schedule-item {
-  padding: 8px 2px;
-  border-bottom: 1px solid var(--divider-color);
-  font-size: var(--font-size-small);
+.timeline-item {
+  display: grid;
+  grid-template-columns: 48px 3px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line-soft);
 
-  &:last-child {
-    border-bottom: none;
+  &:first-child {
+    border-top: 0;
   }
 }
 
-.schedule-time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--blue);
-  font-size: var(--font-size-mini);
-  margin-bottom: 2px;
+.timeline-time {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-2);
+
+  small {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
 }
 
-.cal-svg {
-  width: 13px;
-  height: 13px;
+.timeline-bar {
+  border-radius: 2px;
+  background: var(--blue);
+
+  &.bar-urgent {
+    background: var(--red);
+  }
+
+  &.bar-high {
+    background: var(--warn);
+  }
+}
+
+.timeline-body {
+  min-width: 0;
 }
 
 .schedule-title {
   display: block;
+  font-size: var(--font-size-small);
+  font-weight: 600;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.schedule-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: var(--font-size-mini);
+  color: var(--muted);
+  min-width: 0;
+}
+
+.type-pill {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.record-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .empty-tip {
-  padding: 24px 0;
+  padding: 28px 0;
   text-align: center;
   color: var(--muted);
   font-size: var(--font-size-mini);
-}
-
-.schedule-action-bar {
-  padding-top: 10px;
-  margin-top: 8px;
-  border-top: 1px solid var(--line);
-  text-align: center;
-}
-
-.add-schedule-btn {
-  font-size: var(--font-size-small);
-  font-weight: 500;
 }
 </style>

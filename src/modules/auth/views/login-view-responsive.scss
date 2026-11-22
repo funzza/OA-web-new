@@ -1,0 +1,123 @@
+/**
+ * 登录页「澄空」入场关键帧、响应式断点与减弱动效兜底
+ * 由 ./login-view.scss 通过 @use 引入
+ */
+
+@keyframes login-art-enter {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes login-char-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.48em);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes login-card-slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 38vh) 1fr;
+  }
+
+  .login-visual {
+    padding: 24px 24px 28px;
+  }
+
+  .brand-logo-badge {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 14px;
+  }
+
+  .brand-logo-svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .login-panel {
+    justify-content: flex-start;
+    padding: 28px 22px 36px;
+  }
+}
+
+@media (max-width: 540px) {
+  .login-page {
+    grid-template-rows: 220px 1fr;
+  }
+
+  .login-visual {
+    padding: 16px 18px 20px;
+  }
+
+  .brand-logo-badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+  }
+
+  .brand-title {
+    font-size: 17px;
+  }
+
+  .brand-slogan {
+    font-size: 24px;
+    margin: 8px 0 6px;
+    letter-spacing: 0.18em;
+  }
+
+  .brand-en {
+    display: none;
+  }
+
+  .login-panel {
+    padding: 18px 16px 28px;
+  }
+
+  .login-card {
+    padding: 24px 20px 22px;
+    box-shadow: var(--shadow-base);
+  }
+
+  .card-title {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-art,
+  .login-top,
+  .pill-dot,
+  .brand-logo-badge,
+  .brand-title,
+  .slogan-char,
+  .brand-en,
+  .login-card {
+    animation: none !important;
+  }
+}

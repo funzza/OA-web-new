@@ -1,16 +1,14 @@
 <template>
-  <div class="information-grid">
-    <el-card v-for="group in groups" :key="String(group.bigCate)" class="info-card" shadow="never">
-      <template #header>
-        <div class="card-header-row">
-          <HomeCardTitle :icon="groupIcon(group.bigCateName)">
-            {{ group.bigCateName || '信息栏目' }}
-          </HomeCardTitle>
-          <el-button link type="primary" class="more-link" @click="handleMore(group.bigCate)">
-            更多 &gt;
-          </el-button>
-        </div>
-      </template>
+  <div v-if="groups.length > 0" class="information-grid">
+    <section v-for="group in groups" :key="String(group.bigCate)" class="info-card">
+      <header class="card-header-row">
+        <HomeCardTitle :icon="groupIcon(group.bigCateName)">
+          {{ group.bigCateName || '信息栏目' }}
+        </HomeCardTitle>
+        <button type="button" class="card-more-link" @click="handleMore(group.bigCate)">
+          更多 &gt;
+        </button>
+      </header>
 
       <div class="info-list-container">
         <div v-if="!group.infos || group.infos.length === 0" class="empty-tip">暂无数据</div>
@@ -22,14 +20,16 @@
             @click="handleItemClick(info.wfInstId)"
           >
             <div class="info-title-box">
-              <span class="info-text">{{ info.infoTitle || '无标题' }}</span>
+              <span class="info-text" :title="info.infoTitle || '无标题'">
+                {{ info.infoTitle || '无标题' }}
+              </span>
               <span v-if="toSafeNumber(info.importance) === 3" class="badge-hot">HOT</span>
             </div>
-            <time class="info-date">{{ formatMonthDay(info.issueDate) }}</time>
+            <time class="info-date oa-tnum">{{ formatMonthDay(info.issueDate) }}</time>
           </li>
         </ul>
       </div>
-    </el-card>
+    </section>
   </div>
 </template>
 
@@ -67,7 +67,7 @@ function handleMore(bigCate?: number | string): void {
 }
 
 function handleItemClick(wfInstId?: number | string): void {
-  if (wfInstId) {
+  if (wfInstId !== undefined && wfInstId !== null && wfInstId !== '') {
     void router.push(`/info/detail?wfInstId=${wfInstId}`)
   }
 }
@@ -76,34 +76,53 @@ function handleItemClick(wfInstId?: number | string): void {
 <style scoped lang="scss">
 .information-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
   gap: 16px;
-  margin-top: 20px;
 }
 
 .info-card {
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
-  background-color: var(--card);
+  background: var(--card);
+  box-shadow: var(--shadow-base);
+  overflow: hidden;
+  transition:
+    box-shadow var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-standard);
+
+  &:hover {
+    box-shadow: var(--shadow-2);
+    border-color: var(--line-strong);
+  }
 }
 
 .card-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.more-link {
+.card-more-link {
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 6px;
   font-size: var(--font-size-mini);
   color: var(--muted);
+  cursor: pointer;
 
   &:hover {
     color: var(--blue);
+    background: var(--blue-pale);
   }
 }
 
 .info-list-container {
-  min-height: 140px;
+  min-height: 132px;
+  padding: 4px 0 8px;
 }
 
 .info-list {
@@ -117,42 +136,45 @@ function handleItemClick(wfInstId?: number | string): void {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 2px;
-  border-bottom: 1px solid var(--divider-color);
+  padding: 9px 18px;
+  border-top: 1px solid var(--line-soft);
   font-size: var(--font-size-small);
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:first-child {
+    border-top: 0;
+  }
 
   &:hover {
+    background: var(--surface-2);
+
     .info-text {
       color: var(--blue);
     }
-  }
 
-  &:last-child {
-    border-bottom: none;
+    .info-title-box::before {
+      background: var(--blue);
+    }
   }
 }
 
 .info-title-box {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   flex: 1;
   min-width: 0;
 
-  /* 圆点标记（样板 styles.css:11 .information-item:before） */
   &::before {
     content: '';
-    width: 4px;
-    height: 4px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: var(--dot-color);
     flex: none;
+    transition: background-color var(--motion-fast) var(--ease-standard);
   }
-}
-
-.info-item:hover .info-title-box::before {
-  background: var(--blue);
 }
 
 .info-text {
@@ -162,15 +184,17 @@ function handleItemClick(wfInstId?: number | string): void {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text);
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .badge-hot {
-  background-color: var(--badge-hot-bg);
-  color: var(--card);
+  background: var(--badge-hot-bg);
+  color: var(--on-primary);
   font-size: 10px;
   font-weight: 700;
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  line-height: 1.3;
   flex-shrink: 0;
 }
 
@@ -181,13 +205,13 @@ function handleItemClick(wfInstId?: number | string): void {
 }
 
 .empty-tip {
-  padding: 32px 0;
+  padding: 32px 18px;
   text-align: center;
   color: var(--muted);
   font-size: var(--font-size-mini);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .information-grid {
     grid-template-columns: 1fr;
     gap: 12px;

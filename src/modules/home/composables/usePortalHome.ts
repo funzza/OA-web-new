@@ -13,6 +13,7 @@ import {
   listSameOrgStaffApi,
   listScheduleApi,
   listSubStaffApi,
+  listUnreadMsgApi,
   pageDealedTaskApi,
   pageWaitDealTaskApi,
   type ContactItem,
@@ -84,6 +85,9 @@ export function usePortalHome() {
   const fileList = ref<FileDocItem[]>([])
   const fileLoading = ref<boolean>(false)
 
+  // 6. 未读消息数（复用已有 /msg/listUnreadMsg 接口，不新增后端调用）
+  const unreadCount = ref<number>(0)
+
   // 计算属性：常规信息栏目（非 2 通知、非 3 公告；空串按空值处理，与旧前端 loose == 行为一致）
   const normalInfoGroups = computed(() => {
     return infoGroups.value.filter((g) => {
@@ -98,6 +102,15 @@ export function usePortalHome() {
       const cate = toSafeNumber(g.bigCate)
       return cate === 2 || cate === 3
     })
+  })
+
+  // 计算属性：通知公告总条目数（取自已有 noticeGroups 真实数据）
+  const noticeTotalCount = computed(() => {
+    return noticeGroups.value.reduce((sum, group) => sum + (group.infos?.length ?? 0), 0)
+  })
+
+  const firstNoticeBigCate = computed<number | string>(() => {
+    return noticeGroups.value[0]?.bigCate ?? ''
   })
 
   // 查询流程待办/已办列表（严格传旧版参数，Index.vue:172-185,301-318）
@@ -203,6 +216,16 @@ export function usePortalHome() {
     }
   }
 
+  // 加载未读消息计数（复用已有 /msg/listUnreadMsg 接口）
+  async function fetchUnreadCount(): Promise<void> {
+    try {
+      const list = await listUnreadMsgApi()
+      unreadCount.value = Array.isArray(list) ? list.length : 0
+    } catch {
+      unreadCount.value = 0
+    }
+  }
+
   // 跳转流程详情 (jumpFlowDetail)
   function handleJumpFlowDetail(item: FlowTaskItem): void {
     const url = buildFlowDetailUrl(item)
@@ -218,7 +241,8 @@ export function usePortalHome() {
       fetchInfoGroups(),
       fetchScheduleList(),
       fetchContactList(1),
-      fetchFileList()
+      fetchFileList(),
+      fetchUnreadCount()
     ])
   }
 
@@ -227,8 +251,11 @@ export function usePortalHome() {
     flowList,
     flowLoading,
     waitDealTotal,
+    unreadCount,
     normalInfoGroups,
     noticeGroups,
+    noticeTotalCount,
+    firstNoticeBigCate,
     infoLoading,
     selectedDay,
     scheduleList,
@@ -244,6 +271,7 @@ export function usePortalHome() {
     fetchScheduleList,
     fetchContactList,
     fetchFileList,
+    fetchUnreadCount,
     handleJumpFlowDetail,
     initAll
   }

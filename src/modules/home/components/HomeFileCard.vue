@@ -1,11 +1,9 @@
 <template>
-  <el-card class="file-card" shadow="never">
-    <template #header>
-      <div class="card-header-row">
-        <HomeCardTitle :icon="Folder">文件资料</HomeCardTitle>
-        <el-button link type="primary" class="more-link" @click="handleMore"> 更多 &gt; </el-button>
-      </div>
-    </template>
+  <section class="file-card" aria-label="共享文件资料">
+    <header class="card-header-row">
+      <HomeCardTitle :icon="Folder">文件资料</HomeCardTitle>
+      <button type="button" class="card-more-link" @click="handleMore">更多 &gt;</button>
+    </header>
 
     <div class="file-list-container">
       <div v-if="files.length === 0" class="empty-tip">暂无共享文件</div>
@@ -16,14 +14,20 @@
           class="file-item"
           @click="handleFileClick(item.datumId)"
         >
-          <div class="file-title-box">
-            <span class="file-name">{{ item.datumName || '未命名文件' }}</span>
-          </div>
-          <time class="file-date">{{ formatMonthDay(item.modifyTime) }}</time>
+          <span class="file-chip" aria-hidden="true">
+            <svg class="file-svg" viewBox="0 0 24 24">
+              <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />
+              <path d="M14 3.5v5h5M8.5 13h7M8.5 16.5h5" />
+            </svg>
+          </span>
+          <span class="file-name" :title="item.datumName || '未命名文件'">
+            {{ item.datumName || '未命名文件' }}
+          </span>
+          <time class="file-date oa-tnum">{{ formatMonthDay(item.modifyTime) }}</time>
         </li>
       </ul>
     </div>
-  </el-card>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -64,26 +68,37 @@ function handleFileClick(datumId?: number | string): void {
 .file-card {
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
-  background-color: var(--card);
+  background: var(--card);
+  box-shadow: var(--shadow-base);
+  overflow: hidden;
 }
 
 .card-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: 15px 18px 12px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.more-link {
+.card-more-link {
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 6px;
   font-size: var(--font-size-mini);
   color: var(--muted);
+  cursor: pointer;
 
   &:hover {
     color: var(--blue);
+    background: var(--blue-pale);
   }
 }
 
 .file-list-container {
-  min-height: 100px;
+  min-height: 96px;
+  padding: 4px 0 8px;
 }
 
 .file-list {
@@ -95,43 +110,53 @@ function handleFileClick(datumId?: number | string): void {
 .file-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 2px;
-  border-bottom: 1px solid var(--divider-color);
+  gap: 10px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--line-soft);
   font-size: var(--font-size-small);
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:first-child {
+    border-top: 0;
+  }
 
   &:hover {
+    background: var(--surface-2);
+
     .file-name {
       color: var(--blue);
     }
-  }
 
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-.file-title-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-
-  &::before {
-    content: '';
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--dot-color);
-    flex: none;
+    .file-chip {
+      background: var(--blue);
+      color: var(--on-primary);
+    }
   }
 }
 
-.file-item:hover .file-title-box::before {
-  background: var(--blue);
+.file-chip {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--blue-pale);
+  color: var(--blue);
+  flex-shrink: 0;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.file-svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .file-name {
@@ -141,6 +166,7 @@ function handleFileClick(datumId?: number | string): void {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text);
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .file-date {
@@ -150,7 +176,7 @@ function handleFileClick(datumId?: number | string): void {
 }
 
 .empty-tip {
-  padding: 24px 0;
+  padding: 24px 18px;
   text-align: center;
   color: var(--muted);
   font-size: var(--font-size-mini);
