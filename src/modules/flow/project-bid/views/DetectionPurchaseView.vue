@@ -15,6 +15,10 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import DetectionPurchaseItemsTable from '../components/bid-detection/DetectionPurchaseItemsTable.vue'
 import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
 import { useDetectionPurchaseForm } from '../composables/useDetectionPurchaseForm'
+import {
+  computeDetectionPurchaseProgress,
+  formatDisplayWfTitle
+} from '../composables/bidBailProgress'
 
 const route = useRoute()
 const {
@@ -58,6 +62,14 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
 const reasonFields = computed<FlowFieldSchema[]>(() => [
   { key: 'reason', label: '采购原因', type: 'textarea', span: 2, rows: 3 }
 ])
+
+const progress = computed(() =>
+  computeDetectionPurchaseProgress({
+    form,
+    osList: osList.value,
+    state: flowState.value
+  })
+)
 </script>
 
 <template>
@@ -69,6 +81,8 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="progress.sectionStatus"
+    :save-hint="progress.saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -100,7 +114,11 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
         :fields="baseFields"
         :is-form-edit="isFormEdit"
         @update:model-value="handleFormUpdate"
-      />
+      >
+        <template #field-wfTitle-readonly>
+          <span>{{ formatDisplayWfTitle(form.wfTitle) }}</span>
+        </template>
+      </FlowFieldGrid>
     </FlowSection>
 
     <!-- 区块 02: 采购原因 -->
@@ -135,7 +153,6 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
     <!-- 侧栏填表说明 -->
     <template #instructions>
       <div class="detection-instructions">
-        <h4>填表说明：</h4>
         <ol>
           <li>采购明细需至少添加一条物品记录（拟采购物品、数量、金额为必填项）。</li>
           <li>合计金额由系统按明细自动累加，不可编辑。</li>
@@ -168,13 +185,6 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
   font-size: var(--font-size-small);
   color: var(--muted);
   line-height: 1.6;
-
-  h4 {
-    margin: 0 0 6px 0;
-    font-size: var(--font-size-small);
-    color: var(--form-instructions-title);
-    font-weight: 600;
-  }
 
   ol {
     margin: 0;

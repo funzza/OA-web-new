@@ -4,7 +4,7 @@
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -87,6 +87,7 @@ export function useBailBackForm() {
   const showProjectModal = ref(false)
   const form = reactive<BailBackFormModel>(createForm())
   const wanPrompt = useWanAmountPrompt()
+  let hydratingCount = 0
 
   const flowState = useFlowState({
     query: computed(() => route.query),
@@ -122,6 +123,7 @@ export function useBailBackForm() {
   watch(
     () => form.backAmount,
     (val) => {
+      if (hydratingCount > 0) return
       wanPrompt.checkAmount('backAmount', val, isFormEdit.value)
     }
   )
@@ -133,42 +135,48 @@ export function useBailBackForm() {
   })
 
   async function initForm() {
-    Object.assign(form, createForm())
-    opinion.value = ''
-    switchType.value = 1
-    wanPrompt.reset()
-
+    hydratingCount += 1
     try {
-      const dictRes = await getDictValuesApi('depositType')
-      depositTypeList.value = dictRes || []
-    } catch {
-      depositTypeList.value = []
-    }
+      Object.assign(form, createForm())
+      opinion.value = ''
+      switchType.value = 1
+      wanPrompt.reset()
 
-    const instId = route.query.wfInstId
-    if (instId) {
-      form.wfInstId = String(instId)
       try {
-        const detail = await getDepBackApi({ wfInstId: String(instId) })
-        const data = detail || {}
-        mergeDeclaredValues(form, data.wfBaseMsg)
-        mergeDeclaredValues(form, data)
-        form.depositType =
-          form.depositType === null || form.depositType === undefined || form.depositType === ''
-            ? ''
-            : String(form.depositType)
-        if (form.backDate) {
-          form.backDate = isFormEdit.value
-            ? toLegacyEditDate(form.backDate)
-            : formatDateText(form.backDate)
-        }
+        const dictRes = await getDictValuesApi('depositType')
+        depositTypeList.value = dictRes || []
       } catch {
-        ElMessage.error('获取保证金返还申请详情失败')
+        depositTypeList.value = []
       }
-    } else {
-      form.wfId = (route.query.wfId as string) || ''
-      form.applyManName = authStore.userInfo?.userName || ''
-      form.applyMan = (authStore.userInfo?.userId as string) || ''
+
+      const instId = route.query.wfInstId
+      if (instId) {
+        form.wfInstId = String(instId)
+        try {
+          const detail = await getDepBackApi({ wfInstId: String(instId) })
+          const data = detail || {}
+          mergeDeclaredValues(form, data.wfBaseMsg)
+          mergeDeclaredValues(form, data)
+          form.depositType =
+            form.depositType === null || form.depositType === undefined || form.depositType === ''
+              ? ''
+              : String(form.depositType)
+          if (form.backDate) {
+            form.backDate = isFormEdit.value
+              ? toLegacyEditDate(form.backDate)
+              : formatDateText(form.backDate)
+          }
+        } catch {
+          ElMessage.error('获取保证金返还申请详情失败')
+        }
+      } else {
+        form.wfId = (route.query.wfId as string) || ''
+        form.applyManName = authStore.userInfo?.userName || ''
+        form.applyMan = (authStore.userInfo?.userId as string) || ''
+      }
+      await nextTick()
+    } finally {
+      hydratingCount = Math.max(0, hydratingCount - 1)
     }
   }
 

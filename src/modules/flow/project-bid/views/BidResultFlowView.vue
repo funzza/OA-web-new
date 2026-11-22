@@ -17,10 +17,12 @@ import BidUrlLink from '../components/bid-detection/BidUrlLink.vue'
 import CategorizedAttachGroups from '../components/bid-detection/CategorizedAttachGroups.vue'
 import BidProjectSelectModal from '../components/shared/BidProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
+import BidSelectTrigger from '../components/bail-guarantee/BidSelectTrigger.vue'
 import { formatDateText } from '../utils/projectBidPure'
 import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
 import type { AttachGroupItem } from '../components/bid-detection/CategorizedAttachGroups.vue'
 import { useBidResultFlowForm } from '../composables/useBidResultFlowForm'
+import { computeBidResultProgress, formatDisplayWfTitle } from '../composables/bidBailProgress'
 
 const route = useRoute()
 const {
@@ -135,6 +137,15 @@ const depositFields = computed<FlowFieldSchema[]>(() => [
 const noticeFields = computed<FlowFieldSchema[]>(() => [
   { key: 'noticeUrl', label: '中标公告链接', required: true, span: 2, slotName: 'field-noticeUrl' }
 ])
+
+const progress = computed(() =>
+  computeBidResultProgress({
+    form,
+    projectName: projectName.value,
+    attachs: attachs.value,
+    state: flowState.value
+  })
+)
 </script>
 
 <template>
@@ -146,6 +157,8 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="progress.sectionStatus"
+    :save-hint="progress.saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="wfBaseMsg.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -179,7 +192,7 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
         @update:model-value="handleFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defWfTitle || '—' }}</span>
+          <span>{{ formatDisplayWfTitle(defWfTitle) }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -199,10 +212,12 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
       >
         <!-- 项目名称：编辑态点击选单，只读态文本 -->
         <template #field-projectName>
-          <div class="sel-input" @click="showProModal = true">
-            <span v-if="projectName">{{ projectName }}</span>
-            <span v-else class="sel-placeholder">点击选择项目</span>
-          </div>
+          <BidSelectTrigger
+            :model-value="projectName"
+            placeholder="点击选择项目"
+            button-text="选择项目"
+            @pick="showProModal = true"
+          />
         </template>
         <template #field-projectName-readonly>
           <span>{{ projectName || '—' }}</span>
@@ -236,10 +251,12 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
         @update:model-value="handleFormUpdate"
       >
         <template #field-bidOpenManName>
-          <div class="sel-input" @click="showStaffModal = true">
-            <span v-if="form.bidOpenManName">{{ form.bidOpenManName }}</span>
-            <span v-else class="sel-placeholder">点击选择开标人员</span>
-          </div>
+          <BidSelectTrigger
+            :model-value="form.bidOpenManName"
+            placeholder="点击选择开标人员"
+            button-text="选择人员"
+            @pick="showStaffModal = true"
+          />
         </template>
         <template #field-finalOpenDate>
           <el-date-picker
@@ -324,7 +341,6 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
     <!-- 侧栏填表说明 -->
     <template #instructions>
       <div class="bid-result-instructions">
-        <h4>填表说明：</h4>
         <ol>
           <li>项目名称通过选单回填，同时带出项目编号与控制价。</li>
           <li>中标下浮率与本公司下浮率由系统自动计算，不可编辑。</li>
@@ -364,24 +380,6 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
 </template>
 
 <style scoped lang="scss">
-.sel-input {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: 32px;
-  padding: 0 11px;
-  border: 1px solid var(--table-border);
-  border-radius: var(--radius-button);
-  background-color: var(--card);
-  cursor: pointer;
-  font-size: var(--font-size-base);
-  color: var(--readonly-text);
-
-  .sel-placeholder {
-    color: var(--muted);
-  }
-}
-
 .attach-groups {
   display: flex;
   flex-direction: column;
@@ -393,13 +391,6 @@ const noticeFields = computed<FlowFieldSchema[]>(() => [
   font-size: var(--font-size-small);
   color: var(--muted);
   line-height: 1.6;
-
-  h4 {
-    margin: 0 0 6px 0;
-    font-size: var(--font-size-small);
-    color: var(--form-instructions-title);
-    font-weight: 600;
-  }
 
   ol {
     margin: 0;

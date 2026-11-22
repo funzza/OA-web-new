@@ -89,7 +89,9 @@ function onDialogCancel() {
 <template>
   <div class="detection-items-table">
     <div class="table-toolbar">
-      <el-button v-if="isFormEdit" type="success" size="small" @click="openAdd">添加</el-button>
+      <el-button v-if="isFormEdit" type="primary" plain size="small" @click="openAdd">
+        添加
+      </el-button>
     </div>
 
     <el-table :data="items" stripe border size="small" class="items-table">

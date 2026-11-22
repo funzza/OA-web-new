@@ -12,9 +12,11 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import BidProjectSelectModal from '../components/shared/BidProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
+import BidSelectTrigger from '../components/bail-guarantee/BidSelectTrigger.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { formatDateText } from '../utils/projectBidPure'
 import { useBailBackForm } from '../composables/useBailBackForm'
+import { computeBailBackProgress, formatDisplayWfTitle } from '../composables/bidBailProgress'
 
 const route = useRoute()
 const {
@@ -61,6 +63,14 @@ const bailBackFields = computed<FlowFieldSchema[]>(() => [
   { key: 'backDate', label: '返还日期', required: true, slotName: 'field-backDate' },
   { key: 'remark', label: '备注', type: 'textarea', span: 2, maxlength: 256 }
 ])
+
+const progress = computed(() =>
+  computeBailBackProgress({
+    form,
+    resolvedWfTitle: resolvedWfTitle.value,
+    state: flowState.value
+  })
+)
 </script>
 
 <template>
@@ -73,6 +83,8 @@ const bailBackFields = computed<FlowFieldSchema[]>(() => [
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -103,7 +115,7 @@ const bailBackFields = computed<FlowFieldSchema[]>(() => [
           @update:model-value="mergeFormUpdate"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ resolvedWfTitle || '—' }}</span>
+            <span>{{ formatDisplayWfTitle(resolvedWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -123,9 +135,12 @@ const bailBackFields = computed<FlowFieldSchema[]>(() => [
         >
           <!-- 项目名称：编辑态点击弹出投标项目选单（旧 doSelectProject/onProjectOk） -->
           <template #field-bidName>
-            <div class="sel-input" @click="openProjectModal">
-              <el-input :model-value="form.bidName" readonly placeholder="点击选择项目" />
-            </div>
+            <BidSelectTrigger
+              :model-value="form.bidName"
+              placeholder="点击选择项目"
+              button-text="选择项目"
+              @pick="openProjectModal"
+            />
           </template>
           <template #field-bidName-readonly>
             <span>{{ form.bidName || '—' }}</span>
@@ -180,14 +195,3 @@ const bailBackFields = computed<FlowFieldSchema[]>(() => [
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

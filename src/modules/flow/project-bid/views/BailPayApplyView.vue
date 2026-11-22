@@ -14,9 +14,11 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import BidProjectSelectModal from '../components/shared/BidProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
+import BidSelectTrigger from '../components/bail-guarantee/BidSelectTrigger.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { formatDateText } from '../utils/projectBidPure'
 import { useBailPayForm } from '../composables/useBailPayForm'
+import { computeBailPayProgress, formatDisplayWfTitle } from '../composables/bidBailProgress'
 
 const route = useRoute()
 const {
@@ -119,6 +121,16 @@ const sectionNumbers = computed<{ [sectionId: string]: string }>(() => {
 const showDepositDescSection = computed(() =>
   sections.value.some((item) => item.id === 'section-deposit-desc')
 )
+
+const progress = computed(() =>
+  computeBailPayProgress({
+    form,
+    resolvedWfTitle: resolvedWfTitle.value,
+    attachCount: attachs.value.length,
+    showDepositDesc: showDepositDescSection.value,
+    state: flowState.value
+  })
+)
 </script>
 
 <template>
@@ -131,6 +143,8 @@ const showDepositDescSection = computed(() =>
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -161,7 +175,7 @@ const showDepositDescSection = computed(() =>
           @update:model-value="mergeFormUpdate"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ resolvedWfTitle || '—' }}</span>
+            <span>{{ formatDisplayWfTitle(resolvedWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -181,9 +195,12 @@ const showDepositDescSection = computed(() =>
         >
           <!-- 项目名称：编辑态点击弹出投标项目选单（旧 doSelectProject/onProjectOk） -->
           <template #field-bidName>
-            <div class="sel-input" @click="openProjectModal">
-              <el-input :model-value="form.bidName" readonly placeholder="点击选择项目" />
-            </div>
+            <BidSelectTrigger
+              :model-value="form.bidName"
+              placeholder="点击选择项目"
+              button-text="选择项目"
+              @pick="openProjectModal"
+            />
           </template>
           <template #field-bidName-readonly>
             <span>{{ form.bidName || '—' }}</span>
@@ -294,14 +311,3 @@ const showDepositDescSection = computed(() =>
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

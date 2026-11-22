@@ -20,6 +20,10 @@ import GuaranteeIssueSection from '../components/bail-guarantee/GuaranteeIssueSe
 import type { FlowFieldSchema } from '@/flow/types'
 import { GUARANTEE_INSTRUCTIONS } from '../utils/bailGuaranteePure'
 import { useLetterOfGuaranteeForm } from '../composables/useLetterOfGuaranteeForm'
+import {
+  computeLetterOfGuaranteeProgress,
+  formatDisplayWfTitle
+} from '../composables/bidBailProgress'
 
 const route = useRoute()
 const {
@@ -53,6 +57,14 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'applyManName', label: '申请人', readonly: true },
   { key: 'applyDate', label: '申请日期', readonly: true }
 ])
+
+const progress = computed(() =>
+  computeLetterOfGuaranteeProgress({
+    form,
+    attachCount: attachs.value.length,
+    state: flowState.value
+  })
+)
 </script>
 
 <template>
@@ -65,6 +77,8 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -100,7 +114,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
           @update:model-value="mergeFormUpdate"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ resolvedWfTitle || '—' }}</span>
+            <span>{{ formatDisplayWfTitle(resolvedWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -151,7 +165,6 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       <!-- 侧栏填表说明（旧 :607-615） -->
       <template #instructions>
         <div class="guarantee-instructions">
-          <h4>填表说明：</h4>
           <ol>
             <li v-for="(item, idx) in GUARANTEE_INSTRUCTIONS" :key="idx">{{ item }}</li>
           </ol>
@@ -182,13 +195,6 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
   font-size: var(--font-size-small);
   color: var(--muted);
   line-height: 1.6;
-
-  h4 {
-    margin: 0 0 6px 0;
-    font-size: var(--font-size-small);
-    color: var(--form-instructions-title);
-    font-weight: 600;
-  }
 
   ol {
     margin: 0;

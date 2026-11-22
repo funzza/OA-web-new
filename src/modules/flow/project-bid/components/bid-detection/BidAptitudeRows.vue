@@ -119,7 +119,7 @@ function onSelectChange(index: number, field: BidAptitudeField, value: string | 
     </div>
 
     <div v-if="isFormEdit" class="aptitude-row-add">
-      <el-button type="success" size="small" @click="emit('add')">增加条件</el-button>
+      <el-button type="primary" plain size="small" @click="emit('add')">增加条件</el-button>
       <span class="aptitude-add-tip">最多可添加 4 条资质条件</span>
     </div>
   </div>

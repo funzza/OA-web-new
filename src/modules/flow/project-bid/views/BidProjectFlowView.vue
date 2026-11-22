@@ -20,6 +20,7 @@ import { formatDateText } from '../utils/projectBidPure'
 import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
 import type { AttachGroupItem } from '../components/bid-detection/CategorizedAttachGroups.vue'
 import { useBidProjectFlowForm } from '../composables/useBidProjectFlowForm'
+import { computeBidProjectProgress, formatDisplayWfTitle } from '../composables/bidBailProgress'
 
 const route = useRoute()
 const {
@@ -150,6 +151,18 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
   { key: 'partnerRela', label: '合作方联系人', required: true, maxlength: 128 },
   { key: 'partnerDesc', label: '合作方说明', type: 'textarea', span: 2, required: true, rows: 3 }
 ])
+
+const progress = computed(() =>
+  computeBidProjectProgress({
+    form,
+    isOtherProject: isOtherProject.value,
+    otherProjectCate: otherProjectCate.value,
+    info: info.value,
+    attachs: attachs.value,
+    branch: branch.value,
+    state: flowState.value
+  })
+)
 </script>
 
 <template>
@@ -161,6 +174,8 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="progress.sectionStatus"
+    :save-hint="progress.saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="wfBaseMsg.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -194,7 +209,7 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
         @update:model-value="handleFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defWfTitle || '—' }}</span>
+          <span>{{ formatDisplayWfTitle(defWfTitle) }}</span>
         </template>
         <template #field-province>
           <el-select
@@ -365,7 +380,6 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
     <!-- 侧栏填表说明 -->
     <template #instructions>
       <div class="bid-instructions">
-        <h4>填表说明：</h4>
         <ol>
           <li>项目造价、费用收入单位均为万元，输入金额较大时请注意核对单位。</li>
           <li>招标公告截图、招标文件、清单文件三类附件为必传项。</li>
@@ -402,13 +416,6 @@ const outfeeFields = computed<FlowFieldSchema[]>(() => [
   font-size: var(--font-size-small);
   color: var(--muted);
   line-height: 1.6;
-
-  h4 {
-    margin: 0 0 6px 0;
-    font-size: var(--font-size-small);
-    color: var(--form-instructions-title);
-    font-weight: 600;
-  }
 
   ol {
     margin: 0;

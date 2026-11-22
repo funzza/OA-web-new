@@ -4,7 +4,7 @@
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -112,6 +112,7 @@ export function useBailPayForm() {
   const oldViewMode = ref(false)
   const form = reactive<BailPayFormModel>(createForm())
   const wanPrompt = useWanAmountPrompt()
+  let hydratingCount = 0
 
   const branch = computed(() => route.query.branch)
 
@@ -137,49 +138,48 @@ export function useBailPayForm() {
   const resolvedWfTitle = computed(() => (isFormEdit.value ? defWfTitle.value : form.wfTitle))
 
   const sections = computed<FlowSectionItem[]>(() => {
-    const items: FlowSectionItem[] = [
-      { id: 'section-base', number: '01', title: '流程基础信息', subtitle: '流程标题' },
+    const rawItems: Array<Omit<FlowSectionItem, 'number'>> = [
+      { id: 'section-base', title: '流程基础信息', subtitle: '流程标题' },
       {
         id: 'section-bid',
-        number: '02',
         title: '项目与投标保证金信息',
         subtitle: '选择投标项目并填写保证金与到账截止日期'
       },
       {
         id: 'section-out-account',
-        number: '03',
         title: '转出账户信息',
         subtitle: '转出账户名称、账号与开户行'
       }
     ]
     if (String(branch.value) === '2') {
-      items.push({
+      rawItems.push({
         id: 'section-deposit-desc',
-        number: String(items.length + 1).padStart(2, '0'),
         title: '保证金配比情况说明',
         subtitle: '描述各方保证金的配比关系及利息情况'
       })
     }
-    items.push(
+    rawItems.push(
       {
         id: 'section-in-account',
-        number: String(items.length + 1).padStart(2, '0'),
         title: '转入账户信息',
         subtitle: '转入账户名称、账号与开户行'
       },
       {
         id: 'section-attach',
-        number: String(items.length + 1).padStart(2, '0'),
         title: '附件区域',
         subtitle: '汇款单等相关证明材料上传与查看'
       }
     )
-    return items
+    return rawItems.map((item, idx) => ({
+      ...item,
+      number: String(idx + 1).padStart(2, '0')
+    }))
   })
 
   watch(
     WAN_AMOUNT_KEYS.map((key) => () => form[key]),
     (values) => {
+      if (hydratingCount > 0) return
       values.forEach((val, idx) =>
         wanPrompt.checkAmount(WAN_AMOUNT_KEYS[idx], val, isFormEdit.value)
       )
@@ -193,49 +193,55 @@ export function useBailPayForm() {
   })
 
   async function initForm() {
-    Object.assign(form, createForm())
-    attachs.value = []
-    oldViewMode.value = false
-    opinion.value = ''
-    switchType.value = 1
-    wanPrompt.reset()
-
+    hydratingCount += 1
     try {
-      const dictRes = await getDictValuesApi('depositType')
-      depositTypeList.value = dictRes || []
-    } catch {
-      depositTypeList.value = []
-    }
+      Object.assign(form, createForm())
+      attachs.value = []
+      oldViewMode.value = false
+      opinion.value = ''
+      switchType.value = 1
+      wanPrompt.reset()
 
-    const instId = route.query.wfInstId
-    if (instId) {
-      form.wfInstId = String(instId)
       try {
-        const detail = await getDepPayApi({ wfInstId: String(instId) })
-        const data = detail || {}
-        mergeDeclaredValues(form, data.wfBaseMsg)
-        mergeDeclaredValues(form, data)
-        form.depositType =
-          form.depositType === null || form.depositType === undefined || form.depositType === ''
-            ? ''
-            : String(form.depositType)
-        oldViewMode.value = isOldViewMode(data.transferAmountType)
-        attachs.value = (data.attachs as UploadedFileItem[]) || []
-        form.applyDate = formatDateText(form.applyDate)
-        form.openDate = formatDateText(form.openDate)
-        if (form.endDate) {
-          form.endDate = isFormEdit.value
-            ? toLegacyEditDate(form.endDate)
-            : formatDateText(form.endDate)
-        }
+        const dictRes = await getDictValuesApi('depositType')
+        depositTypeList.value = dictRes || []
       } catch {
-        ElMessage.error('获取保证金支付申请详情失败')
+        depositTypeList.value = []
       }
-    } else {
-      form.wfId = (route.query.wfId as string) || ''
-      form.applyDate = todayDateText()
-      form.applyManName = authStore.userInfo?.userName || ''
-      form.applyMan = (authStore.userInfo?.userId as string) || ''
+
+      const instId = route.query.wfInstId
+      if (instId) {
+        form.wfInstId = String(instId)
+        try {
+          const detail = await getDepPayApi({ wfInstId: String(instId) })
+          const data = detail || {}
+          mergeDeclaredValues(form, data.wfBaseMsg)
+          mergeDeclaredValues(form, data)
+          form.depositType =
+            form.depositType === null || form.depositType === undefined || form.depositType === ''
+              ? ''
+              : String(form.depositType)
+          oldViewMode.value = isOldViewMode(data.transferAmountType)
+          attachs.value = (data.attachs as UploadedFileItem[]) || []
+          form.applyDate = formatDateText(form.applyDate)
+          form.openDate = formatDateText(form.openDate)
+          if (form.endDate) {
+            form.endDate = isFormEdit.value
+              ? toLegacyEditDate(form.endDate)
+              : formatDateText(form.endDate)
+          }
+        } catch {
+          ElMessage.error('获取保证金支付申请详情失败')
+        }
+      } else {
+        form.wfId = (route.query.wfId as string) || ''
+        form.applyDate = todayDateText()
+        form.applyManName = authStore.userInfo?.userName || ''
+        form.applyMan = (authStore.userInfo?.userId as string) || ''
+      }
+      await nextTick()
+    } finally {
+      hydratingCount = Math.max(0, hydratingCount - 1)
     }
   }
 

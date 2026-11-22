@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import BidSelectTrigger from './BidSelectTrigger.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import type { LetterOfGuaranteeFormModel } from '../../composables/useLetterOfGuaranteeForm'
 
@@ -42,9 +43,12 @@ const fields = computed<FlowFieldSchema[]>(() => [
     >
       <!-- 项目名称：编辑态点击弹出在建项目选单（旧 doSelectProject/onProjectOk） -->
       <template #field-projectName>
-        <div class="sel-input" @click="emit('select-project')">
-          <el-input :model-value="form.projectName" readonly placeholder="点击选择项目" />
-        </div>
+        <BidSelectTrigger
+          :model-value="form.projectName"
+          placeholder="点击选择项目"
+          button-text="选择项目"
+          @pick="emit('select-project')"
+        />
       </template>
       <template #field-projectName-readonly>
         <span>{{ form.projectName || '—' }}</span>
@@ -52,14 +56,3 @@ const fields = computed<FlowFieldSchema[]>(() => [
     </FlowFieldGrid>
   </FlowSection>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>
