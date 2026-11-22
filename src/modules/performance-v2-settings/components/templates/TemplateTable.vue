@@ -20,7 +20,7 @@
         }}</el-tag>
       </template>
     </el-table-column>
-    <el-table-column prop="version" label="版本" width="170">
+    <el-table-column prop="version" label="版本" width="148">
       <template #default="{ row }">
         <span>v{{ row.version }}</span>
         <span v-if="row.activeVersion" class="version-info">(启用: v{{ row.activeVersion }})</span>
@@ -29,18 +29,18 @@
         </span>
       </template>
     </el-table-column>
-    <el-table-column prop="contentType" label="内容类型" width="110">
+    <el-table-column prop="contentType" label="内容类型" width="96">
       <template #default="{ row }">{{ contentTypeLabel(row.contentType) }}</template>
     </el-table-column>
-    <el-table-column prop="evaluationType" label="评价方式" width="110">
+    <el-table-column prop="evaluationType" label="评价方式" width="96">
       <template #default="{ row }">{{ evaluationTypeLabel(row.evaluationType) }}</template>
     </el-table-column>
-    <el-table-column prop="declaredKpiTotal" label="KPI满分" width="90">
+    <el-table-column prop="declaredKpiTotal" label="KPI满分" width="84">
       <template #default="{ row }">{{
         isPresentValue(row.declaredKpiTotal) ? row.declaredKpiTotal : '-'
       }}</template>
     </el-table-column>
-    <el-table-column prop="effectiveFromPeriod" label="适用周期" width="120">
+    <el-table-column prop="effectiveFromPeriod" label="适用周期" width="108">
       <template #default="{ row }">
         <span v-if="row.effectiveFromPeriod && formatPeriodLabel(row.effectiveFromPeriod)">{{
           formatPeriodLabel(row.effectiveFromPeriod)
@@ -106,7 +106,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column label="操作" width="190" fixed="right">
+    <el-table-column label="操作" width="165" fixed="right">
       <template #default="{ row }">
         <el-button link type="primary" size="small" @click="$emit('view', row)">查看</el-button>
         <el-button
@@ -164,6 +164,7 @@
 
   <!-- 分页（旧 :270-280） -->
   <el-pagination
+    v-if="pagination.total > 0"
     class="pagination"
     :current-page="pagination.current"
     :page-size="pagination.pageSize"

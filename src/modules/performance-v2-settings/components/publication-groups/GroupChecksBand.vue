@@ -37,21 +37,23 @@
 
     <div v-if="duplicateRows.length" class="check-detail">
       <span class="check-detail-title">重复归组员工明细</span>
-      <div
-        v-for="row in duplicateRows"
-        :key="'d-' + String(row.staffId) + '-' + String(row.group.groupId)"
-        class="check-row"
-      >
-        <span>{{ displayPersonName(row) }}</span>
-        <el-tag size="small" class="group-tag">{{ row.group.name }}</el-tag>
-        <el-button
-          v-if="canWrite && row.row"
-          link
-          type="primary"
-          size="small"
-          @click="emit('edit', row.row)"
-          >编辑</el-button
+      <div class="check-rows">
+        <div
+          v-for="row in duplicateRows"
+          :key="'d-' + String(row.staffId) + '-' + String(row.group.groupId)"
+          class="check-row"
         >
+          <span>{{ displayPersonName(row) }}</span>
+          <el-tag size="small" class="group-tag">{{ row.group.name }}</el-tag>
+          <el-button
+            v-if="canWrite && row.row"
+            link
+            type="primary"
+            size="small"
+            @click="emit('edit', row.row)"
+            >编辑</el-button
+          >
+        </div>
       </div>
     </div>
   </div>
@@ -148,6 +150,11 @@ const unassignedStaff = computed(
 
 .check-rows {
   margin-top: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px 16px;
+  max-height: 180px;
+  overflow-y: auto;
 }
 
 .check-row {

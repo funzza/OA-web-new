@@ -69,6 +69,8 @@ const {
 
 /** 周期发现响应式状态（items/loading/error；共享层 UsePeriodDiscoveryReturn.periodDiscovery） */
 const periodState = discovery.periodDiscovery
+/** 顶层解构 ComputedRef，避免 Vue 3 模板访问普通对象嵌套 Ref 未自动解包（W3-10B P0-2） */
+const { periodReady, noPeriodsAvailable, hasValidPeriod } = discovery
 const {
   visible: lifecycleVisible,
   action: lifecycleAction,
@@ -110,7 +112,7 @@ function rowOf(row: unknown): SchemeRecord {
   <div class="personal-schemes-view">
     <div class="page-header">
       <h4 class="page-title">个人考核系数设置</h4>
-      <div v-if="discovery.periodReady && periodState.items.length > 0" class="period-selector">
+      <div v-if="periodReady && periodState.items.length > 0" class="period-selector">
         <span class="period-label">考核周期：</span>
         <el-select
           :model-value="selectedPeriodValue"
@@ -150,7 +152,7 @@ function rowOf(row: unknown): SchemeRecord {
     </el-alert>
 
     <!-- 显式空周期（旧 :41-45） -->
-    <div v-else-if="discovery.noPeriodsAvailable" class="state-block">
+    <div v-else-if="noPeriodsAvailable" class="state-block">
       <el-empty description="当前无可用考核周期">
         <p class="empty-hint">请联系管理员配置考核周期</p>
       </el-empty>
@@ -166,7 +168,7 @@ function rowOf(row: unknown): SchemeRecord {
     </div>
 
     <!-- 主内容（旧 :57-153） -->
-    <div v-else-if="discovery.periodReady && discovery.hasValidPeriod" class="main-content">
+    <div v-else-if="periodReady && hasValidPeriod" class="main-content">
       <div class="filter-bar">
         <el-select
           v-model="filters.status"
@@ -292,6 +294,7 @@ function rowOf(row: unknown): SchemeRecord {
       </el-table>
 
       <el-pagination
+        v-if="pagination.total > 0"
         v-model:current-page="pagination.current"
         v-model:page-size="pagination.pageSize"
         class="pagination"

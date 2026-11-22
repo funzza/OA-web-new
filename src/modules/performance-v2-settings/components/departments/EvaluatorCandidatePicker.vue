@@ -44,6 +44,7 @@
       </el-table-column>
     </el-table>
     <el-pagination
+      v-if="candidateTotal > 0"
       small
       layout="total, prev, pager, next"
       :current-page="candidateQuery.pageNo"

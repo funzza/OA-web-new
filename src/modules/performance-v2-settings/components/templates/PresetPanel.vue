@@ -122,6 +122,7 @@
     </el-table>
 
     <el-pagination
+      v-if="pagination.total > 0"
       class="pagination"
       :current-page="pagination.current"
       :page-size="pagination.pageSize"
