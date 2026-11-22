@@ -118,10 +118,10 @@ function switchMode(value: StoreRecordMode) {
       <div class="filter-actions">
         <el-button type="primary" @click="emit('search')">查询</el-button>
         <el-button @click="emit('reset')">重置</el-button>
-        <el-button v-if="mode === 1" type="success" @click="emit('export-in')">入库导出</el-button>
+        <el-button v-if="mode === 1" @click="emit('export-in')">入库导出</el-button>
         <template v-else>
-          <el-button type="success" @click="emit('export-out')">出库导出</el-button>
-          <el-button type="success" @click="emit('export-dept')">费用归属情况导出</el-button>
+          <el-button @click="emit('export-out')">出库导出</el-button>
+          <el-button @click="emit('export-dept')">费用归属情况导出</el-button>
         </template>
       </div>
     </div>

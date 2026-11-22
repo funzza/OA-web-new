@@ -33,7 +33,6 @@ import {
 import {
   buildGoodsTypeLeafOptions,
   formatGoodsTypeTree,
-  isPageJumpOk,
   isStockDanger,
   resolvePageCount
 } from '../composables/drpMaterialPure'
@@ -45,8 +44,6 @@ import InStoreDialog from '../components/InStoreDialog.vue'
 const loading = ref(false)
 const list = ref<GoodsbaseItem[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<string | number>('')
 
 const typeOptions = ref<GoodsTypeSelectOption[]>([])
 const operatorList = ref<GoodsOperatorItem[]>([])
@@ -70,7 +67,6 @@ const currentRow = ref<GoodsbaseItem | null>(null)
 const inStoreVisible = ref(false)
 const inStoreDialog = ref<InstanceType<typeof InStoreDialog> | null>(null)
 
-const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 const entrepotOptions = computed<Array<{ keyValue: string | number; valueName: string }>>(() =>
   entrepotDict.value.map((item) => ({
     keyValue: item.keyValue ?? '',
@@ -103,7 +99,6 @@ async function loadData() {
     const res = await pageGoodsbaseInfoApi({ ...param.value })
     list.value = Array.isArray(res?.list) ? res.list : []
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -114,7 +109,6 @@ async function loadData() {
 
 function onSearch() {
   param.value.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
@@ -129,19 +123,13 @@ function onReset() {
     pageNo: 1,
     pageSize: 10
   }
-  toPage.value = ''
   void loadTypeOptions()
   void loadData()
 }
+
 function onPageChange(page: number) {
   if (param.value.pageNo === page) return
   param.value.pageNo = page
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  param.value.pageNo = Number(toPage.value)
   void loadData()
 }
 
@@ -190,6 +178,7 @@ async function onDialogConfirm(payload: GoodsbaseSavePayload) {
 }
 
 async function onDelete(row: GoodsbaseItem) {
+  if (row.goodsId === '' || row.goodsId == null) return
   try {
     await ElMessageBox.confirm('您确认删除该条信息吗？', '提示', {
       confirmButtonText: '确定',
@@ -200,7 +189,7 @@ async function onDelete(row: GoodsbaseItem) {
     return
   }
   try {
-    await deleteGoodsbaseInfoApi(row.goodsId ?? '')
+    await deleteGoodsbaseInfoApi(row.goodsId)
     ElMessage.success('删除成功！')
     await loadData()
   } catch {
@@ -300,7 +289,7 @@ onMounted(() => {
 
     <div class="page-card">
       <div class="page-toolbar">
-        <el-button type="success" @click="onAdd">添加</el-button>
+        <el-button type="primary" @click="onAdd">添加</el-button>
       </div>
 
       <el-table v-loading="loading" :data="list" border size="small">
@@ -323,23 +312,20 @@ onMounted(() => {
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="onEdit(row)">编辑</el-button>
             <el-button link type="danger" size="small" @click="onDelete(row)">删除</el-button>
-            <el-button link type="success" size="small" @click="onInStore(row)">入库</el-button>
+            <el-button link type="primary" size="small" @click="onInStore(row)">入库</el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <div class="table-pagination">
+      <div v-if="total > 0" class="table-pagination">
         <el-pagination
           :current-page="Number(param.pageNo)"
           :page-size="Number(param.pageSize)"
           :total="total"
-          layout="total, prev, pager, next"
+          layout="total, prev, pager, next, jumper"
           background
           @current-change="onPageChange"
         />
-        <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-        <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-        <span class="total-text">{{ param.pageSize }}条/页 | 共 {{ total }} 条</span>
       </div>
     </div>
 
@@ -412,11 +398,6 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 
 .num-danger {

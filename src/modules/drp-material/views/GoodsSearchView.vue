@@ -5,14 +5,14 @@
  *
  * - 左侧类别树 + 物资名称查询 + 查询/重置（旧 :11-26）
  * - 台账表列见 GOODS_SEARCH_COLUMNS（旧 :145-156）
- * - 分页：上一页/下一页 + 页码跳转（旧 :39-56）
+ * - 分页：标准 el-pagination（固定 pageSize=10 + jumper 跳页）
  * - 二维码：/dlfile/imgGoods/{goodsId}.jpg（旧 :173-177）
  * - 接口：GET /drp/goodsbase/info（旧 :191）
  *
  * 旧缺陷修复：GoodsSearch.vue:17-21 存在第二个无 v-model 的"物资名称"输入框
  * （死控件），:205-210 与 :227-232 重复定义同名 reloadData 方法，均在此清理。
  */
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import {
   fetchGoodsTypeTreeApi,
   pageGoodsbaseInfoApi,
@@ -22,7 +22,6 @@ import {
 import {
   createGoodsbasePageParams,
   formatGoodsTypeTree,
-  isPageJumpOk,
   resolvePageCount,
   resolvePrimaryId
 } from '../composables/drpMaterialPure'
@@ -37,15 +36,11 @@ const treeLoading = ref(false)
 const treeData = ref<GoodsTypeNode[]>([])
 const list = ref<GoodsbaseItem[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<string | number>('')
 const param = ref<GoodsLedgerPageParams>(createGoodsbasePageParams())
 
 const qrVisible = ref(false)
 const qrGoodsId = ref<number | string>('')
 const qrGoodsName = ref('')
-
-const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 
 async function loadTree() {
   treeLoading.value = true
@@ -66,7 +61,6 @@ async function loadData() {
     const res = await pageGoodsbaseInfoApi({ ...param.value })
     list.value = Array.isArray(res?.list) ? res.list : []
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -77,13 +71,11 @@ async function loadData() {
 
 function onSearch() {
   param.value.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
 function onReset() {
   param.value = createGoodsbasePageParams()
-  toPage.value = ''
   void loadTree()
   void loadData()
 }
@@ -91,12 +83,6 @@ function onReset() {
 function onPageChange(page: number) {
   if (param.value.pageNo === page) return
   param.value.pageNo = page
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  param.value.pageNo = Number(toPage.value)
   void loadData()
 }
 
@@ -105,7 +91,6 @@ function onNodeClick(node: GoodsTypeNode) {
   param.value.typeId = resolvePrimaryId(node.typeId)
   param.value.cateName = node.cateName
   param.value.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
@@ -178,18 +163,15 @@ onMounted(() => {
             </el-table-column>
           </el-table>
 
-          <div class="table-pagination">
+          <div v-if="total > 0" class="table-pagination">
             <el-pagination
               :current-page="Number(param.pageNo)"
               :page-size="Number(param.pageSize)"
               :total="total"
-              layout="total, prev, pager, next"
+              layout="total, prev, pager, next, jumper"
               background
               @current-change="onPageChange"
             />
-            <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-            <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-            <span class="total-text">{{ param.pageSize }}条/页 | 共 {{ total }} 条</span>
           </div>
         </div>
       </div>
@@ -262,11 +244,6 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 
 .qr-body {

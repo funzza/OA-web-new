@@ -13,10 +13,11 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
+import GoodsBaseAddView from '@/modules/drp-material/views/GoodsBaseAddView.vue'
 import MaterialCatalogView from '@/modules/drp-material/views/MaterialCatalogView.vue'
 import MaterialCategoryTreePanel from '@/modules/drp-material/components/MaterialCategoryTreePanel.vue'
 import MaterialSuppliersView from '@/modules/drp-material/views/MaterialSuppliersView.vue'
@@ -53,6 +54,10 @@ const DEFAULT_ROUTES: Record<string, RouteHandler> = {
       categoryName: '材料类别',
       subCate: [{ categoryId: 11, categoryName: '沥青', isLeaf: 1 }]
     }),
+  '/drp/goodstype/typeTree': () => ok({ typeId: 0, typeName: '物资类别', subTypes: [] }),
+  '/drp/instore/getOperatorList': () => ok([]),
+  '/custom/dict/getDictValByKeyCode': () => ok([]),
+  '/drp/goodsbase/info': () => ok(page([])),
   '/drp/instore/info': () => ok(page([]))
 }
 
@@ -140,8 +145,8 @@ afterEach(() => {
 
 /* ================================================================== 一、分页计数空串 */
 
-describe('T-0066 返工：分页计数空串防御（必查④）', () => {
-  it('MaterialSuppliersView：pages 为空串时归一为 1 页，跳转第 1 页放行', async () => {
+describe('T-0066 / W3-07B：标准 el-pagination 分页计数空串防御与翻页契约', () => {
+  it('MaterialSuppliersView：total/pages 为空串时归一为 0 并隐藏分页条（消除空态共 0 条残留）', async () => {
     installAdapter({
       '/materialSuppliers/pageList': () =>
         ok({
@@ -154,15 +159,13 @@ describe('T-0066 返工：分页计数空串防御（必查④）', () => {
     })
     const wrapper = mount(MaterialSuppliersView, mountOptions())
     await flushPromises()
-    // 旧实现 Number("" ?? 1) === 0，页码跳转会被错判为非法而禁用
-    expect(wrapper.text()).toContain('共 0 条')
-    await wrapper.find('input[placeholder="页码"]').setValue('1')
-    await flushPromises()
-    expect(findButtonByText(wrapper, '跳转')?.attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('.el-pagination').exists()).toBe(false)
+    expect(wrapper.find('input[placeholder="页码"]').exists()).toBe(false)
+    expect(findButtonByText(wrapper, '跳转')).toBeUndefined()
     wrapper.unmount()
   })
 
-  it('MaterialSuppliersView：pages 为数字字符串时正常解析，跳转第 2 页放行并下发 pageNo=2', async () => {
+  it('MaterialSuppliersView：total 为数字字符串时渲染标准 el-pagination（含 jumper、无 sizes）并翻页下发 pageNo=2', async () => {
     installAdapter({
       '/materialSuppliers/pageList': () =>
         ok({
@@ -175,26 +178,51 @@ describe('T-0066 返工：分页计数空串防御（必查④）', () => {
     })
     const wrapper = mount(MaterialSuppliersView, mountOptions())
     await flushPromises()
-    expect(wrapper.text()).toContain('共 25 条')
-    await wrapper.find('input[placeholder="页码"]').setValue('2')
-    await flushPromises()
-    await findButtonByText(wrapper, '跳转')?.trigger('click')
+    const pager = wrapper.findComponent({ name: 'ElPagination' })
+    expect(pager.exists()).toBe(true)
+    expect(pager.props('total')).toBe(25)
+    expect(pager.props('pageSize')).toBe(10)
+    expect(pager.props('layout')).toBe('total, prev, pager, next, jumper')
+    expect(wrapper.find('.total-text').exists()).toBe(false)
+    pager.vm.$emit('current-change', 2)
     await flushPromises()
     const call = captured.filter((item) => item.url === '/materialSuppliers/pageList').at(-1)
     expect((call?.body as Record<string, unknown>).pageNo).toBe(2)
+    expect((call?.body as Record<string, unknown>).pageSize).toBe(10)
     wrapper.unmount()
   })
 
-  it('MaterialCatalogPanel：pages 为空串时归一为 1 页，跳转第 1 页放行', async () => {
+  it('MaterialCatalogPanel：total 为空串隐藏分页条，total 为数字字符串时标准 el-pagination 翻页下发 pageNo=2', async () => {
     installAdapter({
       '/materialDictionary/pageList': () =>
         ok({ list: [], total: '', pages: '', pageNum: 1, pageNo: 1 })
     })
+    const emptyWrapper = mount(MaterialCatalogView, mountOptions())
+    await flushPromises()
+    expect(emptyWrapper.find('.el-pagination').exists()).toBe(false)
+    emptyWrapper.unmount()
+
+    installAdapter({
+      '/materialDictionary/pageList': () =>
+        ok({
+          list: [{ materialCode: 1, materialName: '沥青' }],
+          total: '25',
+          pages: '3',
+          pageNum: 1,
+          pageNo: 1
+        })
+    })
     const wrapper = mount(MaterialCatalogView, mountOptions())
     await flushPromises()
-    await wrapper.find('input[placeholder="页码"]').setValue('1')
+    const pager = wrapper.findComponent({ name: 'ElPagination' })
+    expect(pager.exists()).toBe(true)
+    expect(pager.props('total')).toBe(25)
+    expect(pager.props('layout')).toBe('total, prev, pager, next, jumper')
+    pager.vm.$emit('current-change', 2)
     await flushPromises()
-    expect(findButtonByText(wrapper, '跳转')?.attributes('disabled')).toBeUndefined()
+    const call = captured.filter((item) => item.url === '/materialDictionary/pageList').at(-1)
+    expect((call?.body as Record<string, unknown>).pageNo).toBe(2)
+    expect((call?.body as Record<string, unknown>).pageSize).toBe(10)
     wrapper.unmount()
   })
 })
@@ -265,6 +293,53 @@ describe('T-0066 返工：待批改行 checked/notMaterial 空串归一', () => 
     // 空串不得原样提交（后端 MaterialDictionaryController.java:130 if (getChecked()) 会 NPE）
     expect(row.checked).toBe(false)
     expect(row.notMaterial).toBe(true)
+    wrapper.unmount()
+  })
+})
+
+/* ================================================================== 四、删除空主键早退（W3-07B） */
+
+describe('W3-07B：删除接口空主键与临时行早退防御（必查④）', () => {
+  it('MaterialSuppliersView：临时新增行删除直接本地移除，不向后端裸发 temp0', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const wrapper = mount(MaterialSuppliersView, mountOptions())
+    await flushPromises()
+    await findButtonByText(wrapper, '添加供应商')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.el-table__row')).toHaveLength(1)
+    await findButtonByText(wrapper, '删除')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.el-table__row')).toHaveLength(0)
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(captured.some((item) => item.url === '/materialSuppliers/remove')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('MaterialSuppliersView：空串主键行删除直接早退，不向后端裸发空 Long 400', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    installAdapter({
+      '/materialSuppliers/pageList': () => ok(page([{ id: '', companyName: '缺主键公司' }]))
+    })
+    const wrapper = mount(MaterialSuppliersView, mountOptions())
+    await flushPromises()
+    await findButtonByText(wrapper, '删除')?.trigger('click')
+    await flushPromises()
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(captured.some((item) => item.url === '/materialSuppliers/remove')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('GoodsBaseAddView：空串 goodsId 行删除直接早退，不调用 deleteGoodsbaseInfo', async () => {
+    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    installAdapter({
+      '/drp/goodsbase/info': () => ok(page([{ goodsId: '', goodsName: '缺主键物资', allNum: 1 }]))
+    })
+    const wrapper = mount(GoodsBaseAddView, mountOptions())
+    await flushPromises()
+    await findButtonByText(wrapper, '删除')?.trigger('click')
+    await flushPromises()
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(captured.some((item) => item.url === '/drp/goodsbase/deleteGoodsbaseInfo')).toBe(false)
     wrapper.unmount()
   })
 })

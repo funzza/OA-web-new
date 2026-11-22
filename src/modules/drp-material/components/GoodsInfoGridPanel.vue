@@ -4,13 +4,13 @@
  * 对照旧前端 src/views/drp/list/GoodsInfoGrid.vue（250 行）
  * - 查询：物资名称（旧 :10）
  * - 列表：勾选 / 物资名称 / 单价 / 单位 / 仓库名称 / 库存数量（旧 :114-121）
- * - 分页：上一页/下一页 + 页码跳转（旧 :33-47）
+ * - 分页：标准 el-pagination（固定 pageSize=10 + jumper 跳页）
  * - 行点击回传当前勾选集合（旧 :231-234 rowClicked）
  * 供物资出库页（GoodsOutStore.vue:45）与材料分解表选子材料复用。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { pageGoodsSelectorApi, type GoodsbaseItem } from '@/api/drp-material'
-import { isPageJumpOk, resolvePageCount } from '../composables/drpMaterialPure'
+import { resolvePageCount } from '../composables/drpMaterialPure'
 import { GOODS_SELECTOR_COLUMNS } from '../types'
 
 const props = withDefaults(
@@ -39,13 +39,10 @@ const emit = defineEmits<{
 const loading = ref(false)
 const list = ref<GoodsbaseItem[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<string | number>('')
 const selectLists = ref<GoodsbaseItem[]>([])
 const goodsName = ref('')
 
 const param = ref({ goodsId: '', goodsName: '', pageNo: 1, pageSize: 10 })
-const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 
 async function loadData() {
   loading.value = true
@@ -64,11 +61,9 @@ async function loadData() {
     }
     list.value = rows
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
-    pages.value = 1
   } finally {
     loading.value = false
   }
@@ -78,26 +73,18 @@ function onSearch() {
   // 旧 GoodsInfoGrid.vue:176 onSearch 中执行 this.param.goodsName = this.goodsName
   param.value.goodsName = goodsName.value
   param.value.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
 function onReset() {
   param.value = { goodsId: '', goodsName: '', pageNo: 1, pageSize: 10 }
   goodsName.value = ''
-  toPage.value = ''
   void loadData()
 }
 
 function onPageChange(page: number) {
   if (param.value.pageNo === page) return
   param.value.pageNo = page
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  param.value.pageNo = Number(toPage.value)
   void loadData()
 }
 
@@ -180,18 +167,15 @@ watch(
       </template>
     </el-table>
 
-    <div class="grid-pagination">
+    <div v-if="total > 0" class="grid-pagination">
       <el-pagination
         :current-page="param.pageNo"
         :page-size="param.pageSize"
         :total="total"
-        layout="total, prev, pager, next"
+        layout="total, prev, pager, next, jumper"
         background
         @current-change="onPageChange"
       />
-      <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-      <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-      <span class="total-text">{{ param.pageSize }}条/页 | 共 {{ total }} 条</span>
     </div>
   </div>
 </template>
@@ -221,10 +205,5 @@ watch(
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 </style>

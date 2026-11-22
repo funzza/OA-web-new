@@ -24,7 +24,7 @@
  * - 行内取消编辑完整还原编辑前快照（含展开区 notes），未保存改动不再污染表格展示；
  * - 分页计数改走 resolvePageCount 判空助手，防空串被 Number("") 错算为 0。
  */
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   pageMaterialSuppliersApi,
@@ -32,7 +32,7 @@ import {
   saveMaterialSupplierApi,
   type MaterialSupplierItem
 } from '@/api/drp-material'
-import { isPageJumpOk, resolvePageCount } from '../composables/drpMaterialPure'
+import { resolvePageCount } from '../composables/drpMaterialPure'
 import MaterialSupplierExpandPanel from '../components/MaterialSupplierExpandPanel.vue'
 
 /** 供应商行内编辑模型：接口契约行 + 纯前端临时行标记（isNew 不提交后端） */
@@ -67,15 +67,11 @@ function snapshotKey(row: SupplierEditRow): string {
 const loading = ref(false)
 const list = ref<SupplierEditRow[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<string | number>('')
 const pageNo = ref(1)
 const pageSize = ref(10)
 const addRowIndex = ref(0)
 /** 单行展开 keys（旧 expandedRowKeys，进入编辑态自动展开该行；键取 rowKey 字符串形式） */
 const expandedRowKeys = ref<string[]>([])
-
-const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 
 async function loadData() {
   loading.value = true
@@ -84,7 +80,6 @@ async function loadData() {
     list.value = Array.isArray(res?.list) ? res.list : []
     // 必查④：后端 Jackson null -> ""，空串不触发 ?? 且 Number("") 为 0，统一走判空助手
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     // LI-172：后端缺表等异常走空态降级，严禁白屏
     list.value = []
@@ -97,12 +92,6 @@ async function loadData() {
 function onPageChange(page: number) {
   if (pageNo.value === page) return
   pageNo.value = page
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  pageNo.value = Number(toPage.value)
   void loadData()
 }
 
@@ -223,6 +212,12 @@ async function saveEdit(row: SupplierEditRow) {
 }
 
 async function deleteRow(row: SupplierEditRow) {
+  if (row.isNew) {
+    const idx = list.value.indexOf(row)
+    if (idx >= 0) list.value.splice(idx, 1)
+    return
+  }
+  if (row.id === '' || row.id == null) return
   try {
     await ElMessageBox.confirm('请确认是否需要删除该条数据', '提醒', {
       confirmButtonText: '确定',
@@ -233,7 +228,7 @@ async function deleteRow(row: SupplierEditRow) {
     return
   }
   try {
-    await removeMaterialSupplierApi(row.id ?? '')
+    await removeMaterialSupplierApi(row.id)
     ElMessage.success('删除成功')
     await loadData()
   } catch {
@@ -343,18 +338,15 @@ onMounted(() => {
         </el-table-column>
       </el-table>
 
-      <div class="table-pagination">
+      <div v-if="total > 0" class="table-pagination">
         <el-pagination
           :current-page="pageNo"
           :page-size="pageSize"
           :total="total"
-          layout="total, prev, pager, next"
+          layout="total, prev, pager, next, jumper"
           background
           @current-change="onPageChange"
         />
-        <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-        <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-        <span class="total-text">{{ pageSize }}条/页 | 共 {{ total }} 条</span>
       </div>
     </div>
   </div>
@@ -395,10 +387,5 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 </style>

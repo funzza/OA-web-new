@@ -374,13 +374,14 @@ describe('T-0066 必查④：余量与分页计数的空串防御', () => {
     wrapper.unmount()
   })
 
-  it('total/pages 为空串时分页归为默认值且不抛 NaN', async () => {
+  it('total/pages 为空串时分页归为 0 并隐藏分页条且不抛 NaN', async () => {
     installAdapter({
       '/drp/goodsbase/info': () => ok({ list: [], total: '', pageNum: '', pageSize: '', pages: '' })
     })
     const wrapper = mount(GoodsBaseAddView, mountOptions())
     await flushPromises()
-    expect(wrapper.text()).toContain('共 0 条')
+    expect(wrapper.find('.el-pagination').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('NaN')
     wrapper.unmount()
   })
 })

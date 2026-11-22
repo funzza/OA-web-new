@@ -345,7 +345,7 @@ describe('T-0066 MaterialCategoryTreePanel：编辑草稿不残留', () => {
 /* ================================================================== 五、供应商目录 */
 
 describe('T-0066 MaterialSuppliersView：空态降级与载荷净化', () => {
-  it('LI-172：pageList 抛错（后端缺表）时降级为空态且页面不崩溃', async () => {
+  it('LI-172：pageList 抛错（后端缺表）时降级为空态且隐藏分页条不崩溃', async () => {
     installAdapter({
       '/materialSuppliers/pageList': () => {
         throw new Error('BadSqlGrammarException')
@@ -355,7 +355,7 @@ describe('T-0066 MaterialSuppliersView：空态降级与载荷净化', () => {
     await flushPromises()
     expect(wrapper.findAll('.el-table__row').length).toBe(0)
     expect(wrapper.text()).toContain('公司名称')
-    expect(wrapper.text()).toContain('共 0 条')
+    expect(wrapper.find('.el-pagination').exists()).toBe(false)
     wrapper.unmount()
   })
 

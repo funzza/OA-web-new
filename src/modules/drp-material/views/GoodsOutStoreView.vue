@@ -92,7 +92,7 @@ async function onSave() {
   <div class="goods-out-store-view">
     <div class="page-card">
       <div class="page-toolbar">
-        <el-button type="success" size="small" @click="onAdd">添加</el-button>
+        <el-button type="primary" size="small" @click="onAdd">添加</el-button>
         <el-button
           type="primary"
           size="small"

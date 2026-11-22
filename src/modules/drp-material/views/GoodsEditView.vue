@@ -116,7 +116,7 @@ onMounted(() => {
 
     <div class="page-card">
       <div class="page-toolbar">
-        <el-button type="success" @click="onAdd">添加</el-button>
+        <el-button type="primary" @click="onAdd">添加</el-button>
         <el-button type="primary" :disabled="!hasChecked" @click="onSave">保存</el-button>
         <el-button type="danger" :disabled="!hasChecked" @click="onDelete">删除</el-button>
       </div>

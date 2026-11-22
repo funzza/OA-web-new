@@ -163,7 +163,7 @@ onMounted(() => {
         <el-button type="danger" :disabled="!canOperate" @click="onDelete">删除</el-button>
         <el-button @click="loadTree(true)">全部展开</el-button>
         <el-button @click="loadTree(false)">全部折叠</el-button>
-        <el-button type="success" @click="loadTree()">刷新</el-button>
+        <el-button @click="loadTree()">刷新</el-button>
       </div>
 
       <div v-loading="loading" class="tree-wrap">

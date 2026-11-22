@@ -32,7 +32,6 @@ import {
 import {
   buildUncheckedTableRows,
   findFirstUnfinishedUncheckedRow,
-  isPageJumpOk,
   resolvePageCount,
   resolveUncheckedStatusText,
   validateUncheckedMaterialRow
@@ -76,12 +75,9 @@ const emit = defineEmits<{
 const loading = ref(false)
 const list = ref<MaterialCatalogItem[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<string | number>('')
 const pageNo = ref(1)
 
 const isUnchecked = computed(() => props.mode === 2)
-const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 
 async function loadStandard() {
   loading.value = true
@@ -98,7 +94,6 @@ async function loadStandard() {
     list.value = rows
     // 必查④：后端 Jackson null -> ""，空串不触发 ?? 且 Number("") 为 0，统一走判空助手
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -114,7 +109,6 @@ async function loadUnchecked() {
     list.value = buildUncheckedTableRows(res?.list)
     // 必查④：同上，空串分页计数经判空助手归一
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -125,7 +119,6 @@ async function loadUnchecked() {
 
 function load() {
   pageNo.value = 1
-  toPage.value = ''
   if (isUnchecked.value) {
     void loadUnchecked()
   } else {
@@ -136,16 +129,6 @@ function load() {
 function onPageChange(page: number) {
   if (pageNo.value === page) return
   pageNo.value = page
-  toPage.value = ''
-  if (isUnchecked.value) {
-    void loadUnchecked()
-  } else {
-    void loadStandard()
-  }
-}
-
-function goToCurrPage() {
-  pageNo.value = Number(toPage.value)
   if (isUnchecked.value) {
     void loadUnchecked()
   } else {
@@ -350,18 +333,15 @@ defineExpose({ reload: load, submit: submitCheckedMaterials })
       <el-button type="primary" @click="submitCheckedMaterials">提交</el-button>
     </div>
 
-    <div class="catalog-pagination">
+    <div v-if="total > 0" class="catalog-pagination">
       <el-pagination
         :current-page="pageNo"
         :page-size="pageSize"
         :total="total"
-        layout="total, prev, pager, next"
+        layout="total, prev, pager, next, jumper"
         background
         @current-change="onPageChange"
       />
-      <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-      <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-      <span class="total-text">{{ pageSize }}条/页 | 共 {{ total }} 条</span>
     </div>
   </div>
 </template>
@@ -384,11 +364,6 @@ defineExpose({ reload: load, submit: submitCheckedMaterials })
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 
 .status-danger {

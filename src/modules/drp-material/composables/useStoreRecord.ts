@@ -40,7 +40,6 @@ import {
   createStoreRecordPageParams,
   formatGoodsTypeTree,
   formatReturnNumDisplay,
-  isPageJumpOk,
   resolvePrimaryId,
   validateDateRange
 } from './drpMaterialPure'
@@ -117,8 +116,6 @@ export function useStoreRecord() {
   const treeData = ref<GoodsTypeNode[]>([])
   const list = ref<StoreRecordTableRow[]>([])
   const total = ref(0)
-  const pages = ref(1)
-  const toPage = ref<string | number>('')
 
   const storeType = ref<StoreRecordMode>(1)
   const param = ref<StoreRecordPageParams>(createStoreRecordPageParams())
@@ -130,7 +127,6 @@ export function useStoreRecord() {
   const returnInfoList = ref<ReturnInfoItem[]>([])
 
   const isInMode = computed(() => storeType.value === 1)
-  const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
   const columns = computed(() =>
     isInMode.value ? IN_STORE_RECORD_COLUMNS : OUT_STORE_RECORD_COLUMNS
   )
@@ -158,7 +154,6 @@ export function useStoreRecord() {
         : await pageOutStoreRecordApi(query)
       list.value = Array.isArray(res?.list) ? res.list : []
       total.value = toCount(res?.total)
-      pages.value = toCount(res?.pages) || 1
     } catch {
       list.value = []
       total.value = 0
@@ -170,25 +165,17 @@ export function useStoreRecord() {
   /* ------------------------------------------------ 查询交互 */
   function onSearch() {
     param.value.pageNo = 1
-    toPage.value = ''
     void loadData()
   }
 
   function onReset() {
     param.value = createStoreRecordPageParams()
-    toPage.value = ''
     void loadData()
   }
 
   function onPageChange(page: number) {
     if (param.value.pageNo === page) return
     param.value.pageNo = page
-    toPage.value = ''
-    void loadData()
-  }
-
-  function goToCurrPage() {
-    param.value.pageNo = toCount(toPage.value)
     void loadData()
   }
 
@@ -208,14 +195,12 @@ export function useStoreRecord() {
   function onNodeClick(node: GoodsTypeNode) {
     param.value.typeId = resolvePrimaryId(node.typeId, 0)
     param.value.pageNo = 1
-    toPage.value = ''
     void loadData()
   }
 
   function onModeUpdate(mode: StoreRecordMode) {
     storeType.value = mode
     param.value = createStoreRecordPageParams()
-    toPage.value = ''
     void loadData()
   }
 
@@ -363,12 +348,9 @@ export function useStoreRecord() {
     treeData,
     list,
     total,
-    pages,
-    toPage,
     storeType,
     param,
     isInMode,
-    isGoOk,
     columns,
     returnDialogVisible,
     returnDialogRow,
@@ -379,7 +361,6 @@ export function useStoreRecord() {
     onSearch,
     onReset,
     onPageChange,
-    goToCurrPage,
     onNodeClick,
     onModeUpdate,
     onFieldUpdate,

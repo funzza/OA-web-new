@@ -32,10 +32,8 @@ const {
   treeData,
   list,
   total,
-  toPage,
   storeType,
   param,
-  isGoOk,
   isInMode,
   columns,
   returnDialogVisible,
@@ -47,7 +45,6 @@ const {
   onSearch,
   onReset,
   onPageChange,
-  goToCurrPage,
   onNodeClick,
   onModeUpdate,
   onFieldUpdate,
@@ -136,18 +133,15 @@ onMounted(() => {
             </el-table-column>
           </el-table>
 
-          <div class="table-pagination">
+          <div v-if="total > 0" class="table-pagination">
             <el-pagination
               :current-page="Number(param.pageNo)"
               :page-size="Number(param.pageSize)"
               :total="total"
-              layout="total, prev, pager, next"
+              layout="total, prev, pager, next, jumper"
               background
               @current-change="onPageChange"
             />
-            <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-            <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-            <span class="total-text">{{ param.pageSize }}条/页 | 共 {{ total }} 条</span>
           </div>
         </div>
       </div>
@@ -207,11 +201,6 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 
 .return-link {

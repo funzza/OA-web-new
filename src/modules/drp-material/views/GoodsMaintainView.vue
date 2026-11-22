@@ -5,13 +5,13 @@
  *
  * - 左侧类别树 + 右侧查询（物资名称 / 余量查询）与查询/重置/导出/校正数据（旧 :11-27）
  * - 台账表列见 GOODS_LEDGER_COLUMNS（旧 :161-178）
- * - 分页：上一页/下一页 + 页码跳转（旧 :49-66）
+ * - 分页：标准 el-pagination（固定 pageSize=10 + jumper 跳页）
  * - 物资盘点：POST /drp/goodsbase/update 仅传 goodsId/price/num/physical（旧 :282-295）
  * - 二维码：/dlfile/imgGoods/{goodsId}.jpg（旧 :322-327,203-207）
  * - 导出：GET /drp/goodsbase/outOutputGoods（LI-102③，旧 :329-337）
  * - 校正数据：GET /drp/goodsbase/correctionData（旧 :343-349）
  */
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   correctGoodsbaseDataApi,
@@ -26,7 +26,6 @@ import {
 import {
   createGoodsbasePageParams,
   formatGoodsTypeTree,
-  isPageJumpOk,
   resolvePageCount,
   resolvePrimaryId
 } from '../composables/drpMaterialPure'
@@ -42,8 +41,6 @@ const treeLoading = ref(false)
 const treeData = ref<GoodsTypeNode[]>([])
 const list = ref<GoodsbaseItem[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<string | number>('')
 const param = ref<GoodsLedgerPageParams>(createGoodsbasePageParams())
 
 const checkVisible = ref(false)
@@ -51,8 +48,6 @@ const checkRow = ref<GoodsbaseItem | null>(null)
 const qrVisible = ref(false)
 const qrGoodsId = ref<number | string>('')
 const qrGoodsName = ref('')
-
-const isGoOk = computed(() => isPageJumpOk(toPage.value, pages.value))
 
 async function loadTree() {
   treeLoading.value = true
@@ -73,7 +68,6 @@ async function loadData() {
     const res = await pageGoodsbaseInfoApi({ ...param.value })
     list.value = Array.isArray(res?.list) ? res.list : []
     total.value = resolvePageCount(res?.total, 0)
-    pages.value = resolvePageCount(res?.pages, 1)
   } catch {
     list.value = []
     total.value = 0
@@ -84,25 +78,17 @@ async function loadData() {
 
 function onSearch() {
   param.value.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
 function onReset() {
   param.value = createGoodsbasePageParams()
-  toPage.value = ''
   void loadData()
 }
 
 function onPageChange(page: number) {
   if (param.value.pageNo === page) return
   param.value.pageNo = page
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  param.value.pageNo = Number(toPage.value)
   void loadData()
 }
 
@@ -111,7 +97,6 @@ function onNodeClick(node: GoodsTypeNode) {
   param.value.typeId = resolvePrimaryId(node.typeId)
   param.value.cateName = node.cateName
   param.value.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
@@ -216,8 +201,8 @@ onMounted(() => {
             <div class="filter-actions">
               <el-button type="primary" @click="onSearch">查询</el-button>
               <el-button @click="onReset">重置</el-button>
-              <el-button type="success" @click="onOutputGoods">导出</el-button>
-              <el-button type="warning" @click="onCorrectionData">校正数据</el-button>
+              <el-button @click="onOutputGoods">导出</el-button>
+              <el-button type="warning" plain @click="onCorrectionData">校正数据</el-button>
             </div>
           </div>
         </div>
@@ -245,18 +230,15 @@ onMounted(() => {
             </el-table-column>
           </el-table>
 
-          <div class="table-pagination">
+          <div v-if="total > 0" class="table-pagination">
             <el-pagination
               :current-page="Number(param.pageNo)"
               :page-size="Number(param.pageSize)"
               :total="total"
-              layout="total, prev, pager, next"
+              layout="total, prev, pager, next, jumper"
               background
               @current-change="onPageChange"
             />
-            <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-            <el-button :disabled="!isGoOk" @click="goToCurrPage">跳转</el-button>
-            <span class="total-text">{{ param.pageSize }}条/页 | 共 {{ total }} 条</span>
           </div>
         </div>
       </div>
@@ -336,11 +318,6 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.total-text {
-  font-size: var(--font-size-mini);
-  color: var(--muted);
 }
 
 .qr-body {

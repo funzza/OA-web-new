@@ -154,7 +154,9 @@ function onChildCatalogSelected(catalog: MaterialCatalogItem | null) {
               <el-button v-if="!isEditing" type="primary" size="small" @click="startEditing"
                 >编辑</el-button
               >
-              <el-button v-else type="success" size="small" @click="finishEditing">完成</el-button>
+              <el-button v-else link type="primary" size="small" @click="finishEditing"
+                >完成</el-button
+              >
               <el-button v-if="isEditing" type="info" size="small" @click="addMaterial"
                 >添加</el-button
               >
