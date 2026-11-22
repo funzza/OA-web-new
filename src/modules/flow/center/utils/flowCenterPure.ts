@@ -9,7 +9,69 @@
  */
 
 import type { BatchFinishTaskItem } from '@/api/flow/center'
-import type { FlowCenterType, FlowDetailRowLike } from '../types'
+import type { FlowCenterType, FlowDetailRowLike, FlowTaskItem } from '../types'
+
+export interface FlowCenterPageMeta {
+  title: string
+  subtitle: string
+}
+
+export type FlowStateTone = 'running' | 'done' | 'canceled' | 'error' | 'neutral'
+
+const FLOW_CENTER_META_MAP: Record<FlowCenterType, FlowCenterPageMeta> = {
+  1: { title: '我的请求', subtitle: '跟踪本人发起的流程进度与归档状态' },
+  2: { title: '已办事宜', subtitle: '查阅已参与办理的历史流程记录' },
+  3: { title: '待办事宜', subtitle: '处理流转至当前账号名下的审批任务' },
+  4: { title: '查询流程', subtitle: '按企业、业务分类与时间范围多维检索流程' },
+  5: { title: '流程监控', subtitle: '全局监控流程流转状态与异常催办' }
+}
+
+/** 按流程中心五合一类型解析轻量化页头标题与副标题 */
+export function resolveFlowCenterMeta(type: FlowCenterType): FlowCenterPageMeta {
+  return FLOW_CENTER_META_MAP[type] || FLOW_CENTER_META_MAP[4]
+}
+
+/** 防御 Jackson null -> "" 陷阱：严格判断流程是否已归档 */
+export function isFlowArchived(isH?: number | string | null): boolean {
+  if (isH === '' || isH === null || isH === undefined) return false
+  return Number(isH) === 1
+}
+
+/** 格式化表格单元格文本，空值 / 空串统一兜底为 "—" */
+export function formatFlowCell(val?: string | number | null): string {
+  if (val === null || val === undefined) return '—'
+  const text = String(val).trim()
+  return text.length > 0 ? text : '—'
+}
+
+/**
+ * 解析流程状态语义色标（对齐后端 WorkflowConstants & ProcessTaskController:1189-1207）
+ * - running（蓝）：流程中 / 进行中 / 待处理 / 生成中 (state 0, 2, 5)
+ * - done（灰）：完成 / 结束 / 已归档 (state 1)
+ * - canceled（淡灰）：取消 / 已取消 / 流程取消 (state 4)
+ * - error（红）：失败 (state 3)
+ * - neutral（淡灰）：其他/未生成流程
+ */
+export function resolveFlowStateTone(
+  row: Pick<FlowTaskItem, 'processState' | 'processStateName' | 'isH'>
+): FlowStateTone {
+  const name = (row.processStateName || '').trim()
+  if (/取消|注销|作废/.test(name)) return 'canceled'
+  if (/失败|异常|驳回/.test(name)) return 'error'
+  if (/流程中|进行中|待处理|生成中|审批中/.test(name)) return 'running'
+  if (/完成|结束|已归档|办结/.test(name)) return 'done'
+
+  const rawState = row.processState
+  if (rawState !== '' && rawState !== null && rawState !== undefined) {
+    const code = Number(rawState)
+    if (code === 4) return 'canceled'
+    if (code === 3) return 'error'
+    if (code === 0 || code === 2 || code === 5) return 'running'
+    if (code === 1) return 'done'
+  }
+
+  return isFlowArchived(row.isH) ? 'done' : 'neutral'
+}
 
 /**
  * 解析流程中心列表类型（修复 LI-065）

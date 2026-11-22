@@ -54,6 +54,33 @@ describe('flowHallPure 新建流程大厅纯函数', () => {
     })
   })
 
+  it('真实 9 大业务分类覆盖全部 8 色且图标零碰撞，投标/项目/合同严格区分（修复 G-008）', () => {
+    const realCategories = [
+      '投标管理类',
+      '项目管理类',
+      '行政办公类',
+      '合同管理',
+      '人力资源类',
+      '信息发布类',
+      '检测管理',
+      '销售管理',
+      '财务管理'
+    ]
+    const visuals = realCategories.map((name, idx) => resolveCategoryVisual(name, idx))
+
+    // 投标 / 项目 / 合同三类颜色与图标均完全不同
+    const [bid, project, , contract] = visuals
+    expect(new Set([bid.colorIndex, project.colorIndex, contract.colorIndex]).size).toBe(3)
+    expect(new Set([bid.icon, project.icon, contract.icon]).size).toBe(3)
+    expect(bid).toEqual({ colorIndex: 6, icon: 'flag', toneClass: 'cat-tone-6' })
+    expect(project).toEqual({ colorIndex: 2, icon: 'briefcase', toneClass: 'cat-tone-2' })
+    expect(contract).toEqual({ colorIndex: 1, icon: 'contract', toneClass: 'cat-tone-1' })
+
+    // 全部 8 组色标 (1..8) 均有使用，且 9 大分类图标互不重复
+    expect(new Set(visuals.map((v) => v.colorIndex)).size).toBe(8)
+    expect(new Set(visuals.map((v) => v.icon)).size).toBe(realCategories.length)
+  })
+
   it('resolveCategoryKey 与 resolveWorkflowKey 完整兼容普通流程与流程模板 isMod', () => {
     const normalGroup: FlowCateWfGroup = {
       wfCateId: 10,
@@ -79,8 +106,8 @@ describe('flowHallPure 新建流程大厅纯函数', () => {
     expect(isCommonWorkflow({ isCommon: 0 })).toBe(false)
     expect(isCommonWorkflow({})).toBe(false)
     // 模拟后端 Jackson 将 null 序列化为空字符串 ""
-    const emptyStrWf = { isCommon: '' as unknown as number }
-    expect(isCommonWorkflow(emptyStrWf)).toBe(false)
+    expect(isCommonWorkflow({ isCommon: '' })).toBe(false)
+    expect(isCommonWorkflow({ isCommon: null })).toBe(false)
   })
 
   it('normalizeHallGroups / extractCommonWorkflows / filterHallGroups 联动正确', () => {

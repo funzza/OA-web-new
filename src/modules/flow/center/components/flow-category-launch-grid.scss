@@ -6,46 +6,48 @@
   gap: 14px;
 }
 
-/* 8 组业务分类局部色标类（仅消费 tokens.scss 预计算令牌） */
-.cat-tone-1 {
-  --cat-accent: var(--cat-1);
-  --cat-soft: var(--cat-1-soft);
-  --cat-line: var(--cat-1-line);
-}
-.cat-tone-2 {
-  --cat-accent: var(--cat-2);
-  --cat-soft: var(--cat-2-soft);
-  --cat-line: var(--cat-2-line);
-}
-.cat-tone-3 {
-  --cat-accent: var(--cat-3);
-  --cat-soft: var(--cat-3-soft);
-  --cat-line: var(--cat-3-line);
-}
-.cat-tone-4 {
-  --cat-accent: var(--cat-4);
-  --cat-soft: var(--cat-4-soft);
-  --cat-line: var(--cat-4-line);
-}
-.cat-tone-5 {
-  --cat-accent: var(--cat-5);
-  --cat-soft: var(--cat-5-soft);
-  --cat-line: var(--cat-5-line);
-}
-.cat-tone-6 {
-  --cat-accent: var(--cat-6);
-  --cat-soft: var(--cat-6-soft);
-  --cat-line: var(--cat-6-line);
-}
-.cat-tone-7 {
-  --cat-accent: var(--cat-7);
-  --cat-soft: var(--cat-7-soft);
-  --cat-line: var(--cat-7-line);
-}
-.cat-tone-8 {
-  --cat-accent: var(--cat-8);
-  --cat-soft: var(--cat-8-soft);
-  --cat-line: var(--cat-8-line);
+/* 8 组业务分类局部色标混入（嵌套于目标元素内以 (0,2,0) 特异度覆盖默认蓝色） */
+@mixin cat-tone-variants {
+  &.cat-tone-1 {
+    --cat-accent: var(--cat-1);
+    --cat-soft: var(--cat-1-soft);
+    --cat-line: var(--cat-1-line);
+  }
+  &.cat-tone-2 {
+    --cat-accent: var(--cat-2);
+    --cat-soft: var(--cat-2-soft);
+    --cat-line: var(--cat-2-line);
+  }
+  &.cat-tone-3 {
+    --cat-accent: var(--cat-3);
+    --cat-soft: var(--cat-3-soft);
+    --cat-line: var(--cat-3-line);
+  }
+  &.cat-tone-4 {
+    --cat-accent: var(--cat-4);
+    --cat-soft: var(--cat-4-soft);
+    --cat-line: var(--cat-4-line);
+  }
+  &.cat-tone-5 {
+    --cat-accent: var(--cat-5);
+    --cat-soft: var(--cat-5-soft);
+    --cat-line: var(--cat-5-line);
+  }
+  &.cat-tone-6 {
+    --cat-accent: var(--cat-6);
+    --cat-soft: var(--cat-6-soft);
+    --cat-line: var(--cat-6-line);
+  }
+  &.cat-tone-7 {
+    --cat-accent: var(--cat-7);
+    --cat-soft: var(--cat-7-soft);
+    --cat-line: var(--cat-7-line);
+  }
+  &.cat-tone-8 {
+    --cat-accent: var(--cat-8);
+    --cat-soft: var(--cat-8-soft);
+    --cat-line: var(--cat-8-line);
+  }
 }
 
 /* ================= 1. 顶部大厅头（标题 + 统计 + 全部/常用切换 + 52px 搜索框） ================= */
@@ -315,6 +317,8 @@
   --cat-accent: var(--cat-6);
   --cat-soft: var(--cat-6-soft);
 
+  @include cat-tone-variants;
+
   width: 28px;
   height: 28px;
   padding: 6px;
@@ -389,6 +393,8 @@
   --cat-accent: var(--cat-6);
   --cat-soft: var(--cat-6-soft);
   --cat-line: var(--cat-6-line);
+
+  @include cat-tone-variants;
 
   position: relative;
   overflow: hidden;

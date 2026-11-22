@@ -21,7 +21,19 @@ export type HallWorkflowRaw = FlowWfInfoItem | FlowModWfInfoItem
 export type CategoryColorIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 export type CategoryIconKey =
-  'seal' | 'calendar' | 'users' | 'user' | 'wallet' | 'flag' | 'building' | 'file' | 'grid'
+  | 'seal'
+  | 'calendar'
+  | 'users'
+  | 'user'
+  | 'wallet'
+  | 'flag'
+  | 'briefcase'
+  | 'contract'
+  | 'shield'
+  | 'trend'
+  | 'building'
+  | 'file'
+  | 'grid'
 
 export interface CategoryVisualMeta {
   colorIndex: CategoryColorIndex
@@ -57,24 +69,36 @@ export interface HighlightSegment {
 
 export const ALL_CATEGORY_KEY = 'ALL'
 
+/** 常用流程置顶区默认展示条数（避免 61/87 项摊开刷屏淹没下方业务分类区） */
+export const DEFAULT_PINNED_LIMIT = 8
+
 interface CategoryRule {
   keywords: readonly string[]
   colorIndex: CategoryColorIndex
   icon: CategoryIconKey
 }
 
+/**
+ * 业务分类色与图标映射规则（覆盖真实 9 大业务分类及常见模板别名，确保 8 色与图标均匀错开）：
+ * - 注意：「投标」规则须排在「项目/工程」之前，保证「工程投标」命中投标锦旗
+ */
 const CATEGORY_VISUAL_RULES: readonly CategoryRule[] = [
   { keywords: ['公章', '印章', '证照', '用章', '盖章'], colorIndex: 1, icon: 'seal' },
+  { keywords: ['合同', '协议', '签约', '法务'], colorIndex: 1, icon: 'contract' },
   {
     keywords: ['请假', '休假', '考勤', '打卡', '出差', '外出', '加班'],
     colorIndex: 2,
     icon: 'calendar'
   },
+  { keywords: ['投标', '招标', '保证金', '经营'], colorIndex: 6, icon: 'flag' },
+  { keywords: ['项目', '工程', '施工', '分包'], colorIndex: 2, icon: 'briefcase' },
+  { keywords: ['销售', '营销', '市场', '客户', '商务'], colorIndex: 2, icon: 'trend' },
   {
     keywords: ['人事', '招聘', '绩效', '薪酬', '培训', '考核', '人力'],
     colorIndex: 3,
     icon: 'users'
   },
+  { keywords: ['检测', '试验', '质检', '检验', '质量', '安全'], colorIndex: 4, icon: 'shield' },
   { keywords: ['员工', '入职', '离职', '调动', '转正', '人员'], colorIndex: 4, icon: 'user' },
   {
     keywords: ['报销', '借款', '财务', '付款', '费用', '资金', '结算', '预算', '票据'],
@@ -82,17 +106,12 @@ const CATEGORY_VISUAL_RULES: readonly CategoryRule[] = [
     icon: 'wallet'
   },
   {
-    keywords: ['投标', '保证金', '经营', '项目', '合同', '工程', '招标', '施工', '分包'],
-    colorIndex: 6,
-    icon: 'flag'
-  },
-  {
     keywords: ['行政', '办公', '车辆', '采购', '物资', '资产', '招待', '用车', '后勤'],
     colorIndex: 7,
     icon: 'building'
   },
   {
-    keywords: ['信息', '综合', '法务', '档案', '通用', '通知', '发文', '公文'],
+    keywords: ['信息', '发布', '综合', '档案', '通用', '通知', '发文', '公文'],
     colorIndex: 8,
     icon: 'file'
   }
@@ -122,8 +141,8 @@ export function resolveWorkflowKey(wf: HallWorkflowRaw, wfIndex: number): string
 }
 
 /** 防御 Jackson null -> "" 陷阱：仅当 isCommon 为真实有效值且等于 1 时判定为常用流程 */
-export function isCommonWorkflow(wf: HallWorkflowRaw): boolean {
-  const raw = wf.isCommon as unknown
+export function isCommonWorkflow(wf: { isCommon?: number | string | null }): boolean {
+  const raw = wf.isCommon
   if (raw === '' || raw === null || raw === undefined) return false
   return Number(raw) === 1
 }

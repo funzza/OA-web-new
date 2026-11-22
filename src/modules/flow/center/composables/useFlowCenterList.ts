@@ -34,7 +34,8 @@ import {
   buildFlowDetailPath,
   buildBatchFinishPayload,
   resolveExportFromFlag,
-  validateDateRange
+  validateDateRange,
+  isFlowArchived
 } from '../utils/flowCenterPure'
 import { useFlowCenterCache } from './useFlowCenterCache'
 
@@ -121,7 +122,10 @@ export function useFlowCenterList() {
         taskIds.value = []
         wfInstIds.value = []
         insturgeTaskParam.urgeMsgs = []
+        insturgeTaskParam.isSendSms = 0
+        insturgeTaskParam.content = ''
         toPage.value = ''
+        showAdvanced.value = false
 
         const cachedParam = getFlowPageQueryCache(targetType)
         Object.assign(param, DEFAULT_FLOW_QUERY_PARAM, cachedParam)
@@ -227,6 +231,13 @@ export function useFlowCenterList() {
     getList()
   }
 
+  function changePageSize(size: number): void {
+    param.pageSize = size
+    param.pageNo = 1
+    toPage.value = ''
+    getList()
+  }
+
   function goToCurrPage(): void {
     if (!isGoOk.value) return
     param.pageNo = Number(toPage.value)
@@ -285,7 +296,7 @@ export function useFlowCenterList() {
 
   function canUrgeRow(row: FlowTaskItem): boolean {
     if (currentType.value !== 4 && currentType.value !== 5) return false
-    if (Number(row.isH) === 1) return false
+    if (isFlowArchived(row.isH)) return false
     if (!row.userId) return false
     return String(row.userId) !== String(loginUserId.value)
   }
@@ -410,6 +421,7 @@ export function useFlowCenterList() {
     setThisYear,
     changeWfCate,
     changeCurrPage,
+    changePageSize,
     goToCurrPage,
     checkedTaskChange,
     isTaskChecked,

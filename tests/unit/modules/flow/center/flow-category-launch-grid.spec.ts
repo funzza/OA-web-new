@@ -175,4 +175,73 @@ describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件', () => {
 
     wrapper.unmount()
   })
+
+  it('常用流程超过 8 项时默认折收至前 8 项，并支持展开全部与收起切换（修复 G-008）', async () => {
+    const manyCommonGroups: FlowCateWfGroup[] = [
+      {
+        wfCateId: 1,
+        wfCate: { cateName: '投标管理类' },
+        wfCount: 6,
+        wfInfos: Array.from({ length: 6 }, (_, i) => ({
+          wfId: 100 + i,
+          wfName: `投标流程${i + 1}`,
+          baseUrl: `/flow/bid-${i + 1}`,
+          isCommon: 1
+        }))
+      },
+      {
+        wfCateId: 2,
+        wfCate: { cateName: '项目管理类' },
+        wfCount: 4,
+        wfInfos: Array.from({ length: 4 }, (_, i) => ({
+          wfId: 200 + i,
+          wfName: `项目流程${i + 1}`,
+          baseUrl: `/flow/proj-${i + 1}`,
+          isCommon: 1
+        }))
+      },
+      {
+        wfCateId: 3,
+        wfCate: { cateName: '合同管理' },
+        wfCount: 2,
+        wfInfos: Array.from({ length: 2 }, (_, i) => ({
+          wfId: 300 + i,
+          wfName: `合同流程${i + 1}`,
+          baseUrl: `/flow/contract-${i + 1}`,
+          isCommon: 1
+        }))
+      }
+    ]
+
+    const wrapper = mount(FlowCategoryLaunchGrid, {
+      props: {
+        activeType: 0,
+        categoryList: manyCommonGroups,
+        loading: false
+      },
+      global: { plugins: [ElementPlus] }
+    })
+
+    // 默认折叠仅展示前 8 项常用卡片
+    expect(wrapper.findAll('.pinned-section .pinned-card')).toHaveLength(8)
+    const toggleBtn = wrapper.find('.pinned-toggle-btn')
+    expect(toggleBtn.exists()).toBe(true)
+    expect(toggleBtn.text()).toContain('展开全部 (12)')
+
+    // 三大分类色标互不碰撞
+    const pills = wrapper.findAll('.category-pills .category-pill')
+    expect(pills[1].classes()).toContain('cat-tone-6')
+    expect(pills[2].classes()).toContain('cat-tone-2')
+    expect(pills[3].classes()).toContain('cat-tone-1')
+
+    // 点击展开全部 -> 渲染全部 12 项
+    await toggleBtn.trigger('click')
+    expect(wrapper.findAll('.pinned-section .pinned-card')).toHaveLength(12)
+    expect(toggleBtn.text()).toContain('收起')
+
+    // 再次点击收起 -> 恢复 8 项
+    await toggleBtn.trigger('click')
+    expect(wrapper.findAll('.pinned-section .pinned-card')).toHaveLength(8)
+    expect(toggleBtn.text()).toContain('展开全部 (12)')
+  })
 })

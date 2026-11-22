@@ -85,7 +85,6 @@ const emit = defineEmits<{
           </span>
           <span class="rail-cate-tx">
             <b :title="group.cateName">{{ group.cateName }}</b>
-            <small>点击筛选该业务分类</small>
           </span>
           <span class="rail-cate-cnt oa-num">{{ group.items.length }}</span>
         </button>
@@ -190,7 +189,7 @@ const emit = defineEmits<{
 .rail-cate-list {
   display: flex;
   flex-direction: column;
-  max-height: 360px;
+  max-height: 540px;
   overflow-y: auto;
 }
 
@@ -199,7 +198,7 @@ const emit = defineEmits<{
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 10px 16px;
+  padding: 8px 14px;
   border: 0;
   border-top: 1px solid var(--line-soft);
   background: transparent;
