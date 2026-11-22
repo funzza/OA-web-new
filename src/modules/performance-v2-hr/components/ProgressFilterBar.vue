@@ -128,6 +128,7 @@ const progressFilterOptions: { value: EmployeeProgressStatus; label: string }[] 
 <style scoped lang="scss">
 .filter-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 16px;
@@ -137,6 +138,8 @@ const progressFilterOptions: { value: EmployeeProgressStatus; label: string }[] 
 .filter-label {
   color: var(--perf-muted-title);
   font-size: var(--font-size-small);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .filter-select {
   width: 180px;
@@ -147,7 +150,8 @@ const progressFilterOptions: { value: EmployeeProgressStatus; label: string }[] 
   gap: 8px;
 }
 .empty-hint {
-  margin: 8px 0 0;
+  flex: 1 0 100%;
+  margin: 2px 0 0;
   color: var(--perf-neutral-text);
   font-size: var(--font-size-small);
 }

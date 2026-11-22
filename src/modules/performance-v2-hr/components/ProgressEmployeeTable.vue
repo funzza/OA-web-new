@@ -79,7 +79,7 @@
         <template #default="scope">{{ missingReasonsDisplay(scope.row.pendingReasons) }}</template>
       </el-table-column>
     </el-table>
-    <div class="pager-bar">
+    <div v-if="total > 0" class="pager-bar">
       <el-pagination
         layout="total, prev, pager, next"
         :total="total"

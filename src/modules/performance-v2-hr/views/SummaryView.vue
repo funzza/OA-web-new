@@ -173,7 +173,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <div class="pager-bar">
+        <div v-if="listState.listTotal > 0" class="pager-bar">
           <el-pagination
             layout="total, prev, pager, next"
             :total="listState.listTotal"
