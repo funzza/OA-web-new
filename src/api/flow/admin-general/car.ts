@@ -11,7 +11,7 @@
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
-import { getSmDictValByKeyCodeApi, type DictValueItem } from '@/api/sys/dict'
+import { getCustomDictValByKeyCodeApi, type DictValueItem } from '@/api/sys/dict'
 
 /* ------------------------------------------------------------------ */
 /* 一、用车申请（/flow/usecarapply，旧 UseCarApply.vue）                */
@@ -93,13 +93,13 @@ export { listCanUseCarApi } from '@/api/car-qual'
 export type { CanUseCarItem } from '@/api/car-qual'
 
 /**
- * 用车类型字典（carUserType）
- * 路径：GET /sm/dict/getDictValByKeyCode，参数 { keyCode: 'carUserType' }
- * 对照旧 UseCarApply.vue:437（getDictValByKeyCode('carUserType')）；
- * 经 @/api/sys/dict 通用字典函数绑定 keyCode（只读复用，路径与参数契约零改动）
+ * 用车类型字典（carUserType，custom 自定义字典）
+ * 路径：GET /custom/dict/getDictValByKeyCode，参数 { keyCode: 'carUserType' }
+ * 对照旧 UseCarApply.vue:437（getDictValByKeyCode('carUserType') -> /custom/dict/getDictValByKeyCode）；
+ * 经 @/api/sys/dict 自定义字典函数绑定 keyCode（F-002 修复）
  */
 export function getCarUserTypeDictApi(): Promise<DictValueItem[]> {
-  return getSmDictValByKeyCodeApi('carUserType')
+  return getCustomDictValByKeyCodeApi('carUserType')
 }
 
 /* ------------------------------------------------------------------ */

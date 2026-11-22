@@ -9,7 +9,7 @@
 
 import { http, downloadAndSaveBlob, uploadFiles } from '@/core/http'
 import type { PageResult } from '@/types/api'
-import { getSmDictValByKeyCodeApi as fetchCarUserTypeDict } from '@/api/sys/dict'
+import { getCustomDictValByKeyCodeApi as fetchCarUserTypeDict } from '@/api/sys/dict'
 import type {
   CanUseCarItem,
   CanUseCarQueryParams,
@@ -119,9 +119,9 @@ export function submitCarUseApi(payload: CarUseSavePayload): Promise<unknown> {
 }
 
 /**
- * 获取用车类型字典（carUserType）
- * 路径：GET /sm/dict/getDictValByKeyCode
- * 对照旧 carUseDetail.vue:273（getDictValByKeyCode('carUserType')）
+ * 获取用车类型字典（carUserType，custom 自定义字典）
+ * 路径：GET /custom/dict/getDictValByKeyCode
+ * 对照旧 carUseDetail.vue:273（getDictValByKeyCode('carUserType') -> /custom/dict/getDictValByKeyCode，F-002 修复）
  */
 export { fetchCarUserTypeDict as getCarUserTypeDictApi }
 

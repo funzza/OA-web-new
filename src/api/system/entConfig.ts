@@ -20,7 +20,11 @@
 
 import { http } from '@/core/http'
 import type { PageResult } from '@/types/api'
-import { getSmDictValByKeyCodeApi, type DictValueItem } from '@/api/sys/dict'
+import {
+  getCustomDictValByKeyCodeApi,
+  getSmDictValByKeyCodeApi,
+  type DictValueItem
+} from '@/api/sys/dict'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
 import type {
   AreaItem,
@@ -242,11 +246,11 @@ export function saveWeekendWorkDayApi(data: SaveExceptionDayPayload): Promise<un
 /* ------------------------------------------------------------------ 短信配置 */
 
 /**
- * 短信类型字典（sm 源 keyCode=smsType，旧 Sms.vue:205）
- * 路径：GET /sm/dict/getDictValByKeyCode
+ * 短信类型字典（custom 自定义字典源 keyCode=smsType，旧 Sms.vue:205，F-002 修复）
+ * 路径：GET /custom/dict/getDictValByKeyCode
  */
 export function getSmsTypeDictApi(): Promise<DictValueItem[]> {
-  return getSmDictValByKeyCodeApi('smsType')
+  return getCustomDictValByKeyCodeApi('smsType')
 }
 
 /**
