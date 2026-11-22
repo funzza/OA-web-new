@@ -95,7 +95,8 @@ export function useMonthAttendance() {
       )
       summaryTotal.value = toSafeNumber(page.total)
       summaryPages.value = toSafeNumber(page.pages)
-      pageSize.value = toSafeNumber(page.pageSize, 10)
+      const resolvedPageSize = toSafeNumber(page.pageSize, pageSize.value)
+      if (resolvedPageSize > 0) pageSize.value = resolvedPageSize
     } finally {
       loading.value = false
     }
@@ -112,7 +113,8 @@ export function useMonthAttendance() {
       detailList.value = Array.isArray(page.list) ? page.list : []
       detailTotal.value = toSafeNumber(page.total)
       detailPages.value = toSafeNumber(page.pages)
-      pageSize.value = toSafeNumber(page.pageSize, 10)
+      const resolvedPageSize = toSafeNumber(page.pageSize, pageSize.value)
+      if (resolvedPageSize > 0) pageSize.value = resolvedPageSize
       dayColumns.value = buildCalendarDayColumns(detailList.value)
       detailRows.value = assemblyCalendarRows(detailList.value)
     } finally {
@@ -162,9 +164,19 @@ export function useMonthAttendance() {
     await loadByViewMode()
   }
 
-  /** 概览分页 change（旧 getSummaryCurPage） */
-  async function changeSummaryPage(next: number): Promise<void> {
-    pageNo.value = clampPageNo(next, summaryPages.value)
+  /** 概览分页 change（旧 getSummaryCurPage；页容量变更时归第 1 页） */
+  async function changeSummaryPage(next: number, nextPageSize?: number): Promise<void> {
+    if (
+      nextPageSize !== undefined &&
+      Number.isFinite(nextPageSize) &&
+      nextPageSize > 0 &&
+      Math.floor(nextPageSize) !== pageSize.value
+    ) {
+      pageSize.value = Math.floor(nextPageSize)
+      pageNo.value = 1
+    } else {
+      pageNo.value = clampPageNo(next, summaryPages.value)
+    }
     summaryToPage.value = ''
     await loadSummary()
   }
@@ -176,9 +188,19 @@ export function useMonthAttendance() {
     await loadSummary()
   }
 
-  /** 明细分页 change（旧 getDetailCurPage） */
-  async function changeDetailPage(next: number): Promise<void> {
-    pageNo.value = clampPageNo(next, detailPages.value)
+  /** 明细分页 change（旧 getDetailCurPage；页容量变更时归第 1 页） */
+  async function changeDetailPage(next: number, nextPageSize?: number): Promise<void> {
+    if (
+      nextPageSize !== undefined &&
+      Number.isFinite(nextPageSize) &&
+      nextPageSize > 0 &&
+      Math.floor(nextPageSize) !== pageSize.value
+    ) {
+      pageSize.value = Math.floor(nextPageSize)
+      pageNo.value = 1
+    } else {
+      pageNo.value = clampPageNo(next, detailPages.value)
+    }
     detailToPage.value = ''
     await loadDetail()
   }

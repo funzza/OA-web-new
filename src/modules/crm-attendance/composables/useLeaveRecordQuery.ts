@@ -23,7 +23,6 @@ import {
 import {
   clampPageNo,
   getCurrentYearMonth,
-  isPageJumpOk,
   mergeLeaveCountInfo,
   toSafeNumber
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
@@ -33,6 +32,12 @@ import { LEAVE_HOLIDAY_COUNT_KEYS } from '@/modules/crm-attendance/types'
 
 /** 休假记录"查看"跳转路径（旧 LeaveRecord.vue:337-342 showFlow） */
 const LEAVE_FLOW_PATH = '/flow/holiday?wfInstId='
+
+/** 分页变化入参（对接 OaTable pagination-change 事件） */
+export interface LeaveRecordPaginationParams {
+  pageNo: number
+  pageSize?: number
+}
 
 /** 初始查询参数（旧 paramData :150-160；entId 旧硬编码 '1'，后端不消费，按契约零改动保留） */
 interface LeaveRecordParam {
@@ -84,8 +89,6 @@ export function useLeaveRecordQuery() {
   const list = ref<VacationFlowRecordItem[]>([])
   const total = ref(0)
   const pages = ref(0)
-  const pageSize = ref(10)
-  const toPage = ref<number | string>('')
 
   /** 统计卡（旧 getCount 按键过滤拷贝） */
   const countInfo = ref<LeaveRecordCountInfo>(createLeaveCountInfo())
@@ -98,8 +101,6 @@ export function useLeaveRecordQuery() {
   const someYearList = ref<number[]>([])
   const thisYear = Number(getCurrentYearMonth().slice(0, 4))
   for (let i = 0; i < 20; i += 1) someYearList.value.push(thisYear - i)
-
-  const jumpOk = () => isPageJumpOk(toPage.value, pages.value)
 
   /** 是否显示年份下拉（旧 :48 v-if dateMod == 365） */
   const showSomeYear = () => String(param.dateMod) === '365'
@@ -127,7 +128,6 @@ export function useLeaveRecordQuery() {
       list.value = rows
       total.value = toSafeNumber(page.total)
       pages.value = toSafeNumber(page.pages)
-      pageSize.value = toSafeNumber(page.pageSize, 10)
     } finally {
       loading.value = false
     }
@@ -136,28 +136,27 @@ export function useLeaveRecordQuery() {
   /** 查询（旧 onSearch：统计与列表一起刷新） */
   async function search(): Promise<void> {
     param.pageNo = 1
-    toPage.value = ''
     await Promise.all([loadCount(), loadData()])
   }
 
   /** 重置（旧 onReset：恢复初始参数后重查） */
   async function reset(): Promise<void> {
     Object.assign(param, createInitialParams())
-    toPage.value = ''
     await Promise.all([loadCount(), loadData()])
   }
 
-  /** 分页 change（旧 changeCurrPage） */
-  async function changePage(pageNo: number): Promise<void> {
-    param.pageNo = clampPageNo(pageNo, pages.value)
-    toPage.value = ''
-    await loadData()
-  }
-
-  /** 页码跳转（旧 goToCurrPage） */
-  async function jumpPage(): Promise<void> {
-    if (!jumpOk()) return
-    param.pageNo = Number(toPage.value)
+  /** 分页 change（页码与页容量联动；页容量变更时重置回第 1 页） */
+  async function changePage(next: LeaveRecordPaginationParams): Promise<void> {
+    const nextPageSize =
+      next.pageSize !== undefined && Number.isFinite(next.pageSize) && next.pageSize > 0
+        ? Math.floor(next.pageSize)
+        : param.pageSize
+    if (nextPageSize !== param.pageSize) {
+      param.pageSize = nextPageSize
+      param.pageNo = 1
+    } else {
+      param.pageNo = clampPageNo(next.pageNo, pages.value)
+    }
     await loadData()
   }
 
@@ -200,9 +199,6 @@ export function useLeaveRecordQuery() {
     list,
     total,
     pages,
-    pageSize,
-    toPage,
-    jumpOk,
     countInfo,
     dateTypeList,
     holidayTypeList,
@@ -213,7 +209,6 @@ export function useLeaveRecordQuery() {
     search,
     reset,
     changePage,
-    jumpPage,
     onDateModChange,
     showFlow
   }

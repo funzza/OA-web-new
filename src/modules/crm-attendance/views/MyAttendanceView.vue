@@ -31,9 +31,9 @@ const SUMMARY_COLUMNS: Array<{ prop: keyof AttendanceSummaryItem; label: string;
     { prop: 'stationName', label: '岗位', width: 130 },
     { prop: 'allUnjustifiedAbsenceCount', label: '异常合计（次）', width: 110 },
     { prop: 'lateCount', label: '迟到次数（次）', width: 110 },
-    { prop: 'lateMinuteCount', label: '迟到时长（分钟）', width: 120 },
+    { prop: 'lateMinuteCount', label: '迟到时长（分钟）', width: 140 },
     { prop: 'earlyCount', label: '早退次数（次）', width: 110 },
-    { prop: 'earlyMinuteCount', label: '早退时长（分钟）', width: 120 },
+    { prop: 'earlyMinuteCount', label: '早退时长（分钟）', width: 140 },
     { prop: 'missingInCount', label: '缺上班卡次数', width: 120 },
     { prop: 'missingOutCount', label: '缺下班次数', width: 120 },
     { prop: 'absenteeismCount', label: '旷工次数（次）', width: 110 },
@@ -52,7 +52,7 @@ const SUMMARY_COLUMNS: Array<{ prop: keyof AttendanceSummaryItem; label: string;
     { prop: 'vacationCountDayType13', label: '路程假', width: 90 },
     { prop: 'tripDayCount', label: '出差天数', width: 100 },
     { prop: 'outCount', label: '外出次数', width: 100 },
-    { prop: 'outHourCount', label: '外出时长（小时）', width: 120 },
+    { prop: 'outHourCount', label: '外出时长（小时）', width: 140 },
     { prop: 'replenishCardCount', label: '补卡次数', width: 100 }
   ]
 

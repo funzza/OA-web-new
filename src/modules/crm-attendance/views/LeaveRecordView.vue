@@ -144,18 +144,18 @@ const LEAVE_TYPE_STATS: Array<{ key: keyof LeaveRecordCountInfo; label: string }
       :page-no="param.pageNo"
       :page-size="param.pageSize"
       row-key="wfInstId"
-      @pagination-change="(p) => changePage(p.pageNo)"
+      @pagination-change="changePage"
     >
       <el-table-column prop="index" label="序号" width="70" align="center" />
       <el-table-column prop="type" label="休假类型" min-width="110" show-overflow-tooltip />
-      <el-table-column prop="days" label="休假天数" min-width="100" align="right" />
+      <el-table-column prop="days" label="休假天数" min-width="100" align="center" />
       <el-table-column prop="dateStart" label="休假开始时间" min-width="160" />
       <el-table-column prop="dateEnd" label="休假结束时间" min-width="160" />
       <el-table-column prop="applyTime" label="申请时间" min-width="160" />
       <el-table-column prop="remark" label="事由" min-width="160" show-overflow-tooltip />
       <el-table-column label="相关流程" width="90" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="success" @click="showFlow(row.wfInstId)">查看</el-button>
+          <el-button link type="primary" @click="showFlow(row.wfInstId)">查看</el-button>
         </template>
       </el-table-column>
     </OaTable>

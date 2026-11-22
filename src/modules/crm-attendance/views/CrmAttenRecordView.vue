@@ -208,10 +208,12 @@ onMounted(loadData)
 
 <style scoped lang="scss">
 .query-input {
-  width: 180px;
+  width: 150px;
 }
 
-.query-date {
+.query-date,
+:deep(.query-date.el-date-editor.el-input) {
+  --el-date-editor-width: 150px;
   width: 150px;
 }
 </style>

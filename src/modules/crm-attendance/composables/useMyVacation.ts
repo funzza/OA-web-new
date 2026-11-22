@@ -34,7 +34,6 @@ import {
   buildVacationTypeNameMap,
   clampPageNo,
   createHolidayCountInfo,
-  isPageJumpOk,
   mergeHolidayCountInfo,
   toSafeNumber
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
@@ -45,6 +44,12 @@ const LEAVE_FLOW_PATH = '/flow/holiday?wfInstId='
 /** 销假记录"查看"跳转路径（旧 :151 showFlow('/flow/resumptionFromLeave?wfInstId=', ...)） */
 const RESUMPTION_FLOW_PATH = '/flow/resumptionFromLeave?wfInstId='
 
+/** 分页变化入参（对接 OaTable pagination-change 事件） */
+export interface MyVacationPaginationParams {
+  pageNo: number
+  pageSize?: number
+}
+
 /**
  * 单个 Tab 的分页状态（三个 Tab 行类型不同，按 Tab 各自收敛；
  * 旧页三套 param/records 互不同步，MyVacation.vue:184-194）
@@ -54,11 +59,11 @@ interface TabPageState<TRow> {
   total: number
   pages: number
   pageNo: number
-  toPage: number | string
+  pageSize: number
 }
 
 function createTabPageState<TRow>(): TabPageState<TRow> {
-  return { list: [], total: 0, pages: 0, pageNo: 1, toPage: '' }
+  return { list: [], total: 0, pages: 0, pageNo: 1, pageSize: 10 }
 }
 
 /** 三个 Tab 行类型的联合（currentTab 读写分页状态用） */
@@ -92,8 +97,6 @@ export function useMyVacation() {
         ? vacationTab.value
         : resumptionTab.value
 
-  const jumpOk = () => isPageJumpOk(currentTab().toPage, currentTab().pages)
-
   /** 拉取个人假期统计与余额（旧 created：getCount + getVacationCount） */
   async function loadCountAndResidue(): Promise<void> {
     const [count, annual, award, work, expatriate, monthly] = await Promise.all([
@@ -119,7 +122,7 @@ export function useMyVacation() {
     try {
       const page = await pageHolidayRecordApi({
         pageNo: clampPageNo(leaveTab.value.pageNo),
-        pageSize: 10
+        pageSize: leaveTab.value.pageSize
       })
       const rows: VacationFlowRecordItem[] = (Array.isArray(page.list) ? page.list : []).map(
         (row, idx) => ({
@@ -141,7 +144,7 @@ export function useMyVacation() {
     try {
       const page = await pageMyVacationRecordApi({
         pageNo: clampPageNo(vacationTab.value.pageNo),
-        pageSize: 10
+        pageSize: vacationTab.value.pageSize
       })
       const rows: HolidayRecordItem[] = (Array.isArray(page.list) ? page.list : []).map(
         (row, idx) => ({
@@ -167,7 +170,7 @@ export function useMyVacation() {
     try {
       const page = await pageResumptionFromLeaveApi({
         pageNo: clampPageNo(resumptionTab.value.pageNo),
-        pageSize: 10
+        pageSize: resumptionTab.value.pageSize
       })
       const rows: ResumptionFromLeaveItem[] = (Array.isArray(page.list) ? page.list : []).map(
         (row, idx) => ({
@@ -201,21 +204,19 @@ export function useMyVacation() {
     else await loadResumptionRecord()
   }
 
-  /** 分页 change（旧 changeCurrPage：按 flag 路由到对应 Tab 的 pageNo） */
-  async function changePage(pageNo: number): Promise<void> {
+  /** 分页 change（页码与页容量联动；页容量变更时重置回第 1 页） */
+  async function changePage(next: MyVacationPaginationParams): Promise<void> {
     const tab = currentTab()
-    tab.pageNo = clampPageNo(pageNo, tab.pages)
-    tab.toPage = ''
-    if (activeTab.value === 'leave') await loadLeaveRecord()
-    else if (activeTab.value === 'vacation') await loadMyVacationRecord()
-    else await loadResumptionRecord()
-  }
-
-  /** 页码跳转（旧 goToCurrPage） */
-  async function jumpPage(): Promise<void> {
-    if (!jumpOk()) return
-    const tab = currentTab()
-    tab.pageNo = Number(tab.toPage)
+    const nextPageSize =
+      next.pageSize !== undefined && Number.isFinite(next.pageSize) && next.pageSize > 0
+        ? Math.floor(next.pageSize)
+        : tab.pageSize
+    if (nextPageSize !== tab.pageSize) {
+      tab.pageSize = nextPageSize
+      tab.pageNo = 1
+    } else {
+      tab.pageNo = clampPageNo(next.pageNo, tab.pages)
+    }
     if (activeTab.value === 'leave') await loadLeaveRecord()
     else if (activeTab.value === 'vacation') await loadMyVacationRecord()
     else await loadResumptionRecord()
@@ -256,11 +257,9 @@ export function useMyVacation() {
     leaveTab,
     vacationTab,
     resumptionTab,
-    jumpOk,
     init,
     switchTab,
     changePage,
-    jumpPage,
     showFlow
   }
 }

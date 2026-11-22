@@ -117,7 +117,7 @@ onMounted(init)
 
     <!-- 3 个 Tab（旧 :85-89） -->
     <div class="vacation-tabs">
-      <el-radio-group v-model="activeTab" @change="handleTabChange">
+      <el-radio-group :model-value="activeTab" @change="handleTabChange">
         <el-radio-button value="leave">休假记录</el-radio-button>
         <el-radio-button value="resumption">销假记录</el-radio-button>
         <el-radio-button value="vacation">我的假期</el-radio-button>
@@ -131,20 +131,20 @@ onMounted(init)
       :total="leaveTab.total"
       :loading="loading"
       :page-no="leaveTab.pageNo"
-      :page-size="10"
+      :page-size="leaveTab.pageSize"
       row-key="wfInstId"
-      @pagination-change="(p) => changePage(p.pageNo)"
+      @pagination-change="changePage"
     >
       <el-table-column prop="index" label="序号" width="70" align="center" />
       <el-table-column prop="type" label="休假类型" min-width="110" show-overflow-tooltip />
-      <el-table-column prop="days" label="休假天数" min-width="100" align="right" />
+      <el-table-column prop="days" label="休假天数" min-width="100" align="center" />
       <el-table-column prop="dateStart" label="休假开始时间" min-width="160" />
       <el-table-column prop="dateEnd" label="休假结束时间" min-width="160" />
       <el-table-column prop="applyTime" label="申请时间" min-width="160" />
       <el-table-column prop="remark" label="事由" min-width="160" show-overflow-tooltip />
       <el-table-column label="相关流程" width="90" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="success" @click="showFlow(row.wfInstId)">查看</el-button>
+          <el-button link type="primary" @click="showFlow(row.wfInstId)">查看</el-button>
         </template>
       </el-table-column>
     </OaTable>
@@ -156,21 +156,21 @@ onMounted(init)
       :total="resumptionTab.total"
       :loading="loading"
       :page-no="resumptionTab.pageNo"
-      :page-size="10"
+      :page-size="resumptionTab.pageSize"
       row-key="wfInstId"
-      @pagination-change="(p) => changePage(p.pageNo)"
+      @pagination-change="changePage"
     >
       <el-table-column prop="index" label="序号" width="70" align="center" />
       <!-- typeName 由 holidayType 字典映射（字典就绪后才加载本 Tab） -->
       <el-table-column prop="typeName" label="假期类别" min-width="110" show-overflow-tooltip />
-      <el-table-column prop="totalDays" label="销假天数" min-width="100" align="right" />
+      <el-table-column prop="totalDays" label="销假天数" min-width="100" align="center" />
       <el-table-column prop="dateStart" label="销假开始时间" min-width="160" />
       <el-table-column prop="dateEnd" label="销假结束时间" min-width="160" />
       <el-table-column prop="applyDate" label="申请时间" min-width="160" />
       <el-table-column prop="reason" label="事由" min-width="160" show-overflow-tooltip />
       <el-table-column label="相关销假流程" width="100" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="success" @click="showFlow(row.wfInstId)">查看</el-button>
+          <el-button link type="primary" @click="showFlow(row.wfInstId)">查看</el-button>
         </template>
       </el-table-column>
     </OaTable>
@@ -182,9 +182,9 @@ onMounted(init)
       :total="vacationTab.total"
       :loading="loading"
       :page-no="vacationTab.pageNo"
-      :page-size="10"
+      :page-size="vacationTab.pageSize"
       row-key="seqId"
-      @pagination-change="(p) => changePage(p.pageNo)"
+      @pagination-change="changePage"
     >
       <el-table-column prop="index" label="序号" width="70" align="center" />
       <el-table-column prop="staffName" label="姓名" min-width="100" show-overflow-tooltip />

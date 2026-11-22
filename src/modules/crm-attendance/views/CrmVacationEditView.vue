@@ -237,10 +237,12 @@ onMounted(fetchData)
 
 .query-input,
 .query-select {
-  width: 180px;
+  width: 150px;
 }
 
-.query-date {
+.query-date,
+:deep(.query-date.el-date-editor.el-input) {
+  --el-date-editor-width: 150px;
   width: 150px;
 }
 </style>

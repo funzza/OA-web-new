@@ -28,9 +28,9 @@ const SUMMARY_COLUMNS: Array<{ prop: keyof AttendanceSummaryItem; label: string;
     { prop: 'stationName', label: '岗位', width: 130 },
     { prop: 'allUnjustifiedAbsenceCount', label: '异常合计（次）', width: 110 },
     { prop: 'lateCount', label: '迟到次数（次）', width: 110 },
-    { prop: 'lateMinuteCount', label: '迟到时长（分钟）', width: 120 },
+    { prop: 'lateMinuteCount', label: '迟到时长（分钟）', width: 140 },
     { prop: 'earlyCount', label: '早退次数（次）', width: 110 },
-    { prop: 'earlyMinuteCount', label: '早退时长（分钟）', width: 120 },
+    { prop: 'earlyMinuteCount', label: '早退时长（分钟）', width: 140 },
     { prop: 'missingInCount', label: '缺上班卡次数', width: 120 },
     { prop: 'missingOutCount', label: '缺下班次数', width: 120 },
     { prop: 'absenteeismCount', label: '旷工次数（次）', width: 110 },
@@ -49,7 +49,7 @@ const SUMMARY_COLUMNS: Array<{ prop: keyof AttendanceSummaryItem; label: string;
     { prop: 'vacationCountDayType13', label: '路程假', width: 90 },
     { prop: 'tripDayCount', label: '出差天数', width: 100 },
     { prop: 'outCount', label: '外出次数', width: 100 },
-    { prop: 'outHourCount', label: '外出时长（小时）', width: 120 },
+    { prop: 'outHourCount', label: '外出时长（小时）', width: 140 },
     // 旧 :207 列键 allegeCount 非后端字段（真名 replenishCardCount），按后端契约修复
     { prop: 'replenishCardCount', label: '补卡次数', width: 100 }
   ]
@@ -90,12 +90,12 @@ function handleViewModeChange(value: unknown) {
 
 /** 概览分页变化 */
 function handleSummaryPaginationChange(next: { pageNo: number; pageSize: number }) {
-  changeSummaryPage(next.pageNo)
+  changeSummaryPage(next.pageNo, next.pageSize)
 }
 
 /** 明细分页变化 */
 function handleDetailPaginationChange(next: { pageNo: number; pageSize: number }) {
-  changeDetailPage(next.pageNo)
+  changeDetailPage(next.pageNo, next.pageSize)
 }
 
 onMounted(loadByViewMode)
@@ -138,7 +138,7 @@ onMounted(loadByViewMode)
 
     <!-- 视图切换：考勤概览 / 打卡明细（旧 :7-12） -->
     <div class="view-mode-switch">
-      <el-radio-group v-model="viewMode" @change="handleViewModeChange">
+      <el-radio-group :model-value="viewMode" @change="handleViewModeChange">
         <el-radio-button value="summary">考勤概览</el-radio-button>
         <el-radio-button value="detail">打卡明细</el-radio-button>
       </el-radio-group>

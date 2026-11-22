@@ -116,7 +116,7 @@ onMounted(loadData)
 
     <!-- 5 个 Tab（旧 :30-34 按钮组） -->
     <div class="balance-tabs">
-      <el-radio-group v-model="activeTab" @change="handleTabChange">
+      <el-radio-group :model-value="activeTab" @change="handleTabChange">
         <el-radio-button v-for="tab in VACATION_BALANCE_TABS" :key="tab.key" :value="tab.key">
           {{ tab.label }}
         </el-radio-button>
