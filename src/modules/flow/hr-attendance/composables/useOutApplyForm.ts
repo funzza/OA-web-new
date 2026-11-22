@@ -33,6 +33,7 @@ import {
   getPreviousWorkday,
   getSecondWorkDayOfMonth
 } from './useAttendanceFlowShared'
+import { buildOutApplyProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 import { createDefaultOutForm, type OutApplyFormData } from '../types'
 export type { OutApplyFormData }
 
@@ -213,6 +214,15 @@ export function useOutApplyForm() {
     },
     { id: 'section-attach', number: '03', title: '附件区域', subtitle: '外出相关材料上传与查看' }
   ]
+
+  const progress = computed(() =>
+    buildOutApplyProgress(form, attachs.value.length, isFormEdit.value)
+  )
+  const sectionStatus = computed(() => progress.value.sectionStatus)
+  const outPendingCount = computed(() => progress.value.pendingCount)
+  const saveHint = computed(() =>
+    resolveAttendanceSaveHint(flowState.value, progress.value.missingLabels)
+  )
 
   /** 统一警告 + 联动字段清理（复刻旧 msg.toast 后置空字段） */
   function warn(msg: string, clear?: () => void) {
@@ -456,6 +466,9 @@ export function useOutApplyForm() {
     hourOptions,
     defaultWfTitle,
     sections,
+    sectionStatus,
+    outPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

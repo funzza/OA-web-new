@@ -410,8 +410,10 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       ).toBeUndefined()
     })
 
-    it('旧缺陷：被清空的一端仍走自动计算分支得到 NaN（原样保留，LI-CAND）', () => {
-      expect(calcOvertimeWorkHours('', new Date(2026, 10, 16, 21, 30))).toBe('NaN')
+    it('D17.1 防错显：任一端为空或非法日期时返回空串，杜绝 NaN', () => {
+      expect(calcOvertimeWorkHours('', new Date(2026, 10, 16, 21, 30))).toBe('')
+      expect(calcOvertimeWorkHours(new Date(2026, 10, 16, 18, 0), '')).toBe('')
+      expect(calcOvertimeWorkHours('not-a-date', new Date(2026, 10, 16, 21, 30))).toBe('')
       expect(
         resolveOvertimeTimeChange({
           changed: 'endTime',
@@ -419,7 +421,15 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
           endTime: '',
           hasWfInstId: false
         }).workHours
-      ).toBe('NaN')
+      ).toBe('')
+      expect(
+        resolveOvertimeTimeChange({
+          changed: 'beginTime',
+          beginTime: 'invalid-date',
+          endTime: new Date(2026, 10, 16, 21, 30),
+          hasWfInstId: false
+        }).workHours
+      ).toBe('')
     })
 
     it('validateOvertimeFormFields 按旧 data 顺序校验 5 个必填项', () => {
@@ -731,7 +741,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       expect(vm.form.workHours).toBe('3.50')
     })
 
-    it('workHours 联动：结束小于开始提示并清空结束时间（旧缺陷：清空后重算为 NaN）', async () => {
+    it('workHours 联动：结束小于开始提示并清空结束时间与加班时长，不产生 NaN', async () => {
       const wrapper = mountOvertime()
       await flushPromises()
 
@@ -745,12 +755,11 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
 
       expect(warningSpy).toHaveBeenCalledWith('结束时间不能小于开始时间！')
       expect(vm.form.endTime).toBe('')
-      // 旧 :321-327 缺陷：清空结束时间会再次触发 watch，此时 dateTo 为 NaN，
-      // 走“自动计算”分支把 workHours 置为 'NaN'（LI-CAND，原样保留）
-      expect(vm.form.workHours).toBe('NaN')
+      // D17.1 防错显：清空结束时间触发 watch 重入时，workHours 保持空串而非 'NaN'
+      expect(vm.form.workHours).toBe('')
     })
 
-    it('workHours 联动：开始大于结束提示并清空开始时间（旧缺陷：清空后重算为 NaN）', async () => {
+    it('workHours 联动：开始大于结束提示并清空开始时间与加班时长，不产生 NaN', async () => {
       const wrapper = mountOvertime()
       await flushPromises()
 
@@ -764,8 +773,23 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
 
       expect(warningSpy).toHaveBeenCalledWith('开始时间不能大于结束时间！')
       expect(vm.form.beginTime).toBe('')
-      // 旧 :305-311 缺陷：同上，清空开始时间后重算得到 'NaN'（LI-CAND，原样保留）
-      expect(vm.form.workHours).toBe('NaN')
+      // D17.1 防错显：清空开始时间触发 watch 重入时，workHours 保持空串而非 'NaN'
+      expect(vm.form.workHours).toBe('')
+    })
+
+    it('workHours 联动：计算成功后手动清空结束时间，workHours 安全归空不产生 NaN', async () => {
+      const wrapper = mountOvertime()
+      await flushPromises()
+
+      const vm = wrapper.vm as unknown as OvertimeVm
+      vm.form.beginTime = new Date(2026, 10, 16, 18, 0)
+      vm.form.endTime = new Date(2026, 10, 16, 21, 30)
+      await flushPromises()
+      expect(vm.form.workHours).toBe('3.50')
+
+      vm.form.endTime = ''
+      await flushPromises()
+      expect(vm.form.workHours).toBe('')
     })
 
     it('编辑态回填：beginTime/endTime 为 Date 对象、isHolidayName 派生、applyDate 格式化', async () => {

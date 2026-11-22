@@ -23,6 +23,9 @@ const {
   hourOptions,
   defaultWfTitle,
   sections,
+  sectionStatus,
+  outPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -81,6 +84,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -108,6 +113,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题自动生成，随表单内容实时更新"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -127,6 +133,8 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="外出申请信息"
       subtitle="外出起止时间、有效工时与外出事由"
+      :status="sectionStatus['section-out']"
+      :status-text="outPendingCount > 0 ? `待填 ${outPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -138,10 +146,12 @@ function onFieldChange(key: string, value: unknown) {
           <span>{{ applyDateDisplay || '—' }}</span>
         </template>
 
-        <!-- 总共小时：自动计算可手改，编辑态附默认计算说明（旧 :112-123） -->
+        <!-- 总共小时：自动计算可手改，编辑态补齐小时单位后缀并附默认计算说明（旧 :112-123） -->
         <template #field-totalHours>
           <div class="total-hours-box">
-            <el-input v-model="form.totalHours" type="number" placeholder="自动计算" />
+            <el-input v-model="form.totalHours" type="number" placeholder="自动计算">
+              <template #append>小时</template>
+            </el-input>
             <span class="total-hours-tip">（默认计算扣除周末及节假日，特殊情况请自行填写）</span>
           </div>
         </template>
@@ -202,7 +212,13 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="外出相关材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="外出相关材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
 
@@ -226,18 +242,20 @@ function onFieldChange(key: string, value: unknown) {
   gap: 8px;
   width: 100%;
 
-  .date-picker-input {
-    flex: 1;
-    min-width: 0;
+  :deep(.date-picker-input.el-date-editor) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 140px;
   }
 
   .hour-select-input {
-    width: 110px;
-    flex-shrink: 0;
+    flex: 0 0 116px;
+    width: 116px;
   }
 
   .time-separator {
     flex-shrink: 0;
+    padding: 0 2px;
     font-size: var(--font-size-small);
     color: var(--muted);
   }
@@ -283,7 +301,9 @@ function onFieldChange(key: string, value: unknown) {
     flex-direction: column;
     align-items: stretch;
 
+    :deep(.date-picker-input.el-date-editor),
     .hour-select-input {
+      flex: none;
       width: 100%;
     }
   }

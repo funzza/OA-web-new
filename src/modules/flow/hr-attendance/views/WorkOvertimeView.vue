@@ -22,6 +22,9 @@ const {
   switchType,
   defaultWfTitle,
   sections,
+  sectionStatus,
+  overtimePendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -108,10 +111,12 @@ function onFieldChange(key: string, value: unknown) {
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="加班申请"
-    eyebrow="HUMAN RESOURCE"
+    eyebrow="HUMAN RESOURCES"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -139,6 +144,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统自动生成"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -159,6 +165,8 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="加班申请信息"
       subtitle="加班起止时间、时长与事由"
+      :status="sectionStatus['section-overtime']"
+      :status-text="overtimePendingCount > 0 ? `待填 ${overtimePendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -208,9 +216,11 @@ function onFieldChange(key: string, value: unknown) {
           <span>{{ formatOvertimeTimeDisplay(form.endTime) }}</span>
         </template>
 
-        <!-- 加班时长可编辑态：旧 :102 type=number 输入框，仅新建态自动计算 -->
+        <!-- 加班时长可编辑态：旧 :102 type=number 输入框，仅新建态自动计算，补齐小时单位后缀 -->
         <template #field-workHours>
-          <el-input v-model="form.workHours" type="number" placeholder="请输入加班时长.." />
+          <el-input v-model="form.workHours" type="number" placeholder="请输入加班时长..">
+            <template #append>小时</template>
+          </el-input>
         </template>
 
         <!-- 加班事由可编辑态：旧 :114 textarea，maxlength 256 -->

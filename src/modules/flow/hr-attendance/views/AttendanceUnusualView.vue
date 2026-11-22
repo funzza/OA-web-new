@@ -27,6 +27,9 @@ const {
   clockTypeOptions,
   defaultWfTitle,
   sections,
+  sectionStatus,
+  unusualPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -95,10 +98,12 @@ function onFieldChange(key: string, value: unknown) {
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="考勤异常情况说明表"
-    eyebrow="HUMAN RESOURCE"
+    eyebrow="HUMAN RESOURCES"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -126,6 +131,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统自动生成"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -146,6 +152,8 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="考勤异常信息"
       subtitle="未打卡日期、类别与原因"
+      :status="sectionStatus['section-unusual']"
+      :status-text="unusualPendingCount > 0 ? `待填 ${unusualPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -198,6 +206,8 @@ function onFieldChange(key: string, value: unknown) {
       number="03"
       title="附件区域"
       subtitle="工作时间、地点监控图片上传"
+      :status="sectionStatus['section-attach']"
+      :status-text="attachs.length > 0 ? '已完成' : '待上传附件'"
     >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>

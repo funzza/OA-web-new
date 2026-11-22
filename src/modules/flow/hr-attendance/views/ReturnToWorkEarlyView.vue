@@ -19,6 +19,10 @@ import {
   useReturnToWorkEarlyForm
 } from '../composables/useReturnToWorkEarlyForm'
 import { buildReturnEarlyHourOptions } from '../composables/useAttendanceFlowShared'
+import {
+  buildReturnEarlyProgress,
+  resolveAttendanceSaveHint
+} from '../composables/attendanceProgress'
 
 const route = useRoute()
 const {
@@ -61,6 +65,16 @@ const isFormEdit = computed(() => flowState.value.isFormEdit)
 const defaultWfTitle = computed(() => buildReturnEarlyWfTitle(form.reason))
 /** 关联流程下拉在列表为空时禁用（旧 :86） */
 const relevanceFlowDisabled = computed(() => selectOperateFlowList.value.length <= 0)
+/** 关联流程下拉空态提示占位符 */
+const relevanceFlowPlaceholder = computed(() => {
+  if (form.relevanceFlowType === null || form.relevanceFlowType === '') {
+    return '请先选择关联流程类别'
+  }
+  if (selectOperateFlowList.value.length === 0) {
+    return '暂无可关联流程'
+  }
+  return '请选择...'
+})
 /** 只读态关联流程标题：详情 relevanceFlowTitle 优先，编辑选中项回退 */
 const relevanceFlowDisplayTitle = computed(() => {
   if (form.relevanceFlowTitle) return form.relevanceFlowTitle
@@ -80,6 +94,13 @@ const sections: FlowSectionItem[] = [
   },
   { id: 'section-attach', number: '03', title: '附件区域', subtitle: '相关证明材料上传与查看' }
 ]
+
+const progress = computed(() => buildReturnEarlyProgress(form, attachs.value.length))
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const returnPendingCount = computed(() => progress.value.pendingCount)
+const saveHint = computed(() =>
+  resolveAttendanceSaveHint(flowState.value, progress.value.missingLabels)
+)
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
@@ -127,6 +148,8 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -149,7 +172,13 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
     @print="handlePrint"
   >
     <!-- 区块 01: 流程基础信息 -->
-    <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题由系统生成">
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程基础信息"
+      subtitle="流程标题由系统生成"
+      :status="sectionStatus['section-base']"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="baseFields"
@@ -168,6 +197,8 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="提前返岗信息"
       subtitle="关联原外出/出差流程并填写返岗时间"
+      :status="sectionStatus['section-return']"
+      :status-text="returnPendingCount > 0 ? `待填 ${returnPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -192,11 +223,12 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
           </el-select>
         </template>
 
-        <!-- 关联流程：编辑态下拉（选项为流程对象、展示 wfTitle，旧 :86-88），列表为空时禁用 -->
+        <!-- 关联流程：编辑态下拉（选项为流程对象、展示 wfTitle，旧 :86-88），列表为空时禁用并补充空态引导 -->
         <template #field-relevanceFlow>
           <el-select
             :model-value="form.relevanceFlow"
-            placeholder="请选择..."
+            :placeholder="relevanceFlowPlaceholder"
+            no-data-text="请先选择类别或暂无可关联流程"
             :disabled="relevanceFlowDisabled"
             style="width: 100%"
             @update:model-value="handleRelevanceFlowChange"
@@ -248,7 +280,13 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
   </FlowShell>
@@ -261,13 +299,14 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
   gap: 8px;
   width: 100%;
 
-  .date-picker-input {
-    flex: 1;
+  :deep(.date-picker-input.el-date-editor) {
+    flex: 1 1 0;
+    width: auto;
     min-width: 0;
   }
 
   .hour-select-input {
-    width: 120px;
+    width: 116px;
     flex-shrink: 0;
   }
 }
@@ -284,7 +323,9 @@ const returnFields = computed<FlowFieldSchema[]>(() => [
     flex-direction: column;
     align-items: stretch;
 
+    :deep(.date-picker-input.el-date-editor),
     .hour-select-input {
+      flex: none;
       width: 100%;
     }
   }

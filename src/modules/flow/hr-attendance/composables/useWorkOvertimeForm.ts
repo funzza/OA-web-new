@@ -21,6 +21,7 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { assignDefinedKeys, formatDateStr, toMs } from './useAttendanceFlowShared'
+import { buildWorkOvertimeProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 
 /** 加班申请表单数据模型（旧 data :161-229） */
 export type WorkOvertimeFormData = {
@@ -90,16 +91,19 @@ export function deriveIsHolidayName(isHoliday: string | number | null | undefine
 /**
  * 加班时长自动计算（旧 :309-311 / :325-327）
  * (endTime - beginTime) / 3600000 保留 2 位小数
- * 旧缺陷（LI-CAND）：任一端为空时 toMs 返回 null，差值为 NaN，结果为 'NaN'——清空冲突时间后
- * watch 会再次触发并走本分支，导致加班时长显示 'NaN'（旧代码同此行为，原样保留）
+ * D17.1 防错显：任一端为空或非法日期时直接返回 ''，杜绝界面出现 'NaN'
  */
 export function calcOvertimeWorkHours(
   beginTime: string | number | Date | null | undefined,
   endTime: string | number | Date | null | undefined
 ): string {
-  const from = toMs(beginTime) ?? Number.NaN
-  const to = toMs(endTime) ?? Number.NaN
-  return parseFloat(String((to - from) / 3600000)).toFixed(2)
+  const from = toMs(beginTime)
+  const to = toMs(endTime)
+  if (from === null || to === null || !Number.isFinite(from) || !Number.isFinite(to)) {
+    return ''
+  }
+  const hours = (to - from) / 3600000
+  return Number.isFinite(hours) ? hours.toFixed(2) : ''
 }
 
 /**
@@ -107,7 +111,7 @@ export function calcOvertimeWorkHours(
  * - 仅在对端时间已选时生效（旧 :300 / :316 的外层守卫）
  * - 开始大于结束 → "开始时间不能大于结束时间！"并清空开始时间与加班时长
  * - 结束小于开始 → "结束时间不能小于开始时间！"并清空结束时间与加班时长
- * - 加班时长仅新建态（无 wfInstId）自动重算（旧 :308 / :324）
+ * - 加班时长仅新建态（无 wfInstId）自动重算（旧 :308 / :324），任一端为空/非法返回 '' 杜绝 'NaN'
  */
 export function resolveOvertimeTimeChange(params: {
   changed: 'beginTime' | 'endTime'
@@ -120,15 +124,17 @@ export function resolveOvertimeTimeChange(params: {
   if (changed === 'beginTime' && isEmptyValue(endTime)) return { clearFields: [] }
   if (changed === 'endTime' && isEmptyValue(beginTime)) return { clearFields: [] }
 
-  const from = toMs(beginTime) ?? Number.NaN
-  const to = toMs(endTime) ?? Number.NaN
+  const from = toMs(beginTime)
+  const to = toMs(endTime)
+  if (from === null || to === null) {
+    return !hasWfInstId ? { clearFields: [], workHours: '' } : { clearFields: [] }
+  }
   if (from > to) {
     return changed === 'beginTime'
       ? { message: '开始时间不能大于结束时间！', clearFields: ['beginTime', 'workHours'] }
       : { message: '结束时间不能小于开始时间！', clearFields: ['endTime', 'workHours'] }
   }
   // 旧 :308 / :324：仅新建态自动计算加班时长
-  // 旧缺陷：被清空的一端同样会进入本分支得到 'NaN'（清空动作再次触发 watch，原样保留）
   if (!hasWfInstId) {
     return { clearFields: [], workHours: calcOvertimeWorkHours(beginTime, endTime) }
   }
@@ -253,6 +259,13 @@ export function useWorkOvertimeForm() {
       subtitle: '加班起止时间、时长与事由'
     }
   ]
+
+  const progress = computed(() => buildWorkOvertimeProgress(form))
+  const sectionStatus = computed(() => progress.value.sectionStatus)
+  const overtimePendingCount = computed(() => progress.value.pendingCount)
+  const saveHint = computed(() =>
+    resolveAttendanceSaveHint(flowState.value, progress.value.missingLabels)
+  )
 
   // 是否法定假日加班展示名派生（旧 :384-386，编辑与只读态均保持同步）
   watch(
@@ -455,6 +468,9 @@ export function useWorkOvertimeForm() {
     switchType,
     defaultWfTitle,
     sections,
+    sectionStatus,
+    overtimePendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

@@ -25,6 +25,9 @@ const {
   holidayTypeOptions,
   defaultWfTitle,
   sections,
+  sectionStatus,
+  resumptionPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -89,6 +92,8 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -111,7 +116,13 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
     @print="handlePrint"
   >
     <!-- 区块 01: 流程基础信息 -->
-    <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题由系统生成">
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程基础信息"
+      subtitle="流程标题由系统生成"
+      :status="sectionStatus['section-base']"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="baseFields"
@@ -130,6 +141,8 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="销假信息"
       subtitle="关联原休假单并填写销假时间"
+      :status="sectionStatus['section-resumption']"
+      :status-text="resumptionPendingCount > 0 ? `待填 ${resumptionPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -157,11 +170,12 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
           <span>{{ form.typeName || '—' }}</span>
         </template>
 
-        <!-- 关联休假流程：编辑态下拉（旧 :85-87） -->
+        <!-- 关联休假流程：编辑态下拉（旧 :85-87），无记录时补充明确业务空态引导 -->
         <template #field-relevanceFlow>
           <el-select
             v-model="form.relevanceFlow"
             placeholder="请选择..."
+            no-data-text="暂无可关联的已审批休假流程"
             clearable
             style="width: 100%"
           >
@@ -236,6 +250,7 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
       number="03"
       title="附件区域"
       subtitle="销假相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
     >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
@@ -249,13 +264,14 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
   gap: 8px;
   width: 100%;
 
-  .date-picker-input {
-    flex: 1;
+  :deep(.date-picker-input.el-date-editor) {
+    flex: 1 1 0;
+    width: auto;
     min-width: 0;
   }
 
   .hour-select-input {
-    width: 120px;
+    width: 116px;
     flex-shrink: 0;
   }
 }
@@ -265,7 +281,9 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
     flex-direction: column;
     align-items: stretch;
 
+    :deep(.date-picker-input.el-date-editor),
     .hour-select-input {
+      flex: none;
       width: 100%;
     }
   }

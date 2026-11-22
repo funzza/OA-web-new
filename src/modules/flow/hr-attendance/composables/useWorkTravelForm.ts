@@ -33,6 +33,7 @@ import {
   formatDateStr,
   formatDateToHHmm
 } from './useAttendanceFlowShared'
+import { buildWorkTravelProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 import { createDefaultTravelForm, type WorkTravelFormData } from '../types'
 export type { WorkTravelFormData }
 
@@ -210,6 +211,15 @@ export function useWorkTravelForm() {
     { id: 'section-travel', number: '02', title: '出差申请信息', subtitle: '目的地与起止时间' },
     { id: 'section-attach', number: '03', title: '附件区域', subtitle: '出差相关材料上传与查看' }
   ]
+
+  const progress = computed(() =>
+    buildWorkTravelProgress(form, attachs.value.length, isFormEdit.value)
+  )
+  const sectionStatus = computed(() => progress.value.sectionStatus)
+  const travelPendingCount = computed(() => progress.value.pendingCount)
+  const saveHint = computed(() =>
+    resolveAttendanceSaveHint(flowState.value, progress.value.missingLabels)
+  )
 
   /** 统一警告 + 联动字段清理（复刻旧 msg.toast 后置空字段） */
   function warn(msg: string, clear?: () => void) {
@@ -450,6 +460,9 @@ export function useWorkTravelForm() {
     staffPickerVisible,
     defaultWfTitle,
     sections,
+    sectionStatus,
+    travelPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

@@ -34,6 +34,7 @@ import {
   stripHourSuffix,
   toMs
 } from './useAttendanceFlowShared'
+import { buildResumptionProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 
 /** 销假表单数据模型（字段与默认值对照旧 data:246-347） */
 export type ResumptionFormData = {
@@ -222,6 +223,13 @@ export function useResumptionFromLeaveForm() {
     }
   ]
 
+  const progress = computed(() => buildResumptionProgress(form, attachs.value.length))
+  const sectionStatus = computed(() => progress.value.sectionStatus)
+  const resumptionPendingCount = computed(() => progress.value.pendingCount)
+  const saveHint = computed(() =>
+    resolveAttendanceSaveHint(flowState.value, progress.value.missingLabels)
+  )
+
   /** 按字典编码取假期类别展示名（旧 holidayTypeList 仅用于禁用下拉选项） */
   function findHolidayTypeName(type: string | null): string {
     if (!type) return ''
@@ -409,6 +417,9 @@ export function useResumptionFromLeaveForm() {
     holidayTypeOptions,
     defaultWfTitle,
     sections,
+    sectionStatus,
+    resumptionPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

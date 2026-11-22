@@ -31,6 +31,7 @@ import {
   toMidnight,
   toMs
 } from './useAttendanceFlowShared'
+import { buildUnusualProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 
 /** 考勤异常申诉表单数据模型（旧 data :168-229） */
 export type AttendanceUnusualFormData = {
@@ -264,6 +265,13 @@ export function useAttendanceUnusualForm() {
     }
   ]
 
+  const progress = computed(() => buildUnusualProgress(form, attachs.value.length))
+  const sectionStatus = computed(() => progress.value.sectionStatus)
+  const unusualPendingCount = computed(() => progress.value.pendingCount)
+  const saveHint = computed(() =>
+    resolveAttendanceSaveHint(flowState.value, progress.value.missingLabels)
+  )
+
   function resetFormState() {
     switchType.value = 1
     opinion.value = ''
@@ -438,6 +446,9 @@ export function useAttendanceUnusualForm() {
     clockTypeOptions,
     defaultWfTitle,
     sections,
+    sectionStatus,
+    unusualPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,
