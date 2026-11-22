@@ -1,16 +1,69 @@
 /**
- * OaChart 图表色盘运行时读取（T-0035）
+ * OaChart 图表色盘与主题令牌运行时读取（T-0035 / W3-Theme-Prep）
  *
- * 色值一律来自设计令牌 `src/styles/tokens.scss` 的 `--chart-color-1..8`
- * （D18 门禁：组件内严禁硬编码色值）；canvas/svg 无法直接引用 CSS 变量，
- * 因此在挂载时经 getComputedStyle 读取令牌实际值注入 ECharts option。
+ * 色值一律来自设计令牌 `src/styles/tokens.scss`（`--chart-color-1..8`、`--muted`、
+ * `--line-strong`、`--line-soft`、`--text-2`、`--card`、`--line`、`--text`、`--mask-bg`、`--blue`），
+ * 遵守 D18 门禁严禁组件内硬编码色值；canvas/svg 无法直接引用 CSS 变量，
+ * 因此在挂载及主题切换时经 getComputedStyle 读取令牌实际值注入 ECharts option。
  *
  * 替代旧前端随机色盘（LI-118：stat/charts/BarChart.vue:26-30、
  * PieChart.vue:39-47 的 Math.random 颜色），保证同一数据每次渲染色相一致。
  */
+import type {
+  EChartsOption,
+  LegendComponentOption,
+  TooltipComponentOption,
+  XAXisComponentOption,
+  YAXisComponentOption
+} from 'echarts'
 
 /** 与 tokens.scss 中 --chart-color-N 的数量保持一致 */
 export const CHART_COLOR_TOKEN_COUNT = 8
+
+/** ECharts 运行时主题颜色令牌集合（均从 :root / html[data-theme] 读取） */
+export interface ChartThemeTokens {
+  /** 坐标轴标签文字色（--muted） */
+  axisLabelColor: string
+  /** 坐标轴轴线色（--line-strong） */
+  axisLineColor: string
+  /** 网格分割线色（--line-soft） */
+  splitLineColor: string
+  /** 图例文字与加载文案色（--text-2） */
+  legendTextColor: string
+  /** Tooltip 浮层背景色（--card） */
+  tooltipBgColor: string
+  /** Tooltip 浮层边框色（--line） */
+  tooltipBorderColor: string
+  /** Tooltip 与全局默认文字色（--text） */
+  tooltipTextColor: string
+  /** Loading 遮罩底色（--mask-bg） */
+  loadingMaskColor: string
+  /** Loading 指示器主色（--blue） */
+  loadingSpinnerColor: string
+}
+
+/** ECharts showLoading 令牌化配置 */
+export interface ChartLoadingThemeOption {
+  color?: string
+  textColor?: string
+  maskColor?: string
+}
+
+const EMPTY_THEME_TOKENS: ChartThemeTokens = {
+  axisLabelColor: '',
+  axisLineColor: '',
+  splitLineColor: '',
+  legendTextColor: '',
+  tooltipBgColor: '',
+  tooltipBorderColor: '',
+  tooltipTextColor: '',
+  loadingMaskColor: '',
+  loadingSpinnerColor: ''
+}
+
+function readCssToken(styles: CSSStyleDeclaration, name: string): string {
+  return styles.getPropertyValue(name).trim()
+}
 
 /**
  * 读取图表色盘令牌（按序号升序，缺失项跳过）
@@ -23,8 +76,155 @@ export function readChartPalette(): string[] {
   const styles = window.getComputedStyle(document.documentElement)
   const palette: string[] = []
   for (let index = 1; index <= CHART_COLOR_TOKEN_COUNT; index += 1) {
-    const value = styles.getPropertyValue(`--chart-color-${index}`).trim()
+    const value = readCssToken(styles, `--chart-color-${index}`)
     if (value) palette.push(value)
   }
   return palette
+}
+
+/**
+ * 读取 ECharts 主题辅助色令牌（坐标轴、网格分割线、图例、Tooltip、Loading 遮罩）
+ */
+export function readChartThemeTokens(): ChartThemeTokens {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { ...EMPTY_THEME_TOKENS }
+  }
+  const styles = window.getComputedStyle(document.documentElement)
+  return {
+    axisLabelColor: readCssToken(styles, '--muted'),
+    axisLineColor: readCssToken(styles, '--line-strong'),
+    splitLineColor: readCssToken(styles, '--line-soft'),
+    legendTextColor: readCssToken(styles, '--text-2'),
+    tooltipBgColor: readCssToken(styles, '--card'),
+    tooltipBorderColor: readCssToken(styles, '--line'),
+    tooltipTextColor: readCssToken(styles, '--text'),
+    loadingMaskColor: readCssToken(styles, '--mask-bg'),
+    loadingSpinnerColor: readCssToken(styles, '--blue')
+  }
+}
+
+/** 构造 showLoading 遮罩令牌配置（空令牌跳过，保持 ECharts 内置兜底） */
+export function buildChartLoadingTheme(tokens: ChartThemeTokens): ChartLoadingThemeOption {
+  const result: ChartLoadingThemeOption = {}
+  if (tokens.loadingSpinnerColor) result.color = tokens.loadingSpinnerColor
+  if (tokens.legendTextColor) result.textColor = tokens.legendTextColor
+  if (tokens.loadingMaskColor) result.maskColor = tokens.loadingMaskColor
+  return result
+}
+
+function applyAxisTheme<T extends XAXisComponentOption | YAXisComponentOption>(
+  axis: T,
+  tokens: ChartThemeTokens
+): T {
+  const next: T = { ...axis }
+  if (tokens.axisLabelColor) {
+    next.axisLabel = {
+      color: tokens.axisLabelColor,
+      ...(next.axisLabel ?? {})
+    }
+  }
+  if (tokens.axisLineColor) {
+    next.axisLine = {
+      ...(next.axisLine ?? {}),
+      lineStyle: {
+        color: tokens.axisLineColor,
+        ...(next.axisLine?.lineStyle ?? {})
+      }
+    }
+  }
+  if (tokens.splitLineColor) {
+    next.splitLine = {
+      ...(next.splitLine ?? {}),
+      lineStyle: {
+        color: tokens.splitLineColor,
+        ...(next.splitLine?.lineStyle ?? {})
+      }
+    }
+  }
+  return next
+}
+
+function applyTooltipTheme(
+  tooltip: TooltipComponentOption,
+  tokens: ChartThemeTokens
+): TooltipComponentOption {
+  const next: TooltipComponentOption = { ...tooltip }
+  if (tokens.tooltipBgColor && next.backgroundColor === undefined) {
+    next.backgroundColor = tokens.tooltipBgColor
+  }
+  if (tokens.tooltipBorderColor && next.borderColor === undefined) {
+    next.borderColor = tokens.tooltipBorderColor
+  }
+  if (tokens.tooltipTextColor) {
+    next.textStyle = {
+      color: tokens.tooltipTextColor,
+      ...(next.textStyle ?? {})
+    }
+  }
+  return next
+}
+
+function applyLegendTheme(
+  legend: LegendComponentOption,
+  tokens: ChartThemeTokens
+): LegendComponentOption {
+  const next: LegendComponentOption = { ...legend }
+  if (tokens.legendTextColor) {
+    next.textStyle = {
+      color: tokens.legendTextColor,
+      ...(next.textStyle ?? {})
+    }
+  }
+  return next
+}
+
+/**
+ * 按设计令牌为 ECharts option 注入默认色盘及坐标轴 / 分割线 / 图例 / Tooltip 底色：
+ * - 不修改入参对象（纯函数，返回浅拷贝后的新 option）；
+ * - 业务显式传入的任何属性（color、axisLabel.color、tooltip.backgroundColor 等）永远优先；
+ * - 未声明 xAxis/yAxis（如饼图）或 tooltip/legend 时不额外新增对应配置块。
+ */
+export function applyChartThemeDefaults(
+  option: EChartsOption,
+  palette: string[],
+  tokens: ChartThemeTokens
+): EChartsOption {
+  const next: EChartsOption = { ...option }
+
+  if (next.color == null && palette.length > 0) {
+    next.color = palette
+  }
+
+  if (tokens.tooltipTextColor) {
+    next.textStyle = {
+      color: tokens.tooltipTextColor,
+      ...(next.textStyle ?? {})
+    }
+  }
+
+  if (next.tooltip) {
+    next.tooltip = Array.isArray(next.tooltip)
+      ? next.tooltip.map((item) => applyTooltipTheme(item, tokens))
+      : applyTooltipTheme(next.tooltip, tokens)
+  }
+
+  if (next.legend) {
+    next.legend = Array.isArray(next.legend)
+      ? next.legend.map((item) => applyLegendTheme(item, tokens))
+      : applyLegendTheme(next.legend, tokens)
+  }
+
+  if (next.xAxis) {
+    next.xAxis = Array.isArray(next.xAxis)
+      ? next.xAxis.map((item) => applyAxisTheme(item, tokens))
+      : applyAxisTheme(next.xAxis, tokens)
+  }
+
+  if (next.yAxis) {
+    next.yAxis = Array.isArray(next.yAxis)
+      ? next.yAxis.map((item) => applyAxisTheme(item, tokens))
+      : applyAxisTheme(next.yAxis, tokens)
+  }
+
+  return next
 }

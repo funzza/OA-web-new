@@ -7,10 +7,28 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { swStorage } from '@/core/storage'
 
+/** 默认主题标识（方向 ① 澄空 · 云端清朗，与 :root 默认令牌完全一致） */
+export const DEFAULT_THEME = 'chengkong'
+
+function normalizeThemeName(value: string | null | undefined): string {
+  if (typeof value !== 'string') return DEFAULT_THEME
+  const trimmed = value.trim()
+  return trimmed || DEFAULT_THEME
+}
+
+/** 同步主题属性至 <html>（document.documentElement.dataset.theme），与 :root:root 特异度对齐 */
+function applyThemeToDocument(themeName: string): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.dataset.theme = normalizeThemeName(themeName)
+}
+
 export const useSettingStore = defineStore('setting', () => {
   const voiceStatus = ref<boolean>(swStorage.get<boolean>('voiceStatus') ?? true)
   const msgWinAllowed = ref<boolean>(swStorage.get<boolean>('msgWinAllowed') ?? true)
   const sidebarCollapsed = ref<boolean>(swStorage.get<boolean>('sidebarCollapsed') ?? false)
+  const theme = ref<string>(normalizeThemeName(swStorage.get<string>('theme')))
+
+  applyThemeToDocument(theme.value)
 
   function setVoice(status: boolean): void {
     voiceStatus.value = status
@@ -39,15 +57,24 @@ export const useSettingStore = defineStore('setting', () => {
     setSidebarCollapsed(!sidebarCollapsed.value)
   }
 
+  function setTheme(next: string): void {
+    const normalized = normalizeThemeName(next)
+    theme.value = normalized
+    swStorage.set('theme', normalized)
+    applyThemeToDocument(normalized)
+  }
+
   return {
     voiceStatus,
     msgWinAllowed,
     sidebarCollapsed,
+    theme,
     setVoice,
     toggleVoice,
     setMsgWin,
     toggleMsgWin,
     setSidebarCollapsed,
-    toggleSidebarCollapsed
+    toggleSidebarCollapsed,
+    setTheme
   }
 })

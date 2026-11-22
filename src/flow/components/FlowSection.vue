@@ -3,8 +3,9 @@
  * 流程表单分节容器（方向 ① 澄空升级）
  * 依据：opus-design-system-spec.md §5.5
  */
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import type { FlowSectionStatus } from '../types'
+import { FLOW_READONLY_KEY } from './flowReadonlyContext'
 
 const props = withDefaults(
   defineProps<{
@@ -26,7 +27,10 @@ const props = withDefaults(
   }
 )
 
+const isFlowReadonly = inject(FLOW_READONLY_KEY, null)
+
 const resolvedStatusText = computed(() => {
+  if (isFlowReadonly?.value) return ''
   if (props.statusText) return props.statusText
   if (props.status === 'done') return '已完成'
   if (props.status === 'todo') return '待填写'

@@ -5,10 +5,20 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { nextTick } from 'vue'
 import ElementPlus from 'element-plus'
 import OaChart from '@/components/charts/OaChart.vue'
-import { CHART_COLOR_TOKEN_COUNT, readChartPalette } from '@/components/charts/chartPalette'
+import {
+  applyChartThemeDefaults,
+  buildChartLoadingTheme,
+  CHART_COLOR_TOKEN_COUNT,
+  readChartPalette,
+  readChartThemeTokens
+} from '@/components/charts/chartPalette'
 import { buildBarOption, buildLineOption, buildPieOption } from '@/components/charts/chartPresets'
+import { useSettingStore } from '@/stores/setting'
+import { swStorage } from '@/core/storage'
 
 /** jsdom 无 ResizeObserver，挂载前打桩 */
 class ResizeObserverStub {
@@ -188,6 +198,154 @@ describe('T-0035 OaChart：初始化/色盘注入/更新/空态/卸载', () => {
     const showSpy = vi.spyOn(instance, 'showLoading')
     await wrapper.setProps({ loading: true })
     expect(showSpy).toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换肤响应重绘', () => {
+  const THEME_TOKEN_PAIRS: Array<[string, string]> = [
+    ['--muted', '#6c7c93'],
+    ['--line-strong', '#d2dbe8'],
+    ['--line-soft', '#edf1f7'],
+    ['--text-2', '#3a4a63'],
+    ['--card', '#ffffff'],
+    ['--line', '#e3e9f2'],
+    ['--text', '#14213a'],
+    ['--mask-bg', 'rgba(255, 255, 255, 0.9)'],
+    ['--blue', '#1668e3']
+  ]
+
+  beforeEach(() => {
+    for (const [token, value] of THEME_TOKEN_PAIRS) {
+      document.documentElement.style.setProperty(token, value)
+    }
+    swStorage.remove('theme')
+  })
+
+  afterEach(() => {
+    for (const [token] of THEME_TOKEN_PAIRS) {
+      document.documentElement.style.removeProperty(token)
+    }
+    swStorage.remove('theme')
+    delete document.documentElement.dataset.theme
+  })
+
+  it('readChartThemeTokens 与 applyChartThemeDefaults 按令牌注入坐标轴/分割线/图例/Tooltip 且业务显式值优先', () => {
+    const tokens = readChartThemeTokens()
+    expect(tokens).toEqual({
+      axisLabelColor: '#6c7c93',
+      axisLineColor: '#d2dbe8',
+      splitLineColor: '#edf1f7',
+      legendTextColor: '#3a4a63',
+      tooltipBgColor: '#ffffff',
+      tooltipBorderColor: '#e3e9f2',
+      tooltipTextColor: '#14213a',
+      loadingMaskColor: 'rgba(255, 255, 255, 0.9)',
+      loadingSpinnerColor: '#1668e3'
+    })
+
+    const barOption = buildBarOption({
+      labels: ['一月'],
+      series: [
+        { name: '件数', data: [3] },
+        { name: '金额', data: [6] }
+      ],
+      extra: {
+        tooltip: { trigger: 'axis', backgroundColor: '#102030' }
+      }
+    })
+    const merged = applyChartThemeDefaults(barOption, ['#111111'], tokens)
+    expect(merged.color).toEqual(['#111111'])
+    expect(merged.xAxis).toMatchObject({
+      axisLabel: { color: '#6c7c93' },
+      axisLine: { lineStyle: { color: '#d2dbe8' } },
+      splitLine: { lineStyle: { color: '#edf1f7' } }
+    })
+    expect(merged.yAxis).toMatchObject({
+      axisLabel: { color: '#6c7c93' },
+      axisLine: { lineStyle: { color: '#d2dbe8' } },
+      splitLine: { lineStyle: { color: '#edf1f7' } }
+    })
+    expect(merged.legend).toMatchObject({ textStyle: { color: '#3a4a63' } })
+    // 业务显式传入的 tooltip.backgroundColor 必须优先
+    expect(merged.tooltip).toMatchObject({
+      backgroundColor: '#102030',
+      borderColor: '#e3e9f2',
+      textStyle: { color: '#14213a' }
+    })
+
+    // 饼图无坐标轴时不应额外注入 xAxis / yAxis
+    const pieMerged = applyChartThemeDefaults(
+      buildPieOption({ labels: ['A'], data: [1] }),
+      ['#111111'],
+      tokens
+    )
+    expect(pieMerged.xAxis).toBeUndefined()
+    expect(pieMerged.yAxis).toBeUndefined()
+    expect(pieMerged.legend).toMatchObject({ textStyle: { color: '#3a4a63' } })
+
+    expect(buildChartLoadingTheme(tokens)).toEqual({
+      color: '#1668e3',
+      textColor: '#3a4a63',
+      maskColor: 'rgba(255, 255, 255, 0.9)'
+    })
+  })
+
+  it('监听 settingStore.theme 切换后自动重算令牌并调用 setOption 重绘，loading 遮罩透传令牌色', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const settingStore = useSettingStore()
+
+    const wrapper = mount(OaChart, {
+      props: {
+        renderer: 'svg',
+        option: buildBarOption({
+          labels: ['1月', '2月'],
+          series: [
+            { name: '件数', data: [1, 2] },
+            { name: '金额', data: [3, 4] }
+          ]
+        })
+      },
+      global: { plugins: [pinia, ElementPlus] }
+    })
+
+    const instance = (
+      wrapper.vm as unknown as {
+        getChartInstance: () => {
+          setOption: (o: unknown, opts: unknown) => void
+          showLoading: (name?: string, cfg?: unknown) => void
+        } | null
+      }
+    ).getChartInstance()!
+
+    const setOptionSpy = vi.spyOn(instance, 'setOption')
+    const showLoadingSpy = vi.spyOn(instance, 'showLoading')
+
+    // 模拟切深色主题并更新令牌
+    document.documentElement.style.setProperty('--muted', '#8495b3')
+    document.documentElement.style.setProperty('--card', '#162033')
+    settingStore.setTheme('dark')
+    await nextTick()
+
+    expect(setOptionSpy).toHaveBeenCalledTimes(1)
+    const [nextOption, opts] = setOptionSpy.mock.calls[0]
+    expect(opts).toEqual({ notMerge: true })
+    expect(nextOption).toMatchObject({
+      xAxis: { axisLabel: { color: '#8495b3' } },
+      tooltip: { backgroundColor: '#162033' }
+    })
+
+    await wrapper.setProps({ loading: true })
+    expect(showLoadingSpy).toHaveBeenCalledWith(
+      'default',
+      expect.objectContaining({
+        color: '#1668e3',
+        textColor: '#3a4a63',
+        maskColor: 'rgba(255, 255, 255, 0.9)'
+      })
+    )
+
     wrapper.unmount()
   })
 })

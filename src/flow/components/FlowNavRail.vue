@@ -14,11 +14,14 @@ const props = withDefaults(
     activeId?: string
     /** 可选分节状态映射（done / todo / optional） */
     sectionStatus?: FlowSectionStatusMap
+    /** 只读查看态：标题切换为「章节导航」并隐藏底部必填提示 */
+    readonly?: boolean
   }>(),
   {
     sections: () => [],
     activeId: '',
-    sectionStatus: undefined
+    sectionStatus: undefined,
+    readonly: false
   }
 )
 
@@ -58,7 +61,11 @@ function getStatusHint(id: string): string {
 </script>
 
 <template>
-  <aside v-if="props.sections.length > 0" class="form-rail" aria-label="填写导航">
+  <aside
+    v-if="props.sections.length > 0"
+    class="form-rail"
+    :aria-label="props.readonly ? '章节导航' : '填写导航'"
+  >
     <div class="card form-index">
       <!-- 进度头部（仅当传入 sectionStatus 时展示百分比与渐变进度条） -->
       <div v-if="hasProgress" class="progress-header">
@@ -70,7 +77,9 @@ function getStatusHint(id: string): string {
           <i class="progress-fill" :style="{ width: `${progressPercent}%` }" />
         </div>
       </div>
-      <span v-else class="form-index-title simple-title">填写导航</span>
+      <span v-else class="form-index-title simple-title">
+        {{ props.readonly ? '章节导航' : '填写导航' }}
+      </span>
 
       <nav class="step-nav">
         <a
@@ -105,7 +114,7 @@ function getStatusHint(id: string): string {
         </a>
       </nav>
 
-      <div class="form-index-note">
+      <div v-if="!props.readonly" class="form-index-note">
         <svg
           class="note-icon"
           viewBox="0 0 24 24"

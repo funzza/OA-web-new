@@ -3,6 +3,8 @@ import {
   getCurrentWatermarkText,
   getWatermarkStyleColor,
   mountWatermark,
+  refreshWatermark,
+  resolveViewportHeightUnit,
   unmountWatermark,
   WATERMARK_CELL_HEIGHT,
   WATERMARK_CELL_WIDTH,
@@ -177,6 +179,78 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
       expect(recovered?.parentNode).toBe(area)
 
       area.remove()
+    })
+  })
+
+  describe('W3-Theme-Prep 360 低内核 100dvh 回退与换肤重绘', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      delete document.documentElement.dataset.theme
+    })
+
+    it('支持 100dvh 时返回 100dvh，不支持（Chromium < 108 / 360 极速低内核）时安全回退 100vh', () => {
+      vi.stubGlobal('CSS', { supports: vi.fn().mockReturnValue(true) })
+      expect(resolveViewportHeightUnit()).toBe('100dvh')
+
+      vi.stubGlobal('CSS', { supports: vi.fn().mockReturnValue(false) })
+      expect(resolveViewportHeightUnit()).toBe('100vh')
+
+      vi.stubGlobal('CSS', undefined)
+      expect(resolveViewportHeightUnit()).toBe('100vh')
+    })
+
+    it('容器模式高度按探测结果拼装 calc(100vh - top) 或 calc(100dvh - top)', () => {
+      const area = document.createElement('div')
+      document.body.appendChild(area)
+
+      vi.stubGlobal('CSS', { supports: vi.fn().mockReturnValue(false) })
+      mountWatermark('兼容测试', { container: area, stickyTop: 'var(--topbar-height)' })
+      const elFallback = document.getElementById(WATERMARK_CONTAINER_ID)
+      expect(elFallback?.style.height).toBe('calc(100vh - var(--topbar-height))')
+      expect(elFallback?.style.marginBottom).toBe('calc(-1 * calc(100vh - var(--topbar-height)))')
+
+      unmountWatermark()
+      vi.stubGlobal('CSS', { supports: vi.fn().mockReturnValue(true) })
+      mountWatermark('现代测试', { container: area, stickyTop: 'var(--topbar-height)' })
+      const elModern = document.getElementById(WATERMARK_CONTAINER_ID)
+      expect(elModern?.style.height).toBe('calc(100dvh - var(--topbar-height))')
+
+      area.remove()
+    })
+
+    it('refreshWatermark 与 html[data-theme] 变更均按最新 --watermark-color 重绘水印', async () => {
+      const fillStyles: string[] = []
+      const ctxMock = {
+        rotate: vi.fn(),
+        fillText: vi.fn(),
+        set fillStyle(val: string) {
+          fillStyles.push(val)
+        }
+      }
+      HTMLCanvasElement.prototype.getContext = vi
+        .fn()
+        .mockReturnValue(ctxMock as unknown as CanvasRenderingContext2D)
+
+      mountWatermark('换肤用户')
+      expect(fillStyles).toEqual(['rgba(150, 160, 175, 0.1)'])
+
+      // 显式调用 refreshWatermark 按新令牌重绘
+      document.documentElement.style.setProperty('--watermark-color', 'rgba(200, 215, 240, 0.08)')
+      refreshWatermark()
+      expect(fillStyles[fillStyles.length - 1]).toBe('rgba(200, 215, 240, 0.08)')
+
+      // 切换 html[data-theme] 自动触发 MutationObserver 重绘
+      document.documentElement.style.setProperty('--watermark-color', 'rgba(180, 195, 220, 0.12)')
+      document.documentElement.dataset.theme = 'dark'
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(fillStyles[fillStyles.length - 1]).toBe('rgba(180, 195, 220, 0.12)')
+
+      // 卸载后切换主题不再触发重绘
+      const countBeforeUnmount = fillStyles.length
+      unmountWatermark()
+      document.documentElement.dataset.theme = 'chengkong'
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(fillStyles.length).toBe(countBeforeUnmount)
     })
   })
 })

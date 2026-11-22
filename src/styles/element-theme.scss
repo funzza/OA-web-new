@@ -1,7 +1,8 @@
 /**
  * Element Plus 主题变量映射与覆盖（方向 ① 澄空 · 云端清朗）
  * 所有色值统一映射自 tokens.scss，严禁出现硬编码色值。
- * 使用 :root:root 加固特异度，避免按需引入组件动态注入 base.css 时被同级 :root 回退覆盖。
+ * 使用 :root:root 加固特异度，避免按需引入组件动态注入 base.css 时被同级 :root 回退覆盖；
+ * 换肤主题属性须挂载在 <html>（document.documentElement.dataset.theme）以保证此层映射自动继承。
  */
 
 :root:root {
@@ -49,10 +50,29 @@
   --el-color-error-light-9: var(--red-light-9);
   --el-color-error-dark-2: var(--red-dark-2);
 
-  /* 背景色与边框色 */
+  /* 语义色：信息（中性灰阶） */
+  --el-color-info: var(--info);
+  --el-color-info-light-3: var(--info-light-3);
+  --el-color-info-light-5: var(--info-light-5);
+  --el-color-info-light-7: var(--info-light-7);
+  --el-color-info-light-8: var(--info-light-8);
+  --el-color-info-light-9: var(--info-light-9);
+  --el-color-info-dark-2: var(--info-dark-2);
+
+  /* 背景色、填充色、遮罩层与边框色 */
   --el-bg-color: var(--card);
   --el-bg-color-page: var(--bg);
-  --el-fill-color-light: var(--surface-2);
+  --el-bg-color-overlay: var(--bg-overlay);
+  --el-fill-color-blank: var(--fill-blank);
+  --el-fill-color: var(--fill);
+  --el-fill-color-light: var(--fill-light);
+  --el-fill-color-lighter: var(--fill-lighter);
+  --el-fill-color-extra-light: var(--fill-extra-light);
+  --el-fill-color-dark: var(--fill-dark);
+  --el-fill-color-darker: var(--fill-darker);
+  --el-mask-color: var(--mask-bg);
+  --el-mask-color-extra-light: var(--mask-bg-extra-light);
+  --el-overlay-color-lighter: var(--dialog-backdrop);
   --el-border-color: var(--line);
   --el-border-color-light: var(--line-soft);
   --el-border-color-lighter: var(--line-soft);
@@ -62,6 +82,7 @@
   --el-text-color-regular: var(--text-2);
   --el-text-color-secondary: var(--muted);
   --el-text-color-placeholder: var(--input-placeholder);
+  --el-text-color-disabled: var(--text-disabled);
 
   /* 圆角、阴影与动效时长映射 */
   --el-border-radius-base: var(--radius-button);

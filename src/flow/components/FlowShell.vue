@@ -5,7 +5,7 @@
  * 职责：三页签外壳（滑动指示条）、右侧步骤进度导航、吸底玻璃操作栏、三大公共弹窗
  */
 
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import FlowActionBar from './FlowActionBar.vue'
 import FlowLogPanel from './FlowLogPanel.vue'
 import FlowNavRail from './FlowNavRail.vue'
@@ -17,6 +17,7 @@ import RelaProcDialog from './RelaProcDialog.vue'
 import WfInstShow from './WfInstShow.vue'
 import WfModShow from './WfModShow.vue'
 import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
+import { FLOW_READONLY_KEY } from './flowReadonlyContext'
 import type { FeedbackFlowContext } from '@/core/feedback'
 import type {
   FlowState,
@@ -148,14 +149,23 @@ const allSections = computed<FlowSectionItem[]>(() => {
   return base
 })
 
+/** 非编辑态（isFormEdit === false）统一切换为清爽的「章节导航」模式，不展示假填写进度 */
+const isReadonlyMode = computed(() => props.state?.isFormEdit === false)
+provide(FLOW_READONLY_KEY, isReadonlyMode)
+
+const effectiveSectionStatus = computed<FlowSectionStatusMap | undefined>(() =>
+  isReadonlyMode.value ? undefined : props.sectionStatus
+)
+
 const mobileProgress = computed(() => {
-  if (!props.sectionStatus || allSections.value.length === 0) return null
+  const statusMap = effectiveSectionStatus.value
+  if (!statusMap || allSections.value.length === 0) return null
   const tracked = allSections.value.filter((sec) => {
-    const st = props.sectionStatus?.[sec.id]
+    const st = statusMap[sec.id]
     return st === 'done' || st === 'todo'
   })
   if (tracked.length === 0) return null
-  const doneCount = tracked.filter((sec) => props.sectionStatus?.[sec.id] === 'done').length
+  const doneCount = tracked.filter((sec) => statusMap[sec.id] === 'done').length
   return Math.round((doneCount / tracked.length) * 100)
 })
 
@@ -280,11 +290,12 @@ function scrollToSection(id: string) {
           </FlowInstructions>
         </div>
 
-        <!-- 右侧粘性填写导航（<= 1080px 自动隐藏） -->
+        <!-- 右侧粘性填写导航（<= 1080px 自动隐藏；只读态自动退化为章节导航） -->
         <FlowNavRail
           :sections="allSections"
           :active-id="activeSectionId"
-          :section-status="props.sectionStatus"
+          :section-status="effectiveSectionStatus"
+          :readonly="isReadonlyMode"
           @select="scrollToSection"
         />
       </div>

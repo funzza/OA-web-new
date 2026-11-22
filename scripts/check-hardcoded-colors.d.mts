@@ -9,6 +9,8 @@ export const ALLOWED_RELATIVE_PATH: string
 
 export function stripLineComment(line: string): string
 
+export function scanUnsupportedCssSyntax(content: string, filePath?: string): ColorViolation[]
+
 export function scanContent(content: string, filePath?: string): ColorViolation[]
 
 export function scanProject(

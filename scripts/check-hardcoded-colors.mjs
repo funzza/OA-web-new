@@ -7,6 +7,30 @@ const HEX_COLOR_REGEX =
   /(?<![\w/#&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})\b(?![\w/-])/g
 const FUNC_COLOR_REGEX = /\b(rgb|rgba|hsl|hsla)\s*\(/gi
 
+/** 360 极速模式（低内核 Chromium）禁用现代 CSS 语法 */
+const COLOR_MIX_REGEX = /\bcolor-mix\s*\(/gi
+const CONTAINER_QUERY_REGEX = /@container\b/gi
+
+/** 常见 CSS 具名硬编码色值（显式放行 transparent / currentColor / inherit / initial / unset / none） */
+const NAMED_COLOR_PATTERN =
+  'white|black|red|blue|green|yellow|orange|purple|pink|gray|grey|silver|gold|navy|teal|aqua|cyan|magenta|maroon|olive|lime|fuchsia|indigo|violet|brown|beige|ivory|coral|salmon|crimson|tomato|khaki|plum|orchid|tan|wheat|azure|linen|snow|aliceblue|whitesmoke|lightgray|lightgrey|darkgray|darkgrey|dimgray|dimgrey|slategray|slategrey'
+
+/** CSS 样式声明（及同名内联样式键）中的颜色属性 */
+const COLOR_CSS_DECL_REGEX =
+  /(?:^|[\s;{,])(?:color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?|fill|stroke|text-decoration-color|caret-color|column-rule-color|stop-color|flood-color|lighting-color|backgroundColor|borderColor|outlineColor|caretColor|textDecorationColor|stopColor)\s*:\s*([^;}\n]+)/gi
+
+/** 从颜色属性值中提取具名色词（排除 --blue 等自定义属性、url() 路径、函数调用） */
+const NAMED_COLOR_TOKEN_REGEX = new RegExp(
+  `(?<![-\\w$/])(${NAMED_COLOR_PATTERN})(?![-\\w(.])`,
+  'gi'
+)
+
+/** SVG / HTML 属性中的具名色值（如 fill="white"、stroke="black"） */
+const NAMED_COLOR_ATTR_REGEX = new RegExp(
+  `\\b(?:fill|stroke|stop-color|bgcolor)\\s*=\\s*['"]\\s*(${NAMED_COLOR_PATTERN})\\s*['"]`,
+  'gi'
+)
+
 /** 参与扫描的源码扩展名（.vue/.ts/.scss/.css） */
 const SOURCE_EXTENSIONS = ['.vue', '.ts', '.scss', '.css']
 
@@ -115,7 +139,42 @@ function* iterateCodeLines(content) {
 }
 
 /**
- * 扫描单份内容中的硬编码色值（过滤注释与误判）
+ * 扫描 360 低内核不兼容的现代 CSS 语法（color-mix() 与 @container）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件相对路径
+ * @returns {Array<{ file: string, line: number, match: string, content: string }>}
+ */
+export function scanUnsupportedCssSyntax(content, filePath = 'anonymous') {
+  const violations = []
+
+  for (const { lineNum, code: line, original: originalLine } of iterateCodeLines(content)) {
+    let match
+    COLOR_MIX_REGEX.lastIndex = 0
+    while ((match = COLOR_MIX_REGEX.exec(line)) !== null) {
+      violations.push({
+        file: filePath,
+        line: lineNum,
+        match: match[0],
+        content: originalLine.trim()
+      })
+    }
+
+    CONTAINER_QUERY_REGEX.lastIndex = 0
+    while ((match = CONTAINER_QUERY_REGEX.exec(line)) !== null) {
+      violations.push({
+        file: filePath,
+        line: lineNum,
+        match: match[0],
+        content: originalLine.trim()
+      })
+    }
+  }
+
+  return violations
+}
+
+/**
+ * 扫描单份内容中的硬编码色值（hex / rgb / hsl / 具名色）与不兼容 CSS 语法（color-mix / @container）
  * @param {string} content - 文件内容
  * @param {string} filePath - 文件相对路径
  * @returns {Array<{ file: string, line: number, match: string, content: string }>}
@@ -143,6 +202,54 @@ export function scanContent(content, filePath = 'anonymous') {
         file: filePath,
         line: lineNum,
         match: match[0],
+        content: originalLine.trim()
+      })
+    }
+
+    // 检查 360 极速模式不兼容的 color-mix() 与 @container
+    COLOR_MIX_REGEX.lastIndex = 0
+    while ((match = COLOR_MIX_REGEX.exec(line)) !== null) {
+      violations.push({
+        file: filePath,
+        line: lineNum,
+        match: match[0],
+        content: originalLine.trim()
+      })
+    }
+
+    CONTAINER_QUERY_REGEX.lastIndex = 0
+    while ((match = CONTAINER_QUERY_REGEX.exec(line)) !== null) {
+      violations.push({
+        file: filePath,
+        line: lineNum,
+        match: match[0],
+        content: originalLine.trim()
+      })
+    }
+
+    // 检查 CSS 属性声明中的具名硬编码色值（剥离 url(...) 避免误伤资源文件名）
+    COLOR_CSS_DECL_REGEX.lastIndex = 0
+    while ((match = COLOR_CSS_DECL_REGEX.exec(line)) !== null) {
+      const valueWithoutUrls = match[1].replace(/\burl\s*\([^)]*\)/gi, '')
+      NAMED_COLOR_TOKEN_REGEX.lastIndex = 0
+      let colorMatch
+      while ((colorMatch = NAMED_COLOR_TOKEN_REGEX.exec(valueWithoutUrls)) !== null) {
+        violations.push({
+          file: filePath,
+          line: lineNum,
+          match: colorMatch[1],
+          content: originalLine.trim()
+        })
+      }
+    }
+
+    // 检查 SVG / HTML 属性中的具名硬编码色值（如 fill="white"、stroke="black"）
+    NAMED_COLOR_ATTR_REGEX.lastIndex = 0
+    while ((match = NAMED_COLOR_ATTR_REGEX.exec(line)) !== null) {
+      violations.push({
+        file: filePath,
+        line: lineNum,
+        match: match[1],
         content: originalLine.trim()
       })
     }
@@ -338,13 +445,15 @@ export function scanProject(targetDir, rootDir = path.resolve(targetDir, '..')) 
   const scannedCount = sourceFiles.length
 
   for (const fullPath of sourceFiles) {
+    const content = fs.readFileSync(fullPath, 'utf-8')
     const relFromRoot = path.relative(rootDir, fullPath).replace(/\\/g, '/')
+    const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
     if (relFromRoot === ALLOWED_RELATIVE_PATH) {
+      // tokens.scss 豁免色值声明，但仍禁查 360 低内核不兼容的 color-mix() 与 @container
+      violations.push(...scanUnsupportedCssSyntax(content, relPath))
       continue
     }
 
-    const content = fs.readFileSync(fullPath, 'utf-8')
-    const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
     const fileViolations = scanContent(content, relPath)
     violations.push(...fileViolations)
   }

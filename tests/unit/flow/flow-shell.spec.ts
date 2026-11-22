@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { h } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
+import FlowNavRail from '@/flow/components/FlowNavRail.vue'
+import FlowSection from '@/flow/components/FlowSection.vue'
 import * as flowInstApi from '@/api/flow/inst'
 import * as orgApi from '@/api/sys/org'
 import * as staffApi from '@/api/staff'
@@ -176,5 +179,110 @@ describe('三页签流程表单外壳 (FlowShell.vue)', () => {
     expect(relaDialog.props('modelValue')).toBe(true)
     expect(relaDialog.props('bidId')).toBe(888)
     expect(relaDialog.props('title')).toBe('投标关联流程')
+  })
+
+  it('只读/非编辑态（isFormEdit === false）自动置空 sectionStatus，退化为清爽章节导航并抑制分节待填胶囊', () => {
+    const wrapper = mount(FlowShell, {
+      props: {
+        title: '归档用车申请',
+        state: {
+          isAdmin: false,
+          isH: true,
+          isFormEdit: false,
+          isRecall: false,
+          isOprate: false,
+          isCancel: false,
+          statusBadgeText: '已归档',
+          showOpinionBox: false
+        },
+        sections: [
+          { id: 'sec-1', number: '01', title: '基本信息' },
+          { id: 'sec-2', number: '02', title: '用车详情' }
+        ],
+        sectionStatus: {
+          'sec-1': 'done',
+          'sec-2': 'todo'
+        }
+      },
+      slots: {
+        default: () =>
+          h(
+            FlowSection,
+            {
+              id: 'sec-2',
+              number: '02',
+              title: '用车详情',
+              status: 'todo',
+              statusText: '待填 2 项'
+            },
+            {
+              extra: () => h('span', { class: 'custom-extra' }, '只读附注'),
+              default: () => h('div', '表单内容')
+            }
+          )
+      }
+    })
+
+    // 移动端进度条隐藏
+    expect(wrapper.find('.form-mobile-progress').exists()).toBe(false)
+
+    // 右侧导航自动退化为章节导航，不展示填写进度百分比与必填提示
+    const navRail = wrapper.findComponent(FlowNavRail)
+    expect(navRail.props('sectionStatus')).toBeUndefined()
+    expect(navRail.props('readonly')).toBe(true)
+    expect(navRail.find('.progress-header').exists()).toBe(false)
+    expect(navRail.find('.simple-title').text()).toBe('章节导航')
+    expect(navRail.find('.form-index-note').exists()).toBe(false)
+
+    // 子分节抑制「待填 2 项」状态胶囊，但不影响 #extra 插槽
+    expect(wrapper.find('.section-status').exists()).toBe(false)
+    expect(wrapper.find('.custom-extra').text()).toBe('只读附注')
+  })
+
+  it('编辑态（isFormEdit === true）保持实时填写进度条、分节状态胶囊与必填提示正常展示', () => {
+    const wrapper = mount(FlowShell, {
+      props: {
+        title: '新建用车申请',
+        state: {
+          isAdmin: false,
+          isH: false,
+          isFormEdit: true,
+          isRecall: false,
+          isOprate: false,
+          isCancel: false,
+          statusBadgeText: '填写中',
+          showOpinionBox: false
+        },
+        sections: [
+          { id: 'sec-1', number: '01', title: '基本信息' },
+          { id: 'sec-2', number: '02', title: '用车详情' }
+        ],
+        sectionStatus: {
+          'sec-1': 'done',
+          'sec-2': 'todo'
+        }
+      },
+      slots: {
+        default: () =>
+          h(FlowSection, {
+            id: 'sec-2',
+            number: '02',
+            title: '用车详情',
+            status: 'todo',
+            statusText: '待填 2 项'
+          })
+      }
+    })
+
+    expect(wrapper.find('.form-mobile-progress').exists()).toBe(true)
+    expect(wrapper.find('.mobile-progress-val').text()).toBe('50%')
+
+    const navRail = wrapper.findComponent(FlowNavRail)
+    expect(navRail.props('readonly')).toBe(false)
+    expect(navRail.find('.progress-header').exists()).toBe(true)
+    expect(navRail.find('.progress-percent').text()).toBe('50%')
+    expect(navRail.find('.form-index-note').exists()).toBe(true)
+
+    expect(wrapper.find('.section-status').text()).toBe('待填 2 项')
   })
 })

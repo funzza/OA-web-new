@@ -4,7 +4,7 @@
  * 依据：opus-design-system-spec.md §4.4 & §5.2
  * 职责：业务分类胶囊筛选（8 色层叠生效 + useSlidingIndicator + 1280px 溢出渐隐与左右滚动）+ 密度切换
  */
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useSlidingIndicator } from '@/core/motion/useSlidingIndicator'
 import { ALL_CATEGORY_KEY, type HallCategoryGroup } from '../utils/flowHallPure'
 
@@ -89,22 +89,31 @@ watch(
   }
 )
 
-onMounted(() => {
-  void nextTick(() => {
-    updatePillIndicator()
-    updateScrollHints()
-  })
-  if (pillsRef.value && typeof ResizeObserver !== 'undefined') {
-    scrollResizeObserver = new ResizeObserver(() => {
-      updateScrollHints()
-    })
-    scrollResizeObserver.observe(pillsRef.value)
-  }
-})
-
-onBeforeUnmount(() => {
+function disconnectScrollObserver(): void {
   scrollResizeObserver?.disconnect()
   scrollResizeObserver = null
+}
+
+watch(
+  pillsRef,
+  (el) => {
+    disconnectScrollObserver()
+    if (el && typeof ResizeObserver !== 'undefined') {
+      scrollResizeObserver = new ResizeObserver(() => {
+        updateScrollHints()
+      })
+      scrollResizeObserver.observe(el)
+    }
+    void nextTick(() => {
+      updatePillIndicator()
+      updateScrollHints()
+    })
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  disconnectScrollObserver()
 })
 </script>
 

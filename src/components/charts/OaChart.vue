@@ -29,7 +29,13 @@ import {
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
 import type { EChartsOption } from 'echarts'
 import type { EChartsType } from 'echarts/core'
-import { readChartPalette } from './chartPalette'
+import { useSettingStore } from '@/stores/setting'
+import {
+  applyChartThemeDefaults,
+  buildChartLoadingTheme,
+  readChartPalette,
+  readChartThemeTokens
+} from './chartPalette'
 
 // 模块级注册（幂等）：本卡交付范围内全部业务图均由 bar/line/pie 承接；
 // 后续如需新增图表类型，走公共层单独任务卡扩本清单
@@ -78,13 +84,21 @@ const containerRef = ref<HTMLDivElement | null>(null)
 const chartInstance = shallowRef<EChartsType | null>(null)
 let resizeObserver: ResizeObserver | null = null
 
-/** 业务 option 未显式给 color 时注入令牌色盘（显式 color 永远优先） */
+/** 兼容未挂载 Pinia 的孤立组件单测：有 Pinia 时自动响应主题切换 */
+function resolveSettingStore(): ReturnType<typeof useSettingStore> | null {
+  try {
+    return useSettingStore()
+  } catch {
+    return null
+  }
+}
+
+const settingStore = resolveSettingStore()
+
+/** 业务 option 未显式给色值时注入令牌色盘与主题默认色（业务显式传值永远优先） */
 function buildFullOption(option: EChartsOption | undefined): EChartsOption | undefined {
   if (!option) return undefined
-  if (option.color == null) {
-    return { color: readChartPalette(), ...option }
-  }
-  return option
+  return applyChartThemeDefaults(option, readChartPalette(), readChartThemeTokens())
 }
 
 /** 应用当前 option（notMerge 整体替换，序列增删不残留旧配置） */
@@ -103,7 +117,12 @@ function syncLoading() {
   const instance = chartInstance.value
   if (!instance || props.empty) return
   if (props.loading) {
-    instance.showLoading()
+    const loadingTheme = buildChartLoadingTheme(readChartThemeTokens())
+    if (Object.keys(loadingTheme).length > 0) {
+      instance.showLoading('default', loadingTheme)
+    } else {
+      instance.showLoading()
+    }
   } else {
     instance.hideLoading()
   }
@@ -157,6 +176,16 @@ watch(
     syncEmpty()
   }
 )
+
+if (settingStore) {
+  watch(
+    () => settingStore.theme,
+    () => {
+      applyOption()
+      syncLoading()
+    }
+  )
+}
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()

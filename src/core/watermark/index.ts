@@ -30,7 +30,20 @@ export interface WatermarkMountOptions {
 let currentWatermarkText: string | null = null
 let currentOptions: WatermarkMountOptions = {}
 let mutationObserver: MutationObserver | null = null
+let themeObserver: MutationObserver | null = null
 let resizeListener: (() => void) | null = null
+
+/**
+ * 探测动态视口单位支持度（兼容 360 极速模式 Chromium < 108）：
+ * 不支持 100dvh 时自动回退为 100vh，避免容器模式下水印高度坍塌为 0px。
+ */
+export function resolveViewportHeightUnit(): '100dvh' | '100vh' {
+  return typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('height', '100dvh')
+    ? '100dvh'
+    : '100vh'
+}
 
 /**
  * 从 CSS 设计令牌读取水印绘制颜色
@@ -107,9 +120,10 @@ function renderWatermarkDom(text: string): void {
   div.style.background = bgUrl ? `url(${bgUrl}) left top repeat` : ''
 
   if (inContainer) {
-    // 容器模式：高度取视口剩余高度，并用负下边距抵消占位，不挤压内容布局
+    // 容器模式：高度取视口剩余高度（按内核能力回退 100vh），并用负下边距抵消占位，不挤压内容布局
     const top = currentOptions.stickyTop || '0px'
-    const height = `calc(100dvh - ${top})`
+    const vh = resolveViewportHeightUnit()
+    const height = `calc(${vh} - ${top})`
     div.style.position = 'sticky'
     div.style.left = '0px'
     div.style.top = top
@@ -153,11 +167,37 @@ function setupAntiTamperObserver(): void {
   })
 }
 
+/** 设置主题切换观察器：当 <html data-theme> 变化时自动按最新 --watermark-color 重绘水印 */
+function setupThemeObserver(): void {
+  if (typeof MutationObserver === 'undefined' || !document.documentElement) return
+  if (themeObserver) {
+    themeObserver.disconnect()
+    themeObserver = null
+  }
+  themeObserver = new MutationObserver(() => {
+    refreshWatermark()
+  })
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme']
+  })
+}
+
 function disconnectObserver(): void {
   if (mutationObserver) {
     mutationObserver.disconnect()
     mutationObserver = null
   }
+  if (themeObserver) {
+    themeObserver.disconnect()
+    themeObserver = null
+  }
+}
+
+/** 安全刷新当前水印（如主题切换后按最新 --watermark-color 重绘 Canvas 背景） */
+export function refreshWatermark(): void {
+  if (!currentWatermarkText) return
+  renderWatermarkDom(currentWatermarkText)
 }
 
 /**
@@ -193,6 +233,7 @@ export function mountWatermark(
   currentOptions = { ...options }
   renderWatermarkDom(trimmedText)
   setupAntiTamperObserver()
+  setupThemeObserver()
 
   if (typeof window !== 'undefined' && !resizeListener) {
     resizeListener = () => {

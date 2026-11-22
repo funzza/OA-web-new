@@ -103,6 +103,50 @@ describe('D18 机器门禁及反例单测验证 (gates.spec.ts)', () => {
       const violations: ColorViolation[] = scanContent(safeSnippet, 'src/modules/safe.ts')
       expect(violations.length).toBe(0)
     })
+
+    it('W3-Theme-Prep 违规反例：color-mix()、@container 与 CSS/SVG 具名硬编码色值必须全部拦截', () => {
+      const badModernAndNamed = `
+        <template>
+          <svg fill="white" stroke="black"></svg>
+        </template>
+        <style scoped lang="scss">
+        @container (min-width: 480px) {
+          .panel {
+            color: white;
+            background-color: color-mix(in srgb, var(--blue) 20%, transparent);
+            border: 1px solid gray;
+          }
+        }
+        </style>
+      `
+      const violations: ColorViolation[] = scanContent(badModernAndNamed, 'src/modules/modern.vue')
+      const matches = violations.map((v) => v.match.toLowerCase())
+      expect(matches).toContain('white')
+      expect(matches).toContain('black')
+      expect(matches).toContain('@container')
+      expect(matches).toContain('color-mix(')
+      expect(matches).toContain('gray')
+    })
+
+    it('W3-Theme-Prep 合法正例：transparent / currentColor / inherit / initial / unset / var(--blue) / url 路径放行', () => {
+      const legalCss = `
+        <template>
+          <svg fill="none" stroke="currentColor"></svg>
+        </template>
+        <style scoped lang="scss">
+        .clean {
+          color: currentColor;
+          background: transparent url('/assets/white-logo.png') no-repeat;
+          border-color: inherit;
+          outline-color: initial;
+          caret-color: unset;
+          background-color: var(--blue);
+          border: 1px solid var(--red-soft);
+        }
+        </style>
+      `
+      expect(scanContent(legalCss, 'src/modules/clean.vue')).toEqual([])
+    })
   })
 
   describe('门禁 2 & 3 & 4: ESLint 机器规则与反例验证', () => {

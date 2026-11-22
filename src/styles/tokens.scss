@@ -21,7 +21,7 @@
   --blue-dark-2: #0f57c8;
 
   --primary-light-2: #3d8bff;
-  --primary-gradient: linear-gradient(135deg, #1a6cf0, #3d8bff);
+  --primary-gradient: linear-gradient(135deg, var(--blue), var(--primary-light-2));
   --on-primary: #ffffff;
   --focus-ring: rgba(22, 104, 227, 0.14);
 
@@ -30,13 +30,23 @@
   --accent-soft: #e6f6f5;
   --mark-highlight-bg: rgba(10, 165, 160, 0.22);
 
-  /* ================= 表面、背景与分割线 ================= */
+  /* ================= 表面、背景、填充与分割线 ================= */
   --bg: #f2f5fa;
   --bg-ambient:
     radial-gradient(1100px 460px at 8% -12%, rgba(64, 132, 255, 0.1), transparent 62%),
-    radial-gradient(900px 420px at 100% -6%, rgba(0, 180, 170, 0.06), transparent 60%), #f2f5fa;
+    radial-gradient(900px 420px at 100% -6%, rgba(0, 180, 170, 0.06), transparent 60%), var(--bg);
   --card: #ffffff;
+  --bg-overlay: #ffffff;
   --surface-2: #f6f8fc;
+  --fill-blank: #ffffff;
+  --fill: #f0f2f5;
+  --fill-light: var(--surface-2);
+  --fill-lighter: #fafafa;
+  --fill-extra-light: #fafcff;
+  --fill-dark: #ebedf0;
+  --fill-darker: #e6e8eb;
+  --mask-bg: rgba(255, 255, 255, 0.9);
+  --mask-bg-extra-light: rgba(255, 255, 255, 0.3);
   --line: #e3e9f2;
   --line-soft: #edf1f7;
   --line-strong: #d2dbe8;
@@ -46,8 +56,9 @@
   --text: #14213a;
   --text-2: #3a4a63;
   --muted: #6c7c93;
+  --text-disabled: #c0c4cc;
 
-  /* ================= 语义色：成功 / 警示 / 危险 / 印章 / 红头 / 星标 ================= */
+  /* ================= 语义色：成功 / 警示 / 危险 / 信息 / 印章 / 红头 / 星标 ================= */
   --green: #13a07a;
   --green-light-3: #4eb99c;
   --green-light-5: #7fcfb8;
@@ -75,6 +86,14 @@
   --red-light-9: #fff6f5;
   --red-dark-2: #b6362d;
   --red-soft: #fff6f5;
+
+  --info: #909399;
+  --info-light-3: #b1b3b8;
+  --info-light-5: #c8c9cc;
+  --info-light-7: #dedfe0;
+  --info-light-8: #e9e9eb;
+  --info-light-9: #f4f4f5;
+  --info-dark-2: #73767a;
 
   --seal: #d93a2f;
   --seal-soft: #fff4f2;
@@ -172,11 +191,11 @@
     rgba(20, 98, 230, 0.08) 100%
   );
   --hero-lines-color: rgba(255, 255, 255, 0.17);
-  --hall-hd-bg: linear-gradient(135deg, #ffffff 0%, #f3f8ff 100%);
+  --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
 
   /* ================= 侧栏导航（方向 ① 澄空浅色精致侧栏） ================= */
-  --nav: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
-  --nav-solid: #ffffff;
+  --nav: linear-gradient(180deg, var(--card) 0%, var(--surface-2) 100%);
+  --nav-solid: var(--card);
   --nav-text: #41516a;
   --nav-strong: #14213a;
   --nav-icon: #6c7c93;
@@ -185,17 +204,17 @@
   --nav-brand-border: #e9eef5;
   --nav-line: #e9eef5;
   --nav-hover-bg: #f2f6fc;
-  --nav-active-bg: linear-gradient(90deg, #e7f0ff 0%, #f4f8ff 100%);
-  --nav-active-text: #1668e3;
-  --nav-active-bar: #1668e3;
+  --nav-active-bg: linear-gradient(90deg, var(--blue-pale) 0%, var(--surface-2) 100%);
+  --nav-active-text: var(--blue);
+  --nav-active-bar: var(--blue);
   --nav-active-shadow: 0 2px 8px rgba(22, 104, 227, 0.08);
   --nav-sub-border: #e3e9f2;
-  --nav-sub-border-active: #1668e3;
+  --nav-sub-border-active: var(--blue);
   --nav-sub-text: #6c7c93;
-  --nav-sub-text-hover: #1668e3;
+  --nav-sub-text-hover: var(--blue);
   --nav-brand-red: #e0483d;
   --nav-drawer-backdrop: rgba(15, 28, 50, 0.38);
-  --nav-logo-bg: linear-gradient(140deg, #1a6cf0, #46a0ff);
+  --nav-logo-bg: linear-gradient(140deg, var(--blue), var(--primary-light-2));
   --nav-logo-shadow: 0 6px 16px -6px rgba(22, 104, 227, 0.55);
   --nav-item-min-height: 40px;
   --nav-item-radius: 8px;
@@ -203,14 +222,14 @@
   --nav-brand-height: 64px;
 
   /* ================= 玻璃顶栏、浮层与分段控件 ================= */
-  --topbar-bg-fallback: #ffffff;
+  --topbar-bg-fallback: var(--card);
   --topbar-backdrop: rgba(255, 255, 255, 0.72);
   --topbar-border: rgba(210, 220, 235, 0.75);
   --topbar-badge-red: #e0483d;
   --dialog-backdrop: rgba(15, 28, 50, 0.38);
   --dialog-border: #dce6f3;
   --seg-bg: #eef2f8;
-  --seg-active: #ffffff;
+  --seg-active: var(--card);
   --segmented-active-shadow: 0 2px 4px rgba(16, 36, 77, 0.06);
   --toast-bg: #14213a;
   --toast-text: #ffffff;
@@ -219,8 +238,8 @@
   --login-bg: linear-gradient(135deg, #19283d 0%, #0d1724 100%);
   --login-page-bg: #eef3fb;
   --login-panel-bg: linear-gradient(180deg, #f8fafd, #edf2f9);
-  --login-card-bg: #ffffff;
-  --login-card-border: #e3e9f2;
+  --login-card-bg: var(--card);
+  --login-card-border: var(--line);
   --login-shadow: 0 32px 70px -32px rgba(16, 40, 90, 0.38);
   --login-scrim: linear-gradient(180deg, rgba(8, 26, 60, 0) 38%, rgba(8, 26, 60, 0.66) 100%);
   --login-visual-overlay: linear-gradient(
@@ -450,3 +469,47 @@
     --motion-stagger: 0ms;
   }
 }
+
+/**
+ * ================= 扩展换肤最小覆写契约模板（html[data-theme="..."]） =================
+ * 重要约束：
+ * 1. 主题属性必须挂载在 <html>（document.documentElement.dataset.theme），严禁挂在 <body>，
+ *    否则 element-theme.scss 中声明于 :root:root（特异度 0,2,0）的 --el-* 映射无法继承新值；
+ * 2. 通过 useSettingStore().setTheme('<theme>') 切换时，OaChart 与安全水印会自动重绘；
+ * 3. 新增深色 / 政务红 / 暖砂等皮肤时，仅需覆写以下约 22 个核心种子令牌即可全站生效，
+ *    无需触碰任何业务页面（260+ 视图）：
+ *
+ * html[data-theme="dark"] {
+ *   // 1) 品牌主色种子（4）
+ *   --blue: #4d8eff;
+ *   --blue-hover: #6aa1ff;
+ *   --blue-pale: #172742;
+ *   --primary-light-2: #72a7ff;
+ *
+ *   // 2) 页面与浮层表面（6）
+ *   --bg: #0f1726;
+ *   --card: #162033;
+ *   --bg-overlay: #1c2840;
+ *   --surface-2: #1b273d;
+ *   --fill-blank: #162033;
+ *   --fill: #1f2d45;
+ *
+ *   // 3) 边框与分割线（3）
+ *   --line: #283650;
+ *   --line-soft: #212e45;
+ *   --line-strong: #374a6b;
+ *
+ *   // 4) 文本色阶（4）
+ *   --text: #e6eefc;
+ *   --text-2: #b8c6de;
+ *   --muted: #8495b3;
+ *   --text-disabled: #556580;
+ *
+ *   // 5) 遮罩、水印与中性语义（5）
+ *   --mask-bg: rgba(15, 23, 38, 0.86);
+ *   --dialog-backdrop: rgba(5, 10, 20, 0.62);
+ *   --watermark-color: rgba(200, 215, 240, 0.08);
+ *   --info: #8a99b2;
+ *   --topbar-backdrop: rgba(22, 32, 51, 0.78);
+ * }
+ */
