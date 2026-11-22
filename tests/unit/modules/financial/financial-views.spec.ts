@@ -325,6 +325,23 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
     expect(uploadMock).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
+
+  it('Carbon #207：处理模拟期间组件卸载后立即清理定时器并中断后续核验调用', async () => {
+    const wrapper = trackMount(InvoiceVerificationView, mountOptions())
+    await vi.advanceTimersByTimeAsync(0)
+    await enqueueFile(wrapper)
+    await findButtonByText(wrapper, '开始处理')!.trigger('click')
+
+    // 推进到上传模拟阶段中途后卸载组件
+    await vi.advanceTimersByTimeAsync(150)
+    wrapper.unmount()
+
+    // 推进足够长的时间，确认残留定时器已清空且不再触发 validateInvoiceApi
+    await vi.advanceTimersByTimeAsync(5000)
+    await flushPromises()
+    expect(vi.getTimerCount()).toBe(0)
+    expect(validateMock).not.toHaveBeenCalled()
+  })
 })
 
 /* ------------------------------------------------------------------ */

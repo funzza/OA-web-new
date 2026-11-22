@@ -18,11 +18,13 @@ import { vi } from 'vitest'
 import { mount, flushPromises, DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { http } from '@/core/http'
+import { useAuthStore } from '@/stores/auth'
 import * as managementApi from '@/api/management'
 import type {
   ManagementLegacyFormPayload,
@@ -100,11 +102,21 @@ export const MODULE_SOURCES = [...readModuleSources(MODULE_SRC), ...readModuleSo
 /** 测试路由根路径占位组件（初始 location 为空串，缺根路径会触发无匹配告警） */
 const RouteStub = { name: 'RouteStub', render: () => null }
 
-/** 创建含本模块路由与根路径占位的内存路由 */
+/** 创建含本模块路由与根路径占位的内存路由（预置父菜单权供 beforeEnter 放行） */
 export function createTestRouter(): Router {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const authStore = useAuthStore()
+  authStore.authMenuList = [
+    { menuId: 1, menuName: '租客信息管理', menuUrl: '/managementinfo/index', state: 1 }
+  ]
   return createRouter({
     history: createMemoryHistory(),
-    routes: [...managementRoutes, { path: '/', component: RouteStub }]
+    routes: [
+      ...managementRoutes,
+      { path: '/auth/noauth', component: RouteStub },
+      { path: '/', component: RouteStub }
+    ]
   })
 }
 

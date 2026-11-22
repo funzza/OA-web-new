@@ -213,55 +213,55 @@ onMounted(loadData)
       row-key="parcelId"
       @pagination-change="handlePaginationChange"
     >
-      <el-table-column prop="serialNumber" label="序号" width="70" align="center" />
-      <el-table-column prop="department" label="部门" min-width="130" show-overflow-tooltip />
-      <el-table-column prop="owner" label="姓名" min-width="90" show-overflow-tooltip />
+      <el-table-column prop="serialNumber" label="序号" width="56" align="center" />
+      <el-table-column prop="department" label="部门" min-width="105" show-overflow-tooltip />
+      <el-table-column prop="owner" label="姓名" min-width="76" show-overflow-tooltip />
       <el-table-column
         prop="expressNumber"
         label="快递单号"
-        min-width="130"
+        min-width="118"
         show-overflow-tooltip
       />
-      <el-table-column label="包裹类型" min-width="95">
+      <el-table-column label="包裹类型" min-width="84">
         <template #default="{ row }">
           <span>{{ formatParcelTypeText(row.type) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="inMan" label="录入人" min-width="95" show-overflow-tooltip />
-      <el-table-column prop="inDate" label="录入时间" min-width="155" show-overflow-tooltip />
-      <el-table-column label="包裹状态" min-width="95">
+      <el-table-column prop="inMan" label="录入人" min-width="76" show-overflow-tooltip />
+      <el-table-column prop="inDate" label="录入时间" min-width="140" show-overflow-tooltip />
+      <el-table-column label="包裹状态" min-width="84">
         <template #default="{ row }">
           <span>{{ formatReceiveStateText(row.state) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="取件人" min-width="90">
+      <el-table-column label="取件人" min-width="76" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.outMan) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="取件时间" min-width="155">
+      <el-table-column label="取件时间" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.outDate) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="寄付/到付" min-width="100">
+      <el-table-column label="寄付/到付" min-width="88">
         <template #default="{ row }">
           <span>{{ formatPayTypeText(row.payType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="费用归属" min-width="100">
+      <el-table-column label="费用归属" min-width="84" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.payer) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="备注(寄件目的地)" min-width="150" show-overflow-tooltip>
+      <el-table-column label="备注(寄件目的地)" min-width="140" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.remark) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="110" align="center" fixed="right">
+      <el-table-column label="操作" width="96" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="activeTab === 0" link type="success" @click="handleSign(row)">
+          <el-button v-if="activeTab === 0" link type="primary" @click="handleSign(row)">
             确认取出
           </el-button>
           <span v-else>/</span>

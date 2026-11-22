@@ -162,8 +162,8 @@ onMounted(loadData)
   <div class="admin-express-view">
     <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <template #extra>
-        <el-button type="success" @click="handleAdd">添加</el-button>
-        <el-button type="success" :icon="Download" :loading="exporting" @click="handleExport">
+        <el-button type="primary" @click="handleAdd">添加</el-button>
+        <el-button :icon="Download" :loading="exporting" @click="handleExport">
           导出记录
         </el-button>
       </template>

@@ -156,7 +156,7 @@ onMounted(loadData)
   <div class="my-express-view">
     <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <template v-if="activeTab === 0" #extra>
-        <el-button type="success" @click="handleAdd">发起寄件</el-button>
+        <el-button type="primary" @click="handleAdd">发起寄件</el-button>
       </template>
       <el-form-item label="单号：">
         <el-input

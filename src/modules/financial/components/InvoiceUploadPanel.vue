@@ -123,6 +123,10 @@ function handleUploadChange(file: { raw?: File }) {
 </template>
 
 <style scoped lang="scss">
+.upload-panel {
+  min-width: 0;
+}
+
 .panel-card {
   border-radius: var(--radius-card);
 

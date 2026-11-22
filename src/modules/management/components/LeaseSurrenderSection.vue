@@ -112,7 +112,7 @@ async function save() {
       <template v-if="!isScan">
         <el-button v-if="!editMode" type="primary" @click="emit('request-edit')">编辑</el-button>
         <template v-else>
-          <el-button type="success" :loading="saving" @click="save">保存</el-button>
+          <el-button type="primary" :loading="saving" @click="save">保存</el-button>
           <el-button @click="emit('cancel-edit')">取消</el-button>
         </template>
       </template>

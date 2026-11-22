@@ -71,8 +71,8 @@ function clearTeleport() {
 
 /* ================================================================== 一、路由 */
 
-describe('T-0069 路由注册与白名单标记', () => {
-  it('4 条路由、两条根重定向、skipMenuAuth 白名单与 router.ts 增量注册逐条对齐', async () => {
+describe('T-0069 / W3-08 路由注册与 Carbon #207 菜单继承守卫', () => {
+  it('4 条路由、两条根重定向、/managementinfo/index 恢复顶级守卫、/management/index 父菜单 beforeEnter', async () => {
     expect(managementRoutes.map((route) => [route.path, route.name])).toEqual([
       ['/management', 'ManagementRoot'],
       ['/management/index', 'ManagementIndex'],
@@ -86,10 +86,16 @@ describe('T-0069 路由注册与白名单标记', () => {
     await router.push('/managementinfo')
     await router.isReady()
     expect(router.currentRoute.value.path).toBe('/managementinfo/index')
-    expect(managementRoutes.find((item) => item.name === 'Managementinfos')?.meta).toMatchObject({
-      title: '租客信息管理',
-      skipMenuAuth: true
-    })
+
+    const listRoute = managementRoutes.find((item) => item.name === 'Managementinfos')
+    expect(listRoute?.meta).toEqual({ title: '租客信息管理' })
+    expect(listRoute?.meta?.skipMenuAuth).toBeUndefined()
+    expect(listRoute?.beforeEnter).toBeUndefined()
+
+    const detailRoute = managementRoutes.find((item) => item.name === 'ManagementIndex')
+    expect(detailRoute?.meta).toMatchObject({ title: '租客信息管理', skipMenuAuth: true })
+    expect(typeof detailRoute?.beforeEnter).toBe('function')
+
     const content = fs.readFileSync(ROUTER_FILE, 'utf-8')
     expect(content).toContain("import { managementRoutes } from '@/modules/management/routes'")
     expect((content.match(/\.\.\.managementRoutes/g) ?? []).length).toBe(1)
@@ -224,7 +230,22 @@ describe('T-0031 视图：租客项目列表页（ManagementInfoListView，LI-11
     expect(second.wrapper.text()).toContain('已完结')
     second.wrapper.unmount()
 
-    // 分页切换与页码跳转（total 25 / pages 3）
+    // 空态隐藏标准分页条，且外部 PHP 404 异常优雅降级为空态（W3-08 P1-3）
+    vi.spyOn(managementApi, 'selectManagementProjectApi').mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      pages: 0
+    })
+    const empty = await mountListPage()
+    expect(empty.wrapper.find('.table-pagination').exists()).toBe(false)
+    empty.wrapper.unmount()
+
+    vi.spyOn(managementApi, 'selectManagementProjectApi').mockRejectedValueOnce(new Error('404'))
+    const degraded = await mountListPage()
+    expect(degraded.wrapper.find('.table-pagination').exists()).toBe(false)
+    degraded.wrapper.unmount()
+
+    // 标准分页条（layout="total, prev, pager, next, jumper"，保 pageSize=10，无手写跳转与双总数）
     vi.spyOn(managementApi, 'selectManagementProjectApi').mockResolvedValue({
       data: [projectRow()],
       total: 25,
@@ -232,6 +253,11 @@ describe('T-0031 视图：租客项目列表页（ManagementInfoListView，LI-11
     })
     const third = await mountListPage()
     const pagination = third.wrapper.findComponent({ name: 'ElPagination' })
+    expect(pagination.exists()).toBe(true)
+    expect(pagination.props('layout')).toBe('total, prev, pager, next, jumper')
+    expect(pagination.props('pageSize')).toBe(10)
+    expect(third.wrapper.find('.total-text').exists()).toBe(false)
+    expect(findButton(third.wrapper, '跳转')).toBeUndefined()
     pagination.vm.$emit('current-change', 2)
     await flushPromises()
     expect(managementApi.selectManagementProjectApi).toHaveBeenLastCalledWith({
@@ -239,18 +265,13 @@ describe('T-0031 视图：租客项目列表页（ManagementInfoListView，LI-11
       pageNo: 2,
       pageSize: 10
     })
-    await third.wrapper.findAll('.table-pagination input')[0].setValue('3')
-    await flushPromises()
-    await findButton(third.wrapper, '跳转')?.trigger('click')
+    pagination.vm.$emit('current-change', 3)
     await flushPromises()
     expect(managementApi.selectManagementProjectApi).toHaveBeenLastCalledWith({
       projectName: '',
       pageNo: 3,
       pageSize: 10
     })
-    await third.wrapper.findAll('.table-pagination input')[0].setValue('9')
-    await flushPromises()
-    expect(findButton(third.wrapper, '跳转')?.attributes('disabled')).toBeDefined()
     third.wrapper.unmount()
   })
 

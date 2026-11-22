@@ -1096,3 +1096,54 @@ describe('T-0026 视图：个人寄件（/administrator/MYExpress）', () => {
     wrapper.unmount()
   })
 })
+
+/* ------------------------------------------------------------------ */
+/* 七、W3-08 P1-4 按钮澄空统一回归                                      */
+/* ------------------------------------------------------------------ */
+
+describe('W3-08 P1-4：administrator 按钮澄空化统一', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(administratorApi, 'fetchVegetablesPageApi').mockResolvedValue(page([]))
+    vi.spyOn(administratorApi, 'fetchReceivePageApi').mockResolvedValue(page([]))
+    vi.spyOn(administratorApi, 'fetchExpressPageApi').mockResolvedValue(page([]))
+    vi.spyOn(administratorApi, 'fetchUnTakeParcelApi').mockResolvedValue(
+      page([{ parcelId: 501, expressNumber: 'SF5001', owner: '张三', state: 0 }])
+    )
+    vi.spyOn(administratorApi, 'fetchUnConfirmedParcelApi').mockResolvedValue(page([]))
+  })
+
+  it('主新增/发起寄件改 primary、导出改默认次按钮、个人收件确认取出改 primary link', async () => {
+    const veg = mount(VegetableEditView, mountOptions())
+    await flushPromises()
+    expect(findButtonByText(veg, '添加')?.classes()).toContain('el-button--primary')
+    veg.unmount()
+
+    const adminReceive = mount(AdminReceiveView, mountOptions())
+    await flushPromises()
+    expect(findButtonByText(adminReceive, '添加')?.classes()).toContain('el-button--primary')
+    const receiveExport = findButtonByText(adminReceive, '导出记录')
+    expect(receiveExport?.classes()).not.toContain('el-button--success')
+    adminReceive.unmount()
+
+    const adminExpress = mount(AdminExpressView, mountOptions())
+    await flushPromises()
+    expect(findButtonByText(adminExpress, '添加')?.classes()).toContain('el-button--primary')
+    const expressExport = findButtonByText(adminExpress, '导出记录')
+    expect(expressExport?.classes()).not.toContain('el-button--success')
+    adminExpress.unmount()
+
+    const myExpress = mount(MyExpressView, mountOptions())
+    await flushPromises()
+    expect(findButtonByText(myExpress, '发起寄件')?.classes()).toContain('el-button--primary')
+    myExpress.unmount()
+
+    const myReceive = mount(MyReceiveView, mountOptions())
+    await flushPromises()
+    const signBtn = findButtonByText(myReceive, '确认取出')
+    expect(signBtn?.classes()).toContain('el-button--primary')
+    expect(signBtn?.classes()).toContain('is-link')
+    expect(signBtn?.classes()).not.toContain('el-button--success')
+    myReceive.unmount()
+  })
+})

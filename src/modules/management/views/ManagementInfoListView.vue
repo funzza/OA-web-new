@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 租客项目列表页（T-0031，/managementinfo/index，meta.skipMenuAuth 白名单路由）
+ * 租客项目列表页（T-0031，/managementinfo/index，默认顶级菜单守卫）
  * 对照旧前端：src/views/managementinfo/index.vue:1-457
  *
  * LI-110 落实：
@@ -37,7 +37,6 @@ import {
   fillProjectDialogForm,
   formatCellText,
   formatProjectTypeText,
-  isGoOk,
   normalizeLegacyList,
   validateProjectDialogForm
 } from '../composables/useManagementPure'
@@ -59,11 +58,6 @@ const query = reactive({ ...DEFAULT_PROJECT_PAGE_QUERY })
 const loading = ref(false)
 const list = ref<ManagementProjectItem[]>([])
 const total = ref(0)
-const pages = ref(0)
-
-/** 页码跳转（对齐旧 :259-266 的 toPage / isGoOk / goToCurrPage） */
-const toPage = ref<string | number>('')
-const jumpEnabled = computed(() => isGoOk(toPage.value, pages.value))
 
 /** 序号列（跨页连续序号） */
 const serializedList = computed(() =>
@@ -80,7 +74,10 @@ async function loadData() {
     const normalized = normalizeLegacyList(res, query.pageSize)
     list.value = normalized.list
     total.value = normalized.total
-    pages.value = normalized.pages
+  } catch {
+    // T-0031 / LI-110：外部独立 PHP 接口不可达（如隔离库 404）时优雅空态降级
+    list.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }
@@ -103,14 +100,6 @@ function handleReset() {
 /** 分页切换（LI-110④：旧 changeCurrPage 未定义） */
 function handlePageChange(pageNo: number) {
   query.pageNo = pageNo
-  void loadData()
-}
-
-/** 页码跳转（越界时按钮禁用） */
-function goToCurrPage() {
-  if (!jumpEnabled.value) return
-  query.pageNo = Number(toPage.value)
-  toPage.value = ''
   void loadData()
 }
 
@@ -192,7 +181,7 @@ onMounted(loadData)
   <div class="management-info-list-view">
     <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <template #extra>
-        <el-button type="success" @click="openCreateDialog">新增</el-button>
+        <el-button type="primary" @click="openCreateDialog">新增</el-button>
       </template>
       <el-form-item label="项目名称：">
         <el-input
@@ -240,18 +229,15 @@ onMounted(loadData)
       </el-table-column>
     </OaTable>
 
-    <div class="table-pagination">
+    <div v-if="total > 0" class="table-pagination">
       <el-pagination
         :current-page="query.pageNo"
         :page-size="query.pageSize"
         :total="total"
-        layout="total, prev, pager, next"
+        layout="total, prev, pager, next, jumper"
         background
         @current-change="handlePageChange"
       />
-      <el-input v-model="toPage" style="width: 90px" placeholder="页码" />
-      <el-button :disabled="!jumpEnabled" @click="goToCurrPage">跳转</el-button>
-      <span class="total-text">{{ query.pageSize }}条/页 | 共 {{ total }} 条</span>
     </div>
 
     <OaDialog
@@ -299,15 +285,10 @@ onMounted(loadData)
 
 .table-pagination {
   display: flex;
+  justify-content: flex-end;
   align-items: center;
-  gap: 10px;
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--table-border);
-}
-
-.total-text {
-  color: var(--muted);
-  font-size: var(--font-size-small);
 }
 </style>

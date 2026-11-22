@@ -233,7 +233,7 @@ onMounted(load)
 <template>
   <div class="management-section">
     <div class="section-toolbar">
-      <el-button v-if="!isScan" type="success" @click="openCreate">新增</el-button>
+      <el-button v-if="!isScan" type="primary" @click="openCreate">新增</el-button>
     </div>
 
     <OaTable :list="list" :loading="loading" :show-pagination="false" row-key="serialNumber">

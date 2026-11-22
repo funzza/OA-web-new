@@ -96,14 +96,14 @@ function formatCell(_row: unknown, _column: unknown, cellValue: unknown): string
 <template>
   <div class="management-section">
     <div class="section-toolbar">
-      <el-button v-if="!isScan" type="success" :loading="saving" @click="save">保存</el-button>
+      <el-button v-if="!isScan" type="primary" :loading="saving" @click="save">保存</el-button>
       <el-upload
         v-if="!isScan"
         :show-file-list="false"
         :before-upload="handleImport"
         accept=".xls,.xlsx"
       >
-        <el-button type="warning" :loading="importing">批量导入</el-button>
+        <el-button plain :loading="importing">批量导入</el-button>
       </el-upload>
     </div>
 

@@ -162,7 +162,7 @@ onMounted(loadData)
       @pagination-change="handlePaginationChange"
     >
       <template #toolbar-left>
-        <el-button type="success" @click="handleAdd">添加</el-button>
+        <el-button type="primary" @click="handleAdd">添加</el-button>
       </template>
       <el-table-column prop="serialNumber" label="序号" width="70" align="center" />
       <el-table-column prop="vegetablesName1" label="菜系1" min-width="120" show-overflow-tooltip />

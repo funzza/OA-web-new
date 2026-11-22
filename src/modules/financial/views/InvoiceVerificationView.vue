@@ -49,6 +49,9 @@ const detailVisible = ref(false)
 const currentDetail = ref<InvoiceVerificationItem | null>(null)
 const processing = ref(false)
 const messageTimer = ref<number | null>(null)
+let unmounted = false
+let stageTimer: number | null = null
+let stageResolve: (() => void) | null = null
 
 /** 不支持文件原因文案（对齐旧 :213-217 的 errorReasonsMap） */
 const ERROR_REASON_TEXTS: Record<InvoiceFileInvalidReason, string> = {
@@ -69,11 +72,22 @@ const totalProgress = computed(() => {
 const processingStatus = computed(() => (totalProgress.value === 100 ? 'success' : ''))
 
 onUnmounted(() => {
-  if (messageTimer.value !== null) window.clearTimeout(messageTimer.value)
+  unmounted = true
+  if (messageTimer.value !== null) {
+    window.clearTimeout(messageTimer.value)
+    messageTimer.value = null
+  }
+  if (stageTimer !== null) {
+    window.clearTimeout(stageTimer)
+    stageTimer = null
+  }
+  stageResolve?.()
+  stageResolve = null
 })
 
 /** 延迟分组提示不支持的文件（对齐旧 :263-292 的 changeTimer 批处理语义） */
 function scheduleUnSupportMessage() {
+  if (unmounted) return
   if (messageTimer.value !== null) window.clearTimeout(messageTimer.value)
   messageTimer.value = window.setTimeout(() => {
     flushUnSupportMessage()
@@ -86,7 +100,7 @@ function flushUnSupportMessage() {
     window.clearTimeout(messageTimer.value)
     messageTimer.value = null
   }
-  if (unSupportFileList.value.length === 0) return
+  if (unmounted || unSupportFileList.value.length === 0) return
   const grouped = new Map<InvoiceFileInvalidReason, string[]>()
   unSupportFileList.value.forEach((item) => {
     const names = grouped.get(item.reason) || []
@@ -107,7 +121,7 @@ function flushUnSupportMessage() {
 /** 选择/拖入文件：逐项校验 → 上传 → 入队（对齐旧 :231-261 的 addFiles/realUploadFile） */
 async function handleAddFiles(file: { raw?: File }) {
   const raw = file.raw
-  if (!raw) return
+  if (!raw || unmounted) return
   const check = validateInvoiceFile(
     { name: raw.name, size: raw.size },
     fileList.value.map((item) => String(item.fileName ?? ''))
@@ -119,6 +133,7 @@ async function handleAddFiles(file: { raw?: File }) {
   }
   try {
     const uploaded = await uploadInvoiceFileApi(raw)
+    if (unmounted) return
     const fileInfo = uploaded[0]
     if (!fileInfo) return
     fileList.value.push({ ...fileInfo, verifiedStatus: undefined })
@@ -141,20 +156,39 @@ function handleClearAll() {
   unSupportFileList.value = []
 }
 
+/** 可卸载中断的阶段步进等待（Carbon #207：卸载即清定时器并结束循环） */
+function waitStageStep(interval: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (unmounted) {
+      resolve()
+      return
+    }
+    stageResolve = resolve
+    stageTimer = window.setTimeout(() => {
+      stageTimer = null
+      stageResolve = null
+      resolve()
+    }, interval)
+  })
+}
+
 /** 阶段进度模拟：净效果对齐旧 :419-487 的 batchProcessStage（分组串行、组内并发推进至 100） */
 async function runStageSimulation(
   stageKey: 'upload' | 'parse',
   duration: number,
   interval: number
 ) {
+  if (unmounted) return
   const stage = stages.value?.[stageKey]
   if (!stage) return
   const groupCount = Math.max(1, Math.ceil(fileList.value.length / 5))
   const steps = Math.max(1, Math.round((duration * groupCount) / interval))
   for (let step = 1; step <= steps; step += 1) {
-    await new Promise((resolve) => window.setTimeout(resolve, interval))
+    await waitStageStep(interval)
+    if (unmounted) return
     stage.progress = Math.min(100, Math.round((step / steps) * 100))
   }
+  if (unmounted) return
   stage.progress = 100
   stage.active = false
 }
@@ -174,6 +208,7 @@ function pushResult(row: InvoiceResultRow) {
  * 对照旧 :373-417（旧版 Promise.all 任一 reject 即整体中断且无 catch，此处为行为改进）
  */
 async function batchVerify() {
+  if (unmounted) return
   const stage = stages.value?.verify
   if (stage) stage.active = true
   const files = [...fileList.value]
@@ -182,19 +217,23 @@ async function batchVerify() {
     files.map(async (file) => {
       try {
         const data = await validateInvoiceApi({ fileId: file.fileId })
+        if (unmounted) return
         const verified = isInvoiceVerified(data)
         file.verifiedStatus = verified ? 'success' : 'error'
         pushResult({ ...data, originalName: file.fileName, status: verified ? 'success' : 'error' })
       } catch {
+        if (unmounted) return
         file.verifiedStatus = 'error'
         pushResult({ originalName: file.fileName, status: 'error', verificationResult: '核验失败' })
       } finally {
         completed += 1
-        if (stage) stage.progress = Math.round((completed / Math.max(1, files.length)) * 100)
+        if (!unmounted && stage) {
+          stage.progress = Math.round((completed / Math.max(1, files.length)) * 100)
+        }
       }
     })
   )
-  if (stage) {
+  if (!unmounted && stage) {
     stage.progress = 100
     stage.active = false
   }
@@ -202,7 +241,7 @@ async function batchVerify() {
 
 /** 开始处理：初始化三阶段 → 模拟上传/解析 → 批量核验（对齐旧 :347-371） */
 async function handleStartProcessing() {
-  if (processing.value || fileList.value.length === 0) return
+  if (unmounted || processing.value || fileList.value.length === 0) return
   flushUnSupportMessage()
   processing.value = true
   stages.value = {
@@ -212,11 +251,13 @@ async function handleStartProcessing() {
   }
   try {
     await runStageSimulation('upload', 800, 50)
+    if (unmounted) return
     if (stages.value) stages.value.parse.active = true
     await runStageSimulation('parse', 1200, 60)
+    if (unmounted) return
     await batchVerify()
   } finally {
-    processing.value = false
+    if (!unmounted) processing.value = false
   }
 }
 
@@ -254,7 +295,7 @@ function showDetail(row: InvoiceResultRow) {
               </template>
             </el-table-column>
 
-            <el-table-column label="摘要信息" min-width="280" align="left">
+            <el-table-column label="摘要信息" min-width="220" align="left">
               <template #default="{ row }">
                 <div class="compact-info">
                   <div class="filename">发票文件：{{ row.originalName }}</div>
@@ -268,7 +309,7 @@ function showDetail(row: InvoiceResultRow) {
               </template>
             </el-table-column>
 
-            <el-table-column label="金额信息" width="160" align="left">
+            <el-table-column label="金额信息" width="148" align="left">
               <template #default="{ row }">
                 <div class="amount-info">
                   <div v-if="row.amountTotal">合计：{{ formatInvoiceAmount(row.amountTotal) }}</div>
@@ -278,7 +319,7 @@ function showDetail(row: InvoiceResultRow) {
               </template>
             </el-table-column>
 
-            <el-table-column label="核验结果" width="140">
+            <el-table-column label="核验结果" width="124">
               <template #default="{ row }">
                 <div class="result-tag" @click="showDetail(row as InvoiceResultRow)">
                   <el-tooltip placement="top" content="点击查看详细核验信息">
@@ -301,13 +342,21 @@ function showDetail(row: InvoiceResultRow) {
 <style scoped lang="scss">
 .layout-grid {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 
-  @media (max-width: 960px) {
-    grid-template-columns: 1fr;
+  @media (max-width: 1080px) {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.process-panel {
+  min-width: 0;
+}
+
+.result-table {
+  width: 100%;
 }
 
 .panel-card {
