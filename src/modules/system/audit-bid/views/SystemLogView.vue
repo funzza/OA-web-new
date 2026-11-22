@@ -60,7 +60,7 @@ function handleReset() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   void loadData()
 }
@@ -146,14 +146,14 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .query-input {
-  width: 200px;
+  width: 160px;
 }
 
 .query-select {
-  width: 180px;
+  width: 150px;
 }
 
 .query-datetime {
-  width: 220px;
+  width: 190px;
 }
 </style>

@@ -110,9 +110,9 @@ function handleReset() {
   loadEntData()
 }
 
-/** 分页切换 */
+/** 分页切换：切页容量时归第 1 页 */
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadEntData()
 }
@@ -289,14 +289,14 @@ onMounted(() => {
         </div>
       </template>
 
-      <el-table-column prop="fullName" label="企业全称" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="shortName" label="简称" min-width="120" show-overflow-tooltip />
-      <el-table-column prop="areaName" label="大区" min-width="100" show-overflow-tooltip />
-      <el-table-column prop="province" label="省份" min-width="100" show-overflow-tooltip />
-      <el-table-column prop="city" label="城市" min-width="100" show-overflow-tooltip />
-      <el-table-column prop="entAddress" label="地址" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="sort" label="排序" min-width="70" align="center" />
-      <el-table-column label="启用状态" min-width="100">
+      <el-table-column prop="fullName" label="企业全称" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="shortName" label="简称" min-width="95" show-overflow-tooltip />
+      <el-table-column prop="areaName" label="大区" min-width="80" show-overflow-tooltip />
+      <el-table-column prop="province" label="省份" min-width="80" show-overflow-tooltip />
+      <el-table-column prop="city" label="城市" min-width="80" show-overflow-tooltip />
+      <el-table-column prop="entAddress" label="地址" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="sort" label="排序" width="64" align="center" />
+      <el-table-column label="启用状态" width="88">
         <template #default="{ row }">
           <el-tag v-if="Number(row.state) === 1" type="success">{{
             getEntStateText(row.state)
@@ -307,17 +307,17 @@ onMounted(() => {
       <el-table-column
         prop="entLoginCode"
         label="企业管理员账号"
-        min-width="140"
+        min-width="130"
         show-overflow-tooltip
       />
       <el-table-column
         prop="sysLoginCode"
         label="平台管理员账号"
-        min-width="140"
+        min-width="130"
         show-overflow-tooltip
       />
 
-      <el-table-column label="操作" min-width="300" fixed="right">
+      <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row as SmEntItem)">编辑</el-button>

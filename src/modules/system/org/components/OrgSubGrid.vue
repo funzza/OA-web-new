@@ -114,9 +114,7 @@ defineExpose({ reload: loadData })
         <el-button type="primary" :icon="Plus" :disabled="actionDisabled" @click="emit('add')">
           添加
         </el-button>
-        <el-button type="success" :icon="Refresh" :disabled="actionDisabled" @click="loadData">
-          刷新
-        </el-button>
+        <el-button :icon="Refresh" :disabled="actionDisabled" @click="loadData"> 刷新 </el-button>
       </div>
     </template>
 

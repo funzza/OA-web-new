@@ -96,7 +96,7 @@ function onPaginationChange(params: { pageNo: number; pageSize: number }) {
         <el-button type="primary" :icon="Plus" :disabled="keyDisabled" @click="emit('add')">
           添加
         </el-button>
-        <el-button type="success" :icon="Refresh" :disabled="keyDisabled" @click="emit('refresh')">
+        <el-button :icon="Refresh" :disabled="keyDisabled" @click="emit('refresh')">
           刷新
         </el-button>
         <el-button

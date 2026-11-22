@@ -2,17 +2,15 @@
 /**
  * 短信配置 · 选择员工弹窗
  * 对照旧前端：src/views/processEntrust/UserGrid.vue:1-192
- * （姓名查询、装饰勾选列、行点击选中、页码跳转 toPage/goToCurrPage/isGoOk 模式）
+ * （姓名查询、装饰勾选列、行点击选中；分页统一由内置 OaTable 标准分页器承接，Carbon #207）
  * 接口：pageSmsStaffApi（GET /staff/base/page，默认参数 hasMobile:1/state:1/hasUser:1/deleteMark:0）
  */
 import { reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { pageSmsStaffApi } from '@/api/system/entConfig'
 import type { StaffItem } from '@/api/staff'
 import { DEFAULT_SMS_STAFF_QUERY } from '../types'
-import { getTotalPages, isGoPageOk } from '../composables/entConfigPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -26,8 +24,6 @@ const emit = defineEmits<{
 const loading = ref(false)
 const staffList = ref<StaffItem[]>([])
 const total = ref(0)
-const pages = ref(1)
-const toPage = ref<number | string>('')
 
 const query = reactive({ ...DEFAULT_SMS_STAFF_QUERY })
 
@@ -42,11 +38,9 @@ async function loadData() {
     })
     staffList.value = res.list || []
     total.value = Number(res.total || 0)
-    pages.value = getTotalPages(total.value, query.pageSize)
   } catch {
     staffList.value = []
     total.value = 0
-    pages.value = 1
   } finally {
     loading.value = false
   }
@@ -61,25 +55,13 @@ function handleSearch() {
 /** 重置：查询条件与页码归位（旧 UserGrid.vue:168-172 reloadData） */
 function handleReset() {
   Object.assign(query, DEFAULT_SMS_STAFF_QUERY)
-  toPage.value = ''
   loadData()
 }
 
-/** 页码/页容量变化（旧 UserGrid.vue:184-188 changeCurrPage） */
+/** 页码/页容量变化：切换每页条数时归第 1 页（Carbon #207） */
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
-  toPage.value = ''
-  loadData()
-}
-
-/** 页码跳转（旧 UserGrid.vue:141-144 goToCurrPage，isGoOk 用 isGoPageOk 纯函数） */
-function goToCurrPage() {
-  if (!isGoPageOk(toPage.value, pages.value)) {
-    ElMessage.warning('页码范围超出')
-    return
-  }
-  query.pageNo = Number(toPage.value)
   loadData()
 }
 
@@ -95,7 +77,6 @@ watch(
   (visible) => {
     if (!visible) return
     Object.assign(query, DEFAULT_SMS_STAFF_QUERY)
-    toPage.value = ''
     loadData()
   },
   { immediate: true }
@@ -146,18 +127,6 @@ watch(
         <el-table-column prop="orgName" label="机构" min-width="160" />
         <el-table-column prop="mobile" label="移动电话" min-width="130" />
       </OaTable>
-
-      <div class="page-jump">
-        <el-input
-          v-model="toPage"
-          placeholder="页码"
-          class="page-input"
-          @keyup.enter="goToCurrPage"
-        />
-        <el-button type="primary" :disabled="!isGoPageOk(toPage, pages)" @click="goToCurrPage">
-          跳转
-        </el-button>
-      </div>
     </div>
   </OaDialog>
 </template>
@@ -167,6 +136,12 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  :deep(.table-pagination .el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
 }
 
 .staff-filter {
@@ -183,16 +158,5 @@ watch(
 
 .filter-input {
   width: 200px;
-}
-
-.page-jump {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.page-input {
-  width: 90px;
 }
 </style>

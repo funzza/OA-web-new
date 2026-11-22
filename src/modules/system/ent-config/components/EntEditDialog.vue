@@ -235,7 +235,7 @@ async function handleConfirm() {
             accept="image/jpeg,image/png,image/gif"
             :on-change="handleLogoChange"
           >
-            <el-button :loading="uploading" type="success">
+            <el-button :loading="uploading" type="primary" plain>
               {{ form.logoId ? '重传LOGO图' : '上传LOGO图' }}
             </el-button>
           </el-upload>

@@ -40,6 +40,10 @@ const total = ref(0)
 const POLL_INTERVAL_MS = 3000
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let inFlight = false
+/** P1-1 / Carbon #207：卸载与请求序号双守卫，防异步在途卸载僵尸定时器及慢响应覆盖新状态 */
+let unmounted = false
+let requestSeq = 0
+let activeLoadingSeq = 0
 
 /** 停止轮询：先清理再重设的前置动作，防止定时器叠加 */
 function stopPolling(): void {
@@ -49,8 +53,10 @@ function stopPolling(): void {
   }
 }
 
-/** 启动轮询：每次重设前必须先清理已有定时器（LI-077） */
-function startPolling(): void {
+/** 启动轮询：已卸载或非最新请求直接早退，每次重设前先清理已有定时器（LI-077） */
+function startPolling(expectedSeq?: number): void {
+  if (unmounted) return
+  if (expectedSeq !== undefined && expectedSeq !== requestSeq) return
   stopPolling()
   pollTimer = setInterval(() => {
     void silentRefresh()
@@ -60,32 +66,42 @@ function startPolling(): void {
 /**
  * 拉取列表
  * showLoading=false 时不展示 loading（静默刷新）；showError=false 时不弹错误提示
+ * 返回本次请求序号，供调用方判定是否已被更新请求或卸载作废
  */
-async function fetchList(options?: { showLoading?: boolean; showError?: boolean }): Promise<void> {
+async function fetchList(options?: {
+  showLoading?: boolean
+  showError?: boolean
+}): Promise<number> {
+  const seq = ++requestSeq
   const showLoading = options?.showLoading !== false
   if (showLoading) {
+    activeLoadingSeq = seq
     loading.value = true
   }
   try {
     const res = await listFileAccessReqRecordApi(buildFileAccessReqQuery(query), options)
+    if (unmounted || seq !== requestSeq) return seq
     recordList.value = res.list || []
     total.value = res.total || 0
   } finally {
-    if (showLoading) {
+    if (showLoading && seq === activeLoadingSeq) {
       loading.value = false
     }
   }
+  return seq
 }
 
-/** 主动加载（查询/重置/翻页/审批）：加载完成即重启单一轮询定时器 */
+/** 主动加载（查询/重置/翻页/审批）：先停旧轮询，待最新响应落定后重启单一轮询定时器 */
 async function loadData(): Promise<void> {
-  await fetchList()
-  startPolling()
+  stopPolling()
+  const seq = await fetchList()
+  if (unmounted || seq !== requestSeq) return
+  startPolling(seq)
 }
 
 /** 静默刷新：轮询专用，串行保护避免请求叠加 */
 async function silentRefresh(): Promise<void> {
-  if (inFlight) return
+  if (unmounted || inFlight) return
   inFlight = true
   try {
     await fetchList({ showLoading: false, showError: false })
@@ -107,7 +123,7 @@ function handleReset() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   void loadData()
 }
@@ -116,6 +132,7 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
 async function handleAllow(row: FileAccessReqRecordItem) {
   const record = row
   await allowFileAccessApi(record.requestId)
+  if (unmounted) return
   ElMessage.success('处理成功！')
   await loadData()
 }
@@ -124,6 +141,7 @@ async function handleAllow(row: FileAccessReqRecordItem) {
 async function handleReject(row: FileAccessReqRecordItem) {
   const record = row
   await rejectFileAccessApi(record.requestId)
+  if (unmounted) return
   ElMessage.success('处理成功！')
   await loadData()
 }
@@ -133,6 +151,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  unmounted = true
   stopPolling()
 })
 </script>
@@ -224,41 +243,43 @@ onUnmounted(() => {
       <el-table-column
         prop="requesterName"
         label="请求人姓名"
-        min-width="120"
+        min-width="100"
         show-overflow-tooltip
       />
       <el-table-column
         prop="requestPhoneNumber"
         label="请求人电话号"
-        min-width="140"
+        min-width="125"
         show-overflow-tooltip
       />
-      <el-table-column prop="fileName" label="文件名" min-width="200" show-overflow-tooltip />
-      <el-table-column label="请求类型" min-width="110">
+      <el-table-column prop="fileName" label="文件名" min-width="160" show-overflow-tooltip />
+      <el-table-column label="请求类型" min-width="90">
         <template #default="{ row }">
           <span>{{ formatFileAccessType(row.accessType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="reason" label="申请事由" min-width="200" show-overflow-tooltip />
-      <el-table-column prop="createTime" label="请求时间" min-width="170" show-overflow-tooltip />
-      <el-table-column label="请求状态" min-width="110">
+      <el-table-column prop="reason" label="申请事由" min-width="160" show-overflow-tooltip />
+      <el-table-column prop="createTime" label="请求时间" min-width="160" show-overflow-tooltip />
+      <el-table-column label="请求状态" min-width="90">
         <template #default="{ row }">
           <span>{{ formatFileAccessStatus(row.authorized) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="handlerName" label="处理人" min-width="120" show-overflow-tooltip />
-      <el-table-column prop="handleTime" label="处理时间" min-width="170" show-overflow-tooltip />
-      <el-table-column label="处理" min-width="140" fixed="right">
+      <el-table-column prop="handlerName" label="处理人" min-width="95" show-overflow-tooltip />
+      <el-table-column prop="handleTime" label="处理时间" min-width="160" show-overflow-tooltip />
+      <el-table-column label="处理" width="120" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button
-              type="success"
+              link
+              type="primary"
               :disabled="!canHandleFileAccess(row.authorized)"
               @click="handleAllow(row as FileAccessReqRecordItem)"
             >
               同意
             </el-button>
             <el-button
+              link
               type="danger"
               :disabled="!canHandleFileAccess(row.authorized)"
               @click="handleReject(row as FileAccessReqRecordItem)"
@@ -293,9 +314,10 @@ onUnmounted(() => {
 }
 
 .row-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  white-space: nowrap;
 }
 </style>

@@ -83,7 +83,7 @@ function onPaginationChange(params: { pageNo: number; pageSize: number }) {
         <el-button v-if="showActions" type="primary" :icon="Plus" @click="emit('add')"
           >添加</el-button
         >
-        <el-button type="success" :icon="Refresh" @click="emit('refresh')">刷新</el-button>
+        <el-button :icon="Refresh" @click="emit('refresh')">刷新</el-button>
       </div>
     </template>
     <template #toolbar-right>

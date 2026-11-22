@@ -182,9 +182,9 @@ onMounted(() => {
   <div class="system-calendar-view">
     <!-- 顶部工具卡 -->
     <div class="calendar-toolbar">
-      <el-button type="primary" @click="workScheduleDialogVisible = true">工作时间设置</el-button>
+      <el-button @click="workScheduleDialogVisible = true">工作时间设置</el-button>
       <span class="season-text">当前工作时间模式：{{ seasonText }}</span>
-      <el-button type="success" :disabled="!hasChanges" :loading="saving" @click="handleSave">
+      <el-button type="primary" :disabled="!hasChanges" :loading="saving" @click="handleSave">
         保存设置
       </el-button>
       <div class="year-switch">

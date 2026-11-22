@@ -54,7 +54,7 @@ defineExpose({ loadTree, elTreeRef })
 <template>
   <div v-loading="loading" class="org-tree-panel">
     <div class="org-tree-toolbar">
-      <el-button type="success" :icon="Refresh" @click="loadTree">刷新</el-button>
+      <el-button :icon="Refresh" @click="loadTree">刷新</el-button>
       <el-button v-if="Number(orgState) === 1" type="primary" @click="showOrgByState('')">
         显示停用机构
       </el-button>
