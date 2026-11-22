@@ -244,11 +244,12 @@ export function instFlowToGraphData(data?: InstFlowData | null): LfGraphData {
     })
   }
 
-  // 5. 组装有效连线
+  // 5. 组装有效连线（LogicFlow 2.x 须显式携带边 type，否则视图层跳过渲染）
   const edges: LfEdge[] = moves
     .filter((m) => outMap.has(String(m.fromActId)) && outMap.has(String(m.toActId)))
     .map((m) => ({
       id: String(m.moveId),
+      type: 'polyline',
       sourceNodeId: String(m.fromActId),
       targetNodeId: String(m.toActId),
       properties: {}
@@ -316,6 +317,7 @@ export function modFlowToGraphData(data?: ModFlowData | null): LfGraphData {
 
   const lfEdges: LfEdge[] = links.map((l) => ({
     id: String(l.lineId),
+    type: 'polyline',
     sourceNodeId: String(l.from),
     targetNodeId: String(l.to),
     text: l.text ?? '',

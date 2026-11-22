@@ -11,6 +11,7 @@ import {
   isSessionInvalidError,
   normalizeRoutePath
 } from '@/core/permission'
+import { resetLoading } from '@/core/loading'
 import { useAuthStore } from '@/stores/auth'
 
 let isRecoveringSession = false
@@ -140,10 +141,12 @@ export function setupGuards(router: Router): void {
     return next('/auth/noauth')
   })
 
-  // F-006：跨路径切换时仅清理上一页残留的 error Toast，保留跨页 success/warning/info 提示
+  // F-006 / W3-01 P0-3：跨路径切换时清理上一页残留的 error Toast 与全局 Loading 遮罩，
+  // 避免慢接口遮罩锁死后续页面交互，同时保留跨页 success/warning/info 提示
   router.afterEach((to, from) => {
     if (to.path !== from.path && from.matched.length > 0) {
       ElMessage.closeAll('error')
+      resetLoading()
     }
   })
 }

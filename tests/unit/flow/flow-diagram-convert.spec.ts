@@ -154,11 +154,13 @@ describe('流程模型转换纯函数 (flow-diagram-convert)', () => {
       expect(byId.get('1003')!.x).toBeLessThan(byId.get('1006')!.x)
     })
 
-    it('连线 id、sourceNodeId 与 targetNodeId 映射正确', () => {
+    it('连线 id、type、sourceNodeId 与 targetNodeId 映射正确', () => {
       const edge = graph.edges.find((e) => e.id === '2001')
       expect(edge).toBeDefined()
+      expect(edge?.type).toBe('polyline')
       expect(edge?.sourceNodeId).toBe('1001')
       expect(edge?.targetNodeId).toBe('1002')
+      expect(graph.edges.every((e) => e.type === 'polyline')).toBe(true)
     })
 
     it('悬空连线（起点或终点不存在）被安全过滤', () => {
@@ -281,6 +283,7 @@ describe('流程模型转换纯函数 (flow-diagram-convert)', () => {
 
       const branchNode = g.nodes.find((n) => n.id === 'N3')!
       expect(branchNode.type).toBe('diamond')
+      expect(g.edges.every((e) => e.type === 'polyline')).toBe(true)
     })
 
     it('非法 JSON 字符串安全返回空图', () => {

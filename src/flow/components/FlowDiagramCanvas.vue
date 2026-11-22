@@ -48,6 +48,7 @@ function renderGraph() {
     })),
     edges: props.graphData.edges.map((e) => ({
       id: e.id,
+      type: e.type || 'polyline',
       sourceNodeId: e.sourceNodeId,
       targetNodeId: e.targetNodeId,
       text: e.text ?? '',
@@ -63,6 +64,7 @@ onMounted(() => {
 
   lf = new LogicFlow({
     container: containerRef.value,
+    edgeType: 'polyline',
     isSilentMode: true,
     stopMoveGraph: true,
     grid: false,
@@ -81,7 +83,8 @@ onMounted(() => {
     diamond: { rx: 30, ry: 30, fill: 'var(--flow-mod-branch)', stroke: 'var(--flow-node-stroke)' },
     nodeText: { color: 'var(--flow-node-text)', fontSize: 12 },
     edgeText: { fontSize: 12, textWidth: 60, color: 'var(--flow-edge-text)' },
-    polyline: { stroke: 'var(--flow-edge-stroke)' }
+    baseEdge: { stroke: 'var(--flow-edge-stroke)', strokeWidth: 2 },
+    polyline: { stroke: 'var(--flow-edge-stroke)', strokeWidth: 2 }
   })
 
   lf.on('node:click', (data: unknown) => {

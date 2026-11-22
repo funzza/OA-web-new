@@ -65,7 +65,7 @@
 
   /* 圆角、阴影与动效时长映射 */
   --el-border-radius-base: var(--radius-button);
-  --el-border-radius-small: var(--radius-button);
+  --el-border-radius-small: var(--radius-checkbox);
   --el-border-radius-round: 20px;
   --el-font-family: var(--font-family-base);
   --el-font-size-base: var(--font-size-small);
@@ -111,6 +111,12 @@
   box-shadow:
     0 0 0 1px var(--input-focus-border) inset,
     0 0 0 4px var(--focus-ring) !important;
+}
+
+/* 复选框微圆角与清晰边框（W3-01 P0-4：防止 14px 复选框被压圆或浅灰描边难以辨认） */
+:root .el-checkbox {
+  --el-checkbox-border-radius: var(--radius-checkbox);
+  --el-checkbox-input-border: 1px solid var(--line-strong);
 }
 
 /* 弹窗与确认框圆角及浮层阴影 */

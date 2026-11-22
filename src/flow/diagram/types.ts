@@ -128,6 +128,8 @@ export interface LfNode {
 /** LogicFlow 边（GraphData.edges 元素，2.x 结构） */
 export interface LfEdge {
   id: string
+  /** LogicFlow 2.x 边类型（缺省时由画布兜底为 'polyline'） */
+  type?: string
   sourceNodeId: string
   targetNodeId: string
   text?: string

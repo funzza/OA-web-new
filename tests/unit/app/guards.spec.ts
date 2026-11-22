@@ -4,6 +4,13 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { UserInfo } from '@/api'
 import { setupGuards } from '@/app/guards'
+import {
+  getActiveLoadingCount,
+  isMaskVisible,
+  resetLoading,
+  setLoadingService,
+  startLoading
+} from '@/core/loading'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
 
@@ -299,6 +306,48 @@ describe('LI-088 冷启动过期旧缓存静默验活 (guards.spec.ts)', () => {
     await router.push('/auth/noauth')
     expect(closeAllSpy).toHaveBeenCalledTimes(1)
     expect(closeAllSpy).toHaveBeenCalledWith('error')
+  })
+
+  it('14. 跨路径切换时强制 resetLoading 释放前页慢接口全局遮罩，同路径仅改 query 不误清（W3-01 P0-3）', async () => {
+    vi.useFakeTimers()
+    const closeSpy = vi.fn()
+    setLoadingService(() => ({ close: closeSpy }))
+    resetLoading()
+
+    try {
+      const authStore = useAuthStore()
+      authStore.token = 'valid-token'
+      authStore.isLogend = true
+      authStore.sessionVerified = true
+      authStore.userInfo = { userId: 1, userName: '张三', loginCode: 'zhangsan' }
+      authStore.authMenus = [{ menuId: 1, menuName: '请假', menuUrl: '#/flow/holiday', state: 1 }]
+      authStore.authMenuList = authStore.authMenus
+
+      const router = createTestRouter()
+      await router.push('/flow/holiday')
+
+      // 模拟当前页慢接口已触发全屏 Loading 遮罩
+      startLoading()
+      vi.advanceTimersByTime(200)
+      expect(getActiveLoadingCount()).toBe(1)
+      expect(isMaskVisible()).toBe(true)
+
+      // 同路径仅改 query：不清理 Loading
+      await router.push('/flow/holiday?wfInstId=200')
+      expect(getActiveLoadingCount()).toBe(1)
+      expect(isMaskVisible()).toBe(true)
+      expect(closeSpy).not.toHaveBeenCalled()
+
+      // 跨路径切走：立即重置计数并关闭遮罩，防止锁死后续页面交互
+      await router.push('/auth/noauth')
+      expect(getActiveLoadingCount()).toBe(0)
+      expect(isMaskVisible()).toBe(false)
+      expect(closeSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      resetLoading()
+      setLoadingService(null)
+      vi.useRealTimers()
+    }
   })
 })
 

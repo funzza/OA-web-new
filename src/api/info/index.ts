@@ -329,9 +329,9 @@ export function sendMsgApi(payload: SendMsgPayload): Promise<unknown> {
   return http.post<unknown>('/msg/sendMsg', payload)
 }
 
-/** 分页查询寻呼消息：POST /msg/pageMsg（MsgController.java:63-67，响应为 PageInfo） */
+/** 分页查询寻呼消息：POST /msg/pageMsg（MsgController.java:63-67，响应为 PageInfo；慢查询交由表格局部 loading 承接，避免全屏遮罩阻塞导航） */
 export function pageMsgApi(params?: MsgPageParams): Promise<PageResult<MsgListItem>> {
-  return http.post<PageResult<MsgListItem>>('/msg/pageMsg', params)
+  return http.post<PageResult<MsgListItem>>('/msg/pageMsg', params, { showLoading: false })
 }
 
 /** 删除寻呼消息（请求体为 msgId 数组）：POST /msg/remove（MsgController.java:76-81） */
