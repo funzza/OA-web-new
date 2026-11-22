@@ -20,7 +20,7 @@ import {
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { DictValueOption, ProjectCachetFormData, UploadedFileItem } from '../types'
 import { formatDateDisplay } from '../utils/date'
 import {
@@ -31,6 +31,7 @@ import {
   shouldShowWanAmountTip
 } from './sealSpecial'
 import { buildSellSavePayload, validateSellSubmitForm } from './sealSpecialPayload'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 export function useSellProjectCachetForm() {
   const route = useRoute()
@@ -144,6 +145,55 @@ export function useSellProjectCachetForm() {
     },
     { id: 'section-attach', number: '05', title: '附件区域', subtitle: '合同及相关材料上传与查看' }
   ]
+
+  const basePendingCount = computed(() => (hasNonEmptyValue(form.projectName) ? 0 : 1))
+
+  const contractPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.applyCompany)) missing += 1
+    if (!hasNonEmptyValue(form.signatory)) missing += 1
+    return missing
+  })
+
+  const outAccountPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.outName)) missing += 1
+    if (!hasNonEmptyValue(form.outAccount)) missing += 1
+    if (!hasNonEmptyValue(form.outBank)) missing += 1
+    if (!hasNonEmptyValue(form.outMoney)) missing += 1
+    return missing
+  })
+
+  const inAccountPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.inName)) missing += 1
+    if (!hasNonEmptyValue(form.inAccount)) missing += 1
+    if (!hasNonEmptyValue(form.inBank)) missing += 1
+    return missing
+  })
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': basePendingCount.value === 0 ? 'done' : 'todo',
+    'section-contract': contractPendingCount.value === 0 ? 'done' : 'todo',
+    'section-out-account': outAccountPendingCount.value === 0 ? 'done' : 'todo',
+    'section-in-account': inAccountPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (!hasNonEmptyValue(form.projectName)) missingLabels.push('项目名称')
+    if (!hasNonEmptyValue(form.applyCompany)) missingLabels.push('申请公司')
+    if (!hasNonEmptyValue(form.signatory)) missingLabels.push('合同签约方')
+    if (!hasNonEmptyValue(form.outName)) missingLabels.push('转出账号名称')
+    if (!hasNonEmptyValue(form.outAccount)) missingLabels.push('转出账号')
+    if (!hasNonEmptyValue(form.outBank)) missingLabels.push('转出开户行')
+    if (!hasNonEmptyValue(form.outMoney)) missingLabels.push('转款金额')
+    if (!hasNonEmptyValue(form.inName)) missingLabels.push('转入账户名称')
+    if (!hasNonEmptyValue(form.inAccount)) missingLabels.push('转入账号')
+    if (!hasNonEmptyValue(form.inBank)) missingLabels.push('转入开户行')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   // 万元金额一次性提示（旧 watch :485-501）
   watch(
@@ -319,6 +369,12 @@ export function useSellProjectCachetForm() {
     isProjectContract,
     typeLabels,
     sections,
+    sectionStatus,
+    basePendingCount,
+    contractPendingCount,
+    outAccountPendingCount,
+    inAccountPendingCount,
+    saveHint,
     defaultWfTitle,
     flowState,
     isFormEdit,

@@ -30,6 +30,7 @@ import {
   validateUseCachetForSubmit,
   type SealUseWfBranch
 } from './sealCommon'
+import { resolveSealLicenceSaveHint } from './formProgress'
 
 export function useUseCachetForm() {
   const route = useRoute()
@@ -140,9 +141,6 @@ export function useUseCachetForm() {
   }))
 
   const saveHint = computed(() => {
-    if (!isFormEdit.value) {
-      return '填写完成后，可保存或提交申请。'
-    }
     const missingLabels: string[] = []
     if (isProjectSealBranch(wfBranch.value) && !hasProjectSelected.value) {
       missingLabels.push('关联项目')
@@ -153,10 +151,7 @@ export function useUseCachetForm() {
     if (!hasUseDesc.value) {
       missingLabels.push('用途说明')
     }
-    if (missingLabels.length === 0) {
-      return '必填信息已完整，可保存或提交申请。'
-    }
-    return `还差 ${missingLabels.length} 项必填：${missingLabels.join('、')}`
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
   })
 
   /* ---------------- 初始化与详情回填（旧 :429-497） ---------------- */

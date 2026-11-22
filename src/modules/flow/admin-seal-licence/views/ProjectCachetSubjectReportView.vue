@@ -15,6 +15,7 @@ import type { FlowFieldSchema } from '@/flow/types'
 import type { SubjectReportFormData } from '../types'
 import { useSubjectReportFlowForm } from '../composables/useSubjectReportFlowForm'
 import { mergeFormUpdate } from '../composables/sealSpecial'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 import SubjectProjectNameField from '../components/seal-special/SubjectProjectNameField.vue'
 import SubjectServiceTypeField from '../components/seal-special/SubjectServiceTypeField.vue'
 
@@ -30,6 +31,11 @@ const {
   subjectOptions,
   projectPlaceholder,
   sections,
+  sectionStatus,
+  basePendingCount,
+  reportPendingCount,
+  attachPendingCount,
+  saveHint,
   defaultWfTitle,
   flowState,
   isFormEdit,
@@ -81,9 +87,12 @@ const reportFields = computed<FlowFieldSchema[]>(() => [
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="检测公司业务报告出具审批"
+    eyebrow="ADMIN SEAL & LICENCE"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -110,6 +119,8 @@ const reportFields = computed<FlowFieldSchema[]>(() => [
       number="01"
       title="申报基础信息"
       subtitle="流程标题、申请人与委托单位"
+      :status="sectionStatus['section-base']"
+      :status-text="basePendingCount > 0 ? `待填 ${basePendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -118,7 +129,9 @@ const reportFields = computed<FlowFieldSchema[]>(() => [
         @update:model-value="onFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defaultWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle)
+          }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -129,6 +142,8 @@ const reportFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="项目与报告信息"
       subtitle="项目名称、服务类别、报告编号与出具日期"
+      :status="sectionStatus['section-report']"
+      :status-text="reportPendingCount > 0 ? `待填 ${reportPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -136,7 +151,7 @@ const reportFields = computed<FlowFieldSchema[]>(() => [
         :is-form-edit="isFormEdit"
         @update:model-value="onFormUpdate"
       >
-        <!-- 项目名称：下拉选择 / 手动输入双模式 -->
+        <!-- 项目名称：原生可筛选下拉 / 手动输入双模式 -->
         <template #field-projectName>
           <SubjectProjectNameField
             v-model:project-id="form.projectId"
@@ -173,7 +188,14 @@ const reportFields = computed<FlowFieldSchema[]>(() => [
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="合同报告上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="合同报告上传与查看"
+      :status="sectionStatus['section-attach']"
+      :status-text="attachPendingCount > 0 ? '待传报告' : '已完成'"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
   </FlowShell>

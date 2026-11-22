@@ -7,10 +7,12 @@
       v-model:show-sel-deal-man-dialog="actionController.selDealManVisible.value"
       v-model:show-rela-proc-dialog="actionController.relaProcVisible.value"
       title="证照使用申请单"
-      eyebrow="ADMIN OFFICE"
+      eyebrow="ADMIN SEAL & LICENCE"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -27,7 +29,13 @@
       @print="handlePrint"
     >
       <!-- 区块 01: 流程基础信息 -->
-      <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题自动生成">
+      <FlowSection
+        id="section-base"
+        number="01"
+        title="流程基础信息"
+        subtitle="流程标题自动生成"
+        :status="sectionStatus['section-base']"
+      >
         <FlowFieldGrid
           :model-value="form"
           :fields="baseFields"
@@ -35,7 +43,7 @@
           @update:model-value="handleFormUpdate"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ form.wfTitle || defaultWfTitle || '—' }}</span>
+            <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -46,6 +54,8 @@
         number="02"
         title="申请信息"
         subtitle="申请人、部门与关联项目"
+        :status="sectionStatus['section-apply']"
+        :status-text="applyPendingCount > 0 ? '待选项目' : '已完成'"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -53,13 +63,14 @@
           :is-form-edit="isFormEdit"
           @update:model-value="handleFormUpdate"
         >
-          <!-- 关联项目名称：编辑态点击选单 -->
+          <!-- 关联项目名称：编辑态统一 flex 选择器（避免渐变主按钮塞入 #append 断层） -->
           <template #field-projectName>
-            <el-input :model-value="form.projectName" placeholder="点击选择项目" readonly>
-              <template #append>
-                <el-button type="primary" @click="showProjectModal = true">选择项目</el-button>
-              </template>
-            </el-input>
+            <PickerTriggerInput
+              :model-value="form.projectName"
+              placeholder="点击选择项目"
+              button-text="选择项目"
+              @pick="showProjectModal = true"
+            />
           </template>
           <template #field-projectName-readonly>
             <span>{{ form.projectName || '—' }}</span>
@@ -73,6 +84,8 @@
         number="03"
         title="用证信息"
         subtitle="拿证时间、还证时间与用途说明"
+        :status="sectionStatus['section-usetime']"
+        :status-text="useTimePendingCount > 0 ? `待填 ${useTimePendingCount} 项` : '已完成'"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -113,12 +126,14 @@
         number="04"
         title="申请证照清单"
         subtitle="从证照信息库勾选用证照"
+        :status="sectionStatus['section-licences']"
+        :status-text="licencesPendingCount > 0 ? '待选证照' : '已完成'"
       >
-        <div class="licence-toolbar">
-          <el-button v-if="isFormEdit" type="success" size="small" @click="addLicence">
-            添加
+        <template #extra>
+          <el-button v-if="isFormEdit" type="primary" plain size="small" @click="addLicence">
+            添加证照
           </el-button>
-        </div>
+        </template>
         <LicenceRowsTable :rows="licences" :is-form-edit="isFormEdit" @delete="onLicenceDelete" />
       </FlowSection>
     </FlowShell>
@@ -158,7 +173,9 @@ import type { LicenceUseFormData } from '../types'
 import LicenceRowsTable from '../components/licence/LicenceRowsTable.vue'
 import LicenceSelectDialog from '../components/licence/LicenceSelectDialog.vue'
 import LicenceProjectSelectDialog from '../components/licence/LicenceProjectSelectDialog.vue'
+import PickerTriggerInput from '../components/seal-common/PickerTriggerInput.vue'
 import { useUseLicenceForm } from '../composables/useUseLicenceForm'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 import { formatDateDisplay } from '../utils/date'
 
 const route = useRoute()
@@ -172,6 +189,11 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  applyPendingCount,
+  useTimePendingCount,
+  licencesPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -245,9 +267,5 @@ const useTimeFields = computed<FlowFieldSchema[]>(() => [
 <style scoped lang="scss">
 .use-licence-apply-view {
   width: 100%;
-}
-
-.licence-toolbar {
-  margin-bottom: 10px;
 }
 </style>

@@ -7,10 +7,12 @@
       v-model:show-sel-deal-man-dialog="actionController.selDealManVisible.value"
       v-model:show-rela-proc-dialog="actionController.relaProcVisible.value"
       title="证照转出、借调、注销申请"
-      eyebrow="ADMIN OFFICE"
+      eyebrow="ADMIN SEAL & LICENCE"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -27,7 +29,13 @@
       @print="handlePrint"
     >
       <!-- 区块 01: 流程基础信息 -->
-      <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题自动生成">
+      <FlowSection
+        id="section-base"
+        number="01"
+        title="流程基础信息"
+        subtitle="流程标题自动生成"
+        :status="sectionStatus['section-base']"
+      >
         <FlowFieldGrid
           :model-value="form"
           :fields="baseFields"
@@ -35,7 +43,7 @@
           @update:model-value="handleFormUpdate"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ defWfTitle || '—' }}</span>
+            <span>{{ formatDisplayWfTitle(defWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -46,6 +54,7 @@
         number="02"
         title="申请信息"
         subtitle="申请人、部门与办理类型"
+        :status="sectionStatus['section-apply']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -61,6 +70,7 @@
         number="03"
         title="接收单位信息"
         subtitle="接收单位、联系人与备注说明"
+        :status="sectionStatus['section-receiver']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -76,12 +86,14 @@
         number="04"
         title="证照明细"
         subtitle="从证照信息库勾选证照"
+        :status="sectionStatus['section-licences']"
+        :status-text="licencesPendingCount > 0 ? '待选证照' : '已完成'"
       >
-        <div class="licence-toolbar">
-          <el-button v-if="isFormEdit" type="success" size="small" @click="addLicence">
-            添加
+        <template #extra>
+          <el-button v-if="isFormEdit" type="primary" plain size="small" @click="addLicence">
+            添加证照
           </el-button>
-        </div>
+        </template>
         <LicenceTransferRowsTable
           :rows="licences"
           :is-form-edit="isFormEdit"
@@ -95,6 +107,7 @@
         number="05"
         title="附件区域"
         subtitle="相关证明材料上传与查看"
+        :status="sectionStatus['section-attaches']"
       >
         <OaAttachmentUpload v-model="attaches" :readonly="!isFormEdit" />
       </FlowSection>
@@ -130,6 +143,7 @@ import type { LicenceTransferFormData } from '../types'
 import LicenceTransferRowsTable from '../components/licence/LicenceTransferRowsTable.vue'
 import LicenceSelectDialog from '../components/licence/LicenceSelectDialog.vue'
 import { useLicenceTransferForm } from '../composables/useLicenceTransferForm'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 
 const route = useRoute()
 const {
@@ -143,6 +157,9 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  licencesPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -200,9 +217,5 @@ const receiverFields = computed<FlowFieldSchema[]>(() => [
 <style scoped lang="scss">
 .licence-transfer-apply-view {
   width: 100%;
-}
-
-.licence-toolbar {
-  margin-bottom: 10px;
 }
 </style>

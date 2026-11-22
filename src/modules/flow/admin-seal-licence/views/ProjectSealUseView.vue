@@ -15,7 +15,9 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import type { SealUseFormData } from '../types'
 import CachetProjectSelectDialog from '../components/seal-common/CachetProjectSelectDialog.vue'
+import PickerTriggerInput from '../components/seal-common/PickerTriggerInput.vue'
 import { useProjectSealUseForm } from '../composables/useProjectSealUseForm'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 
 const route = useRoute()
 const {
@@ -25,6 +27,10 @@ const {
   switchType,
   showProjectModal,
   sections,
+  sectionStatus,
+  applyPendingCount,
+  sealPendingCount,
+  saveHint,
   defaultWfTitle,
   flowState,
   isFormEdit,
@@ -49,7 +55,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     span: 2,
     readonly: true,
     rows: 1,
-    placeholder: defaultWfTitle.value
+    placeholder: formatDisplayWfTitle(defaultWfTitle.value)
   }
 ])
 
@@ -62,6 +68,7 @@ const applyFields = computed<FlowFieldSchema[]>(() => {
     {
       key: 'isProject',
       label: '是否与项目关联',
+      type: 'select',
       required: true,
       options: [
         { label: '是', value: '1' },
@@ -115,6 +122,8 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -131,7 +140,13 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
     @print="handlePrint"
   >
     <!-- 区块 01: 流程基础信息 -->
-    <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题">
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程基础信息"
+      subtitle="流程标题"
+      :status="sectionStatus['section-base']"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="baseFields"
@@ -139,13 +154,20 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
         @update:model-value="handleFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defaultWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
 
     <!-- 区块 02: 申请信息 -->
-    <FlowSection id="section-apply" number="02" title="申请信息" subtitle="申请人、部门与项目关联">
+    <FlowSection
+      id="section-apply"
+      number="02"
+      title="申请信息"
+      subtitle="申请人、部门与项目关联"
+      :status="sectionStatus['section-apply']"
+      :status-text="applyPendingCount > 0 ? '待选项目' : '已完成'"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="applyFields"
@@ -156,11 +178,14 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
         <template #field-isProject-readonly>
           <span>{{ form.isProjectName || '—' }}</span>
         </template>
-        <!-- 关联项目名称可编辑态：点击打开选单（旧 :96-98 sel-input） -->
+        <!-- 关联项目名称可编辑态：统一 flex 选择器（旧 :96-98 sel-input） -->
         <template #field-projectName>
-          <div class="sel-input" @click="openProjectModal">
-            <el-input :model-value="form.projectName" placeholder="点击选择项目" readonly />
-          </div>
+          <PickerTriggerInput
+            :model-value="form.projectName"
+            placeholder="点击选择项目"
+            button-text="选择项目"
+            @pick="openProjectModal"
+          />
         </template>
         <template #field-projectName-readonly>
           <span>{{ form.projectName || '—' }}</span>
@@ -169,7 +194,14 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
     </FlowSection>
 
     <!-- 区块 03: 用印信息（公章名称行旧模板注释，保持不渲染） -->
-    <FlowSection id="section-seal" number="03" title="用印信息" subtitle="用途说明与执业印鉴">
+    <FlowSection
+      id="section-seal"
+      number="03"
+      title="用印信息"
+      subtitle="用途说明与执业印鉴"
+      :status="sectionStatus['section-seal']"
+      :status-text="sealPendingCount > 0 ? `待填 ${sealPendingCount} 项` : '已完成'"
+    >
       <FlowFieldGrid
         :model-value="form"
         :fields="sealFields"
@@ -179,7 +211,13 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
     </FlowSection>
 
     <!-- 区块 04: 附件区域 -->
-    <FlowSection id="section-attach" number="04" title="附件区域" subtitle="相关附件上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="04"
+      title="附件区域"
+      subtitle="相关附件上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
   </FlowShell>
@@ -191,14 +229,3 @@ function handleFormUpdate(next: Partial<SealUseFormData>) {
     @cancel="showProjectModal = false"
   />
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

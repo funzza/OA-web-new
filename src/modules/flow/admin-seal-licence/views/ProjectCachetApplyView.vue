@@ -15,6 +15,7 @@ import type { FlowFieldSchema } from '@/flow/types'
 import type { LabCcFormData } from '../types'
 import { useLabProjectCachetForm } from '../composables/useLabProjectCachetForm'
 import { mergeFormUpdate } from '../composables/sealSpecial'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 import LabServiceTypeCheckboxGroup from '../components/seal-special/LabServiceTypeCheckboxGroup.vue'
 
 const route = useRoute()
@@ -26,6 +27,12 @@ const {
   switchType,
   entName,
   sections,
+  sectionStatus,
+  basePendingCount,
+  contractPendingCount,
+  servicePendingCount,
+  attachPendingCount,
+  saveHint,
   defaultWfTitle,
   contractTypeText,
   flowState,
@@ -62,10 +69,9 @@ const contractFields = computed<FlowFieldSchema[]>(() => [
   {
     key: 'projectName',
     label: '项目名称',
-    type: 'textarea',
+    type: 'text',
     span: 2,
     required: true,
-    rows: 1,
     placeholder: '请输入项目名称'
   },
   { key: 'totalServiceFee', label: '检测服务费总额(元)', type: 'number', required: true },
@@ -95,9 +101,12 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="试验室项目合同用章申报审批"
+    eyebrow="ADMIN SEAL & LICENCE"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -129,6 +138,8 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
       number="01"
       title="申报基础信息"
       subtitle="流程标题、申请人与项目负责人"
+      :status="sectionStatus['section-base']"
+      :status-text="basePendingCount > 0 ? `待填 ${basePendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -137,7 +148,9 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
         @update:model-value="onFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defaultWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle)
+          }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -148,6 +161,8 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="合同与项目信息"
       subtitle="项目名称、费用、签订日期与合同类别"
+      :status="sectionStatus['section-contract']"
+      :status-text="contractPendingCount > 0 ? `待填 ${contractPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -184,6 +199,8 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
       number="03"
       title="检测服务项目类别"
       subtitle="勾选本次合同涉及的检测服务类别并填写备注"
+      :status="sectionStatus['section-service']"
+      :status-text="servicePendingCount > 0 ? `待填 ${servicePendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -206,6 +223,8 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
       number="04"
       title="附件区域"
       subtitle="合同及相关材料上传与查看"
+      :status="sectionStatus['section-attach']"
+      :status-text="attachPendingCount > 0 ? '待传附件' : '已完成'"
     >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>

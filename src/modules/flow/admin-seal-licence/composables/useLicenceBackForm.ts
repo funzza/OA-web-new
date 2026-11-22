@@ -23,7 +23,7 @@ import {
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { DictValueOption, LicenceBackFormData, LicenceUseApplyRow } from '../types'
 import { formatDateDisplay, getTodayDateStr } from '../utils/date'
 import {
@@ -34,6 +34,7 @@ import {
   validateLicenceBackForSubmit,
   withLendRowDefaults
 } from './licence-pure'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 /** 证照归还申请表单组合式函数（对齐 useHolidayForm 固定模式） */
 export function useLicenceBackForm() {
@@ -94,6 +95,23 @@ export function useLicenceBackForm() {
       subtitle: '按申请单拉取的待归还证照'
     }
   ]
+
+  const useWfPendingCount = computed(() => (hasNonEmptyValue(form.useWfTitle) ? 0 : 1))
+  const applyPendingCount = computed(() => (hasNonEmptyValue(form.backDate) ? 0 : 1))
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': 'done',
+    'section-usewf': useWfPendingCount.value === 0 ? 'done' : 'todo',
+    'section-apply': applyPendingCount.value === 0 ? 'done' : 'todo',
+    'section-licences': selLicences.value.length > 0 ? 'done' : 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (useWfPendingCount.value > 0) missingLabels.push('证照申请单')
+    if (applyPendingCount.value > 0) missingLabels.push('返还日期')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   /** 未归还原因中文名（旧 changeReason） */
   function findReasonName(value: unknown): string {
@@ -293,6 +311,10 @@ export function useLicenceBackForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    useWfPendingCount,
+    applyPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

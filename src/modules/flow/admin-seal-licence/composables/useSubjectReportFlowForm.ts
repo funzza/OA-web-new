@@ -20,7 +20,7 @@ import {
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type {
   LabDetailProjectItem,
   SubjectReportFormData,
@@ -41,6 +41,7 @@ import {
   buildSubjectReportSavePayload,
   validateSubjectReportSubmitForm
 } from './sealSpecialPayload'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 export function useSubjectReportFlowForm() {
   const route = useRoute()
@@ -90,7 +91,9 @@ export function useSubjectReportFlowForm() {
     filterSubjectReportProjects(projectOptions.value, searchQuery.value)
   )
   const projectPlaceholder = computed(() =>
-    form.projectName !== '' ? String(form.projectName) : '输入关键词筛选   点击右侧箭头展开项目列表'
+    !hasNonEmptyValue(form.projectId) && hasNonEmptyValue(form.projectName)
+      ? String(form.projectName)
+      : '请选择项目（支持输入关键词筛选）'
   )
 
   const sections: FlowSectionItem[] = [
@@ -108,6 +111,32 @@ export function useSubjectReportFlowForm() {
     },
     { id: 'section-attach', number: '03', title: '附件区域', subtitle: '合同报告上传与查看' }
   ]
+
+  const basePendingCount = computed(() => (hasNonEmptyValue(form.client) ? 0 : 1))
+
+  const reportPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.reportCode)) missing += 1
+    if (!hasNonEmptyValue(form.outputTime)) missing += 1
+    return missing
+  })
+
+  const attachPendingCount = computed(() => (attachs.value.length > 0 ? 0 : 1))
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': basePendingCount.value === 0 ? 'done' : 'todo',
+    'section-report': reportPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': attachPendingCount.value === 0 ? 'done' : 'todo'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (!hasNonEmptyValue(form.client)) missingLabels.push('委托单位')
+    if (!hasNonEmptyValue(form.reportCode)) missingLabels.push('报告编号')
+    if (!hasNonEmptyValue(form.outputTime)) missingLabels.push('报告出具日期')
+    if (attachs.value.length === 0) missingLabels.push('合同报告附件')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   /** 依据所选项目重建服务类别下拉项（旧 bindSubjectList :581-657） */
   function rebuildSubjectOptions(projectId: unknown) {
@@ -139,6 +168,7 @@ export function useSubjectReportFlowForm() {
     form.subjectId = ''
     form.projectName = ''
     form.subjectName = ''
+    searchQuery.value = ''
     showEdit.value = true
   }
 
@@ -148,6 +178,7 @@ export function useSubjectReportFlowForm() {
     form.subjectId = ''
     form.projectName = ''
     form.subjectName = ''
+    searchQuery.value = ''
     showEdit.value = false
   }
 
@@ -275,6 +306,11 @@ export function useSubjectReportFlowForm() {
     subjectOptions,
     projectPlaceholder,
     sections,
+    sectionStatus,
+    basePendingCount,
+    reportPendingCount,
+    attachPendingCount,
+    saveHint,
     defaultWfTitle,
     flowState,
     isFormEdit,

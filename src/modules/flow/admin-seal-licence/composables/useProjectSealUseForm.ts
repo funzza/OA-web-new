@@ -18,7 +18,7 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { SealUseFormData, UploadedFileItem } from '../types'
 import { getTodayDateStr } from '../utils/date'
 import {
@@ -28,6 +28,7 @@ import {
   createInitialProjectSealUseForm,
   validateProjectSealUseForSubmit
 } from './sealCommon'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 export function useProjectSealUseForm() {
   const route = useRoute()
@@ -92,6 +93,34 @@ export function useProjectSealUseForm() {
     { id: 'section-seal', number: '03', title: '用印信息', subtitle: '用途说明与执业印鉴' },
     { id: 'section-attach', number: '04', title: '附件区域', subtitle: '相关附件上传与查看' }
   ]
+
+  const hasProjectSelected = computed(
+    () => hasNonEmptyValue(form.projectName) && hasNonEmptyValue(form.bidId)
+  )
+
+  const applyPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.isProject)) missing += 1
+    if (String(form.isProject) === '1' && !hasProjectSelected.value) missing += 1
+    return missing
+  })
+
+  const sealPendingCount = computed(() => (hasNonEmptyValue(form.useDesc) ? 0 : 1))
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': 'done',
+    'section-apply': applyPendingCount.value === 0 ? 'done' : 'todo',
+    'section-seal': sealPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (!hasNonEmptyValue(form.isProject)) missingLabels.push('是否与项目关联')
+    if (String(form.isProject) === '1' && !hasProjectSelected.value) missingLabels.push('关联项目')
+    if (!hasNonEmptyValue(form.useDesc)) missingLabels.push('用途说明')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   /* ---------------- 初始化与详情回填（旧 :415-478） ---------------- */
 
@@ -223,6 +252,10 @@ export function useProjectSealUseForm() {
     switchType,
     showProjectModal,
     sections,
+    sectionStatus,
+    applyPendingCount,
+    sealPendingCount,
+    saveHint,
     defaultWfTitle,
     flowState,
     isFormEdit,

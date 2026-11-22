@@ -7,10 +7,12 @@
       v-model:show-sel-deal-man-dialog="actionController.selDealManVisible.value"
       v-model:show-rela-proc-dialog="actionController.relaProcVisible.value"
       title="证照返还申请单"
-      eyebrow="ADMIN OFFICE"
+      eyebrow="ADMIN SEAL & LICENCE"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -27,7 +29,13 @@
       @print="handlePrint"
     >
       <!-- 区块 01: 流程基础信息 -->
-      <FlowSection id="section-base" number="01" title="流程基础信息" subtitle="流程标题自动生成">
+      <FlowSection
+        id="section-base"
+        number="01"
+        title="流程基础信息"
+        subtitle="流程标题自动生成"
+        :status="sectionStatus['section-base']"
+      >
         <FlowFieldGrid
           :model-value="form"
           :fields="baseFields"
@@ -35,7 +43,7 @@
           @update:model-value="handleFormUpdate"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ defWfTitle || '—' }}</span>
+            <span>{{ formatDisplayWfTitle(defWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -46,6 +54,8 @@
         number="02"
         title="证照申请单"
         subtitle="选择待归还的证照申请单"
+        :status="sectionStatus['section-usewf']"
+        :status-text="useWfPendingCount > 0 ? '待选申请单' : '已完成'"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -53,11 +63,14 @@
           :is-form-edit="isFormEdit"
           @update:model-value="handleFormUpdate"
         >
-          <!-- 证照申请单：编辑态点击选单（旧 sel-input） -->
+          <!-- 证照申请单：编辑态点击选单（统一 flex 选择器） -->
           <template #field-useWfTitle>
-            <div class="sel-input" @click="showApplyModal = true">
-              <el-input :model-value="form.useWfTitle" placeholder="点击选择证照申请单" readonly />
-            </div>
+            <PickerTriggerInput
+              :model-value="form.useWfTitle"
+              placeholder="点击选择证照申请单"
+              button-text="选择申请单"
+              @pick="showApplyModal = true"
+            />
           </template>
           <template #field-useWfTitle-readonly>
             <span>{{ form.useWfTitle || '—' }}</span>
@@ -71,6 +84,8 @@
         number="03"
         title="申请信息"
         subtitle="申请人、部门与返还日期"
+        :status="sectionStatus['section-apply']"
+        :status-text="applyPendingCount > 0 ? '待填返还日期' : '已完成'"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -99,6 +114,7 @@
         number="04"
         title="证照清单"
         subtitle="按申请单拉取的待归还证照"
+        :status="sectionStatus['section-licences']"
       >
         <LicenceBackRowsTable
           :rows="selLicences"
@@ -145,7 +161,9 @@ import type { LicenceBackFormData } from '../types'
 import LicenceBackRowsTable from '../components/licence/LicenceBackRowsTable.vue'
 import LicenceApplyGrid from '../components/licence/LicenceApplyGrid.vue'
 import LicenceBackReasonDialog from '../components/licence/LicenceBackReasonDialog.vue'
+import PickerTriggerInput from '../components/seal-common/PickerTriggerInput.vue'
 import { useLicenceBackForm } from '../composables/useLicenceBackForm'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 import { formatDateDisplay } from '../utils/date'
 
 const route = useRoute()
@@ -159,6 +177,10 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  useWfPendingCount,
+  applyPendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -209,9 +231,5 @@ const applyFields = computed<FlowFieldSchema[]>(() => [
 <style scoped lang="scss">
 .licence-back-apply-view {
   width: 100%;
-}
-
-.sel-input {
-  cursor: pointer;
 }
 </style>

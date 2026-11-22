@@ -23,12 +23,11 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { PccRecordFormData } from '../types'
 import { getTodayDateStr } from '../utils/date'
 import {
   applyPccRecordDetail,
-  buildContractCachetFormTitle,
   buildContractCachetRemarkTitle,
   buildContractCachetWfTitle,
   buildPccRecordPayload,
@@ -36,6 +35,7 @@ import {
   shouldShowProjectPriceTip,
   validateContractCachetForSubmit
 } from './sealCommon'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 /** 用表说明 5 条固定文案（旧 ContractCachetApply.vue:164-172） */
 export const CONTRACT_CACHET_INSTRUCTIONS: readonly string[] = [
@@ -88,8 +88,13 @@ export function useContractCachetForm() {
 
   const remarkTitle = computed(() => buildContractCachetRemarkTitle(route.query.branch))
 
-  /** 页面大标题：企业名 + 表名（旧 :33-34） */
-  const formTitle = computed(() => buildContractCachetFormTitle(form.entName, remarkTitle.value))
+  /** 页头眉标：统一英文分类 + 单位名称（避免公司名挤进 h1 两行） */
+  const formEyebrow = computed(() =>
+    form.entName ? `ADMIN SEAL & LICENCE · ${form.entName}` : 'ADMIN SEAL & LICENCE'
+  )
+
+  /** 页面大标题：聚焦核心表名（含范本后缀，无生硬换行） */
+  const formTitle = computed(() => `工程项目合同用章申报审批备案表${remarkTitle.value}`)
 
   const defaultWfTitle = computed(() =>
     buildContractCachetWfTitle({
@@ -139,6 +144,40 @@ export function useContractCachetForm() {
     },
     { id: 'section-attach', number: '04', title: '附件区域', subtitle: '相关附件上传与查看' }
   ]
+
+  const applyPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.isProject)) missing += 1
+    if (!hasNonEmptyValue(form.projectPrice)) missing += 1
+    return missing
+  })
+
+  const contractPendingCount = computed(() => {
+    let missing = 0
+    if (String(form.isProject) === '1' && !hasNonEmptyValue(form.projectName)) missing += 1
+    if (!hasNonEmptyValue(form.contractor)) missing += 1
+    if (!hasNonEmptyValue(form.signatory)) missing += 1
+    return missing
+  })
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': 'done',
+    'section-apply': applyPendingCount.value === 0 ? 'done' : 'todo',
+    'section-contract': contractPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (!hasNonEmptyValue(form.isProject)) missingLabels.push('是否与项目关联')
+    if (!hasNonEmptyValue(form.projectPrice)) missingLabels.push('合同价(万元)')
+    if (String(form.isProject) === '1' && !hasNonEmptyValue(form.projectName)) {
+      missingLabels.push('项目名称')
+    }
+    if (!hasNonEmptyValue(form.contractor)) missingLabels.push('承包人')
+    if (!hasNonEmptyValue(form.signatory)) missingLabels.push('合同签约方')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   /* ---------------- 初始化与详情回填（旧 :448-515） ---------------- */
 
@@ -269,6 +308,11 @@ export function useContractCachetForm() {
     switchType,
     showProjectModal,
     sections,
+    sectionStatus,
+    applyPendingCount,
+    contractPendingCount,
+    saveHint,
+    formEyebrow,
     formTitle,
     remarkTitle,
     defaultWfTitle,

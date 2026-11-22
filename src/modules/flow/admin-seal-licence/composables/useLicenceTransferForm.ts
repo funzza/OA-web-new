@@ -21,7 +21,7 @@ import {
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { LicenceTransferFormData, LicenceTransferTypeOption, UploadedFileItem } from '../types'
 import { formatDateDisplay, getTodayDateStr } from '../utils/date'
 import {
@@ -32,6 +32,7 @@ import {
   validateLicenceTransferForSubmit,
   withTransferRowDefaults
 } from './licence-pure'
+import { resolveSealLicenceSaveHint } from './formProgress'
 
 /** 办理类型下拉项（旧 LicenceTransferApply.vue:396-401 typeOptions） */
 export const LICENCE_TRANSFER_TYPE_OPTIONS: LicenceTransferTypeOption[] = [
@@ -96,6 +97,21 @@ export function useLicenceTransferForm() {
     { id: 'section-licences', number: '04', title: '证照明细', subtitle: '从证照信息库勾选证照' },
     { id: 'section-attaches', number: '05', title: '附件区域', subtitle: '相关证明材料上传与查看' }
   ]
+
+  const licencesPendingCount = computed(() => (licences.value.length > 0 ? 0 : 1))
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': 'done',
+    'section-apply': 'done',
+    'section-receiver': 'optional',
+    'section-licences': licencesPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attaches': 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels = licencesPendingCount.value > 0 ? ['证照明细'] : []
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   /** 详情回填：按字段名显式赋值（禁止旧式 hasOwnProperty 遍历） */
   function applyDetail(detail: LicenceTransferDetail) {
@@ -271,6 +287,9 @@ export function useLicenceTransferForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    licencesPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

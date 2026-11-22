@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /**
- * 检测业务报告出具审批：项目名称双模式控件（下拉选择 / 手动输入）
+ * 检测业务报告出具审批：项目名称双模式控件（原生可搜索下拉 / 手动输入）
  * 对照旧前端：admin_office/ProjectCachetSubjectReport.vue:75-94,471-473,944-957
  * - 默认为下拉选择模式；「手动输入」按钮切文本输入、「下拉选择」按钮切回下拉，
  *   切换时由调用方清空 projectId/subjectId/projectName/subjectName
- * - 下拉模式下以搜索输入框叠加项目下拉（旧 :81-83 的 input + select 叠加实现），
- *   搜索词过滤规则为 text.split(query).length > 1（旧 filterOptions :460-470）
+ * - 使用原生 el-select filterable + :filter-method 承接旧前端关键词筛选
+ *   （搜索词过滤规则沿用父级 filterSubjectReportProjects：text.split(query).length > 1），
+ *   彻底消除旧版双输入框叠加导致的占位符重叠乱码与下拉无法展开问题
  */
 import { computed } from 'vue'
 import type { SubjectReportProjectOption } from '../../types'
@@ -25,7 +26,7 @@ const props = withDefaults(
     projectName: '',
     searchQuery: '',
     projectOptions: () => [],
-    placeholder: '输入关键词筛选   点击右侧箭头展开项目列表',
+    placeholder: '请选择项目（支持输入关键词筛选）',
     isFormEdit: false,
     manualMode: false
   }
@@ -45,10 +46,21 @@ const selectValue = computed<string | number | undefined>(() => {
   return raw === '' || raw === null || raw === undefined ? undefined : raw
 })
 
+function handleFilter(query: string) {
+  emit('update:searchQuery', query ?? '')
+}
+
+function onVisibleChange(visible: boolean) {
+  if (!visible && props.searchQuery) {
+    emit('update:searchQuery', '')
+  }
+}
+
 function onSelectChange(val: string | number | null | undefined) {
   const next = (val ?? '') as string | number
   emit('update:projectId', next)
   emit('change', next)
+  emit('update:searchQuery', '')
 }
 </script>
 
@@ -60,35 +72,47 @@ function onSelectChange(val: string | number | null | undefined) {
       :model-value="projectName"
       :readonly="!isFormEdit"
       placeholder="请输入项目名称"
+      class="project-control"
       @update:model-value="(val) => emit('update:projectName', String(val ?? ''))"
     />
-    <!-- 下拉选择模式：搜索输入框叠加项目下拉 -->
-    <div v-else class="project-search-select">
-      <el-select
-        :model-value="selectValue"
-        placeholder="请选择项目"
-        clearable
-        class="project-select"
-        @update:model-value="onSelectChange"
-      >
-        <el-option
-          v-for="opt in projectOptions"
-          :key="String(opt.value)"
-          :label="opt.text"
-          :value="opt.value"
-        />
-      </el-select>
-      <el-input
-        :model-value="searchQuery"
-        :placeholder="placeholder"
-        class="search-overlay-input"
-        @update:model-value="(val) => emit('update:searchQuery', String(val ?? ''))"
+    <!-- 下拉选择模式：单一原生可筛选 el-select -->
+    <el-select
+      v-else
+      :model-value="selectValue"
+      :placeholder="placeholder"
+      filterable
+      :filter-method="handleFilter"
+      clearable
+      :disabled="!isFormEdit"
+      class="project-control project-select"
+      @update:model-value="onSelectChange"
+      @visible-change="onVisibleChange"
+    >
+      <el-option
+        v-for="opt in projectOptions"
+        :key="String(opt.value)"
+        :label="opt.text"
+        :value="opt.value"
       />
-    </div>
-    <el-button v-if="!manualMode" :disabled="!isFormEdit" @click="emit('toggleManual')">
+    </el-select>
+    <el-button
+      v-if="!manualMode"
+      plain
+      :disabled="!isFormEdit"
+      class="mode-toggle-btn"
+      @click="emit('toggleManual')"
+    >
       手动输入
     </el-button>
-    <el-button v-else :disabled="!isFormEdit" @click="emit('toggleSelect')">下拉选择</el-button>
+    <el-button
+      v-else
+      plain
+      :disabled="!isFormEdit"
+      class="mode-toggle-btn"
+      @click="emit('toggleSelect')"
+    >
+      下拉选择
+    </el-button>
   </div>
 </template>
 
@@ -99,27 +123,13 @@ function onSelectChange(val: string | number | null | undefined) {
   gap: 8px;
   width: 100%;
 
-  .project-search-select {
-    position: relative;
+  .project-control {
     flex: 1;
     min-width: 0;
+  }
 
-    .project-select {
-      width: 100%;
-    }
-
-    /* 搜索输入框叠加在下拉左侧（旧 :81-83 同款叠加实现），仅承载搜索词与提示文案 */
-    .search-overlay-input {
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: calc(100% - 40px);
-
-      :deep(.el-input__wrapper) {
-        box-shadow: none;
-        background-color: transparent;
-      }
-    }
+  .mode-toggle-btn {
+    flex: none;
   }
 }
 </style>

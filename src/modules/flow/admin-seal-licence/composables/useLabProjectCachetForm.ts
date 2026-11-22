@@ -14,7 +14,7 @@ import { getLabInfoApi, saveLabApi, submitLabApi } from '@/api/flow/admin-seal-l
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { LabCcFormData, UploadedFileItem } from '../types'
 import { formatDateDisplay, getTodayDateStr } from '../utils/date'
 import {
@@ -26,6 +26,7 @@ import {
   type LabServiceItem
 } from './sealSpecial'
 import { buildLabSavePayload, validateLabSubmitForm } from './sealSpecialPayload'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 export function useLabProjectCachetForm() {
   const route = useRoute()
@@ -88,6 +89,50 @@ export function useLabProjectCachetForm() {
     },
     { id: 'section-attach', number: '04', title: '附件区域', subtitle: '合同及相关材料上传与查看' }
   ]
+
+  const basePendingCount = computed(() => (hasNonEmptyValue(form.projectLeader) ? 0 : 1))
+
+  const contractPendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.projectName)) missing += 1
+    if (!hasNonEmptyValue(form.totalServiceFee)) missing += 1
+    if (!hasNonEmptyValue(form.payType)) missing += 1
+    if (!hasNonEmptyValue(form.projectAddr)) missing += 1
+    if (!hasNonEmptyValue(form.dateContract)) missing += 1
+    if (!hasNonEmptyValue(form.contractType)) missing += 1
+    return missing
+  })
+
+  const servicePendingCount = computed(() => {
+    let missing = 0
+    if (itemService.value.length === 0) missing += 1
+    if (!hasNonEmptyValue(form.projectContents)) missing += 1
+    return missing
+  })
+
+  const attachPendingCount = computed(() => (attachs.value.length > 0 ? 0 : 1))
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': basePendingCount.value === 0 ? 'done' : 'todo',
+    'section-contract': contractPendingCount.value === 0 ? 'done' : 'todo',
+    'section-service': servicePendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': attachPendingCount.value === 0 ? 'done' : 'todo'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (!hasNonEmptyValue(form.projectLeader)) missingLabels.push('项目负责人')
+    if (!hasNonEmptyValue(form.projectName)) missingLabels.push('项目名称')
+    if (!hasNonEmptyValue(form.totalServiceFee)) missingLabels.push('检测服务费总额')
+    if (!hasNonEmptyValue(form.payType)) missingLabels.push('支付方式')
+    if (!hasNonEmptyValue(form.projectAddr)) missingLabels.push('项目地址')
+    if (!hasNonEmptyValue(form.dateContract)) missingLabels.push('合同签订日期')
+    if (!hasNonEmptyValue(form.contractType)) missingLabels.push('合同类别')
+    if (itemService.value.length === 0) missingLabels.push('检测服务项目类别')
+    if (!hasNonEmptyValue(form.projectContents)) missingLabels.push('备注')
+    if (attachs.value.length === 0) missingLabels.push('合同附件')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   /** 详情回填（旧 getLabCC :514-548） */
   async function loadDetail() {
@@ -218,6 +263,12 @@ export function useLabProjectCachetForm() {
     switchType,
     entName,
     sections,
+    sectionStatus,
+    basePendingCount,
+    contractPendingCount,
+    servicePendingCount,
+    attachPendingCount,
+    saveHint,
     defaultWfTitle,
     contractTypeText,
     flowState,

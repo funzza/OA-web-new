@@ -21,7 +21,7 @@ import {
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { LicenceUseFormData } from '../types'
 import { formatDateDisplay, getTodayDateStr } from '../utils/date'
 import {
@@ -33,6 +33,7 @@ import {
   toFormDateValue,
   validateLicenceUseForSubmit
 } from './licence-pure'
+import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
 /** 证照使用申请表单组合式函数（对齐 useHolidayForm 固定模式） */
 export function useUseLicenceForm() {
@@ -99,6 +100,39 @@ export function useUseLicenceForm() {
       subtitle: '从证照信息库勾选用证照'
     }
   ]
+
+  const applyPendingCount = computed(() =>
+    String(form.isProject) === '1' && !hasNonEmptyValue(form.projectName) ? 1 : 0
+  )
+
+  const useTimePendingCount = computed(() => {
+    let missing = 0
+    if (!hasNonEmptyValue(form.useTime)) missing += 1
+    if (!hasNonEmptyValue(form.backTime)) missing += 1
+    if (!hasNonEmptyValue(form.useDay)) missing += 1
+    if (!hasNonEmptyValue(form.useDesc)) missing += 1
+    return missing
+  })
+
+  const licencesPendingCount = computed(() => (licences.value.length > 0 ? 0 : 1))
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': 'done',
+    'section-apply': applyPendingCount.value === 0 ? 'done' : 'todo',
+    'section-usetime': useTimePendingCount.value === 0 ? 'done' : 'todo',
+    'section-licences': licencesPendingCount.value === 0 ? 'done' : 'todo'
+  }))
+
+  const saveHint = computed(() => {
+    const missingLabels: string[] = []
+    if (applyPendingCount.value > 0) missingLabels.push('关联项目')
+    if (!hasNonEmptyValue(form.useTime)) missingLabels.push('拿证时间')
+    if (!hasNonEmptyValue(form.backTime)) missingLabels.push('预计还证时间')
+    if (!hasNonEmptyValue(form.useDay)) missingLabels.push('借证天数')
+    if (!hasNonEmptyValue(form.useDesc)) missingLabels.push('用途说明')
+    if (licencesPendingCount.value > 0) missingLabels.push('申请证照清单')
+    return resolveSealLicenceSaveHint(flowState.value, missingLabels)
+  })
 
   // 旧 ok computed 边输入边算：编辑态下自动维护流程标题（新建即有值）
   watch(
@@ -323,6 +357,11 @@ export function useUseLicenceForm() {
     opinion,
     switchType,
     sections,
+    sectionStatus,
+    applyPendingCount,
+    useTimePendingCount,
+    licencesPendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

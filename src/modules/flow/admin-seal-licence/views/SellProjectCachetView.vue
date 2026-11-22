@@ -15,6 +15,7 @@ import type { FlowFieldSchema } from '@/flow/types'
 import type { ProjectCachetFormData } from '../types'
 import { useSellProjectCachetForm } from '../composables/useSellProjectCachetForm'
 import { mergeFormUpdate } from '../composables/sealSpecial'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 import SellWanAmountTipDialog from '../components/seal-special/SellWanAmountTipDialog.vue'
 
 const route = useRoute()
@@ -30,6 +31,12 @@ const {
   isProjectContract,
   typeLabels,
   sections,
+  sectionStatus,
+  basePendingCount,
+  contractPendingCount,
+  outAccountPendingCount,
+  inAccountPendingCount,
+  saveHint,
   defaultWfTitle,
   flowState,
   isFormEdit,
@@ -56,9 +63,8 @@ const baseFields = computed<FlowFieldSchema[]>(() => {
     {
       key: 'projectName',
       label: '项目名称',
-      type: 'textarea',
+      type: 'text',
       span: isProjectContract.value ? 2 : 1,
-      rows: 1,
       required: true,
       placeholder: '请输入项目名称'
     }
@@ -153,9 +159,12 @@ const inAccountFields: FlowFieldSchema[] = [
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     :title="formTitle"
+    eyebrow="ADMIN SEAL & LICENCE"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -182,6 +191,8 @@ const inAccountFields: FlowFieldSchema[] = [
       number="01"
       title="申报基础信息"
       subtitle="流程标题、合同价与项目名称"
+      :status="sectionStatus['section-base']"
+      :status-text="basePendingCount > 0 ? `待填 ${basePendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -190,26 +201,26 @@ const inAccountFields: FlowFieldSchema[] = [
         @update:model-value="onFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defaultWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle)
+          }}</span>
         </template>
-        <!-- 合同类目：字典下拉 + 只读类目名称（旧 :77-81） -->
+        <!-- 合同类目：编辑态仅渲染字典下拉，消除多余重复文本与孤立 — -->
         <template #field-contractType>
-          <div class="contract-type-cell">
-            <el-select
-              :model-value="form.contractType"
-              placeholder="请选择合同类目"
-              clearable
-              @update:model-value="handleContractTypeChange"
-            >
-              <el-option
-                v-for="opt in contractCategoryOptions"
-                :key="String(opt.value)"
-                :label="opt.label"
-                :value="opt.value"
-              />
-            </el-select>
-            <span class="contract-type-name">{{ form.contractTypeName || '—' }}</span>
-          </div>
+          <el-select
+            :model-value="form.contractType"
+            placeholder="请选择合同类目"
+            clearable
+            style="width: 100%"
+            @update:model-value="handleContractTypeChange"
+          >
+            <el-option
+              v-for="opt in contractCategoryOptions"
+              :key="String(opt.value)"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
         </template>
         <template #field-contractType-readonly>
           <span>{{ form.contractTypeName || '—' }}</span>
@@ -223,6 +234,8 @@ const inAccountFields: FlowFieldSchema[] = [
       number="02"
       title="合同与申报信息"
       subtitle="合同概况、申报理由与签约信息"
+      :status="sectionStatus['section-contract']"
+      :status-text="contractPendingCount > 0 ? `待填 ${contractPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -238,6 +251,8 @@ const inAccountFields: FlowFieldSchema[] = [
       number="03"
       title="转出账户信息"
       subtitle="转出账户、转款日期与转款金额"
+      :status="sectionStatus['section-out-account']"
+      :status-text="outAccountPendingCount > 0 ? `待填 ${outAccountPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -253,6 +268,8 @@ const inAccountFields: FlowFieldSchema[] = [
       number="04"
       title="转入账户信息"
       subtitle="转入账户名称、账号与开户行"
+      :status="sectionStatus['section-in-account']"
+      :status-text="inAccountPendingCount > 0 ? `待填 ${inAccountPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -268,6 +285,7 @@ const inAccountFields: FlowFieldSchema[] = [
       number="05"
       title="附件区域"
       subtitle="合同及相关材料上传与查看"
+      :status="sectionStatus['section-attach']"
     >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
@@ -277,25 +295,3 @@ const inAccountFields: FlowFieldSchema[] = [
   <SellWanAmountTipDialog v-model="contractPriceTipVisible" />
   <SellWanAmountTipDialog v-model="outMoneyTipVisible" />
 </template>
-
-<style scoped lang="scss">
-.contract-type-cell {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-
-  :deep(.el-select) {
-    flex: 1;
-    min-width: 0;
-  }
-}
-
-.contract-type-name {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--font-size-small);
-  color: var(--readonly-text);
-  word-break: break-all;
-}
-</style>

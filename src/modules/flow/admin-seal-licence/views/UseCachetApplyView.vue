@@ -17,7 +17,9 @@ import type { CheckCardOption } from '@/components/form/sealShape'
 import type { FlowFieldSchema } from '@/flow/types'
 import type { SealUseFormData } from '../types'
 import BuildProjectSelectDialog from '../components/seal-common/BuildProjectSelectDialog.vue'
+import PickerTriggerInput from '../components/seal-common/PickerTriggerInput.vue'
 import { useUseCachetForm } from '../composables/useUseCachetForm'
+import { formatDisplayWfTitle } from '../composables/formProgress'
 
 const route = useRoute()
 const {
@@ -58,7 +60,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     span: 2,
     readonly: true,
     rows: 1,
-    placeholder: defaultWfTitle.value
+    placeholder: formatDisplayWfTitle(defaultWfTitle.value)
   },
   { key: 'isHide', label: '隐私程度', slotName: 'field-isHide' }
 ])
@@ -197,7 +199,7 @@ function onSealDescsChange(val: Array<string | number>) {
         @update:model-value="handleFormUpdate"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defaultWfTitle }}</span>
+          <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
         </template>
         <!-- 隐私程度可编辑态：清爽分段单选（旧 :45-55 radio 公开/隐私） -->
         <template #field-isHide>
@@ -245,11 +247,14 @@ function onSealDescsChange(val: Array<string | number>) {
         :is-form-edit="isFormEdit"
         @update:model-value="handleFormUpdate"
       >
-        <!-- 关联项目名称可编辑态：点击打开选单（旧 :85-87 sel-input） -->
+        <!-- 关联项目名称可编辑态：统一 flex 选择器（旧 :85-87 sel-input） -->
         <template #field-projectName>
-          <div class="sel-input" @click="openProjectModal">
-            <el-input :model-value="form.projectName" placeholder="点击选择项目" readonly />
-          </div>
+          <PickerTriggerInput
+            :model-value="form.projectName"
+            placeholder="点击选择项目"
+            button-text="选择项目"
+            @pick="openProjectModal"
+          />
         </template>
         <template #field-projectName-readonly>
           <span>{{ form.projectName || '—' }}</span>
@@ -329,15 +334,6 @@ function onSealDescsChange(val: Array<string | number>) {
 </template>
 
 <style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-
 .hide-segmented {
   display: inline-flex;
   align-items: center;
