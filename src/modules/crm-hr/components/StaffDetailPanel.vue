@@ -82,7 +82,7 @@ const detailForm = reactive(props.detailForm)
     <div class="detail-card">
       <div class="panel-toolbar">
         <span class="panel-title">详细信息</span>
-        <el-button type="success" size="small" @click="emit('save-detail')">保存</el-button>
+        <el-button type="primary" size="small" @click="emit('save-detail')">保存</el-button>
       </div>
 
       <el-form label-width="140px" class="detail-form">

@@ -326,10 +326,14 @@ describe('useTrainingManage：双栏联动与增删改（LI-094）', () => {
     expect(vm.recordQuery.pageNo).toBe(1)
   })
 
-  it('左右栏分页变更写入各自 query 并重载；接口异常时列表降级为空', async () => {
+  it('左右栏分页变更：切 pageSize 归第 1 页、同页容量切页保留 pageNo；接口异常降级为空', async () => {
     const vm = useTrainingManage()
     await vm.handlePlanPaginationChange({ pageNo: 2, pageSize: 20 })
+    expect(mocked.pageTrainPlanApi).toHaveBeenLastCalledWith({ pageNo: 1, pageSize: 20 })
+    await vm.handlePlanPaginationChange({ pageNo: 2, pageSize: 20 })
     expect(mocked.pageTrainPlanApi).toHaveBeenLastCalledWith({ pageNo: 2, pageSize: 20 })
+    await vm.handleRecordPaginationChange({ pageNo: 3, pageSize: 20 })
+    expect(mocked.pageTrainRecordApi).toHaveBeenLastCalledWith({ pageNo: 1, pageSize: 20 })
     await vm.handleRecordPaginationChange({ pageNo: 3, pageSize: 20 })
     expect(mocked.pageTrainRecordApi).toHaveBeenLastCalledWith({ pageNo: 3, pageSize: 20 })
     mocked.pageTrainPlanApi.mockRejectedValueOnce(new Error('network'))

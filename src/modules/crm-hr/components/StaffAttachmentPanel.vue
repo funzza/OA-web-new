@@ -81,7 +81,7 @@ function toAttachItems(items: UploadedFileItem[]): StaffFileAttachItem[] {
     <div class="panel-toolbar">
       <span class="panel-title">人员附件</span>
       <div class="toolbar-actions">
-        <el-button type="success" size="small" @click="openTypeDialog">附件类型</el-button>
+        <el-button size="small" @click="openTypeDialog">附件类型</el-button>
         <el-button type="primary" size="small" @click="emit('save')">保存</el-button>
       </div>
     </div>

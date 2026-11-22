@@ -40,9 +40,10 @@ defineExpose({ tableRef })
     <div class="panel-toolbar">
       <span class="panel-title">职务类型</span>
       <div class="toolbar-actions">
-        <el-button type="success" :icon="Plus" size="small" @click="emit('add')">添加</el-button>
+        <el-button type="primary" :icon="Plus" size="small" @click="emit('add')">添加</el-button>
         <el-button
           type="danger"
+          plain
           :icon="Delete"
           size="small"
           :disabled="selectedRows.length === 0"
@@ -97,25 +98,39 @@ defineExpose({ tableRef })
 <style scoped lang="scss">
 .duty-panel {
   height: 100%;
+  min-width: 0;
+
+  :deep(.table-pagination .el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
 }
 
 .panel-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
 
   .panel-title {
     font-size: var(--font-size-base);
     font-weight: 600;
     color: var(--text);
+    white-space: nowrap;
   }
 
   .toolbar-actions {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
+
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
   }
 }
 </style>

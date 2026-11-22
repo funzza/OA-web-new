@@ -108,13 +108,13 @@ export function useDutyManage() {
   }
 
   function handleCatePaginationChange(params: { pageNo: number; pageSize: number }) {
-    cateQuery.pageNo = params.pageNo
+    cateQuery.pageNo = params.pageSize !== cateQuery.pageSize ? 1 : params.pageNo
     cateQuery.pageSize = params.pageSize
     loadCateData()
   }
 
   function handlePostPaginationChange(params: { pageNo: number; pageSize: number }) {
-    postQuery.pageNo = params.pageNo
+    postQuery.pageNo = params.pageSize !== postQuery.pageSize ? 1 : params.pageNo
     postQuery.pageSize = params.pageSize
     loadPostData()
   }

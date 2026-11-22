@@ -47,17 +47,8 @@ export function useRosterManage() {
   }
 
   function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-    query.pageNo = params.pageNo
+    query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
     query.pageSize = params.pageSize
-    loadData()
-  }
-
-  /** 页码跳转（旧 goToCurrPage:436-439） */
-  function goToPage(page: number) {
-    if (!Number.isFinite(page) || page < 1) {
-      return
-    }
-    query.pageNo = page
     loadData()
   }
 
@@ -107,7 +98,6 @@ export function useRosterManage() {
     exporting,
     loadData,
     handlePaginationChange,
-    goToPage,
     handleImport,
     handleExport
   }

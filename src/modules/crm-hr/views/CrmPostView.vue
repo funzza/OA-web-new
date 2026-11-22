@@ -56,6 +56,7 @@ onMounted(() => {
         <el-button type="primary" :icon="Plus" @click="handleAdd">添加</el-button>
         <el-button
           type="danger"
+          plain
           :icon="Delete"
           :disabled="selectedRows.length === 0"
           @click="handleBatch('delete')"
@@ -63,7 +64,8 @@ onMounted(() => {
           批量删除
         </el-button>
         <el-button
-          type="warning"
+          type="success"
+          plain
           :icon="Check"
           :disabled="selectedRows.length === 0"
           @click="handleBatch('enable')"
@@ -71,7 +73,8 @@ onMounted(() => {
           批量启用
         </el-button>
         <el-button
-          type="success"
+          type="warning"
+          plain
           :icon="Close"
           :disabled="selectedRows.length === 0"
           @click="handleBatch('disable')"

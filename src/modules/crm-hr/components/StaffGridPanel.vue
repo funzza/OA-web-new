@@ -70,7 +70,7 @@ defineExpose({ tableRef })
           @keyup.enter="emit('search')"
         />
       </el-form-item>
-      <el-form-item label="只显示有效员工：">
+      <el-form-item>
         <el-checkbox
           :model-value="onlyValid"
           @update:model-value="(val) => emit('update:only-valid', Boolean(val))"
@@ -99,6 +99,7 @@ defineExpose({ tableRef })
         </el-button>
         <el-button
           type="danger"
+          plain
           :icon="Delete"
           :disabled="selectedRows.length === 0 || crossEnterprise"
           @click="emit('batch', 'delete')"
@@ -106,7 +107,8 @@ defineExpose({ tableRef })
           批量删除
         </el-button>
         <el-button
-          type="warning"
+          type="success"
+          plain
           :icon="Check"
           :disabled="selectedRows.length === 0 || crossEnterprise"
           @click="emit('batch', 'enable')"
@@ -114,7 +116,8 @@ defineExpose({ tableRef })
           批量启用
         </el-button>
         <el-button
-          type="success"
+          type="warning"
+          plain
           :icon="Close"
           :disabled="selectedRows.length === 0 || crossEnterprise"
           @click="emit('batch', 'disable')"

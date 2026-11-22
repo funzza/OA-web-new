@@ -71,7 +71,7 @@ export function useStaffState() {
   }
 
   function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-    query.pageNo = params.pageNo
+    query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
     query.pageSize = params.pageSize
     loadData()
   }

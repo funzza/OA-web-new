@@ -125,14 +125,18 @@ onMounted(() => {
 
 .duty-panels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
   gap: 16px;
   align-items: start;
 }
 
+.duty-panel-item {
+  min-width: 0;
+}
+
 @media (max-width: 992px) {
   .duty-panels {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

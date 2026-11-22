@@ -114,7 +114,7 @@ export function useContractTemplate() {
   }
 
   function handleTplPaginationChange(params: { pageNo: number; pageSize: number }) {
-    tplQuery.pageNo = params.pageNo
+    tplQuery.pageNo = params.pageSize !== tplQuery.pageSize ? 1 : params.pageNo
     tplQuery.pageSize = params.pageSize
     loadTplData()
   }

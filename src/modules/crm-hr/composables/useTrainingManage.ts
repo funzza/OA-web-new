@@ -119,13 +119,13 @@ export function useTrainingManage() {
   }
 
   function handlePlanPaginationChange(params: PaginationParams) {
-    planQuery.pageNo = params.pageNo
+    planQuery.pageNo = params.pageSize !== planQuery.pageSize ? 1 : params.pageNo
     planQuery.pageSize = params.pageSize
     loadPlanData()
   }
 
   function handleRecordPaginationChange(params: PaginationParams) {
-    recordQuery.pageNo = params.pageNo
+    recordQuery.pageNo = params.pageSize !== recordQuery.pageSize ? 1 : params.pageNo
     recordQuery.pageSize = params.pageSize
     loadRecordData()
   }

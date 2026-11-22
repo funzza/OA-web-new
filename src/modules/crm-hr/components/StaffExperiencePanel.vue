@@ -58,7 +58,9 @@ const rows = computed<Array<StaffPrecvItem | StaffProjectItem | StaffEducationIt
     <div class="panel-toolbar">
       <span class="panel-title">{{ label }}</span>
       <div class="toolbar-actions">
-        <el-button type="success" size="small" :icon="Plus" @click="emit('add')">添加</el-button>
+        <el-button type="primary" plain size="small" :icon="Plus" @click="emit('add')"
+          >添加</el-button
+        >
         <el-button type="primary" size="small" @click="emit('save')">保存</el-button>
       </div>
     </div>

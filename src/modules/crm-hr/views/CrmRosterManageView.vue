@@ -23,13 +23,9 @@ const {
   exporting,
   loadData,
   handlePaginationChange,
-  goToPage,
   handleImport,
   handleExport
 } = useRosterManage()
-
-/** 页码跳转输入 */
-const toPage = ref<number>()
 
 /** el-upload 实例（导入后必须清空内部文件列表，否则 :limit="1" 满额后再次选文件不再触发 on-change） */
 const uploadRef = ref<UploadInstance>()
@@ -103,21 +99,6 @@ onMounted(() => {
         <span>{{ loading ? '正在加载' : '没有数据' }}</span>
       </template>
     </OaTable>
-
-    <div class="roster-jump">
-      <span class="jump-label">页码</span>
-      <el-input-number
-        v-model="toPage"
-        :controls="false"
-        :min="1"
-        size="small"
-        class="jump-input"
-        @keyup.enter="goToPage(Number(toPage))"
-      />
-      <el-button size="small" type="primary" :disabled="!toPage" @click="goToPage(Number(toPage))">
-        跳转
-      </el-button>
-    </div>
   </div>
 </template>
 
@@ -145,21 +126,5 @@ onMounted(() => {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-}
-
-.roster-jump {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-
-  .jump-label {
-    font-size: var(--font-size-mini);
-    color: var(--muted);
-  }
-
-  .jump-input {
-    width: 90px;
-  }
 }
 </style>

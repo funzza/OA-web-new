@@ -46,7 +46,7 @@ defineExpose({ tableRef })
       <span class="panel-title">职务</span>
       <div class="toolbar-actions">
         <el-button
-          type="success"
+          type="primary"
           :icon="Plus"
           size="small"
           :disabled="!hasSelectedCate"
@@ -56,6 +56,7 @@ defineExpose({ tableRef })
         </el-button>
         <el-button
           type="danger"
+          plain
           :icon="Delete"
           size="small"
           :disabled="selectedRows.length === 0"
@@ -64,7 +65,8 @@ defineExpose({ tableRef })
           批量删除
         </el-button>
         <el-button
-          type="warning"
+          type="success"
+          plain
           :icon="Check"
           size="small"
           :disabled="selectedRows.length === 0"
@@ -73,7 +75,8 @@ defineExpose({ tableRef })
           批量启用
         </el-button>
         <el-button
-          type="success"
+          type="warning"
+          plain
           :icon="Close"
           size="small"
           :disabled="selectedRows.length === 0"
@@ -99,8 +102,8 @@ defineExpose({ tableRef })
       <el-table-column prop="shortName" label="简称" min-width="120" show-overflow-tooltip />
       <el-table-column prop="fullName" label="全称" min-width="160" show-overflow-tooltip />
       <el-table-column prop="postCateName" label="职务类型" min-width="140" show-overflow-tooltip />
-      <el-table-column prop="sort" label="排序" width="90" align="center" />
-      <el-table-column label="操作" width="220" align="center" fixed="right">
+      <el-table-column prop="sort" label="排序" width="80" align="center" />
+      <el-table-column label="操作" width="180" align="center" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" size="small" @click="emit('edit', row as PostItem)"
             >编辑</el-button
@@ -135,19 +138,28 @@ defineExpose({ tableRef })
 <style scoped lang="scss">
 .duty-panel {
   height: 100%;
+  min-width: 0;
+
+  :deep(.table-pagination .el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
 }
 
 .panel-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
 
   .panel-title {
     font-size: var(--font-size-base);
     font-weight: 600;
     color: var(--text);
+    white-space: nowrap;
   }
 
   .toolbar-actions {
@@ -155,6 +167,10 @@ defineExpose({ tableRef })
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+
+    :deep(.el-button + .el-button) {
+      margin-left: 0;
+    }
   }
 }
 </style>

@@ -44,7 +44,7 @@ function isSelectedRow(row: TrainPlanItem): boolean {
     <div class="panel-toolbar">
       <span class="panel-title">培训安排表</span>
       <div class="toolbar-actions">
-        <el-button type="success" :icon="Plus" size="small" @click="emit('add')">添加</el-button>
+        <el-button type="primary" :icon="Plus" size="small" @click="emit('add')">添加</el-button>
       </div>
     </div>
 
@@ -107,25 +107,35 @@ function isSelectedRow(row: TrainPlanItem): boolean {
 <style scoped lang="scss">
 .training-panel {
   height: 100%;
+  min-width: 0;
+
+  :deep(.table-pagination .el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+  }
 }
 
 .panel-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   margin-bottom: 12px;
 
   .panel-title {
     font-size: var(--font-size-base);
     font-weight: 600;
     color: var(--text);
+    white-space: nowrap;
   }
 
   .toolbar-actions {
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
   }
 }
 

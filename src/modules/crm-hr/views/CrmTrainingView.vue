@@ -109,14 +109,18 @@ onMounted(() => {
 
 .training-panels {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 
+.training-panel-item {
+  min-width: 0;
+}
+
 @media (max-width: 992px) {
   .training-panels {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>
