@@ -48,6 +48,8 @@ interface FlowRouteCase {
   submitEndpoints?: string[]
   /** 关联弹窗巡检配置（有点击入口的路由才配） */
   dialog?: DialogCase
+  /** 允许返回非 0 业务码的后端接口后缀（仅限已登记的隔离栈既有后端缺陷，调用处须注释依据） */
+  allowedNonZeroEndpoints?: string[]
 }
 
 /** FlowShell 三页签切换断言（src/flow/components/FlowShell.vue 的 role=tab 结构） */
@@ -211,7 +213,10 @@ const ROUTES: FlowRouteCase[] = [
       api: { method: 'POST', pathSuffix: '/project/build/page' },
       // 旧 PaymentInfoSection：关联项目行仅在「是否与项目关联 = 是」时渲染，需先联动
       preselect: { label: '是否与项目关联', option: '是' }
-    }
+    },
+    // LI-171 同源：隔离栈 BankAccountController.getAccounts → BankAccountsServiceImpl.java:85-93,110
+    // 触发 AESGCMUtils 密钥长度异常返回 code=-1；前端 useReimburseForm.ts:220 已 .catch(() => []) 稳健降级、零 pageerror
+    allowedNonZeroEndpoints: ['/bankAccount/getAccounts']
   }
 ]
 
@@ -242,7 +247,11 @@ test.describe('阶段 3 第四层流程表单巡检（layer4-flow-forms.spec.ts�
       if (c.submitEndpoints) {
         await expectEmptySubmitIntercepted(page, c.submitEndpoints, c.path)
       }
-      await probe.expectClean()
+      await probe.expectClean(
+        c.allowedNonZeroEndpoints
+          ? { allowedNonZeroEndpoints: c.allowedNonZeroEndpoints }
+          : undefined
+      )
     })
   }
 

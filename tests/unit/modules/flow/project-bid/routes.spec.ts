@@ -67,4 +67,29 @@ describe('T-0051 路由表：D17.1 重名修复回归', () => {
       expect(route.meta?.skipMenuAuth, `route ${route.path} 缺少 skipMenuAuth: true`).toBe(true)
     }
   })
+
+  it('全部 14 条路由的 meta.title 与旧前端 src/router/flow/index.js 严格一致（T-0073 防回退）', () => {
+    const expectedTitles: Record<string, string> = {
+      '/flow/bidproject': '公司投标项目立项',
+      '/flow/result': '公司中标结果反馈',
+      '/flow/detectionPurchase': '检测采购申请',
+      '/flow/bailpayapply': '保证金支付申请',
+      '/flow/bailbackapply': '保证金返还申请',
+      '/flow/LetterOfGuaranteeApply': '项目保函开具申请',
+      '/flow/projectpayapply': '工程款支付申请',
+      '/flow/projectFundsApply': '工程项目请款申请',
+      '/flow/finMonthPlan': '自营项目月底资金使用计划申请表',
+      '/flow/ProjectContractApply': '项目合同担保申请',
+      '/flow/foreignBusiCert': '外地经营证明审批申请',
+      '/flow/foreignbusicancel': '外地经营证明注销审批申请',
+      '/flow/accountbusi': '项目开销续户申请',
+      '/flow/ProjectProgressRegistration': '项目进度登记'
+    }
+    expect(flowProjectBidRoutes).toHaveLength(Object.keys(expectedTitles).length)
+    for (const route of flowProjectBidRoutes) {
+      expect(route.meta?.title, `route ${route.path} meta.title 漂移`).toBe(
+        expectedTitles[route.path]
+      )
+    }
+  })
 })

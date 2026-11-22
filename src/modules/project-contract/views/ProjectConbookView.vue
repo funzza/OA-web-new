@@ -61,10 +61,10 @@ async function loadList() {
     total.value = toNumber(res?.total)
   } catch {
     // LI-172：隔离库 stm_conbook.contract_price 含非数值自由文本时后端 BigDecimal 映射抛异常，
-    // 此处必须稳健空态降级 + 错误提示，严禁白屏或未捕获异常
+    // 全局 http 拦截器（src/core/http/instance.ts）已统一弹出后端错误提示，此处仅做稳健空态降级，
+    // 避免重复弹出第二条 ElMessage.error，同时防止白屏或未捕获异常
     list.value = []
     total.value = 0
-    ElMessage.error('合同台账加载失败，请稍后重试')
   } finally {
     loading.value = false
   }

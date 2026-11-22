@@ -15,7 +15,7 @@ export const flowProjectBidRoutes: RouteRecordRaw[] = [
     name: 'BidProjectFlow',
     component: () => import('./views/BidProjectFlowView.vue'),
     meta: {
-      title: '投标项目申请',
+      title: '公司投标项目立项',
       skipMenuAuth: true
     }
   },
@@ -24,7 +24,7 @@ export const flowProjectBidRoutes: RouteRecordRaw[] = [
     name: 'BidResultFlow',
     component: () => import('./views/BidResultFlowView.vue'),
     meta: {
-      title: '投标结果申请',
+      title: '公司中标结果反馈',
       skipMenuAuth: true
     }
   },
@@ -33,7 +33,7 @@ export const flowProjectBidRoutes: RouteRecordRaw[] = [
     name: 'DetectionPurchaseFlow',
     component: () => import('./views/DetectionPurchaseView.vue'),
     meta: {
-      title: '检测设备采购申请',
+      title: '检测采购申请',
       skipMenuAuth: true
     }
   },
@@ -44,7 +44,7 @@ export const flowProjectBidRoutes: RouteRecordRaw[] = [
     name: 'BailPayApply',
     component: () => import('./views/BailPayApplyView.vue'),
     meta: {
-      title: '保证金缴纳申请',
+      title: '保证金支付申请',
       skipMenuAuth: true
     }
   },
@@ -53,7 +53,7 @@ export const flowProjectBidRoutes: RouteRecordRaw[] = [
     name: 'BailBackApply',
     component: () => import('./views/BailBackApplyView.vue'),
     meta: {
-      title: '保证金退还申请',
+      title: '保证金返还申请',
       skipMenuAuth: true
     }
   },
@@ -62,7 +62,7 @@ export const flowProjectBidRoutes: RouteRecordRaw[] = [
     name: 'LetterOfGuaranteeApply',
     component: () => import('./views/LetterOfGuaranteeApplyView.vue'),
     meta: {
-      title: '保函申请',
+      title: '项目保函开具申请',
       skipMenuAuth: true
     }
   },

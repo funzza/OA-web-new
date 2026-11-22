@@ -279,7 +279,10 @@ const ROUTES: FlowRouteCase[] = [
     dialog: {
       open: '点击选择项目',
       title: '选择项目',
-      api: { method: 'POST', pathSuffix: '/project/build/page' }
+      api: { method: 'POST', pathSuffix: '/project/build/page' },
+      // 旧 PurchaseApply.vue:78,290-291（新 PurchaseApplyView.vue:84）：新建态 isProject 默认为 '0'，
+      // 仅切换「是否与项目关联 = 是」后才渲染「点击选择项目」入口，需先联动选择
+      preselect: { label: '是否与项目关联', option: '是' }
     }
   },
   {

@@ -193,6 +193,15 @@ describe('V1 合同台账视图', () => {
     expect(contractApi.downloadConbookTemplateApi).toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
+
+  it('列表接口异常时稳健空态降级且不重复调用 ElMessage.error（T-0073 / LI-172）', async () => {
+    vi.spyOn(contractApi, 'pageConbookApi').mockRejectedValueOnce(new Error('未知错误'))
+    const wrapper = await mountView(ProjectConbookView, '/project/contract')
+    expect(contractApi.pageConbookApi).toHaveBeenCalled()
+    expect(wrapper.find('.conbook-view .toolbar').text()).toContain('新增')
+    expect(wrapper.text()).not.toContain('合同A')
+    expect(ElMessage.error).not.toHaveBeenCalled()
+  })
 })
 
 describe('V2 合同台账视图', () => {
