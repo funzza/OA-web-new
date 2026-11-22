@@ -510,6 +510,25 @@ describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProf
     expect(profileApi.uploadDatumApi).toHaveBeenCalledWith({ datumId: 1, fileIds: [7001] })
     wrapper.unmount()
   })
+
+  it('W3-01：修改日期起止成组防断行，工具栏按钮遵循统一视觉层级', async () => {
+    const wrapper = mount(MyProfileListView, mountOptions())
+    await flushPromises()
+
+    const dateGroup = wrapper.find('.date-range-group')
+    expect(dateGroup.exists()).toBe(true)
+    expect(dateGroup.text()).toContain('至')
+    expect(dateGroup.findAll('input').length).toBe(2)
+
+    expect(findButton(wrapper, '上传').classes()).toContain('el-button--primary')
+    expect(findButton(wrapper, '选择项目').classes()).not.toContain('el-button--success')
+    expect(findButton(wrapper, '批量复制到').classes()).not.toContain('el-button--success')
+    expect(findButton(wrapper, '批量移动到').classes()).not.toContain('el-button--warning')
+    const delBtn = findButton(wrapper, '批量删除')
+    expect(delBtn.classes()).toContain('el-button--danger')
+    expect(delBtn.classes()).toContain('is-plain')
+    wrapper.unmount()
+  })
 })
 
 describe('T-0021 视图单测：资料详细（FiledownListView，/filedown/index，LI-089）', () => {
@@ -597,6 +616,24 @@ describe('T-0021 视图单测：资料详细（FiledownListView，/filedown/inde
 
     expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(profileApi.delDatumApi).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('W3-01：修改日期起止同组不跨行断裂，工具栏按钮层级统一', async () => {
+    const wrapper = mount(FiledownListView, mountOptions())
+    await flushPromises()
+
+    const dateGroup = wrapper.find('.date-range-group')
+    expect(dateGroup.exists()).toBe(true)
+    expect(dateGroup.text()).toContain('至')
+    expect(dateGroup.findAll('input').length).toBe(2)
+
+    expect(findButton(wrapper, '选择项目').classes()).toContain('el-button--primary')
+    expect(findButton(wrapper, '批量复制到').classes()).not.toContain('el-button--success')
+    expect(findButton(wrapper, '批量移动到').classes()).not.toContain('el-button--warning')
+    const delBtn = findButton(wrapper, '批量删除')
+    expect(delBtn.classes()).toContain('el-button--danger')
+    expect(delBtn.classes()).toContain('is-plain')
     wrapper.unmount()
   })
 })
@@ -768,6 +805,23 @@ describe('T-0021 视图单测：我的资料详情（MyProfileDetailView，/myPr
     expect(wrapper.text()).toContain('【项目B】资料列表')
     wrapper.unmount()
   })
+
+  it('W3-01 P1-8：缺 datumName 参数时兜底显示「资料详情列表」，杜绝空括号「【】资料列表」', async () => {
+    currentRouteState.query = { datumId: '1' }
+    const wrapper = mount(MyProfileDetailView, mountOptions())
+    await flushPromises()
+
+    const header = wrapper.find('.detail-header-bar')
+    expect(header.exists()).toBe(true)
+    expect(header.text()).toContain('资料详情列表')
+    expect(header.text()).not.toContain('【】')
+
+    expect(findButton(wrapper, '批量复制到').classes()).not.toContain('el-button--success')
+    const delBtn = findButton(wrapper, '批量删除')
+    expect(delBtn.classes()).toContain('el-button--danger')
+    expect(delBtn.classes()).toContain('is-plain')
+    wrapper.unmount()
+  })
 })
 
 describe('T-0021 视图单测：流程委托（ProcessEntrustView，/processEntrust/index，LI-090）', () => {
@@ -892,6 +946,19 @@ describe('T-0021 视图单测：流程委托（ProcessEntrustView，/processEntr
     await flushPromises()
 
     expect(wrapper.findComponent(EntrustEditDialog).props('modelValue')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('W3-01：委托时间成组防断行，批量删除按钮为 danger plain 层级', async () => {
+    const wrapper = mount(ProcessEntrustView, mountOptions())
+    await flushPromises()
+
+    const dateGroup = wrapper.find('.date-range-group')
+    expect(dateGroup.exists()).toBe(true)
+    expect(dateGroup.text()).toContain('至')
+    const delBtn = findButton(wrapper, '批量删除')
+    expect(delBtn.classes()).toContain('el-button--danger')
+    expect(delBtn.classes()).toContain('is-plain')
     wrapper.unmount()
   })
 })
@@ -1130,6 +1197,68 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
       wfIds: [1, 2]
     })
     expect(ElMessage.success).toHaveBeenCalledWith('保存成功！')
+    wrapper.unmount()
+  })
+
+  it('W3-01 P1-7：70 项流程在独立滚动区网格展示，支持搜索过滤、全选当前、清空与重开重置', async () => {
+    const seventyWf = Array.from({ length: 70 }, (_, idx) => ({
+      wfId: idx + 1,
+      wfName: idx < 5 ? `合同审批流程-${idx + 1}` : `常规业务流程-${idx + 1}`
+    }))
+    vi.spyOn(profileApi, 'listEntrustWfApi').mockResolvedValue(seventyWf)
+
+    const wrapper = mount(EntrustEditDialog, {
+      props: { modelValue: true },
+      ...mountOptions()
+    })
+    await flushPromises()
+
+    expect(findBodyElement('.wf-scroll-body').exists()).toBe(true)
+    expect(findBodyDialog().querySelectorAll('.wf-group .wf-item').length).toBe(70)
+    expect(findBodyElement('.wf-count').text()).toContain('已选 0 / 70 项')
+
+    // 搜索过滤至 5 项，点击「全选当前」仅勾选命中项
+    const searchInput = findBodyElement('input[placeholder="搜索流程名称"]')
+    await searchInput.setValue('合同')
+    await flushPromises()
+    expect(findBodyDialog().querySelectorAll('.wf-group .wf-item').length).toBe(5)
+    expect(findBodyElement('.wf-all').text()).toContain('全选当前')
+
+    await findBodyElement('.wf-all input[type="checkbox"]').setValue(true)
+    await flushPromises()
+    expect(findBodyElement('.wf-count').text()).toContain('已选 5 / 70 项')
+
+    // 一键清空全部已选
+    await findBodyButton('清空').trigger('click')
+    await flushPromises()
+    expect(findBodyElement('.wf-count').text()).toContain('已选 0 / 70 项')
+
+    // 重开弹窗后搜索关键词同步清空（铁律⑤）
+    await wrapper.setProps({ modelValue: false })
+    await flushPromises()
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(
+      (findBodyElement('input[placeholder="搜索流程名称"]').element as HTMLInputElement).value
+    ).toBe('')
+    expect(findBodyDialog().querySelectorAll('.wf-group .wf-item').length).toBe(70)
+    wrapper.unmount()
+  })
+
+  it('W3-01 P1-7：受托人弹窗加宽至 840px 且分页配置 [5, 10, 20] 与 compact 密度防裁切', async () => {
+    const wrapper = mount(EntrustEditDialog, {
+      props: { modelValue: true },
+      ...mountOptions()
+    })
+    await flushPromises()
+
+    const dialog = findDialogByTitle(wrapper, '设置委托')
+    expect(dialog.props('width')).toBe('840px')
+
+    const staffTable = wrapper.findComponent({ name: 'OaTable' })
+    expect(staffTable.props('pageSizes')).toEqual([5, 10, 20])
+    expect(staffTable.props('density')).toBe('compact')
+    expect(staffTable.classes()).toContain('dialog-table')
     wrapper.unmount()
   })
 })

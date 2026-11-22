@@ -12,7 +12,10 @@ import {
   collectDatumIds,
   collectEntrustIds,
   collectWfIds,
+  countSelectedWfInList,
+  filterEntrustWfList,
   filterSelectableTargetFolders,
+  formatDatumDetailTitle,
   formatDatumModifyTime,
   formatEntrustDate,
   hasFolderSelected,
@@ -500,5 +503,42 @@ describe('T-0021 纯函数单测：资料重命名与删除确认文案', () => 
     expect(buildDatumDeleteConfirmTip(true)).toBe('您确认要删除选中的资料?')
     expect(buildEntrustDeleteConfirmTip(false)).toBe('您确认要删除该委托?')
     expect(buildEntrustDeleteConfirmTip(true)).toBe('您确认删除选中的信息吗？')
+  })
+})
+
+describe('W3-01 纯函数单测：详情标题兜底与流程委托搜索筛选', () => {
+  it('formatDatumDetailTitle：空名称或纯空白兜底为「资料详情列表」，杜绝空括号', () => {
+    expect(formatDatumDetailTitle('项目A')).toBe('【项目A】资料列表')
+    expect(formatDatumDetailTitle('  桥梁工程  ')).toBe('【桥梁工程】资料列表')
+    expect(formatDatumDetailTitle('')).toBe('资料详情列表')
+    expect(formatDatumDetailTitle('   ')).toBe('资料详情列表')
+    expect(formatDatumDetailTitle(undefined)).toBe('资料详情列表')
+    expect(formatDatumDetailTitle(null)).toBe('资料详情列表')
+  })
+
+  it('filterEntrustWfList：按关键字不区分大小写过滤可委托流程', () => {
+    const list = [
+      { wfId: 1, wfName: '总公司保证金支付申请' },
+      { wfId: 2, wfName: '工程分包合同(自营项目)' },
+      { wfId: 3, wfName: 'OA请假流程' }
+    ]
+    expect(filterEntrustWfList(list, '')).toHaveLength(3)
+    expect(filterEntrustWfList(list, '   ')).toHaveLength(3)
+    expect(filterEntrustWfList(list, '合同').map((i) => i.wfId)).toEqual([2])
+    expect(filterEntrustWfList(list, 'oa').map((i) => i.wfId)).toEqual([3])
+    expect(filterEntrustWfList(list, '不存在')).toEqual([])
+    expect(filterEntrustWfList(undefined, '合同')).toEqual([])
+  })
+
+  it('countSelectedWfInList：准确统计当前可见流程中的已选数量', () => {
+    const list = [
+      { wfId: 1, wfName: 'A' },
+      { wfId: 2, wfName: 'B' },
+      { wfId: 3, wfName: 'C' }
+    ]
+    expect(countSelectedWfInList(list, [2, 99])).toBe(1)
+    expect(countSelectedWfInList(list, ['1', '3'])).toBe(2)
+    expect(countSelectedWfInList(list, [])).toBe(0)
+    expect(countSelectedWfInList([], [1])).toBe(0)
   })
 })

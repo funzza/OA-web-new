@@ -129,7 +129,7 @@ function handleCancel() {
   <OaDialog
     v-model="visible"
     :title="props.title"
-    width="760px"
+    width="820px"
     confirm-text="确定"
     @confirm="handleConfirm"
     @cancel="handleCancel"
@@ -144,6 +144,7 @@ function handleCancel() {
       />
       <el-button type="primary" @click="handleSearch">搜索</el-button>
       <el-button @click="handleReset">重置</el-button>
+      <span v-if="selected" class="selected-hint">已选：{{ selected.datumName }}</span>
     </div>
 
     <OaTable
@@ -152,7 +153,10 @@ function handleCancel() {
       :loading="loading"
       :page-no="query.pageNo"
       :page-size="query.pageSize"
+      :page-sizes="[5, 10, 20]"
+      density="compact"
       row-key="datumId"
+      class="dialog-table"
       @pagination-change="handlePaginationChange"
     >
       <el-table-column label="资料名称" min-width="240" show-overflow-tooltip>
@@ -190,9 +194,33 @@ function handleCancel() {
   width: 220px;
 }
 
+.selected-hint {
+  margin-left: auto;
+  font-size: var(--font-size-caption);
+  color: var(--blue);
+  font-weight: 500;
+}
+
 .folder-name {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.dialog-table {
+  padding: 12px 14px;
+  box-shadow: none;
+
+  :deep(.table-pagination) {
+    justify-content: flex-end;
+    overflow-x: auto;
+  }
+
+  :deep(.el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+    max-width: 100%;
+  }
 }
 </style>

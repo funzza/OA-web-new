@@ -5,30 +5,29 @@
  * 落实 LI-089：预览/下载按钮 @click.stop 事件隔离（严禁冒泡触发名称预览）；
  *              文件夹/普通文件统一按 bidFlag 判定；文件夹跳转详情对 datumName 编码
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { CopyDocument, Delete, Document, Folder, Plus, Upload } from '@element-plus/icons-vue'
+import {
+  CopyDocument,
+  Delete,
+  Document,
+  Folder,
+  FolderOpened,
+  Plus,
+  Upload
+} from '@element-plus/icons-vue'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import {
   addBidDatumApi,
-  copyDatumApi,
   delDatumApi,
-  moveDatumApi,
   pageDatumApi,
-  renameDatumApi,
   uploadDatumApi,
   type DatumItem
 } from '@/api/profile-entrust'
-import {
-  buildNotLoginFilePreviewHashUrl,
-  buildOnlinePreviewUrl,
-  getFileNameApi,
-  uploadAttachmentApi
-} from '@/api/file'
-import { useAuthStore } from '@/stores/auth'
+import { uploadAttachmentApi } from '@/api/file'
 import {
   buildDatumDeleteConfirmTip,
   buildDatumListQuery,
@@ -38,15 +37,14 @@ import {
   isDateRangeValid,
   isDatumFile,
   isDatumFolder,
-  resolveUploadTargetDatumId,
-  validateDatumRenameForm
+  resolveUploadTargetDatumId
 } from '../composables/profileEntrustPure'
-import { DEFAULT_MY_PROFILE_QUERY, type DatumRenameFormModel } from '../types'
+import { useDatumCommonOps } from '../composables/useDatumCommonOps'
+import { DEFAULT_MY_PROFILE_QUERY } from '../types'
 import DatumFolderModal from '../components/DatumFolderModal.vue'
 import DatumProjectModal from '../components/DatumProjectModal.vue'
 
 const router = useRouter()
-const authStore = useAuthStore()
 
 /** 查询参数（对齐旧 myProfile/Index.vue:112-118 的 paramData） */
 const query = reactive({ ...DEFAULT_MY_PROFILE_QUERY })
@@ -60,18 +58,8 @@ const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
 /** 隐藏文件选择框（对齐旧 Index.vue:34 上传按钮内嵌 file 输入） */
 const fileInputRef = ref<HTMLInputElement>()
 
-/** 目标文件夹弹窗状态（复制到 / 移动到共用，旧 Index.vue:179-182） */
-const folderModalVisible = ref(false)
-const folderFromDatumIds = ref<Array<number | string>>([])
-const copyMode = ref(true)
-const folderModalTitle = computed(() => (copyMode.value ? '复制到' : '移动到'))
-
 /** 选择项目弹窗状态（旧 Index.vue:179 showProModal） */
 const projectModalVisible = ref(false)
-
-/** 重命名弹窗表单（对齐旧 Index.vue:163-166 的 form） */
-const renameDialogVisible = ref(false)
-const renameForm = reactive<DatumRenameFormModel>({ datumId: '', toName: '' })
 
 /** 加载列表：每次请求前清空选中行（对齐旧 Index.vue:357 pageDatumList 开头 datumIds = []） */
 async function loadData() {
@@ -86,6 +74,25 @@ async function loadData() {
     loading.value = false
   }
 }
+
+const {
+  folderModalVisible,
+  folderFromDatumIds,
+  folderModalTitle,
+  renameDialogVisible,
+  renameForm,
+  previewByAttachId,
+  downloadByAttachId,
+  openFolderModal,
+  handleFolderConfirm,
+  openRenameDialog: handleRename,
+  handleRenameConfirm
+} = useDatumCommonOps({
+  selectedRows,
+  onReload: () => {
+    void loadData()
+  }
+})
 
 /** 查询：回到第 1 页 */
 function handleSearch() {
@@ -109,28 +116,12 @@ function handleSelectionChange(rows: unknown[]) {
   selectedRows.value = rows as DatumItem[]
 }
 
-/** 预览：已登录在线预览（旧 Index.vue:241-243 onPreview → 旧 util.js:519-542 previewFile） */
 function handlePreview(row: DatumItem) {
-  const url = buildOnlinePreviewUrl({
-    fileId: row.attachId as number | string,
-    token: authStore.token,
-    staffId: authStore.userInfo?.staffId,
-    entId: authStore.userInfo?.entId
-  })
-  window.open(url, '_blank')
+  previewByAttachId(row.attachId as number | string)
 }
 
-/** 下载：先取真实文件名，再走同源免登预览页（旧 Index.vue:237-239 → 旧 util.js:468-485 downLoadFile） */
 async function handleDownload(row: DatumItem) {
-  const fileId = row.attachId as number | string
-  let fileName = ''
-  try {
-    fileName = await getFileNameApi(fileId)
-  } catch {
-    // 与旧 util.js:474-482 一致：取名称失败时回退空串，仍打开预览页
-    fileName = ''
-  }
-  window.open(buildNotLoginFilePreviewHashUrl(fileId, fileName), '_blank')
+  await downloadByAttachId(row.attachId as number | string)
 }
 
 /** 文件夹行点击：跳转该项目资料详情（旧 Index.vue:265-270 linkMoreDatum） */
@@ -182,56 +173,6 @@ async function handleProjectConfirm(payload: { bidId: number | string }) {
     void loadData()
   } catch {
     // 与旧 Index.vue:281-283 一致：失败仅静默（弹窗已由组件自身关闭），不刷新
-  }
-}
-
-/**
- * 打开复制到 / 移动到目标文件夹弹窗（旧 Index.vue:244-259 onCopyDatum / onMoveDatum）
- * datumId 为 0 表示批量操作（取选中行），否则为行级操作
- */
-function openFolderModal(isCopy: boolean, datumId: number | string) {
-  copyMode.value = isCopy
-  folderFromDatumIds.value = datumId === 0 ? collectDatumIds(selectedRows.value) : [datumId]
-  folderModalVisible.value = true
-}
-
-/** 目标文件夹弹窗确认：复制或移动资料（旧 Index.vue:285-297 onDatumOk） */
-async function handleFolderConfirm(payload: { datumId: number | string; datumName: string }) {
-  const fromDatumIds = folderFromDatumIds.value
-  try {
-    const action = copyMode.value ? copyDatumApi : moveDatumApi
-    await action({ fromDatumIds, toDatumId: payload.datumId })
-    ElMessage.success(copyMode.value ? '资料复制成功！' : '资料移动成功！')
-    void loadData()
-  } catch {
-    // 与旧 Index.vue:285-297 一致：失败时不刷新
-  }
-}
-
-/** 打开重命名弹窗（旧 Index.vue:260-264 onReName） */
-function handleRename(row: DatumItem) {
-  renameForm.datumId = row.datumId ?? ''
-  renameForm.toName = row.datumName ?? ''
-  renameDialogVisible.value = true
-}
-
-/** 重命名确认（旧 Index.vue:301-315 onOk） */
-async function handleRenameConfirm() {
-  const check = validateDatumRenameForm(renameForm)
-  if (!check.isOk) {
-    ElMessage.warning(check.error)
-    return
-  }
-  try {
-    await renameDatumApi({
-      datumId: renameForm.datumId as number | string,
-      toName: renameForm.toName
-    })
-    renameDialogVisible.value = false
-    ElMessage.success('资料重命名成功！')
-    void loadData()
-  } catch {
-    renameDialogVisible.value = false
   }
 }
 
@@ -293,29 +234,34 @@ onMounted(() => {
   <div class="my-profile-list-view">
     <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <el-form-item label="资料名称：">
-        <el-input v-model="query.datumName" placeholder="请输入资料名称" class="query-input" />
-      </el-form-item>
-
-      <el-form-item label="修改日期：">
-        <el-date-picker
-          v-model="query.dateFrom"
-          type="date"
-          placeholder="请选择开始时间"
-          value-format="YYYY-MM-DD"
+        <el-input
+          v-model="query.datumName"
+          placeholder="请输入资料名称"
           clearable
-          class="query-date"
+          class="query-input"
         />
       </el-form-item>
 
-      <el-form-item label="至：">
-        <el-date-picker
-          v-model="query.dateTo"
-          type="date"
-          placeholder="请选择结束时间"
-          value-format="YYYY-MM-DD"
-          clearable
-          class="query-date"
-        />
+      <el-form-item label="修改日期：" class="date-range-item">
+        <div class="date-range-group">
+          <el-date-picker
+            v-model="query.dateFrom"
+            type="date"
+            placeholder="请选择开始时间"
+            value-format="YYYY-MM-DD"
+            clearable
+            class="query-date"
+          />
+          <span class="date-range-sep">至</span>
+          <el-date-picker
+            v-model="query.dateTo"
+            type="date"
+            placeholder="请选择结束时间"
+            value-format="YYYY-MM-DD"
+            clearable
+            class="query-date"
+          />
+        </div>
       </el-form-item>
     </OaSearchBar>
 
@@ -331,39 +277,40 @@ onMounted(() => {
       @pagination-change="handlePaginationChange"
     >
       <template #toolbar-left>
-        <el-button
-          type="primary"
-          :icon="Upload"
-          :disabled="selectedRows.length > 1"
-          @click="triggerFileSelect"
-        >
-          上传
-        </el-button>
-        <el-button type="success" :icon="Plus" @click="handleAddBid">选择项目</el-button>
-        <el-button
-          type="success"
-          :icon="CopyDocument"
-          :disabled="hasFolderSelected(selectedRows) || selectedRows.length === 0"
-          @click="openFolderModal(true, 0)"
-        >
-          批量复制到
-        </el-button>
-        <el-button
-          type="warning"
-          :icon="CopyDocument"
-          :disabled="hasFolderSelected(selectedRows) || selectedRows.length === 0"
-          @click="openFolderModal(false, 0)"
-        >
-          批量移动到
-        </el-button>
-        <el-button
-          type="danger"
-          :icon="Delete"
-          :disabled="selectedRows.length === 0"
-          @click="handleDelete(0)"
-        >
-          批量删除
-        </el-button>
+        <div class="toolbar-actions">
+          <el-button
+            type="primary"
+            :icon="Upload"
+            :disabled="selectedRows.length > 1"
+            @click="triggerFileSelect"
+          >
+            上传
+          </el-button>
+          <el-button :icon="Plus" @click="handleAddBid">选择项目</el-button>
+          <el-button
+            :icon="CopyDocument"
+            :disabled="hasFolderSelected(selectedRows) || selectedRows.length === 0"
+            @click="openFolderModal(true, 0)"
+          >
+            批量复制到
+          </el-button>
+          <el-button
+            :icon="FolderOpened"
+            :disabled="hasFolderSelected(selectedRows) || selectedRows.length === 0"
+            @click="openFolderModal(false, 0)"
+          >
+            批量移动到
+          </el-button>
+          <el-button
+            type="danger"
+            plain
+            :icon="Delete"
+            :disabled="selectedRows.length === 0"
+            @click="handleDelete(0)"
+          >
+            批量删除
+          </el-button>
+        </div>
       </template>
 
       <el-table-column type="selection" width="50" align="center" />
@@ -445,14 +392,32 @@ onMounted(() => {
   width: 200px;
 }
 
-.query-date {
-  width: 200px;
+.date-range-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
 }
 
+.date-range-sep {
+  flex-shrink: 0;
+  font-size: var(--font-size-caption);
+  color: var(--date-range-sep);
+}
+
+.query-date {
+  width: 156px;
+}
+
+.toolbar-actions,
 .row-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
+}
+
+.row-actions {
   gap: 6px;
 }
 

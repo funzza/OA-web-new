@@ -389,3 +389,43 @@ export function buildDatumDeleteConfirmTip(isBatch: boolean): string {
 export function buildEntrustDeleteConfirmTip(isBatch: boolean): string {
   return isBatch ? '您确认删除选中的信息吗？' : '您确认要删除该委托?'
 }
+
+/**
+ * 资料详情页标题格式化：空名称/纯空白兜底为「资料详情列表」，杜绝渲染空括号「【】资料列表」
+ */
+export function formatDatumDetailTitle(datumName: unknown): string {
+  const normalized = String(datumName ?? '').trim()
+  return normalized ? `【${normalized}】资料列表` : '资料详情列表'
+}
+
+/**
+ * 按关键字不区分大小写过滤可委托流程列表（空关键字原样返回）
+ */
+export function filterEntrustWfList(
+  wfList: EntrustWfItem[] | null | undefined,
+  keyword: unknown
+): EntrustWfItem[] {
+  if (!Array.isArray(wfList)) return []
+  const kw = String(keyword ?? '')
+    .trim()
+    .toLowerCase()
+  if (!kw) return wfList
+  return wfList.filter((item) =>
+    String(item?.wfName ?? '')
+      .toLowerCase()
+      .includes(kw)
+  )
+}
+
+/**
+ * 统计指定流程列表中已命中的数量（用于全选框半选态判定）
+ */
+export function countSelectedWfInList(
+  wfList: EntrustWfItem[] | null | undefined,
+  selectedIds: Array<number | string> | null | undefined
+): number {
+  const ids = collectWfIds(wfList)
+  if (ids.length === 0) return 0
+  const selected = new Set((selectedIds ?? []).map((id) => String(id)))
+  return ids.filter((id) => selected.has(String(id))).length
+}

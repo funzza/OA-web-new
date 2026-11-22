@@ -170,32 +170,38 @@ onMounted(() => {
 <template>
   <div class="process-entrust-view">
     <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
-      <el-form-item label="委托开始时间：">
-        <el-date-picker
-          v-model="query.beginDate"
-          type="date"
-          placeholder="请选择开始时间"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          clearable
-          class="query-date"
-        />
-      </el-form-item>
-
-      <el-form-item label="委托结束时间：">
-        <el-date-picker
-          v-model="query.endDate"
-          type="date"
-          placeholder="请选择结束时间"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          clearable
-          class="query-date"
-        />
+      <el-form-item label="委托时间：" class="date-range-item">
+        <div class="date-range-group">
+          <el-date-picker
+            v-model="query.beginDate"
+            type="date"
+            placeholder="请选择开始时间"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            clearable
+            class="query-date"
+          />
+          <span class="date-range-sep">至</span>
+          <el-date-picker
+            v-model="query.endDate"
+            type="date"
+            placeholder="请选择结束时间"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            clearable
+            class="query-date"
+          />
+        </div>
       </el-form-item>
 
       <el-form-item label="审批流程：">
-        <el-select v-model="query.wfId" placeholder="请选择" clearable class="query-select">
+        <el-select
+          v-model="query.wfId"
+          placeholder="请选择"
+          clearable
+          filterable
+          class="query-select"
+        >
           <el-option
             v-for="item in listWf"
             :key="String(item.wfId)"
@@ -231,6 +237,7 @@ onMounted(() => {
           <el-button type="primary" :icon="Plus" @click="handleAdd">添加</el-button>
           <el-button
             type="danger"
+            plain
             :icon="Delete"
             :disabled="selectedRows.length === 0"
             @click="handleBatchDelete"
@@ -256,12 +263,12 @@ onMounted(() => {
       />
       <el-table-column label="开始时间" min-width="130">
         <template #default="{ row }">
-          <span>{{ formatEntrustDate(row.beginDate) }}</span>
+          <span>{{ formatEntrustDate(row.beginDate) || '—' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="结束时间" min-width="130">
         <template #default="{ row }">
-          <span>{{ formatEntrustDate(row.endDate) }}</span>
+          <span>{{ formatEntrustDate(row.endDate) || '—' }}</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" min-width="100" fixed="right">
@@ -279,15 +286,28 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .query-input {
-  width: 200px;
+  width: 168px;
 }
 
 .query-select {
-  width: 180px;
+  width: 176px;
+}
+
+.date-range-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.date-range-sep {
+  flex-shrink: 0;
+  font-size: var(--font-size-caption);
+  color: var(--date-range-sep);
 }
 
 .query-date {
-  width: 200px;
+  width: 152px;
 }
 
 .toolbar-actions {

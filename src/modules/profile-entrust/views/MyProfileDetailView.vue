@@ -9,7 +9,7 @@
  * 3. 「返回」优先 router.back()，无历史记录时退化到 /myProfile/list；
  * 4. 资料名称列「预览」「下载」按钮 @click.stop，杜绝点击下载冒泡触发外层预览。
  */
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Back,
@@ -25,43 +25,23 @@ import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import DatumFolderModal from '../components/DatumFolderModal.vue'
-import { useAuthStore } from '@/stores/auth'
-import {
-  buildNotLoginFilePreviewHashUrl,
-  buildOnlinePreviewUrl,
-  getFileNameApi,
-  uploadAttachmentApi
-} from '@/api/file'
-import {
-  copyDatumApi,
-  delDatumApi,
-  moveDatumApi,
-  pageDatumApi,
-  renameDatumApi,
-  uploadDatumApi,
-  type DatumItem
-} from '@/api/profile-entrust'
+import { uploadAttachmentApi } from '@/api/file'
+import { delDatumApi, pageDatumApi, uploadDatumApi, type DatumItem } from '@/api/profile-entrust'
 import {
   buildDatumDeleteConfirmTip,
   buildDatumDetailQuery,
   collectDatumIds,
+  formatDatumDetailTitle,
   formatDatumModifyTime,
   hasFolderSelected,
   isDatumFile,
-  isDatumFolder,
-  validateDatumRenameForm
+  isDatumFolder
 } from '../composables/profileEntrustPure'
-import { DEFAULT_PROFILE_DETAIL_QUERY, type DatumRenameFormModel } from '../types'
-
-/** 目标文件夹弹窗确认回传载荷（DatumFolderModal confirm 事件） */
-interface FolderTarget {
-  datumId: number | string
-  datumName?: string
-}
+import { useDatumCommonOps } from '../composables/useDatumCommonOps'
+import { DEFAULT_PROFILE_DETAIL_QUERY } from '../types'
 
 const route = useRoute()
 const router = useRouter()
-const authStore = useAuthStore()
 
 /** 查询参数（对齐旧 Detail.vue:100-104 的 paramData，仅「资料名称」一个筛选项，无日期筛选） */
 const query = reactive({ ...DEFAULT_PROFILE_DETAIL_QUERY })
@@ -74,6 +54,7 @@ const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
 /** 当前所在文件夹（LI-089：本地副本随 route.query 同步，进入子文件夹时更新） */
 const datumId = ref(String(route.query.datumId ?? ''))
 const datumName = ref(String(route.query.datumName ?? ''))
+const detailTitle = computed(() => formatDatumDetailTitle(datumName.value))
 
 async function loadData() {
   // 每次请求前清空选中行（对齐旧 Detail.vue:294 的 datumIds = []）
@@ -127,6 +108,13 @@ watch(
   }
 )
 
+watch(
+  () => route.query.datumName,
+  (value) => {
+    datumName.value = String(value ?? '')
+  }
+)
+
 /** LI-089：返回优先 router.back()；无历史记录时退化到我的资料列表 */
 function handleGoBack() {
   if (typeof window !== 'undefined' && window.history.length <= 1) {
@@ -136,31 +124,28 @@ function handleGoBack() {
   router.back()
 }
 
-/** 预览（URL 构造对齐 OaAttachmentUpload.vue:79-93） */
-function handlePreview(attachId: number | string) {
-  const url = buildOnlinePreviewUrl({
-    fileId: attachId,
-    token: authStore.token,
-    staffId: authStore.userInfo?.staffId,
-    entId: authStore.userInfo?.entId
-  })
-  if (typeof window !== 'undefined') {
-    window.open(url, '_blank')
+const {
+  folderModalVisible,
+  folderFromDatumIds,
+  folderModalTitle,
+  renameDialogVisible: renameVisible,
+  renameForm,
+  previewByAttachId: handlePreview,
+  downloadByAttachId: handleDownload,
+  openFolderModal: openCommonFolderModal,
+  handleFolderConfirm,
+  openRenameDialog: openRename,
+  handleRenameConfirm
+} = useDatumCommonOps({
+  selectedRows,
+  onReload: () => {
+    void loadData()
   }
-}
+})
 
-/** 下载（先取真实文件名再走免登下载通道，对齐 OaAttachmentUpload.vue:95-110 与旧 util.js:468-485） */
-async function handleDownload(attachId: number | string) {
-  let fileName = ''
-  try {
-    fileName = await getFileNameApi(attachId)
-  } catch {
-    // 接口容错：回退空文件名
-  }
-  const url = buildNotLoginFilePreviewHashUrl(attachId, fileName)
-  if (typeof window !== 'undefined') {
-    window.open(url, '_blank')
-  }
+/** 打开弹窗：datumId 为 0 表示批量操作，取选中行（对齐旧 Detail.vue:224-239） */
+function openFolderModal(datumIdParam: number | string | 0, copy: boolean) {
+  openCommonFolderModal(copy, datumIdParam)
 }
 
 /** 上传：datumId 固定传当前 route.query.datumId（对齐旧 Detail.vue:313-317，不用 resolveUploadTargetDatumId） */
@@ -188,56 +173,6 @@ async function handleFileChange(event: Event) {
   }
   // 解决重复选择同一文件不触发 change 的问题（对齐旧 Detail.vue:326-327）
   target.value = ''
-  void loadData()
-}
-
-/** 目标文件夹弹窗（复制到 / 移动到） */
-const folderModalVisible = ref(false)
-const folderModalTitle = ref('选择目标文件夹')
-const folderFromDatumIds = ref<Array<number | string>>([])
-const isCopy = ref(false)
-
-/** 打开弹窗：datumId 为 0 表示批量操作，取选中行（对齐旧 Detail.vue:224-239） */
-function openFolderModal(datumId: number | string | 0, copy: boolean) {
-  folderFromDatumIds.value = datumId === 0 ? collectDatumIds(selectedRows.value) : [datumId]
-  isCopy.value = copy
-  folderModalTitle.value = copy ? '复制到' : '移动到'
-  folderModalVisible.value = true
-}
-
-/** 确认复制 / 移动（对齐旧 Detail.vue:252-263） */
-async function handleFolderConfirm(target: FolderTarget) {
-  const fromDatumIds = folderFromDatumIds.value
-  if (isCopy.value) {
-    await copyDatumApi({ fromDatumIds, toDatumId: target.datumId })
-    ElMessage.success('资料复制成功！')
-  } else {
-    await moveDatumApi({ fromDatumIds, toDatumId: target.datumId })
-    ElMessage.success('资料移动成功！')
-  }
-  folderModalVisible.value = false
-  void loadData()
-}
-
-/** 重命名弹窗（对齐旧 Detail.vue:86-90,240-244,268-282） */
-const renameVisible = ref(false)
-const renameForm = reactive<DatumRenameFormModel>({ datumId: '', toName: '' })
-
-function openRename(row: DatumItem) {
-  renameForm.datumId = row.datumId ?? ''
-  renameForm.toName = row.datumName ?? ''
-  renameVisible.value = true
-}
-
-async function handleRenameConfirm() {
-  const check = validateDatumRenameForm(renameForm)
-  if (!check.isOk) {
-    ElMessage.warning(check.error)
-    return
-  }
-  await renameDatumApi({ datumId: renameForm.datumId, toName: renameForm.toName })
-  renameVisible.value = false
-  ElMessage.success('资料重命名成功！')
   void loadData()
 }
 
@@ -291,7 +226,10 @@ onMounted(() => {
       </el-form-item>
     </OaSearchBar>
 
-    <div class="detail-title">【{{ datumName }}】资料列表</div>
+    <div class="detail-header-bar">
+      <el-icon class="detail-header-icon"><FolderOpened /></el-icon>
+      <span class="detail-title">{{ detailTitle }}</span>
+    </div>
 
     <OaTable
       ref="tableRef"
@@ -309,7 +247,6 @@ onMounted(() => {
           <!-- 详情页上传目标固定为当前文件夹，与选中行无关，故不设 disabled（对齐旧 Detail.vue:23） -->
           <el-button type="primary" :icon="Upload" @click="triggerUpload">上传</el-button>
           <el-button
-            type="success"
             :icon="CopyDocument"
             :disabled="hasFolderSelected(selectedRows) || selectedRows.length === 0"
             @click="openFolderModal(0, true)"
@@ -325,6 +262,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="danger"
+            plain
             :icon="Delete"
             :disabled="selectedRows.length === 0"
             @click="handleDelete(0)"
@@ -354,7 +292,7 @@ onMounted(() => {
             <span class="datum-file-name" @click="handlePreview(row.attachId)">{{
               row.datumName
             }}</span>
-            <el-button link type="success" @click.stop="handlePreview(row.attachId)"
+            <el-button link type="primary" @click.stop="handlePreview(row.attachId)"
               >预览</el-button
             >
             <el-button link type="primary" @click.stop="handleDownload(row.attachId)"
@@ -374,12 +312,12 @@ onMounted(() => {
           <div class="row-actions">
             <template v-if="isDatumFile(row)">
               <el-button link type="primary" @click="openRename(row)">重命名</el-button>
-              <el-button link type="success" @click="openFolderModal(row.datumId, true)"
-                >复制到</el-button
-              >
-              <el-button link type="warning" @click="openFolderModal(row.datumId, false)"
-                >移动到</el-button
-              >
+              <el-button link type="primary" @click="openFolderModal(row.datumId, true)">
+                复制到
+              </el-button>
+              <el-button link type="primary" @click="openFolderModal(row.datumId, false)">
+                移动到
+              </el-button>
             </template>
             <el-button link type="danger" @click="handleDelete(row.datumId)">删除</el-button>
           </div>
@@ -408,12 +346,13 @@ onMounted(() => {
     <OaDialog
       v-model="renameVisible"
       title="重命名资料"
+      confirm-text="保存"
       width="480px"
       @confirm="handleRenameConfirm"
     >
       <el-form label-width="80px">
         <el-form-item label="资料名" required>
-          <el-input v-model="renameForm.toName" placeholder="输入资料名" />
+          <el-input v-model="renameForm.toName" maxlength="30" placeholder="输入资料名" />
         </el-form-item>
       </el-form>
     </OaDialog>
@@ -425,14 +364,30 @@ onMounted(() => {
   width: 220px;
 }
 
-.detail-title {
+.detail-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 12px;
+  padding: 10px 16px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+}
+
+.detail-header-icon {
+  color: var(--blue);
+  font-size: var(--font-size-medium);
+}
+
+.detail-title {
   font-size: var(--font-size-base);
   font-weight: 600;
   color: var(--text);
 }
 
-.toolbar-actions {
+.toolbar-actions,
+.row-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -440,9 +395,6 @@ onMounted(() => {
 }
 
 .row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
 }
 

@@ -163,6 +163,7 @@ function handleCancel() {
       </el-select>
       <el-button type="primary" @click="handleSearch">搜索</el-button>
       <el-button @click="handleReset">重置</el-button>
+      <span v-if="selected" class="selected-hint">已选：{{ selected.projectName }}</span>
     </div>
 
     <OaTable
@@ -171,7 +172,10 @@ function handleCancel() {
       :loading="loading"
       :page-no="query.pageNo"
       :page-size="query.pageSize"
+      :page-sizes="[5, 10, 20]"
+      density="compact"
       row-key="bidId"
+      class="dialog-table"
       @pagination-change="handlePaginationChange"
     >
       <el-table-column prop="projectCode" label="项目编号" min-width="160" show-overflow-tooltip />
@@ -201,5 +205,29 @@ function handleCancel() {
 
 .registrant-select {
   width: 180px;
+}
+
+.selected-hint {
+  margin-left: auto;
+  font-size: var(--font-size-caption);
+  color: var(--blue);
+  font-weight: 500;
+}
+
+.dialog-table {
+  padding: 12px 14px;
+  box-shadow: none;
+
+  :deep(.table-pagination) {
+    justify-content: flex-end;
+    overflow-x: auto;
+  }
+
+  :deep(.el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+    max-width: 100%;
+  }
 }
 </style>

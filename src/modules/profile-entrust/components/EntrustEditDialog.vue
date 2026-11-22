@@ -13,6 +13,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import EntrustWfPicker from './EntrustWfPicker.vue'
 import {
   addEntrustApi,
   listEntrustWfApi,
@@ -23,10 +24,8 @@ import type { StaffItem } from '@/api/staff'
 import {
   buildEntrustStaffQuery,
   buildEntrustWfQuery,
-  isAllWfSelected,
   isDateRangeValid,
   toEntrustTimestamp,
-  toggleAllWfIds,
   validateEntrustForm
 } from '../composables/profileEntrustPure'
 import { DEFAULT_ENTRUST_FORM, DEFAULT_ENTRUST_STAFF_QUERY, type EntrustFormModel } from '../types'
@@ -50,9 +49,10 @@ const saving = ref(false)
 /** 委托表单（对齐旧 Index.vue:157-179 的 formData 默认值） */
 const form = reactive<EntrustFormModel>({ ...DEFAULT_ENTRUST_FORM })
 
-/** 可委托流程列表与已选 wfId */
+/** 可委托流程列表、已选 wfId 与快捷搜索关键词 */
 const wfList = ref<EntrustWfItem[]>([])
 const selectedWfIds = ref<Array<number | string>>([])
+const wfKeyword = ref('')
 const wfLoading = ref(false)
 
 /** 受托人信息库查询参数（对齐旧 UserGrid.vue:51-58，pageSize 固定 5） */
@@ -65,9 +65,6 @@ const visible = computed({
   get: () => props.modelValue,
   set: (val: boolean) => emit('update:modelValue', val)
 })
-
-/** 是否已全选：修复旧 Index.vue:305-323 中 selected.length < 0 永假的判断 */
-const allWfChecked = computed(() => isAllWfSelected(wfList.value, selectedWfIds.value))
 
 async function loadWfList() {
   wfLoading.value = true
@@ -106,11 +103,12 @@ onMounted(() => {
   if (props.modelValue) resetDialogState()
 })
 
-/** 重置表单、已选流程、受托人查询条件与页签，并重新拉取可委托流程与受托人分页 */
+/** 重置表单、已选流程、搜索词、受托人查询条件与页签，并重新拉取可委托流程与受托人分页 */
 function resetDialogState() {
   Object.assign(form, DEFAULT_ENTRUST_FORM)
   Object.assign(staffQuery, DEFAULT_ENTRUST_STAFF_QUERY)
   selectedWfIds.value = []
+  wfKeyword.value = ''
   tabIndex.value = 0
   void loadWfList()
   void loadStaffData()
@@ -139,11 +137,6 @@ watch(
     }
   }
 )
-
-/** 全选 / 取消全选：不可变切换，不再对计算属性赋值（LI-090） */
-function handleCheckAll(val: boolean | string | number) {
-  selectedWfIds.value = toggleAllWfIds(wfList.value, selectedWfIds.value, Boolean(val))
-}
 
 function handleStaffSearch() {
   staffQuery.pageNo = 1
@@ -211,7 +204,7 @@ async function handleConfirm() {
   <OaDialog
     v-model="visible"
     title="设置委托"
-    width="760px"
+    width="840px"
     confirm-text="保存"
     :confirm-loading="saving"
     @update:model-value="handleClose"
@@ -219,30 +212,32 @@ async function handleConfirm() {
   >
     <el-tabs v-model="tabIndex" class="entrust-tabs">
       <el-tab-pane label="委托信息" :name="0">
-        <el-form label-width="130px" class="entrust-form">
-          <el-form-item label="委托开始时间：" required>
-            <el-date-picker
-              v-model="form.beginDate"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              placeholder="请选择开始时间"
-              clearable
-              class="entrust-date"
-            />
-          </el-form-item>
+        <el-form label-width="124px" class="entrust-form">
+          <div class="entrust-date-row">
+            <el-form-item label="委托开始时间：" required>
+              <el-date-picker
+                v-model="form.beginDate"
+                type="date"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                placeholder="请选择开始时间"
+                clearable
+                class="entrust-date"
+              />
+            </el-form-item>
 
-          <el-form-item label="委托结束时间：" required>
-            <el-date-picker
-              v-model="form.endDate"
-              type="date"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              placeholder="请选择结束时间"
-              clearable
-              class="entrust-date"
-            />
-          </el-form-item>
+            <el-form-item label="委托结束时间：" required>
+              <el-date-picker
+                v-model="form.endDate"
+                type="date"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                placeholder="请选择结束时间"
+                clearable
+                class="entrust-date"
+              />
+            </el-form-item>
+          </div>
 
           <el-form-item label="受托人姓名：" required>
             <div class="trustee-picker">
@@ -254,33 +249,17 @@ async function handleConfirm() {
                 maxlength="50"
                 class="trustee-input"
               />
-              <el-button type="primary" @click="tabIndex = 1">选择受托人</el-button>
+              <el-button type="primary" plain @click="tabIndex = 1">选择受托人</el-button>
             </div>
           </el-form-item>
 
-          <el-form-item label="委托流程：" required>
-            <div class="wf-picker">
-              <el-checkbox
-                v-if="wfList.length > 0"
-                :model-value="allWfChecked"
-                class="wf-all"
-                @change="handleCheckAll"
-              >
-                全选
-              </el-checkbox>
-              <el-checkbox-group v-model="selectedWfIds" class="wf-group">
-                <el-checkbox
-                  v-for="(item, index) in wfList"
-                  :key="String(item.wfId ?? index)"
-                  :value="item.wfId"
-                  class="wf-item"
-                >
-                  {{ item.wfName }}
-                </el-checkbox>
-              </el-checkbox-group>
-              <span v-if="wfLoading" class="wf-loading">正在加载流程…</span>
-              <span v-else-if="wfList.length === 0" class="wf-empty">暂无可委托流程</span>
-            </div>
+          <el-form-item label="委托流程：" required class="wf-form-item">
+            <EntrustWfPicker
+              v-model="selectedWfIds"
+              v-model:keyword="wfKeyword"
+              :wf-list="wfList"
+              :loading="wfLoading"
+            />
           </el-form-item>
         </el-form>
       </el-tab-pane>
@@ -303,12 +282,15 @@ async function handleConfirm() {
           :loading="staffLoading"
           :page-no="staffQuery.pageNo"
           :page-size="staffQuery.pageSize"
+          :page-sizes="[5, 10, 20]"
+          density="compact"
           row-key="staffId"
+          class="dialog-table"
           @pagination-change="handleStaffPaginationChange"
         >
           <el-table-column prop="staffName" label="姓名" min-width="140" show-overflow-tooltip />
-          <el-table-column prop="orgName" label="机构" min-width="200" show-overflow-tooltip />
-          <el-table-column label="操作" width="100" fixed="right">
+          <el-table-column prop="orgName" label="机构" min-width="220" show-overflow-tooltip />
+          <el-table-column label="操作" width="90" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="selectTrustee(row.staffId)">选择</el-button>
             </template>
@@ -320,6 +302,16 @@ async function handleConfirm() {
 </template>
 
 <style scoped lang="scss">
+.entrust-date-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.entrust-date {
+  width: 100%;
+}
+
 .trustee-picker {
   display: flex;
   flex-wrap: wrap;
@@ -332,31 +324,8 @@ async function handleConfirm() {
   width: 220px;
 }
 
-.wf-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-}
-
-.wf-all {
-  align-self: flex-start;
-}
-
-.wf-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
-.wf-item {
-  margin-right: 0;
-}
-
-.wf-loading,
-.wf-empty {
-  font-size: var(--font-size-small);
-  color: var(--muted);
+.wf-form-item {
+  margin-bottom: 0;
 }
 
 .staff-toolbar {
@@ -369,5 +338,28 @@ async function handleConfirm() {
 
 .staff-search-input {
   width: 200px;
+}
+
+.dialog-table {
+  padding: 12px 14px;
+  box-shadow: none;
+
+  :deep(.table-pagination) {
+    justify-content: flex-end;
+    overflow-x: auto;
+  }
+
+  :deep(.el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 8px;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 680px) {
+  .entrust-date-row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
