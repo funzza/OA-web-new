@@ -11,7 +11,7 @@
     @close="emit('close')"
   >
     <div class="confirm-actions">
-      <el-button type="success" :disabled="submitted" @click="emit('submit')">提交表单</el-button>
+      <el-button type="primary" :disabled="submitted" @click="emit('submit')">提交表单</el-button>
       <el-button type="primary" :disabled="submitted" @click="emit('save-draft')"
         >存为草稿</el-button
       >

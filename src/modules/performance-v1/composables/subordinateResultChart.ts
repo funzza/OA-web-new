@@ -85,6 +85,24 @@ export function buildAnnualLineSeries(
 }
 
 /**
+ * 主题切换时按新令牌色盘重着色年度折线序列（保持原员工序号与 label/endLabel 显示态不变）
+ */
+export function recolorAnnualLineSeries(
+  series: AnnualLineSeries[],
+  palette: string[]
+): AnnualLineSeries[] {
+  return series.map((item, index) => {
+    const color = paletteColorAt(palette, index)
+    return {
+      ...item,
+      label: { ...item.label, color },
+      endLabel: { ...item.endLabel, color },
+      lineStyle: { ...item.lineStyle, color }
+    }
+  })
+}
+
+/**
  * 年度图例过滤（旧 :750-773 setShowAnnualDrawSeries）：按勾选行取 annualDrawSeries[index]
  * 并按开关设置 label/endLabel show。
  */

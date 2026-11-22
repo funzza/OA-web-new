@@ -426,7 +426,8 @@ describe('ProgressManagementView', () => {
       state: ''
     })
     expect(wrapper.text()).toContain('需考核人数')
-    expect(wrapper.text()).toContain('10条/页 | 共 0 条')
+    expect(wrapper.find('.el-pagination').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('共 0 条')
     wrapper.unmount()
   })
 
@@ -493,6 +494,11 @@ describe('ProgressManagementView', () => {
     const urgeBtn = wrapper.findAll('button').find((item) => item.text().trim() === '催办')!
     expect(urgeBtn.attributes('disabled')).toBeDefined()
     expect(urgeBtn.attributes('title')).toBe('催办功能暂未开发完成噢! 请耐心等待')
+    expect(buttons[0].classes()).toContain('is-link')
+    expect(urgeBtn.classes()).toContain('is-link')
+    expect(wrapper.find('.el-pagination').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('上页')
+    expect(wrapper.text()).not.toContain('下页')
     wrapper.unmount()
   })
 

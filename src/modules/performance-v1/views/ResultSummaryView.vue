@@ -17,7 +17,7 @@
           value-format="YYYY-MM"
           @change="handleMonthChange"
         />
-        <el-button type="success" @click="onExport">导出数据</el-button>
+        <el-button @click="onExport">导出数据</el-button>
       </span>
     </div>
 

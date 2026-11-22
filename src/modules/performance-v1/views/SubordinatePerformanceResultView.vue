@@ -29,10 +29,10 @@
         </el-select>
 
         <!-- 年度/月度数据切换（旧 :29-32） -->
-        <el-button v-if="!isAnnualDateMode" type="success" @click="changeDateMode"
+        <el-button v-if="!isAnnualDateMode" type="primary" plain @click="changeDateMode"
           >年度数据</el-button
         >
-        <el-button v-else type="warning" @click="changeDateMode">月度数据</el-button>
+        <el-button v-else type="primary" plain @click="changeDateMode">月度数据</el-button>
 
         <!-- 导出（旧 :35-37：仅明细列表视图显示；LI-119 Blob 鉴权下载） -->
         <el-button

@@ -162,7 +162,7 @@ onMounted(() => {
             :rows="3"
             placeholder="请输入考核结果..."
           />
-          <el-button type="success" class="submit-btn" @click="submitEvaluation(org)"
+          <el-button type="primary" class="submit-btn" @click="submitEvaluation(org)"
             >提交</el-button
           >
         </div>

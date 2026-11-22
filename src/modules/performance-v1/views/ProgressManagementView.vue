@@ -25,7 +25,7 @@
         </el-select>
       </div>
       <div class="filter-actions">
-        <el-button type="warning" @click="onReset">重置</el-button>
+        <el-button @click="onReset">重置</el-button>
       </div>
     </div>
 
@@ -44,31 +44,27 @@
           <template #default="{ row }">
             <el-button
               type="primary"
+              link
               :disabled="isProgressDetailDisabled(row.enableNumber)"
               @click="detailView(row)"
             >
               查看
             </el-button>
-            <el-button type="success" disabled title="催办功能暂未开发完成噢! 请耐心等待"
-              >催办</el-button
-            >
+            <el-button link disabled title="催办功能暂未开发完成噢! 请耐心等待">催办</el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <!-- 分页（旧 :42-59）：el-pagination jumper 等价替代旧自定义跳页输入 -->
-      <div class="pagination-bar">
+      <!-- 分页（旧 :42-59）：标准右置带背景分页，空态隐藏避免暴露“共 0 条”（LI-172） -->
+      <div v-if="total > 0" class="pagination-bar">
         <el-pagination
           background
-          layout="prev, pager, next, jumper"
+          layout="total, prev, pager, next, jumper"
           :total="total"
           :page-size="queryForm.pageSize"
           :current-page="queryForm.pageNo"
-          prev-text="上页"
-          next-text="下页"
           @current-change="onPageChange"
         />
-        <span class="table-total">{{ queryForm.pageSize }}条/页 | 共 {{ total || 0 }} 条</span>
       </div>
     </div>
   </div>
@@ -199,12 +195,8 @@ function detailView(item: ExaminerProgressItem): void {
 
 .pagination-bar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   margin-top: 12px;
-}
-
-.table-total {
-  color: var(--muted);
 }
 </style>

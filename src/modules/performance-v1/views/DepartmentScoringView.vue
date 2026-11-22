@@ -181,7 +181,7 @@ onMounted(() => {
           <h2 class="scoring-title">打分部门：{{ curScoringOrg.orgName }}</h2>
           <div>
             <el-button type="primary" @click="cancelScoring">取消</el-button>
-            <el-button type="success" @click="saveMarkData">保存</el-button>
+            <el-button type="primary" @click="saveMarkData">保存</el-button>
           </div>
         </div>
       </el-card>

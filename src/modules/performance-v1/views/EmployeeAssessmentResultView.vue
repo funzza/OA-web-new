@@ -92,7 +92,7 @@
         </el-select>
         <div class="button-area">
           <el-button type="primary" @click="handleQuery">查询</el-button>
-          <el-button type="warning" @click="handleReset">重置</el-button>
+          <el-button @click="handleReset">重置</el-button>
         </div>
       </div>
     </div>

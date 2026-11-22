@@ -48,9 +48,7 @@ const {
     <div class="detail-card toolbar-card">
       <el-button @click="goBack">返回</el-button>
       <span class="toolbar-title">员工考核配置</span>
-      <el-button type="success" class="toolbar-refresh" :disabled="loading" @click="refreshAll">
-        刷新
-      </el-button>
+      <el-button class="toolbar-refresh" :disabled="loading" @click="refreshAll"> 刷新 </el-button>
     </div>
 
     <div v-if="staffInfo.staffName || staffInfo.orgName" class="detail-card summary-card">

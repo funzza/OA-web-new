@@ -42,8 +42,12 @@ export function useCountdownGuard(defaultMessage = '绩效功能未启用'): Cou
   const countdown = computed(() => `${message.value}，${seconds.value} 秒后自动返回`)
 
   let intervalId: ReturnType<typeof setInterval> | null = null
+  let disposed = false
 
   function startCountdown(nextMessage?: string): void {
+    if (disposed) {
+      return
+    }
     if (nextMessage !== undefined) {
       message.value = nextMessage
     }
@@ -52,10 +56,16 @@ export function useCountdownGuard(defaultMessage = '绩效功能未启用'): Cou
     seconds.value = PERFORMANCE_COUNTDOWN_SECONDS
     started.value = true
     intervalId = setInterval(() => {
+      if (disposed) {
+        stopCountdown()
+        return
+      }
       seconds.value -= 1
       if (seconds.value <= 0) {
         stopCountdown()
-        router.back()
+        if (!disposed) {
+          router.back()
+        }
       }
     }, 1000)
   }
@@ -68,10 +78,15 @@ export function useCountdownGuard(defaultMessage = '绩效功能未启用'): Cou
     started.value = false
   }
 
-  // 卸载与路由离开时停表（对照旧 beforeDestroy / beforeRouteLeave）
-  onUnmounted(stopCountdown)
-  onBeforeRouteLeave(() => {
+  function disposeCountdown(): void {
+    disposed = true
     stopCountdown()
+  }
+
+  // 卸载与路由离开时置 disposed 并停表（对照旧 beforeDestroy / beforeRouteLeave，防异步回调晚到启动僵尸定时器）
+  onUnmounted(disposeCountdown)
+  onBeforeRouteLeave(() => {
+    disposeCountdown()
     return true
   })
 

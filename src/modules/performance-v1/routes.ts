@@ -18,7 +18,65 @@
  * 各的占位视图，替换时两记录应指向同一实现视图。
  */
 
-import type { RouteRecordRaw } from 'vue-router'
+import type { NavigationGuardWithThis, RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
+import { isMenuRouteAuthed } from '@/core/permission'
+import { useAuthStore } from '@/stores/auth'
+
+/**
+ * 绩效 V1 子钻取页父级菜单继承守卫（Carbon #234 P1-0）：
+ * 5 条子钻取路由（EmployeeConfigDetail / FormDesigner / FormRender / progressDetail /
+ * 领导打分态 MyPerformanceReport）在生产菜单中不挂独立左侧菜单，需允许持有自身或
+ * 对应父级菜单的账号进入，无权账号 100% 拦至 /auth/noauth；同时在无 Pinia 或未置
+ * 登录态的孤立路由单测下放行，避免劫持本地单测路由。
+ */
+function createParentMenuAuthGuard(
+  resolveAllowedPaths: (to: RouteLocationNormalized) => readonly string[]
+): NavigationGuardWithThis<undefined> {
+  return (to) => {
+    let authStore: ReturnType<typeof useAuthStore> | null = null
+    try {
+      authStore = useAuthStore()
+    } catch {
+      return true
+    }
+    if (!authStore.token && !authStore.isLogend) {
+      return true
+    }
+    const permitted = resolveAllowedPaths(to).some((p) =>
+      isMenuRouteAuthed(p, authStore.authMenuList)
+    )
+    return permitted ? true : '/auth/noauth'
+  }
+}
+
+const requireEmployeeConfigDetailAuth = createParentMenuAuthGuard(() => [
+  '/performance/EmployeeConfigDetail',
+  '/performance/EmployeeSetting'
+])
+
+const requireFormDesignerAuth = createParentMenuAuthGuard(() => [
+  '/performance/FormDesigner',
+  '/performance/EmployeeConfigDetail',
+  '/performance/EmployeeSetting'
+])
+
+const requireFormRenderAuth = createParentMenuAuthGuard(() => [
+  '/performance/FormRender',
+  '/performance/EmployeeConfigDetail',
+  '/performance/EmployeeSetting'
+])
+
+const requireProgressDetailAuth = createParentMenuAuthGuard(() => [
+  '/performance/progressDetail',
+  '/performance/progressManagement'
+])
+
+const requireMyPerformanceReportAuth = createParentMenuAuthGuard((to) => {
+  const rawStaffId = Array.isArray(to.query.staffId) ? to.query.staffId[0] : to.query.staffId
+  return rawStaffId
+    ? ['/performance/MyPerformanceReport', '/performance/SubordinatePerformanceScore']
+    : ['/performance/MyPerformanceReport']
+})
 
 export const performanceV1Routes: RouteRecordRaw[] = [
   {
@@ -40,7 +98,8 @@ export const performanceV1Routes: RouteRecordRaw[] = [
         path: 'MyPerformanceReport',
         name: 'MyPerformanceReport',
         component: () => import('@/modules/performance-v1/views/MyPerformanceReportView.vue'),
-        meta: { title: '绩效考核表填报' }
+        meta: { title: '绩效考核表填报', skipMenuAuth: true },
+        beforeEnter: requireMyPerformanceReportAuth
       },
       {
         // 旧 index.js:111-117
@@ -86,21 +145,24 @@ export const performanceV1Routes: RouteRecordRaw[] = [
         path: 'FormDesigner',
         name: 'FormDesigner',
         component: () => import('@/modules/performance-v1/views/FormDesignerView.vue'),
-        meta: { title: '考核表设计' }
+        meta: { title: '考核表设计', skipMenuAuth: true },
+        beforeEnter: requireFormDesignerAuth
       },
       {
         // 旧 index.js:159-166
         path: 'FormRender',
         name: 'FormRender',
         component: () => import('@/modules/performance-v1/views/FormRenderView.vue'),
-        meta: { title: '考核表查看' }
+        meta: { title: '考核表查看', skipMenuAuth: true },
+        beforeEnter: requireFormRenderAuth
       },
       {
         // 旧 index.js:167-174
         path: 'EmployeeConfigDetail',
         name: 'EmployeeConfigDetail',
         component: () => import('@/modules/performance-v1/views/EmployeeConfigDetailView.vue'),
-        meta: { title: '员工考核配置' }
+        meta: { title: '员工考核配置', skipMenuAuth: true },
+        beforeEnter: requireEmployeeConfigDetailAuth
       },
       {
         // 旧 index.js:175-182：ResultManagement 复用 EmployeeAssessmentResult 组件
@@ -121,7 +183,8 @@ export const performanceV1Routes: RouteRecordRaw[] = [
         path: 'progressDetail',
         name: 'progressDetail',
         component: () => import('@/modules/performance-v1/views/ProgressDetailView.vue'),
-        meta: { title: '进度详情' }
+        meta: { title: '进度详情', skipMenuAuth: true },
+        beforeEnter: requireProgressDetailAuth
       },
       {
         // 旧 index.js:199-206：旧月度页签仅剩重定向（组件已不在路由挂载）

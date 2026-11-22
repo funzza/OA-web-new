@@ -11,7 +11,7 @@
  * setFieldValue（hasOwnProperty 守卫与 setFormData「只覆盖已存在键」语义一致）。
  */
 import { ElMessage } from 'element-plus'
-import type { Ref } from 'vue'
+import { getCurrentInstance, onUnmounted, type Ref } from 'vue'
 import type { EvaluationFormDataMap, EvaluationFormFieldValue } from '@/api/performance-v1'
 import type { MyReportRendererApi } from './useMyReportBootstrap'
 import {
@@ -47,6 +47,15 @@ function warningToast(message: string): void {
 }
 
 export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
+  let disposed = false
+  const pendingTimers = new Set<ReturnType<typeof setTimeout>>()
+  if (getCurrentInstance()) {
+    onUnmounted(() => {
+      disposed = true
+      pendingTimers.forEach((timer) => clearTimeout(timer))
+      pendingTimers.clear()
+    })
+  }
   /**
    * 旧 handleFormChange :576-729 入口：formLock 锁定即忽略；
    * 工作计划表走行序分派，指标评分表走六前缀分数联动。
@@ -165,6 +174,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
       return
     }
     void renderer.getFormData(true).then((formData) => {
+      if (disposed) return
       if (
         formData[preFieldName] == undefined &&
         deps.employeeList.value[preFieldName] == undefined
@@ -184,6 +194,7 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
     const index = parseFieldIndex(fieldName)
     const mainTasksFieldName = mainTasksPrefix + index
     void renderer.getFormData(true).then((formData) => {
+      if (disposed) return
       if (
         formData[mainTasksFieldName] == undefined &&
         deps.employeeList.value[mainTasksFieldName] == undefined
@@ -206,11 +217,15 @@ export function useMyReportFormChange(deps: MyReportFormChangeDeps) {
     clearValue: '' | undefined
   ): void {
     void renderer.getFormData(true).then(() => {
+      if (disposed) return
       deps.formLock.value = !deps.formLock.value
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        pendingTimers.delete(timer)
+        if (disposed) return
         renderer.setFieldValue(fieldName, clearValue)
         deps.formLock.value = !deps.formLock.value
       }, 0)
+      pendingTimers.add(timer)
     })
   }
 

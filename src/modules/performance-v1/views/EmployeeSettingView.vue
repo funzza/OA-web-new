@@ -318,7 +318,7 @@ void init()
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :disabled="partialAuthority" @click="loadData">搜索</el-button>
-          <el-button type="warning" :disabled="partialAuthority" @click="reLoad">重置</el-button>
+          <el-button :disabled="partialAuthority" @click="reLoad">重置</el-button>
         </el-form-item>
       </el-form>
 

@@ -9,8 +9,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { ElMessage } from 'element-plus'
-import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { h, ref } from 'vue'
 import type { EvaluationFormDataMap, EvaluationFormFieldValue } from '@/api/performance-v1'
 import type { VFormDataModel } from '@/flow/dynamic-form'
 import { useMyReportFormChange } from '@/modules/performance-v1/composables/my-report/useMyReportFormChange'
@@ -284,5 +284,35 @@ describe('useMyReportFormChange——工作计划表行序/前置行校验', () 
     expect(warningSpy).not.toHaveBeenCalled()
     expect(employeeList.value.employee_remark).toBeUndefined()
     expect(renderer.setFieldValue).not.toHaveBeenCalled()
+  })
+
+  it('组件卸载后 clearFormField 异步回调与 setTimeout(0) 均不再回写或翻转 formLock', async () => {
+    const model: EvaluationFormDataMap = { main_tasks_qtr_1: '任务', completion_status_qtr_3: 1 }
+    const renderer = createFakeRenderer(model)
+    const formLock = ref(false)
+    let triggerChange: ((fieldName: string, newValue: unknown) => void) | null = null
+
+    const wrapper = mount({
+      setup() {
+        const { handleFormChange } = useMyReportFormChange({
+          formLock,
+          isWorkPlan: ref(true),
+          contentFormData: ref({ main_tasks_qtr_1: '任务' }),
+          employeeList: ref<EvaluationFormDataMap>({}),
+          leaderList: ref<EvaluationFormDataMap>({}),
+          getRenderer: () => renderer
+        })
+        triggerChange = handleFormChange
+        return () => h('div')
+      }
+    })
+
+    triggerChange!('completion_status_qtr_3', 1)
+    await flushPromises()
+    // 此时 setTimeout(0) 已挂起、尚未触发；卸载组件应清理定时器且跳过回写
+    wrapper.unmount()
+    vi.runAllTimers()
+    expect(renderer.setFieldValue).not.toHaveBeenCalled()
+    expect(formLock.value).toBe(true)
   })
 })

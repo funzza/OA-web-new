@@ -12,9 +12,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, type Component } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, RouterView, type RouteRecordRaw } from 'vue-router'
 import { performanceV1Routes } from '@/modules/performance-v1/routes'
+import { useAuthStore } from '@/stores/auth'
 import {
   PERFORMANCE_COUNTDOWN_SECONDS,
   useCountdownGuard,
@@ -102,6 +104,96 @@ describe('绩效 V1 路由骨架', () => {
 
     await router.push('/performance/QuarterlyEvaluation')
     expect(router.currentRoute.value.path).toBe('/performance/EmployeeAssessmentResult')
+  })
+
+  it('5 条子钻取路由父级菜单继承守卫：已登录无权拦至 /auth/noauth，持自身或父菜单放行', async () => {
+    const stub: Component = { render: () => null }
+    const stubComponents = (records: RouteRecordRaw[]): RouteRecordRaw[] =>
+      records.map(
+        (record) =>
+          ({
+            ...record,
+            component: stub,
+            ...(record.children
+              ? { children: stubComponents(record.children as RouteRecordRaw[]) }
+              : {})
+          }) as RouteRecordRaw
+      )
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const authStore = useAuthStore(pinia)
+    authStore.token = 'test-token'
+    authStore.isLogend = true
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [...stubComponents(performanceV1Routes), { path: '/auth/noauth', component: stub }]
+    })
+
+    // 1. 已登录但无任何 V1 菜单：5 条子钻取路由全部拦截至 /auth/noauth
+    authStore.authMenuList = []
+    for (const target of [
+      '/performance/EmployeeConfigDetail',
+      '/performance/FormDesigner',
+      '/performance/FormRender',
+      '/performance/progressDetail',
+      '/performance/MyPerformanceReport',
+      '/performance/MyPerformanceReport?staffId=101&mode=write'
+    ]) {
+      await router.push(target)
+      expect(router.currentRoute.value.path).toBe('/auth/noauth')
+    }
+
+    // 2. 仅持 /performance/EmployeeSetting（且禁用菜单不生效）
+    authStore.authMenuList = [
+      { menuId: 1, menuName: '员工考核设置', menuUrl: '/performance/EmployeeSetting', state: 1 },
+      { menuId: 2, menuName: '报送进度管理', menuUrl: '/performance/progressManagement', state: 0 }
+    ]
+    await router.push('/performance/EmployeeConfigDetail')
+    expect(router.currentRoute.value.path).toBe('/performance/EmployeeConfigDetail')
+    await router.push('/performance/FormDesigner')
+    expect(router.currentRoute.value.path).toBe('/performance/FormDesigner')
+    await router.push('/performance/FormRender')
+    expect(router.currentRoute.value.path).toBe('/performance/FormRender')
+    await router.push('/performance/progressDetail')
+    expect(router.currentRoute.value.path).toBe('/auth/noauth')
+
+    // 3. 持 /performance/progressManagement 放行 progressDetail
+    authStore.authMenuList = [
+      { menuId: 2, menuName: '报送进度管理', menuUrl: '/performance/progressManagement', state: 1 }
+    ]
+    await router.push('/performance/progressDetail')
+    expect(router.currentRoute.value.path).toBe('/performance/progressDetail')
+    await router.push('/performance/EmployeeConfigDetail')
+    expect(router.currentRoute.value.path).toBe('/auth/noauth')
+
+    // 4. 仅持 /performance/SubordinatePerformanceScore：带 staffId 放行，无 staffId 从他页进入时拦截
+    authStore.authMenuList = [
+      {
+        menuId: 3,
+        menuName: '绩效考核打分',
+        menuUrl: '/performance/SubordinatePerformanceScore',
+        state: 1
+      }
+    ]
+    await router.push('/performance/MyPerformanceReport?staffId=101&mode=write')
+    expect(router.currentRoute.value.path).toBe('/performance/MyPerformanceReport')
+    await router.push('/performance/SubordinatePerformanceScore')
+    await router.push('/performance/MyPerformanceReport')
+    expect(router.currentRoute.value.path).toBe('/auth/noauth')
+
+    // 5. 持 /performance/MyPerformanceReport 本身放行无 query 入口
+    authStore.authMenuList = [
+      {
+        menuId: 4,
+        menuName: '绩效考核表填报',
+        menuUrl: '/performance/MyPerformanceReport',
+        state: 1
+      }
+    ]
+    await router.push('/performance/MyPerformanceReport')
+    expect(router.currentRoute.value.path).toBe('/performance/MyPerformanceReport')
   })
 })
 
@@ -234,5 +326,50 @@ describe('useCountdownGuard（3 秒倒计时守卫）', () => {
     // 离开后定时器已清理：停在目标页且不会触发 back 拉回
     expect(router.currentRoute.value.path).toBe('/performance/MyPerformanceReport')
     expect(guard.started.value).toBe(false)
+  })
+
+  it('异步卸载守卫：组件卸载后再调用 startCountdown 不启动僵尸定时器、不触发 back', async () => {
+    const { wrapper, router } = await mountGuardedHost()
+    const guard = latestGuard as CountdownGuardReturn
+    const backSpy = vi.spyOn(router, 'back')
+
+    wrapper.unmount()
+    guard.startCountdown('晚到的异步回调')
+    expect(guard.started.value).toBe(false)
+
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(backSpy).not.toHaveBeenCalled()
+  })
+
+  it('路由离开守卫：离开页面后再调用 startCountdown 不启动僵尸定时器、不触发 back', async () => {
+    const { router } = await mountGuardedHost()
+    const guard = latestGuard as CountdownGuardReturn
+    const backSpy = vi.spyOn(router, 'back')
+
+    await router.push('/performance/MyPerformanceReport')
+    await flushPromises()
+
+    guard.startCountdown('离开后的异步回调')
+    expect(guard.started.value).toBe(false)
+
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(backSpy).not.toHaveBeenCalled()
+  })
+
+  it('手动 stopCountdown 不置 disposed：同生命周期内停表后可再次启动倒计时', async () => {
+    const { router } = await mountGuardedHost()
+    const guard = latestGuard as CountdownGuardReturn
+
+    guard.startCountdown()
+    guard.stopCountdown()
+    expect(guard.started.value).toBe(false)
+
+    guard.startCountdown('重新启动')
+    expect(guard.started.value).toBe(true)
+    vi.advanceTimersByTime(3000)
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/performance/MyPerformanceReport')
   })
 })

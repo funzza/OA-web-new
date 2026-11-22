@@ -12,9 +12,10 @@
  * - 图表 option 由 draw 动作更新的快照状态驱动（旧 :key 递增重建的等价实现，
  *   tooltip 行数据保持活引用 monthlyList 与旧一致）
  */
-import { computed, nextTick, type ComputedRef } from 'vue'
+import { computed, nextTick, watch, type ComputedRef } from 'vue'
 import type { EChartsOption } from 'echarts'
 import { readChartPalette } from '@/components/charts/chartPalette'
+import { useSettingStore } from '@/stores/setting'
 import {
   MONTH_OPTIONS,
   buildMonthlyBarData,
@@ -26,7 +27,11 @@ import {
   type MonthStats,
   type MonthlyFilterMode
 } from './subordinateResultPure'
-import { buildAnnualLineOption, buildMonthlyBarOption } from './subordinateResultChart'
+import {
+  buildAnnualLineOption,
+  buildMonthlyBarOption,
+  recolorAnnualLineSeries
+} from './subordinateResultChart'
 import { createResultState, type ResultState } from './subordinateResultState'
 import { createResultFetch } from './useSubordinateResultFetch'
 
@@ -56,9 +61,19 @@ export interface SubordinateResultViewReturn extends ResultState {
   exportAnnualData: () => Promise<void>
 }
 
+/** 兼容未挂载 Pinia 的孤立单测：有 Pinia 时自动响应主题切换（与 OaChart.vue:88-94 同款） */
+function resolveSettingStore(): ReturnType<typeof useSettingStore> | null {
+  try {
+    return useSettingStore()
+  } catch {
+    return null
+  }
+}
+
 export function useSubordinateResult(): SubordinateResultViewReturn {
   const state = createResultState()
   const fetcher = createResultFetch(state)
+  const settingStore = resolveSettingStore()
 
   /** 年份下拉 2024..2050（旧 :374-376 硬编码区间保留） */
   const yearOptions = Array.from({ length: 2050 - 2024 + 1 }, (_, i) => 2024 + i)
@@ -75,23 +90,25 @@ export function useSubordinateResult(): SubordinateResultViewReturn {
    * 月度柱状图 option：由 drawMonthly 快照（xAxis/series/avgScore）驱动；
    * tooltip 行保持活引用 monthlyList（旧 BarChart formatter 活读 this.dataList，错位行为一致）
    */
-  const monthlyBarOption = computed<EChartsOption>(() =>
-    buildMonthlyBarOption({
+  const monthlyBarOption = computed<EChartsOption>(() => {
+    void settingStore?.theme
+    return buildMonthlyBarOption({
       xAxisData: state.monthlyDrawsXAxis.value.map((item) => (item == null ? item : String(item))),
       seriesData: state.monthlyDrawSeries.value,
       avgScore: state.avgScore.value,
       getTooltipRow: (index: number) => state.monthlyList.value[index]
     })
-  )
+  })
 
   /** 年度折线图 option：由勾选序列 showAnnualDrawSeries 驱动 */
-  const annualLineOption = computed<EChartsOption>(() =>
-    buildAnnualLineOption({
+  const annualLineOption = computed<EChartsOption>(() => {
+    void settingStore?.theme
+    return buildAnnualLineOption({
       monthOptions,
       drawSeries: state.showAnnualDrawSeries.value,
       colors: readChartPalette()
     })
-  )
+  })
 
   /** 年度图例文字色：令牌 CSS 变量循环（替代旧 :69 30 色内联色） */
   function legendColor(index: number): string {
@@ -271,6 +288,30 @@ export function useSubordinateResult(): SubordinateResultViewReturn {
       state.annualDrawSeries.value,
       state.annualDrawShowScore.value,
       state.annualDrawShowName.value
+    )
+  }
+
+  // 主题切换响应（P1-2）：重算月度柱色与年度折线序列色，保持 showAnnualDrawSeries 与 annualDrawSeries 引用同一性语义
+  if (settingStore) {
+    watch(
+      () => settingStore.theme,
+      () => {
+        if (state.monthlyDrawSeries.value.length > 0) {
+          drawMonthly()
+        }
+        if (state.annualDrawSeries.value.length > 0) {
+          const sameRef = state.showAnnualDrawSeries.value === state.annualDrawSeries.value
+          state.annualDrawSeries.value = recolorAnnualLineSeries(
+            state.annualDrawSeries.value,
+            readChartPalette()
+          )
+          if (sameRef) {
+            state.showAnnualDrawSeries.value = state.annualDrawSeries.value
+          } else {
+            setShowAnnualDrawSeries()
+          }
+        }
+      }
     )
   }
 
