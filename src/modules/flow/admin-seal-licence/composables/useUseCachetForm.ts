@@ -17,7 +17,7 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
+import type { FlowSectionItem, FlowSectionStatusMap } from '@/flow/types'
 import type { DictValueOption, SealUseFormData, UploadedFileItem } from '../types'
 import { getTodayDateStr } from '../utils/date'
 import {
@@ -105,6 +105,59 @@ export function useUseCachetForm() {
     { id: 'section-seal', number: '03', title: '用印信息', subtitle: '公章名称与用途说明' },
     { id: 'section-attach', number: '04', title: '附件区域', subtitle: '相关附件上传与查看' }
   ]
+
+  /* ---------------- 填写进度状态联动（规范 §5.4 / §5.5） ---------------- */
+
+  const hasProjectSelected = computed(
+    () =>
+      Boolean(form.projectName && form.projectName.trim()) &&
+      form.bidId !== '' &&
+      form.bidId !== null &&
+      form.bidId !== undefined
+  )
+
+  const hasSealSelected = computed(() => Array.isArray(form.sealDescs) && form.sealDescs.length > 0)
+
+  const hasUseDesc = computed(() => Boolean(form.useDesc && form.useDesc.trim()))
+
+  const applyPendingCount = computed(() =>
+    isProjectSealBranch(wfBranch.value) && !hasProjectSelected.value ? 1 : 0
+  )
+
+  const sealPendingCount = computed(() => {
+    let missing = 0
+    if (!hasSealSelected.value) missing += 1
+    if (!hasUseDesc.value) missing += 1
+    return missing
+  })
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base':
+      form.isHide !== '' && form.isHide !== null && form.isHide !== undefined ? 'done' : 'todo',
+    'section-apply': applyPendingCount.value === 0 ? 'done' : 'todo',
+    'section-seal': sealPendingCount.value === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const saveHint = computed(() => {
+    if (!isFormEdit.value) {
+      return '填写完成后，可保存或提交申请。'
+    }
+    const missingLabels: string[] = []
+    if (isProjectSealBranch(wfBranch.value) && !hasProjectSelected.value) {
+      missingLabels.push('关联项目')
+    }
+    if (!hasSealSelected.value) {
+      missingLabels.push('公章名称')
+    }
+    if (!hasUseDesc.value) {
+      missingLabels.push('用途说明')
+    }
+    if (missingLabels.length === 0) {
+      return '必填信息已完整，可保存或提交申请。'
+    }
+    return `还差 ${missingLabels.length} 项必填：${missingLabels.join('、')}`
+  })
 
   /* ---------------- 初始化与详情回填（旧 :429-497） ---------------- */
 
@@ -240,6 +293,10 @@ export function useUseCachetForm() {
     sealDescList,
     showProjectModal,
     sections,
+    sectionStatus,
+    applyPendingCount,
+    sealPendingCount,
+    saveHint,
     formTitle,
     defaultWfTitle,
     isContractSealWf,
