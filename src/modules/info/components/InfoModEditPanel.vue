@@ -125,12 +125,13 @@ function handleRemove() {
       </el-form-item>
 
       <el-form-item label=" ">
-        <el-button type="success" :loading="saving" :disabled="!canSave" @click="handleSave">
+        <el-button type="primary" :loading="saving" :disabled="!canSave" @click="handleSave">
           保存模板
         </el-button>
         <el-button
           v-if="form.infoModId"
           type="danger"
+          plain
           :loading="props.removing"
           @click="handleRemove"
         >

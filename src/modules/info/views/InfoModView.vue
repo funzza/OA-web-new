@@ -23,18 +23,12 @@ const isEdit = ref(false)
 const infoPageMod = ref<PageResult<InfoModItem>>({ list: [], total: 0, pageSize: 10, pages: 0 })
 const selectedRows = ref<InfoModItem[]>([])
 const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
-const toPage = ref<number | string>('')
 const currRowMod = ref<InfoModItem>({ attachs: [] })
 
 const param = reactive({ ...DEFAULT_INFO_MOD_QUERY })
 
 /** 已勾选的模板 id（旧 infoModIds） */
 const infoModIds = computed(() => selectedRows.value.map((row) => row.infoModId ?? ''))
-
-const isGoOk = computed(() => {
-  const target = Number(toPage.value)
-  return Number.isFinite(target) && target >= 1 && target <= (infoPageMod.value.pages || 0)
-})
 
 async function getList() {
   // T-0062：对齐旧 mod/Index.vue:210-211，每次拉取前清空选中行与表格勾选态，
@@ -54,20 +48,13 @@ async function getList() {
 
 function handleSearch() {
   param.pageNo = 1
-  toPage.value = ''
   void getList()
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  param.pageNo = params.pageNo
+  const sizeChanged = params.pageSize !== param.pageSize
+  param.pageNo = sizeChanged ? 1 : params.pageNo
   param.pageSize = params.pageSize
-  toPage.value = ''
-  void getList()
-}
-
-function goToCurrPage() {
-  if (!isGoOk.value) return
-  param.pageNo = Number(toPage.value)
   void getList()
 }
 
@@ -156,7 +143,7 @@ onMounted(() => {
   <div class="info-mod-view">
     <template v-if="!isEdit">
       <div class="list-toolbar">
-        <el-button type="success" @click="onAdd">添加</el-button>
+        <el-button type="primary" @click="onAdd">添加</el-button>
         <div class="search-box">
           <el-input
             v-model="param.modName"
@@ -176,13 +163,12 @@ onMounted(() => {
         :loading="loading"
         :page-no="param.pageNo"
         :page-size="param.pageSize"
-        :show-pagination="false"
         row-key="infoModId"
         @pagination-change="handlePaginationChange"
         @selection-change="handleSelectionChange"
       >
         <template #toolbar-left>
-          <el-button type="danger" :disabled="infoModIds.length === 0" @click="onDelete(0)">
+          <el-button type="danger" plain :disabled="infoModIds.length === 0" @click="onDelete(0)">
             批量删除
           </el-button>
         </template>
@@ -200,41 +186,12 @@ onMounted(() => {
             <el-button link type="primary" size="small" @click="onEdit(row.infoModId)"
               >编辑</el-button
             >
-            <el-button link type="success" size="small" @click="onScan(row.infoModId)"
+            <el-button link type="primary" size="small" @click="onScan(row.infoModId)"
               >预览</el-button
             >
           </template>
         </el-table-column>
       </OaTable>
-
-      <div class="page-jumper-bar">
-        <el-pagination
-          :current-page="param.pageNo"
-          :page-size="param.pageSize"
-          :total="infoPageMod.total || 0"
-          layout="prev, pager, next"
-          background
-          prev-text="上页"
-          next-text="下页"
-          @current-change="
-            (val: number) => handlePaginationChange({ pageNo: val, pageSize: param.pageSize })
-          "
-        />
-        <div class="page-jumper">
-          <el-input v-model="toPage" type="number" placeholder="页码" class="to-page-input" />
-          <el-button
-            type="primary"
-            :disabled="!isGoOk"
-            :title="isGoOk ? `跳转至第${toPage}页` : '页码范围超出'"
-            @click="goToCurrPage"
-          >
-            跳转
-          </el-button>
-        </div>
-        <span class="page-total"
-          >{{ param.pageSize }}条/页 | 共 {{ infoPageMod.total || 0 }} 条</span
-        >
-      </div>
     </template>
 
     <InfoModEditPanel
@@ -270,29 +227,5 @@ onMounted(() => {
 
 .search-input {
   width: 260px;
-}
-
-.page-jumper-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-}
-
-.page-jumper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.to-page-input {
-  width: 90px;
-}
-
-.page-total {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--font-size-small);
 }
 </style>

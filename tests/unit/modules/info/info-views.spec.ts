@@ -32,10 +32,11 @@ import OfficialDocumentView from '@/modules/info/views/OfficialDocumentView.vue'
  */
 const routeQuery = reactive<Record<string, string>>({})
 const routerPushMock = vi.fn()
+const routerBackMock = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ query: routeQuery }),
-  useRouter: () => ({ push: routerPushMock })
+  useRouter: () => ({ push: routerPushMock, back: routerBackMock })
 }))
 
 /** 分页结果构造（对齐 PageResult 契约） */
@@ -405,9 +406,9 @@ describe('T-0020 视图单测：信息列表（InfoListView）', () => {
     await flushPromises()
     expect(infoApi.pageInfoApi).toHaveBeenLastCalledWith(expect.objectContaining({ bigCate: '1' }))
 
-    // 模拟用户输入与页码跳转：路由切换后必须被全量重置清掉
+    // 模拟用户输入与翻页：路由切换后必须全量重置回第 1 页并清空查询词
     await wrapper.find('input[placeholder="请输入.."]').setValue('残留标题')
-    await wrapper.find('input[placeholder="页码"]').setValue('3')
+    wrapper.findComponent({ name: 'ElPagination' }).vm.$emit('current-change', 3)
     await flushPromises()
     vi.mocked(infoApi.pageInfoApi).mockClear()
 
@@ -428,9 +429,39 @@ describe('T-0020 视图单测：信息列表（InfoListView）', () => {
       pageSize: 10,
       finishState: 1
     })
-    // 页码跳转框同步清空，列表标题按新分类字典渲染
-    expect((wrapper.find('input[placeholder="页码"]').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.findComponent({ name: 'ElPagination' }).props('currentPage')).toBe(1)
     expect(wrapper.text()).toContain('通知公告')
+    wrapper.unmount()
+  })
+
+  it('保留 ul 列表结构并升级标准 el-pagination，切换每页条数时 pageNo 归 1（W3-05 P1-5）', async () => {
+    vi.spyOn(infoApi, 'pageInfoApi').mockResolvedValue(page(mockInfoList, 35))
+    const wrapper = mount(InfoListView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // 保持 <ul> 门户新闻列表结构（非 OaTable）
+    expect(wrapper.find('ul.text-list').exists()).toBe(true)
+    expect(wrapper.find('.page-jumper').exists()).toBe(false)
+    const pagination = wrapper.findComponent({ name: 'ElPagination' })
+    expect(pagination.exists()).toBe(true)
+    expect(pagination.props('layout')).toBe('total, sizes, prev, pager, next, jumper')
+    expect(pagination.props('pageSize')).toBe(10)
+
+    // 先翻至第 3 页
+    pagination.vm.$emit('current-change', 3)
+    await flushPromises()
+    expect(infoApi.pageInfoApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 3, pageSize: 10 })
+    )
+
+    // 切换 pageSize 后必须将 pageNo 归 1 并重新查询
+    pagination.vm.$emit('size-change', 20)
+    await flushPromises()
+    expect(infoApi.pageInfoApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 1, pageSize: 20 })
+    )
     wrapper.unmount()
   })
 })
@@ -581,6 +612,39 @@ describe('T-0020 视图单测：信息管理（InfoManageView）', () => {
       .findAll('button')
       .find((item) => item.text().includes('批量删除'))!
     expect(batchBtnAfter.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('启用 OaTable 标准分页（size 变更归第 1 页）且按钮样式澄空化（W3-05 P1-4/P1-5）', async () => {
+    vi.spyOn(infoApi, 'pageInfoApi').mockResolvedValue(page(mockInfoList, 35))
+    const wrapper = mount(InfoManageView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.table-pagination').exists()).toBe(true)
+    expect(wrapper.find('.page-jumper-bar').exists()).toBe(false)
+
+    // 批量删除按钮采用 danger + plain，行内「详情」改 primary 链接按钮
+    const batchBtn = wrapper.findAll('button').find((item) => item.text().includes('批量删除'))!
+    expect(batchBtn.classes()).toContain('el-button--danger')
+    expect(batchBtn.classes()).toContain('is-plain')
+    const detailBtn = wrapper.findAll('button').find((item) => item.text() === '详情')!
+    expect(detailBtn.classes()).toContain('el-button--primary')
+
+    // 先翻至第 2 页，再切换每页条数须将 pageNo 归 1
+    const oaTable = wrapper.findComponent({ name: 'OaTable' })
+    oaTable.vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
+    await flushPromises()
+    expect(infoApi.pageInfoApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 2, pageSize: 10 })
+    )
+
+    oaTable.vm.$emit('pagination-change', { pageNo: 2, pageSize: 20 })
+    await flushPromises()
+    expect(infoApi.pageInfoApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 1, pageSize: 20 })
+    )
     wrapper.unmount()
   })
 })
@@ -816,6 +880,20 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     expect(wrapper.find('.detail-card').exists()).toBe(false)
     wrapper.unmount()
   })
+
+  it('顶部「返回」按钮支持回退上一页或无历史时回退对应列表（W3-05 P2-1）', async () => {
+    routeQuery.wfInstId = '201'
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    await clickButtonByText(wrapper, '返回')
+    expect(
+      routerBackMock.mock.calls.length + routerPushMock.mock.calls.length
+    ).toBeGreaterThanOrEqual(1)
+    wrapper.unmount()
+  })
 })
 
 describe('T-0020 视图单测：信息修改（InfoUpdateView，LI-087）', () => {
@@ -941,6 +1019,24 @@ describe('T-0020 视图单测：信息修改（InfoUpdateView，LI-087）', () =
     expect(infoApi.getInfoDetailApi).toHaveBeenCalledTimes(2)
     expect((wrapper.find('input[maxlength="200"]').element as HTMLInputElement).value).toBe('')
     expect((wrapper.findAll('input')[0].element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
+  })
+
+  it('顶部补返回按钮、保存改 primary、只读发布人/时间带澄空灰底类（W3-05 P1-4/P2-1）', async () => {
+    routeQuery.wfInstId = '201'
+    const wrapper = mount(InfoUpdateView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    const saveBtn = wrapper.findAll('button').find((item) => item.text() === '保存')!
+    expect(saveBtn.classes()).toContain('el-button--primary')
+    expect(wrapper.findAll('.readonly-field')).toHaveLength(2)
+
+    await clickButtonByText(wrapper, '返回')
+    expect(
+      routerBackMock.mock.calls.length + routerPushMock.mock.calls.length
+    ).toBeGreaterThanOrEqual(1)
     wrapper.unmount()
   })
 })
@@ -1080,6 +1176,44 @@ describe('T-0020 视图单测：模板管理（InfoModView）', () => {
       .findAll('button')
       .find((item) => item.text().includes('批量删除'))!
     expect(batchBtnAfter.attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('启用 OaTable 标准分页（size 变更归第 1 页）且列表与编辑面板按钮澄空化（W3-05 P1-4/P1-5）', async () => {
+    vi.spyOn(infoApi, 'pageInfoModApi').mockResolvedValue(page(mockModList, 35))
+    const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
+    await flushPromises()
+
+    expect(wrapper.find('.table-pagination').exists()).toBe(true)
+    expect(wrapper.find('.page-jumper-bar').exists()).toBe(false)
+
+    const addBtn = wrapper.findAll('button').find((item) => item.text() === '添加')!
+    expect(addBtn.classes()).toContain('el-button--primary')
+    const batchBtn = wrapper.findAll('button').find((item) => item.text().includes('批量删除'))!
+    expect(batchBtn.classes()).toContain('el-button--danger')
+    expect(batchBtn.classes()).toContain('is-plain')
+    const previewBtn = wrapper.findAll('button').find((item) => item.text() === '预览')!
+    expect(previewBtn.classes()).toContain('el-button--primary')
+
+    // 翻至第 2 页后切 pageSize，必须将 pageNo 归 1
+    const oaTable = wrapper.findComponent({ name: 'OaTable' })
+    oaTable.vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
+    await flushPromises()
+    expect(infoApi.pageInfoModApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 2, pageSize: 10 })
+    )
+
+    oaTable.vm.$emit('pagination-change', { pageNo: 2, pageSize: 20 })
+    await flushPromises()
+    expect(infoApi.pageInfoModApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageNo: 1, pageSize: 20 })
+    )
+
+    // 进入编辑面板后保存按钮同样为 primary
+    await addBtn.trigger('click')
+    await flushPromises()
+    const saveBtn = wrapper.findAll('button').find((item) => item.text() === '保存模板')!
+    expect(saveBtn.classes()).toContain('el-button--primary')
     wrapper.unmount()
   })
 })
@@ -1435,6 +1569,26 @@ describe('T-0020 视图单测：寻呼发布（CommPublishView，LI-088）', () 
     expect(infoApi.sendMsgApi).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('表单 label-width 110px、接收用户空态占位清晰、寻呼类型空字典展示无数据提示（W3-05 P1-1/P2-3）', async () => {
+    vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValueOnce([])
+    const wrapper = mount(CommPublishView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'ElForm' }).props('labelWidth')).toBe('110px')
+    const receiverDisplay = wrapper.find('.receiver-display')
+    expect(receiverDisplay.classes()).toContain('is-empty')
+    expect(receiverDisplay.text()).toContain('暂未选择接收用户')
+
+    const typeSelect = wrapper
+      .findAllComponents({ name: 'ElSelect' })
+      .find((item) => item.props('placeholder') === '请选择寻呼类型')!
+    expect(typeSelect.props('noDataText')).toBe('暂无寻呼类型字典数据')
+    expect(typeSelect.findAllComponents({ name: 'ElOption' })).toHaveLength(0)
+    wrapper.unmount()
+  })
 })
 
 describe('T-0020 视图单测：未读消息（UnreadMsgView，LI-088）', () => {
@@ -1662,6 +1816,29 @@ describe('T-0020 视图单测：发文字号管理（OfficialDocumentView，LI-0
     const orgInput = findBodyDialog().querySelector<HTMLInputElement>('input[readonly]')
     expect(orgInput, '弹窗内未找到只读「部门」输入框').toBeTruthy()
     expect(orgInput?.value).toBe('江西省宏发路桥建筑工程有限公司')
+    wrapper.unmount()
+  })
+
+  it('按钮澄空化统一且切换每页条数时 pageNo 归 1（W3-05 P1-4）', async () => {
+    const wrapper = mount(OfficialDocumentView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    const addBtn = wrapper.findAll('button').find((item) => item.text().includes('添加机关代字'))!
+    expect(addBtn.classes()).toContain('el-button--primary')
+    const resetBtn = wrapper.findAll('button').find((item) => item.text().includes('重置顺序号'))!
+    expect(resetBtn.classes()).toContain('el-button--warning')
+    expect(resetBtn.classes()).toContain('is-plain')
+
+    const oaTable = wrapper.findComponent({ name: 'OaTable' })
+    oaTable.vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
+    await flushPromises()
+    expect(infoApi.pageOfficialWordApi).toHaveBeenLastCalledWith({ pageNo: 2, pageSize: 10 })
+
+    oaTable.vm.$emit('pagination-change', { pageNo: 2, pageSize: 20 })
+    await flushPromises()
+    expect(infoApi.pageOfficialWordApi).toHaveBeenLastCalledWith({ pageNo: 1, pageSize: 20 })
     wrapper.unmount()
   })
 })

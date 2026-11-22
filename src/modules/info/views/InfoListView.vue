@@ -27,7 +27,6 @@ const router = useRouter()
 
 const loading = ref(false)
 const infoPage = ref<PageResult<InfoListItem>>({ list: [], total: 0, pageSize: 10, pages: 0 })
-const toPage = ref<number | string>('')
 /** 信息类别字典（GET /sm/dict/getDictValByKeyCode?keyCode=infoBigCate，旧 :189-191） */
 const bigCateDict = ref<InfoDictOption[]>([])
 
@@ -36,12 +35,6 @@ const query = reactive({ ...DEFAULT_INFO_LIST_QUERY })
 
 /** 列表标题：分类字典名，未命中为「信息列表」（旧 :212-220） */
 const pageTitle = computed(() => formatBigCateTitle(query.bigCate, bigCateDict.value))
-
-/** 页码跳转越界禁用（旧 :175-177） */
-const isGoOk = computed(() => {
-  const target = Number(toPage.value)
-  return Number.isFinite(target) && target >= 1 && target <= (infoPage.value.pages || 0)
-})
 
 async function loadData() {
   loading.value = true
@@ -82,7 +75,6 @@ function normalizeRouteBigCate(value: unknown): string | number {
 
 function handleSearch() {
   query.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
@@ -92,7 +84,6 @@ function handleReset() {
     query,
     resetInfoListQuery(DEFAULT_INFO_LIST_QUERY, normalizeRouteBigCate(route.query.bigCate))
   )
-  toPage.value = ''
   void loadData()
 }
 
@@ -100,7 +91,7 @@ function handleReset() {
  * 同路由 route.query.bigCate 切换（T-0062）
  * 依据 src/layouts/AppShell.vue:14 的 <router-view /> 无 :key，同实例切换分类时
  * 必须自行监听：全量重置查询条件（保留 LI-087 重置保留路由 bigCate 语义），
- * 清空页码跳转框并重新加载，杜绝残留上一个分类的查询条件
+ * 回到第 1 页并重新加载，杜绝残留上一个分类的查询条件
  */
 watch(
   () => route.query.bigCate,
@@ -109,21 +100,14 @@ watch(
       query,
       resetInfoListQuery(DEFAULT_INFO_LIST_QUERY, normalizeRouteBigCate(route.query.bigCate))
     )
-    toPage.value = ''
     void loadData()
   }
 )
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  const sizeChanged = params.pageSize !== query.pageSize
+  query.pageNo = sizeChanged ? 1 : params.pageNo
   query.pageSize = params.pageSize
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  if (!isGoOk.value) return
-  query.pageNo = Number(toPage.value)
   void loadData()
 }
 
@@ -237,31 +221,19 @@ onMounted(() => {
       </ul>
       <el-empty v-else description="暂无数据" :image-size="72" class="list-empty" />
 
-      <div class="list-pagination">
+      <div v-if="(infoPage.total || 0) > 0" class="list-pagination">
         <el-pagination
           :current-page="query.pageNo"
           :page-size="query.pageSize"
+          :page-sizes="[10, 20, 50, 100]"
           :total="infoPage.total || 0"
-          layout="prev, pager, next"
+          layout="total, sizes, prev, pager, next, jumper"
           background
-          prev-text="上页"
-          next-text="下页"
           @current-change="
             (val: number) => handlePaginationChange({ pageNo: val, pageSize: query.pageSize })
           "
+          @size-change="(val: number) => handlePaginationChange({ pageNo: 1, pageSize: val })"
         />
-        <div class="page-jumper">
-          <el-input v-model="toPage" type="number" placeholder="页码" class="to-page-input" />
-          <el-button
-            type="primary"
-            :disabled="!isGoOk"
-            :title="isGoOk ? `跳转至第${toPage}页` : '页码范围超出'"
-            @click="goToCurrPage"
-          >
-            跳转
-          </el-button>
-        </div>
-        <span class="page-total">{{ query.pageSize }}条/页 | 共 {{ infoPage.total || 0 }} 条</span>
       </div>
     </div>
   </div>
@@ -354,26 +326,14 @@ onMounted(() => {
 
 .list-pagination {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--table-border);
-}
 
-.page-jumper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.to-page-input {
-  width: 90px;
-}
-
-.page-total {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--font-size-small);
+  :deep(.el-pagination) {
+    font-size: var(--font-size-caption);
+    font-variant-numeric: tabular-nums;
+  }
 }
 </style>

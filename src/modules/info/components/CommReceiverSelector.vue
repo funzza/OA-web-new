@@ -125,14 +125,17 @@ function togglePanel() {
 
 <template>
   <div class="comm-receiver-selector">
-    <div class="receiver-display">
+    <div
+      class="receiver-display"
+      :class="{ 'is-empty': !props.modelValue || props.modelValue.length === 0 }"
+    >
       <template v-if="props.modelValue && props.modelValue.length > 0">
         <span v-for="(item, index) in props.modelValue" :key="index" class="receiver-tag">
           {{ item.staffName }}
           <el-icon class="receiver-remove" @click="handleRemoveReceives(index)"><Close /></el-icon>
         </span>
       </template>
-      <span v-else class="receiver-empty">请选择</span>
+      <span v-else class="receiver-empty">暂未选择接收用户</span>
     </div>
 
     <el-button type="primary" class="toggle-btn" @click="togglePanel">
@@ -194,23 +197,36 @@ function togglePanel() {
 
 <style scoped lang="scss">
 .comm-receiver-selector {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  width: 100%;
 }
 
 .receiver-display {
   flex: 1 1 auto;
-  min-height: 32px;
-  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 240px;
+  min-height: 36px;
+  padding: 4px 12px;
   border: 1px solid var(--input-border);
   border-radius: var(--radius-input);
   background-color: var(--card);
   font-size: var(--font-size-small);
+  box-sizing: border-box;
+
+  &.is-empty {
+    border-style: dashed;
+    border-color: var(--line-strong);
+    background-color: var(--surface-2);
+  }
 }
 
 .receiver-empty {
-  color: var(--input-placeholder);
+  color: var(--muted);
 }
 
 .receiver-tag {
@@ -239,12 +255,16 @@ function togglePanel() {
 
 .receiver-panel {
   position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
   z-index: 20;
   width: 100%;
   padding: 16px;
   background-color: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+  box-sizing: border-box;
 }
 
 .panel-filters {

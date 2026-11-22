@@ -16,7 +16,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Printer } from '@element-plus/icons-vue'
+import { ArrowLeft, Printer } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import { printWithFallback } from '@/core/lodop'
 import { getSmDictValByKeyCodeApi } from '@/api/sys/dict'
@@ -168,6 +168,15 @@ function handlePrint() {
   void printWithFallback()
 }
 
+/** 返回上一页；无历史记录时退化到信息管理列表 */
+function handleGoBack() {
+  if (typeof window !== 'undefined' && window.history.length <= 1) {
+    void router.push({ path: '/info/manage' })
+    return
+  }
+  router.back()
+}
+
 onMounted(() => {
   void loadBigCateDict()
   void loadDetail()
@@ -191,19 +200,22 @@ watch(
   <div v-loading="loading" class="info-update-view">
     <div class="form-card">
       <div class="form-toolbar">
-        <el-button type="success" :loading="saving" @click="onSave">保存</el-button>
-        <el-button :icon="Printer" @click="handlePrint">打印</el-button>
+        <el-button :icon="ArrowLeft" @click="handleGoBack">返回</el-button>
+        <div class="toolbar-right">
+          <el-button type="primary" :loading="saving" @click="onSave">保存</el-button>
+          <el-button :icon="Printer" @click="handlePrint">打印</el-button>
+        </div>
       </div>
 
       <h3 class="news-title">{{ formTitle }}</h3>
 
-      <el-form label-width="90px" class="update-form">
+      <el-form label-width="100px" class="update-form">
         <el-form-item label="发布人：">
-          <el-input :model-value="form.applyManName" readonly />
+          <el-input :model-value="form.applyManName" readonly class="readonly-field" />
         </el-form-item>
 
         <el-form-item label="时间：">
-          <el-input :model-value="form.applyDate" readonly />
+          <el-input :model-value="form.applyDate" readonly class="readonly-field" />
         </el-form-item>
 
         <el-form-item label="标题：" required>
@@ -246,9 +258,29 @@ watch(
 
 .form-toolbar {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.readonly-field {
+  :deep(.el-input__wrapper) {
+    background-color: var(--input-readonly-bg);
+    box-shadow: 0 0 0 1px var(--input-readonly-border) inset;
+    cursor: default;
+  }
+
+  :deep(.el-input__inner) {
+    color: var(--input-readonly-text);
+    cursor: default;
+  }
 }
 
 .news-title {

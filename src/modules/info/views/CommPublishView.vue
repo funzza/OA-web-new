@@ -83,14 +83,19 @@ async function doResetMsg() {
 <template>
   <div class="comm-publish-view">
     <div class="form-card">
-      <el-form label-width="90px" class="publish-form">
+      <el-form label-width="110px" class="publish-form">
         <el-form-item label="寻呼主题：" required>
           <el-input v-model="msgParam.msgTitle" placeholder="请输入主题..." maxlength="50" />
         </el-form-item>
 
         <el-form-item label="寻呼类型：" required>
-          <el-select v-model="msgParam.type" placeholder="请选择寻呼类型" class="type-select">
-            <el-option label="请选择寻呼类型" value="" />
+          <el-select
+            v-model="msgParam.type"
+            placeholder="请选择寻呼类型"
+            no-data-text="暂无寻呼类型字典数据"
+            class="type-select"
+          >
+            <el-option v-if="msgTypeList.length > 0" label="请选择寻呼类型" value="" />
             <el-option
               v-for="(item, index) in msgTypeList"
               :key="index"

@@ -52,7 +52,8 @@ async function getWord() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  const sizeChanged = params.pageSize !== query.pageSize
+  query.pageNo = sizeChanged ? 1 : params.pageNo
   query.pageSize = params.pageSize
   void getWord()
 }
@@ -113,8 +114,8 @@ onMounted(() => {
 <template>
   <div class="official-document-view">
     <div class="toolbar-card">
-      <el-button type="success" :icon="Plus" @click="onAddWord">添加机关代字</el-button>
-      <el-button type="warning" @click="makeZeroSerial">重置顺序号</el-button>
+      <el-button type="primary" :icon="Plus" @click="onAddWord">添加机关代字</el-button>
+      <el-button type="warning" plain @click="makeZeroSerial">重置顺序号</el-button>
     </div>
 
     <OaTable

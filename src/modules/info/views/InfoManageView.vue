@@ -25,7 +25,6 @@ const loading = ref(false)
 const infoPage = ref<PageResult<InfoListItem>>({ list: [], total: 0, pageSize: 10, pages: 0 })
 const selectedRows = ref<InfoListItem[]>([])
 const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
-const toPage = ref<number | string>('')
 /** 信息类别字典（GET /sm/dict/getDictValByKeyCode?keyCode=infoBigCate，旧 :215-217） */
 const bigCateDict = ref<InfoDictOption[]>([])
 
@@ -33,11 +32,6 @@ const query = reactive({ ...DEFAULT_INFO_MANAGE_QUERY })
 
 /** 已勾选的信息 id（旧 infoIds） */
 const infoIds = computed(() => selectedRows.value.map((row) => row.infoId ?? ''))
-
-const isGoOk = computed(() => {
-  const target = Number(toPage.value)
-  return Number.isFinite(target) && target >= 1 && target <= (infoPage.value.pages || 0)
-})
 
 /**
  * 起止时间互校验（T-0062 补齐，旧 :179-194：开始不能晚于结束，结束不能早于开始）
@@ -84,7 +78,6 @@ async function loadData() {
 
 function handleSearch() {
   query.pageNo = 1
-  toPage.value = ''
   void loadData()
 }
 
@@ -100,20 +93,13 @@ async function loadBigCateDict() {
 
 function handleReset() {
   Object.assign(query, DEFAULT_INFO_MANAGE_QUERY)
-  toPage.value = ''
   void loadData()
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  const sizeChanged = params.pageSize !== query.pageSize
+  query.pageNo = sizeChanged ? 1 : params.pageNo
   query.pageSize = params.pageSize
-  toPage.value = ''
-  void loadData()
-}
-
-function goToCurrPage() {
-  if (!isGoOk.value) return
-  query.pageNo = Number(toPage.value)
   void loadData()
 }
 
@@ -237,13 +223,12 @@ onMounted(() => {
       :loading="loading"
       :page-no="query.pageNo"
       :page-size="query.pageSize"
-      :show-pagination="false"
       row-key="infoId"
       @pagination-change="handlePaginationChange"
       @selection-change="handleSelectionChange"
     >
       <template #toolbar-left>
-        <el-button type="danger" :disabled="infoIds.length === 0" @click="onDelete(0)">
+        <el-button type="danger" plain :disabled="infoIds.length === 0" @click="onDelete(0)">
           批量删除
         </el-button>
       </template>
@@ -267,37 +252,10 @@ onMounted(() => {
             >修改</el-button
           >
           <el-button link type="danger" size="small" @click="onDelete(row.infoId)">删除</el-button>
-          <el-button link type="success" size="small" @click="onScan(row.wfInstId)">详情</el-button>
+          <el-button link type="primary" size="small" @click="onScan(row.wfInstId)">详情</el-button>
         </template>
       </el-table-column>
     </OaTable>
-
-    <div class="page-jumper-bar">
-      <el-pagination
-        :current-page="query.pageNo"
-        :page-size="query.pageSize"
-        :total="infoPage.total || 0"
-        layout="prev, pager, next"
-        background
-        prev-text="上页"
-        next-text="下页"
-        @current-change="
-          (val: number) => handlePaginationChange({ pageNo: val, pageSize: query.pageSize })
-        "
-      />
-      <div class="page-jumper">
-        <el-input v-model="toPage" type="number" placeholder="页码" class="to-page-input" />
-        <el-button
-          type="primary"
-          :disabled="!isGoOk"
-          :title="isGoOk ? `跳转至第${toPage}页` : '页码范围超出'"
-          @click="goToCurrPage"
-        >
-          跳转
-        </el-button>
-      </div>
-      <span class="page-total">{{ query.pageSize }}条/页 | 共 {{ infoPage.total || 0 }} 条</span>
-    </div>
   </div>
 </template>
 
@@ -320,29 +278,5 @@ onMounted(() => {
 .title-link {
   color: var(--blue);
   cursor: pointer;
-}
-
-.page-jumper-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 16px;
-}
-
-.page-jumper {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.to-page-input {
-  width: 90px;
-}
-
-.page-total {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--font-size-small);
 }
 </style>

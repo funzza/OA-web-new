@@ -11,7 +11,8 @@
  *   旧模式标题/正文/附件残留在 DOM 的缺陷（旧 :115-144 仅覆盖当前模式分支）
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { UploadedFileItem } from '@/api/file'
@@ -34,6 +35,18 @@ import type { InfoDetailMode } from '../types'
 import '../components/quill-compat.css'
 
 const route = useRoute()
+const router = useRouter()
+
+/** 返回上一页；无历史记录时按当前模式回退对应列表页 */
+function handleGoBack() {
+  if (typeof window !== 'undefined' && window.history.length <= 1) {
+    const fallbackPath =
+      mode.value === 'mod' ? '/info/mod' : mode.value === 'msg' ? '/info/commmanage' : '/info/index'
+    void router.push({ path: fallbackPath })
+    return
+  }
+  router.back()
+}
 
 const loading = ref(false)
 const mode = ref<InfoDetailMode>('none')
@@ -105,6 +118,10 @@ watch(
 
 <template>
   <div v-loading="loading" class="info-detail-view">
+    <div class="detail-topbar">
+      <el-button :icon="ArrowLeft" @click="handleGoBack">返回</el-button>
+    </div>
+
     <!-- 信息详情（wfInstId） -->
     <template v-if="mode === 'info'">
       <div class="detail-card">
@@ -199,6 +216,13 @@ watch(
 </template>
 
 <style scoped lang="scss">
+.detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 14px;
+}
+
 .detail-card {
   margin-bottom: 16px;
   padding: 24px 28px;
