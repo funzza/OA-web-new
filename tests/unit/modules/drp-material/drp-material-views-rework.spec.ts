@@ -51,7 +51,7 @@ const DEFAULT_ROUTES: Record<string, RouteHandler> = {
         { typeId: 2, typeName: '水泥', isLeaf: 1 }
       ]
     }),
-  '/sm/dict/getDictValByKeyCode': () => ok([{ keyValue: 'A01', valueName: '一号仓库' }]),
+  '/custom/dict/getDictValByKeyCode': () => ok([{ keyValue: 'A01', valueName: '一号仓库' }]),
   '/materialSuppliers/pageList': () => ok(page([]))
 }
 

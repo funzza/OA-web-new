@@ -216,6 +216,7 @@ onMounted(async () => {
           ><el-form-item label="项目性质/技术等级："
             ><OaDictSelect
               v-model="form.projectCate"
+              source="custom"
               key-code="projectProperty"
               :readonly="props.readonly" /></el-form-item
         ></el-col>

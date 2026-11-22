@@ -50,7 +50,7 @@ const toPage = ref<string | number>('')
 
 const typeOptions = ref<GoodsTypeSelectOption[]>([])
 const operatorList = ref<GoodsOperatorItem[]>([])
-const { items: entrepotDict } = useDict('sm', 'entrepot')
+const { items: entrepotDict } = useDict('custom', 'entrepot')
 
 const param = ref<GoodsInStorePageParams>({
   goodsName: '',

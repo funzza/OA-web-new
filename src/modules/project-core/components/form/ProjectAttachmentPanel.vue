@@ -17,7 +17,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ (e: 'update:modelValue', rows: ProjectAttachmentRow[]): void }>()
 
-const { items: attachTypeItems } = useDict('sm', () => 'attachType')
+const { items: attachTypeItems } = useDict('custom', () => 'attachType')
 const { preview, download } = useProjectFileActions()
 const dialogVisible = ref(false)
 const checkedTypes = ref<Array<string | number>>([])

@@ -104,7 +104,7 @@ const DEFAULT_ROUTES: Record<string, RouteHandler> = {
         { categoryId: 2, categoryName: '桥梁材料', isLeaf: 1 }
       ]
     }),
-  '/sm/dict/getDictValByKeyCode': () => ok([{ keyValue: 'A01', valueName: '一号仓库' }]),
+  '/custom/dict/getDictValByKeyCode': () => ok([{ keyValue: 'A01', valueName: '一号仓库' }]),
   '/drp/instore/getOperatorList': () => ok([{ keyValue: 1001, valueName: '张三' }]),
   '/drp/instore/info': () => ok(page([])),
   '/drp/outstore/info': () => ok(page([])),

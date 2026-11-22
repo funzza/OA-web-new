@@ -62,7 +62,7 @@ function mockProjectBase(base: ProjectBaseModel): void {
 beforeEach(() => {
   setActivePinia(createPinia())
   installAdapter()
-  vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
+  vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listProvinceApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listSubAreaApi').mockResolvedValue([])
 })

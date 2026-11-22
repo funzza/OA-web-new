@@ -40,7 +40,7 @@ const Host = defineComponent({
 
 beforeEach(() => {
   clearDictCache()
-  vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([
+  vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([
     { keyValue: 'A', valueName: '房建工程' },
     { keyValue: 'B', valueName: '其他工程' }
   ])

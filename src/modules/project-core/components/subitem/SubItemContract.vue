@@ -21,10 +21,10 @@ const props = withDefaults(defineProps<{ projectId?: string; readonly?: boolean 
   readonly: false
 })
 const { preview, download } = useProjectFileActions()
-const { items: humanItems } = useDict('sm', () => 'humanContract')
-const { items: materialItems } = useDict('sm', () => 'materialContract')
-const { items: mechanicalItems } = useDict('sm', () => 'mechanicalContract')
-const { items: otherItems } = useDict('sm', () => 'otherContract')
+const { items: humanItems } = useDict('custom', () => 'humanContract')
+const { items: materialItems } = useDict('custom', () => 'materialContract')
+const { items: mechanicalItems } = useDict('custom', () => 'mechanicalContract')
+const { items: otherItems } = useDict('custom', () => 'otherContract')
 const searchForm = reactive({
   contractNumber: '',
   contractName: '',

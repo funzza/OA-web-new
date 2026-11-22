@@ -31,7 +31,7 @@ function goToGoodsBaseAdd() {
   void router.push('/drp/goodsbaseadd')
 }
 
-const { items: entrepotDict } = useDict('sm', 'entrepot')
+const { items: entrepotDict } = useDict('custom', 'entrepot')
 const entrepotList = computed<Array<{ keyValue: string | number; valueName: string }>>(() =>
   entrepotDict.value.map((item) => ({
     keyValue: item.keyValue ?? '',

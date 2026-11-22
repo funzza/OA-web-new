@@ -53,7 +53,7 @@ beforeEach(() => {
   // 清掉列表数据缓存，确保断言的是本次请求实际写入结果
   swStorage.remove('projectPageData_project1')
   swStorage.remove('projectPageData_project2')
-  vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
+  vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
 })
 
 afterEach(() => {

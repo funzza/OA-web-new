@@ -14,7 +14,7 @@ const model = defineModel<ProjectListFilterModel>({ required: true })
 const selectedCates = defineModel<Array<string | number>>('selectedCates', { default: () => [] })
 const emit = defineEmits<{ (e: 'search'): void; (e: 'reset'): void }>()
 
-const { items: projectCateItems } = useDict('sm', () => 'projectProperty')
+const { items: projectCateItems } = useDict('custom', () => 'projectProperty')
 const showAdvanced = ref(false)
 
 const yearOptions = computed(() => {

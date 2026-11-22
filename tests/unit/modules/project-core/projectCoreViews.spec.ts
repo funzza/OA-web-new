@@ -129,7 +129,7 @@ function mockProjectBase(base: ProjectBaseModel): void {
 
 describe('T-0067 视图挂载', () => {
   beforeEach(() => {
-    vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
+    vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
     vi.spyOn(areaApi, 'listProvinceApi').mockResolvedValue([{ areaId: 330000, areaName: '浙江省' }])
     vi.spyOn(areaApi, 'listSubAreaApi').mockResolvedValue([{ areaId: 330100, areaName: '杭州市' }])
   })

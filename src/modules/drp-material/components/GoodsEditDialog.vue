@@ -122,7 +122,7 @@ const treeData = ref<GoodsTypeNode[]>([])
 const attachs = ref<UploadedAttachment[]>([])
 const uploading = ref(false)
 
-const { items: entrepotDict } = useDict('sm', 'entrepot')
+const { items: entrepotDict } = useDict('custom', 'entrepot')
 const entrepotOptions = computed<Array<{ keyValue: string | number; valueName: string }>>(() => {
   if (props.entrepotList.length) return props.entrepotList
   return entrepotDict.value.map((item) => ({

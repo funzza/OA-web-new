@@ -350,7 +350,7 @@ describe('保存前置校验（旧 Edit.vue:1786-1873）', () => {
 
 describe('ProjectEditView 立项编辑与路由切换全字段重置', () => {
   beforeEach(() => {
-    vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
+    vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
     vi.spyOn(areaApi, 'listProvinceApi').mockResolvedValue([
       { areaId: '330000', areaName: '浙江省' }
     ])

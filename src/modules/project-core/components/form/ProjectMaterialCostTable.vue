@@ -70,6 +70,7 @@ async function removeRow(index: number): Promise<void> {
         <template #default="{ row }">
           <OaDictSelect
             v-model="row.metericalType"
+            source="custom"
             key-code="metericalType"
             :readonly="props.readonly"
             @change="(_value, item) => onTypeChange(row, item)"
@@ -88,6 +89,7 @@ async function removeRow(index: number): Promise<void> {
         <template #default="{ row }">
           <OaDictSelect
             v-model="row.company"
+            source="custom"
             key-code="unit"
             :readonly="props.readonly"
             @change="(_value, item) => onCompanyChange(row, item)"

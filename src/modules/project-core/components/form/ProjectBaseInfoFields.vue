@@ -118,6 +118,7 @@ function onQualityChange(_value: string | number | null, item?: { valueName?: st
         <div class="project-form-control">
           <OaDictSelect
             v-model="form.qualityRequire"
+            source="custom"
             key-code="qualityRequirement"
             :readonly="props.readonly"
             @change="onQualityChange"
@@ -129,6 +130,7 @@ function onQualityChange(_value: string | number | null, item?: { valueName?: st
         <div class="project-form-control">
           <OaDictSelect
             v-model="form.projectCate"
+            source="custom"
             key-code="projectProperty"
             :readonly="props.readonly"
             @change="onProjectCateChange"

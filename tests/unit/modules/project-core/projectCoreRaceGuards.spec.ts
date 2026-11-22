@@ -91,7 +91,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   installAdapter()
   clearDictCache()
-  vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
+  vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listProvinceApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listSubAreaApi').mockResolvedValue([])
 })
@@ -110,7 +110,7 @@ describe('T-0067 详情/编辑页切换重置与城市慢响应序号守卫（Sl
           : createProjectDetail('1002', '切换后项目')
       )
     )
-    vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockImplementation((keyCode) =>
+    vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockImplementation((keyCode) =>
       Promise.resolve(keyCode === 'attachType' ? [{ keyValue: '9', valueName: '自定义分组' }] : [])
     )
     const router = createTestRouter('/project/detail?projectId=1001')

@@ -53,7 +53,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   installAdapter()
   // 项目性质字典（OaDictSelect 挂载即拉取）；省/下级区域：areaId 为 Long 数值的真实后端形态
-  vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
+  vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listProvinceApi').mockResolvedValue([{ areaId: 330000, areaName: '江苏省' }])
   vi.spyOn(areaApi, 'listSubAreaApi').mockResolvedValue([{ areaId: 330100, areaName: '南京市' }])
   // GET formInfo：province/city 为 Long 数值、projectState/operation 为 Integer 数值（真实后端形态）
