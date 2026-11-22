@@ -8,7 +8,6 @@
  * 上传/预览/下载统一走通用 OaAttachmentUpload（D18：页面不直调上传接口）
  */
 import { ref } from 'vue'
-import { Plus } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { UploadedFileItem } from '@/api/file'
 import type { ProjectBidDictItem } from '../../types'
@@ -70,17 +69,12 @@ function replaceTypeItems(keyValue: ProjectBidDictItem['keyValue'], list: Upload
   list.forEach((item) => next.push({ ...item, attachType: keyValue }))
   emit('update:modelValue', next)
 }
+
+defineExpose({ openTypeDialog })
 </script>
 
 <template>
   <div class="project-funds-attach-panel">
-    <div class="panel-header print-none no-print">
-      <span class="panel-title">项目附件</span>
-      <el-button v-if="isFormEdit" link type="primary" size="small" @click="openTypeDialog">
-        <el-icon><Plus /></el-icon> 新增
-      </el-button>
-    </div>
-
     <div
       v-for="(sub, subIdx) in selectedTypes"
       :key="String(sub.keyValue ?? subIdx)"
@@ -94,7 +88,11 @@ function replaceTypeItems(keyValue: ProjectBidDictItem['keyValue'], list: Upload
       />
     </div>
 
-    <div v-if="selectedTypes.length === 0" class="empty-tip">尚未选择附件类型</div>
+    <div v-if="selectedTypes.length === 0" class="empty-tip">
+      {{
+        isFormEdit ? '尚未选择附件类型，请点击右上角「新增类型」添加分类后上传。' : '暂无项目附件'
+      }}
+    </div>
 
     <!-- 附件类型选择弹窗（旧"选择附件类型"b-modal，多选） -->
     <el-dialog
@@ -130,18 +128,6 @@ function replaceTypeItems(keyValue: ProjectBidDictItem['keyValue'], list: Upload
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  .panel-title {
-    font-size: var(--font-size-base);
-    font-weight: 600;
-    color: var(--blue);
-  }
 }
 
 .type-group {

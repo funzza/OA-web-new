@@ -23,9 +23,11 @@
 
     <!-- 项目名称：编辑态点击弹窗选择，只读态纯文本 -->
     <template #field-projectName>
-      <div class="sel-input" @click="emit('select-project')">
-        <el-input :model-value="props.form.projectName" placeholder="点击选择项目" readonly />
-      </div>
+      <ProjectPickerField
+        :model-value="props.form.projectName"
+        placeholder="点击选择项目"
+        @pick="emit('select-project')"
+      />
     </template>
     <template #field-projectName-readonly>
       <span>{{ props.form.projectName || '—' }}</span>
@@ -60,6 +62,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import ProjectPickerField from '../project-funds/ProjectPickerField.vue'
 import DictCheckboxGroup from './DictCheckboxGroup.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import type { AccountBusiFormModel } from '../../composables/useAccountBusiForm'
@@ -126,14 +129,3 @@ function onFieldChange(key: string, value: unknown) {
   emit('update-field', key, value)
 }
 </script>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

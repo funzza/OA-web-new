@@ -545,8 +545,12 @@ describe('工程项目资金与合同担保 4 表单（Subagent C 分片）', ()
       const panel = wrapper.findComponent(ProjectFundsAttachPanel)
       expect(panel.props('selectedTypes')).toEqual([])
 
-      // 打开附件类型弹窗并勾选第一个类型
-      const addBtn = panel.findAll('button').find((b) => b.text().includes('新增'))
+      // 打开附件类型弹窗并勾选第一个类型（新增按钮已迁至 FlowSection #extra，面板内无重复标题）
+      expect(panel.find('.panel-title').exists()).toBe(false)
+      const addBtn = wrapper
+        .find('#section-attach')
+        .findAll('button')
+        .find((b) => b.text().includes('新增'))
       expect(addBtn).toBeDefined()
       await addBtn!.trigger('click')
       const checkbox = panel.find('.attach-type-dialog input[type="checkbox"]')

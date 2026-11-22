@@ -13,6 +13,7 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
 import ForeignOperFormFields from '../components/cert-progress/ForeignOperFormFields.vue'
 import { useForeignBusiCancelForm } from '../composables/useForeignBusiCancelForm'
+import { computeForeignOperProgress, formatDisplayWfTitle } from '../composables/fundsCertProgress'
 import { setFormField } from '../utils/projectBidPure'
 import type { FlowFieldSchema } from '@/flow/types'
 
@@ -44,6 +45,10 @@ function onFieldUpdate(key: string, value: unknown) {
   setFormField(form, key, value)
 }
 
+const progress = computed(() => computeForeignOperProgress({ form, state: flowState.value }))
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const saveHint = computed(() => progress.value.saveHint)
+
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
 ])
@@ -58,6 +63,8 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -84,10 +91,13 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统按规则自动生成"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
         <template #field-wfTitle-readonly>
-          <span>{{ isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle)
+          }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -97,6 +107,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="项目信息"
       subtitle="点击选择在建项目后自动回填项目基础信息"
+      :status="sectionStatus['section-project']"
     >
       <ForeignOperFormFields
         :form="form"

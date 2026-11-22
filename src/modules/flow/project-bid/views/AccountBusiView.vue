@@ -15,6 +15,7 @@ import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModa
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
 import AccountBusiFormFields from '../components/cert-progress/AccountBusiFormFields.vue'
 import { useAccountBusiForm } from '../composables/useAccountBusiForm'
+import { computeAccountBusiProgress, formatDisplayWfTitle } from '../composables/fundsCertProgress'
 import { setFormField } from '../utils/projectBidPure'
 import type { FlowFieldSchema } from '@/flow/types'
 
@@ -51,6 +52,16 @@ function onFieldUpdate(key: string, value: unknown) {
   setFormField(form, key, value)
 }
 
+const progress = computed(() =>
+  computeAccountBusiProgress({
+    form,
+    attachCount: attachs.value.length,
+    state: flowState.value
+  })
+)
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const saveHint = computed(() => progress.value.saveHint)
+
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
 ])
@@ -65,6 +76,8 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -91,10 +104,13 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统按规则自动生成"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
         <template #field-wfTitle-readonly>
-          <span>{{ isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle)
+          }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -104,6 +120,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="开销续户信息"
       subtitle="选择在建项目并填写开户/销户类型与所需资料"
+      :status="sectionStatus['section-busi']"
     >
       <AccountBusiFormFields
         :form="form"
@@ -116,7 +133,13 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
       />
     </FlowSection>
 
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
 

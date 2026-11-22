@@ -12,9 +12,14 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
+import ProjectPickerField from '../components/project-funds/ProjectPickerField.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { formatDateText, setFormField } from '../utils/projectBidPure'
 import { useProjectContractApplyForm } from '../composables/useProjectContractApplyForm'
+import {
+  computeProjectContractProgress,
+  formatDisplayWfTitle
+} from '../composables/fundsCertProgress'
 
 const route = useRoute()
 const {
@@ -46,6 +51,16 @@ const {
 } = useProjectContractApplyForm()
 
 const { visible: wanAmountVisible, confirm: confirmWanAmount } = wanPrompt
+
+const progress = computed(() =>
+  computeProjectContractProgress({
+    form,
+    attachCount: attachs.value.length,
+    state: flowState.value
+  })
+)
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const saveHint = computed(() => progress.value.saveHint)
 
 /** FlowFieldGrid 字段变更：直接写回响应式表单（旧 formatField 的 field.value = value） */
 function handleFieldChange(key: string, value: unknown) {
@@ -129,6 +144,8 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -156,6 +173,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
         number="01"
         title="流程基础信息"
         subtitle="流程标题与申请人信息"
+        :status="sectionStatus['section-base']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -164,7 +182,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
           @change="handleFieldChange"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ form.wfTitle || defaultWfTitle }}</span>
+            <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -175,6 +193,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
         number="02"
         title="项目与中标信息"
         subtitle="选择项目并填写开标与中标信息"
+        :status="sectionStatus['section-project']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -183,9 +202,11 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
           @change="handleFieldChange"
         >
           <template #field-projectName>
-            <div class="sel-input" @click="openProjectModal">
-              <el-input :model-value="form.projectName" readonly placeholder="点击选择项目" />
-            </div>
+            <ProjectPickerField
+              :model-value="form.projectName"
+              placeholder="点击选择项目"
+              @pick="openProjectModal"
+            />
           </template>
           <template #field-projectName-readonly>
             <span>{{ form.projectName || '—' }}</span>
@@ -211,6 +232,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
         number="03"
         title="投保与担保信息"
         subtitle="担保方式、金额、期限与费用明细"
+        :status="sectionStatus['section-guarantee']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -276,6 +298,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
         number="04"
         title="转出账户信息"
         subtitle="转出账号与转款信息"
+        :status="sectionStatus['section-out-account']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -304,6 +327,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
         number="05"
         title="转入账户信息"
         subtitle="转入账号与开户行信息"
+        :status="sectionStatus['section-in-account']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -319,6 +343,7 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
         number="06"
         title="附件区域"
         subtitle="相关担保材料上传与查看"
+        :status="sectionStatus['section-attach']"
       >
         <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
       </FlowSection>
@@ -340,14 +365,3 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

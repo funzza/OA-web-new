@@ -4,17 +4,20 @@
  * 对照旧前端 ProjectFundsApply.vue（1037 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 单份字段定义驱动 6 状态多态（D15）；附件按 attachType 字典分组上传
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { Plus } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import ProjectFundsAttachPanel from '../components/project-funds/ProjectFundsAttachPanel.vue'
+import ProjectPickerField from '../components/project-funds/ProjectPickerField.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { formatDateText, setFormField } from '../utils/projectBidPure'
 import { useProjectFundsForm } from '../composables/useProjectFundsForm'
+import { computeProjectFundsProgress, formatDisplayWfTitle } from '../composables/fundsCertProgress'
 
 const route = useRoute()
 const {
@@ -45,6 +48,21 @@ const {
 } = useProjectFundsForm()
 
 const { visible: wanAmountVisible, confirm: confirmWanAmount } = wanPrompt
+const attachPanelRef = ref<InstanceType<typeof ProjectFundsAttachPanel> | null>(null)
+
+const progress = computed(() =>
+  computeProjectFundsProgress({
+    form,
+    attachCount: attachs.value.length,
+    state: flowState.value
+  })
+)
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const saveHint = computed(() => progress.value.saveHint)
+
+function openAttachTypeDialog() {
+  attachPanelRef.value?.openTypeDialog()
+}
 
 /** FlowFieldGrid 字段变更：直接写回响应式表单（旧 formatField 的 field.value = value） */
 function handleFieldChange(key: string, value: unknown) {
@@ -118,6 +136,8 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -145,6 +165,7 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
         number="01"
         title="流程基础信息"
         subtitle="流程标题与请款人信息"
+        :status="sectionStatus['section-base']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -153,7 +174,7 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
           @change="handleFieldChange"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ form.wfTitle || defaultWfTitle }}</span>
+            <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
           </template>
         </FlowFieldGrid>
       </FlowSection>
@@ -164,6 +185,7 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
         number="02"
         title="项目信息"
         subtitle="选择项目并填写中标与合同信息"
+        :status="sectionStatus['section-project']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -172,9 +194,11 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
           @change="handleFieldChange"
         >
           <template #field-projectName>
-            <div class="sel-input" @click="openProjectModal">
-              <el-input :model-value="form.projectName" readonly placeholder="点击选择项目" />
-            </div>
+            <ProjectPickerField
+              :model-value="form.projectName"
+              placeholder="点击选择项目"
+              @pick="openProjectModal"
+            />
           </template>
           <template #field-projectName-readonly>
             <span>{{ form.projectName || '—' }}</span>
@@ -192,6 +216,7 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
         number="03"
         title="合同与本次款项"
         subtitle="合同价格与本次业主支付款项"
+        :status="sectionStatus['section-payment']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -207,6 +232,7 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
         number="04"
         title="累计与管理费"
         subtitle="累计支付额、公司费率与管理费"
+        :status="sectionStatus['section-manfee']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -222,6 +248,7 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
         number="05"
         title="账户与说明"
         subtitle="项目账户、缴纳方式与款项用途"
+        :status="sectionStatus['section-account']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -237,8 +264,22 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
         number="06"
         title="项目附件"
         subtitle="按附件类型分组上传与查看"
+        :status="sectionStatus['section-attach']"
       >
+        <template v-if="isFormEdit" #extra>
+          <el-button
+            type="primary"
+            plain
+            size="small"
+            class="no-print"
+            @click="openAttachTypeDialog"
+          >
+            <el-icon><Plus /></el-icon>
+            <span>新增类型</span>
+          </el-button>
+        </template>
         <ProjectFundsAttachPanel
+          ref="attachPanelRef"
           v-model="attachs"
           v-model:selected-types="selAttaList"
           :type-list="attachTypeList"
@@ -263,14 +304,3 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

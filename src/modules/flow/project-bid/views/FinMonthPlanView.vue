@@ -12,9 +12,11 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
+import ProjectPickerField from '../components/project-funds/ProjectPickerField.vue'
 import type { FlowFieldSchema } from '@/flow/types'
 import { setFormField } from '../utils/projectBidPure'
 import { useFinMonthPlanForm } from '../composables/useFinMonthPlanForm'
+import { computeFinMonthPlanProgress, formatDisplayWfTitle } from '../composables/fundsCertProgress'
 
 const route = useRoute()
 const {
@@ -42,6 +44,16 @@ const {
 } = useFinMonthPlanForm()
 
 const { visible: wanAmountVisible, confirm: confirmWanAmount } = wanPrompt
+
+const progress = computed(() =>
+  computeFinMonthPlanProgress({
+    form,
+    attachCount: attachs.value.length,
+    state: flowState.value
+  })
+)
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const saveHint = computed(() => progress.value.saveHint)
 
 /** FlowFieldGrid 字段变更：直接写回响应式表单（旧 formatField 的 field.value = value） */
 function handleFieldChange(key: string, value: unknown) {
@@ -118,6 +130,8 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
+      :section-status="sectionStatus"
+      :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -145,6 +159,7 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
         number="01"
         title="流程基础信息"
         subtitle="流程标题、申请人与申请月度"
+        :status="sectionStatus['section-base']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -153,7 +168,7 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
           @change="handleFieldChange"
         >
           <template #field-wfTitle-readonly>
-            <span>{{ form.wfTitle || defaultWfTitle }}</span>
+            <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
           </template>
           <!-- 申请月度：编辑态月份选择器，只读态纯文本（旧 vue-datepicker-local） -->
           <template #field-applyMonth>
@@ -177,6 +192,7 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
         number="02"
         title="项目信息"
         subtitle="选择项目并填写合同与产值信息"
+        :status="sectionStatus['section-project']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -185,9 +201,11 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
           @change="handleFieldChange"
         >
           <template #field-projectName>
-            <div class="sel-input" @click="openProjectModal">
-              <el-input :model-value="form.projectName" readonly placeholder="点击选择项目" />
-            </div>
+            <ProjectPickerField
+              :model-value="form.projectName"
+              placeholder="点击选择项目"
+              @pick="openProjectModal"
+            />
           </template>
           <template #field-projectName-readonly>
             <span>{{ form.projectName || '—' }}</span>
@@ -201,6 +219,7 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
         number="03"
         title="资金与产值"
         subtitle="已收拔款、本月预计产值与计划支出"
+        :status="sectionStatus['section-funds']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -216,6 +235,7 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
         number="04"
         title="扣款与比例说明"
         subtitle="扣款金额与超低合同比例付款说明"
+        :status="sectionStatus['section-reason']"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -231,6 +251,7 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
         number="05"
         title="附件区域"
         subtitle="应包含以前月度已报的资金计划表（工作表）"
+        :status="sectionStatus['section-attach']"
       >
         <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
       </FlowSection>
@@ -252,14 +273,3 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
     />
   </div>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

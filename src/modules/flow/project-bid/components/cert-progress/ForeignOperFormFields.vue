@@ -11,9 +11,11 @@
   >
     <!-- 项目名称可编辑态：点击弹出在建项目选单 -->
     <template #field-projectName>
-      <div class="sel-input" @click="emit('select-project')">
-        <el-input :model-value="props.form.projectName" placeholder="点击选择项目" readonly />
-      </div>
+      <ProjectPickerField
+        :model-value="props.form.projectName"
+        placeholder="点击选择项目"
+        @pick="emit('select-project')"
+      />
     </template>
     <!-- 项目名称只读态 -->
     <template #field-projectName-readonly>
@@ -41,6 +43,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import ProjectPickerField from '../project-funds/ProjectPickerField.vue'
 import { formatDateText } from '../../utils/projectBidPure'
 import type { FlowFieldSchema } from '@/flow/types'
 import type { ForeignOperFormModel } from '../../composables/useForeignBusiCertForm'
@@ -88,14 +91,3 @@ function onApplyPriceChange(val: string | number) {
   emit('update-field', 'applyPrice', val)
 }
 </script>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>

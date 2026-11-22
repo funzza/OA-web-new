@@ -12,7 +12,12 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import BuildProjectSelectModal from '../components/shared/BuildProjectSelectModal.vue'
+import ProjectPickerField from '../components/project-funds/ProjectPickerField.vue'
 import { useProjectProgressForm } from '../composables/useProjectProgressForm'
+import {
+  computeProjectProgressStatus,
+  formatDisplayWfTitle
+} from '../composables/fundsCertProgress'
 import { setFormField } from '../utils/projectBidPure'
 import type { FlowFieldSchema } from '@/flow/types'
 
@@ -48,6 +53,16 @@ function onFieldUpdate(key: string, value: unknown) {
 function onCompleteProducationChange(val: string | number) {
   form.completeProducation = val
 }
+
+const progress = computed(() =>
+  computeProjectProgressStatus({
+    form,
+    attachCount: attachs.value.length,
+    state: flowState.value
+  })
+)
+const sectionStatus = computed(() => progress.value.sectionStatus)
+const saveHint = computed(() => progress.value.saveHint)
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
@@ -93,6 +108,8 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -119,10 +136,13 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
       number="01"
       title="流程基础信息"
       subtitle="流程标题由系统按规则自动生成"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
         <template #field-wfTitle-readonly>
-          <span>{{ isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle)
+          }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -132,6 +152,7 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="进度登记信息"
       subtitle="选择在建项目并填写上报计量产值与进度说明"
+      :status="sectionStatus['section-progress']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -140,9 +161,11 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
         @change="onFieldUpdate"
       >
         <template #field-projectName>
-          <div class="sel-input" @click="openProjectSelect">
-            <el-input :model-value="form.projectName" placeholder="点击选择项目" readonly />
-          </div>
+          <ProjectPickerField
+            :model-value="form.projectName"
+            placeholder="点击选择项目"
+            @pick="openProjectSelect"
+          />
         </template>
         <template #field-projectName-readonly>
           <span>{{ form.projectName || '—' }}</span>
@@ -160,7 +183,13 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
       </FlowFieldGrid>
     </FlowSection>
 
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
 
@@ -172,14 +201,3 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
     />
   </FlowShell>
 </template>
-
-<style scoped lang="scss">
-.sel-input {
-  width: 100%;
-  cursor: pointer;
-
-  :deep(.el-input__wrapper) {
-    cursor: pointer;
-  }
-}
-</style>
