@@ -167,13 +167,13 @@ watch(
       @reset="onReset"
     />
     <div class="toolbar">
-      <el-button type="success" @click="openAdd">新增</el-button>
+      <el-button type="primary" @click="openAdd">新增</el-button>
       <el-button type="danger" :disabled="selectedRows.length === 0" @click="onDelete(null)">
         批量删除
       </el-button>
-      <el-button type="success" @click="onDownloadTemplate">下载模板</el-button>
+      <el-button @click="onDownloadTemplate">下载模板</el-button>
       <ExcelImportButton :loading="importing" @select="onImport" />
-      <el-button type="success" class="back-button" @click="goBack">返回</el-button>
+      <el-button class="back-button" @click="goBack">返回</el-button>
     </div>
     <InvoiceTable
       :list="list"

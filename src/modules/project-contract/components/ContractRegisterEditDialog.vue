@@ -194,13 +194,14 @@ watch(
           <span class="type-title">{{ type.label }}</span>
           <el-button
             v-if="addingType !== type.key"
-            type="success"
+            type="primary"
+            plain
             size="small"
             @click="startAdd(type.key)"
           >
             添加合同
           </el-button>
-          <el-button v-else type="warning" size="small" @click="cancelAdd">取消</el-button>
+          <el-button v-else size="small" @click="cancelAdd">取消</el-button>
         </div>
         <div v-if="addingType === type.key" class="add-form">
           <el-input v-model="newContractName" placeholder="合同名称" class="name-input" />

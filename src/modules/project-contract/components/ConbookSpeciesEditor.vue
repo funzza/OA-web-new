@@ -17,7 +17,7 @@ const emit = defineEmits<{ (e: 'add'): void; (e: 'remove', index: number): void 
       <el-input v-model="item.num" placeholder="数量" />
       <el-button v-if="index > 0" type="danger" @click="emit('remove', index)">删除</el-button>
     </div>
-    <el-button type="success" size="small" @click="emit('add')">增加</el-button>
+    <el-button type="primary" plain size="small" @click="emit('add')">增加</el-button>
   </div>
 </template>
 

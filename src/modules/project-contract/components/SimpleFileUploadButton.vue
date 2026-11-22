@@ -32,13 +32,7 @@ function onChange(event: Event) {
 </script>
 
 <template>
-  <el-button
-    type="success"
-    size="small"
-    :loading="props.loading"
-    :disabled="props.disabled"
-    @click="openPicker"
-  >
+  <el-button size="small" :loading="props.loading" :disabled="props.disabled" @click="openPicker">
     <el-icon><Upload /></el-icon>
     <span>{{ props.buttonText }}</span>
   </el-button>

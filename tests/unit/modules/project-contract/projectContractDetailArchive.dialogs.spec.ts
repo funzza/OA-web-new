@@ -8,9 +8,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
-import { createPinia } from 'pinia'
+import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import type { MessageHandler } from 'element-plus'
+import { useAuthStore } from '@/stores/auth'
 import * as contractApi from '@/api/project/contract'
 import type { ConbookTakeItem, RegisterContractItem } from '@/api/project/contract'
 import * as dictApi from '@/api/sys/dict'
@@ -78,11 +79,16 @@ function cleanDialogs() {
 }
 
 async function mountView(component: Parameters<typeof mount>[0], path: string) {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useAuthStore().authMenuList = [
+    { menuId: 1, menuName: '合同项目台账', menuUrl: '/project/contract', state: 1 }
+  ]
   router = createRouter({ history: createMemoryHistory(), routes: projectContractRoutes })
   await router.push(path)
   await router.isReady()
   const wrapper = mount(component, {
-    global: { plugins: [ElementPlus, createPinia(), router] }
+    global: { plugins: [ElementPlus, pinia, router] }
   })
   await flushPromises()
   return wrapper

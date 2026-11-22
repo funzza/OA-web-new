@@ -77,10 +77,10 @@ function cellText(prop: keyof RegisterProjectItem, row: unknown): string {
         <span v-else>{{ cellText(col.prop, row) }}</span>
       </template>
     </el-table-column>
-    <el-table-column label="操作" width="210" fixed="right">
+    <el-table-column label="操作" width="180" fixed="right">
       <template #default="{ row }">
-        <el-button type="success" size="small" @click="emitViewContract(row)">查看合同</el-button>
-        <el-button type="primary" size="small" @click="emitEditContract(row)">编辑合同</el-button>
+        <el-button type="primary" link @click="emitViewContract(row)">查看合同</el-button>
+        <el-button type="primary" link @click="emitEditContract(row)">编辑合同</el-button>
       </template>
     </el-table-column>
   </OaTable>

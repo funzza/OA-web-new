@@ -87,14 +87,14 @@ function cellText(prop: keyof ContractRowItem, row: unknown): string {
     @selection-change="emit('selection-change', $event as ContractRowItem[])"
   >
     <el-table-column type="selection" width="46" />
-    <el-table-column label="操作" width="300" fixed="left">
+    <el-table-column label="操作" width="240" fixed="left">
       <template #default="{ row }">
         <el-button link type="primary" @click="emitEdit(row)">修改</el-button>
         <el-button link type="danger" @click="emitDelete(row)">删除</el-button>
         <el-button
           v-if="(row.attach?.length ?? 0) > 0"
           link
-          type="success"
+          type="primary"
           @click="emitOpenAttach(row)"
         >
           附件

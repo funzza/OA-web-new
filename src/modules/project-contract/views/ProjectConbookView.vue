@@ -196,12 +196,12 @@ onMounted(() => {
   <div class="conbook-view">
     <ConbookFilterBar v-model="queryForm" @search="onSearch" @reset="onReset" />
     <div class="toolbar">
-      <el-button type="success" :loading="exporting" @click="onExport">导出</el-button>
-      <el-button type="success" @click="openAdd">新增</el-button>
+      <el-button :loading="exporting" @click="onExport">导出</el-button>
+      <el-button type="primary" @click="openAdd">新增</el-button>
       <el-button type="danger" :disabled="selectedRows.length === 0" @click="onDelete(null)">
         批量删除
       </el-button>
-      <el-button type="success" @click="onDownloadTemplate">下载模板</el-button>
+      <el-button @click="onDownloadTemplate">下载模板</el-button>
       <ExcelImportButton :loading="importing" @select="onImport" />
     </div>
     <ConbookTable

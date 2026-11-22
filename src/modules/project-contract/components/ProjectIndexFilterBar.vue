@@ -88,7 +88,7 @@ function onReset() {
         <el-icon><Search /></el-icon>
         <span>查询</span>
       </el-button>
-      <el-button type="success" @click="showAdvanced = !showAdvanced">
+      <el-button @click="showAdvanced = !showAdvanced">
         <el-icon><ArrowDown /></el-icon>
         <span>高级筛选</span>
       </el-button>
@@ -147,7 +147,7 @@ function onReset() {
           <el-icon><Search /></el-icon>
           <span>查询</span>
         </el-button>
-        <el-button type="warning" @click="onReset">
+        <el-button @click="onReset">
           <el-icon><Refresh /></el-icon>
           <span>重置</span>
         </el-button>

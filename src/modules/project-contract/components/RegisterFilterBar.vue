@@ -66,7 +66,7 @@ watch(
         @keyup.enter="onSearch"
       />
       <el-button type="primary" @click="onSearch">查询</el-button>
-      <el-button type="success" @click="showAdvanced = !showAdvanced">高级筛选</el-button>
+      <el-button @click="showAdvanced = !showAdvanced">高级筛选</el-button>
     </div>
     <div v-show="showAdvanced" class="filter-advanced">
       <el-form label-width="96px" class="advanced-form">
@@ -125,7 +125,7 @@ watch(
       </el-form>
       <div class="advanced-actions">
         <el-button type="primary" @click="onSearch">查询</el-button>
-        <el-button type="warning" @click="emit('reset')">重置</el-button>
+        <el-button @click="emit('reset')">重置</el-button>
       </div>
     </div>
   </div>

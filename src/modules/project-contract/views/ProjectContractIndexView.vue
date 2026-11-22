@@ -126,7 +126,7 @@ onMounted(() => {
       @reset="onReset"
     />
     <div class="toolbar">
-      <el-button type="success" :loading="exporting" @click="onExport">导出</el-button>
+      <el-button :loading="exporting" @click="onExport">导出</el-button>
       <span class="toolbar-summary">
         中标金额合计：<strong>{{ sumBidPrice || '—' }}</strong> 万元
       </span>

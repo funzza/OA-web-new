@@ -8,7 +8,38 @@
  * LI-113：/project/ContractArchive 兼容旧书签大小写别名 /project/contractArchive。
  */
 
-import type { RouteRecordRaw } from 'vue-router'
+import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
+import { isRouteAuthed } from '@/core/permission'
+import { useAuthStore } from '@/stores/auth'
+
+/**
+ * 子详情路由父菜单继承守卫（W3-06 P0-2 / Carbon #135 最小权限安全护栏）：
+ * /project/ticket 与 /project/invoice 未单独挂入左侧菜单时，先经 meta.skipMenuAuth 跳过全局精确 URL 匹配，
+ * 再由路由级 beforeEnter 校验用户是否持有自身或合法穿透父菜单（仅 /project/contract 与 /project/contractTest，
+ * 不放行无关的 /project/contractRegister），无权一律拦截重定向 /auth/noauth。
+ */
+function createParentMenuAuthGuard(
+  allowedMenuPaths: readonly string[]
+): NavigationGuardWithThis<undefined> {
+  return () => {
+    const authStore = useAuthStore()
+    const menus = authStore.authMenuList
+    const permitted = allowedMenuPaths.some((path) => isRouteAuthed(path, menus))
+    return permitted ? true : '/auth/noauth'
+  }
+}
+
+const requireTicketAuth = createParentMenuAuthGuard([
+  '/project/ticket',
+  '/project/contract',
+  '/project/contractTest'
+])
+
+const requireInvoiceAuth = createParentMenuAuthGuard([
+  '/project/invoice',
+  '/project/contract',
+  '/project/contractTest'
+])
 
 export const projectContractRoutes: RouteRecordRaw[] = [
   {
@@ -33,13 +64,15 @@ export const projectContractRoutes: RouteRecordRaw[] = [
     path: '/project/ticket',
     name: 'ProjectTicketDetail',
     component: () => import('@/modules/project-contract/views/ProjectTicketDetailView.vue'),
-    meta: { title: '付款信息' }
+    meta: { title: '付款信息', skipMenuAuth: true },
+    beforeEnter: requireTicketAuth
   },
   {
     path: '/project/invoice',
     name: 'ProjectInvoiceDetail',
     component: () => import('@/modules/project-contract/views/ProjectInvoiceDetailView.vue'),
-    meta: { title: '开票信息' }
+    meta: { title: '开票信息', skipMenuAuth: true },
+    beforeEnter: requireInvoiceAuth
   },
   {
     path: '/project/contractRegister',
