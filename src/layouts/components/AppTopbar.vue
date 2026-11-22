@@ -36,6 +36,30 @@
     </div>
 
     <div class="topbar-right">
+      <!-- 双模式问题报错 / 优化建议入口（T-0074） -->
+      <el-tooltip content="问题报错 / 优化建议" placement="bottom">
+        <el-button
+          circle
+          size="default"
+          class="feedback-trigger-btn"
+          aria-label="问题报错 / 优化建议"
+          @click="openFeedbackDialog"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            class="feedback-icon"
+          >
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="15" x2="12.01" y2="15" />
+          </svg>
+        </el-button>
+      </el-tooltip>
+
       <!-- 未读站内消息下拉 -->
       <TopbarMessagePopover ref="messagePopoverRef" />
 
@@ -98,6 +122,9 @@
         </template>
       </el-dropdown>
     </div>
+
+    <!-- 全局双模式问题报错 / 优化建议弹窗 -->
+    <FeedbackDialog v-model="feedbackDialogVisible" :route-path="route.path" />
   </header>
 </template>
 
@@ -109,6 +136,7 @@ import { buildFileUrlById } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingStore } from '@/stores/setting'
 import { useNavTree } from '../composables/useNavTree'
+import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
 import TopbarMessagePopover from './TopbarMessagePopover.vue'
 
 const emit = defineEmits<{
@@ -123,6 +151,11 @@ const { currentAncestors } = useNavTree()
 
 const messagePopoverRef = ref<InstanceType<typeof TopbarMessagePopover>>()
 const avatarLoadError = ref<boolean>(false)
+const feedbackDialogVisible = ref<boolean>(false)
+
+function openFeedbackDialog(): void {
+  feedbackDialogVisible.value = true
+}
 
 const userName = computed(() => {
   return authStore.userInfo?.userName || '用户'
@@ -221,6 +254,22 @@ async function confirmLogout(): Promise<void> {
   display: flex;
   align-items: center;
   gap: 14px;
+}
+
+.feedback-trigger-btn {
+  border-color: var(--line);
+  color: var(--muted);
+
+  &:hover {
+    color: var(--blue);
+    border-color: var(--blue-light-7);
+    background-color: var(--pale);
+  }
+}
+
+.feedback-icon {
+  width: 17px;
+  height: 17px;
 }
 
 .topbar-divider {

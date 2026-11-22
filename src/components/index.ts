@@ -21,3 +21,7 @@ export * from './charts/chartPresets'
 
 // Quill ↔ wangEditor 双向适配纯函数（T-0020 落地，T-0035 经 Owner 拍板移入公共层）
 export * from './rich-text/quillCompat'
+
+// 双模式问题报错 / 优化建议弹窗（T-0074）
+export { default as FeedbackDialog } from './FeedbackDialog/FeedbackDialog.vue'
+export * from './FeedbackDialog/useFeedbackForm'

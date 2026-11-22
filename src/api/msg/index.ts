@@ -40,3 +40,27 @@ export async function listUnreadMsgApi(msgType: number | '' = ''): Promise<MsgIt
   )
   return list || []
 }
+
+/**
+ * 提交问题报错 / 优化建议请求载荷
+ * 来源后端：MsgController.java:151-176 (@PostMapping("/feedBack") 读取 MsgDto.getMsgDetail())
+ * 来源实体：StmMsg.java:63-68 (msgDetail: String)
+ */
+export interface SubmitFeedbackParams {
+  /** 反馈正文（固定模式前缀 + 标签/内容 + 可选脱敏现场诊断，硬限 <= 1800 字符） */
+  msgDetail: string
+}
+
+/**
+ * 提交用户问题报错或优化建议（零改后端复用 POST /msg/feedBack）
+ * 后端写入 stm_msg（发给管理员 toUserId=1L）并返回雪花主键 msgId（Long -> number | string）
+ */
+export async function submitFeedbackApi(payload: SubmitFeedbackParams): Promise<number | string> {
+  return http.post<number | string>(
+    '/msg/feedBack',
+    { msgDetail: payload.msgDetail },
+    {
+      showLoading: false
+    }
+  )
+}

@@ -16,6 +16,8 @@ import SelDealManDialog from './SelDealManDialog.vue'
 import RelaProcDialog from './RelaProcDialog.vue'
 import WfInstShow from './WfInstShow.vue'
 import WfModShow from './WfModShow.vue'
+import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
+import type { FeedbackFlowContext } from '@/core/feedback'
 import type { FlowState, FlowActionVisibility, FlowSectionItem } from '../types'
 import type { StaffItem } from '@/api/staff'
 
@@ -101,6 +103,15 @@ function setTab(tab: number) {
 }
 
 const activeSectionId = ref(props.sections[0]?.id || '')
+const feedbackDialogVisible = ref<boolean>(false)
+
+const feedbackFlowContext = computed<FeedbackFlowContext>(() => ({
+  flowTitle: props.title,
+  wfId: props.wfId,
+  wfInstId: props.wfInstId,
+  procInstId: props.procInstId,
+  taskId: props.taskId
+}))
 
 const showOpinionBox = computed(() => {
   return Boolean(props.state?.showOpinionBox)
@@ -168,6 +179,27 @@ function scrollToSection(id: string) {
       </div>
       <div class="heading-right">
         <slot name="header-extra" />
+        <el-button
+          size="small"
+          plain
+          class="flow-feedback-btn no-print"
+          aria-label="流程问题报错或优化建议"
+          @click="feedbackDialogVisible = true"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            class="flow-feedback-icon"
+          >
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="15" x2="12.01" y2="15" />
+          </svg>
+          <span>反馈 / 报错</span>
+        </el-button>
       </div>
     </div>
 
@@ -330,6 +362,9 @@ function scrollToSection(id: string) {
       :title="props.relaTitle"
       @update:model-value="(val) => emit('update:showRelaProcDialog', val)"
     />
+
+    <!-- 流程双模式问题报错 / 优化建议弹窗（一次接入覆盖全部流程表单） -->
+    <FeedbackDialog v-model="feedbackDialogVisible" :flow-context="feedbackFlowContext" />
   </div>
 </template>
 

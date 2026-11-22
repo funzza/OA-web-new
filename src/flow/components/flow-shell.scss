@@ -21,6 +21,33 @@
   }
 }
 
+.heading-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.flow-feedback-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-color: var(--line);
+  color: var(--muted);
+
+  &:hover {
+    color: var(--blue);
+    border-color: var(--blue-light-7);
+    background-color: var(--pale);
+  }
+}
+
+.flow-feedback-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+}
+
 .eyebrow {
   font-size: var(--font-size-mini);
   color: var(--muted);

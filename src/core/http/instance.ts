@@ -11,6 +11,8 @@ import axios, {
   type InternalAxiosRequestConfig
 } from 'axios'
 import type { ApiResult } from '@/types/api'
+import { recordDiagnosticError } from '../feedback/errorBuffer'
+import { stripUrlQuery } from '../feedback/sanitizer'
 import { startLoading, stopLoading } from '../loading'
 import { swStorage } from '../storage'
 import {
@@ -140,6 +142,16 @@ export function createHttpClient(): AxiosInstance {
         const hooks = getHttpHooks()
         const errMsg = resData.message || resData.msg || '请求出错了'
 
+        // 记录脱敏后的业务错误到纯内存环形缓存（内部自动跳过 /msg/feedBack 并剥离 query，绝不记录 body/header/token）
+        recordDiagnosticError({
+          source: 'http',
+          method: (config.method || 'GET').toUpperCase(),
+          pathname: config.url || '',
+          statusCode: response.status,
+          bizCode: code,
+          message: errMsg
+        })
+
         if (code === CODE_UNAUTHORIZED) {
           if (!isHandlingUnauthorized) {
             isHandlingUnauthorized = true
@@ -187,6 +199,18 @@ export function createHttpClient(): AxiosInstance {
 
       const hooks = getHttpHooks()
       const message = resolveHttpErrorMessage(error)
+      const cleanPathname = stripUrlQuery(config?.url)
+      const diagnosticMessage =
+        error.response?.status === 404 ? `请求地址出错: ${cleanPathname}` : message
+
+      // 记录脱敏后的 HTTP 异常到纯内存环形缓存（内部自动跳过 /msg/feedBack 并剥离 query，绝不记录 body/header/token/params）
+      recordDiagnosticError({
+        source: 'http',
+        method: (config?.method || 'GET').toUpperCase(),
+        pathname: cleanPathname,
+        statusCode: error.response?.status,
+        message: diagnosticMessage
+      })
 
       if (error.response?.status === 401) {
         if (!isHandlingUnauthorized) {
