@@ -501,4 +501,26 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 | **LI-181** | 项目合同与工程六大台账（`project-contract` / `project-ledger`，`T-0068`） | ① `D:\hf-project\oa\backend\src\main\resources\mapper\project\StmProjectContractMapper.xml:130,194` 查询列别名为 `registrantName`，而 `D:\hf-project\oa\backend\src\main\java\com\hongfa\oa\app\modules\project\dto\ContractVo.java:31` 属性名为 `registerName`（`:81` 另一查询用 `registerName`），致 V2 合同台账列表登记人列在 MyBatis 映射层被丢弃为空；② `StmProjectContractServiceImpl.java:213,222,341-342`、`StmProjectContractMapper.xml:183`、`StmProjectContract.java:101-102`、`LegalData.java:54` 存在多处后端既有写法与拼写：`contract.setAttach(files)` 误写在附件循环体内、汇总键拼写 `sunContractData` / `big_invocie`、字段拼写 `contractSingnDate` / `caseIdCloseName`、分页/查询接口（如 `ProjcetGoodsPurController.java:59-60`、`ProjectFinanceController.java:143-147` 等）裸用 `Integer.valueOf` 对空串敏感（前端已由 `cleanQueryParams` 剔除空串规避；旧 `ContractTest.vue:357,1292` `receiveCount` 保持兼容）；③ `StmProjectLegalServiceImpl.java:102-111,212-214`、`StmProjectInvoicePayServiceImpl.java:151-163,226-228`、`StmProjectAccountServiceImpl.java:168-183`、`ProjectFinanceController.java:74-91` 均使用全列覆盖 `updateByPrimaryKey`，而 `getLegalById`/`getInvoiceById` 仅返回附件/子表不返主表字段（前端已从列表行全字段回填防抹空；`StmConbookServiceImpl.java:196-197` 自由文本转 `BigDecimal` 见既有 `LI-172`） | **已裁定（D17 后端缺陷备案 + 前端防御）**：前端已通过 `cleanQueryParams` 过滤空串、双键兼容与列表行全字段回填兜底，后端映射/全列覆盖问题待后端排期统一修复 |
 | **LI-182** | 投标检测与物业经营管理（`bid-detection` / `management`，`T-0069`） | ① 旧 `D:\hf-project\oa\frontend\src\views\bid\Detail.vue:474-477`、`Edit.vue:475-476` 证照使用子表「备注说明」列绑定 `key: 'remark'`，但后端 `D:\hf-project\oa\backend\src\main\java\com\hongfa\oa\app\modules\busi\domain\StmLicenceList.java:41` 实际字段名为 `note`，致该列恒空；② `StmBidServiceImpl.java:361-372` `updateBid` 先按 `bidId` 无条件删除 `stm_bid_aptitude` 再按请求体重插，若编辑提交未回传资质子表将清空资质数据；③ `D:\hf-project\oa\backend\src\main\resources\mapper\busi\StmLabCcMapper.xml:81,100-102` 检测导出查询 SQL 硬编码 `AND apply_date >= "2023-03-01"`，且 `:101` `AND ent_id = entId` 漏写 MyBatis 占位符 `#{entId}`；④ 旧 `detectionServiceManagement\index.vue:90,269-273` 与后端 `LabccController.java:189-194` 完结项目接口参数名 `projectId` 实际按 `wfInstId` 主键传参查询（参数语义错位）；⑤ 旧 `D:\hf-project\oa\frontend\src\views\managementinfo\index.vue:155-157,305` 物业项目列表「备注：」筛选项误绑 `v-model="params.code"` | **已裁定（D17 后端/旧前端缺陷备案）**：新前端严格保持接口契约与字段回传保真，后端 SQL 占位符/硬编码日期及旧绑定缺陷待对应服务端排期修复 |
 
+---
+
+## Wave 3 全站地毯式实网深测与视觉收官（`W3-01` ～ `W3-10B` + `W3-TP`，2026-11-23）补充勘误与后端问题登记
+
+> 本节记录 Wave 3 对全仓 **36 个业务模块目录 / 260 个 `*View.vue` 页面**在 `14930` 隔离栈实网逐页验真与 `Gemini 4 Carbon (High)` 7 轮阶段审查中新实证的后端固有问题，以及对既有 `LI-171`③ 的实网勘误。所有前端侧防御/权限收口与空态降级均已合入 `main`（截至 `fe37afb`）并经 `14930` 实网复测验证。
+
+### 1. 对 `LI-171`③ 的实网勘误
+
+- 原 `LI-171`③ 记录隔离库中 `holidayType` 与用车「申请用途」（`carUserType`）字典为空；经 Wave 2/3 实网抓包与后端源码交叉核对，实为新前端自定义字典接口路径未走 `/oa/sys/dict/list` 导致的 `F-002`/`G-004`/`F-004` 前端接口缺陷（而非数据库缺字典）。全部 35 处自定义字典调用修复合入后，已在 `14930` 实网确认 `holidayType`、`carUserType`、`entrepot`、`smsType`、`area` 等均正常返回完整选项数据。
+
+### 2. Wave 3 实网与三方审查新发现后端固有问题（`LI-183` ～ `LI-186`）
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-183** | 流程规则组 / 检测完结 / 企业管理（`W3-05` / `W3-06` / `W3-08`） | 多个后端管理/写接口缺少 Shiro `@RequiresPermissions` 注解保护，仅依赖前端菜单显隐控制：① `DefFlowGroupController.java:34-354`（`/flowGroup/*` 共 16 个增删改查接口）；② `LabCcSubjectReportController.java`（`finishSubject` 写接口）；③ `EntController.java:108,237`（`listUserMenu` / `info` 接口） | **已备案 + 前端最小权限路由守卫补防**：前端已将对应下钻页统一收口为 `skipMenuAuth: true` + `beforeEnter`（经 `isMenuRouteAuthed` 校验父级菜单授权，绕开 `IGNORE_AUTH_PAGES` 白名单）；建议后端排期补齐控制器层 `@RequiresPermissions` |
+| **LI-184** | 项目发票付款台账（`project-ledger`，`W3-06`） | `StmProjectInvoicePayServiceImpl.java:281-286` `getInvoice` 仅返回 `PageInfo` 分页列表，未返回前端顶部汇总条所消费的 `invoiceData` 字段 | **已备案 + 前端安全降级**：前端 `ProjectInvoicePayView.vue` 已通过 `hasSummaryData` 计算属性按需显隐汇总条，无空数据占位错显 |
+| **LI-185** | 项目法务台账（`project-ledger`，`W3-06`） | `StmProjectLegalMapper.xml:67,73-75` 在 `LEFT JOIN stm_project_base pro` 后于 `WHERE` 子句追加 `pro.ent_id = #{entId}`，隐式将 `LEFT JOIN` 退化为 `INNER JOIN`，导致 `project_id IS NULL` 的未关联项目法务记录在列表中被过滤不可见 | **已备案（D17 后端 SQL 问题）**：新旧前端行为一致，后端排期如需展示无关联项目法务记录，应将租户条件移入 `ON` 或主表过滤 |
+| **LI-186** | 证照退回统计（`stat`，`W3-09`） | `LicenceBackRpt.java:56` 在查询结果为空列表时未判空直接触发 `sum.isEmpty()` 空指针 NPE（返回 `code=-1`） | **已备案 + 前端安全降级**：前端 `useLicenceBackStat` 已完备捕获并降级展示诚实空态，零未捕获异常 |
+
+> 附注（`14930` 隔离库测试数据说明）：`W3-04` 实网深测 `ReimburseApply` 时，保存草稿成功生成 `[E2E-AUTO]` 记录（`wfInstId=1537304693055488`），随后调用 `cancelProcess` 撤销时触发既有 `LI-171`② 隔离栈 AES 密钥长度异常导致后端拒绝撤销，该条 `[E2E-AUTO]` 标记草稿留存于本机隔离库 `13307`，不影响业务与正式环境。
+
+
 
