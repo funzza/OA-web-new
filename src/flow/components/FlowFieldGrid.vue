@@ -1,27 +1,8 @@
 <script setup lang="ts">
 /**
- * 流程表单字段单份定义多态渲染器
- * 依据：T-0007 §3.3、LI-030
- * 消除编辑/只读双模板重复，单份字段 schema 自适应切换
- *
- * 【组件契约 · T-0053 加固】modelValue 必须单向绑定 + 事件写回，严禁无参 v-model。
- * 各流程 composable 返回的 form 均为 reactive(...) 对象（非 ref），若模板误写
- * `<FlowFieldGrid v-model="form">`，Vue 3 模板编译器会生成
- * `$event => (_isRef(form) ? (form.value = $event) : null)`：
- * - `const { form } = useXxxForm()` 时该表达式恒为 null，FlowFieldGrid 全部内置控件
- *   （非自定义插槽）的用户输入被静默丢弃；
- * - `let { form } = useXxxForm()` 时仅重绑视图局部变量，与 composable 闭包内的
- *   reactive form 彻底脱节，派生计算与保存/提交载荷仍读取旧空值。
- *
- * 正确写法（二选一，均保持同一 reactive form 实例引用不变）：
- * 1. 推荐：`:model-value="form"` 配合 `@change="(key, value) => { form[key] = value }"`
- *    单键精确写回；先写回再执行联动派生，不会被整表快照反向覆盖；
- * 2. `:model-value="form"` 配合
- *    `@update:model-value="(next) => Object.assign(form, next)"` 整对象原地合并。
- *
- * 自定义插槽字段由插槽自行 `v-model="form.xxx"` 绑定，不经过本组件回写。
- * 上述约束已由 eslint.config.mjs 的 `vue/no-restricted-syntax` 规则机器封堵，
- * 正负向用例见 tests/unit/flow/flow-field-grid-gate.spec.ts。
+ * 流程表单字段单份定义多态渲染器（方向 ① 澄空升级）
+ * 依据：T-0007 §3.3、LI-030、T-0053、opus-design-system-spec.md §5.6
+ * 【契约红线】modelValue 必须单向绑定 + 事件写回，严禁无参 v-model。
  */
 
 import OaDictSelect from '@/components/dict/OaDictSelect.vue'
@@ -107,14 +88,6 @@ function getReadonlyDisplayValue(field: FlowFieldSchema): string {
   return String(rawVal)
 }
 
-/**
- * 内置控件变更：以整对象浅拷贝快照派发 update:modelValue（保持 props 不可变），
- * 随后派发 change(key, value) 单键事件。
- *
- * 注意派发顺序：先 emit 'update:modelValue'、后 emit 'change'。消费者若同时监听
- * 两者，必须保证联动派生值不被旧快照反向覆盖——优先只监听 `@change` 做单键写回
- * （先 form[key] = value，再跑联动逻辑），详见文件头组件契约说明。
- */
 function updateFieldValue(key: string, value: unknown) {
   const next = { ...props.modelValue, [key]: value }
   emit('update:modelValue', next)
@@ -126,10 +99,15 @@ function updateFieldValue(key: string, value: unknown) {
   <div class="field-grid">
     <template v-for="field in props.fields" :key="field.key">
       <!-- 可编辑态渲染 -->
-      <div v-if="isFieldEditable(field)" class="field" :class="{ 'field-wide': field.span === 2 }">
+      <div
+        v-if="isFieldEditable(field)"
+        class="field"
+        :class="{ 'field-wide': field.span === 2, 'is-invalid': Boolean(field.error) }"
+      >
         <label :for="'field-' + field.key">
-          {{ field.label }}
+          <span>{{ field.label }}</span>
           <span v-if="field.required" class="required">*</span>
+          <span v-if="field.hint" class="field-hint">{{ field.hint }}</span>
           <span v-if="field.type === 'textarea' && field.maxlength" class="character-count">
             {{ getStringValue(field).length }}/{{ field.maxlength }}
           </span>
@@ -191,6 +169,7 @@ function updateFieldValue(key: string, value: unknown) {
           v-else-if="field.type === 'dict-select'"
           :id="'field-' + field.key"
           :model-value="getDictValue(field)"
+          :source="field.dictSource ?? 'sm'"
           :key-code="String(field.dictType || field.keyCode || '')"
           :placeholder="field.placeholder || `请选择${field.label}`"
           style="width: 100%"
@@ -215,21 +194,39 @@ function updateFieldValue(key: string, value: unknown) {
           :id="'field-' + field.key"
           :model-value="getStringValue(field)"
           :maxlength="field.maxlength"
+          :show-word-limit="Boolean(field.maxlength)"
           :placeholder="field.placeholder || `请输入${field.label}`"
           clearable
           @update:model-value="(val: string | number) => updateFieldValue(field.key, val)"
         />
 
-        <p v-if="field.error" class="field-error">{{ field.error }}</p>
+        <p v-if="field.error" class="field-error">
+          <svg
+            class="error-svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <line x1="12" y1="8" x2="12" y2="12" stroke-linecap="round" />
+            <line x1="12" y1="16" x2="12.01" y2="16" stroke-linecap="round" />
+          </svg>
+          <span>{{ field.error }}</span>
+        </p>
       </div>
 
-      <!-- 只读态展示（对齐样板 styles.css:57 .field-readonly） -->
+      <!-- 只读态展示（§5.6 统一 .ro-val 表面层次） -->
       <div v-else class="field field-readonly" :class="{ 'field-wide': field.span === 2 }">
         <label>
-          {{ field.label }}
+          <span>{{ field.label }}</span>
           <span v-if="field.readonly" class="readonly-label">系统生成</span>
         </label>
-        <div class="readonly-value">
+        <div
+          class="readonly-value ro-val"
+          :class="{ 'is-empty': getReadonlyDisplayValue(field) === '—' }"
+        >
           <slot
             v-if="$slots[(field.slotName || 'field-' + field.key) + '-readonly']"
             :name="(field.slotName || 'field-' + field.key) + '-readonly'"
@@ -247,7 +244,7 @@ function updateFieldValue(key: string, value: unknown) {
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 17px 21px;
+  gap: 18px 24px;
 }
 
 .field-wide {
@@ -256,57 +253,100 @@ function updateFieldValue(key: string, value: unknown) {
 
 .field {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 
   > label {
     display: flex;
     align-items: center;
     gap: 4px;
-    font-size: var(--font-size-small);
-    color: var(--muted);
-    margin-bottom: 7px;
+    font-size: var(--font-size-caption);
+    font-weight: 500;
+    color: var(--text-2);
     min-height: 18px;
+  }
+
+  &.is-invalid {
+    :deep(.el-input__wrapper),
+    :deep(.el-textarea__inner),
+    :deep(.el-select__wrapper) {
+      box-shadow: 0 0 0 1px var(--field-error-border) inset;
+      background-color: var(--field-error-bg);
+    }
+
+    .field-error {
+      animation: oa-shake 460ms var(--ease-standard);
+    }
   }
 }
 
 .required {
-  color: var(--field-error-text);
-  margin-left: 2px;
+  color: var(--red);
+  font-weight: 700;
+  margin-left: 1px;
+}
+
+.field-hint {
+  margin-left: auto;
+  font-size: var(--font-size-mini);
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .readonly-label {
   font-size: var(--font-size-mini);
   color: var(--readonly-label);
   font-weight: 400;
-  margin-left: 8px;
+  margin-left: 6px;
 }
 
 .character-count {
   margin-left: auto;
+  font-family: var(--font-family-num);
   font-size: var(--font-size-mini);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .field-error {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font-size: var(--font-size-mini);
   color: var(--field-error-text);
-  margin-top: 5px;
-  margin-bottom: 0;
+  margin: 0;
+
+  .error-svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
 }
 
 .field-readonly {
   > label {
-    margin-bottom: 4px;
     color: var(--readonly-label);
   }
 
   .readonly-value {
-    min-height: 29px;
-    line-height: 29px;
-    font-size: var(--font-size-base);
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--radius-input);
+    background: var(--surface-2);
+    font-size: var(--font-size-small);
+    line-height: 1.6;
     color: var(--readonly-text);
     word-break: break-word;
     white-space: pre-wrap;
+
+    &.is-empty {
+      color: var(--muted);
+    }
   }
 }
 

@@ -1,217 +1,356 @@
 /**
- * 宏发路桥 OA 网页前端设计令牌（Tokens）
- * 依据：docs/visual-baseline/OA-UI-VISUAL-BASELINE-20261013.md
- * 以及 docs/visual-baseline/controller-prototype/styles.css 最终生效值（第 24-28 行阅读优先覆盖）
+ * 宏发路桥 OA 网页前端设计令牌（Tokens · 方向 ① 澄空 · 云端清朗）
+ * 依据：opus-design-system-spec.md §2 与 §4（Owner 拍板首发方向 ①）
+ * 约束：全仓色值仅允许声明于本文件；所有新增语义令牌均须先在此声明再引用；
+ *       严禁依赖 color-mix() 或容器查询（兼容 Chrome/Edge 新版与 360 极速模式）。
  */
 
 :root {
-  /* 品牌与主操作色 */
-  --blue: #176be5;
-  --blue-hover: #0e59cb;
-  --blue-pale: #edf4ff;
-  --pale: #edf4ff;
+  /* ================= 品牌与主操作色 ================= */
+  --blue: #1668e3;
+  --blue-hover: #0f57c8;
+  --blue-pale: #ecf3ff;
+  --pale: #ecf3ff;
 
   /* 主操作蓝色阶（供 Element Plus 组件交互状态使用） */
-  --blue-light-3: #5d97ed;
-  --blue-light-5: #8bb5f2;
-  --blue-light-7: #b9d3f7;
-  --blue-light-8: #d1e2fa;
-  --blue-light-9: #edf4ff;
-  --blue-dark-2: #0e59cb;
+  --blue-light-3: #5490ec;
+  --blue-light-5: #83b0f2;
+  --blue-light-7: #b5cff8;
+  --blue-light-8: #cee0fb;
+  --blue-light-9: #ecf3ff;
+  --blue-dark-2: #0f57c8;
 
-  /* 导航背景与中性背景色 */
-  --nav: #19283d;
-  --bg: #f4f7fb;
+  --primary-light-2: #3d8bff;
+  --primary-gradient: linear-gradient(135deg, #1a6cf0, #3d8bff);
+  --on-primary: #ffffff;
+  --focus-ring: rgba(22, 104, 227, 0.14);
+
+  /* 点睛色与高亮色 */
+  --accent: #0aa5a0;
+  --accent-soft: #e6f6f5;
+  --mark-highlight-bg: rgba(10, 165, 160, 0.22);
+
+  /* ================= 表面、背景与分割线 ================= */
+  --bg: #f2f5fa;
+  --bg-ambient:
+    radial-gradient(1100px 460px at 8% -12%, rgba(64, 132, 255, 0.1), transparent 62%),
+    radial-gradient(900px 420px at 100% -6%, rgba(0, 180, 170, 0.06), transparent 60%), #f2f5fa;
   --card: #ffffff;
-  --line: #e1e7ef;
+  --surface-2: #f6f8fc;
+  --line: #e3e9f2;
+  --line-soft: #edf1f7;
+  --line-strong: #d2dbe8;
+  --divider-color: #edf1f7;
 
-  /* 文本颜色（以样板 styles.css:25 最终生效值为准） */
-  --text: #233246;
-  --muted: #697b90;
+  /* ================= 文本色阶 ================= */
+  --text: #14213a;
+  --text-2: #3a4a63;
+  --muted: #6c7c93;
 
-  /* 语义色：成功与危险 */
-  --green: #168a71;
-  --green-light-3: #5cb9a3;
-  --green-light-5: #8bcbbd;
-  --green-light-7: #badfd7;
-  --green-light-8: #d1ece5;
-  --green-light-9: #eaf6f1;
-  --green-dark-2: #116e5a;
+  /* ================= 语义色：成功 / 警示 / 危险 / 印章 / 红头 / 星标 ================= */
+  --green: #13a07a;
+  --green-light-3: #4eb99c;
+  --green-light-5: #7fcfb8;
+  --green-light-7: #b2e2d5;
+  --green-light-8: #ccece3;
+  --green-light-9: #e8f6f1;
+  --green-dark-2: #0e7e60;
+  --green-soft: #e8f6f1;
 
-  --red: #c04b4b;
-  --red-light-3: #d38181;
-  --red-light-5: #e0a5a5;
-  --red-light-7: #eccaca;
-  --red-light-8: #f2dcdc;
-  --red-light-9: #fceeee;
-  --red-dark-2: #9a3c3c;
+  --warn: #e8912d;
+  --warn-light-3: #efae63;
+  --warn-light-5: #f3c691;
+  --warn-light-7: #f8debe;
+  --warn-light-8: #fae9d4;
+  --warn-light-9: #fdf4e7;
+  --warn-dark-2: #ba7321;
+  --warn-soft: #fdf4e7;
+  --warn-line: #f5d2a4;
 
-  /* 布局尺寸与间距 */
-  --sidebar-width: 216px;
+  --red: #e0483d;
+  --red-light-3: #e87a72;
+  --red-light-5: #efa09a;
+  --red-light-7: #f6c7c4;
+  --red-light-8: #f9dad8;
+  --red-light-9: #fff6f5;
+  --red-dark-2: #b6362d;
+  --red-soft: #fff6f5;
+
+  --seal: #d93a2f;
+  --seal-soft: #fff4f2;
+  --seal-line: #f0a8a3;
+  --seal-muted: #c3ccd8;
+  --redhead: #d0302a;
+  --star: #f5a524;
+
+  /* 呼吸光环辅助令牌（避免在组件内联 rgba） */
+  --pulse-green-ring: rgba(19, 160, 122, 0.45);
+  --pulse-warn-ring: rgba(232, 145, 45, 0.45);
+  --pulse-ring-clear: rgba(255, 255, 255, 0);
+
+  /* ================= 8 组业务分类色（含预计算 12% 浅底与 45% 描边，零 color-mix） ================= */
+  --cat-1: #e2483d;
+  --cat-1-soft: #fce9e8;
+  --cat-1-line: #f2ada8;
+
+  --cat-2: #0ea5a0;
+  --cat-2-soft: #e2f4f4;
+  --cat-2-line: #93d6d4;
+
+  --cat-3: #7a5af5;
+  --cat-3-soft: #efebfe;
+  --cat-3-line: #c3b5fa;
+
+  --cat-4: #d9467a;
+  --cat-4-soft: #fae9ef;
+  --cat-4-line: #eeacc3;
+
+  --cat-5: #e8912d;
+  --cat-5-soft: #fcf2e6;
+  --cat-5-line: #f5cda0;
+
+  --cat-6: #1668e3;
+  --cat-6-soft: #e3edfc;
+  --cat-6-line: #96bbf2;
+
+  --cat-7: #0e8fc2;
+  --cat-7-soft: #e2f2f8;
+  --cat-7-line: #93cde3;
+
+  --cat-8: #5b6b84;
+  --cat-8-soft: #ebedf0;
+  --cat-8-line: #b5bcc8;
+
+  /* ================= 布局尺寸、宽屏流体与间距 ================= */
+  --sidebar-width: 236px;
+  --sidebar-width-collapsed: 72px;
   --sidebar-width-tablet: 194px;
+  --sidebar-current-width: var(--sidebar-width);
   --topbar-height: 60px;
   --preview-height: 34px;
+  --content-max: 2200px;
+  --page-pad: 28px;
+  --page-pad-y: 24px;
 
-  /* 容器圆角 */
-  --radius-card: 8px;
-  --radius-dialog: 12px;
-  --radius-button: 6px;
-  --radius-input: 6px;
+  /* ================= 容器圆角 ================= */
+  --radius-button: 8px;
+  --radius-input: 8px;
+  --radius-tile: 12px;
+  --radius-card: 14px;
+  --radius-dialog: 18px;
+  --radius-hero: 18px;
 
-  /* 阴影（阅读优先设定为 none） */
-  --shadow-base: none;
+  /* ================= 蓝调层次阴影 ================= */
+  --shadow-base: 0 1px 2px rgba(16, 36, 77, 0.04), 0 1px 1px rgba(16, 36, 77, 0.02);
+  --shadow-2: 0 2px 4px rgba(16, 36, 77, 0.04), 0 14px 30px -16px rgba(16, 52, 120, 0.22);
+  --shadow-3: 0 28px 64px -22px rgba(16, 40, 90, 0.34), 0 2px 6px rgba(16, 36, 77, 0.06);
+  --shadow-primary: 0 8px 18px -8px rgba(22, 104, 227, 0.6);
 
-  /* 派生令牌：水印层级（LI-007 裁定：高于 Element Plus 弹层默认起始层级 2000，必须配合 pointer-events: none）与绘制色值 */
+  /* ================= 动效时长与缓动曲线 ================= */
+  --motion-fast: 140ms;
+  --motion-base: 240ms;
+  --motion-slow: 380ms;
+  --motion-enter: 560ms;
+  --motion-stagger: 40ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+
+  /* ================= 水印层级与颜色（D23 / LI-007） ================= */
   --z-watermark: 9000;
-  /* D23：调淡（旧版为 rgba(200,200,200,1) 叠 opacity 0.15，此处等效更淡的单层颜色） */
   --watermark-color: rgba(150, 160, 175, 0.1);
 
-  /* 派生令牌：公路横幅遮罩与质感（对齐样板 styles.css:63） */
+  /* ================= 首页横幅与大厅头部 ================= */
+  --hero-bg: linear-gradient(118deg, #0c3fb0 0%, #1462e6 44%, #3c8dff 100%);
+  --hero-text: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.78);
   --hero-overlay-gradient: linear-gradient(
     90deg,
-    rgba(17, 43, 72, 0.85) 0%,
-    rgba(23, 46, 72, 0.44) 48%,
-    rgba(14, 34, 48, 0.06) 100%
+    rgba(12, 63, 176, 0.92) 0%,
+    rgba(20, 98, 230, 0.56) 48%,
+    rgba(20, 98, 230, 0.08) 100%
   );
   --hero-lines-color: rgba(255, 255, 255, 0.17);
+  --hall-hd-bg: linear-gradient(135deg, #ffffff 0%, #f3f8ff 100%);
 
-  /* 派生令牌：深蓝侧栏导航（对齐样板 styles.css:8） */
-  --nav-hover-bg: rgba(255, 255, 255, 0.06);
-  --nav-active-shadow: 0 4px 14px rgba(11, 85, 194, 0.18);
-  --nav-sub-border: #455469;
-  --nav-sub-border-active: #65a6ff;
-  --nav-sub-text: #b1c1d6;
-  --nav-sub-text-hover: #ffffff;
-  --nav-caption-text: #8fa2bc;
-  --nav-text: #c3cede;
-  --nav-brand-border: rgba(255, 255, 255, 0.08);
-  --nav-brand-red: #ef6661;
-  --nav-drawer-backdrop: rgba(16, 32, 54, 0.5);
-  /* T-0005：侧栏菜单行、子菜单细线缩进、品牌区（对齐样板 styles.css:8,30-34 最终生效值） */
-  --nav-item-min-height: 44px;
-  --nav-item-radius: 6px;
-  --nav-item-pad-x: 13px;
-  --nav-icon: #a8b8cd;
-  --nav-brand-sub: #adbbcf;
-  --nav-brand-height: 77px;
+  /* ================= 侧栏导航（方向 ① 澄空浅色精致侧栏） ================= */
+  --nav: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  --nav-solid: #ffffff;
+  --nav-text: #41516a;
+  --nav-strong: #14213a;
+  --nav-icon: #6c7c93;
+  --nav-brand-sub: #8796ab;
+  --nav-caption-text: #8796ab;
+  --nav-brand-border: #e9eef5;
+  --nav-line: #e9eef5;
+  --nav-hover-bg: #f2f6fc;
+  --nav-active-bg: linear-gradient(90deg, #e7f0ff 0%, #f4f8ff 100%);
+  --nav-active-text: #1668e3;
+  --nav-active-bar: #1668e3;
+  --nav-active-shadow: 0 2px 8px rgba(22, 104, 227, 0.08);
+  --nav-sub-border: #e3e9f2;
+  --nav-sub-border-active: #1668e3;
+  --nav-sub-text: #6c7c93;
+  --nav-sub-text-hover: #1668e3;
+  --nav-brand-red: #e0483d;
+  --nav-drawer-backdrop: rgba(15, 28, 50, 0.38);
+  --nav-logo-bg: linear-gradient(140deg, #1a6cf0, #46a0ff);
+  --nav-logo-shadow: 0 6px 16px -6px rgba(22, 104, 227, 0.55);
+  --nav-item-min-height: 40px;
+  --nav-item-radius: 8px;
+  --nav-item-pad-x: 12px;
+  --nav-brand-height: 64px;
 
-  /* 派生令牌：顶栏、下拉浮层与对话框 */
-  --topbar-backdrop: rgba(255, 255, 255, 0.96);
-  --topbar-border: #edf1f7;
-  --topbar-badge-red: #ed7775;
-  --dialog-backdrop: rgba(17, 34, 55, 0.4);
+  /* ================= 玻璃顶栏、浮层与分段控件 ================= */
+  --topbar-bg-fallback: #ffffff;
+  --topbar-backdrop: rgba(255, 255, 255, 0.72);
+  --topbar-border: rgba(210, 220, 235, 0.75);
+  --topbar-badge-red: #e0483d;
+  --dialog-backdrop: rgba(15, 28, 50, 0.38);
   --dialog-border: #dce6f3;
-  --divider-color: #f1f4f8;
-  --segmented-active-shadow: 0 1px 3px rgba(35, 50, 70, 0.08);
+  --seg-bg: #eef2f8;
+  --seg-active: #ffffff;
+  --segmented-active-shadow: 0 2px 4px rgba(16, 36, 77, 0.06);
+  --toast-bg: #14213a;
+  --toast-text: #ffffff;
 
-  /* 派生令牌：登录页视觉质感 */
+  /* ================= 登录页视觉质感 ================= */
   --login-bg: linear-gradient(135deg, #19283d 0%, #0d1724 100%);
-  --login-card-border: #dce5f0;
-  --login-shadow: 0 24px 70px rgba(21, 44, 72, 0.2);
+  --login-page-bg: #eef3fb;
+  --login-panel-bg: linear-gradient(180deg, #f8fafd, #edf2f9);
+  --login-card-bg: #ffffff;
+  --login-card-border: #e3e9f2;
+  --login-shadow: 0 32px 70px -32px rgba(16, 40, 90, 0.38);
+  --login-scrim: linear-gradient(180deg, rgba(8, 26, 60, 0) 38%, rgba(8, 26, 60, 0.66) 100%);
   --login-visual-overlay: linear-gradient(
     90deg,
     rgba(17, 43, 72, 0.88) 0%,
     rgba(23, 46, 72, 0.5) 55%,
     rgba(14, 34, 48, 0.12) 100%
   );
+  --login-brand-text: #ffffff;
+  --login-brand-muted: rgba(255, 255, 255, 0.8);
   --login-subtitle-text: #dce6f2;
+  --login-pill-bg: rgba(255, 255, 255, 0.14);
+  --login-pill-border: rgba(255, 255, 255, 0.26);
 
-  /* 派生令牌：快捷入口与卡片标识色（对齐样板 styles.css:11） */
-  --badge-hot-bg: #ed7775;
-  --icon-blue-bg: #eaf2ff;
-  --icon-green-bg: #eaf6f1;
-  --icon-green-text: #379c7a;
-  --icon-indigo-bg: #f0edfa;
-  --icon-indigo-text: #8b7ac5;
-  --icon-amber-bg: #fff5e8;
-  --icon-amber-text: #c39758;
+  /* ================= 矢量斜拉桥光影插画令牌（BrandBridgeArt） ================= */
+  --art-sky-1: #6ea6ff;
+  --art-sky-2: #bcd6fb;
+  --art-sky-3: #fde7cc;
+  --art-glow: #fff1d2;
+  --art-mtn-1: #a5bee0;
+  --art-mtn-2: #86a3cf;
+  --art-struct: #1d3f74;
+  --art-cable: rgba(29, 63, 116, 0.5);
+  --art-water-1: #7aa0d6;
+  --art-water-2: #22498a;
+  --art-road: #173562;
+  --art-lane: rgba(255, 255, 255, 0.55);
+  --art-streak-1: #ffffff;
+  --art-streak-2: #ffcf7a;
+  --art-stars-opacity: 0;
+  --art-star-fill: #ffffff;
+  --art-grid: rgba(255, 255, 255, 0.14);
+  --art-mask-stop: #ffffff;
+
+  /* ================= 快捷入口与卡片标识色 ================= */
+  --badge-hot-bg: #e0483d;
+  --icon-blue-bg: #ecf3ff;
+  --icon-green-bg: #e8f6f1;
+  --icon-green-text: #13a07a;
+  --icon-indigo-bg: #efebfe;
+  --icon-indigo-text: #7a5af5;
+  --icon-amber-bg: #fdf4e7;
+  --icon-amber-text: #e8912d;
   --empty-icon-bg: #eff7f4;
   --empty-icon-color: #7eae9f;
   --dot-color: #acbfda;
 
-  /* 派生令牌：通用组件与附件上传区域（对齐样板 styles.css:12,13,51,53,56） */
-  --attachment-border: #d4e1f0;
-  --attachment-bg: #fbfcfe;
+  /* ================= 通用组件与附件上传区域 ================= */
+  --attachment-border: #d2dbe8;
+  --attachment-bg: #f6f8fc;
   --attachment-icon: #86a0c0;
-  --attachment-title: #607590;
+  --attachment-title: #3a4a63;
   --attachment-item-icon: #7798bf;
   --attachment-del-color: #aa7e7e;
-  --attachment-del-hover-bg: #fceeee;
+  --attachment-del-hover-bg: #fff6f5;
 
-  /* 派生令牌：只读字段、输入框与表单 */
-  --input-readonly-bg: #f6f8fb;
-  --input-readonly-text: #62738b;
+  /* ================= 只读字段、输入框与表单 ================= */
+  --input-readonly-bg: #f6f8fc;
+  --input-readonly-text: #3a4a63;
   --input-readonly-border: #e6ecf3;
-  --input-border: #dce5f0;
-  --input-border-hover: #b8d3f7;
-  --input-focus-border: #79a9eb;
-  --input-placeholder: #a2aec0;
+  --input-border: #d9e1ec;
+  --input-border-hover: #b5cff8;
+  --input-focus-border: #1668e3;
+  --input-placeholder: #99a6b9;
 
-  /* 派生令牌：表格与树形控件 */
-  --table-header-bg: #f8fafc;
+  /* ================= 表格与树形控件 ================= */
+  --table-header-bg: #f6f8fc;
   --table-border: #edf1f7;
-  --table-hover-bg: #f4f8fc;
-  --tree-hover-bg: #f4f8fc;
-  --tree-selected-bg: #f0f6ff;
-  --tree-selected-text: #176be5;
+  --table-hover-bg: #f2f6fc;
+  --tree-hover-bg: #f2f6fc;
+  --tree-selected-bg: #ecf3ff;
+  --tree-selected-text: #1668e3;
 
-  /* 派生令牌：流程表单公共框架（对齐样板 styles.css:12,47-59,69-75） */
-  --status-badge-text: #6c7f97;
-  --status-badge-bg: #e9eff7;
-  --status-badge-border: #dfe8f2;
+  /* ================= 流程表单公共框架 ================= */
+  --status-badge-text: #3a4a63;
+  --status-badge-bg: #f6f8fc;
+  --status-badge-border: #e3e9f2;
 
-  --tabbar-border: #e1e8f1;
-  --tabbar-text: #6f829a;
-  --tabbar-active: #176be5;
+  --tabbar-border: #e3e9f2;
+  --tabbar-text: #6c7c93;
+  --tabbar-active: #1668e3;
 
-  --section-number: #7894b8;
+  --section-number: #1668e3;
 
-  --readonly-text: #344a64;
-  --readonly-label: #8193aa;
+  --readonly-text: #14213a;
+  --readonly-label: #6c7c93;
   --readonly-focus-outline: #d9e5f4;
 
-  --form-actionbar-bg: rgba(255, 255, 255, 0.96);
-  --form-actionbar-border: #dfe8f2;
-  --form-actionbar-shadow: 0 -4px 16px rgba(17, 34, 55, 0.05);
-  --action-hint-text: #7b8fa8;
-  --action-hint-icon: #aab7c8;
+  --form-actionbar-bg-fallback: #ffffff;
+  --form-actionbar-bg: rgba(255, 255, 255, 0.82);
+  --form-actionbar-border: #e3e9f2;
+  --form-actionbar-shadow: 0 -12px 30px -18px rgba(16, 40, 90, 0.28);
+  --action-hint-text: #3a4a63;
+  --action-hint-icon: #6c7c93;
 
-  --form-index-title: #667b96;
-  --form-index-text: #71849e;
-  --form-index-hover-bg: #f4f8fc;
-  --form-index-active-bg: #f0f6ff;
-  --form-index-active-text: #176be5;
-  --form-index-active-sub: #729bdb;
-  --form-index-note: #7a8ea9;
+  --form-index-title: #14213a;
+  --form-index-text: #3a4a63;
+  --form-index-hover-bg: #f6f8fc;
+  --form-index-active-bg: #ecf3ff;
+  --form-index-active-text: #1668e3;
+  --form-index-active-sub: #5490ec;
+  --form-index-note: #6c7c93;
 
   --form-instructions-bg: #fafcfe;
-  --form-instructions-text: #7689a1;
-  --form-instructions-icon: #87a0bd;
-  --form-instructions-title: #5f7590;
+  --form-instructions-text: #3a4a63;
+  --form-instructions-icon: #1668e3;
+  --form-instructions-title: #14213a;
 
   --process-panel-bg: #f2f7ff;
   --process-panel-border: #dbe8fa;
   --process-panel-text: #537db4;
   --process-panel-arrow: #afc3db;
-  --process-empty-text: #adb8c5;
+  --process-empty-text: #99a6b9;
 
-  --field-error-border: #d98582;
-  --field-error-bg: #fffafa;
-  --field-error-text: #c04b4b;
+  --field-error-border: #e0483d;
+  --field-error-bg: #fff6f5;
+  --field-error-text: #e0483d;
 
   --date-range-sep: #a1afbf;
-  --date-endpoint-label: #768aa4;
+  --date-endpoint-label: #6c7c93;
 
-  /* 派生令牌：动态表单渲染层（T-0035，替代 POC 硬编码 #dcdfe6/#fff） */
+  /* 动态表单渲染层（T-0035） */
   --form-table-border: #dcdfe6;
 
-  /* 派生令牌：绩效共享小部件（T-0035，替代旧组件硬编码灰阶与警示色） */
+  /* 绩效共享小部件（T-0035） */
   --perf-muted-title: #606266;
   --perf-neutral-text: #909399;
   --perf-empty-icon: #c0c4cc;
-  --perf-warning-hint: #e6a23c;
+  --perf-warning-hint: #e8912d;
 
-  /* 派生令牌：流程图节点与模板图专用色彩令牌（T-0008，对齐 LI-028 真实渲染注释与 flowdraw.css） */
+  /* 流程图节点与模板图专用色彩令牌（T-0008 / LI-028，保持业务语义色不变） */
   --flow-node-passed: #4fba4f;
   --flow-node-current: #ff9001;
   --flow-node-wait: #7e7e7f;
@@ -228,45 +367,85 @@
   --flow-edge-stroke: #8a8a8a;
   --flow-edge-text: #555555;
 
-  /* 派生令牌：ECharts 图表色盘（T-0035，OaChart 专用；8 个可区分色相，
-     1/2/6 分别锚定品牌蓝 --blue、语义绿 --green、语义红 --red，
-     运行时由 src/components/charts/chartPalette.ts 读取，严禁在组件内硬编码色值） */
-  --chart-color-1: #176be5;
-  --chart-color-2: #168a71;
+  /* ECharts 图表色盘（T-0035，OaChart 专用） */
+  --chart-color-1: #1668e3;
+  --chart-color-2: #13a07a;
   --chart-color-3: #e8912d;
-  --chart-color-4: #8b7ac5;
-  --chart-color-5: #29a2b8;
-  --chart-color-6: #c04b4b;
-  --chart-color-7: #c39758;
-  --chart-color-8: #5f7590;
+  --chart-color-4: #7a5af5;
+  --chart-color-5: #0ea5a0;
+  --chart-color-6: #e0483d;
+  --chart-color-7: #d9467a;
+  --chart-color-8: #5b6b84;
 
-  /* 字体栈与字体排印 */
-  --font-family-base: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', 'Segoe UI', sans-serif;
-  --font-size-base: 15px;
-  --font-size-small: 14px;
-  --font-size-mini: 12px;
-  /* T-0045：补齐 13px/16px 全局默认档位（caption 辅助说明文字、medium 强调标题），
-     供全仓同值硬编码收敛引用；既有 base/small/mini 语义与值不变 */
-  --font-size-caption: 13px;
+  /* ================= 字体栈与排印 ================= */
+  --font-family-base:
+    'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    'Noto Sans CJK SC', system-ui, sans-serif;
+  --font-family-head: var(--font-family-base);
+  --font-family-serif:
+    'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-family-num: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', sans-serif;
+  --font-size-display: 26px;
+  --font-size-section: 16.5px;
   --font-size-medium: 16px;
-  /* T-0045 审查退回修复（Owner 2026-11-16 裁定）：固定 15px 档位。
-     --font-size-base 在手机端 @media (max-width: 540px) 被响应式覆盖为 16px，
-     原 5 处硬编码 15px 为固定值（不参与响应式策略），同值收敛须引用本令牌，
-     以保证桌面与手机宽度均保持 15px（零视觉差异） */
+  --font-size-base: 15px;
   --font-size-base-fixed: 15px;
+  --font-size-small: 14px;
+  --font-size-caption: 13px;
+  --font-size-mini: 12px;
   --line-height-base: 1.65;
 }
 
-/* 平板与手机顶栏高度 56px（对齐样板 styles.css:17） */
-@media (max-width: 960px) {
+/* 超宽屏 2560+ */
+@media (min-width: 2200px) {
   :root {
-    --topbar-height: 56px;
+    --page-pad: 40px;
+    --page-pad-y: 30px;
   }
 }
 
+/* 2K / 1920 */
+@media (min-width: 1680px) and (max-width: 2199px) {
+  :root {
+    --page-pad: 36px;
+    --page-pad-y: 26px;
+  }
+}
+
+/* 小桌面 / 平板横 */
+@media (max-width: 1080px) {
+  :root {
+    --page-pad: 22px;
+    --page-pad-y: 20px;
+  }
+}
+
+/* 平板竖：顶栏高度 56px */
+@media (max-width: 960px) {
+  :root {
+    --topbar-height: 56px;
+    --page-pad: 20px;
+    --page-pad-y: 18px;
+  }
+}
+
+/* H5 手机端 */
 @media (max-width: 540px) {
   :root {
+    --page-pad: 14px;
+    --page-pad-y: 16px;
     --font-size-base: 16px;
     --font-size-input: 16px;
+  }
+}
+
+/* 减弱动效偏好：令牌时长统一归零，确保依赖令牌的 JS/CSS 同步瞬时完成 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-enter: 0ms;
+    --motion-stagger: 0ms;
   }
 }

@@ -25,3 +25,8 @@ export * from './rich-text/quillCompat'
 // 双模式问题报错 / 优化建议弹窗（T-0074）
 export { default as FeedbackDialog } from './FeedbackDialog/FeedbackDialog.vue'
 export * from './FeedbackDialog/useFeedbackForm'
+
+// 方向 ① 澄空视觉底座新增组件（Wave 1）
+export { default as BrandBridgeArt } from './brand/BrandBridgeArt.vue'
+export { default as OaCheckCardGroup } from './form/OaCheckCardGroup.vue'
+export * from './form/sealShape'

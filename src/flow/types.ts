@@ -103,14 +103,24 @@ export interface FlowFieldSchema {
   dictType?: string
   /** 字典键值编码（对齐 OaDictSelect keyCode） */
   keyCode?: string
+  /** 字典数据源（用于 dict-select：默认 'sm' 系统字典，可指定 'custom' 自定义字典，F-005） */
+  dictSource?: 'sm' | 'custom'
   /** 只读时用于展示的文本键名（如编辑绑 holidayType，只读取 holidayTypeName） */
   displayKey?: string
   /** 自定义插槽名称（默认使用 field-<key>） */
   slotName?: string
+  /** 标签右侧可选说明提示文案 */
+  hint?: string
   /** 校验错误文本 */
   error?: string
   [key: string]: unknown
 }
+
+/** 分节填写状态（可选，供 FlowNavRail / FlowSection 展示填写进度） */
+export type FlowSectionStatus = 'done' | 'todo' | 'optional'
+
+/** 分节状态映射表（键为 FlowSectionItem.id） */
+export type FlowSectionStatusMap = Record<string, FlowSectionStatus>
 
 /** 表单分节定义（用于右侧填写导航与分节容器） */
 export interface FlowSectionItem {

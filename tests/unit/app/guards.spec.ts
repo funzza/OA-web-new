@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import type { UserInfo } from '@/api'
 import { setupGuards } from '@/app/guards'
 import { swStorage } from '@/core/storage'
@@ -274,6 +275,30 @@ describe('LI-088 冷启动过期旧缓存静默验活 (guards.spec.ts)', () => {
     expect(authStore.token).toBe('valid-token')
     expect(fetchUserSpy).not.toHaveBeenCalled()
     expect(router.currentRoute.value.path).toBe('/flow/holiday')
+  })
+
+  it('13. 跨路径切换时仅调用 ElMessage.closeAll("error") 清理前页残留错误 Toast，同路径仅改 query 不清理（F-006）', async () => {
+    const closeAllSpy = vi.spyOn(ElMessage, 'closeAll').mockImplementation(() => {})
+    const authStore = useAuthStore()
+    authStore.token = 'valid-token'
+    authStore.isLogend = true
+    authStore.sessionVerified = true
+    authStore.userInfo = { userId: 1, userName: '张三', loginCode: 'zhangsan' }
+    authStore.authMenus = [{ menuId: 1, menuName: '请假', menuUrl: '#/flow/holiday', state: 1 }]
+    authStore.authMenuList = authStore.authMenus
+
+    const router = createTestRouter()
+    await router.push('/flow/holiday')
+    closeAllSpy.mockClear()
+
+    // 同路径仅切换 query：不清理 Toast
+    await router.push('/flow/holiday?wfInstId=100')
+    expect(closeAllSpy).not.toHaveBeenCalled()
+
+    // 切换到不同路径：仅清理 error 类型残留 Toast，不误杀跨页 success/warning/info
+    await router.push('/auth/noauth')
+    expect(closeAllSpy).toHaveBeenCalledTimes(1)
+    expect(closeAllSpy).toHaveBeenCalledWith('error')
   })
 })
 

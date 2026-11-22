@@ -32,6 +32,146 @@ a {
   text-decoration: none;
 }
 
+/* 通用等宽数字辅助类 */
+.oa-tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.oa-num {
+  font-family: var(--font-family-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= 全站统一动效关键帧（仅 transform / opacity） ================= */
+@keyframes oa-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes oa-rise-sm {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes oa-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes oa-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes oa-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-5px);
+  }
+  40%,
+  60% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes oa-pulse-green {
+  0% {
+    box-shadow: 0 0 0 0 var(--pulse-green-ring);
+  }
+  70% {
+    box-shadow: 0 0 0 7px var(--pulse-ring-clear);
+  }
+  100% {
+    box-shadow: 0 0 0 0 var(--pulse-ring-clear);
+  }
+}
+
+@keyframes oa-pulse-warn {
+  0% {
+    box-shadow: 0 0 0 0 var(--pulse-warn-ring);
+  }
+  70% {
+    box-shadow: 0 0 0 7px var(--pulse-ring-clear);
+  }
+  100% {
+    box-shadow: 0 0 0 0 var(--pulse-ring-clear);
+  }
+}
+
+/* ================= 路由切场过渡（AppShell <Transition name="oa-page">） ================= */
+.oa-page-enter-active {
+  transition:
+    opacity var(--motion-slow) var(--ease-out),
+    transform var(--motion-slow) var(--ease-out);
+}
+
+.oa-page-leave-active {
+  transition:
+    opacity var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard);
+}
+
+.oa-page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.oa-page-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+/* 列表筛选轻量刷新过渡（≤ 50 项磁贴/卡片用，OaTable 行不做动画） */
+.oa-list-enter-active {
+  transition:
+    opacity var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+.oa-list-leave-active {
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.oa-list-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.oa-list-leave-to {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

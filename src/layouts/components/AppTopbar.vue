@@ -1,8 +1,41 @@
 <template>
   <header class="app-topbar no-print">
     <div class="topbar-left">
-      <!-- 移动端/平板侧栏触发按钮 -->
-      <el-button class="mobile-menu-btn" circle size="small" @click="emit('toggleDrawer')">
+      <!-- 桌面端侧栏折叠/展开按钮 -->
+      <el-tooltip :content="props.collapsed ? '展开侧边栏' : '收起侧边栏'" placement="bottom">
+        <button
+          type="button"
+          class="topbar-icon-btn sidebar-collapse-btn"
+          :aria-label="props.collapsed ? '展开侧边栏' : '收起侧边栏'"
+          :aria-expanded="!props.collapsed"
+          @click="emit('toggleCollapse')"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="topbar-svg"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <line x1="9" y1="4" x2="9" y2="20" />
+            <path v-if="props.collapsed" d="M13 10l2 2-2 2" />
+            <path v-else d="M15 10l-2 2 2 2" />
+          </svg>
+        </button>
+      </el-tooltip>
+
+      <!-- 移动端/平板侧栏抽屉触发按钮 -->
+      <el-button
+        class="mobile-menu-btn"
+        circle
+        size="small"
+        aria-label="打开导航菜单"
+        @click="emit('toggleDrawer')"
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
@@ -17,25 +50,49 @@
         </svg>
       </el-button>
 
-      <!-- 动态面包屑 -->
+      <!-- 动态面包屑（末级切换微上浮淡入） -->
       <el-breadcrumb separator="/" class="topbar-breadcrumb">
-        <el-breadcrumb-item :to="{ path: '/index/mfindex' }"> 首页 </el-breadcrumb-item>
+        <el-breadcrumb-item :to="{ path: '/index/mfindex' }">首页</el-breadcrumb-item>
         <template v-if="breadcrumbs.length > 0">
           <el-breadcrumb-item
             v-for="(item, idx) in breadcrumbs"
-            :key="idx"
+            :key="`${idx}-${item.name}`"
             :to="item.path ? { path: item.path } : undefined"
           >
-            {{ item.name }}
+            <span :class="{ 'crumb-leaf': idx === breadcrumbs.length - 1 }">{{ item.name }}</span>
           </el-breadcrumb-item>
         </template>
         <el-breadcrumb-item v-else-if="currentTitle && currentTitle !== '首页'">
-          {{ currentTitle }}
+          <span :key="currentTitle" class="crumb-leaf">{{ currentTitle }}</span>
         </el-breadcrumb-item>
       </el-breadcrumb>
     </div>
 
     <div class="topbar-right">
+      <!-- 快捷流程检索胶囊（点击或按 / 跳转并聚焦 /flow/new 搜索框） -->
+      <button
+        type="button"
+        class="topbar-search-btn"
+        aria-label="快速检索流程，快捷键斜杠"
+        @click="handleQuickSearch"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="search-svg"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <line x1="20" y1="20" x2="16.2" y2="16.2" />
+        </svg>
+        <span class="search-placeholder">快速发起或搜索流程…</span>
+        <kbd class="search-kbd">/</kbd>
+      </button>
+
       <!-- 双模式问题报错 / 优化建议入口（T-0074） -->
       <el-tooltip content="问题报错 / 优化建议" placement="bottom">
         <el-button
@@ -76,19 +133,12 @@
             @error="avatarLoadError = true"
           />
           <div v-else class="user-avatar-fallback">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              class="avatar-icon"
-            >
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 20c0-4 4-6 8-6s8 2 8 6" />
-            </svg>
+            <span class="avatar-initial">{{ userInitial }}</span>
           </div>
-          <span class="user-display-name">{{ userName }}</span>
+          <div class="user-text-group">
+            <span class="user-display-name">{{ userName }}</span>
+            <small v-if="orgName" class="user-org-name">{{ orgName }}</small>
+          </div>
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 20 20"
@@ -129,7 +179,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { buildFileUrlById } from '@/api'
@@ -139,8 +189,18 @@ import { useNavTree } from '../composables/useNavTree'
 import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
 import TopbarMessagePopover from './TopbarMessagePopover.vue'
 
+const props = withDefaults(
+  defineProps<{
+    collapsed?: boolean
+  }>(),
+  {
+    collapsed: false
+  }
+)
+
 const emit = defineEmits<{
   (e: 'toggleDrawer'): void
+  (e: 'toggleCollapse'): void
 }>()
 
 const router = useRouter()
@@ -161,6 +221,15 @@ const userName = computed(() => {
   return authStore.userInfo?.userName || '用户'
 })
 
+const userInitial = computed(() => {
+  const name = userName.value.trim()
+  return name ? name.slice(-1) : '用'
+})
+
+const orgName = computed(() => {
+  return authStore.userInfo?.orgName || ''
+})
+
 const avatarUrl = computed(() => {
   if (avatarLoadError.value) return ''
   const avatarId = authStore.userInfo?.avatarId
@@ -176,6 +245,53 @@ const breadcrumbs = computed(() => {
 
 const currentTitle = computed(() => {
   return (route.meta.title as string) || ''
+})
+
+/** 聚焦新建流程页搜索框；未在目标页时先路由跳转并通知聚焦 */
+function focusFlowSearchInput(): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return
+  window.dispatchEvent(new CustomEvent('oa:focus-flow-search'))
+  const searchInput = document.querySelector<HTMLInputElement>(
+    '[data-flow-search], #flow-hall-search'
+  )
+  if (searchInput) {
+    searchInput.focus()
+  }
+}
+
+async function handleQuickSearch(): Promise<void> {
+  if (route.path === '/flow/new') {
+    focusFlowSearchInput()
+    return
+  }
+  await router.push({ path: '/flow/new', query: { focusSearch: '1' } })
+  focusFlowSearchInput()
+}
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+  return target.isContentEditable
+}
+
+function handleGlobalShortcut(e: KeyboardEvent): void {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+  if (isEditableElement(e.target)) return
+  e.preventDefault()
+  void handleQuickSearch()
+}
+
+onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', handleGlobalShortcut)
+  }
+})
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', handleGlobalShortcut)
+  }
 })
 
 async function handleUserCommand(command: string): Promise<void> {
@@ -216,149 +332,4 @@ async function confirmLogout(): Promise<void> {
 }
 </script>
 
-<style scoped lang="scss">
-.app-topbar {
-  height: var(--topbar-height);
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: var(--topbar-backdrop);
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  backdrop-filter: blur(8px);
-}
-
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.mobile-menu-btn {
-  display: none;
-}
-
-.menu-svg {
-  width: 16px;
-  height: 16px;
-}
-
-.topbar-breadcrumb {
-  font-size: var(--font-size-small);
-}
-
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.feedback-trigger-btn {
-  border-color: var(--line);
-  color: var(--muted);
-
-  &:hover {
-    color: var(--blue);
-    border-color: var(--blue-light-7);
-    background-color: var(--pale);
-  }
-}
-
-.feedback-icon {
-  width: 17px;
-  height: 17px;
-}
-
-.topbar-divider {
-  width: 1px;
-  height: 20px;
-  background: var(--line);
-}
-
-.user-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 4px 6px;
-  border-radius: var(--radius-button);
-  transition: background-color 0.16s;
-
-  &:hover {
-    background-color: var(--pale);
-  }
-}
-
-.user-avatar-img,
-.user-avatar-fallback {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.user-avatar-img {
-  object-fit: cover;
-  border: 1px solid var(--line);
-}
-
-.user-avatar-fallback {
-  background-color: var(--pale);
-  color: var(--blue);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.avatar-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.user-display-name {
-  font-size: var(--font-size-small);
-  color: var(--text);
-  font-weight: 500;
-  max-width: 120px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.caret-svg {
-  width: 14px;
-  height: 14px;
-  color: var(--muted);
-}
-
-.menu-check {
-  display: inline-block;
-  width: 16px;
-  color: var(--blue);
-  font-weight: 700;
-}
-
-.danger-item {
-  color: var(--red);
-}
-
-@media (max-width: 960px) {
-  .app-topbar {
-    height: 56px;
-    padding: 0 16px;
-  }
-
-  .mobile-menu-btn {
-    display: inline-flex;
-  }
-}
-
-@media (max-width: 540px) {
-  .user-display-name {
-    display: none;
-  }
-}
-</style>
+<style scoped lang="scss" src="./app-topbar.scss"></style>

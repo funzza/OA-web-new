@@ -1,6 +1,6 @@
 /**
  * 打印样式令牌与重置
- * 参考样板 styles.css:21 及 D14 规范
+ * 参考样板 styles.css:21、D14 及 opus-design-system-spec.md §7 规范
  */
 
 @media print {
@@ -14,6 +14,7 @@
   .app-topbar,
   .form-tabbar,
   .form-rail,
+  .form-mobile-progress,
   .form-actionbar,
   .form-instructions,
   .toast-region,
@@ -29,6 +30,7 @@
   .workspace,
   .content-area,
   .content,
+  .route-stage,
   .flow-shell {
     height: auto !important;
     min-height: 0 !important;
@@ -36,9 +38,17 @@
     overflow: visible !important;
   }
 
-  body {
+  body,
+  .content-area {
     background: var(--card) !important;
     color: var(--text) !important;
+  }
+
+  .app-topbar,
+  .form-actionbar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
   }
 
   .workspace,
@@ -54,6 +64,7 @@
 
   .form-layout {
     display: block !important;
+    max-width: none !important;
   }
 
   .leave-form {

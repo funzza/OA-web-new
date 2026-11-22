@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * 流程表单分节容器
- * 对齐样板：docs/visual-baseline/controller-prototype/index.html:101-118
- * 样式对齐：styles.css:12,49 .form-section / .section-heading
+ * 流程表单分节容器（方向 ① 澄空升级）
+ * 依据：opus-design-system-spec.md §5.5
  */
+import { computed } from 'vue'
+import type { FlowSectionStatus } from '../types'
 
 const props = withDefaults(
   defineProps<{
@@ -11,13 +12,27 @@ const props = withDefaults(
     number?: string | number
     title: string
     subtitle?: string
+    /** 可选分节状态徽章（done / todo / optional） */
+    status?: FlowSectionStatus
+    /** 可选自定义状态文案（如“待填 2 项”） */
+    statusText?: string
   }>(),
   {
     id: undefined,
     number: undefined,
-    subtitle: undefined
+    subtitle: undefined,
+    status: undefined,
+    statusText: undefined
   }
 )
+
+const resolvedStatusText = computed(() => {
+  if (props.statusText) return props.statusText
+  if (props.status === 'done') return '已完成'
+  if (props.status === 'todo') return '待填写'
+  if (props.status === 'optional') return '选填'
+  return ''
+})
 </script>
 
 <template>
@@ -30,7 +45,25 @@ const props = withDefaults(
         <h2>{{ props.title }}</h2>
         <p v-if="props.subtitle">{{ props.subtitle }}</p>
       </div>
-      <div v-if="$slots.extra" class="heading-extra">
+      <div v-if="resolvedStatusText || $slots.extra" class="heading-extra">
+        <span
+          v-if="resolvedStatusText"
+          class="section-status"
+          :class="props.status ? `is-${props.status}` : ''"
+        >
+          <svg
+            v-if="props.status === 'done'"
+            class="status-svg"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="M3.5 8.5l3 3 6-6.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          {{ resolvedStatusText }}
+        </span>
         <slot name="extra" />
       </div>
     </header>
@@ -43,9 +76,9 @@ const props = withDefaults(
 
 <style scoped lang="scss">
 .form-section {
-  padding: 23px 27px 25px;
-  border-bottom: 1px solid var(--table-border);
-  scroll-margin-top: 116px;
+  padding: 24px 28px 26px;
+  border-bottom: 1px solid var(--line-soft);
+  scroll-margin-top: 96px;
 
   &:last-child {
     border-bottom: 0;
@@ -54,17 +87,23 @@ const props = withDefaults(
 
 .section-heading {
   display: flex;
-  gap: 10px;
+  gap: 14px;
   align-items: flex-start;
-  margin-bottom: 19px;
+  margin-bottom: 20px;
 }
 
 .section-number {
-  font-size: var(--font-size-mini);
-  font-weight: 600;
-  letter-spacing: 1px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-button);
+  background: var(--blue-pale);
   color: var(--section-number);
-  line-height: 25px;
+  font-family: var(--font-family-num);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
   flex: none;
 }
 
@@ -74,9 +113,10 @@ const props = withDefaults(
 
   h2 {
     margin: 0;
-    font-size: 17px;
+    font-family: var(--font-family-head);
+    font-size: var(--font-size-section);
     font-weight: 600;
-    line-height: 25px;
+    line-height: 1.35;
     color: var(--text);
   }
 
@@ -84,13 +124,53 @@ const props = withDefaults(
     margin: 2px 0 0;
     font-size: var(--font-size-mini);
     color: var(--muted);
-    line-height: 1.6;
+    line-height: 1.55;
   }
 }
 
 .heading-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex: none;
   margin-left: auto;
+}
+
+.section-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--surface-2);
+  transition:
+    color var(--motion-base) var(--ease-standard),
+    background var(--motion-base) var(--ease-standard);
+
+  &.is-done {
+    color: var(--green);
+    background: var(--green-soft);
+  }
+
+  &.is-todo {
+    color: var(--warn);
+    background: var(--warn-soft);
+  }
+
+  &.is-optional {
+    color: var(--muted);
+    background: var(--surface-2);
+  }
+
+  .status-svg {
+    width: 13px;
+    height: 13px;
+  }
 }
 
 .section-body {
@@ -100,7 +180,7 @@ const props = withDefaults(
 @media (max-width: 760px) {
   .form-section {
     padding: 20px 16px;
-    scroll-margin-top: 111px;
+    scroll-margin-top: 84px;
   }
 }
 </style>

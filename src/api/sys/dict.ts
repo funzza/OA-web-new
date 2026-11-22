@@ -43,11 +43,12 @@ export function getSmDictValByKeyCodeApi(keyCode: string): Promise<DictValueItem
 }
 
 /**
- * 别名：按字典键编码获取系统字典值
- * 对照旧前端：HolidayApply.vue:579 (getDictValByKeyCode('holidayType'))
+ * 别名：按字典键编码获取自定义数据字典值（G-004 根因修复）
+ * 对照旧前端：src/store/modules/system/dict/index.js（getDictValByKeyCode -> /custom/dict/getDictValByKeyCode）、
+ * HolidayApply.vue:579 (getDictValByKeyCode('holidayType'))、UseCachetApply.vue (sealDesc)
  */
 export function getDictValuesApi(keyCode: string): Promise<DictValueItem[]> {
-  return getSmDictValByKeyCodeApi(keyCode)
+  return getCustomDictValByKeyCodeApi(keyCode)
 }
 
 /**

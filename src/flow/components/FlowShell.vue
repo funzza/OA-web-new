@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
- * 流程表单统一三页签外壳容器
- * 对齐样板：docs/visual-baseline/controller-prototype/index.html:95-126
- * 样式对齐：styles.css:12,47-59,69-75
- * 职责：三页签外壳、吸底操作栏、自动挂载回退/选人/关联流程三大公共弹窗
+ * 流程表单统一三页签外壳容器（方向 ① 澄空视觉升级）
+ * 依据：opus-design-system-spec.md §3.2、§4.4、§5.5
+ * 职责：三页签外壳（滑动指示条）、右侧步骤进度导航、吸底玻璃操作栏、三大公共弹窗
  */
 
 import { computed, ref, watch } from 'vue'
 import FlowActionBar from './FlowActionBar.vue'
 import FlowLogPanel from './FlowLogPanel.vue'
 import FlowNavRail from './FlowNavRail.vue'
+import FlowTabBar from './FlowTabBar.vue'
 import FlowInstructions from './FlowInstructions.vue'
 import BackDirectDialog from './BackDirectDialog.vue'
 import SelDealManDialog from './SelDealManDialog.vue'
@@ -18,7 +18,12 @@ import WfInstShow from './WfInstShow.vue'
 import WfModShow from './WfModShow.vue'
 import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
 import type { FeedbackFlowContext } from '@/core/feedback'
-import type { FlowState, FlowActionVisibility, FlowSectionItem } from '../types'
+import type {
+  FlowState,
+  FlowActionVisibility,
+  FlowSectionItem,
+  FlowSectionStatusMap
+} from '../types'
 import type { StaffItem } from '@/api/staff'
 
 const props = withDefaults(
@@ -36,6 +41,8 @@ const props = withDefaults(
     projectId?: number | string | null
     relaTitle?: string
     sections?: FlowSectionItem[]
+    /** 可选分节填写状态映射；不传时右侧导航自动退化为纯锚点高亮 */
+    sectionStatus?: FlowSectionStatusMap
     opinion?: string
     switchType?: number
     showActionBar?: boolean
@@ -58,6 +65,7 @@ const props = withDefaults(
     projectId: undefined,
     relaTitle: '项目',
     sections: () => [],
+    sectionStatus: undefined,
     opinion: '',
     switchType: 1,
     showActionBar: true,
@@ -88,6 +96,7 @@ const emit = defineEmits<{
 }>()
 
 const innerSwitchType = ref(props.switchType || 1)
+
 watch(
   () => props.switchType,
   (val) => {
@@ -113,9 +122,14 @@ const feedbackFlowContext = computed<FeedbackFlowContext>(() => ({
   taskId: props.taskId
 }))
 
-const showOpinionBox = computed(() => {
-  return Boolean(props.state?.showOpinionBox)
+const statusBadgeText = computed(() => props.state?.statusBadgeText || '查看中')
+
+const isProcessingBadge = computed(() => {
+  const text = statusBadgeText.value
+  return text === '待办理' || text === '审批中'
 })
+
+const showOpinionBox = computed(() => Boolean(props.state?.showOpinionBox))
 
 const opinionSectionNumber = computed(() => {
   const count = (props.sections?.length || 0) + 1
@@ -132,6 +146,17 @@ const allSections = computed<FlowSectionItem[]>(() => {
     })
   }
   return base
+})
+
+const mobileProgress = computed(() => {
+  if (!props.sectionStatus || allSections.value.length === 0) return null
+  const tracked = allSections.value.filter((sec) => {
+    const st = props.sectionStatus?.[sec.id]
+    return st === 'done' || st === 'todo'
+  })
+  if (tracked.length === 0) return null
+  const doneCount = tracked.filter((sec) => props.sectionStatus?.[sec.id] === 'done').length
+  return Math.round((doneCount / tracked.length) * 100)
 })
 
 const opinionModel = computed({
@@ -158,7 +183,11 @@ function scrollToSection(id: string) {
   if (typeof document !== 'undefined') {
     const el = document.getElementById(id)
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      const reduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
     }
   }
 }
@@ -172,8 +201,9 @@ function scrollToSection(id: string) {
         <p v-if="props.eyebrow" class="eyebrow">{{ props.eyebrow }}</p>
         <h1>
           {{ props.title }}
-          <span class="status-badge">
-            {{ props.state?.statusBadgeText || '查看中' }}
+          <span class="status-badge" :class="{ 'is-processing': isProcessingBadge }">
+            <i class="status-dot" aria-hidden="true" />
+            {{ statusBadgeText }}
           </span>
         </h1>
       </div>
@@ -203,38 +233,20 @@ function scrollToSection(id: string) {
       </div>
     </div>
 
-    <!-- 三页签切换栏 -->
-    <div class="form-tabbar" role="tablist" aria-label="流程内容">
-      <button type="button" role="tab" :aria-selected="innerSwitchType === 1" @click="setTab(1)">
-        <el-icon
-          ><svg viewBox="0 0 1024 1024">
-            <path
-              fill="currentColor"
-              d="m199.04 672.64 193.984 112 224-387.968-193.92-112-224 388z"
-            /></svg
-        ></el-icon>
-        <span>流程表单</span>
-      </button>
-      <button type="button" role="tab" :aria-selected="innerSwitchType === 2" @click="setTab(2)">
-        <el-icon
-          ><svg viewBox="0 0 1024 1024">
-            <path
-              fill="currentColor"
-              d="M128 128h256v256H128zm0 512h256v256H128zm512-512h256v256H640z"
-            /></svg
-        ></el-icon>
-        <span>流程图</span>
-      </button>
-      <button type="button" role="tab" :aria-selected="innerSwitchType === 3" @click="setTab(3)">
-        <el-icon
-          ><svg viewBox="0 0 1024 1024"><path fill="currentColor" d="M160 160h704v704H160z" /></svg
-        ></el-icon>
-        <span>流程日志</span>
-      </button>
-    </div>
+    <!-- 三页签切换栏（带通用滑动指示条） -->
+    <FlowTabBar :active-tab="innerSwitchType" @select="setTab" />
 
     <!-- 页签 1: 流程表单 -->
     <div v-show="innerSwitchType === 1" class="form-tabpanel">
+      <!-- 小桌面 / 平板 / H5 顶部紧凑进度条（仅提供 sectionStatus 时展示） -->
+      <div v-if="mobileProgress !== null" class="card form-mobile-progress no-print">
+        <span class="mobile-progress-label">填写进度</span>
+        <div class="mobile-progress-track">
+          <i class="mobile-progress-fill" :style="{ width: `${mobileProgress}%` }" />
+        </div>
+        <strong class="mobile-progress-val oa-num">{{ mobileProgress }}%</strong>
+      </div>
+
       <div class="form-layout">
         <!-- 左侧主表单卡片 -->
         <div class="card leave-form">
@@ -268,10 +280,11 @@ function scrollToSection(id: string) {
           </FlowInstructions>
         </div>
 
-        <!-- 右侧粘性填写导航（FlowNavRail 内置 <=760px 自动隐藏） -->
+        <!-- 右侧粘性填写导航（<= 1080px 自动隐藏） -->
         <FlowNavRail
           :sections="allSections"
           :active-id="activeSectionId"
+          :section-status="props.sectionStatus"
           @select="scrollToSection"
         />
       </div>
@@ -294,13 +307,18 @@ function scrollToSection(id: string) {
             :wf-name="props.title"
           />
           <div v-else class="panel-empty">
-            <el-icon class="empty-icon"
-              ><svg viewBox="0 0 1024 1024">
-                <path
-                  fill="currentColor"
-                  d="M128 128h256v256H128zm0 512h256v256H128zm512-512h256v256H640z"
-                /></svg
-            ></el-icon>
+            <svg
+              class="empty-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <rect x="3" y="4" width="6" height="6" rx="1.5" />
+              <rect x="15" y="4" width="6" height="6" rx="1.5" />
+              <rect x="9" y="14" width="6" height="6" rx="1.5" />
+              <path d="M9 7h6M12 7v7" />
+            </svg>
             <strong>未配置流程图关联 ID</strong>
           </div>
         </template>
@@ -363,7 +381,7 @@ function scrollToSection(id: string) {
       @update:model-value="(val) => emit('update:showRelaProcDialog', val)"
     />
 
-    <!-- 流程双模式问题报错 / 优化建议弹窗（一次接入覆盖全部流程表单） -->
+    <!-- 流程双模式问题报错 / 优化建议弹窗 -->
     <FeedbackDialog v-model="feedbackDialogVisible" :flow-context="feedbackFlowContext" />
   </div>
 </template>

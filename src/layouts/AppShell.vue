@@ -1,17 +1,32 @@
 <template>
-  <div class="app-layout">
-    <!-- 左侧深蓝导航侧栏 -->
-    <AppSidebar v-model:drawer-open="drawerOpen" />
+  <div class="app-layout" :class="{ 'is-collapsed': settingStore.sidebarCollapsed }">
+    <!-- 左侧澄空浅色可折叠导航侧栏 -->
+    <AppSidebar
+      v-model:drawer-open="drawerOpen"
+      :collapsed="settingStore.sidebarCollapsed"
+      @request-expand="handleExpandSidebar"
+    />
 
     <!-- 右侧工作区 -->
     <div class="workspace">
-      <!-- 60px 顶栏 -->
-      <AppTopbar @toggle-drawer="toggleDrawer" />
+      <!-- 60px 玻璃拟态顶栏 -->
+      <AppTopbar
+        :collapsed="settingStore.sidebarCollapsed"
+        @toggle-drawer="toggleDrawer"
+        @toggle-collapse="toggleSidebarCollapse"
+      />
 
-      <!-- 主内容区：水印只挂在此处，侧栏与顶栏不铺（D23） -->
+      <!-- 主内容区：氛围底光 + 水印只挂在此处，侧栏与顶栏不铺（D23 / LI-007） -->
       <div ref="contentAreaRef" class="content-area">
         <main class="content">
-          <router-view />
+          <router-view v-slot="{ Component, route: currentRoute }">
+            <Transition name="oa-page" mode="out-in" appear>
+              <!-- 单根 div 以 route.path 为 key（严禁 fullPath，保护既有 watch(route.query) 重置时序；同时避免多根节点视图产生 Transition 警告） -->
+              <div v-if="Component" :key="currentRoute.path" class="route-stage">
+                <component :is="Component" />
+              </div>
+            </Transition>
+          </router-view>
         </main>
       </div>
     </div>
@@ -47,6 +62,16 @@ function applyWatermark(name: string | null | undefined): void {
 
 function toggleDrawer(): void {
   drawerOpen.value = !drawerOpen.value
+}
+
+function toggleSidebarCollapse(): void {
+  settingStore.toggleSidebarCollapsed()
+}
+
+function handleExpandSidebar(): void {
+  if (settingStore.sidebarCollapsed) {
+    settingStore.setSidebarCollapsed(false)
+  }
 }
 
 // 站内消息 6 秒静默轮询控制器
@@ -85,18 +110,23 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .app-layout {
+  --sidebar-current-width: var(--sidebar-width);
   min-height: 100vh;
   min-height: 100dvh;
   background-color: var(--bg);
+
+  &.is-collapsed {
+    --sidebar-current-width: var(--sidebar-width-collapsed);
+  }
 }
 
 .workspace {
-  margin-left: var(--sidebar-width);
+  margin-left: var(--sidebar-current-width);
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  transition: margin-left 0.2s ease;
+  transition: margin-left var(--motion-slow) var(--ease-out);
 }
 
 .content-area {
@@ -105,30 +135,31 @@ onUnmounted(() => {
   position: relative;
   display: flex;
   flex-direction: column;
+  background: var(--bg-ambient);
 }
 
 .content {
   flex: 1;
   width: 100%;
-  max-width: 1530px;
+  max-width: var(--content-max);
   margin: 0 auto;
-  padding: 24px 30px;
+  padding: var(--page-pad-y) var(--page-pad);
   box-sizing: border-box;
 }
 
-@media (max-width: 960px) {
-  .workspace {
-    margin-left: 0;
-  }
-
-  .content {
-    padding: 20px 20px;
-  }
+.route-stage {
+  min-width: 0;
+  width: 100%;
 }
 
-@media (max-width: 540px) {
-  .content {
-    padding: 16px 14px;
+@media (max-width: 960px) {
+  .app-layout,
+  .app-layout.is-collapsed {
+    --sidebar-current-width: 0px;
+  }
+
+  .workspace {
+    margin-left: 0;
   }
 }
 </style>

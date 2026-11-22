@@ -8,6 +8,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    BrandBridgeArt: typeof import('./components/brand/BrandBridgeArt.vue')['default']
     BrandMark: typeof import('./components/BrandMark.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAutocomplete: typeof import('element-plus/es')['ElAutocomplete']
@@ -72,6 +73,7 @@ declare module 'vue' {
     FeedbackDialog: typeof import('./components/FeedbackDialog/FeedbackDialog.vue')['default']
     OaAttachmentUpload: typeof import('./components/attachment/OaAttachmentUpload.vue')['default']
     OaChart: typeof import('./components/charts/OaChart.vue')['default']
+    OaCheckCardGroup: typeof import('./components/form/OaCheckCardGroup.vue')['default']
     OaDialog: typeof import('./components/dialog/OaDialog.vue')['default']
     OaDictSelect: typeof import('./components/dict/OaDictSelect.vue')['default']
     OaOrgSelectDialog: typeof import('./components/org/OaOrgSelectDialog.vue')['default']

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
- * 流程表单底部审批动作栏
- * 依据：T-0007 §3.3、D14
- * 样式对齐：styles.css:12,55 .form-actionbar
+ * 流程表单底部吸底玻璃审批动作栏（方向 ① 澄空升级）
+ * 依据：T-0007 §3.3、D14、opus-design-system-spec.md §5.5
+ * 契约：六状态量 useFlowState 与全部按钮显隐逻辑零改动；
+ *       left 自动绑定 --sidebar-current-width，随侧栏 236px ↔ 72px 折展同步滑动。
  */
 
 import type { FlowActionVisibility } from '../types'
@@ -33,13 +34,18 @@ defineEmits<{
 <template>
   <footer class="form-actionbar print-none">
     <div class="action-hint">
-      <el-icon class="hint-icon"
-        ><svg viewBox="0 0 1024 1024">
-          <path
-            fill="currentColor"
-            d="M512 64a448 448 0 1 1 0 896 448 448 0 0 1 0-896m0 832a384 384 0 0 0 0-768 384 384 0 0 0 0 768m-48-288h96v96h-96zm0-352h96v256h-96z"
-          /></svg
-      ></el-icon>
+      <svg
+        class="hint-icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <line x1="12" y1="11" x2="12" y2="16" stroke-linecap="round" />
+        <line x1="12" y1="8" x2="12.01" y2="8" stroke-linecap="round" />
+      </svg>
       <span>{{ props.saveHint }}</span>
     </div>
 
@@ -131,34 +137,50 @@ defineEmits<{
 <style scoped lang="scss">
 .form-actionbar {
   position: fixed;
-  left: var(--sidebar-width);
+  left: var(--sidebar-current-width);
   right: 0;
   bottom: 0;
   z-index: 35;
-  background: var(--form-actionbar-bg);
-  backdrop-filter: blur(12px);
+  background: var(--form-actionbar-bg-fallback);
   border-top: 1px solid var(--form-actionbar-border);
   box-shadow: var(--form-actionbar-shadow);
-  min-height: 70px;
+  min-height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 18px;
-  padding: 14px 30px;
-  padding-bottom: max(14px, env(safe-area-inset-bottom));
-  transition: left 0.2s ease;
+  padding: 12px var(--page-pad);
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  transition: left var(--motion-slow) var(--ease-out);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .form-actionbar {
+    background: var(--form-actionbar-bg);
+    backdrop-filter: blur(16px) saturate(1.5);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  }
 }
 
 .action-hint {
-  font-size: var(--font-size-mini);
+  font-size: var(--font-size-caption);
   color: var(--action-hint-text);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  min-width: 0;
 
   .hint-icon {
-    font-size: var(--font-size-small);
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
     color: var(--action-hint-icon);
+  }
+
+  span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -166,24 +188,25 @@ defineEmits<{
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 
   .button-secondary {
-    min-width: 95px;
-    height: 40px;
+    min-width: 92px;
+    height: 38px;
     border-radius: var(--radius-button);
-    border-color: var(--input-border);
-    color: var(--muted);
+    border-color: var(--line-strong);
+    color: var(--text-2);
 
     &:hover {
-      border-color: var(--input-border-hover);
+      border-color: var(--blue);
       color: var(--blue);
-      background: var(--pale);
+      background: var(--blue-pale);
     }
   }
 
   .button-primary {
     min-width: 132px;
-    height: 40px;
+    height: 38px;
     border-radius: var(--radius-button);
   }
 }
@@ -198,7 +221,7 @@ defineEmits<{
   .form-actionbar {
     padding: 12px 16px;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
-    min-height: 73px;
+    min-height: 70px;
   }
 
   .action-hint {
@@ -209,11 +232,7 @@ defineEmits<{
     width: 100%;
     justify-content: flex-end;
 
-    .button-secondary {
-      min-width: 0;
-      flex: 1;
-    }
-
+    .button-secondary,
     .button-primary {
       min-width: 0;
       flex: 1;

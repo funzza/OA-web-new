@@ -139,4 +139,11 @@ export function setupGuards(router: Router): void {
     // 未授权路径跳转无权限页面
     return next('/auth/noauth')
   })
+
+  // F-006：跨路径切换时仅清理上一页残留的 error Toast，保留跨页 success/warning/info 提示
+  router.afterEach((to, from) => {
+    if (to.path !== from.path && from.matched.length > 0) {
+      ElMessage.closeAll('error')
+    }
+  })
 }

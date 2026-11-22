@@ -1,10 +1,13 @@
 <script setup lang="ts">
 /**
- * 标准业务数据表格与分页器封装
- * 契约严格对齐 src/types/api.ts 的 PageResult<T> 规范 (list, total, pageNo, pageSize)
+ * 标准业务数据表格与分页器封装（方向 ① 澄空视觉升级）
+ * 依据：PageResult<T> 规范 (list, total, pageNo, pageSize) 及 opus-design-system-spec.md §5.7
+ * 约束：行数据不做入场动画；新增可选 density ('comfortable' | 'compact')，100% 向后兼容。
  */
 import { computed, ref } from 'vue'
 import type { TableInstance, TableProps } from 'element-plus'
+
+export type OaTableDensity = 'comfortable' | 'compact'
 
 const props = withDefaults(
   defineProps<{
@@ -22,6 +25,8 @@ const props = withDefaults(
     border?: boolean
     height?: string | number
     maxHeight?: string | number
+    /** 表格行高密度：comfortable (48px 默认) | compact (40px) */
+    density?: OaTableDensity
   }>(),
   {
     list: () => [],
@@ -32,12 +37,13 @@ const props = withDefaults(
     pageSize: 10,
     pageSizes: () => [10, 20, 50, 100],
     showPagination: true,
-    emptyText: '暂无数据',
+    emptyText: '暂无相关数据',
     rowKey: 'id',
     stripe: false,
     border: true,
     height: undefined,
-    maxHeight: undefined
+    maxHeight: undefined,
+    density: 'comfortable'
   }
 )
 
@@ -95,7 +101,7 @@ defineExpose({
 </script>
 
 <template>
-  <div class="oa-table card">
+  <div class="oa-table card" :class="`density-${props.density}`">
     <div v-if="$slots['toolbar-left'] || $slots['toolbar-right']" class="table-toolbar">
       <div class="toolbar-left">
         <slot name="toolbar-left" />
@@ -122,7 +128,15 @@ defineExpose({
         <template #empty>
           <slot name="empty">
             <div class="oa-table-empty">
-              <span>{{ props.emptyText }}</span>
+              <div class="empty-illustration" aria-hidden="true">
+                <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" stroke-width="1.6">
+                  <rect x="8" y="8" width="48" height="36" rx="6" />
+                  <line x1="8" y1="18" x2="56" y2="18" />
+                  <line x1="18" y1="27" x2="36" y2="27" stroke-linecap="round" />
+                  <line x1="18" y1="34" x2="46" y2="34" stroke-linecap="round" />
+                </svg>
+              </div>
+              <span class="empty-title">{{ props.emptyText }}</span>
             </div>
           </slot>
         </template>
@@ -150,7 +164,8 @@ defineExpose({
   background-color: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  padding: 16px;
+  box-shadow: var(--shadow-base);
+  padding: 18px 20px;
 }
 
 .table-toolbar {
@@ -172,25 +187,44 @@ defineExpose({
 .table-body {
   width: 100%;
   overflow-x: auto;
+  animation: oa-fade var(--motion-fast) var(--ease-standard) both;
 }
 
 .oa-el-table {
   width: 100%;
+  border-radius: var(--radius-button);
+  overflow: hidden;
+
+  :deep(.el-table__header-wrapper) {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
 
   :deep(.el-table__header-wrapper th) {
     background-color: var(--table-header-bg);
-    color: var(--text);
+    color: var(--text-2);
     font-weight: 600;
-    font-size: var(--font-size-small);
-    border-bottom: 1px solid var(--table-border);
+    font-size: var(--font-size-caption);
+    border-bottom: 1px solid var(--line);
   }
 
   :deep(.el-table__row) {
     font-size: var(--font-size-small);
     color: var(--text);
+    transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover > td.el-table__cell {
       background-color: var(--table-hover-bg);
+    }
+
+    .el-button.is-link {
+      opacity: 0.84;
+      transition: opacity var(--motion-fast) var(--ease-standard);
+    }
+
+    &:hover .el-button.is-link {
+      opacity: 1;
     }
   }
 
@@ -200,11 +234,46 @@ defineExpose({
   }
 }
 
+.density-comfortable {
+  .oa-el-table :deep(.el-table__body td.el-table__cell) {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+.density-compact {
+  .oa-el-table :deep(.el-table__body td.el-table__cell) {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+}
+
 .oa-table-empty {
-  padding: 32px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 16px;
   text-align: center;
   color: var(--muted);
-  font-size: var(--font-size-small);
+
+  .empty-illustration {
+    width: 64px;
+    height: 52px;
+    color: var(--dot-color);
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  }
+
+  .empty-title {
+    font-size: var(--font-size-caption);
+    color: var(--muted);
+  }
 }
 
 .table-pagination {
@@ -215,7 +284,8 @@ defineExpose({
   border-top: 1px solid var(--table-border);
 
   :deep(.el-pagination) {
-    font-size: var(--font-size-small);
+    font-size: var(--font-size-caption);
+    font-variant-numeric: tabular-nums;
   }
 }
 </style>

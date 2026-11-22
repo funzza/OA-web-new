@@ -149,4 +149,44 @@ describe('单份定义多态字段渲染器 (FlowFieldGrid.vue)', () => {
     expect(wrapper.emitted('change')).toBeTruthy()
     expect(wrapper.emitted('change')![0]).toEqual(['customField', '更新后的内容'])
   })
+
+  it('dict-select 字段透传 dictSource 给 OaDictSelect，缺省回退 sm（F-005）', () => {
+    const wrapper = mount(FlowFieldGrid, {
+      props: {
+        fields: [
+          {
+            key: 'sealDesc',
+            label: '公章类型',
+            type: 'dict-select',
+            keyCode: 'sealDesc',
+            dictSource: 'custom'
+          },
+          {
+            key: 'infoCate',
+            label: '信息分类',
+            type: 'dict-select',
+            keyCode: 'infoBigCate'
+          }
+        ],
+        modelValue: { sealDesc: '', infoCate: '' },
+        isFormEdit: true
+      },
+      global: {
+        stubs: {
+          OaDictSelect: {
+            name: 'OaDictSelect',
+            props: ['source', 'keyCode', 'modelValue'],
+            template: '<div class="stub-dict" :data-source="source" :data-code="keyCode" />'
+          }
+        }
+      }
+    })
+
+    const selects = wrapper.findAll('.stub-dict')
+    expect(selects).toHaveLength(2)
+    expect(selects[0].attributes('data-source')).toBe('custom')
+    expect(selects[0].attributes('data-code')).toBe('sealDesc')
+    expect(selects[1].attributes('data-source')).toBe('sm')
+    expect(selects[1].attributes('data-code')).toBe('infoBigCate')
+  })
 })
