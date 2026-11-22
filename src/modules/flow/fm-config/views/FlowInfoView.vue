@@ -264,9 +264,10 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :icon="Plus" @click="onAddFromLib">添加</el-button>
+          <el-button type="primary" :icon="Plus" @click="onAddFromLib">添加</el-button>
           <el-button
             type="danger"
+            plain
             :icon="Delete"
             :disabled="selectedRows.length === 0"
             @click="onBatch(1)"
@@ -275,6 +276,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="success"
+            plain
             :icon="Check"
             :disabled="selectedRows.length === 0"
             @click="onBatch(2)"
@@ -283,6 +285,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="warning"
+            plain
             :icon="Close"
             :disabled="selectedRows.length === 0"
             @click="onBatch(3)"
@@ -357,8 +360,9 @@ onMounted(() => {
 
 .row-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 </style>

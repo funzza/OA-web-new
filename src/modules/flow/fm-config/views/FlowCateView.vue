@@ -26,7 +26,7 @@ import {
   resolveStateText,
   type BatchOptionType
 } from '../types'
-import { extractBatchIds } from '../composables/fmConfigPure'
+import { extractBatchIds, resolveCateIconClass } from '../composables/fmConfigPure'
 
 const loading = ref(false)
 const cateList = ref<FlowCateItem[]>([])
@@ -235,11 +235,12 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :icon="Plus" @click="onAddFromLib"
+          <el-button type="primary" :icon="Plus" @click="onAddFromLib"
             >从流程类型库中添加</el-button
           >
           <el-button
             type="danger"
+            plain
             :icon="Delete"
             :disabled="selectedRows.length === 0"
             @click="onBatch(1)"
@@ -248,6 +249,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="success"
+            plain
             :icon="Check"
             :disabled="selectedRows.length === 0"
             @click="onBatch(2)"
@@ -256,6 +258,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="warning"
+            plain
             :icon="Close"
             :disabled="selectedRows.length === 0"
             @click="onBatch(3)"
@@ -272,7 +275,11 @@ onMounted(() => {
       </el-table-column>
       <el-table-column label="图标" width="70" align="center">
         <template #default="{ row }">
-          <i :class="row.cateIcon || ''"></i>
+          <i
+            v-if="resolveCateIconClass(row.cateIcon)"
+            :class="resolveCateIconClass(row.cateIcon)"
+          ></i>
+          <span v-else class="icon-empty">—</span>
         </template>
       </el-table-column>
       <el-table-column prop="cateName" label="类型名称" min-width="140" show-overflow-tooltip />
@@ -327,10 +334,15 @@ onMounted(() => {
   gap: 8px;
 }
 
+.icon-empty {
+  color: var(--muted);
+}
+
 .row-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 </style>

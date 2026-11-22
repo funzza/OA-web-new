@@ -191,7 +191,7 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :icon="Plus" @click="onAdd">添加</el-button>
+          <el-button type="primary" :icon="Plus" @click="onAdd">添加</el-button>
         </div>
       </template>
 
@@ -257,8 +257,9 @@ onMounted(() => {
 
 .row-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 </style>

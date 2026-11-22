@@ -90,6 +90,15 @@ function isNonEmptyText(value: unknown): boolean {
 }
 
 /**
+ * 归一化流程类型图标样式类（防御 Jackson2Object null -> "" 及纯空白串）
+ * 空值返回空串，视图据此展示空态占位符 "—"
+ */
+export function resolveCateIconClass(cateIcon?: string | null): string {
+  if (typeof cateIcon !== 'string') return ''
+  return cateIcon.trim()
+}
+
+/**
  * 排序值校验（严格复刻旧规则 required|is_positive|max_length(10) 的三段提示）
  * 对照 validator.js:54,84-100 与 fm_cate/Edit.vue:73 的 ruleTexts 位置映射：
  * 1. 空值 → required 失败 → "无效的数字"；

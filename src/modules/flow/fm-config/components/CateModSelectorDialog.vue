@@ -13,7 +13,7 @@ import {
   listCanAddWfCateModApi,
   type FlowCateModItem
 } from '@/api/flow/fmConfig'
-import { buildCateModIds } from '../composables/fmConfigPure'
+import { buildCateModIds, resolveCateIconClass } from '../composables/fmConfigPure'
 
 const props = defineProps<{
   modelValue: boolean
@@ -127,7 +127,11 @@ async function onConfirm(): Promise<void> {
         >
           <el-table-column label="图标" width="70" align="center">
             <template #default="{ row }">
-              <i :class="row.cateIcon || ''"></i>
+              <i
+                v-if="resolveCateIconClass(row.cateIcon)"
+                :class="resolveCateIconClass(row.cateIcon)"
+              ></i>
+              <span v-else class="icon-empty">—</span>
             </template>
           </el-table-column>
           <el-table-column prop="cateName" label="类型名称" min-width="140" show-overflow-tooltip />
@@ -147,7 +151,11 @@ async function onConfirm(): Promise<void> {
         >
           <el-table-column label="图标" width="70" align="center">
             <template #default="{ row }">
-              <i :class="row.cateIcon || ''"></i>
+              <i
+                v-if="resolveCateIconClass(row.cateIcon)"
+                :class="resolveCateIconClass(row.cateIcon)"
+              ></i>
+              <span v-else class="icon-empty">—</span>
             </template>
           </el-table-column>
           <el-table-column prop="cateName" label="类型名称" min-width="140" show-overflow-tooltip />
@@ -185,5 +193,9 @@ async function onConfirm(): Promise<void> {
     flex: 1;
     min-width: 0;
   }
+}
+
+.icon-empty {
+  color: var(--muted);
 }
 </style>
