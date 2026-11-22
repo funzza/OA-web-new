@@ -390,4 +390,8 @@ async function handleSave() {
   stroke: var(--blue);
   stroke-width: 2.5;
 }
+
+.wf-link.is-selected .wf-link-arrow {
+  fill: var(--blue);
+}
 </style>

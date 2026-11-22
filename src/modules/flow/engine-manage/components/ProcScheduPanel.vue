@@ -247,7 +247,7 @@ function resolveRuleTypeLabel(row: TacheRuleItem): string {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :icon="Plus" @click="handleAdd">添加</el-button>
+          <el-button type="primary" :icon="Plus" @click="handleAdd">添加</el-button>
         </div>
       </template>
 

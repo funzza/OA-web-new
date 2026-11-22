@@ -200,6 +200,7 @@ init()
         <el-button type="primary" :icon="Plus" @click="openStaffDialog">添加员工</el-button>
         <el-button
           type="danger"
+          plain
           :icon="Delete"
           :disabled="!staffSelectedIds.length"
           @click="batchRemoveStaff"

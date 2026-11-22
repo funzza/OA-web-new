@@ -86,8 +86,10 @@ function handleFlowReset() {
 
 // ===================== 页签与选中态（旧 Index.vue） =====================
 
-/** 页签索引（旧 Index.vue:89 tabIndex） */
-const tabIndex = ref(0)
+type ApplyTabName = '0' | '1' | '2'
+
+/** 页签索引（旧 Index.vue:89 tabIndex；统一字符串与 el-tab-pane name 严格对齐） */
+const tabIndex = ref<ApplyTabName>('0')
 /** 配置类型：1 模板关联 / 2 调度规则 / 3 规则组（旧 Index.vue:87 configType） */
 const configType = ref(1)
 /** 当前选中的流程模板应用（调度规则与规则组页签数据源，旧 Index.vue:91 selectedProcApp） */
@@ -95,12 +97,12 @@ const selectedProcApp = ref<ProcAppItem | null>(null)
 
 // 旧 Index.vue:94-108 watch tabIndex：页签切换时同步配置类型
 watch(tabIndex, (val) => {
-  if (val === 0) {
-    configType.value = 1
-  } else if (val === 1) {
-    configType.value = 2
-  } else if (val === 2) {
-    configType.value = 3
+  const normalized = String(val)
+  if (normalized === '0' || normalized === '1' || normalized === '2') {
+    if (val !== normalized) {
+      tabIndex.value = normalized
+    }
+    configType.value = Number(normalized) + 1
   }
 })
 
@@ -113,14 +115,14 @@ function handleFlowRowClick(row: unknown) {
 /** 调度规则配置（旧 Index.vue:142-148 doConfigSchedu：切页签并记录选中应用） */
 function handleConfigSchedu(row: ProcAppItem) {
   selectedProcApp.value = row
-  tabIndex.value = 1
+  tabIndex.value = '1'
   configType.value = 2
 }
 
 /** 规则组配置（旧 Index.vue:150-156 doConfigRuleGroup） */
 function handleConfigRuleGroup(row: ProcAppItem) {
   selectedProcApp.value = row
-  tabIndex.value = 2
+  tabIndex.value = '2'
   configType.value = 3
 }
 
@@ -172,10 +174,11 @@ const diagramVisible = ref(false)
         :list="flowList"
         :loading="flowLoading"
         :show-pagination="false"
+        :max-height="640"
         row-key="wfId"
         @row-click="handleFlowRowClick"
       >
-        <el-table-column label="选择" width="60" align="center">
+        <el-table-column label="选择" width="56" align="center">
           <template #default="{ row }">
             <el-radio
               :model-value="Boolean(selectedFlow && selectedFlow.wfId === row.wfId)"
@@ -184,11 +187,15 @@ const diagramVisible = ref(false)
           </template>
         </el-table-column>
         <el-table-column prop="wfName" label="流程名称" min-width="110" />
-        <el-table-column prop="wfCateName" label="流程类型" min-width="90" />
-        <el-table-column label="状态" min-width="80">
+        <el-table-column prop="wfCateName" label="流程类型" min-width="105" />
+        <el-table-column label="状态" min-width="76">
           <template #default="{ row }">
-            <span v-if="Number(row.state) === 1">已启用</span>
-            <span v-else-if="Number(row.state) === 0">未启用</span>
+            <span v-if="row.state !== '' && row.state != null && Number(row.state) === 1">
+              已启用
+            </span>
+            <span v-else-if="row.state !== '' && row.state != null && Number(row.state) === 0">
+              未启用
+            </span>
             <span v-else>-</span>
           </template>
         </el-table-column>
@@ -208,7 +215,7 @@ const diagramVisible = ref(false)
       </div>
 
       <el-tabs v-model="tabIndex" class="config-tabs">
-        <el-tab-pane label="流程模板配置">
+        <el-tab-pane label="流程模板配置" name="0">
           <ProcAppPanel
             :selected-flow="selectedFlow"
             @config-schedu="handleConfigSchedu"
@@ -216,14 +223,14 @@ const diagramVisible = ref(false)
           />
         </el-tab-pane>
 
-        <el-tab-pane label="调度规则配置">
+        <el-tab-pane label="调度规则配置" name="1">
           <div v-if="configType === 2 && !selectedProcApp" class="pane-empty-tip">
             请先在“流程模板配置”页签中点击“调度规则”选择流程模板应用
           </div>
           <ProcScheduPanel :selected-flow="selectedFlow" :selected-proc-app="selectedProcApp" />
         </el-tab-pane>
 
-        <el-tab-pane label="规则组配置">
+        <el-tab-pane label="规则组配置" name="2">
           <RuleGroupWorkspace
             embedded
             :wf-id="selectedFlow ? selectedFlow.wfId : null"
@@ -312,7 +319,7 @@ const diagramVisible = ref(false)
 }
 
 .flow-list-panel {
-  width: 400px;
+  width: 430px;
   flex-shrink: 0;
   padding: 16px;
   background-color: var(--card);

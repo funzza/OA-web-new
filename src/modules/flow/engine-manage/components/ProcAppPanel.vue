@@ -206,9 +206,11 @@ async function handleToggleState(app: ProcAppItem) {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :icon="Plus" @click="handleAdd">添加</el-button>
+          <el-button type="primary" :icon="Plus" @click="handleAdd">添加</el-button>
           <!-- 不置 disabled：空选择时走 checkEngineBatchOption 拦截并提示“请选择需要操作的信息！” -->
-          <el-button type="danger" :icon="Delete" @click="handleBatchDelete">批量删除</el-button>
+          <el-button type="danger" plain :icon="Delete" @click="handleBatchDelete">
+            批量删除
+          </el-button>
         </div>
       </template>
 
@@ -235,7 +237,7 @@ async function handleToggleState(app: ProcAppItem) {
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
             <el-button link type="primary" @click="emit('config-schedu', row)">调度规则</el-button>
-            <el-button link type="success" @click="emit('config-rulegroup', row)">规则组</el-button>
+            <el-button link type="primary" @click="emit('config-rulegroup', row)">规则组</el-button>
             <el-button
               v-if="Number(row.state) === 1"
               link
