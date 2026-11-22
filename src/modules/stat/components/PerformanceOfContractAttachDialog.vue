@@ -41,7 +41,7 @@ const visible = computed({
           </span>
           <el-button
             link
-            type="success"
+            type="primary"
             size="small"
             title="点击预览"
             @click="emit('preview', item.fileId)"

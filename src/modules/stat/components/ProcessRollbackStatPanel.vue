@@ -75,9 +75,7 @@ onMounted(() => {
     <StatFilterCard>
       <template #actions>
         <!-- 旧①:41 导出按钮显隐 isDownLoad；点击后 onOutput 内再次校验权限码 -->
-        <el-button v-if="isDownLoad" type="success" :loading="exporting" @click="onOutput">
-          导出
-        </el-button>
+        <el-button v-if="isDownLoad" :loading="exporting" @click="onOutput">导出</el-button>
       </template>
 
       <div class="proc-filter-items">
@@ -169,7 +167,7 @@ onMounted(() => {
 
         <el-form-item>
           <el-button type="primary" @click="onSearch">查询</el-button>
-          <el-button type="warning" @click="reloadData">重置</el-button>
+          <el-button @click="reloadData">重置</el-button>
         </el-form-item>
       </div>
     </StatFilterCard>
@@ -235,6 +233,8 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  gap: 0 16px;
+  width: 100%;
 }
 
 .proc-filter-control {

@@ -40,12 +40,7 @@ void stat.loadDicts()
     <StatFilterCard>
       <template #actions>
         <!-- 旧③:16：isDownLoad && type==0，type 恒 0 等效仅权限判断（g1·G-06） -->
-        <el-button
-          v-if="isDownLoad"
-          type="success"
-          :loading="stat.exporting.value"
-          @click="stat.onOutput()"
-        >
+        <el-button v-if="isDownLoad" :loading="stat.exporting.value" @click="stat.onOutput()">
           导出
         </el-button>
       </template>
@@ -135,7 +130,7 @@ void stat.loadDicts()
 
       <el-form-item>
         <el-button type="primary" @click="stat.onSearch()">查询</el-button>
-        <el-button type="warning" @click="stat.reloadData()">重置</el-button>
+        <el-button @click="stat.reloadData()">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 

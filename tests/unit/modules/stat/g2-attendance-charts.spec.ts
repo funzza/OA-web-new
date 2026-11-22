@@ -54,11 +54,16 @@ describe('考勤异常部门占比饼图（旧 attenAllege/Index.vue:119-123,311
       { orgName: '综合部', times: '2' }
     ]
     const option = buildAttenAllegeOrgPieOption(items)!
+    expect(option.legend).toEqual({ type: 'scroll', top: 0, left: 'center' })
     const series = option.series as Array<{
       type?: string
+      center?: string[]
+      avoidLabelOverlap?: boolean
       data?: Array<{ name?: string; value?: unknown }>
     }>
     expect(series[0].type).toBe('pie')
+    expect(series[0].center).toEqual(['50%', '58%'])
+    expect(series[0].avoidLabelOverlap).toBe(true)
     expect(series[0].data).toEqual([
       { name: '工程部', value: 4 },
       { name: '未知', value: 1 },

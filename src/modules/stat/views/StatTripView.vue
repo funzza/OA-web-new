@@ -139,9 +139,7 @@ onMounted(() => {
     <StatFilterCard>
       <template #actions>
         <!-- 旧 :16 导出按钮显隐仅 isDownLoad（本页无 tab，等价恒显） -->
-        <el-button v-if="isDownLoad" type="success" :loading="exporting" @click="onOutput">
-          导出
-        </el-button>
+        <el-button v-if="isDownLoad" :loading="exporting" @click="onOutput">导出</el-button>
       </template>
       <el-form-item label="申请人">
         <el-input v-model="applyManName" placeholder="请输入.." clearable @keyup.enter="onSearch" />
@@ -187,7 +185,7 @@ onMounted(() => {
       </template>
       <el-form-item>
         <el-button type="primary" @click="onSearch">查询</el-button>
-        <el-button type="warning" @click="reloadData">重置</el-button>
+        <el-button @click="reloadData">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 
@@ -209,17 +207,15 @@ onMounted(() => {
         <el-table-column prop="tripReason" label="出差事由" min-width="140" />
         <el-table-column prop="together" label="同行人员" min-width="120" />
       </el-table>
-      <div class="report-pagination">
+      <div v-if="total > 0" class="report-pagination">
         <el-pagination
+          background
           :current-page="pageNo"
           :total="total"
           :page-size="REPORT_PAGE_SIZE"
-          layout="prev, pager, next, jumper"
+          layout="total, prev, pager, next, jumper"
           @current-change="changeCurrPage"
         />
-        <span class="report-pagination-total">
-          {{ REPORT_PAGE_SIZE }}条/页 | 共 {{ total }} 条
-        </span>
       </div>
     </el-card>
   </div>
@@ -238,14 +234,9 @@ onMounted(() => {
 .report-pagination {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-}
-
-.report-pagination-total {
-  font-size: var(--font-size-small);
-  color: var(--muted);
 }
 </style>

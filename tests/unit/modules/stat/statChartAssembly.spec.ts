@@ -15,6 +15,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildTrendBarInput,
   buildStatPieInput,
+  buildStatPieOption,
   toStatOptionList
 } from '@/modules/stat/composables/statChartAssembly'
 
@@ -203,5 +204,47 @@ describe('DEFECT-01 空串/非数组 data 归一（后端 Result.success() 序�
     )
     expect(input.labels).toEqual(['2026-01'])
     expect(input.series[0].data).toEqual([3])
+  })
+})
+
+describe('buildStatPieOption 统计饼图滚动图例与圆心防压盖装配（W3-09 P1-2）', () => {
+  it('注入 legend.type=scroll 与圆心下移，且完整保留 buildPieOption 组装的 series[0].data', () => {
+    const option = buildStatPieOption({
+      labels: ['工程部', '经营部', '未知'],
+      data: [12, 8, null]
+    })
+    expect(option.legend).toEqual({ type: 'scroll', top: 0, left: 'center' })
+    expect('color' in option).toBe(false)
+    const series = option.series as Array<{
+      type?: string
+      radius?: string | string[]
+      center?: string[]
+      avoidLabelOverlap?: boolean
+      label?: { overflow?: string; width?: number }
+      data?: Array<{ name: string; value: number | null }>
+    }>
+    expect(series).toHaveLength(1)
+    expect(series[0]).toMatchObject({
+      type: 'pie',
+      radius: ['38%', '62%'],
+      center: ['50%', '58%'],
+      avoidLabelOverlap: true,
+      label: { overflow: 'truncate', width: 96 }
+    })
+    expect(series[0].data).toEqual([
+      { name: '工程部', value: 12 },
+      { name: '经营部', value: 8 },
+      { name: '未知', value: null }
+    ])
+  })
+
+  it('支持自定义 radius 且不丢弃 data', () => {
+    const option = buildStatPieOption({ labels: ['A'], data: [5] }, '65%')
+    const series = option.series as Array<{
+      radius?: string | string[]
+      data?: Array<{ name: string; value: number }>
+    }>
+    expect(series[0].radius).toBe('65%')
+    expect(series[0].data).toEqual([{ name: 'A', value: 5 }])
   })
 })

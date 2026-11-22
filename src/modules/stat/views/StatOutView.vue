@@ -154,12 +154,7 @@ onMounted(() => {
           <el-radio-button :value="1">统计列表</el-radio-button>
         </el-radio-group>
         <!-- 旧 :16 导出按钮显隐 isDownLoad && type==0 -->
-        <el-button
-          v-if="isDownLoad && type === 0"
-          type="success"
-          :loading="exporting"
-          @click="onOutput"
-        >
+        <el-button v-if="isDownLoad && type === 0" :loading="exporting" @click="onOutput">
           导出
         </el-button>
       </template>
@@ -210,7 +205,7 @@ onMounted(() => {
       </template>
       <el-form-item>
         <el-button type="primary" @click="onSearch">查询</el-button>
-        <el-button type="warning" @click="reloadData">重置</el-button>
+        <el-button @click="reloadData">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 
@@ -230,18 +225,16 @@ onMounted(() => {
           <template #default="{ row }">{{ formatStatCellDate(row.applyDate) }}</template>
         </el-table-column>
       </el-table>
-      <div class="report-pagination">
-        <!-- 本页无跳页输入（旧 :80-90），layout 不含 jumper -->
+      <div v-if="total > 0" class="report-pagination">
+        <!-- W3-09 P1-4：考勤 5 页统一右置带背景标准分页（保留固定 pageSize 契约、空态隐藏） -->
         <el-pagination
+          background
           :current-page="pageNo"
           :total="total"
           :page-size="REPORT_PAGE_SIZE"
-          layout="prev, pager, next"
+          layout="total, prev, pager, next, jumper"
           @current-change="changeCurrPage"
         />
-        <span class="report-pagination-total">
-          {{ REPORT_PAGE_SIZE }}条/页 | 共 {{ total }} 条
-        </span>
       </div>
     </el-card>
 
@@ -271,14 +264,9 @@ onMounted(() => {
 .report-pagination {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-}
-
-.report-pagination-total {
-  font-size: var(--font-size-small);
-  color: var(--muted);
 }
 </style>

@@ -440,13 +440,21 @@ describe('建造师证照费用统计纯函数 useConstructorLicenceCost', () =>
     expect(costStandardText(null, 0.25)).toBe('')
   })
 
-  it('buildCostSummaryItems：4 个统计位文案与取值，未返回前为空串', () => {
+  it('buildCostSummaryItems：4 个统计位文案与取值，未返回前为空串，空数据 Jackson 空串兜底 0', () => {
     expect(buildCostSummaryItems(null)).toEqual([
       { label: '人数', value: '' },
       { label: '证照数量', value: '' },
       { label: '证照种类', value: '' },
       { label: '累计审批费用', value: '' }
     ])
+    expect(buildCostSummaryItems({ numPeople: 0, numLicence: 0, numCate: 0, numCost: '' })).toEqual(
+      [
+        { label: '人数', value: 0 },
+        { label: '证照数量', value: 0 },
+        { label: '证照种类', value: 0 },
+        { label: '累计审批费用', value: 0 }
+      ]
+    )
     expect(
       buildCostSummaryItems({ numPeople: 12, numLicence: 30, numCate: 5, numCost: '8800.50' })
     ).toEqual([

@@ -48,9 +48,7 @@ function formatRowDate(value: unknown): string {
   <div class="stat-bid-pay-view">
     <StatFilterCard>
       <template #actions>
-        <el-button v-if="showExport" type="success" :loading="exporting" @click="exportData">
-          导出
-        </el-button>
+        <el-button v-if="showExport" :loading="exporting" @click="exportData">导出</el-button>
       </template>
       <el-form-item label="申请人：">
         <el-input
@@ -99,7 +97,7 @@ function formatRowDate(value: unknown): string {
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
-        <el-button type="warning" @click="reset">重置</el-button>
+        <el-button @click="reset">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 
@@ -119,26 +117,26 @@ function formatRowDate(value: unknown): string {
       <el-table-column
         prop="oldPrice"
         label="原合同价格（万元）"
-        min-width="130"
+        min-width="155"
         show-overflow-tooltip
       />
       <el-table-column
         prop="newPrice"
         label="现变更后总价（万元）"
-        min-width="140"
+        min-width="165"
         show-overflow-tooltip
       />
       <el-table-column prop="nature" label="本期来款性质" min-width="110" show-overflow-tooltip />
       <el-table-column
         prop="currRec"
         label="本期到款金额（万元）"
-        min-width="130"
+        min-width="165"
         show-overflow-tooltip
       />
       <el-table-column
         prop="currPay"
         label="本期支付金额（万元）"
-        min-width="130"
+        min-width="165"
         show-overflow-tooltip
       />
       <el-table-column label="申请日期" min-width="110" show-overflow-tooltip>

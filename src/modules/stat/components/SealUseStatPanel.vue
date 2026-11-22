@@ -59,12 +59,7 @@ void stat.loadDicts()
           <el-radio-button :value="1">统计图表</el-radio-button>
         </el-radio-group>
         <!-- 旧①②:16 导出按钮仅权限判断（与 type 无关） -->
-        <el-button
-          v-if="isDownLoad"
-          type="success"
-          :loading="stat.exporting.value"
-          @click="stat.onOutput()"
-        >
+        <el-button v-if="isDownLoad" :loading="stat.exporting.value" @click="stat.onOutput()">
           导出
         </el-button>
       </template>
@@ -155,7 +150,7 @@ void stat.loadDicts()
 
       <el-form-item>
         <el-button type="primary" @click="stat.onSearch()">查询</el-button>
-        <el-button type="warning" @click="stat.reloadData()">重置</el-button>
+        <el-button @click="stat.reloadData()">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 

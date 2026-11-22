@@ -168,7 +168,7 @@ const {
         </template>
         <el-form-item>
           <el-button type="primary" @click="onSearch">查询</el-button>
-          <el-button type="warning" @click="reloadData">重置</el-button>
+          <el-button @click="reloadData">重置</el-button>
         </el-form-item>
       </div>
     </StatFilterCard>
@@ -177,12 +177,7 @@ const {
     <el-card shadow="never" class="cost-summary-card">
       <div class="cost-summary-bar">
         <StatSummaryBar :items="summaryItems" />
-        <el-button
-          type="success"
-          :loading="exporting"
-          class="cost-summary-export"
-          @click="outputAccount"
-        >
+        <el-button :loading="exporting" class="cost-summary-export" @click="outputAccount">
           导出费用明细
         </el-button>
       </div>
@@ -285,6 +280,8 @@ const {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  gap: 0 16px;
+  width: 100%;
 }
 
 .cost-filter-input,

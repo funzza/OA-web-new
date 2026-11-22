@@ -142,7 +142,7 @@ const {
         </template>
         <el-form-item>
           <el-button type="primary" @click="onSearch">查询</el-button>
-          <el-button type="warning" @click="reloadData">重置</el-button>
+          <el-button @click="reloadData">重置</el-button>
         </el-form-item>
       </div>
     </StatFilterCard>
@@ -174,14 +174,14 @@ const {
       <el-table-column prop="totalCost" label="总费用" min-width="100" show-overflow-tooltip />
       <el-table-column label="费用明细" width="130" align="center">
         <template #default="{ row }">
-          <el-button type="success" size="small" @click="showDetail(row.wfInstId)">
+          <el-button type="primary" link size="small" @click="showDetail(row.wfInstId)">
             查看费用明细
           </el-button>
         </template>
       </el-table-column>
       <el-table-column label="附件" width="110" align="center">
         <template #default="{ row }">
-          <el-button type="success" size="small" @click="showAttach(row.wfInstId)">
+          <el-button type="primary" link size="small" @click="showAttach(row.wfInstId)">
             查看附件
           </el-button>
         </template>
@@ -211,6 +211,8 @@ const {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  gap: 0 16px;
+  width: 100%;
 }
 
 .performance-filter-input,

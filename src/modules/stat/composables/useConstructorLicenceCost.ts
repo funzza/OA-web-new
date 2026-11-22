@@ -186,15 +186,25 @@ export interface CostSummaryItem {
   value: string | number
 }
 
-/** 顶部 4 个统计位（旧③:110-123；未返回前为初始空串，旧③:280-283） */
+/** 顶部 4 个统计位（旧③:110-123；未返回前为初始空串，旧③:280-283；已返回时对后端 Jackson null->"" 兜底 0） */
 export function buildCostSummaryItems(
   summary: ConstructorCostSummary | null | undefined
 ): CostSummaryItem[] {
+  if (summary == null) {
+    return [
+      { label: '人数', value: '' },
+      { label: '证照数量', value: '' },
+      { label: '证照种类', value: '' },
+      { label: '累计审批费用', value: '' }
+    ]
+  }
+  const normalizeMetric = (val: string | number | null | undefined): string | number =>
+    val === '' || val == null ? 0 : val
   return [
-    { label: '人数', value: summary?.numPeople ?? '' },
-    { label: '证照数量', value: summary?.numLicence ?? '' },
-    { label: '证照种类', value: summary?.numCate ?? '' },
-    { label: '累计审批费用', value: summary?.numCost ?? '' }
+    { label: '人数', value: normalizeMetric(summary.numPeople) },
+    { label: '证照数量', value: normalizeMetric(summary.numLicence) },
+    { label: '证照种类', value: normalizeMetric(summary.numCate) },
+    { label: '累计审批费用', value: normalizeMetric(summary.numCost) }
   ]
 }
 

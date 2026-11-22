@@ -22,7 +22,7 @@ defineProps<{
         <slot name="actions" />
       </div>
     </div>
-    <el-form class="stat-filter-form" label-width="auto" @submit.prevent>
+    <el-form inline class="stat-filter-form" label-width="auto" @submit.prevent>
       <slot />
     </el-form>
   </el-card>
@@ -55,9 +55,22 @@ defineProps<{
 }
 
 .stat-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+
   :deep(.el-form-item) {
-    margin-right: 16px;
+    margin-right: 0;
     margin-bottom: 12px;
+  }
+
+  :deep(> div:not(.el-form-item)) {
+    width: 100%;
+  }
+
+  :deep(:where(.el-input, .el-select, .el-date-editor.el-input)) {
+    width: 176px;
   }
 }
 </style>

@@ -22,7 +22,12 @@
  * `Array.isArray(items) ? items : []` 归一，入参类型同步放宽兼容空串。
  */
 
-import type { ChartSeriesItem } from '@/components/charts/chartPresets'
+import type { EChartsOption, PieSeriesOption } from 'echarts'
+import {
+  buildPieOption,
+  type ChartPiePresetOptions,
+  type ChartSeriesItem
+} from '@/components/charts/chartPresets'
 
 /**
  * 后端无数据响应的空串形态（DEFECT-01）：`Result.success()` 序列化出 `data: ""`。
@@ -110,6 +115,42 @@ export function buildStatPieInput<T extends object>(
       return text === '' ? '未知' : text
     }),
     data: rows.map((item) => toNumberOrNull(item[valueField]))
+  }
+}
+
+/**
+ * 统计报表占比饼图统一 option 装配（W3-09 P1-2，零触碰公共层）：
+ * - 基于 `buildPieOption` 组装扇区数据，完整保留 `series[0].data`
+ * - 注入顶部居中可滚动图例 `legend: { type: 'scroll', top: 0, left: 'center' }`
+ *   （OaChart 换肤合并时自动继承主题文字色，彻底解决 2~4 行多类目图例压盖环形图）
+ * - 下移圆心至 `['50%', '58%']`、开启 `avoidLabelOverlap` 与标签截断防重叠
+ */
+export function buildStatPieOption(
+  input: StatPieInput,
+  radius: ChartPiePresetOptions['radius'] = ['38%', '62%']
+): EChartsOption {
+  const base = buildPieOption({ ...input, radius })
+  const baseSeries = Array.isArray(base.series) ? base.series : base.series ? [base.series] : []
+  const pieSeries: PieSeriesOption =
+    baseSeries[0] && baseSeries[0].type === 'pie' ? baseSeries[0] : { type: 'pie', data: [] }
+  return {
+    ...base,
+    legend: {
+      type: 'scroll',
+      top: 0,
+      left: 'center'
+    },
+    series: [
+      {
+        ...pieSeries,
+        center: ['50%', '58%'],
+        avoidLabelOverlap: true,
+        label: {
+          overflow: 'truncate',
+          width: 96
+        }
+      }
+    ]
   }
 }
 

@@ -66,7 +66,7 @@ void stat.getDetail()
 
       <el-form-item>
         <el-button type="primary" @click="stat.onSearch()">查询</el-button>
-        <el-button type="warning" @click="stat.onReset()">重置</el-button>
+        <el-button @click="stat.onReset()">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 
@@ -83,7 +83,7 @@ void stat.getDetail()
     >
       <template #toolbar-left>
         <!-- 添加（旧④:33-36，无权限码） -->
-        <el-button type="success" @click="stat.addStaffComtract()">添加</el-button>
+        <el-button type="primary" @click="stat.addStaffComtract()">添加</el-button>
       </template>
 
       <el-table-column prop="ordNum" label="序号" width="70" align="center" />

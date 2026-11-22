@@ -25,7 +25,7 @@
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { EChartsOption } from 'echarts'
-import { buildBarOption, buildPieOption } from '@/components/charts/chartPresets'
+import { buildBarOption } from '@/components/charts/chartPresets'
 import type { PageResult } from '@/types/api'
 import {
   exportSealUseApi,
@@ -41,7 +41,7 @@ import {
   type SealUseTrendItem
 } from '@/api/stat'
 import { DATE_MOD_BY_YEAR, formatStatDate, useStatDateRange } from './useStatDateRange'
-import { buildStatPieInput, buildTrendBarInput } from './statChartAssembly'
+import { buildStatPieInput, buildStatPieOption, buildTrendBarInput } from './statChartAssembly'
 
 /** 两页唯一实质差异（旧①:163 / 旧②:163） */
 export type SealUseWfCode = 'projectSealUse' | 'sealUse'
@@ -182,12 +182,12 @@ export function buildSealUseTrendOption(rows: SealUseTrendItem[] | null): EChart
 
 /** 部门用章占比饼图 option（旧①:127-131,336-340：orgName||'未知' + times） */
 export function buildSealUseOrgPieOption(rows: SealUseTimesItem[] | null): EChartsOption {
-  return buildPieOption(buildStatPieInput(rows, 'orgName', 'times'))
+  return buildStatPieOption(buildStatPieInput(rows, 'orgName', 'times'))
 }
 
 /** 公章占比饼图 option（旧①:132-136,344-348：sealName||'未知' + times） */
 export function buildSealUseSealPieOption(rows: SealUseTimesItem[] | null): EChartsOption {
-  return buildPieOption(buildStatPieInput(rows, 'sealName', 'times'))
+  return buildStatPieOption(buildStatPieInput(rows, 'sealName', 'times'))
 }
 
 /**

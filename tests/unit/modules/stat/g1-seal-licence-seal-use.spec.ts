@@ -282,8 +282,9 @@ describe('buildSealUseOrgPieOption / buildSealUseSealPieOption 占比饼图（�
     { orgName: '', sealName: '', times: 2 }
   ]
 
-  it('部门饼：labels 取 orgName||未知、数值取 times', () => {
+  it('部门饼：labels 取 orgName||未知、数值取 times，且启用滚动图例防压盖', () => {
     const option = buildSealUseOrgPieOption(rows)
+    expect(option.legend).toEqual({ type: 'scroll', top: 0, left: 'center' })
     // series 为单序列形态，断言数组后取首项
     const series = (option.series as Array<{ data?: Array<{ name: string; value: number }> }>)[0]
     expect(series.data).toEqual([
@@ -293,8 +294,9 @@ describe('buildSealUseOrgPieOption / buildSealUseSealPieOption 占比饼图（�
     expect('color' in option).toBe(false)
   })
 
-  it('公章饼：labels 取 sealName||未知、数值取 times', () => {
+  it('公章饼：labels 取 sealName||未知、数值取 times，且启用滚动图例防压盖', () => {
     const option = buildSealUseSealPieOption(rows)
+    expect(option.legend).toEqual({ type: 'scroll', top: 0, left: 'center' })
     const series = (option.series as Array<{ data?: Array<{ name: string; value: number }> }>)[0]
     expect(series.data).toEqual([
       { name: '公章A', value: 7 },

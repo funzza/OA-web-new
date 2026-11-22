@@ -19,8 +19,8 @@
 
 import { computed, onMounted, ref, type Ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { buildBarOption, buildPieOption } from '@/components/charts/chartPresets'
-import { buildStatPieInput, buildTrendBarInput } from './statChartAssembly'
+import { buildBarOption } from '@/components/charts/chartPresets'
+import { buildStatPieInput, buildStatPieOption, buildTrendBarInput } from './statChartAssembly'
 import { formatStatDate, useStatDateRange } from './useStatDateRange'
 import {
   getSmDictValByKeyCodeApi,
@@ -398,7 +398,7 @@ export function buildAttenAllegeOrgPieOption(
   items: AttenAllegeTimesItem[] | null | undefined
 ): ReportChartOption | undefined {
   const input = buildStatPieInput(items, 'orgName', 'times')
-  return input.labels.length > 0 ? buildPieOption(input) : undefined
+  return input.labels.length > 0 ? buildStatPieOption(input) : undefined
 }
 
 /**

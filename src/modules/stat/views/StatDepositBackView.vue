@@ -11,12 +11,13 @@
  */
 import { computed } from 'vue'
 import OaChart from '@/components/charts/OaChart.vue'
-import { buildBarOption, buildPieOption } from '@/components/charts/chartPresets'
+import { buildBarOption } from '@/components/charts/chartPresets'
 import OaTable from '@/components/table/OaTable.vue'
 import StatFilterCard from '../components/StatFilterCard.vue'
 import { RelaProcDialog } from '@/flow'
 import { usePermission } from '@/core/permission'
 import { formatStatDate, DATE_MOD_BY_YEAR } from '../composables/useStatDateRange'
+import { buildStatPieOption } from '../composables/statChartAssembly'
 import { useDepositPayBackStatView } from '../composables/useDepositPayBackStatView'
 
 const { hasPermission } = usePermission()
@@ -58,7 +59,7 @@ const isByYear = computed(() => Number(dateMod.value) === DATE_MOD_BY_YEAR)
 const showExport = computed(() => hasPermission('rpt:depositBack:export') && type.value === 0)
 
 const trendOption = computed(() => buildBarOption(trendInput.value))
-const pieOption = computed(() => buildPieOption(pieInput.value))
+const pieOption = computed(() => buildStatPieOption(pieInput.value))
 
 function formatRowDate(value: unknown): string {
   return formatStatDate(value as string | Date | null | undefined) ?? ''
@@ -86,9 +87,7 @@ function onPieChange(value: string | number | boolean | undefined) {
 
     <StatFilterCard>
       <template #actions>
-        <el-button v-if="showExport" type="success" :loading="exporting" @click="exportData">
-          导出
-        </el-button>
+        <el-button v-if="showExport" :loading="exporting" @click="exportData">导出</el-button>
       </template>
       <el-form-item label="项目名称：">
         <el-input
@@ -153,7 +152,7 @@ function onPieChange(value: string | number | boolean | undefined) {
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
-        <el-button type="warning" @click="reset">重置</el-button>
+        <el-button @click="reset">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 

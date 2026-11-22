@@ -12,13 +12,14 @@
  */
 import { computed } from 'vue'
 import OaChart from '@/components/charts/OaChart.vue'
-import { buildBarOption, buildPieOption } from '@/components/charts/chartPresets'
+import { buildBarOption } from '@/components/charts/chartPresets'
 import OaTable from '@/components/table/OaTable.vue'
 import StatFilterCard from '../components/StatFilterCard.vue'
 import StatSummaryBar from '../components/StatSummaryBar.vue'
 import { RelaProcDialog } from '@/flow'
 import { usePermission } from '@/core/permission'
 import { formatStatDate, DATE_MOD_BY_YEAR } from '../composables/useStatDateRange'
+import { buildStatPieOption } from '../composables/statChartAssembly'
 import { BID_RESULT_TREND_SWITCHES } from '../composables/bidStatReportPure'
 import { useBidResultStatView } from '../composables/useBidResultStatView'
 
@@ -65,7 +66,7 @@ const showExport = computed(() => hasPermission('rpt:bidResult:export') && type.
 const isCustomMoney = computed(() => bidMoney.value === '')
 
 const trendOption = computed(() => buildBarOption(trendInput.value))
-const pieOption = computed(() => buildPieOption(pieInput.value))
+const pieOption = computed(() => buildStatPieOption(pieInput.value))
 
 /** 汇总条（旧工具栏「中标金额合计：N 万元」，红色强调） */
 const summaryItems = computed(() => [
@@ -98,9 +99,7 @@ function onBidMoneyChange(value: string | number | boolean | undefined) {
 
     <StatFilterCard>
       <template #actions>
-        <el-button v-if="showExport" type="success" :loading="exporting" @click="exportData">
-          导出
-        </el-button>
+        <el-button v-if="showExport" :loading="exporting" @click="exportData">导出</el-button>
       </template>
       <el-form-item label="项目名称：">
         <el-input
@@ -217,7 +216,7 @@ function onBidMoneyChange(value: string | number | boolean | undefined) {
       </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
-        <el-button type="warning" @click="reset">重置</el-button>
+        <el-button @click="reset">重置</el-button>
       </el-form-item>
     </StatFilterCard>
 

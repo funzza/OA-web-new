@@ -191,10 +191,21 @@ describe('考勤异常统计（StatAttenAllegeView，旧 attenAllege/Index.vue�
     // 三接口共用同一 param 对象（旧链式 then 共用 param）
     expect(attenAllegeStatTrendApi).toHaveBeenCalledWith(param)
     expect(attenAllegeStatTimesApi).toHaveBeenCalledWith(param)
-    // 明细表格渲染（日期列 yyyy-MM-dd 格式化）
+    // 明细表格渲染（日期列 yyyy-MM-dd 格式化）与标准带背景分页
     expect(wrapper.text()).toContain('张三')
     expect(wrapper.text()).toContain('2026-11-02')
-    expect(wrapper.text()).toContain('共 1 条')
+    expect(wrapper.find('.el-pagination.is-background').exists()).toBe(true)
+    expect(wrapper.find('.el-pagination__total').text()).toContain('1')
+    expect(wrapper.find('.el-pagination__sizes').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('空态隐藏分页且 StatFilterCard 启用 inline 布局（W3-09 P1-1/P1-4）', async () => {
+    vi.mocked(pageAttenAllegeApi).mockResolvedValueOnce(pageOf([], 0) as never)
+    const wrapper = mount(StatAttenAllegeView, mountOptions)
+    await flushPromises()
+    expect(wrapper.find('.stat-filter-form.el-form--inline').exists()).toBe(true)
+    expect(wrapper.find('.el-pagination').exists()).toBe(false)
     wrapper.unmount()
   })
 
@@ -320,11 +331,19 @@ describe('外出统计（StatOutView，旧 out/Index.vue）', () => {
     wrapper.unmount()
   })
 
-  it('分页无跳页输入（旧 :80-90 无 toPage 控件，g2·⑬）', async () => {
+  it('分页统一为带背景标准布局（无 sizes，空态隐藏；W3-09 P1-4）', async () => {
     const wrapper = mount(StatOutView, mountOptions)
     await flushPromises()
-    expect(wrapper.find('.el-pagination__jump').exists()).toBe(false)
+    expect(wrapper.find('.el-pagination.is-background').exists()).toBe(true)
+    expect(wrapper.find('.el-pagination__jump').exists()).toBe(true)
+    expect(wrapper.find('.el-pagination__sizes').exists()).toBe(false)
     wrapper.unmount()
+
+    vi.mocked(pageOutApi).mockResolvedValueOnce(pageOf([], 0) as never)
+    const emptyWrapper = mount(StatOutView, mountOptions)
+    await flushPromises()
+    expect(emptyWrapper.find('.el-pagination').exists()).toBe(false)
+    emptyWrapper.unmount()
   })
 })
 
