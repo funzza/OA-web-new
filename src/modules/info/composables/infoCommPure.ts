@@ -150,7 +150,9 @@ export function isAllReceiversSelected(
 ): boolean {
   const pageList = Array.isArray(list) ? list : []
   if (pageList.length === 0) return false
-  const selectedKeys = new Set((current ?? []).map((item) => String(item?.staffId ?? '')))
+  const selectedKeys = new Set(
+    (Array.isArray(current) ? current : []).map((item) => String(item?.staffId ?? ''))
+  )
   return pageList.every((item) => selectedKeys.has(String(item?.staffId ?? '')))
 }
 

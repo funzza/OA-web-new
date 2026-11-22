@@ -64,7 +64,13 @@ export interface LicenceBackDateRangeLike {
 export function buildLicenceBackCateTreeOptions(
   subCates: LicenceCateNode[] | null | undefined
 ): LicenceCateNode[] {
-  return [{ cateId: LICENCE_BACK_ROOT_CATE_ID, cateName: '全部', subCates: subCates ?? [] }]
+  return [
+    {
+      cateId: LICENCE_BACK_ROOT_CATE_ID,
+      cateName: '全部',
+      subCates: Array.isArray(subCates) ? subCates : []
+    }
+  ]
 }
 
 /**

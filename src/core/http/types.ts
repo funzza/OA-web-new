@@ -26,6 +26,8 @@ export interface OaRequestOptions {
   preserveResultError?: boolean
   /** 是否计入全局 150ms 防抖 Loading（默认 true） */
   showLoading?: boolean
+  /** 是否跳过登录失效（code=1 / HTTP 401）时的全局登出重定向（用于冷启动静默验活等场景，默认 false） */
+  skipAuthRedirect?: boolean
 }
 
 /** 扩展 AxiosRequestConfig，包含 OA 自定义请求控制项 */

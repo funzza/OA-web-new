@@ -274,7 +274,7 @@ export function useJobApplyForm() {
     const detail = await getJobApplyInfoApi(wfInstId)
     const jobApply = detail?.jobApply ?? {}
     const wfBaseMsg = detail?.wfBaseMsg ?? {}
-    attachs.value = detail?.fileInfos ?? []
+    attachs.value = Array.isArray(detail?.fileInfos) ? detail.fileInfos : []
 
     mergeFormValues(form, wfBaseMsg)
     mergeFormValues(form, jobApply)

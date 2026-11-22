@@ -90,7 +90,9 @@ export function useMonthAttendance() {
     loading.value = true
     try {
       const page = await pageMonthAttendanceSummaryApi(buildParams())
-      summaryList.value = (page.list ?? []).map(normalizeReplenishCardCount)
+      summaryList.value = (Array.isArray(page.list) ? page.list : []).map(
+        normalizeReplenishCardCount
+      )
       summaryTotal.value = toSafeNumber(page.total)
       summaryPages.value = toSafeNumber(page.pages)
       pageSize.value = toSafeNumber(page.pageSize, 10)
@@ -107,7 +109,7 @@ export function useMonthAttendance() {
     loading.value = true
     try {
       const page = await pageMonthAttendanceDetailApi(buildParams())
-      detailList.value = page.list ?? []
+      detailList.value = Array.isArray(page.list) ? page.list : []
       detailTotal.value = toSafeNumber(page.total)
       detailPages.value = toSafeNumber(page.pages)
       pageSize.value = toSafeNumber(page.pageSize, 10)

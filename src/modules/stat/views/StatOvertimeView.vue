@@ -72,7 +72,9 @@ const pageNo = ref(1)
 const detailPage = ref<PageResult<OvertimeStatItem> | null>(null)
 const statList = ref<OvertimeStatSummaryItem[]>([])
 
-const detailList = computed(() => detailPage.value?.list ?? [])
+const detailList = computed(() =>
+  Array.isArray(detailPage.value?.list) ? detailPage.value.list : []
+)
 const total = computed(() => detailPage.value?.total ?? 0)
 
 /** 收集筛选输入 */

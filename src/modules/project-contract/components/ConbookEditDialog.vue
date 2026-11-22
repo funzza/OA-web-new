@@ -70,7 +70,7 @@ function fillForm(row: ConbookItem) {
     settlePrice: String(row.settlePrice ?? ''),
     remark: String(row.remark ?? '')
   })
-  species.value = (row.species ?? []).map((item) => ({ ...item }))
+  species.value = (Array.isArray(row.species) ? row.species : []).map((item) => ({ ...item }))
 }
 
 /**
@@ -86,8 +86,10 @@ async function loadDetail(id: number | string) {
   try {
     const detail = await getConbookApi({ id })
     if (token !== detailToken) return
-    attachs.value = detail?.attach ?? []
-    species.value = (detail?.species ?? []).map((item) => ({ ...item }))
+    attachs.value = Array.isArray(detail?.attach) ? detail.attach : []
+    species.value = (Array.isArray(detail?.species) ? detail.species : []).map((item) => ({
+      ...item
+    }))
   } catch {
     if (token !== detailToken) return
     attachs.value = []

@@ -85,7 +85,9 @@ export function createResultFetch(state: ResultState): ResultFetchReturn {
 
     // 旧 :639 直接赋值；employeePerformances 缺失时旧页在过滤 computed 抛 TypeError，
     // 新按空数组兜底（仅畸形数据场景，见核对表差异说明 8）
-    state.monthItemList.value = (data.employeePerformances ?? []) as MonthlyItemRow[]
+    state.monthItemList.value = Array.isArray(data.employeePerformances)
+      ? (data.employeePerformances as MonthlyItemRow[])
+      : []
     state.monthlyList.value = state.filteredMonthItemList.value
   }
 
@@ -124,7 +126,7 @@ export function createResultFetch(state: ResultState): ResultFetchReturn {
         const annualListItem = buildAnnualListItem(item, MONTH_KEYS)
         state.annualList.value.push(annualListItem)
         // 旧 :717-742：无月度分数（slice(1) 后为空）的员工不进序列（staffPerformanceIndex 独立计数）
-        const monthlyScores = (item.monthlyScores as unknown[] | undefined) ?? []
+        const monthlyScores = Array.isArray(item.monthlyScores) ? item.monthlyScores : []
         if (monthlyScores.slice(1).length > 0) {
           state.annualDrawSeries.value.push(
             buildAnnualLineSeries(item, staffPerformanceIndex, palette)

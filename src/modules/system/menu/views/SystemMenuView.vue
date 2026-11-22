@@ -61,7 +61,7 @@ async function loadData() {
   loading.value = true
   try {
     const list = await listSmMenuApi()
-    treeData.value = formatMenuTree(list ?? [])
+    treeData.value = formatMenuTree(Array.isArray(list) ? list : [])
   } catch {
     treeData.value = formatMenuTree([])
   } finally {

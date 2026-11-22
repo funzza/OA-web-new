@@ -91,7 +91,7 @@ export function displayCycleLabel(cycle: unknown): string {
 export function filterActiveSubordinates<T extends SubordinateAssessmentItem>(
   list: T[] | null | undefined
 ): T[] {
-  return (list ?? []).filter((item) => Number(item.disableAssessment) !== 1)
+  return (Array.isArray(list) ? list : []).filter((item) => Number(item.disableAssessment) !== 1)
 }
 
 /**

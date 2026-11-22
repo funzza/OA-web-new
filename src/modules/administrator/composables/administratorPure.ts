@@ -244,7 +244,14 @@ export function buildClientPostPayload(form: {
   }
 }
 
-/** 构造行政代签收载荷（对齐旧 Receive.vue:641-646） */
+/** 付费模式整型归一化（LI-079：0/'0' -> 0，1/'1' -> 1，其余 -> ''；防止后端 Integer.parseInt 500） */
+export function normalizePayType(value: unknown): 0 | 1 | '' {
+  if (value === 0 || value === '0') return 0
+  if (value === 1 || value === '1') return 1
+  return ''
+}
+
+/** 构造行政代签收载荷（对齐旧 Receive.vue:641-646；LI-079 归一化 payType 为整型 0 | 1） */
 export function buildAdminSignPayload(form: {
   seqId?: number | string | null
   outMan?: number | string
@@ -256,7 +263,7 @@ export function buildAdminSignPayload(form: {
     seqId: form.seqId ?? '',
     userId: form.outMan ?? '',
     payer: form.payer ?? '',
-    payType: form.payType ?? '',
+    payType: normalizePayType(form.payType),
     remark: form.remark ?? ''
   }
 }
@@ -269,7 +276,7 @@ export function buildVerifyPayload(form: {
   return { seqId: form.seqId ?? '', payer: form.payer ?? '' }
 }
 
-/** 构造个人签收载荷（对齐旧 MyReceive.vue:364-371） */
+/** 构造个人签收载荷（对齐旧 MyReceive.vue:364-371；LI-079 归一化 payType 为整型 0 | 1） */
 export function buildClientSignPayload(form: {
   seqId?: number | string | null
   payer?: string
@@ -279,7 +286,7 @@ export function buildClientSignPayload(form: {
   return {
     seqId: form.seqId ?? '',
     payer: form.payer ?? '',
-    payType: form.payType ?? '',
+    payType: normalizePayType(form.payType),
     remark: form.remark ?? ''
   }
 }
@@ -309,10 +316,24 @@ export function validateParcelEntryForm(form: {
   return { valid: true, message: '' }
 }
 
-/** 行政代签收表单校验：取件人必填（后端 ExpressTransceiverController.java:99-101 缺 userId 报“缺少参数”） */
-export function validateAdminSignForm(form: { outMan?: number | string }): FieldCheckResult {
+/** 个人签收表单校验（LI-079：后端必调 Integer.parseInt(payType)，强校验付费模式为 0 或 1） */
+export function validateClientSignForm(form: { payType?: number | string }): FieldCheckResult {
+  if (normalizePayType(form.payType) === '') {
+    return { valid: false, message: '请选择付费模式' }
+  }
+  return { valid: true, message: '' }
+}
+
+/** 行政代签收表单校验：取件人与付费模式均必填（LI-079 防后端 Integer.parseInt 500） */
+export function validateAdminSignForm(form: {
+  outMan?: number | string
+  payType?: number | string
+}): FieldCheckResult {
   if (isEmptyValue(form.outMan)) {
     return { valid: false, message: '请选择取件人' }
+  }
+  if (normalizePayType(form.payType) === '') {
+    return { valid: false, message: '请选择付费模式' }
   }
   return { valid: true, message: '' }
 }

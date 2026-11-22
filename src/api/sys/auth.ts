@@ -4,7 +4,7 @@
  * 来源旧前端：src/store/modules/frame/auth/index.js
  */
 
-import { http } from '@/core/http'
+import { http, type OaRequestOptions } from '@/core/http'
 import type {
   LoginParams,
   LoginResult,
@@ -70,8 +70,10 @@ export function checkLoginApi(): Promise<boolean> {
  * 后端：SysUserController.java:62-69 (@GetMapping("/getCurrUser"))
  * 旧前端：src/store/modules/frame/auth/index.js:75
  */
-export function getCurrUserApi(): Promise<UserInfo> {
-  return http.get<UserInfo>('/sm/user/getCurrUser')
+export function getCurrUserApi(options?: OaRequestOptions): Promise<UserInfo> {
+  return options
+    ? http.get<UserInfo>('/sm/user/getCurrUser', undefined, options)
+    : http.get<UserInfo>('/sm/user/getCurrUser')
 }
 
 /**
@@ -101,8 +103,10 @@ function normalizeMenuNode(node: unknown): MenuNode {
  * 旧前端：src/store/modules/frame/auth/index.js:83
  * LI-053：返回前归一 subMenus，调用方可放心按数组使用
  */
-export async function getNavMenuApi(): Promise<NavData> {
-  const nav = await http.get<NavData>('/sm/menu/nav')
+export async function getNavMenuApi(options?: OaRequestOptions): Promise<NavData> {
+  const nav = options
+    ? await http.get<NavData>('/sm/menu/nav', undefined, options)
+    : await http.get<NavData>('/sm/menu/nav')
   if (!nav || typeof nav !== 'object') {
     return nav
   }

@@ -46,7 +46,8 @@ async function loadFiles() {
   const token = requestToken
   loading.value = true
   try {
-    const list = (await getContractAttachApi({ contractId: props.contractId })) ?? []
+    const rawList = await getContractAttachApi({ contractId: props.contractId })
+    const list = Array.isArray(rawList) ? rawList : []
     if (token !== requestToken) return
     files.value = list
     selectedIds.value = []

@@ -139,12 +139,13 @@ describe('FinancialInvitationApplyView 内置控件写回回归 (T-0053)', () =>
   it('回归层 2：保存载荷携带新值（saveFinPayApi 的 payload.finPay.*）', async () => {
     const wrapper = await mountFinPayView()
 
+    await wrapper.find('input[placeholder="请注意，现单位已改为“元”！"]').setValue('1000')
     await wrapper.find('input[placeholder="请输入累计付款金额(万元)"]').setValue('123')
     await wrapper.find('input[placeholder="请输入账号"]').setValue('622200001112222')
     await wrapper.find('textarea[placeholder="请输入转出开户行"]').setValue('中国银行某某分行')
     await flushPromises()
 
-    // 旧系统保存不跑字段校验，直接点保存按钮（与 finpay-stay-flows.spec.ts 同口径）
+    // LI-080：草稿保存强校申请金额非空且为有效数字后才发请求
     const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
     expect(saveBtn).toBeDefined()
     await saveBtn!.trigger('click')

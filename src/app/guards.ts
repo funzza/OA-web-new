@@ -29,12 +29,20 @@ export function setupGuards(router: Router): void {
       normPath.startsWith('/notloginonlinefilepreview')
 
     if (isPublic) {
-      // 若已登录用户主动访问 /auth/login，自动回跳工作台首页
+      // 若已登录用户访问 /auth/login，冷启动时先静默验活再决定是否回跳首页（LI-088）
       if (
         (normPath === '/auth/login' || normPath === '/auth') &&
         authStore.token &&
         authStore.isLogend
       ) {
+        if (!authStore.sessionVerified) {
+          const verifyResult = await authStore.verifyColdStartSession()
+          if (verifyResult === 'valid') {
+            return next('/index/mfindex')
+          }
+          // 'invalid' 已静默清理缓存；'network-error' 留在登录页避免往返死循环
+          return next()
+        }
         return next('/index/mfindex')
       }
       return next()
@@ -50,8 +58,27 @@ export function setupGuards(router: Router): void {
       })
     }
 
-    // 3. 刷新恢复：本地有 token 但内存中用户信息或菜单树缺失
-    if (!authStore.userInfo || !authStore.authMenus || authStore.authMenus.length === 0) {
+    // 2.5 冷启动静默验活（LI-088）：防同域旧版过期 _SW_PRODUCTION_ 缓存闪进业务壳层并冲毁业务深链
+    let coldStartNetworkError = false
+    if (!authStore.sessionVerified) {
+      const verifyResult = await authStore.verifyColdStartSession()
+      if (verifyResult === 'invalid') {
+        const redirect = to.fullPath
+        return next({
+          path: '/auth/login',
+          query: redirect && redirect !== '/' ? { redirect } : undefined
+        })
+      }
+      if (verifyResult === 'network-error') {
+        coldStartNetworkError = true
+      }
+    }
+
+    // 3. 刷新恢复：本地有 token 但内存中用户信息或菜单树缺失（冷启动已遇网络异常时不重复发起补拉）
+    if (
+      !coldStartNetworkError &&
+      (!authStore.userInfo || !authStore.authMenus || authStore.authMenus.length === 0)
+    ) {
       if (!isRecoveringSession) {
         isRecoveringSession = true
         sessionRecoveryPromise = Promise.all([
@@ -77,9 +104,10 @@ export function setupGuards(router: Router): void {
 
       // 若补拉后仍未恢复登录态，跳登录页
       if (!authStore.token || !authStore.isLogend) {
+        const redirect = to.fullPath
         return next({
           path: '/auth/login',
-          query: { redirect: to.fullPath }
+          query: redirect && redirect !== '/' ? { redirect } : undefined
         })
       }
     }

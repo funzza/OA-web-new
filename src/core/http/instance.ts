@@ -32,6 +32,7 @@ declare module 'axios' {
     skipInterceptor?: boolean
     preserveResultError?: boolean
     showLoading?: boolean
+    skipAuthRedirect?: boolean
   }
 }
 
@@ -107,6 +108,7 @@ export function createHttpClient(): AxiosInstance {
       config.showError = config.showError !== false
       config.skipInterceptor = Boolean(config.skipInterceptor)
       config.preserveResultError = Boolean(config.preserveResultError)
+      config.skipAuthRedirect = Boolean(config.skipAuthRedirect)
 
       return config
     },
@@ -153,7 +155,7 @@ export function createHttpClient(): AxiosInstance {
         })
 
         if (code === CODE_UNAUTHORIZED) {
-          if (!isHandlingUnauthorized) {
+          if (!config.skipAuthRedirect && !isHandlingUnauthorized) {
             isHandlingUnauthorized = true
             hooks.onUnauthorized()
             // 3 秒后解禁重入标志
@@ -188,7 +190,7 @@ export function createHttpClient(): AxiosInstance {
       return response
     },
     (error: AxiosError) => {
-      const config = error.config
+      const config = error.config ?? error.response?.config
       if (config?.showLoading !== false) {
         stopLoading()
       }
@@ -213,16 +215,17 @@ export function createHttpClient(): AxiosInstance {
       })
 
       if (error.response?.status === 401) {
-        if (!isHandlingUnauthorized) {
+        if (!config?.skipAuthRedirect && !isHandlingUnauthorized) {
           isHandlingUnauthorized = true
+          if (config?.showError !== false) {
+            hooks.notifyError(message)
+          }
           hooks.onUnauthorized()
           setTimeout(() => {
             isHandlingUnauthorized = false
           }, 3000)
         }
-      }
-
-      if (config?.showError !== false) {
+      } else if (config?.showError !== false) {
         hooks.notifyError(message)
       }
 

@@ -67,7 +67,9 @@ const detailPage = ref<PageResult<HolidayStatItem> | null>(null)
 const trendList = ref<HolidayTrendItem[]>([])
 const holidayTypeList = ref<HolidayTypeStatItem[]>([])
 
-const detailList = computed(() => detailPage.value?.list ?? [])
+const detailList = computed(() =>
+  Array.isArray(detailPage.value?.list) ? detailPage.value.list : []
+)
 const total = computed(() => detailPage.value?.total ?? 0)
 
 /** 走势柱图 option（空数据 undefined → OaChart 空态） */

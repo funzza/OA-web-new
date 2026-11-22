@@ -44,7 +44,7 @@ async function loadList() {
     const res = await pageBuildProjectApi(
       buildProjectQueryParams(queryForm.value, pageNo.value, pageSize.value)
     )
-    list.value = res?.pageInfo?.list ?? []
+    list.value = Array.isArray(res?.pageInfo?.list) ? res.pageInfo.list : []
     total.value = toNumber(res?.pageInfo?.total)
   } catch {
     list.value = []
@@ -84,7 +84,8 @@ function openProject(row: BuildProjectItem) {
 }
 
 async function loadContracts(row: BuildProjectItem) {
-  contracts.value = (await getRegisterContractApi({ projectId: row.projectId })) ?? []
+  const res = await getRegisterContractApi({ projectId: row.projectId })
+  contracts.value = Array.isArray(res) ? res : []
 }
 
 async function openView(row: BuildProjectItem) {

@@ -357,7 +357,9 @@ export function buildCalendarDayColumns(
   detailList?: AttendanceDetailItem[] | null
 ): CalendarDayColumn[] {
   const firstRow = detailList?.[0]
-  const dayList: CheckinDayDataVo[] = firstRow?.checkinDayDataVoList ?? []
+  const dayList: CheckinDayDataVo[] = Array.isArray(firstRow?.checkinDayDataVoList)
+    ? firstRow.checkinDayDataVoList
+    : []
   return dayList.map((item) => {
     const date = new Date(item.date)
     const day = Number.isNaN(date.getTime()) ? item.date : date.getDate()
@@ -373,13 +375,15 @@ export function buildCalendarDayColumns(
 export function assemblyCalendarRows(
   detailList?: AttendanceDetailItem[] | null
 ): AttendanceCalendarRow[] {
-  return (detailList ?? []).map((item) => {
+  return (Array.isArray(detailList) ? detailList : []).map((item) => {
     const row: AttendanceCalendarRow = {
       staffName: item.staffName,
       orgName: item.orgName,
       stationName: item.stationName
     }
-    for (const dayData of item.checkinDayDataVoList ?? []) {
+    for (const dayData of Array.isArray(item.checkinDayDataVoList)
+      ? item.checkinDayDataVoList
+      : []) {
       row[dayData.date] = dayData.description ?? ''
     }
     return row
@@ -476,7 +480,7 @@ export function isPageJumpOk(toPage: number | string, pages?: number): boolean {
  */
 export function buildVacationTypeNameMap(items?: VacationDictItem[] | null): Map<string, string> {
   const map = new Map<string, string>()
-  for (const item of items ?? []) {
+  for (const item of Array.isArray(items) ? items : []) {
     const key = item.keyValue
     if (key !== undefined && key !== null) {
       map.set(String(key), String(item.valueName ?? key))
@@ -487,7 +491,7 @@ export function buildVacationTypeNameMap(items?: VacationDictItem[] | null): Map
 
 /** 页内序号回填（旧各页 JS i+1 赋值语义，返回新数组不改原数组） */
 export function withPageIndexes<T>(list: T[] | null | undefined): Array<T & { index: number }> {
-  return (list ?? []).map((item, idx) => ({ ...item, index: idx + 1 }))
+  return (Array.isArray(list) ? list : []).map((item, idx) => ({ ...item, index: idx + 1 }))
 }
 
 /**

@@ -277,4 +277,93 @@ describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
     expect(settingStore.msgWinAllowed).toBe(false)
     expect(swStorage.get('msgWinAllowed')).toBe(false)
   })
+
+  it('LI-088 冷启动验活：有效会话刷新用户信息与缺失菜单，单飞复用并置 sessionVerified=true', async () => {
+    let resolveUser: ((u: import('@/api').UserInfo) => void) | null = null
+    const userSpy = vi.spyOn(authApi, 'getCurrUserApi').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUser = resolve
+        })
+    )
+    const navSpy = vi.spyOn(authApi, 'getNavMenuApi').mockResolvedValue({
+      menus: [{ menuId: 1, menuName: '首页', menuUrl: '#/index/mfindex', state: 1 }],
+      permissions: ['oa:read']
+    })
+
+    const authStore = useAuthStore()
+    authStore.token = 'live-token'
+    authStore.isLogend = true
+    authStore.authMenus = []
+    expect(authStore.sessionVerified).toBe(false)
+
+    // 并发调用两次 verifyColdStartSession，应单飞复用同一次 getCurrUserApi
+    const p1 = authStore.verifyColdStartSession()
+    const p2 = authStore.verifyColdStartSession()
+    expect(userSpy).toHaveBeenCalledTimes(1)
+    expect(userSpy).toHaveBeenCalledWith({
+      showError: false,
+      skipAuthRedirect: true,
+      showLoading: false
+    })
+
+    resolveUser!({ userId: 9, userName: '测试员', loginCode: 'tester' })
+    const [r1, r2] = await Promise.all([p1, p2])
+
+    expect(r1).toBe('valid')
+    expect(r2).toBe('valid')
+    expect(authStore.sessionVerified).toBe(true)
+    expect(authStore.userInfo?.userId).toBe(9)
+    expect(navSpy).toHaveBeenCalledWith({
+      showError: false,
+      skipAuthRedirect: true,
+      showLoading: false
+    })
+    expect(authStore.authMenus.length).toBe(1)
+  })
+
+  it('LI-088 冷启动验活：后端返回 code=1 / HTTP 401 时静默清空旧缓存且保留 rememberStatus 与 loginCode', async () => {
+    const { BusinessError, CODE_UNAUTHORIZED } = await import('@/core/http/types')
+    swStorage.set('token', 'stale-token')
+    swStorage.set('isLogend', true)
+    swStorage.set('userInfo', { userId: 1, userName: '旧用户', loginCode: 'old' })
+    swStorage.set('authMenus', { menus: [], permissions: [] })
+    swStorage.set('rememberStatus', 'accepted')
+    swStorage.set('loginCode', 'saved-user')
+
+    setActivePinia(createPinia())
+    vi.spyOn(authApi, 'getCurrUserApi').mockRejectedValue(
+      new BusinessError(CODE_UNAUTHORIZED, '登录已失效', null)
+    )
+    const logoutApiSpy = vi.spyOn(authApi, 'logoutApi').mockResolvedValue()
+
+    const authStore = useAuthStore()
+    const res = await authStore.verifyColdStartSession()
+
+    expect(res).toBe('invalid')
+    expect(authStore.token).toBeNull()
+    expect(authStore.isLogend).toBe(false)
+    expect(authStore.sessionVerified).toBe(false)
+    expect(logoutApiSpy).not.toHaveBeenCalled()
+    expect(swStorage.get('token')).toBeNull()
+    expect(swStorage.get('isLogend')).toBeNull()
+    expect(swStorage.get('rememberStatus')).toBe('accepted')
+    expect(swStorage.get('loginCode')).toBe('saved-user')
+  })
+
+  it('LI-088 冷启动验活：网络 5xx 异常保留本地缓存不误清并返回 network-error', async () => {
+    swStorage.set('token', 'keep-token')
+    swStorage.set('isLogend', true)
+    setActivePinia(createPinia())
+    vi.spyOn(authApi, 'getCurrUserApi').mockRejectedValue(new Error('Network Error'))
+
+    const authStore = useAuthStore()
+    const res = await authStore.verifyColdStartSession()
+
+    expect(res).toBe('network-error')
+    expect(authStore.token).toBe('keep-token')
+    expect(authStore.isLogend).toBe(true)
+    expect(authStore.sessionVerified).toBe(false)
+    expect(swStorage.get('token')).toBe('keep-token')
+  })
 })

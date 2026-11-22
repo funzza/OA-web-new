@@ -56,7 +56,7 @@ async function loadList() {
     const res = await pageContractArchiveApi(
       buildArchiveQueryParams(state.value, pageNo.value, pageSize.value)
     )
-    list.value = decorateRows(res?.list ?? [])
+    list.value = decorateRows(Array.isArray(res?.list) ? res.list : [])
     total.value = toNumber(res?.total)
   } catch {
     list.value = []

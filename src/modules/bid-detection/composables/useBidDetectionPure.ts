@@ -321,7 +321,7 @@ export function buildBidUpdatePayload(
   const { form, outfee, wfBaseMsg, attachs, isOtherProject, otherProjectCate } = params
   // payload 精确定义为 BidUpdatePayload（A-1 收紧契约），无需尾部落任何强转
   const payload: BidUpdatePayload = { ...form }
-  payload.attachs = attachs ?? []
+  payload.attachs = Array.isArray(attachs) ? attachs : []
   payload.outfee = { ...outfee }
   payload.wfBaseMsg = { ...wfBaseMsg }
 

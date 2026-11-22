@@ -57,7 +57,11 @@ async function loadList() {
     const res = await pageConbookApi(
       buildConbookQueryParams(queryForm.value, pageNo.value, pageSize.value, routeQuery())
     )
-    list.value = decorateConbookRows(res?.list ?? [], pageNo.value, pageSize.value)
+    list.value = decorateConbookRows(
+      Array.isArray(res?.list) ? res.list : [],
+      pageNo.value,
+      pageSize.value
+    )
     total.value = toNumber(res?.total)
   } catch {
     // LI-172：隔离库 stm_conbook.contract_price 含非数值自由文本时后端 BigDecimal 映射抛异常，

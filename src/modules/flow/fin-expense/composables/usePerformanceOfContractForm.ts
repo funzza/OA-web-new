@@ -52,7 +52,7 @@ const EDITABLE_USER_ID = '424209072271360'
  * 不增删键，保证与旧代码 `items = res.data.performanceOfContract.details || []` 等价。
  */
 function toFormDetails(rows: ApiDetailRow[] | undefined): PerformanceOfContractDetailItem[] {
-  return rows ?? []
+  return Array.isArray(rows) ? rows : []
 }
 
 /** 表单明细行 → 接口层明细行（值原样透传） */
@@ -218,7 +218,7 @@ export function usePerformanceOfContractForm() {
       try {
         const res = await getPerformanceOfContractApi(String(wfInstId))
         base.assignDetail(form, res, ENTITY_KEY)
-        if (res.attaches) attaches.value = res.attaches
+        attaches.value = Array.isArray(res.attaches) ? res.attaches : []
         const details = res.performanceOfContract?.details
         items.value = toFormDetails(Array.isArray(details) ? details : undefined)
         form.applyDate = formatDateDisplay(form.applyDate)

@@ -74,9 +74,13 @@ export function useMyAttendance(options: UseMyAttendanceOptions) {
         pageMonthAttendanceSummaryApi(summaryParams),
         pageMonthAttendanceDetailApi(detailParams)
       ])
-      summaryList.value = (summaryPage.list ?? []).map(normalizeReplenishCardCount)
+      summaryList.value = (Array.isArray(summaryPage.list) ? summaryPage.list : []).map(
+        normalizeReplenishCardCount
+      )
       // LI-096：空列表时 buildCalendarDayColumns 返回空数组，仅渲染固定列
-      const detailList: AttendanceDetailItem[] = detailPage.list ?? []
+      const detailList: AttendanceDetailItem[] = Array.isArray(detailPage.list)
+        ? detailPage.list
+        : []
       dayColumns.value = buildCalendarDayColumns(detailList)
       detailRows.value = assemblyCalendarRows(detailList)
     } finally {

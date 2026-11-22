@@ -27,9 +27,13 @@ import { md5Hex } from '@/core/crypto/md5'
 import {
   configurePermissionAccessor,
   flattenEnabledMenus,
+  isSessionInvalidError,
   type MenuItemLike
 } from '@/core/permission'
 import { swStorage } from '@/core/storage'
+import { ensureArray } from '@/core/utils/safeArray'
+
+export type ColdStartVerifyResult = 'valid' | 'invalid' | 'network-error'
 
 export interface LoginActionResult {
   isPartTimeJob: boolean
@@ -94,6 +98,10 @@ export const useAuthStore = defineStore('auth', () => {
   const authMenuList = ref<MenuNode[]>(initialAuth.menuList)
   const permissions = ref<string[]>(initialAuth.perms)
 
+  // 仅内存态（非持久化）：当前页面生命周期内是否已经服务端验活或主动登录确认（LI-088）
+  const sessionVerified = ref<boolean>(false)
+  let coldStartVerifyPromise: Promise<ColdStartVerifyResult> | null = null
+
   // 待选兼职多岗位暂存（LI-049）
   const pendingPartTimeJobs = ref<StaffPartTimeJob[] | null>(null)
 
@@ -108,6 +116,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLogend.value = Boolean(data.token)
     isTemporary.value = Boolean(data.isTemporary)
     lastChgPwdTime.value = data.days ?? null
+    sessionVerified.value = Boolean(data.token)
 
     swStorage.set('token', data.token)
     swStorage.set('jwtToken', data.jwtToken)
@@ -179,28 +188,18 @@ export const useAuthStore = defineStore('auth', () => {
     return res
   }
 
-  /**
-   * 获取当前用户信息（比对并维护跨标签页 multipleUserId）
-   */
-  async function fetchCurrentUser(): Promise<UserInfo> {
-    const user = await getCurrUserApi()
+  function applyCurrentUser(user: UserInfo): void {
     const oldUser = swStorage.get<UserInfo>('userInfo')
     if (oldUser && oldUser.userId && user && user.userId && oldUser.userId !== user.userId) {
       swStorage.set('multipleUserId', user.userId)
     }
-
     userInfo.value = user
     swStorage.set('userInfo', user)
-    return user
   }
 
-  /**
-   * 获取导航菜单树与权限码列表
-   */
-  async function fetchNavMenus(): Promise<NavData> {
-    const nav = await getNavMenuApi()
-    const menus = nav.menus || []
-    const perms = nav.permissions || []
+  function applyNavMenus(nav: NavData): void {
+    const menus = ensureArray<MenuNode>(nav?.menus)
+    const perms = ensureArray<string>(nav?.permissions)
 
     authMenus.value = menus
     permissions.value = perms
@@ -211,8 +210,81 @@ export const useAuthStore = defineStore('auth', () => {
     swStorage.set('authMenus', { menus, permissions: perms })
     swStorage.set('authMenuList', flatList)
     swStorage.remove('permissions')
+  }
 
+  /**
+   * 获取当前用户信息（比对并维护跨标签页 multipleUserId）
+   */
+  async function fetchCurrentUser(): Promise<UserInfo> {
+    const user = await getCurrUserApi()
+    applyCurrentUser(user)
+    sessionVerified.value = true
+    return user
+  }
+
+  /**
+   * 获取导航菜单树与权限码列表
+   */
+  async function fetchNavMenus(): Promise<NavData> {
+    const nav = await getNavMenuApi()
+    applyNavMenus(nav)
     return nav
+  }
+
+  /**
+   * 冷启动单飞静默会话验活（LI-088）：
+   * 同域灰度下旧前端可能残留已过期的 _SW_PRODUCTION_ 鉴权缓存，路由放行前静默核验服务端会话。
+   * - 有效：刷新用户信息（缺菜单时顺带静默拉取），标记 sessionVerified=true 返回 'valid'
+   * - 失效（code=1 / HTTP 401）：静默清空旧鉴权缓存（保留 rememberStatus/loginCode），返回 'invalid'
+   * - 网络或 5xx 异常：保留本地缓存不误清，返回 'network-error'
+   */
+  async function verifyColdStartSession(): Promise<ColdStartVerifyResult> {
+    if (!token.value || !isLogend.value) {
+      sessionVerified.value = false
+      return 'invalid'
+    }
+    if (sessionVerified.value) {
+      return 'valid'
+    }
+    if (coldStartVerifyPromise) {
+      return coldStartVerifyPromise
+    }
+
+    const requestToken = token.value
+    const silentOptions = {
+      showError: false,
+      skipAuthRedirect: true,
+      showLoading: false
+    }
+
+    coldStartVerifyPromise = (async (): Promise<ColdStartVerifyResult> => {
+      try {
+        const user = await getCurrUserApi(silentOptions)
+        if (token.value !== requestToken || !isLogend.value) {
+          return 'invalid'
+        }
+        applyCurrentUser(user)
+        if (!authMenus.value || authMenus.value.length === 0) {
+          const nav = await getNavMenuApi(silentOptions)
+          if (token.value !== requestToken || !isLogend.value) {
+            return 'invalid'
+          }
+          applyNavMenus(nav)
+        }
+        sessionVerified.value = true
+        return 'valid'
+      } catch (err: unknown) {
+        if (isSessionInvalidError(err)) {
+          await logout(false)
+          return 'invalid'
+        }
+        return 'network-error'
+      } finally {
+        coldStartVerifyPromise = null
+      }
+    })()
+
+    return coldStartVerifyPromise
   }
 
   /**
@@ -245,6 +317,8 @@ export const useAuthStore = defineStore('auth', () => {
     authMenuList.value = []
     permissions.value = []
     pendingPartTimeJobs.value = null
+    sessionVerified.value = false
+    coldStartVerifyPromise = null
   }
 
   /**
@@ -312,11 +386,13 @@ export const useAuthStore = defineStore('auth', () => {
     authMenuList,
     permissions,
     pendingPartTimeJobs,
+    sessionVerified,
     login,
     selectJobLogin,
     switchPartTimeJob,
     fetchCurrentUser,
     fetchNavMenus,
+    verifyColdStartSession,
     checkLogined,
     logout,
     initCrossTabSync

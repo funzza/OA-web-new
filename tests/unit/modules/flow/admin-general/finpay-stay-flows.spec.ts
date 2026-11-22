@@ -484,11 +484,22 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     expect(adminGeneralApi.submitFinPayApi).not.toHaveBeenCalled()
   })
 
-  it('保存成功：载荷形状与旧 initformInfo 一致（保存不跑字段校验）', async () => {
+  it('保存草稿：空金额前置拦截防后端 500 NPE（LI-080），填有效金额后载荷形状与旧 initformInfo 一致', async () => {
+    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
     const wrapper = mountFinPay()
     await flushPromises()
 
     const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
+    await saveBtn!.trigger('click')
+    await flushPromises()
+
+    expect(warningSpy).toHaveBeenCalledWith('请先填写申请金额后再保存草稿')
+    expect(adminGeneralApi.saveFinPayApi).not.toHaveBeenCalled()
+
+    const vm = wrapper.vm as unknown as FinPayVm
+    vm.form.depositDisplay = '1000'
+    await flushPromises()
+
     await saveBtn!.trigger('click')
     await flushPromises()
 

@@ -74,7 +74,7 @@ async function getPageMsg(pageNo?: number) {
   loading.value = true
   try {
     const res = await pageMsgApi(buildCommMsgQuery(param))
-    msgLists.value = res?.list ?? []
+    msgLists.value = Array.isArray(res?.list) ? res.list : []
     totalRows.value = toNumberOrZero(res?.total)
     pages.value = toNumberOrZero(res?.pages)
   } catch {

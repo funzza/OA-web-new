@@ -357,7 +357,7 @@ export function useLicenceMaintain() {
       return
     }
     const payload = buildUpdateHolderPayload({
-      licenceList: holderLicenceList.value ?? [],
+      licenceList: Array.isArray(holderLicenceList.value) ? holderLicenceList.value : [],
       holderInfo: summary,
       companyId: bindCompany.value
     })

@@ -19,6 +19,7 @@ import {
   pageStationApi,
   type StationItem
 } from '@/api/flow/engineManage'
+import { ensureArray } from '@/core/utils/safeArray'
 import type { StaffItem } from '@/api/staff'
 import type { OrgTreeNode } from '@/api/sys/org'
 
@@ -56,7 +57,7 @@ function buildBatchAddMessage(result?: BatchAddResult | null): BatchAddMessage {
   const addedCount = Number(result?.addedCount ?? 0)
   const skippedCount = Number(result?.skippedCount ?? 0)
   const conflictCount = Number(result?.conflictCount ?? 0)
-  const conflictList = result?.conflictList ?? []
+  const conflictList = ensureArray<string>(result?.conflictList)
   const reasonsText = conflictList.length > 0 ? '，跳过原因：' + conflictList.join('；') : ''
   if (addedCount === 0 && skippedCount === 0 && conflictCount === 0) {
     return { type: 'warning', message: '操作完成，未添加任何员工' }

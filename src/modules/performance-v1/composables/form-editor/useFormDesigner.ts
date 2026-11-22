@@ -302,8 +302,8 @@ export function useFormDesigner(query: MaybeRefOrGetter<FormDesignerQuery>) {
     }
     if (sel && sel.kind === 'cell') return sel.key
     const first = doc.value.widgetList?.[0]
-    const firstRow = (first?.rows ?? [])[0]
-    const firstCell = (firstRow?.cols ?? [])[0]
+    const firstRow = (Array.isArray(first?.rows) ? first.rows : [])[0]
+    const firstCell = (Array.isArray(firstRow?.cols) ? firstRow.cols : [])[0]
     return firstCell ? '0/rows/0/cols/0' : null
   }
 

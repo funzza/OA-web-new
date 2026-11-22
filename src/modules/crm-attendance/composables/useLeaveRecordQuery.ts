@@ -118,10 +118,12 @@ export function useLeaveRecordQuery() {
       // 后端 selectRecord 当前仅消费 pageNo/pageSize（StmHolidayMapper.xml:149-155），
       // 按接口契约零改动原则仍全量发送
       const page = await pageHolidayRecordApi({ ...param })
-      const rows: VacationFlowRecordItem[] = (page.list ?? []).map((row, idx) => ({
-        ...row,
-        index: idx + 1
-      }))
+      const rows: VacationFlowRecordItem[] = (Array.isArray(page.list) ? page.list : []).map(
+        (row, idx) => ({
+          ...row,
+          index: idx + 1
+        })
+      )
       list.value = rows
       total.value = toSafeNumber(page.total)
       pages.value = toSafeNumber(page.pages)

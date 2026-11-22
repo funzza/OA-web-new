@@ -89,8 +89,13 @@ function onVisibleChange(val: boolean) {
 }
 
 function formatDate(val: string | number | null | undefined): string {
-  if (!val) return '-'
-  const d = new Date(val)
+  if (val === null || val === undefined || val === '') return '-'
+  const trimmed = typeof val === 'string' ? val.trim() : val
+  if (trimmed === '') return '-'
+  const d =
+    typeof trimmed === 'string' && /^-?\d+$/.test(trimmed)
+      ? new Date(Number(trimmed))
+      : new Date(trimmed)
   if (Number.isNaN(d.getTime())) return String(val)
   return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日`
 }

@@ -200,7 +200,7 @@ export function useProcessRollbackStat(kind: ProcStatKind) {
   const cateLists = ref<FlowCateItem[]>([])
   const wfList = ref<FlowInfoItem[]>([])
 
-  const pageList = computed(() => flowPage.value.list ?? [])
+  const pageList = computed(() => (Array.isArray(flowPage.value.list) ? flowPage.value.list : []))
   const total = computed(() => flowPage.value.total ?? 0)
 
   /** 两页唯一列表差异：端点不同（契约 #51/#52），参数与响应取值完全一致 */

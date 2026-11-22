@@ -99,12 +99,12 @@ function fillForm(detail: Awaited<ReturnType<typeof getInfoDetailApi>>) {
   form.finishState = pickNonEmpty(info.finishState, '')
   form.bigCateName = pickNonEmpty(info.bigCateName, '')
 
-  form.orgs = (detail?.orgs ?? []).map((item) => ({
+  form.orgs = (Array.isArray(detail?.orgs) ? detail.orgs : []).map((item) => ({
     orgId: item?.orgId,
     orgName: item?.orgName
   }))
   form.showSelOrgs = formatSelectedOrgs(form.orgs)
-  form.fileInfos = detail?.fileInfos ?? []
+  form.fileInfos = Array.isArray(detail?.fileInfos) ? detail.fileInfos : []
   form.applyManName = pickNonEmpty(info.issueManName, '')
   form.applyDate = pickNonEmpty(info.issueDate, '')
 }

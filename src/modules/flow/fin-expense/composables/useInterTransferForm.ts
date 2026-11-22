@@ -128,7 +128,7 @@ export function useInterTransferForm() {
         const res = await getInterTransferApi(String(wfInstId))
         base.assignDetail(form, res)
         form.applyDate = formatDateDisplay(form.applyDate)
-        if (res.attachs) attaches.value = res.attachs
+        attaches.value = Array.isArray(res.attachs) ? res.attachs : []
       } catch {
         ElMessage.error('获取内转资金申请详情失败')
       }

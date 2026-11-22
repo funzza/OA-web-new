@@ -147,7 +147,7 @@ onMounted(init)
             v-if="showHolderView"
             readonly
             :holder-info="holderInfo"
-            :licence-list="holderLicenceList ?? []"
+            :licence-list="Array.isArray(holderLicenceList) ? holderLicenceList : []"
             :holder-id-card="holderInfo.idCard"
             @attach-preview="preview"
             @attach-download="download"

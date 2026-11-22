@@ -9,6 +9,7 @@
  * - 旧 common/js/utils/validator.js:48-100,357-412,478-507（required / is_positive / validateForm）
  */
 
+import { ensureArray } from '@/core/utils/safeArray'
 import { formatDateDisplay } from '../utils/date'
 import type {
   AdminSealLicenceValidationResult,
@@ -17,9 +18,12 @@ import type {
   UploadedFileItem
 } from '../types'
 import type {
+  PccRecordAttachItem,
   PccRecordDetail,
   PccRecordEntity,
+  PccRecordFileSealItem,
   PccRecordSavePayload,
+  PccRecordSealInfoItem,
   SealUseDetail,
   SealUseEntity,
   SealUseSavePayload,
@@ -275,13 +279,14 @@ export function buildSealUsePayload(
 }
 
 /**
- * 组装 /busi/pccrecord/{save,submit} 载荷（旧 ContractCachetApply.vue:589-612）
+ * 组装 /busi/pccrecord/{save,submit} 载荷（LI-081：对齐旧 ContractCachetApplyNew.vue:1351-1366 与后端 StmPccRecordServiceImpl.java:106,148-172,211-228）
  * - pccRecord：表单值整体平铺，删除 recDate（保留 isProjectName 等展示字段）
  * - wfBaseMsg：{ wfInstId, wfId, wfTitle, importance, nextStaffId }（不含 isHide）
+ * - fileSealList：从附件原样还原已绑定的电子印章列表，无附件/无章时恒传 []（避免后端 fileSealList.isEmpty() NPE 与更新清空已有签章）
  */
 export function buildPccRecordPayload(
   form: PccRecordFormData,
-  attachs: UploadedFileItem[]
+  attachs: PccRecordAttachItem[]
 ): PccRecordSavePayload {
   const entity: PccRecordEntity = { ...form }
   delete (entity as Partial<PccRecordFormData>).recDate
@@ -294,7 +299,20 @@ export function buildPccRecordPayload(
     nextStaffId: entity.nextStaffId
   }
 
-  return { pccRecord: entity, wfBaseMsg, fileInfos: attachs }
+  const safeAttachs = ensureArray<PccRecordAttachItem>(attachs)
+  const fileSealList: PccRecordFileSealItem[] = safeAttachs
+    .map((attach) => {
+      const fileId = attach.fileId
+      const sealIdList = ensureArray<PccRecordSealInfoItem>(attach.sealList)
+        .map((seal) => seal?.seqId)
+        .filter((id): id is number | string => id !== undefined && id !== null && id !== '')
+      return fileId !== undefined && fileId !== null && fileId !== '' && sealIdList.length > 0
+        ? { fileId, sealIdList }
+        : null
+    })
+    .filter((item): item is PccRecordFileSealItem => item !== null)
+
+  return { pccRecord: entity, wfBaseMsg, fileInfos: safeAttachs, fileSealList }
 }
 
 /* ------------------------------------------------------------------ */

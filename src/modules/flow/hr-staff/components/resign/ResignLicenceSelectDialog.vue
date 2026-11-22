@@ -140,7 +140,7 @@ async function fetchList() {
   loading.value = true
   try {
     const res = await pageLicenceInfoApi({ ...query.value })
-    list.value = res?.list ?? []
+    list.value = Array.isArray(res?.list) ? res.list : []
     total.value = res?.total ?? 0
   } catch {
     list.value = []

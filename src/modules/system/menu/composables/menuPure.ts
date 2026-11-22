@@ -158,7 +158,7 @@ export function filterMenuTree(nodes: MenuTreeNodeView[], keyword: string): Menu
   const lowerKw = kw.toLowerCase()
   const walk = (list: MenuTreeNodeView[]): MenuTreeNodeView[] =>
     list.reduce<MenuTreeNodeView[]>((acc, node) => {
-      const children = walk(node.children ?? [])
+      const children = walk(Array.isArray(node.children) ? node.children : [])
       const hit = String(node.menuName ?? '')
         .toLowerCase()
         .includes(lowerKw)

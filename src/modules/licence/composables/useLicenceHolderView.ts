@@ -68,7 +68,7 @@ export function useLicenceHolderView() {
   /** 处理持证人数据（旧 Search.vue:700-717 / Maintain.vue:1208-1218） */
   function processHolderData(holder: LicenceHolderInfo) {
     holderInfo.value = buildHolderSummary(holder)
-    holderLicenceList.value = holder.list ?? []
+    holderLicenceList.value = Array.isArray(holder.list) ? holder.list : []
     clearSearchParams()
   }
 

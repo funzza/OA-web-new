@@ -44,7 +44,8 @@ const selectedRow = ref<BuildProjectItem | null>(null)
 
 async function loadStaff() {
   try {
-    staffList.value = (await listBuildRegistrantApi()) ?? []
+    const rawStaff = await listBuildRegistrantApi()
+    staffList.value = Array.isArray(rawStaff) ? rawStaff : []
   } catch {
     staffList.value = []
   }
@@ -67,7 +68,7 @@ async function loadList() {
       bidDate: ''
     })
     const pageInfo = res?.pageInfo
-    list.value = pageInfo?.list ?? []
+    list.value = Array.isArray(pageInfo?.list) ? pageInfo.list : []
     total.value = toNumber(pageInfo?.total)
     pages.value = toPageCount(pageInfo?.pages)
     if (props.projectId) {

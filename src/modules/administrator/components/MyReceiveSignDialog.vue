@@ -9,7 +9,12 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { clientSignParcelApi, type ParcelReceiveItem } from '@/api/administrator'
-import { buildClientSignPayload, createMyReceiveSignForm } from '../composables/administratorPure'
+import {
+  buildClientSignPayload,
+  createMyReceiveSignForm,
+  normalizePayType,
+  validateClientSignForm
+} from '../composables/administratorPure'
 import { PAY_TYPE_OPTIONS, type MyReceiveSignFormModel } from '../types'
 
 const props = withDefaults(
@@ -55,16 +60,24 @@ watch(
     if (row) {
       form.seqId = row.parcelId ?? null
       form.expressNumber = row.expressNumber ?? ''
+      form.payType = normalizePayType(row.payType)
+      form.payer = row.payer ?? ''
+      form.remark = row.remark ?? ''
     }
   },
   { immediate: true }
 )
 
 /**
- * 提交：二次确认 → client/sign → 成功后才关窗并刷新
+ * 提交：付费模式必填校验 → 二次确认 → client/sign → 成功后才关窗并刷新
  * 确认文案逐字对齐旧 MyReceive.vue:375
  */
 async function handleSubmit() {
+  const check = validateClientSignForm(form)
+  if (!check.valid) {
+    ElMessage.warning(check.message)
+    return
+  }
   try {
     await ElMessageBox.confirm('您确认该件包裹已取出吗？', '提示', {
       confirmButtonText: '确认',
@@ -98,7 +111,7 @@ async function handleSubmit() {
     @confirm="handleSubmit"
   >
     <el-form :model="form" label-width="300px">
-      <el-form-item label="付费模式：">
+      <el-form-item label="付费模式：" required>
         <el-select v-model="form.payType" placeholder="寄付/到付..." class="full-width">
           <el-option
             v-for="item in PAY_TYPE_OPTIONS"

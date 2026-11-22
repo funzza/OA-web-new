@@ -216,7 +216,7 @@ export function useConstructorLicenceCost() {
   const summary = ref<ConstructorCostSummary | null>(null)
   const costPage = ref<PageResult<ConstructorLicenceCostItem> | null>(null)
 
-  const costList = computed(() => costPage.value?.list ?? [])
+  const costList = computed(() => (Array.isArray(costPage.value?.list) ? costPage.value.list : []))
   const total = computed(() => costPage.value?.total ?? 0)
   const summaryItems = computed(() => buildCostSummaryItems(summary.value))
   /** 旧 v-if='param.dateMod == 365'（宽松等价） */

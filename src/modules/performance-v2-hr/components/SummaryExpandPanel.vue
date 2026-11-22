@@ -12,7 +12,12 @@
       </el-descriptions>
       <section class="detail-section">
         <h5>考核人评分（发布后）</h5>
-        <el-table :data="row.evaluators ?? []" border size="small" empty-text="暂无考核人评分">
+        <el-table
+          :data="Array.isArray(row.evaluators) ? row.evaluators : []"
+          border
+          size="small"
+          empty-text="暂无考核人评分"
+        >
           <el-table-column prop="displayName" label="考核人" min-width="120" />
           <el-table-column prop="weight" label="权重" width="80" />
           <el-table-column prop="totalScore" label="总分" width="80" />

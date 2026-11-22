@@ -243,18 +243,36 @@ export interface PccRecordEntity {
   recMan?: number | string
 }
 
+/** 合同用章附件绑定的电子印章项（后端 StmPccRecordServiceImpl.java:240-245 DefSealInfo） */
+export interface PccRecordSealInfoItem {
+  seqId?: number | string
+  sealName?: string
+}
+
+/** 合同用章备案附件项（保留后端详情回填的 sealList，供保存/提交原样还原 fileSealList） */
+export type PccRecordAttachItem = UploadedFileItem & {
+  sealList?: PccRecordSealInfoItem[]
+}
+
+/** 合同用章电子印章绑定项（后端 esign/dto/FileSeal.java:13-14） */
+export interface PccRecordFileSealItem {
+  fileId: number | string
+  sealIdList: Array<number | string>
+}
+
 /** 合同用章备案详情响应（GET /busi/pccrecord/info 的 data） */
 export interface PccRecordDetail {
   wfBaseMsg?: AdminSealWfBaseMsg
   pccRecord?: PccRecordEntity
-  fileInfos?: UploadedFileItem[]
+  fileInfos?: PccRecordAttachItem[]
 }
 
 /** 合同用章备案保存/提交载荷（POST /busi/pccrecord/{save,submit}） */
 export interface PccRecordSavePayload {
   wfBaseMsg: WfBaseMsgPayload
   pccRecord: PccRecordEntity
-  fileInfos: UploadedFileItem[]
+  fileInfos: PccRecordAttachItem[]
+  fileSealList: PccRecordFileSealItem[]
 }
 
 /* ------------------------------------------------------------------ */

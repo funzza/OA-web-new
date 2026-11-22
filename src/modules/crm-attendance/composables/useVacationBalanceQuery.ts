@@ -86,7 +86,7 @@ export function useVacationBalanceQuery() {
         orgName: state.orgName
       }
       const page = await pageVacationBalanceApi(activeTab.value, params)
-      list.value = page.list ?? []
+      list.value = Array.isArray(page.list) ? page.list : []
       total.value = toSafeNumber(page.total)
       pages.value = toSafeNumber(page.pages)
       pageSize.value = toSafeNumber(page.pageSize, 10)

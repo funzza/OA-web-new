@@ -159,6 +159,27 @@ export interface FinPayValidateResult {
 }
 
 /**
+ * 请款单草稿保存前置校验（LI-080）
+ * 后端 StmFinPayServiceImpl.java:63 无条件执行 depositDisplay.divide(W)，
+ * 必须拦截空值（含 Jackson 空串 ""）及非数值输入，严禁裸用 Number("") === 0 误放行。
+ */
+export function validateFinPaySave(form: FinPayFormModel): FinPayValidateResult {
+  const raw = form.depositDisplay
+  if (
+    raw === null ||
+    raw === undefined ||
+    (typeof raw === 'string' && raw.trim() === '') ||
+    isEmptyValue(raw)
+  ) {
+    return { valid: false, message: '请先填写申请金额后再保存草稿' }
+  }
+  if (!Number.isFinite(Number(raw))) {
+    return { valid: false, message: '申请金额必须为有效数字' }
+  }
+  return { valid: true, message: '' }
+}
+
+/**
  * 请款单提交校验（旧 onSubmit：先手检 projectName，再 validateForm 规则链，:852-869）
  * 规则链顺序与旧 form 键声明顺序一致：wfTitle → applyManName → depositDisplay
  * → transferAmount(required|is_positive) → outBank；

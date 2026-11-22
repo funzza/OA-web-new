@@ -66,7 +66,8 @@ async function loadContracts() {
   const token = requestToken
   loading.value = true
   try {
-    const list = (await getRegisterContractApi({ projectId: props.projectId })) ?? []
+    const rawList = await getRegisterContractApi({ projectId: props.projectId })
+    const list = Array.isArray(rawList) ? rawList : []
     if (token !== requestToken) return
     contracts.value = list
   } catch {
@@ -240,7 +241,7 @@ watch(
             >此合同暂未上传附件</span
           >
           <div
-            v-for="file in contract.fileInfos ?? []"
+            v-for="file in Array.isArray(contract.fileInfos) ? contract.fileInfos : []"
             :key="String(file.fileId)"
             class="file-line"
           >

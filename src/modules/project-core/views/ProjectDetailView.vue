@@ -15,6 +15,7 @@ import type {
   ProjectPersonRow,
   ProjectPriceChangeRow
 } from '@/api/project/coreTypes'
+import { ensureArray } from '@/core/utils/safeArray'
 import { useAuthStore } from '@/stores/auth'
 import {
   applyProjectBase,
@@ -149,11 +150,11 @@ async function init(): Promise<void> {
       if (!form.projectId) form.projectId = projectId.value
       otherProjectCate.value = state.otherProjectCate
       isOtherProject.value = state.isOtherProject
-      persons.value = data.projectManagePersons ?? []
-      priceChanges.value = data.projectPriceChanges ?? []
-      outputs.value = data.outputLists ?? []
-      materials.value = data.materialCostLists ?? []
-      atts.value = data.atts ?? []
+      persons.value = ensureArray<ProjectPersonRow>(data.projectManagePersons)
+      priceChanges.value = ensureArray<ProjectPriceChangeRow>(data.projectPriceChanges)
+      outputs.value = ensureArray<ProjectOutputRow>(data.outputLists)
+      materials.value = ensureArray<ProjectMaterialRow>(data.materialCostLists)
+      atts.value = ensureArray<ProjectAttachmentRow>(data.atts)
       if (form.province) await loadCities(form.province, true)
       if (token !== loadToken) return
       // 汇总卡片（冻结 + 开累产值统计）随项目加载，旧 Detail.vue:2225-2228、2622-2639

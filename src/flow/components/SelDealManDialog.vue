@@ -8,6 +8,7 @@ import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaOrgTree from '@/components/org/OaOrgTree.vue'
+import { ensureArray } from '@/core/utils/safeArray'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
 import type { OrgTreeNode } from '@/api/sys/org'
 
@@ -50,7 +51,7 @@ async function loadStaffs() {
       state: 1,
       deleteMark: 0
     })
-    staffList.value = res?.list ?? []
+    staffList.value = ensureArray<StaffItem>(res?.list)
   } catch {
     staffList.value = []
   } finally {

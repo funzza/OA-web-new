@@ -56,7 +56,7 @@ async function loadData() {
   try {
     const res = await pageAttenRecordApi({ ...param })
     const pageInfo = res?.pageInfo
-    const rows = pageInfo?.list ?? []
+    const rows = Array.isArray(pageInfo?.list) ? pageInfo.list : []
     // 页内序号回填（旧 :229-231）
     list.value = rows.map((row, idx) => ({ ...row, ordNum: idx + 1 }))
     total.value = toSafeNumber(pageInfo?.total)

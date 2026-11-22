@@ -17,6 +17,7 @@ import type { UploadedFileItem } from '@/api/file'
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
+import { ensureArray } from '@/core/utils/safeArray'
 import { printWithFallback } from '@/core/lodop'
 import type { FlowSectionItem } from '@/flow/types'
 import { FIN_PAY_DEPOSIT_TYPE, type FinPayFormModel } from '../types'
@@ -24,6 +25,7 @@ import {
   buildFinPayPayload,
   createInitialFinPayForm,
   normalizeAttachFileType,
+  validateFinPaySave,
   validateFinPaySubmit
 } from './finPayStayPure'
 import {
@@ -153,7 +155,7 @@ export function useFinancialInvitationForm() {
       const finPay = detail.finPay || {}
       // 详情合并守卫（旧 getDetail :694-703：仅合并表单已声明键）
       mergeDetailFields(form, wfBaseMsg, finPay)
-      attachFiles.value = (detail.attachs || []).map(normalizeAttachFileType)
+      attachFiles.value = ensureArray<UploadedFileItem>(detail.attachs).map(normalizeAttachFileType)
       form.applyDate = formatDateStr(form.applyDate)
       // 详情回填后按回填值类型确定合同备案的多选/单选语义（复刻旧 :168 类型相关行为）
       contantIsArray.value = Array.isArray(form.contant)
@@ -175,6 +177,15 @@ export function useFinancialInvitationForm() {
     }
   }
 
+  function checkFormBeforeSave(): boolean {
+    const result = validateFinPaySave(form)
+    if (!result.valid) {
+      ElMessage.warning(result.message)
+      return false
+    }
+    return true
+  }
+
   function checkFormBeforeSubmit(): boolean {
     const result = validateFinPaySubmit(form)
     if (!result.valid) {
@@ -184,9 +195,10 @@ export function useFinancialInvitationForm() {
     return true
   }
 
-  /** 保存流程（旧 onSave :935-961：校验被整体注释，保存不跑字段校验） */
+  /** 保存流程（LI-080：前置校验申请金额非空且为有效数值，避免后端 500 NPE） */
   const handleSave = () =>
     actionController.saveProcess({
+      validate: checkFormBeforeSave,
       onSave: async () => {
         const newInstId = await saveFinPayApi(buildFinPayPayload(form, attachFiles.value))
         if (newInstId) form.wfInstId = newInstId as string

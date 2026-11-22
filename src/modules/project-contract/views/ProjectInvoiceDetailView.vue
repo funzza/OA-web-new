@@ -47,7 +47,7 @@ async function loadList() {
     const res = await pageInvoiceApi(
       buildInvoiceQueryParams(queryForm.value, conbookId.value, pageNo.value, pageSize.value)
     )
-    list.value = res?.list ?? []
+    list.value = Array.isArray(res?.list) ? res.list : []
     total.value = toNumber(res?.total)
   } catch {
     list.value = []

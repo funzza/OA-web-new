@@ -54,7 +54,9 @@ const exporting = ref(false)
 const pageNo = ref(1)
 const tripPage = ref<TripPageResult | null>(null)
 
-const detailList = computed(() => tripPage.value?.pageInfo?.list ?? [])
+const detailList = computed(() =>
+  Array.isArray(tripPage.value?.pageInfo?.list) ? tripPage.value.pageInfo.list : []
+)
 const total = computed(() => tripPage.value?.pageInfo?.total ?? 0)
 
 /** 累计天数汇总栏（旧 :66-69：值可能为空，展示空字符串而非 undefined） */

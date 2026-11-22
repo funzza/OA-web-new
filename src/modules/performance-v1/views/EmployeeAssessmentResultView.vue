@@ -269,7 +269,7 @@ async function fetchData(): Promise<void> {
   try {
     const params = buildQueryParams(queryForm, selectedMonth.value)
     const res = await pageEmployeeAssessmentResult(params)
-    resultList.value = res?.list ?? []
+    resultList.value = Array.isArray(res?.list) ? res.list : []
     total.value = res?.total ? res.total : 0
     // 姓名定位模式：查询成功且返回非空时，把筛选栏同步为首条员工实际周期/评价方式。
     // 仅在首页同步，翻页不重复同步；只赋值不二次查询，避免循环（旧 :284-286）。

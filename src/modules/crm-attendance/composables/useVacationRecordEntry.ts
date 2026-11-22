@@ -145,7 +145,7 @@ export function useVacationRecordEntry<
     loading.value = true
     try {
       const page = await config.fetchPage({ ...params })
-      const rows = page.list ?? []
+      const rows = Array.isArray(page.list) ? page.list : []
       // 页内序号回填（旧各页 JS i+1）；行数据整体替换，无原地变更
       list.value = rows.map((row, idx) => Object.assign({}, row, { index: idx + 1 }))
       total.value = toSafeNumber(page.total)

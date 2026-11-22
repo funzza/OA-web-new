@@ -54,7 +54,7 @@ function fillForm(row: ConbookTakeItem) {
     payee: String(row.payee ?? ''),
     remark: String(row.remark ?? '')
   })
-  attachs.value = (row.attach ?? []).map((item) => ({ ...item }))
+  attachs.value = (Array.isArray(row.attach) ? row.attach : []).map((item) => ({ ...item }))
 }
 
 /**
@@ -77,7 +77,7 @@ watch(
       void getTakeApi({ id: props.row.takeId })
         .then((detail) => {
           if (token !== detailToken) return
-          attachs.value = detail?.attach ?? []
+          attachs.value = Array.isArray(detail?.attach) ? detail.attach : []
         })
         .catch(() => {
           if (token !== detailToken) return

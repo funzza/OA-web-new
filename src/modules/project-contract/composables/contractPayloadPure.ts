@@ -112,8 +112,8 @@ export function buildContractSavePayload(
     contractDate: form.contractDate,
     registerName: form.registerName,
     fileIds: getFileIdsFromAttachs(attachs),
-    species: extras.species ?? [],
-    otherSpecies: extras.otherSpecies ?? []
+    species: Array.isArray(extras.species) ? extras.species : [],
+    otherSpecies: Array.isArray(extras.otherSpecies) ? extras.otherSpecies : []
   }
 }
 
@@ -179,7 +179,7 @@ export function decorateConbookRows(
   pageSize: number
 ): ConbookRowItem[] {
   return rows.map((row, index) => {
-    const species = row.species ?? []
+    const species = Array.isArray(row.species) ? row.species : []
     return {
       ...row,
       orderNum: (pageNo - 1) * pageSize + index + 1,

@@ -37,7 +37,9 @@ export function setupAppHttpHooks(router: Router): void {
         void auth.logout(false)
         const current = router.currentRoute.value.fullPath
         const redirectQuery =
-          current && !current.startsWith('/auth') ? `?redirect=${encodeURIComponent(current)}` : ''
+          current && current !== '/' && !current.startsWith('/auth')
+            ? `?redirect=${encodeURIComponent(current)}`
+            : ''
         void router.push(`/auth/login${redirectQuery}`)
       } catch {
         // 容错兜底

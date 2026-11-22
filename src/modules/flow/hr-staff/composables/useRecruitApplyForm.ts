@@ -313,7 +313,7 @@ export function useRecruitApplyForm() {
     const detail = await getRecruitInfoApi(wfInstId)
     const recruitExtend = detail?.recruitExtend ?? {}
     const wfBaseMsg = detail?.wfBaseMsg ?? {}
-    attaches.value = detail?.attaches ?? []
+    attaches.value = Array.isArray(detail?.attaches) ? detail.attaches : []
 
     mergeFormValues(form, wfBaseMsg)
     mergeFormValues(form, recruitExtend)

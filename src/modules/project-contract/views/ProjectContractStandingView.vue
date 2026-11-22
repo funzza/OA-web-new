@@ -79,9 +79,13 @@ async function loadList() {
       })
     )
     const pageInfo = res?.pageInfo
-    list.value = decorateContractRows(pageInfo?.list ?? [], pageNo.value, pageSize.value)
+    list.value = decorateContractRows(
+      Array.isArray(pageInfo?.list) ? pageInfo.list : [],
+      pageNo.value,
+      pageSize.value
+    )
     total.value = toNumber(pageInfo?.total)
-    summaryItems.value = res?.sunContractData ?? []
+    summaryItems.value = Array.isArray(res?.sunContractData) ? res.sunContractData : []
   } catch {
     // LI-172：stm_project_contract 金额列异常时后端映射抛异常，必须稳健空态降级 + 错误提示
     list.value = []

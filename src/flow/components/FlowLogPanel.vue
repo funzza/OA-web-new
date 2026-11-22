@@ -7,6 +7,7 @@
 
 import { ref, watch, onMounted } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
+import { ensureArray } from '@/core/utils/safeArray'
 import { pageProcTaskLogApi, type FlowTaskLogItem } from '@/api/flow/inst'
 
 const props = withDefaults(
@@ -39,7 +40,7 @@ async function loadData() {
       pageNo: pageNo.value,
       pageSize: pageSize.value
     })
-    list.value = res?.list ?? []
+    list.value = ensureArray<FlowTaskLogItem>(res?.list)
     total.value = res?.total ?? 0
   } catch {
     list.value = []

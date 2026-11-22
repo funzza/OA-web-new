@@ -66,7 +66,9 @@ const detailPage = ref<PageResult<AttenAllegeStatItem> | null>(null)
 const trendList = ref<AttenAllegeTrendItem[]>([])
 const orgList = ref<AttenAllegeTimesItem[]>([])
 
-const detailList = computed(() => detailPage.value?.list ?? [])
+const detailList = computed(() =>
+  Array.isArray(detailPage.value?.list) ? detailPage.value.list : []
+)
 const total = computed(() => detailPage.value?.total ?? 0)
 
 /** 走势/占比图 option（空数据 undefined → OaChart 空态，等价旧 v-if 长度判断） */

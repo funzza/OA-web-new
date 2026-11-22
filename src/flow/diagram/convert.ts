@@ -9,11 +9,13 @@
  * - 严守 D18 颜色门禁：本文件零硬编码色值，统一走 CSS 变量令牌
  */
 
+import { ensureArray } from '@/core/utils/safeArray'
 import {
   ActState,
   ActType,
   type InstActInfo,
   type InstFlowData,
+  type InstMoveInfo,
   type LfEdge,
   type LfGraphData,
   type LfNode,
@@ -145,8 +147,8 @@ export function actStateStyle(actState: number): {
 export function instFlowToGraphData(data?: InstFlowData | null): LfGraphData {
   if (!data?.flowInfo) return { nodes: [], edges: [] }
 
-  const acts = data.flowInfo.actInfos ?? []
-  const moves = data.flowInfo.moveInfos ?? []
+  const acts = ensureArray<InstActInfo>(data.flowInfo.actInfos)
+  const moves = ensureArray<InstMoveInfo>(data.flowInfo.moveInfos)
   if (acts.length === 0) return { nodes: [], edges: [] }
 
   // 1. 构建邻接表与入度统计

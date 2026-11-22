@@ -14,6 +14,7 @@ import { adminSignParcelApi, type ParcelReceiveItem } from '@/api/administrator'
 import {
   buildAdminSignPayload,
   createParcelTakeOutForm,
+  normalizePayType,
   readPickedStaff,
   validateAdminSignForm
 } from '../composables/administratorPure'
@@ -66,7 +67,7 @@ watch(
       form.seqId = row.parcelId ?? null
       form.expressNumber = row.expressNumber ?? ''
       form.owner = row.owner ?? ''
-      form.payType = row.payType ?? ''
+      form.payType = normalizePayType(row.payType)
       form.payer = row.payer ?? ''
       form.remark = row.remark ?? ''
     }
@@ -139,7 +140,7 @@ async function handleSubmit() {
           <el-button type="primary" @click="handleOpenStaffPicker">选择取件人</el-button>
         </div>
       </el-form-item>
-      <el-form-item label="付费模式：">
+      <el-form-item label="付费模式：" required>
         <el-select v-model="form.payType" placeholder="寄付/到付..." class="full-width">
           <el-option
             v-for="item in PAY_TYPE_OPTIONS"

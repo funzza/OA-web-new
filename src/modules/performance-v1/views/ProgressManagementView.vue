@@ -110,7 +110,7 @@ async function loadList(): Promise<void> {
   loading.value = true
   try {
     const res = await getExaminer(queryForm)
-    list.value = res?.list ?? []
+    list.value = Array.isArray(res?.list) ? res.list : []
     total.value = Number(res?.total ?? 0)
   } finally {
     loading.value = false

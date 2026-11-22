@@ -54,13 +54,21 @@ export function validateAmountForSubmit(amount: string | number | null | undefin
   return validateAmountForSave(amount)
 }
 
+/** 将日期值（支持数字与纯数字串毫秒时间戳、日期串）解析为 Date 对象（LI-078） */
+function parseDateValue(dateValue: number | string): Date {
+  if (typeof dateValue === 'number') return new Date(dateValue)
+  const trimmed = dateValue.trim()
+  return /^-?\d+$/.test(trimmed) ? new Date(Number(trimmed)) : new Date(trimmed)
+}
+
 /** 将单个日期值格式化为毫秒时间戳 */
 export function formatExpenseDateForSubmission(
   dateValue: number | string | null | undefined
 ): number {
   if (dateValue === null || dateValue === undefined || dateValue === '') return 0
   if (typeof dateValue === 'number') return Number.isFinite(dateValue) ? dateValue : 0
-  const time = new Date(dateValue).getTime()
+  if (dateValue.trim() === '') return 0
+  const time = parseDateValue(dateValue).getTime()
   return Number.isNaN(time) ? 0 : time
 }
 
@@ -74,11 +82,14 @@ export function formatItemsForSubmission(
   }))
 }
 
-/** 日期显示规范化为 YYYY-MM-DD（自动过滤 0 与 1970-01-01 纪元零值） */
+/** 日期显示规范化为 YYYY-MM-DD（自动过滤 0 与 1970-01-01 纪元零值；兼容纯数字串时间戳） */
 export function normalizeDateDisplay(dateValue: number | string | null | undefined): string {
   if (!dateValue) return ''
-  if (typeof dateValue === 'string' && dateValue.trim().startsWith('1970-01-01')) return ''
-  const d = new Date(typeof dateValue === 'number' ? dateValue : String(dateValue))
+  if (typeof dateValue === 'string') {
+    const trimmed = dateValue.trim()
+    if (!trimmed || trimmed.startsWith('1970-01-01')) return ''
+  }
+  const d = parseDateValue(dateValue)
   if (Number.isNaN(d.getTime())) return String(dateValue)
   if (d.getTime() === 0) return ''
   const y = d.getFullYear()
@@ -87,14 +98,16 @@ export function normalizeDateDisplay(dateValue: number | string | null | undefin
   return `${y}-${m}-${day}`
 }
 
-/** 发票核验状态映射纯函数 */
+/** 发票核验状态映射纯函数（LI-078：防御 Jackson null->""，仅布尔值消费 requiredVerification） */
 export function mapInvoiceVerificationStatus(invoice: {
-  manualVerificationRequired?: boolean
-  requiredVerification?: boolean
+  manualVerificationRequired?: boolean | string
+  requiredVerification?: boolean | string
   verificationResult?: string
 }): InvoiceStatus {
-  if (invoice.manualVerificationRequired) return { icon: 'el-icon-warning', type: 'warning' }
-  if (invoice.requiredVerification !== undefined && invoice.requiredVerification !== null) {
+  if (invoice.manualVerificationRequired === true) {
+    return { icon: 'el-icon-warning', type: 'warning' }
+  }
+  if (typeof invoice.requiredVerification === 'boolean') {
     return !invoice.requiredVerification
       ? { icon: 'el-icon-error', type: 'danger' }
       : { icon: 'el-icon-success', type: 'success' }
@@ -327,69 +340,73 @@ export function normalizeReimburseDetailItems(rawItems: ReimbursementItemDto[]):
 } {
   const mergedInvoicesMap = new Map<string | number, ReimburseInvoiceItem>()
 
-  const normalizedItems: ReimbursementItemModel[] = (rawItems || []).map((rawItem, index) => {
-    let rowAllocated = 0
-    const rawInvoices = rawItem.reimbursementInvoices || []
-    const invoiceBindings: ReimburseInvoiceBinding[] = []
+  const normalizedItems: ReimbursementItemModel[] = (Array.isArray(rawItems) ? rawItems : []).map(
+    (rawItem, index) => {
+      let rowAllocated = 0
+      const rawInvoices = Array.isArray(rawItem.reimbursementInvoices)
+        ? rawItem.reimbursementInvoices
+        : []
+      const invoiceBindings: ReimburseInvoiceBinding[] = []
 
-    rawInvoices.forEach((inv) => {
-      const status = mapInvoiceVerificationStatus(inv)
-      const usedAmount = Number(inv.amountUsed) || 0
-      rowAllocated = addAmount(rowAllocated, usedAmount)
+      rawInvoices.forEach((inv) => {
+        const status = mapInvoiceVerificationStatus(inv)
+        const usedAmount = Number(inv.amountUsed) || 0
+        rowAllocated = addAmount(rowAllocated, usedAmount)
 
-      const binding: ReimburseInvoiceBinding = {
-        ...inv,
-        fileId: inv.fileId,
-        consumptionType: String(inv.consumptionType || ''),
-        fileName: String(inv.fileName || ''),
-        amountTotal: inv.amountTotal || 0,
-        allocatedAmount: usedAmount,
-        invoiceNumber: inv.invoiceNumber,
-        status,
-        verificationStatus: inv.verificationStatus === true,
-        verificationResultMsg: inv.verificationResultMsg || inv.verificationResult,
-        manualVerificationRequired: inv.manualVerificationRequired || false,
-        fullAllocated: usedAmount === Number(inv.amountTotal)
-      }
-      invoiceBindings.push(binding)
-
-      const existing = mergedInvoicesMap.get(inv.fileId)
-      if (existing) {
-        existing.allocatedAmount = addAmount(existing.allocatedAmount || 0, usedAmount)
-      } else {
-        mergedInvoicesMap.set(inv.fileId, {
+        const binding: ReimburseInvoiceBinding = {
           ...inv,
           fileId: inv.fileId,
-          status,
-          verificationResultMsg: inv.verificationResultMsg || inv.verificationResult,
-          verificationStatus: inv.verificationStatus === true,
-          manualVerificationRequired: inv.manualVerificationRequired || false,
+          consumptionType: String(inv.consumptionType || ''),
+          fileName: String(inv.fileName || ''),
+          amountTotal: inv.amountTotal || 0,
           allocatedAmount: usedAmount,
-          checked: false
-        })
-      }
-    })
+          invoiceNumber: inv.invoiceNumber,
+          status,
+          verificationStatus: inv.verificationStatus === true,
+          verificationResultMsg: inv.verificationResultMsg || inv.verificationResult,
+          manualVerificationRequired: inv.manualVerificationRequired || false,
+          fullAllocated: usedAmount === Number(inv.amountTotal)
+        }
+        invoiceBindings.push(binding)
 
-    const rowAmount = Number(rawItem.amount) || 0
-    const normalizedExpenseDate = normalizeDateDisplay(rawItem.expenseDate)
-    return {
-      id: String(rawItem.id || rawItem.itemId || `item_${Date.now()}_${index}`),
-      itemId: rawItem.itemId,
-      wfInstId: rawItem.wfInstId,
-      expenseType: rawItem.expenseType ?? null,
-      haveInvoice: Number(rawItem.haveInvoice) === 0 ? 0 : 1,
-      amount: rawItem.amount ?? null,
-      expenseDate: normalizedExpenseDate || null,
-      description: rawItem.description ?? null,
-      voucherFiles: rawItem.voucherFiles || [],
-      allocatedAmount: rowAllocated,
-      fullAllocated: rowAllocated >= rowAmount && rowAmount > 0,
-      invoiceBindings,
-      relevanceTripFlow: rawItem.relevanceTripFlow,
-      relevanceTripFlowTitle: rawItem.relevanceTripFlowTitle,
-      relevanceTripDays: rawItem.relevanceTripDays
+        const existing = mergedInvoicesMap.get(inv.fileId)
+        if (existing) {
+          existing.allocatedAmount = addAmount(existing.allocatedAmount || 0, usedAmount)
+        } else {
+          mergedInvoicesMap.set(inv.fileId, {
+            ...inv,
+            fileId: inv.fileId,
+            status,
+            verificationResultMsg: inv.verificationResultMsg || inv.verificationResult,
+            verificationStatus: inv.verificationStatus === true,
+            manualVerificationRequired: inv.manualVerificationRequired || false,
+            allocatedAmount: usedAmount,
+            checked: false
+          })
+        }
+      })
+
+      const rowAmount = Number(rawItem.amount) || 0
+      const normalizedExpenseDate = normalizeDateDisplay(rawItem.expenseDate)
+      return {
+        id: String(rawItem.id || rawItem.itemId || `item_${Date.now()}_${index}`),
+        itemId: rawItem.itemId,
+        wfInstId: rawItem.wfInstId,
+        expenseType: rawItem.expenseType ?? null,
+        haveInvoice: Number(rawItem.haveInvoice) === 0 ? 0 : 1,
+        amount: rawItem.amount ?? null,
+        expenseDate: normalizedExpenseDate || null,
+        description: rawItem.description ?? null,
+        voucherFiles: Array.isArray(rawItem.voucherFiles) ? rawItem.voucherFiles : [],
+        allocatedAmount: rowAllocated,
+        fullAllocated: rowAllocated >= rowAmount && rowAmount > 0,
+        invoiceBindings,
+        relevanceTripFlow: rawItem.relevanceTripFlow,
+        relevanceTripFlowTitle: rawItem.relevanceTripFlowTitle,
+        relevanceTripDays: rawItem.relevanceTripDays
+      }
     }
-  })
+  )
 
   const invoices: ReimburseInvoiceItem[] = Array.from(mergedInvoicesMap.values()).map((inv) => {
     const total = Number(inv.amountTotal) || 0

@@ -139,7 +139,7 @@ export function usePrivateCarUseForm() {
       try {
         const res = await getPrivateCarUseApi(String(wfInstId))
         base.assignDetail(form, res, ENTITY_KEY)
-        if (res.attaches) attaches.value = res.attaches
+        attaches.value = Array.isArray(res.attaches) ? res.attaches : []
 
         // 日期展示格式化（旧 :794-795）
         form.applyDate = formatDateDisplay(form.applyDate)

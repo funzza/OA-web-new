@@ -43,15 +43,21 @@ const msgDetail = ref<MsgDetailItem>({})
 
 /** 信息详情的正文与附件（旧 :18 与 :20-29） */
 const infoBody = computed(() => infoDetail.value?.info?.infoDetail || '')
-const infoAttachments = computed<UploadedFileItem[]>(() => infoDetail.value?.fileInfos ?? [])
+const infoAttachments = computed<UploadedFileItem[]>(() =>
+  Array.isArray(infoDetail.value?.fileInfos) ? infoDetail.value.fileInfos : []
+)
 
 /** 模板详情的正文与附件（旧 :34 与 :36-45） */
 const modBody = computed(() => modDetail.value?.infoDetail || '')
-const modAttachments = computed<UploadedFileItem[]>(() => modDetail.value?.attachs ?? [])
+const modAttachments = computed<UploadedFileItem[]>(() =>
+  Array.isArray(modDetail.value?.attachs) ? modDetail.value.attachs : []
+)
 
 /** 寻呼详情的正文与附件（旧 :58 与 :60-69） */
 const msgBody = computed(() => msgDetail.value?.msgDetail || '')
-const msgAttachments = computed<UploadedFileItem[]>(() => msgDetail.value?.attachs ?? [])
+const msgAttachments = computed<UploadedFileItem[]>(() =>
+  Array.isArray(msgDetail.value?.attachs) ? msgDetail.value.attachs : []
+)
 
 async function init() {
   // T-0062：入口先全量重置三个模式的详情数据，杜绝跨模式切换或接口异常时的旧数据残留

@@ -190,7 +190,9 @@ export function formatBigCateTitle(
 ): string {
   if (bigCate === null || bigCate === undefined || bigCate === '') return '信息列表'
   const key = String(bigCate)
-  const matched = (dictItems ?? []).find((item) => String(item.keyValue) === key)
+  const matched = (Array.isArray(dictItems) ? dictItems : []).find(
+    (item) => String(item.keyValue) === key
+  )
   return matched?.valueName ? String(matched.valueName) : '信息列表'
 }
 

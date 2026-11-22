@@ -261,8 +261,8 @@ export function useReimburseForm() {
           invoicesHook.manualVerificationInvoiceCount.value =
             res.reimbursement.manualVerificationInvoiceCount || 0
         }
-        if (res.attaches) attaches.value = res.attaches
-        if (res.reimbursementItems) {
+        attaches.value = Array.isArray(res.attaches) ? res.attaches : []
+        if (Array.isArray(res.reimbursementItems)) {
           const converted = normalizeReimburseDetailItems(res.reimbursementItems)
           reimbursementItems.value = converted.items
           invoicesHook.invoices.value = converted.invoices

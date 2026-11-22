@@ -936,7 +936,7 @@ describe('T-0026 视图：个人收件（/administrator/MyReceive）', () => {
     wrapper.unmount()
   })
 
-  it('确认取出：弹窗确认后提交 client/sign', async () => {
+  it('确认取出：未选付费模式拦截（LI-079），选择后弹窗确认并提交 client/sign', async () => {
     const wrapper = mount(MyReceiveView, mountOptions())
     await flushPromises()
 
@@ -945,9 +945,15 @@ describe('T-0026 视图：个人收件（/administrator/MyReceive）', () => {
     const dialog = wrapper.findComponent({ name: 'MyReceiveSignDialog' })
     expect(dialog.props('modelValue')).toBe(true)
 
+    // 未选付费模式时前置拦截，避免后端 Integer.parseInt 500
+    await clickDialogButton('确定')
+    expect(ElMessage.warning).toHaveBeenCalledWith('请选择付费模式')
+    expect(clientSignMock).not.toHaveBeenCalled()
+
+    await setDialogSelectValue('寄付/到付...', 0)
     await clickDialogButton('确定')
     expect(ElMessageBox.confirm).toHaveBeenCalled()
-    expect(clientSignMock).toHaveBeenCalledWith(expect.objectContaining({ seqId: 501 }))
+    expect(clientSignMock).toHaveBeenCalledWith(expect.objectContaining({ seqId: 501, payType: 0 }))
     expect(ElMessage.success).toHaveBeenCalledWith('取出成功')
     expect(dialog.props('modelValue')).toBe(false)
     wrapper.unmount()

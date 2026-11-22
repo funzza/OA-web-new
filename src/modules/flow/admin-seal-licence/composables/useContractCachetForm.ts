@@ -14,15 +14,17 @@ import { useAuthStore } from '@/stores/auth'
 import {
   getPccrecordInfoApi,
   savePccrecordApi,
-  submitPccrecordApi
+  submitPccrecordApi,
+  type PccRecordAttachItem
 } from '@/api/flow/admin-seal-licence'
+import { ensureArray } from '@/core/utils/safeArray'
 import type { BuildProjectItem } from '@/api/project/build'
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
 import type { FlowSectionItem } from '@/flow/types'
-import type { PccRecordFormData, UploadedFileItem } from '../types'
+import type { PccRecordFormData } from '../types'
 import { getTodayDateStr } from '../utils/date'
 import {
   applyPccRecordDetail,
@@ -51,7 +53,7 @@ export function useContractCachetForm() {
 
   const switchType = ref(1)
   const opinion = ref('')
-  const attachs = ref<UploadedFileItem[]>([])
+  const attachs = ref<PccRecordAttachItem[]>([])
   const showProjectModal = ref(false)
   /** 万元一次性提示标志（旧 :251 hasShowProjectPrice） */
   const hasShowProjectPriceTip = ref(false)
@@ -154,7 +156,7 @@ export function useContractCachetForm() {
     if (instId && Number(instId) > 0) {
       form.wfInstId = instId as string
       const detail = await getPccrecordInfoApi(instId as string)
-      attachs.value = detail?.fileInfos || []
+      attachs.value = ensureArray<PccRecordAttachItem>(detail?.fileInfos)
       applyPccRecordDetail(form, detail)
     } else {
       form.wfId = (route.query.wfId as string) || ''

@@ -121,10 +121,12 @@ export function useMyVacation() {
         pageNo: clampPageNo(leaveTab.value.pageNo),
         pageSize: 10
       })
-      const rows: VacationFlowRecordItem[] = (page.list ?? []).map((row, idx) => ({
-        ...row,
-        index: idx + 1
-      }))
+      const rows: VacationFlowRecordItem[] = (Array.isArray(page.list) ? page.list : []).map(
+        (row, idx) => ({
+          ...row,
+          index: idx + 1
+        })
+      )
       leaveTab.value.list = rows
       leaveTab.value.total = toSafeNumber(page.total)
       leaveTab.value.pages = toSafeNumber(page.pages)
@@ -141,10 +143,12 @@ export function useMyVacation() {
         pageNo: clampPageNo(vacationTab.value.pageNo),
         pageSize: 10
       })
-      const rows: HolidayRecordItem[] = (page.list ?? []).map((row, idx) => ({
-        ...row,
-        index: idx + 1
-      }))
+      const rows: HolidayRecordItem[] = (Array.isArray(page.list) ? page.list : []).map(
+        (row, idx) => ({
+          ...row,
+          index: idx + 1
+        })
+      )
       vacationTab.value.list = rows
       vacationTab.value.total = toSafeNumber(page.total)
       vacationTab.value.pages = toSafeNumber(page.pages)
@@ -165,11 +169,13 @@ export function useMyVacation() {
         pageNo: clampPageNo(resumptionTab.value.pageNo),
         pageSize: 10
       })
-      const rows: ResumptionFromLeaveItem[] = (page.list ?? []).map((row, idx) => ({
-        ...row,
-        index: idx + 1,
-        typeName: holidayTypeNames.value.get(String(row.type)) ?? String(row.type ?? '')
-      }))
+      const rows: ResumptionFromLeaveItem[] = (Array.isArray(page.list) ? page.list : []).map(
+        (row, idx) => ({
+          ...row,
+          index: idx + 1,
+          typeName: holidayTypeNames.value.get(String(row.type)) ?? String(row.type ?? '')
+        })
+      )
       resumptionTab.value.list = rows
       resumptionTab.value.total = toSafeNumber(page.total)
       resumptionTab.value.pages = toSafeNumber(page.pages)

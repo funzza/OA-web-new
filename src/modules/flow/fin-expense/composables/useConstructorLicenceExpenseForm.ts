@@ -180,14 +180,14 @@ export function useConstructorLicenceExpenseForm() {
     // 按 D17.1「消除错显的纯前端最小修复」接纳，不改变业务规则。
     form.applyDate = formatDateDisplay(form.applyDate)
     licenceRecords.value = normalizeRecords(res?.records)
-    if (res?.attaches) attaches.value = res.attaches
+    attaches.value = Array.isArray(res?.attaches) ? res.attaches : []
   }
 
   /** 按 licenceId / idCard 自动带出（旧 :819-871） */
   function applyCostFlow(res: ConstructorLicenceCostFlowResponse | null): void {
     applyOwnerInfo(res?.ownerInfoDto)
     licenceRecords.value = normalizeRecords(res?.records)
-    attaches.value = res?.attaches || []
+    attaches.value = Array.isArray(res?.attaches) ? res.attaches : []
     recalcTotalAmount()
   }
 

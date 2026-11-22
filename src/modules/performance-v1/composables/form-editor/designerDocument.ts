@@ -156,7 +156,7 @@ export function cleanSaveFormPayload<T extends SaveFormPayload>(payload: T): T {
 export function serializeFormJsonContent(doc: VFormDocument): string {
   return JSON.stringify(
     {
-      widgetList: doc.widgetList ?? [],
+      widgetList: Array.isArray(doc.widgetList) ? doc.widgetList : [],
       formConfig: doc.formConfig ?? {}
     },
     null,
@@ -241,32 +241,24 @@ function fieldLabel(widget: VFormWidget): string {
  * 非 table 顶层 widget 与矩阵外嵌套容器一律不展开（收敛结构边界，见核对表能力边界）。
  */
 export function buildStructureTree(doc: VFormDocument | null | undefined): StructureNode[] {
-  const widgetList = (doc?.widgetList ?? []) as VFormWidget[]
+  const widgetList = (Array.isArray(doc?.widgetList) ? doc.widgetList : []) as VFormWidget[]
   const nodes: StructureNode[] = []
   widgetList.forEach((table, tableIndex) => {
     if (table.type !== 'table') return
     const tableChildren: StructureNode[] = []
-    const rows = (table.rows ?? []) as VFormTableRow[]
+    const rows = (Array.isArray(table.rows) ? table.rows : []) as VFormTableRow[]
     rows.forEach((row, rowIndex) => {
       const rowChildren: StructureNode[] = []
-      const cols = (row.cols ?? []) as VFormWidget[]
+      const cols = (Array.isArray(row.cols) ? row.cols : []) as VFormWidget[]
       cols.forEach((cell, colIndex) => {
-        const cellChildren: StructureNode[] = ((cell.widgetList ?? []) as VFormWidget[]).map(
-          (field, fieldIndex) => ({
-            key: pathKey([
-              tableIndex,
-              'rows',
-              rowIndex,
-              'cols',
-              colIndex,
-              'widgetList',
-              fieldIndex
-            ]),
-            kind: 'field' as const,
-            type: field.type,
-            label: fieldLabel(field)
-          })
-        )
+        const cellChildren: StructureNode[] = (
+          (Array.isArray(cell.widgetList) ? cell.widgetList : []) as VFormWidget[]
+        ).map((field, fieldIndex) => ({
+          key: pathKey([tableIndex, 'rows', rowIndex, 'cols', colIndex, 'widgetList', fieldIndex]),
+          kind: 'field' as const,
+          type: field.type,
+          label: fieldLabel(field)
+        }))
         rowChildren.push({
           key: pathKey([tableIndex, 'rows', rowIndex, 'cols', colIndex]),
           kind: 'cell',

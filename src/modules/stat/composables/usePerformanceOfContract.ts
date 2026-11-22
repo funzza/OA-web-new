@@ -126,7 +126,7 @@ export function usePerformanceOfContract() {
   const dateTypeList = ref<DictValueItem[]>([])
 
   const dataPage = ref<PageResult<PerformanceOfContractItem> | null>(null)
-  const dataList = computed(() => dataPage.value?.list ?? [])
+  const dataList = computed(() => (Array.isArray(dataPage.value?.list) ? dataPage.value.list : []))
   const total = computed(() => dataPage.value?.total ?? 0)
   /** 旧 v-if='param.dateMod == 365'（宽松等价） */
   const isByYear = computed(() => Number(range.dateMod.value) === DATE_MOD_BY_YEAR)

@@ -174,7 +174,7 @@ export function summarizeContractByBigCategory(
     '3': { bigType: '3', count: 0, price: 0, invoice: 0, account: 0 },
     '4': { bigType: '4', count: 0, price: 0, invoice: 0, account: 0 }
   }
-  ;(items ?? []).forEach((item) => {
+  ;(Array.isArray(items) ? items : []).forEach((item) => {
     const key = String(item.bigType ?? '')
     if (!result[key]) {
       result[key] = { bigType: key, count: 0, price: 0, invoice: 0, account: 0 }
@@ -203,7 +203,7 @@ export function resolveContractCategoryOptions(
 ): Array<{ label: string; value: string }> {
   const dictKey = BIG_CATEGORY_DICT_KEY[String(bigCategory ?? '')]
   if (!dictKey) return []
-  return (dicts[dictKey] ?? []).map((item) => ({
+  return (Array.isArray(dicts[dictKey]) ? dicts[dictKey] : []).map((item) => ({
     label: String(item.valueName ?? ''),
     value: String(item.keyValue ?? '')
   }))

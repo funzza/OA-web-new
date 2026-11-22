@@ -26,7 +26,9 @@ const { preview, download } = useProjectContractFiles()
 const groups = computed(() =>
   CONTRACT_REGISTER_TYPE_OPTIONS.map((type) => ({
     ...type,
-    contracts: (props.contracts ?? []).filter((item) => String(item.type ?? '') === type.key)
+    contracts: (Array.isArray(props.contracts) ? props.contracts : []).filter(
+      (item) => String(item.type ?? '') === type.key
+    )
   })).filter((group) => group.contracts.length > 0)
 )
 </script>
@@ -42,7 +44,11 @@ const groups = computed(() =>
         <span v-if="(item.fileInfos?.length ?? 0) === 0" class="empty-text"
           >此合同暂未上传附件</span
         >
-        <div v-for="file in item.fileInfos ?? []" :key="String(file.fileId)" class="file-line">
+        <div
+          v-for="file in Array.isArray(item.fileInfos) ? item.fileInfos : []"
+          :key="String(file.fileId)"
+          class="file-line"
+        >
           <span>{{ file.fileName }}</span>
           <el-button link type="primary" @click="preview(file.fileId)">预览</el-button>
           <el-button link type="primary" @click="download(file.fileId)">下载</el-button>

@@ -10,6 +10,7 @@
  *       附件预览/下载上抛父组件统一处理（与 OaAttachmentUpload 同口径）。
  */
 import { computed } from 'vue'
+import { ensureArray } from '@/core/utils/safeArray'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import type { SignAttachItem, SignFlowDetail, SignFlowSigner } from '@/api/signature'
 
@@ -34,11 +35,15 @@ const visible = computed({
 })
 
 /** 签署方列表（旧 SignFlowDetailModal.vue:169-176 signerFields） */
-const signers = computed<SignFlowSigner[]>(() => props.detail?.signers ?? [])
+const signers = computed<SignFlowSigner[]>(() => ensureArray<SignFlowSigner>(props.detail?.signers))
 /** 原件附件（旧 :105 originalAttachList） */
-const originalFiles = computed<SignAttachItem[]>(() => props.detail?.originalAttachList ?? [])
+const originalFiles = computed<SignAttachItem[]>(() =>
+  ensureArray<SignAttachItem>(props.detail?.originalAttachList)
+)
 /** 已签章附件（旧 :119 signedAttachList） */
-const signedFiles = computed<SignAttachItem[]>(() => props.detail?.signedAttachList ?? [])
+const signedFiles = computed<SignAttachItem[]>(() =>
+  ensureArray<SignAttachItem>(props.detail?.signedAttachList)
+)
 
 /** 空值占位（旧模板直接渲染 undefined 为空白，此处归一为 /） */
 function displayText(value: unknown): string {

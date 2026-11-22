@@ -117,7 +117,7 @@ export function useConstructorExpenseForm() {
   async function loadDetail(wfInstId: number | string): Promise<void> {
     const res = await getConstructorExpenseApi(wfInstId)
     base.assignDetail(form, res, 'constructorExpenseExtend')
-    if (res?.attaches) attaches.value = res.attaches
+    attaches.value = Array.isArray(res?.attaches) ? res.attaches : []
     // 详情态 applyDate / hiringDate 为毫秒时间戳，统一格式化为 YYYY-MM-DD
     form.applyDate = formatDateDisplay(form.applyDate)
     form.hiringDate = formatDateDisplay(form.hiringDate)

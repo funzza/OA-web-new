@@ -216,8 +216,59 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
       showError: false,
       skipInterceptor: true,
       preserveResultError: true,
-      showLoading: false
+      showLoading: false,
+      skipAuthRedirect: true
     }
     expect(customConfig.showError).toBe(false)
+    expect(customConfig.skipAuthRedirect).toBe(true)
+  })
+
+  it('LI-088：skipAuthRedirect=true 时 code=1 与 HTTP 401 均不触发 onUnauthorized 与全局弹窗', async () => {
+    setMockAdapter(async () => ({
+      data: { code: CODE_UNAUTHORIZED, message: '未登录' }
+    }))
+    await expect(
+      http.get('/sm/user/getCurrUser', undefined, { showError: false, skipAuthRedirect: true })
+    ).rejects.toThrow(BusinessError)
+    expect(unauthorizedCount).toBe(0)
+    expect(errorNoticeList).toEqual([])
+
+    setMockAdapter(async (config) => {
+      const err = new Error('Request failed with status code 401') as unknown as Record<
+        string,
+        unknown
+      >
+      err.config = config
+      err.response = { status: 401, data: null, config }
+      throw err
+    })
+    await expect(
+      http.get('/sm/user/getCurrUser', undefined, { showError: false, skipAuthRedirect: true })
+    ).rejects.toThrow(BusinessError)
+    expect(unauthorizedCount).toBe(0)
+    expect(errorNoticeList).toEqual([])
+  })
+
+  it('LI-088：并发 HTTP 401 仅触发一次 onUnauthorized 与一次错误提示，消除红框报错风暴', async () => {
+    setMockAdapter(async (config) => {
+      const err = new Error('Request failed with status code 401') as unknown as Record<
+        string,
+        unknown
+      >
+      err.config = config
+      err.response = { status: 401, data: null, config }
+      throw err
+    })
+
+    const [r1, r2, r3] = await Promise.allSettled([
+      http.get('/api/a'),
+      http.get('/api/b'),
+      http.get('/api/c')
+    ])
+    expect(r1.status).toBe('rejected')
+    expect(r2.status).toBe('rejected')
+    expect(r3.status).toBe('rejected')
+    expect(unauthorizedCount).toBe(1)
+    expect(errorNoticeList).toEqual(['登录已失效，请重新登录'])
   })
 })

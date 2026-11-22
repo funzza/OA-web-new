@@ -41,7 +41,7 @@ async function getWord() {
   try {
     const res = await pageOfficialWordApi({ ...query })
     const pageInfo = res?.pageInfo
-    wordList.value = pageInfo?.list ?? []
+    wordList.value = Array.isArray(pageInfo?.list) ? pageInfo.list : []
     total.value = toNumberOrZero(pageInfo?.total)
   } catch {
     wordList.value = []

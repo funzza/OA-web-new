@@ -472,12 +472,17 @@ describe('T-0026 纯函数：快递录入与代签校验（文案对齐后端 @N
     expect(validateParcelEntryForm({ ...validForm, type: 0 }).valid).toBe(true)
   })
 
-  it('validateAdminSignForm：未选取件人时报错', () => {
+  it('validateAdminSignForm：未选取件人或未选付费模式时报错（LI-079）', () => {
     expect(validateAdminSignForm({ outMan: '' })).toEqual({
       valid: false,
       message: '请选择取件人'
     })
-    expect(validateAdminSignForm({ outMan: 7 })).toEqual({ valid: true, message: '' })
+    expect(validateAdminSignForm({ outMan: 7, payType: '' })).toEqual({
+      valid: false,
+      message: '请选择付费模式'
+    })
+    expect(validateAdminSignForm({ outMan: 7, payType: 0 })).toEqual({ valid: true, message: '' })
+    expect(validateAdminSignForm({ outMan: 7, payType: '1' })).toEqual({ valid: true, message: '' })
   })
 })
 

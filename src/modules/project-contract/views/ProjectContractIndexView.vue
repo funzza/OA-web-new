@@ -37,7 +37,7 @@ const sumBidPrice = ref<string | number>('')
 
 const { items: cateDictItems } = useDict('custom', 'projectProperty')
 const cateOptions = computed(() =>
-  (cateDictItems.value ?? []).map((item) => ({
+  (Array.isArray(cateDictItems.value) ? cateDictItems.value : []).map((item) => ({
     label: String(item.valueName ?? ''),
     value: String(item.keyValue ?? '')
   }))
@@ -57,7 +57,7 @@ async function loadList() {
       buildProjectQueryParams(form.value, pageNo.value, pageSize.value)
     )
     const pageInfo = res?.pageInfo
-    list.value = (pageInfo?.list ?? []).map((item, index) => ({
+    list.value = (Array.isArray(pageInfo?.list) ? pageInfo.list : []).map((item, index) => ({
       ...item,
       orderNum: (pageNo.value - 1) * pageSize.value + index + 1
     }))

@@ -86,7 +86,10 @@ async function onEdit(infoModId: number | string | undefined) {
   isEdit.value = true
   try {
     const res = await getInfoModApi(infoModId ?? '')
-    currRowMod.value = { ...(res ?? {}), attachs: res?.attachs ?? [] }
+    currRowMod.value = {
+      ...(res ?? {}),
+      attachs: Array.isArray(res?.attachs) ? res.attachs : []
+    }
   } catch {
     currRowMod.value = { attachs: [] }
   }

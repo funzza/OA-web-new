@@ -178,7 +178,7 @@ onMounted(init)
             v-if="showHolderView"
             v-model:bind-company="bindCompany"
             :holder-info="holderInfo"
-            :licence-list="holderLicenceList ?? []"
+            :licence-list="Array.isArray(holderLicenceList) ? holderLicenceList : []"
             :holder-info-edit="holderInfoEdit"
             :company-list="companyList"
             :holder-id-card="holderInfo.idCard"
