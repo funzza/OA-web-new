@@ -27,15 +27,17 @@ import { useEmployeeEditorOptions } from '@/modules/performance-v2-settings/comp
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-08' }
 
-/** 选项分页信封（axios 风格封套，mapOptionPage 按冻结契约校验） */
-function optionEnvelope(
+/** 真实剥壳分页响应（与 listTemplates / listPersonalSchemes 运行时返回结构完全一致，不含外层 data 封套） */
+function unwrappedOptionPage(
   items: Array<{ id?: number; name?: string; enabledVersionId?: number | null }>
 ): TemplateListData & SchemePageData {
   return {
     items,
+    page: 1,
+    pageSize: 100,
     total: items.length,
-    data: { items, page: 1, pageSize: 100, total: items.length, hasNext: false }
-  } as TemplateListData & SchemePageData
+    hasNext: false
+  }
 }
 
 function flush(): Promise<void> {
@@ -44,8 +46,8 @@ function flush(): Promise<void> {
 
 describe('T-0038 G5 useEmployeeEditorOptions（旧 EmployeeConfigEditor.vue loadOptions :1078-1101）', () => {
   beforeEach(() => {
-    vi.mocked(listTemplates).mockResolvedValue(optionEnvelope([]))
-    vi.mocked(listPersonalSchemes).mockResolvedValue(optionEnvelope([]))
+    vi.mocked(listTemplates).mockResolvedValue(unwrappedOptionPage([]))
+    vi.mocked(listPersonalSchemes).mockResolvedValue(unwrappedOptionPage([]))
     vi.mocked(listPublicationGroups).mockResolvedValue({ items: [] })
     vi.mocked(getOrganizationTree).mockResolvedValue({ orgId: 1 })
   })
@@ -73,10 +75,10 @@ describe('T-0038 G5 useEmployeeEditorOptions（旧 EmployeeConfigEditor.vue load
 
   it('模板/方案选项经冻结契约解析：enabledVersionId 行映射为选项，保留提示行依 savedId 生效', async () => {
     vi.mocked(listTemplates).mockResolvedValue(
-      optionEnvelope([{ id: 1, name: '月度模板', enabledVersionId: 55 }])
+      unwrappedOptionPage([{ id: 1, name: '月度模板', enabledVersionId: 55 }])
     )
     vi.mocked(listPersonalSchemes).mockResolvedValue(
-      optionEnvelope([{ id: 2, name: '销售方案', enabledVersionId: null }])
+      unwrappedOptionPage([{ id: 2, name: '销售方案', enabledVersionId: null }])
     )
     const options = useEmployeeEditorOptions({
       period: () => PERIOD,
@@ -99,6 +101,62 @@ describe('T-0038 G5 useEmployeeEditorOptions（旧 EmployeeConfigEditor.vue load
         selectable: false
       },
       { key: 2, label: '销售方案（本期尚未启用）', value: '__UNAVAILABLE_2__', selectable: false }
+    ])
+  })
+
+  it('W3-10B 回归：真实剥壳响应 { items, page, pageSize, total } 下模板与个人方案均正常解析且 dataInvalid 为 false', async () => {
+    vi.mocked(listTemplates).mockResolvedValue({
+      items: [
+        { id: 10, name: '研发月度考核表', enabledVersionId: 101 },
+        { id: 11, name: '研发草稿模板', enabledVersionId: null }
+      ],
+      page: 1,
+      pageSize: 100,
+      total: 2
+    })
+    vi.mocked(listPersonalSchemes).mockResolvedValue({
+      items: [
+        { id: 20, name: '标准系数方案', enabledVersionId: 201 },
+        { id: 21, name: '未启用方案', enabledVersionId: null }
+      ],
+      page: 1,
+      pageSize: 100,
+      total: 2
+    })
+    const options = useEmployeeEditorOptions({
+      period: () => PERIOD,
+      savedTemplateId: () => null,
+      savedSchemeId: () => null
+    })
+    options.loadAll()
+    await flush()
+
+    expect(options.templateOptionState.value.dataInvalid).toBe(false)
+    expect(options.templateOptionState.value.loadError).toBe(false)
+    expect(options.templateOptionState.value.loadedOnce).toBe(true)
+    expect(options.templateOptionState.value.total).toBe(2)
+    expect(options.templateOptionView.value).toEqual([
+      { key: 10, label: '研发月度考核表', value: 101, selectable: true },
+      {
+        key: 11,
+        label: '研发草稿模板（本期尚未启用）',
+        value: '__UNAVAILABLE_11__',
+        selectable: false
+      }
+    ])
+
+    expect(options.schemeOptionState.value.dataInvalid).toBe(false)
+    expect(options.schemeOptionState.value.loadError).toBe(false)
+    expect(options.schemeOptionState.value.loadedOnce).toBe(true)
+    expect(options.schemeOptionState.value.total).toBe(2)
+    expect(options.schemeOptionView.value).toEqual([
+      { key: 20, label: '标准系数方案', value: 201, selectable: true },
+      {
+        key: 21,
+        label: '未启用方案（本期尚未启用）',
+        value: '__UNAVAILABLE_21__',
+        selectable: false
+      }
     ])
   })
 

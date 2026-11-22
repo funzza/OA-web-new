@@ -69,16 +69,16 @@ export interface UseEmployeeEditorOptionsReturn {
 export function useEmployeeEditorOptions(
   spec: UseEmployeeEditorOptionsSpec
 ): UseEmployeeEditorOptionsReturn {
-  // ===== 模板/个人方案分页选项（复用 useOptionList；保留提示行前缀契约不变） =====
+  // ===== 模板/个人方案分页选项（复用 useOptionList；api 层已剥壳返回分页 data，回包封套供 mapOptionPage 校验） =====
   const templateOptionList = useOptionList({
-    fetchPage: (params) => listTemplates(params),
+    fetchPage: (params) => listTemplates(params).then((data) => ({ data })),
     period: spec.period,
     savedId: spec.savedTemplateId,
     noticeKey: '__bound_template_notice__',
     noticeLabelPrefix: '当前绑定版本 ID '
   })
   const schemeOptionList = useOptionList({
-    fetchPage: (params) => listPersonalSchemes(params),
+    fetchPage: (params) => listPersonalSchemes(params).then((data) => ({ data })),
     period: spec.period,
     savedId: spec.savedSchemeId,
     noticeKey: '__bound_scheme_notice__',
