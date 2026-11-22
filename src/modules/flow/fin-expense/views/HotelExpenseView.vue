@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -29,16 +31,19 @@
       <!-- 区块 01: 申请人与住宿地点 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="申请人信息"
         subtitle="申请人、所在部门与住宿地点"
+        :status="progress.sectionStatus['section-base']"
       >
-        <!-- 旧 :55 部门行内标签为「所在部门：」，经共享组件 orgLabel prop 对齐 -->
         <FinExpenseBaseInfoSection :form="form" org-label="所在部门">
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label required">住宿地点</label>
-              <el-input v-model="form.location" :readonly="!flowState.isFormEdit" />
+              <el-input v-if="flowState.isFormEdit" v-model="form.location" />
+              <div v-else class="ro-val" :class="{ 'is-empty': !form.location }">
+                {{ form.location || '—' }}
+              </div>
             </div>
           </el-col>
         </FinExpenseBaseInfoSection>
@@ -47,9 +52,10 @@
       <!-- 区块 02: 住宿招待信息 -->
       <FlowSection
         id="section-info"
-        number="02"
+        :number="sectionNumberOf('section-info')"
         title="住宿招待信息"
         subtitle="关联项目、住宿安排与费用预估"
+        :status="progress.sectionStatus['section-info']"
       >
         <HotelExpenseInfoSection
           :form="form"
@@ -61,8 +67,14 @@
         />
       </FlowSection>
 
-      <!-- 区块 03: 附件区域（旧 HotelExpense.vue:169 行内标签「附件区域：」） -->
-      <FlowSection id="section-attaches" number="03" title="附件区域" subtitle="住宿凭证或补充单据">
+      <!-- 区块 03: 附件区域 -->
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="住宿凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -70,15 +82,15 @@
         />
       </FlowSection>
 
-      <!-- 流程审批记录（打印态随表单展示） -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <!-- 流程审批记录 -->
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
 
     <!-- 在建项目选择弹窗 -->
@@ -92,24 +104,19 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 招待费-住宿费月结审批视图（T-0052 分片 B）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/HotelExpense.vue
- * 框架用法对齐已验收范本 src/modules/flow/reimburse/views/ReimburseApplyView.vue：
- * FlowShell 三页签外壳 + FlowSection 分节 + 共享基础信息区/项目弹窗/审批记录，
- * 单份模板按 flowState.isFormEdit 切换编辑/只读（AGENTS.md §6）。
- */
-
 import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseProjectSelectDialog from '../components/shared/FinExpenseProjectSelectDialog.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import HotelExpenseInfoSection from '../components/hotel-expense/HotelExpenseInfoSection.vue'
+import {
+  buildFinExpenseSections,
+  computeHotelExpenseProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { useHotelExpenseForm } from '../composables/useHotelExpenseForm'
 
 const {
@@ -137,12 +144,24 @@ const {
   handlePrint
 } = useHotelExpenseForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请人信息', number: '01' },
-  { id: 'section-info', title: '住宿招待信息', number: '02' },
-  { id: 'section-attaches', title: '附件区域', number: '03' },
-  { id: 'section-logs', title: '审批记录', number: '04' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请人信息' },
+  { id: 'section-info', title: '住宿招待信息' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computeHotelExpenseProgress({
+    form,
+    attachCount: attaches.value.length,
+    state: flowState.value
+  })
+)
 
 const instructions = [
   '请填写住宿地点、招待人员、需用房间与入住/离开时间，入住天数由系统自动计算。',
@@ -186,18 +205,31 @@ watch(
   }
 }
 
+.ro-val {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  color: var(--readonly-text);
+  word-break: break-word;
+
+  &.is-empty {
+    color: var(--muted);
+  }
+}
+
 .hotel-attaches {
   width: 100%;
 }
 
-.instructions-wrap {
-  margin-top: 16px;
-
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
-  }
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {

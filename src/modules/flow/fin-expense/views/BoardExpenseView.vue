@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -29,16 +31,19 @@
       <!-- 区块 01: 申请人与用餐地点 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="申请人信息"
         subtitle="申请人、所在部门与用餐地点"
+        :status="progress.sectionStatus['section-base']"
       >
-        <!-- 旧 :55 部门行内标签为「所在部门：」，经共享组件 orgLabel prop 对齐 -->
         <FinExpenseBaseInfoSection :form="form" org-label="所在部门">
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label required">用餐地点</label>
-              <el-input v-model="form.location" :readonly="!flowState.isFormEdit" />
+              <el-input v-if="flowState.isFormEdit" v-model="form.location" />
+              <div v-else class="ro-val" :class="{ 'is-empty': !form.location }">
+                {{ form.location || '—' }}
+              </div>
             </div>
           </el-col>
         </FinExpenseBaseInfoSection>
@@ -47,9 +52,10 @@
       <!-- 区块 02: 签单信息 -->
       <FlowSection
         id="section-info"
-        number="02"
+        :number="sectionNumberOf('section-info')"
         title="签单招待信息"
         subtitle="关联项目、招待安排与费用预估"
+        :status="progress.sectionStatus['section-info']"
       >
         <BoardExpenseInfoSection
           :form="form"
@@ -60,8 +66,14 @@
         />
       </FlowSection>
 
-      <!-- 区块 03: 附件区域（旧 BoardExpense.vue:150 行内标签「附件区域：」） -->
-      <FlowSection id="section-attaches" number="03" title="附件区域" subtitle="用餐凭证或补充单据">
+      <!-- 区块 03: 附件区域 -->
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="用餐凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -69,15 +81,15 @@
         />
       </FlowSection>
 
-      <!-- 流程审批记录（打印态随表单展示） -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <!-- 流程审批记录 -->
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
 
     <!-- 在建项目选择弹窗 -->
@@ -91,24 +103,19 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 招待费-酒店签单审批视图（T-0052 分片 B）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/BoardExpense.vue
- * 框架用法对齐已验收范本 src/modules/flow/reimburse/views/ReimburseApplyView.vue：
- * FlowShell 三页签外壳 + FlowSection 分节 + 共享基础信息区/项目弹窗/审批记录，
- * 单份模板按 flowState.isFormEdit 切换编辑/只读（AGENTS.md §6）。
- */
-
 import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseProjectSelectDialog from '../components/shared/FinExpenseProjectSelectDialog.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import BoardExpenseInfoSection from '../components/board-expense/BoardExpenseInfoSection.vue'
+import {
+  buildFinExpenseSections,
+  computeBoardExpenseProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { useBoardExpenseForm } from '../composables/useBoardExpenseForm'
 
 const {
@@ -135,12 +142,24 @@ const {
   handlePrint
 } = useBoardExpenseForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请人信息', number: '01' },
-  { id: 'section-info', title: '签单招待信息', number: '02' },
-  { id: 'section-attaches', title: '附件区域', number: '03' },
-  { id: 'section-logs', title: '审批记录', number: '04' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请人信息' },
+  { id: 'section-info', title: '签单招待信息' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computeBoardExpenseProgress({
+    form,
+    attachCount: attaches.value.length,
+    state: flowState.value
+  })
+)
 
 const instructions = [
   '请填写用餐地点、招待人员、招待人数与用餐时间，并上传相应的用餐凭证。',
@@ -184,18 +203,31 @@ watch(
   }
 }
 
+.ro-val {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  color: var(--readonly-text);
+  word-break: break-word;
+
+  &.is-empty {
+    color: var(--muted);
+  }
+}
+
 .board-attaches {
   width: 100%;
 }
 
-.instructions-wrap {
-  margin-top: 16px;
-
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
-  }
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {

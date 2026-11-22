@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -26,22 +28,24 @@
       @cancel="handleCancel"
       @print="handlePrint"
     >
-      <!-- 区块 01: 申请信息（旧 :37-68；部门标签旧代码为「所在部门」，故传 org-label） -->
+      <!-- 区块 01: 申请信息 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="申请信息"
         subtitle="申请人及所在部门基本信息"
+        :status="progress.sectionStatus['section-base']"
       >
         <FinExpenseBaseInfoSection :form="form" org-label="所在部门" />
       </FlowSection>
 
-      <!-- 区块 02: 建造师费用信息（旧 :69-117：姓名 / 专业 / 聘用时间 / 开户银行 / 银行账号 / 备注） -->
+      <!-- 区块 02: 建造师费用信息 -->
       <FlowSection
         id="section-constructor"
-        number="02"
+        :number="sectionNumberOf('section-constructor')"
         title="建造师费用信息"
         subtitle="建造师聘用信息与收款账户"
+        :status="progress.sectionStatus['section-constructor']"
       >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
@@ -65,6 +69,7 @@
                 type="date"
                 value-format="YYYY-MM-DD"
                 placeholder=""
+                style="width: 100%"
                 class="full-width"
               />
               <el-input v-else :model-value="form.hiringDate" readonly />
@@ -98,8 +103,14 @@
         </el-row>
       </FlowSection>
 
-      <!-- 区块 03: 附件（旧 :119-137 标签「附件区域」） -->
-      <FlowSection id="section-attaches" number="03" title="附件区域" subtitle="项目凭证或补充单据">
+      <!-- 区块 03: 附件 -->
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="项目凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -107,42 +118,33 @@
         />
       </FlowSection>
 
-      <!-- 流程审批记录（打印态一并输出） -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <!-- 流程审批记录 -->
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li>请依次填写建造师姓名、专业类别、聘用时间与收款银行账户信息。</li>
           <li>银行账号须为 19 位数字，提交前将进行账号合法性校验。</li>
           <li>需要补充凭证时，请在「单据附件」区域上传；附件预览与下载不受流程状态限制。</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
   </div>
 </template>
 
 <script setup lang="ts">
-/**
- * 建造师费用审批视图（T-0052 分片 D）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/ConstructorExpense.vue
- * 单份模板驱动多态：按 flowState.isFormEdit 切换编辑 / 只读（D15）
- * 标签逐字对齐旧模板：流程标题 / 申请人 / 所在部门 / 申请日期 / 姓名 / 专业 /
- * 聘用时间 / 开户银行 / 银行账号 / 备注 / 附件区域。
- * 说明 1：旧页面注册了 ProjectList 但模板从未使用，data.form 亦未声明
- * projectId / projectName（getDetail 读取属未注册响应式属性的旧缺陷），
- * 故不渲染项目选择 UI，仅保留详情回填与载荷透传。
- * 说明 2：旧银行账号用 type="number"（无法输入前导零），新实现改文本输入。
- */
-
 import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
+import {
+  buildFinExpenseSections,
+  computeConstructorExpenseProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { useConstructorExpenseForm } from '../composables/useConstructorExpenseForm'
 
 const {
@@ -165,12 +167,24 @@ const {
   init
 } = useConstructorExpenseForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请信息', number: '01' },
-  { id: 'section-constructor', title: '建造师费用信息', number: '02' },
-  { id: 'section-attaches', title: '附件区域', number: '03' },
-  { id: 'section-logs', title: '审批记录', number: '04' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请信息' },
+  { id: 'section-constructor', title: '建造师费用信息' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computeConstructorExpenseProgress({
+    form,
+    attachCount: attaches.value.length,
+    state: flowState.value
+  })
+)
 
 onMounted(() => {
   init()
@@ -212,7 +226,8 @@ watch(
   }
 }
 
-.full-width {
+.full-width,
+:deep(.el-date-editor.el-input) {
   width: 100%;
 }
 
@@ -220,14 +235,10 @@ watch(
   margin-top: 4px;
 }
 
-.instructions-wrap {
-  margin-top: 16px;
-
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
-  }
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {

@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -27,12 +29,24 @@
       @print="handlePrint"
     >
       <!-- 区块 01: 申请人信息 -->
-      <FlowSection id="section-base" number="01" title="申请人信息" subtitle="申请人及申请日期">
+      <FlowSection
+        id="section-base"
+        :number="sectionNumberOf('section-base')"
+        title="申请人信息"
+        subtitle="申请人及申请日期"
+        :status="progress.sectionStatus['section-base']"
+      >
         <FinExpenseBaseInfoSection :form="form" :show-org="false" />
       </FlowSection>
 
       <!-- 区块 02: 汇出信息 -->
-      <FlowSection id="section-out" number="02" title="汇出" subtitle="转出方账户与金额">
+      <FlowSection
+        id="section-out"
+        :number="sectionNumberOf('section-out')"
+        title="汇出"
+        subtitle="转出方账户与金额"
+        :status="progress.sectionStatus['section-out']"
+      >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
             <div class="field-group">
@@ -76,7 +90,13 @@
       </FlowSection>
 
       <!-- 区块 03: 汇入信息 -->
-      <FlowSection id="section-in" number="03" title="汇入" subtitle="转入方账户与金额">
+      <FlowSection
+        id="section-in"
+        :number="sectionNumberOf('section-in')"
+        title="汇入"
+        subtitle="转入方账户与金额"
+        :status="progress.sectionStatus['section-in']"
+      >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
             <div class="field-group">
@@ -116,7 +136,13 @@
       </FlowSection>
 
       <!-- 区块 04: 用途与备注 -->
-      <FlowSection id="section-purpose" number="04" title="用途与备注" subtitle="资金内转用途说明">
+      <FlowSection
+        id="section-purpose"
+        :number="sectionNumberOf('section-purpose')"
+        title="用途与备注"
+        subtitle="资金内转用途说明"
+        :status="progress.sectionStatus['section-purpose']"
+      >
         <el-row :gutter="16" class="form-row">
           <el-col :span="24">
             <div class="field-group">
@@ -141,7 +167,13 @@
       </FlowSection>
 
       <!-- 区块 05: 附件 -->
-      <FlowSection id="section-attaches" number="05" title="附件区域" subtitle="内转凭证或补充单据">
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="内转凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -149,15 +181,15 @@
         />
       </FlowSection>
 
-      <!-- 流程审批记录 -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <!-- 流程审批记录（仅存在审批记录时展示，编号与右侧导航同步） -->
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
   </div>
 </template>
@@ -166,11 +198,14 @@
 import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
+import {
+  buildFinExpenseSections,
+  computeInterTransferProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { useInterTransferForm } from '../composables/useInterTransferForm'
 
 const {
@@ -193,14 +228,26 @@ const {
   handlePrint
 } = useInterTransferForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请人信息', number: '01' },
-  { id: 'section-out', title: '汇出', number: '02' },
-  { id: 'section-in', title: '汇入', number: '03' },
-  { id: 'section-purpose', title: '用途与备注', number: '04' },
-  { id: 'section-attaches', title: '附件区域', number: '05' },
-  { id: 'section-logs', title: '审批记录', number: '06' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请人信息' },
+  { id: 'section-out', title: '汇出' },
+  { id: 'section-in', title: '汇入' },
+  { id: 'section-purpose', title: '用途与备注' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computeInterTransferProgress({
+    form,
+    attachCount: attaches.value.length,
+    state: flowState.value
+  })
+)
 
 const instructions = [
   '汇出与汇入的金额必须为有效数字，请如实填写。',
@@ -250,14 +297,10 @@ watch(
   margin-top: 4px;
 }
 
-.instructions-wrap {
-  margin-top: 16px;
-
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
-  }
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {

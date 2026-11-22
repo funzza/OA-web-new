@@ -1,13 +1,5 @@
 <template>
   <div class="performance-detail-table">
-    <!-- 屏幕端：小标题与添加按钮（旧 :110-115，添加按钮仅申请编辑态可见） -->
-    <div class="table-header-bar print-none">
-      <span class="table-title">出场人员及费用明细</span>
-      <el-button v-if="basicEditable" link type="primary" size="small" @click="$emit('add-item')">
-        <el-icon><Plus /></el-icon> 添加
-      </el-button>
-    </div>
-
     <!-- 旧 :119 空数据文案取 data.emptyText「没有数据」 -->
     <el-table :data="items" :empty-text="'没有数据'" stripe border size="small" class="items-table">
       <!-- 出场人姓名：仅申请编辑态可输入（旧 :121-124 `v-if='isFormEdit'`） -->
@@ -121,15 +113,14 @@
 
 <script setup lang="ts">
 /**
- * 履约出场审批 · 出场人员及费用明细表（T-0052 分片 C）
+ * 履约出场审批 · 出场人员及费用明细表（T-0052 分片 C / W3-04 P1-6 升级）
  * 对照旧前端：src/views/flow/form/fin_reimbursement/PerformanceOfContract.vue
  *  - 列定义 fields :372-385（12 列）
  *  - 单元格可编辑态：姓名与增删 `v-if='isFormEdit'`（:121-124、:113、:177）；
  *    七项费用 / 小计 / 备注 `v-if='editable && isOprate'`（:126-174）
- *  - 小计与总计计算在 composable 中完成（逻辑与视图分离），本组件只负责录入与展示
+ *  - W3-04 P1-6：移除与 FlowSection 重复的蓝色小标题，将「添加」按钮迁至父视图 FlowSection #extra
  */
 
-import { Plus } from '@element-plus/icons-vue'
 import type { PerformanceOfContractDetailItem } from '../../types'
 
 defineOptions({ name: 'PerformanceDetailTable' })
@@ -150,7 +141,7 @@ withDefaults(
   }
 )
 
-// 明细行增删与小计重算均由父组件编排（逻辑与视图分离）
+// 明细行增删与小计重算均由父组件编排（逻辑与视图分离）；保留 add-item 兼容历史测试事件派发
 defineEmits<{
   (e: 'add-item'): void
   (e: 'remove-item', index: number): void
@@ -163,18 +154,6 @@ defineEmits<{
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.table-header-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  .table-title {
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    color: var(--blue);
-  }
 }
 
 .items-table {

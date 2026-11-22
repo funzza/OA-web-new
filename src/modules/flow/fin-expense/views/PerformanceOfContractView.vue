@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -42,20 +44,21 @@
       <!-- 区块 01: 申请人与部门信息 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="申请信息"
         subtitle="申请人及所在部门基本信息"
+        :status="progress.sectionStatus['section-base']"
       >
-        <!-- 旧 :55 部门行内标签为「所在部门：」，经共享组件 orgLabel prop 对齐 -->
         <FinExpenseBaseInfoSection :form="baseInfoForm" org-label="所在部门" />
       </FlowSection>
 
       <!-- 区块 02: 履约信息 -->
       <FlowSection
         id="section-performance"
-        number="02"
+        :number="sectionNumberOf('section-performance')"
         title="履约信息"
         subtitle="履约事由、履约时间与关联项目"
+        :status="progress.sectionStatus['section-performance']"
       >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
@@ -80,11 +83,7 @@
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label required">履约时间</label>
-              <!--
-                旧 :99 为 b-form-input type="text" 自由文本输入（:disabled="!isFormEdit"），
-                :756 原样透传字符串、后端 stm_performance_of_contract.flow_date 为 String，
-                故不使用日期控件，避免无法输入/回显非 YYYY-MM-DD 的自由文本。
-              -->
+              <!-- 旧 :99 为自由文本输入、后端 flow_date 为 String，故保持文本输入 -->
               <el-input
                 v-model="form.flowDate"
                 :readonly="!flowState.isFormEdit"
@@ -105,7 +104,14 @@
                   readonly
                   class="clickable-input"
                   @click="showProjectModal = true"
-                />
+                >
+                  <template #suffix>
+                    <el-icon class="project-search-icon"><Search /></el-icon>
+                  </template>
+                </el-input>
+                <el-button type="primary" plain size="small" @click="showProjectModal = true">
+                  选择
+                </el-button>
                 <el-button
                   v-if="!isProjectEmpty"
                   link
@@ -116,7 +122,9 @@
                   清空
                 </el-button>
               </div>
-              <el-input v-else :model-value="form.projectName || '-'" readonly />
+              <div v-else class="ro-val" :class="{ 'is-empty': !form.projectName }">
+                {{ form.projectName || '—' }}
+              </div>
             </div>
           </el-col>
         </el-row>
@@ -135,13 +143,26 @@
         </el-row>
       </FlowSection>
 
-      <!-- 区块 03: 出场人员及费用明细 -->
+      <!-- 区块 03: 出场人员及费用明细（添加按钮迁入 #extra，消除子表重复小标题） -->
       <FlowSection
         id="section-details"
-        number="03"
+        :number="sectionNumberOf('section-details')"
         title="出场人员及费用明细"
         subtitle="录入出场人员与各项费用，小计与总计自动汇总"
+        :status="progress.sectionStatus['section-details']"
       >
+        <template #extra>
+          <el-button
+            v-if="detailBasicEditable"
+            type="primary"
+            plain
+            size="small"
+            class="no-print btn-add-detail"
+            @click="addDetailItem"
+          >
+            <el-icon><Plus /></el-icon> 添加
+          </el-button>
+        </template>
         <PerformanceDetailTable
           :items="items"
           :basic-editable="detailBasicEditable"
@@ -152,8 +173,14 @@
         />
       </FlowSection>
 
-      <!-- 区块 04: 附件区域（旧 :185 行内标签「附件区域：」） -->
-      <FlowSection id="section-attaches" number="04" title="附件区域" subtitle="行程票据或补充单据">
+      <!-- 区块 04: 附件区域 -->
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="行程票据或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -162,14 +189,14 @@
       </FlowSection>
 
       <!-- 流程审批记录 -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
 
     <!-- 在建项目选择弹窗 -->
@@ -183,25 +210,22 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 履约出场审批视图（T-0052 分片 C）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/PerformanceOfContract.vue
- * 单份模板按 flowState.isFormEdit 切换编辑/只读；审批态提交走
- * “先 update 落库、再 finishTask 调度”链路（旧 doUpdate → onFinishProc）。
- */
-
 import { computed, onMounted, watch } from 'vue'
+import { Plus, Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import FinExpenseProjectSelectDialog from '../components/shared/FinExpenseProjectSelectDialog.vue'
 import PerformanceDetailTable from '../components/performance-of-contract/PerformanceDetailTable.vue'
 import type { FinExpenseFormBase } from '../types'
 import { isRequiredEmpty } from '../utils/finExpensePure'
+import {
+  buildFinExpenseSections,
+  computePerformanceOfContractProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { usePerformanceOfContractForm } from '../composables/usePerformanceOfContractForm'
 
 const {
@@ -238,10 +262,8 @@ const {
   clearProject
 } = usePerformanceOfContractForm()
 
-/** 关联项目是否未选（旧模板 :88 的 projectId != '' 判定） */
 const isProjectEmpty = computed(() => isRequiredEmpty(form.projectId))
 
-/** 申请人基础信息区展示用表单（新建/编辑态标题取计算值；查看/审批/归档态优先保留后端 wfBaseMsg.wfTitle） */
 const baseInfoForm = computed<FinExpenseFormBase>(() => ({
   ...form,
   wfTitle:
@@ -250,19 +272,32 @@ const baseInfoForm = computed<FinExpenseFormBase>(() => ({
       : form.wfTitle || defWfTitle.value
 }))
 
-/** 履约事由值 → 名称（只读态展示） */
 function causeName(value: string | number): string {
   const opt = causeOptions.find((item) => item.value === value)
   return opt?.text || ''
 }
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请信息', number: '01' },
-  { id: 'section-performance', title: '履约信息', number: '02' },
-  { id: 'section-details', title: '出场人员及费用明细', number: '03' },
-  { id: 'section-attaches', title: '附件区域', number: '04' },
-  { id: 'section-logs', title: '审批记录', number: '05' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请信息' },
+  { id: 'section-performance', title: '履约信息' },
+  { id: 'section-details', title: '出场人员及费用明细' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computePerformanceOfContractProgress({
+    form,
+    itemCount: items.value.length,
+    attachCount: attaches.value.length,
+    canDoUpdate: canDoUpdate.value,
+    state: flowState.value
+  })
+)
 
 const instructions = [
   '请按顺序填写表单：选择履约事由与履约时间，如与项目相关请选择相应项目。',
@@ -325,19 +360,42 @@ watch(
   align-items: center;
   gap: 8px;
 
-  .clickable-input :deep(.el-input__wrapper) {
-    cursor: pointer;
+  .clickable-input {
+    flex: 1;
+    min-width: 0;
+
+    :deep(.el-input__wrapper),
+    :deep(.el-input__inner) {
+      cursor: pointer;
+    }
+  }
+
+  .project-search-icon {
+    color: var(--muted);
   }
 }
 
-.instructions-wrap {
-  margin-top: 16px;
+.ro-val {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  color: var(--readonly-text);
+  word-break: break-word;
 
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
+  &.is-empty {
+    color: var(--muted);
   }
+}
+
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {

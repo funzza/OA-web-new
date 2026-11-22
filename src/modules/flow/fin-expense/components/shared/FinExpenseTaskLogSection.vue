@@ -1,34 +1,42 @@
 <template>
-  <div v-if="logs.length > 0" id="section-logs" class="fin-expense-task-log">
-    <div class="task-log-title">流程审批记录</div>
-    <div v-for="(log, idx) in logs" :key="idx" class="task-log-item">
-      <span><strong>审批节点：</strong>{{ log.actName }}</span>
-      <span><strong>审批人：</strong>{{ log.dealUserName }}</span>
-      <span><strong>审批状态：</strong>{{ log.actionName }}</span>
-      <span><strong>审批时间：</strong>{{ log.dealTime }}</span>
-      <span class="w-full"><strong>审批意见：</strong>{{ log.suggest || '-' }}</span>
+  <FlowSection
+    v-if="logs.length > 0"
+    id="section-logs"
+    :number="number"
+    title="审批记录"
+    subtitle="历史审批流转与处理意见"
+  >
+    <div class="fin-expense-task-log">
+      <div v-for="(log, idx) in logs" :key="idx" class="task-log-item">
+        <span><strong>审批节点：</strong>{{ log.actName }}</span>
+        <span><strong>审批人：</strong>{{ log.dealUserName }}</span>
+        <span><strong>审批状态：</strong>{{ log.actionName }}</span>
+        <span><strong>审批时间：</strong>{{ log.dealTime }}</span>
+        <span class="w-full"><strong>审批意见：</strong>{{ log.suggest || '—' }}</span>
+      </div>
     </div>
-  </div>
-  <div v-else id="section-logs" />
+  </FlowSection>
 </template>
 
 <script setup lang="ts">
 /**
- * 财务费用类流程表单 · 审批记录展示区（共享组件，T-0052）
- * 对照旧前端：ReimburseApply.vue 中"流程审批记录"区块（新仓
- * src/modules/flow/reimburse/views/ReimburseApplyView.vue:154-163 同构实现）。
- * 旧 fin_reimbursement 下 8 个表单的流程日志由 flow-log 页签承载，
- * 打印态下按报销表单既有做法在表单页附审批记录，保持新旧一致。
+ * 财务费用类流程表单 · 审批记录展示区（共享组件，T-0052 / W3-04 P1-2 修复）
+ * 仅在存在审批记录时挂载完整 FlowSection（与右侧 FlowNavRail 动态序号 100% 同步），
+ * 移除无记录时的空锚点占位，消除新建态幽灵导航与跳号。
  */
 
+import FlowSection from '@/flow/components/FlowSection.vue'
 import type { FlowTaskLogItem } from '@/api/flow/inst'
 
 withDefaults(
   defineProps<{
     logs: FlowTaskLogItem[]
+    /** 由父视图 sections 动态分配的连续序号 */
+    number?: string | number
   }>(),
   {
-    logs: () => []
+    logs: () => [],
+    number: undefined
   }
 )
 </script>
@@ -38,19 +46,6 @@ withDefaults(
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
-  background-color: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  margin-top: 14px;
-
-  .task-log-title {
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    color: var(--blue);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 6px;
-  }
 
   .task-log-item {
     display: flex;
@@ -58,8 +53,13 @@ withDefaults(
     gap: 8px 16px;
     font-size: var(--font-size-small);
     color: var(--text);
-    padding: 6px 0;
+    padding: 8px 0;
     border-bottom: 1px dashed var(--line);
+
+    &:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
 
     .w-full {
       width: 100%;

@@ -1,26 +1,37 @@
 <template>
   <div class="board-expense-info">
     <el-row :gutter="16" class="info-row">
-      <!-- 关联项目：编辑态点击弹窗选择；未编辑且已选项目时只读展示；未编辑且未选项目时整行隐藏 -->
+      <!-- 关联项目：编辑态点击弹窗选择（附搜索图标 + 轻量化选择按钮）；只读态纯文本回显；未选时只读隐藏 -->
       <el-col v-if="isFormEdit || form.projectId !== ''" :xs="24" :sm="12">
         <div class="field-cell">
           <label class="field-label">关联项目</label>
-          <div class="project-cell">
+          <div v-if="isFormEdit" class="project-cell">
             <el-input
               :model-value="form.projectName"
               readonly
-              :placeholder="isFormEdit ? '如与项目相关请选择相应项目' : ''"
-              class="project-input"
-              @click="isFormEdit && emit('select-project')"
-            />
+              placeholder="如与项目相关请选择相应项目"
+              class="project-input is-clickable"
+              @click="emit('select-project')"
+            >
+              <template #suffix>
+                <el-icon class="project-search-icon"><Search /></el-icon>
+              </template>
+            </el-input>
+            <el-button type="primary" plain size="small" @click="emit('select-project')">
+              选择
+            </el-button>
             <el-button
-              v-if="isFormEdit && form.projectId !== ''"
-              type="success"
+              v-if="form.projectId !== ''"
+              type="primary"
+              plain
               size="small"
               @click="emit('clear-project')"
             >
               清空
             </el-button>
+          </div>
+          <div v-else class="ro-val" :class="{ 'is-empty': !form.projectName }">
+            {{ form.projectName || '—' }}
           </div>
         </div>
       </el-col>
@@ -48,6 +59,7 @@
             value-format="YYYY-MM-DD"
             placeholder=""
             :disabled="!isFormEdit"
+            style="width: 100%"
             class="full-width"
           />
         </div>
@@ -90,13 +102,14 @@
 
 <script setup lang="ts">
 /**
- * 招待费-酒店签单审批 · 签单信息区（T-0052 分片 B 专属子组件）
+ * 招待费-酒店签单审批 · 签单信息区（T-0052 分片 B / W3-04 升级）
  * 对照旧前端 BoardExpense.vue:77-146 的关联项目、招待人员、招待人数、
  * 用餐时间、预计费用、费用归属与招待事由字段。
  * 按 flowState.isFormEdit 单份模板切换编辑/只读（AGENTS.md §6）。
  */
 
 import { computed } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import type { BoardExpenseFormModel } from '../../types'
 
 const props = defineProps<{
@@ -171,11 +184,37 @@ const reasonModel = createFieldProxy('reason')
   .project-input {
     flex: 1;
     min-width: 0;
-    cursor: pointer;
+
+    &.is-clickable :deep(.el-input__wrapper),
+    &.is-clickable :deep(.el-input__inner) {
+      cursor: pointer;
+    }
+  }
+
+  .project-search-icon {
+    color: var(--muted);
   }
 }
 
-.full-width {
+.ro-val {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  color: var(--readonly-text);
+  word-break: break-word;
+
+  &.is-empty {
+    color: var(--muted);
+  }
+}
+
+.full-width,
+:deep(.el-date-editor.el-input) {
   width: 100%;
 }
 </style>

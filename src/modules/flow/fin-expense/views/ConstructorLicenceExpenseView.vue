@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -26,22 +28,24 @@
       @cancel="handleCancel"
       @print="handlePrint"
     >
-      <!-- 区块 01: 申请信息（共享组件：流程标题 / 申请人 / 申请日期 / 申请部门） -->
+      <!-- 区块 01: 申请信息 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="申请信息"
         subtitle="申请人及所在部门基本信息"
+        :status="progress.sectionStatus['section-base']"
       >
         <FinExpenseBaseInfoSection :form="form" />
       </FlowSection>
 
-      <!-- 区块 02: 证照持有人与费用汇总（旧 :69-103：姓名 / 所属部门 / 身份证号 / 证照费用明细如下 / 费用总计） -->
+      <!-- 区块 02: 证照持有人与费用汇总 -->
       <FlowSection
         id="section-owner"
-        number="02"
+        :number="sectionNumberOf('section-owner')"
         title="证照持有人信息"
         subtitle="持有人、所属部门与证照费用总计"
+        :status="progress.sectionStatus['section-owner']"
       >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
@@ -78,12 +82,13 @@
         </el-row>
       </FlowSection>
 
-      <!-- 区块 03: 证照费用明细（旧 :93-96 标签「证照费用明细如下：」+ 13 列明细表） -->
+      <!-- 区块 03: 证照费用明细 -->
       <FlowSection
         id="section-records"
-        number="03"
+        :number="sectionNumberOf('section-records')"
         title="证照费用明细如下"
         subtitle="证照计费周期、标准与实际金额"
+        :status="progress.sectionStatus['section-records']"
       >
         <ConstructorLicenceRecordsTable
           :records="licenceRecords"
@@ -96,9 +101,10 @@
       <!-- 区块 04: 收款账户与备注 -->
       <FlowSection
         id="section-account"
-        number="04"
+        :number="sectionNumberOf('section-account')"
         title="收款账户与备注"
         subtitle="开户银行、银行账号与补充说明"
+        :status="progress.sectionStatus['section-account']"
       >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
@@ -129,8 +135,14 @@
         </el-row>
       </FlowSection>
 
-      <!-- 区块 05: 附件（旧 :180-198 标签「附件区域」） -->
-      <FlowSection id="section-attaches" number="05" title="附件区域" subtitle="项目凭证或补充单据">
+      <!-- 区块 05: 附件 -->
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="项目凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -138,44 +150,35 @@
         />
       </FlowSection>
 
-      <!-- 流程审批记录（打印态一并输出） -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <!-- 流程审批记录 -->
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li>证照计费明细由证照台账带出，请核对各行标准金额、计费周期与实际金额。</li>
           <li>费用总计由各行「实际金额」自动汇总，无需手工填写。</li>
           <li>计费结束时间按「计费周期 + 计费起始时间」自动推导，仅起始时间可修改。</li>
           <li>开户银行与银行账号需成对填写；只填其中一项时提交会被拦截。</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
   </div>
 </template>
 
 <script setup lang="ts">
-/**
- * 建造师证照费用审批视图（T-0052 分片 D）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/ConstructorLicenceExpense.vue
- * 单份模板驱动多态：按 flowState.isFormEdit 切换编辑 / 只读（D15）；
- * 自动带出态（autoFill）下姓名 / 所属部门 / 身份证号 / 费用总计保持只读（旧 :73,83,89,101）。
- * 标签逐字对齐旧模板：流程标题 / 申请人 / 申请部门 / 申请日期 / 姓名 / 所属部门 /
- * 身份证号 / 证照费用明细如下 / 费用总计 / 开户银行 / 银行账号 / 备注 / 附件区域。
- * 说明 1：旧页面同样注册了未使用的 ProjectList（:448），不渲染项目选择 UI。
- * 说明 2：旧银行账号用 type="number"（:166），新实现改文本输入。
- * 说明 3：旧 :107-115 的 isStaff / isFree 两个 slot 在 fields 13 列中不存在，属死代码，不迁移。
- */
-
 import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import ConstructorLicenceRecordsTable from '../components/constructor-licence-expense/ConstructorLicenceRecordsTable.vue'
+import {
+  buildFinExpenseSections,
+  computeConstructorLicenceProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { useConstructorLicenceExpenseForm } from '../composables/useConstructorLicenceExpenseForm'
 
 const {
@@ -201,14 +204,27 @@ const {
   init
 } = useConstructorLicenceExpenseForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请信息', number: '01' },
-  { id: 'section-owner', title: '持有人信息', number: '02' },
-  { id: 'section-records', title: '证照费用明细', number: '03' },
-  { id: 'section-account', title: '收款账户与备注', number: '04' },
-  { id: 'section-attaches', title: '附件区域', number: '05' },
-  { id: 'section-logs', title: '审批记录', number: '06' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请信息' },
+  { id: 'section-owner', title: '持有人信息' },
+  { id: 'section-records', title: '证照费用明细' },
+  { id: 'section-account', title: '收款账户与备注' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computeConstructorLicenceProgress({
+    form,
+    records: licenceRecords.value,
+    attachCount: attaches.value.length,
+    state: flowState.value
+  })
+)
 
 onMounted(() => {
   init()
@@ -272,14 +288,10 @@ watch(
   margin-top: 4px;
 }
 
-.instructions-wrap {
-  margin-top: 16px;
-
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
-  }
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {

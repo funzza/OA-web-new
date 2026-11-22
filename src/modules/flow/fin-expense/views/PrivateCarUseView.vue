@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -29,20 +31,21 @@
       <!-- 区块 01: 申请人与部门信息 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="申请信息"
         subtitle="申请人及所在部门基本信息"
+        :status="progress.sectionStatus['section-base']"
       >
-        <!-- 旧 :54 部门行内标签为「所在部门：」，经共享组件 orgLabel prop 对齐 -->
         <FinExpenseBaseInfoSection :form="baseInfoForm" org-label="所在部门" />
       </FlowSection>
 
       <!-- 区块 02: 用车与费用信息 -->
       <FlowSection
         id="section-car-use"
-        number="02"
+        :number="sectionNumberOf('section-car-use')"
         title="用车与费用信息"
         subtitle="用车时间、车辆类型、起止地点与费用预估"
+        :status="progress.sectionStatus['section-car-use']"
       >
         <el-row :gutter="16" class="form-row">
           <el-col :xs="24" :sm="12">
@@ -54,6 +57,7 @@
                 type="date"
                 value-format="YYYY-MM-DD"
                 placeholder=""
+                style="width: 100%"
                 class="full-width"
               />
               <el-input v-else :model-value="form.useDate || '-'" readonly />
@@ -118,7 +122,14 @@
                   readonly
                   class="clickable-input"
                   @click="showProjectModal = true"
-                />
+                >
+                  <template #suffix>
+                    <el-icon class="project-search-icon"><Search /></el-icon>
+                  </template>
+                </el-input>
+                <el-button type="primary" plain size="small" @click="showProjectModal = true">
+                  选择
+                </el-button>
                 <el-button
                   v-if="!isProjectEmpty"
                   link
@@ -129,7 +140,9 @@
                   清空
                 </el-button>
               </div>
-              <el-input v-else :model-value="form.projectName || '-'" readonly />
+              <div v-else class="ro-val" :class="{ 'is-empty': !form.projectName }">
+                {{ form.projectName || '—' }}
+              </div>
             </div>
           </el-col>
         </el-row>
@@ -188,15 +201,21 @@
       <!-- 区块 03: 报销标准说明 -->
       <FlowSection
         id="section-fee-standard"
-        number="03"
+        :number="sectionNumberOf('section-fee-standard')"
         title="费用说明"
         subtitle="私车公用报销计算标准"
       >
         <PrivateCarFeeStandardTable />
       </FlowSection>
 
-      <!-- 区块 04: 附件区域（旧 :193 行内标签「附件区域：」） -->
-      <FlowSection id="section-attaches" number="04" title="附件区域" subtitle="项目凭证或补充单据">
+      <!-- 区块 04: 附件区域 -->
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="附件区域"
+        subtitle="项目凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -205,14 +224,14 @@
       </FlowSection>
 
       <!-- 流程审批记录 -->
-      <FinExpenseTaskLogSection :logs="taskLogList" />
+      <FinExpenseTaskLogSection :logs="taskLogList" :number="sectionNumberOf('section-logs')" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print instructions-wrap">
-        <ol class="instructions-list">
+      <!-- 填表说明（统一走 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
+        <ol class="instructions-list no-print">
           <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
 
     <!-- 在建项目选择弹窗 -->
@@ -226,24 +245,22 @@
 </template>
 
 <script setup lang="ts">
-/**
- * 私车公用费用审批视图（T-0052 分片 C）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/PrivateCarUse.vue
- * 单份模板按 flowState.isFormEdit 切换编辑/只读，附件与打印常驻。
- */
-
 import { computed, onMounted, watch } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import type { FlowSectionItem } from '@/flow/types'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import FinExpenseProjectSelectDialog from '../components/shared/FinExpenseProjectSelectDialog.vue'
 import PrivateCarFeeStandardTable from '../components/private-car-use/PrivateCarFeeStandardTable.vue'
 import type { FinExpenseFormBase } from '../types'
 import { isRequiredEmpty } from '../utils/finExpensePure'
+import {
+  buildFinExpenseSections,
+  computePrivateCarUseProgress,
+  getSectionNumber
+} from '../composables/finExpenseProgress'
 import { usePrivateCarUseForm } from '../composables/usePrivateCarUseForm'
 
 const {
@@ -272,10 +289,8 @@ const {
   clearProject
 } = usePrivateCarUseForm()
 
-/** 关联项目是否未选（旧模板 :134 的 projectId != '' 判定） */
 const isProjectEmpty = computed(() => isRequiredEmpty(form.projectId))
 
-/** 申请人基础信息区展示用表单（新建/编辑态标题取计算值；查看/审批/归档态优先保留后端 wfBaseMsg.wfTitle） */
 const baseInfoForm = computed<FinExpenseFormBase>(() => ({
   ...form,
   wfTitle:
@@ -284,13 +299,25 @@ const baseInfoForm = computed<FinExpenseFormBase>(() => ({
       : form.wfTitle || defWfTitle.value
 }))
 
-const sections = computed<FlowSectionItem[]>(() => [
-  { id: 'section-base', title: '申请信息', number: '01' },
-  { id: 'section-car-use', title: '用车与费用信息', number: '02' },
-  { id: 'section-fee-standard', title: '费用说明', number: '03' },
-  { id: 'section-attaches', title: '附件区域', number: '04' },
-  { id: 'section-logs', title: '审批记录', number: '05' }
-])
+const BASE_SECTIONS = [
+  { id: 'section-base', title: '申请信息' },
+  { id: 'section-car-use', title: '用车与费用信息' },
+  { id: 'section-fee-standard', title: '费用说明' },
+  { id: 'section-attaches', title: '附件区域' }
+]
+
+const sections = computed(() =>
+  buildFinExpenseSections(BASE_SECTIONS, taskLogList.value.length > 0)
+)
+const sectionNumberOf = (id: string) => getSectionNumber(sections.value, id)
+
+const progress = computed(() =>
+  computePrivateCarUseProgress({
+    form,
+    attachCount: attaches.value.length,
+    state: flowState.value
+  })
+)
 
 const instructions = [
   '请按顺序填写表单：选择用车时间与车辆类型，填写起止地点、往返公里数与随行人员。',
@@ -341,7 +368,8 @@ watch(
   }
 }
 
-.full-width {
+.full-width,
+:deep(.el-date-editor.el-input) {
   width: 100%;
 }
 
@@ -350,19 +378,42 @@ watch(
   align-items: center;
   gap: 8px;
 
-  .clickable-input :deep(.el-input__wrapper) {
-    cursor: pointer;
+  .clickable-input {
+    flex: 1;
+    min-width: 0;
+
+    :deep(.el-input__wrapper),
+    :deep(.el-input__inner) {
+      cursor: pointer;
+    }
+  }
+
+  .project-search-icon {
+    color: var(--muted);
   }
 }
 
-.instructions-wrap {
-  margin-top: 16px;
+.ro-val {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.5;
+  color: var(--readonly-text);
+  word-break: break-word;
 
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
+  &.is-empty {
+    color: var(--muted);
   }
+}
+
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 @media print {
