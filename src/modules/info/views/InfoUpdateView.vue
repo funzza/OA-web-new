@@ -189,7 +189,7 @@ watch(
 
 <template>
   <div v-loading="loading" class="info-update-view">
-    <div class="form-card card">
+    <div class="form-card">
       <div class="form-toolbar">
         <el-button type="success" :loading="saving" @click="onSave">保存</el-button>
         <el-button :icon="Printer" @click="handlePrint">打印</el-button>
@@ -237,7 +237,11 @@ watch(
 
 <style scoped lang="scss">
 .form-card {
-  padding: 20px 24px;
+  padding: 22px 26px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 
 .form-toolbar {

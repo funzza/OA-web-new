@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import {
   buildInfoListQuery,
   buildOfficialWordPayload,
@@ -24,6 +25,7 @@ import {
 } from '@/modules/info/composables/infoPure'
 import {
   buildCommMsgQuery,
+  buildFlowMsgJumpLocation,
   buildFlowMsgJumpUrl,
   buildReadAllParams,
   buildSendMsgPayload,
@@ -541,6 +543,57 @@ describe('T-0020 纯函数：流程消息跳转地址拼接', () => {
   it('缺省字段补空串，baseUrl 为空返回 null', () => {
     expect(buildFlowMsgJumpUrl({ wfInstId: 1 })).toBeNull()
     expect(buildFlowMsgJumpUrl(null)).toBeNull()
+  })
+
+  it('buildFlowMsgJumpLocation 拆分为 { path, query } 并保留 baseUrl 自带查询参数（W3-01 P0-1）', async () => {
+    const location = buildFlowMsgJumpLocation({
+      baseUrl: '/flow/news?bigCate=1',
+      wfInstId: 901,
+      procInstId: 12,
+      tacheCode: 'wfApply',
+      taskId: 34,
+      isH: 1,
+      userId: 0
+    })
+    expect(location).toEqual({
+      path: '/flow/news',
+      query: {
+        bigCate: '1',
+        wfInstId: '901',
+        procInstId: '12',
+        tacheCode: 'wfApply',
+        taskId: '34',
+        isH: '1',
+        userId: '0'
+      }
+    })
+
+    // 使用真实 Vue Router 4 实例验证：push({ path, query }) 后全部查询参数完整落入 route.query，不退化为空白新建页
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/flow/news', component: { template: '<div />' } }
+      ]
+    })
+    await router.push('/')
+    await router.push(location!)
+    expect(router.currentRoute.value.path).toBe('/flow/news')
+    expect(router.currentRoute.value.query).toEqual({
+      bigCate: '1',
+      wfInstId: '901',
+      procInstId: '12',
+      tacheCode: 'wfApply',
+      taskId: '34',
+      isH: '1',
+      userId: '0'
+    })
+  })
+
+  it('buildFlowMsgJumpLocation 在 baseUrl 缺失或为空时返回 null', () => {
+    expect(buildFlowMsgJumpLocation({ wfInstId: 1 })).toBeNull()
+    expect(buildFlowMsgJumpLocation({ baseUrl: '   ', wfInstId: 1 })).toBeNull()
+    expect(buildFlowMsgJumpLocation(null)).toBeNull()
   })
 })
 

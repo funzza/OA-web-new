@@ -383,14 +383,17 @@ describe('T-0020 视图单测：信息列表（InfoListView）', () => {
     wrapper.unmount()
   })
 
-  it('点击列表行跳转信息详情', async () => {
+  it('点击列表行以 { path, query } 跳转信息详情（W3-01 P0-1）', async () => {
     const wrapper = mount(InfoListView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
     })
     await flushPromises()
 
     await wrapper.findAll('.list-item')[0].trigger('click')
-    expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/detail?wfInstId=201' })
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/info/detail',
+      query: { wfInstId: '201' }
+    })
     wrapper.unmount()
   })
 
@@ -485,7 +488,7 @@ describe('T-0020 视图单测：信息管理（InfoManageView）', () => {
     wrapper.unmount()
   })
 
-  it('修改与详情跳转', async () => {
+  it('修改与详情以 { path, query } 跳转（W3-01 P0-1）', async () => {
     const wrapper = mount(InfoManageView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
     })
@@ -495,13 +498,19 @@ describe('T-0020 视图单测：信息管理（InfoManageView）', () => {
       .findAll('button')
       .find((item) => item.text() === '修改')!
       .trigger('click')
-    expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/update?wfInstId=201' })
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/info/update',
+      query: { wfInstId: '201' }
+    })
 
     await wrapper
       .findAll('button')
       .find((item) => item.text() === '详情')!
       .trigger('click')
-    expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/detail?wfInstId=201' })
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/info/detail',
+      query: { wfInstId: '201' }
+    })
     wrapper.unmount()
   })
   it('起止时间倒置时清空当前字段并警告（P1-4a：旧 manage/Index.vue:179-194 互校验补齐）', async () => {
@@ -986,6 +995,21 @@ describe('T-0020 视图单测：模板管理（InfoModView）', () => {
     wrapper.unmount()
   })
 
+  it('预览模板以 { path, query } 跳转详情页（W3-01 P0-1）', async () => {
+    const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
+    await flushPromises()
+
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '预览')!
+      .trigger('click')
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/info/detail',
+      query: { infoModId: '401' }
+    })
+    wrapper.unmount()
+  })
+
   it('切换编辑行时全量重置面板，不残留上一条模板内容（T-0062）', async () => {
     const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
     await flushPromises()
@@ -1086,18 +1110,28 @@ describe('T-0020 视图单测：消息管理（CommManageView，LI-088）', () =
     await flushPromises()
     vi.mocked(infoApi.pageMsgApi).mockClear()
 
-    const titleInput = wrapper.findAll('input').find((item) => {
-      const placeholder = item.attributes('placeholder')
-      return placeholder === ''
-    })
-    expect(titleInput).toBeTruthy()
-    await titleInput!.setValue('报销')
-    await titleInput!.trigger('keyup.enter')
+    const titleInput = wrapper.find('input[placeholder="请输入消息标题"]')
+    expect(titleInput.exists()).toBe(true)
+    await titleInput.setValue('报销')
+    await titleInput.trigger('keyup.enter')
     await flushPromises()
 
     expect(infoApi.pageMsgApi).toHaveBeenCalledWith(
       expect.objectContaining({ msgTitle: '报销', pageNo: 1 })
     )
+    wrapper.unmount()
+  })
+
+  it('使用 OaTable 标准分页并展示消息类型标签（W3-01 P1-5）', async () => {
+    const wrapper = mount(CommManageView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.table-pagination').exists()).toBe(true)
+    expect(wrapper.find('.page-jumper-bar').exists()).toBe(false)
+    expect(wrapper.text()).toContain('流程消息')
+    expect(wrapper.text()).toContain('寻呼消息')
     wrapper.unmount()
   })
 
@@ -1117,7 +1151,16 @@ describe('T-0020 视图单测：消息管理（CommManageView，LI-088）', () =
     wrapper.unmount()
   })
 
-  it('流程消息详情跳转拼接后的流程地址', async () => {
+  it('流程消息详情以 { path, query } 跳转并完整保留 baseUrl 查询参数（W3-01 P0-1）', async () => {
+    vi.spyOn(taskApi, 'getProcByWfInstIdApi').mockResolvedValueOnce({
+      baseUrl: '/flow/news?bigCate=1',
+      wfInstId: 901,
+      procInstId: 1,
+      tacheCode: 'wfApply',
+      taskId: 2,
+      isH: '1',
+      userId: 0
+    })
     const wrapper = mount(CommManageView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
     })
@@ -1131,13 +1174,57 @@ describe('T-0020 视图单测：消息管理（CommManageView，LI-088）', () =
 
     expect(taskApi.getProcByWfInstIdApi).toHaveBeenCalledWith({ wfInstId: 901, msgId: 301 })
     expect(routerPushMock).toHaveBeenCalledWith({
-      path: '/flow/holiday?wfInstId=901&procInstId=1&tacheCode=wfApply&taskId=2&isH=&userId=3'
+      path: '/flow/news',
+      query: {
+        bigCate: '1',
+        wfInstId: '901',
+        procInstId: '1',
+        tacheCode: 'wfApply',
+        taskId: '2',
+        isH: '1',
+        userId: '0'
+      }
     })
     expect(msgApi.listUnreadMsgApi).toHaveBeenCalledWith('')
     wrapper.unmount()
   })
 
-  it('普通寻呼消息详情跳转 /info/detail?msgId=', async () => {
+  it('流程消息缺少 baseUrl 或接口异常时回退 { path: "/info/detail", query: { msgId } }', async () => {
+    vi.spyOn(taskApi, 'getProcByWfInstIdApi').mockResolvedValueOnce({
+      baseUrl: '',
+      wfInstId: 901
+    })
+    const wrapper = mount(CommManageView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+    routerPushMock.mockClear()
+
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '详情')!
+      .trigger('click')
+    await flushPromises()
+    expect(routerPushMock).toHaveBeenLastCalledWith({
+      path: '/info/detail',
+      query: { msgId: '301' }
+    })
+
+    vi.spyOn(taskApi, 'getProcByWfInstIdApi').mockRejectedValueOnce(new Error('network'))
+    routerPushMock.mockClear()
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '详情')!
+      .trigger('click')
+    await flushPromises()
+    expect(routerPushMock).toHaveBeenLastCalledWith({
+      path: '/info/detail',
+      query: { msgId: '301' }
+    })
+    wrapper.unmount()
+  })
+
+  it('普通寻呼消息详情以 { path, query } 跳转 /info/detail（W3-01 P0-1）', async () => {
     const wrapper = mount(CommManageView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
     })
@@ -1149,7 +1236,10 @@ describe('T-0020 视图单测：消息管理（CommManageView，LI-088）', () =
     await detailBtns[1].trigger('click')
     await flushPromises()
 
-    expect(routerPushMock).toHaveBeenCalledWith({ path: '/info/detail?msgId=302' })
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/info/detail',
+      query: { msgId: '302' }
+    })
     wrapper.unmount()
   })
 
@@ -1399,7 +1489,7 @@ describe('T-0020 视图单测：未读消息（UnreadMsgView，LI-088）', () =>
     wrapper.unmount()
   })
 
-  it('点击流程消息跳转流程地址', async () => {
+  it('点击流程消息与普通寻呼消息均以 { path, query } 跳转（W3-01 P0-1）', async () => {
     const wrapper = mount(UnreadMsgView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
     })
@@ -1410,8 +1500,38 @@ describe('T-0020 视图单测：未读消息（UnreadMsgView，LI-088）', () =>
     await flushPromises()
 
     expect(routerPushMock).toHaveBeenCalledWith({
-      path: '/flow/holiday?wfInstId=901&procInstId=1&tacheCode=wfApply&taskId=2&isH=&userId=3'
+      path: '/flow/holiday',
+      query: {
+        wfInstId: '901',
+        procInstId: '1',
+        tacheCode: 'wfApply',
+        taskId: '2',
+        isH: '',
+        userId: '3'
+      }
     })
+
+    routerPushMock.mockClear()
+    await wrapper.findAll('.list-item')[1].trigger('click')
+    await flushPromises()
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/info/detail',
+      query: { msgId: '302' }
+    })
+    wrapper.unmount()
+  })
+
+  it('全部标为已读展示清晰文字按钮，空态渲染 el-empty（W3-01 P1-6）', async () => {
+    vi.spyOn(msgApi, 'listUnreadMsgApi').mockResolvedValueOnce([])
+    const wrapper = mount(UnreadMsgView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    const readAllBtn = wrapper.find('button[title="全部标为已读"]')
+    expect(readAllBtn.exists()).toBe(true)
+    expect(readAllBtn.text()).toContain('全部标为已读')
+    expect(wrapper.findComponent({ name: 'ElEmpty' }).exists()).toBe(true)
     wrapper.unmount()
   })
 

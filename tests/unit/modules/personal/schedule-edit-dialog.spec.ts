@@ -148,6 +148,13 @@ describe('ScheduleEditDialog.vue 日程弹窗（teleport 挂载 document.body，
     expect(wrapper.find('.el-dialog').exists()).toBe(false)
     expect(bodyDialog()).not.toBeNull()
     expect(bodyDialogTitle()).toBe('新增日程')
+
+    // W3-01 P2-1：起止时间选择器满宽 100% 对齐表单右边界
+    const editors = bodyDateEditors() as HTMLElement[]
+    expect(editors).toHaveLength(2)
+    editors.forEach((editor) => {
+      expect(editor.style.width).toBe('100%')
+    })
   })
 
   it('修改模式：标题动态切换且起止时间完整回填时分秒不截断 (LI-068)', async () => {

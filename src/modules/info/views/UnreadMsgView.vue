@@ -10,12 +10,12 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Star } from '@element-plus/icons-vue'
+import { Check } from '@element-plus/icons-vue'
 import { listUnreadMsgApi } from '@/api/msg'
 import { readAllMsgApi } from '@/api/info'
 import type { MsgItem } from '@/api/msg'
 import { getProcByWfInstIdApi } from '@/api/flow/task'
-import { buildFlowMsgJumpUrl, filterUnreadByType } from '../composables/infoCommPure'
+import { buildFlowMsgJumpLocation, filterUnreadByType } from '../composables/infoCommPure'
 import { UNREAD_MSG_TABS } from '../types'
 
 const route = useRoute()
@@ -91,25 +91,31 @@ async function readAll() {
   }
 }
 
-/** 点击跳转（旧 :172-203）：流程消息走流程地址，其余走寻呼详情 */
+/** 点击跳转（旧 :172-203）：流程消息走流程地址，其余走寻呼详情（Vue Router 4 规范 { path, query }） */
 async function onScan(msg: MsgItem) {
-  if (Number(msg.msgType) === 2 && msg.wfInstId) {
+  const detailLocation = { path: '/info/detail', query: { msgId: String(msg.msgId ?? '') } }
+  if (
+    msg.msgType != null &&
+    String(msg.msgType) !== '' &&
+    Number(msg.msgType) === 2 &&
+    msg.wfInstId
+  ) {
     try {
       const row = await getProcByWfInstIdApi({ wfInstId: msg.wfInstId, msgId: msg.msgId ?? '' })
-      const jumpUrl = buildFlowMsgJumpUrl(row)
-      if (jumpUrl) {
-        router.push({ path: jumpUrl })
+      const jumpLocation = buildFlowMsgJumpLocation(row)
+      if (jumpLocation) {
+        router.push(jumpLocation)
       } else {
-        router.push({ path: '/info/detail?msgId=' + msg.msgId })
+        router.push(detailLocation)
       }
     } catch {
-      router.push({ path: '/info/detail?msgId=' + msg.msgId })
+      router.push(detailLocation)
     } finally {
       void listUnreadMsgApi('')
     }
     return
   }
-  router.push({ path: '/info/detail?msgId=' + msg.msgId })
+  router.push(detailLocation)
 }
 
 onMounted(() => {
@@ -138,7 +144,7 @@ watch(msgType, () => {
 
 <template>
   <div v-loading="loading" class="unread-msg-view">
-    <div class="msg-card card">
+    <div class="msg-card">
       <div class="msg-header">
         <div class="header-left">
           <h4 class="card-title">未读消息</h4>
@@ -157,13 +163,15 @@ watch(msgType, () => {
 
         <div class="header-right">
           <el-button
-            type="warning"
-            circle
-            :icon="Star"
+            type="primary"
+            plain
+            :icon="Check"
             title="全部标为已读"
             :disabled="unReadList.length === 0"
             @click="readAll"
-          />
+          >
+            全部标为已读
+          </el-button>
           <el-radio-group v-model="msgType" class="msg-tabs">
             <el-radio-button v-for="tab in UNREAD_MSG_TABS" :key="tab.msgType" :value="tab.msgType">
               {{ tab.text }}
@@ -186,7 +194,7 @@ watch(msgType, () => {
             <span class="item-time">{{ item.sendTime }}</span>
           </li>
         </ul>
-        <p v-else class="list-empty">暂无数据</p>
+        <el-empty v-else description="暂无未读消息" :image-size="80" class="list-empty" />
       </div>
     </div>
   </div>
@@ -194,7 +202,11 @@ watch(msgType, () => {
 
 <style scoped lang="scss">
 .msg-card {
-  padding: 20px 24px;
+  padding: 22px 26px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 
 .msg-header {
@@ -203,30 +215,35 @@ watch(msgType, () => {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 .card-title {
-  margin: 0 0 6px;
-  font-size: var(--font-size-base);
+  margin: 0 0 8px;
+  font-size: var(--font-size-section);
   font-weight: 600;
   color: var(--text);
 }
 
 .count-summary {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 18px;
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-caption);
 }
 
 .count-num {
   color: var(--red);
+  font-family: var(--font-family-num);
   font-weight: 700;
 }
 
 .header-right {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -238,32 +255,45 @@ watch(msgType, () => {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .list-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  line-height: 2.6;
+  padding: 11px 14px;
+  border-radius: var(--radius-button);
+  line-height: 1.5;
   cursor: pointer;
   color: var(--text);
-
-  &:hover {
-    color: var(--blue);
-  }
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
 
   &.odd {
-    background-color: var(--table-hover-bg);
+    background-color: var(--surface-2);
+  }
+
+  &:hover {
+    background-color: var(--blue-pale);
+    color: var(--blue);
   }
 }
 
 .item-index {
   flex-shrink: 0;
-  padding: 0 6px;
+  min-width: 24px;
+  padding: 2px 7px;
   border-radius: var(--radius-button);
   background-color: var(--blue-pale);
   color: var(--blue);
+  font-family: var(--font-family-num);
   font-size: var(--font-size-mini);
+  font-weight: 600;
+  text-align: center;
 }
 
 .item-title {
@@ -272,17 +302,17 @@ watch(msgType, () => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--font-size-small);
 }
 
 .item-time {
   flex-shrink: 0;
   color: var(--muted);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .list-empty {
-  padding: 32px 0;
-  text-align: center;
-  color: var(--muted);
+  padding: 28px 0 20px;
 }
 </style>

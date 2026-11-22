@@ -112,7 +112,7 @@ onMounted(() => {
 
 <template>
   <div class="official-document-view">
-    <div class="toolbar-card card">
+    <div class="toolbar-card">
       <el-button type="success" :icon="Plus" @click="onAddWord">添加机关代字</el-button>
       <el-button type="warning" @click="makeZeroSerial">重置顺序号</el-button>
     </div>
@@ -157,5 +157,9 @@ onMounted(() => {
   gap: 12px;
   margin-bottom: 16px;
   padding: 16px 20px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 </style>

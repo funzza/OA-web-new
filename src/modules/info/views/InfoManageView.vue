@@ -122,11 +122,11 @@ function handleSelectionChange(selection: unknown[]) {
 }
 
 function onUpdate(wfInstId: number | string | undefined) {
-  router.push({ path: '/info/update?wfInstId=' + wfInstId })
+  router.push({ path: '/info/update', query: { wfInstId: String(wfInstId ?? '') } })
 }
 
 function onScan(wfInstId: number | string | undefined) {
-  router.push({ path: '/info/detail?wfInstId=' + wfInstId })
+  router.push({ path: '/info/detail', query: { wfInstId: String(wfInstId ?? '') } })
 }
 
 /**
@@ -302,6 +302,21 @@ onMounted(() => {
 </template>
 
 <style scoped lang="scss">
+.info-manage-view {
+  :deep(.query-input) {
+    width: 180px;
+  }
+
+  :deep(.query-select) {
+    width: 150px;
+  }
+
+  :deep(.query-date.el-date-editor) {
+    --el-date-editor-width: 160px;
+    width: 160px;
+  }
+}
+
 .title-link {
   color: var(--blue);
   cursor: pointer;

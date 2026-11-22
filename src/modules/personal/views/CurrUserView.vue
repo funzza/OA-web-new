@@ -114,7 +114,8 @@ watch(
       <div class="profile-layout">
         <aside class="profile-sidebar">
           <div class="status-badge">
-            <el-tag type="success" effect="dark" class="status-tag"> 账号状态：正常 </el-tag>
+            <span class="status-dot" aria-hidden="true" />
+            <span class="status-text">账号状态：正常</span>
           </div>
 
           <nav class="nav-list">
@@ -128,7 +129,7 @@ watch(
                 <el-icon><User /></el-icon>
                 <span>登录信息</span>
               </div>
-              <el-tag type="danger" size="small" effect="plain">密</el-tag>
+              <span class="nav-pill">保密</span>
             </button>
 
             <button
@@ -153,7 +154,7 @@ watch(
                 <el-icon><InfoFilled /></el-icon>
                 <span>系统介绍</span>
               </div>
-              <el-tag type="primary" size="small" effect="plain">HOT</el-tag>
+              <span class="nav-pill">简介</span>
             </button>
           </nav>
         </aside>
@@ -190,7 +191,7 @@ watch(
                 @change="handleFileChange"
               />
               <el-button
-                type="success"
+                type="primary"
                 :icon="Upload"
                 :loading="uploading"
                 @click="triggerFileSelect"
@@ -223,17 +224,19 @@ watch(
 
 <style scoped lang="scss">
 .curr-user-container {
-  padding: 16px;
+  padding: 0;
 }
 
 .curr-user-card {
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   background: var(--card);
+  box-shadow: var(--shadow-base);
 }
 
 .profile-layout {
   display: flex;
-  min-height: 480px;
+  min-height: 460px;
   gap: 24px;
 
   @media (max-width: 768px) {
@@ -244,25 +247,38 @@ watch(
 .profile-sidebar {
   width: 220px;
   flex-shrink: 0;
-  border-right: 1px solid var(--line);
-  padding-right: 16px;
+  border-right: 1px solid var(--line-soft);
+  padding-right: 18px;
 
   @media (max-width: 768px) {
     width: 100%;
     border-right: none;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--line-soft);
+    padding-right: 0;
     padding-bottom: 16px;
   }
 }
 
 .status-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-bottom: 16px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--green-soft);
+  border: 1px solid var(--green-light-7);
+  color: var(--green-dark-2);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
 
-  .status-tag {
-    width: 100%;
-    text-align: center;
-    font-size: var(--font-size-caption);
-    padding: 8px 0;
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
   }
 }
 
@@ -284,12 +300,22 @@ watch(
   color: var(--text);
   font-size: var(--font-size-small);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all var(--motion-fast) var(--ease-standard);
 
   .item-left {
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  .nav-pill {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--font-size-mini);
+    font-weight: 400;
   }
 
   &:hover {
@@ -300,6 +326,12 @@ watch(
     background: var(--tree-selected-bg);
     font-weight: 600;
     color: var(--blue);
+
+    .nav-pill {
+      background: var(--card);
+      border-color: var(--blue-light-7);
+      color: var(--blue);
+    }
   }
 }
 

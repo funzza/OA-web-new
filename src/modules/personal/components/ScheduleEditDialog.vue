@@ -215,6 +215,7 @@ function handleCancel() {
           value-format="YYYY-MM-DD HH:mm:ss"
           placeholder="请选择开始时间"
           class="schedule-date-picker"
+          style="width: 100%"
         />
       </el-form-item>
       <el-form-item label="结束时间：" prop="endTime">
@@ -224,6 +225,7 @@ function handleCancel() {
           value-format="YYYY-MM-DD HH:mm:ss"
           placeholder="请选择结束时间"
           class="schedule-date-picker"
+          style="width: 100%"
         />
       </el-form-item>
       <el-form-item label="日程类型：" prop="schType">
@@ -246,6 +248,13 @@ function handleCancel() {
 <style scoped lang="scss">
 .schedule-edit-form {
   padding: 8px 16px 0 0;
+  --el-date-editor-width: 100%;
+
+  :deep(.schedule-date-picker.el-date-editor),
+  :deep(.schedule-date-picker .el-input__wrapper) {
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 .schedule-date-picker,

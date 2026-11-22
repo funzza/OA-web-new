@@ -21,47 +21,52 @@ const loginTimesText = computed(() => {
 })
 
 const detailItems = computed(() => [
-  { label: '所属企业：', val: props.currUser.entName, tag: 'danger' as const },
-  { label: '所在部门：', val: props.currUser.orgName, tag: 'info' as const },
-  { label: '所在岗位：', val: props.currUser.stationName, tag: 'success' as const },
-  { label: '您的姓名：', val: props.currUser.staffName, tag: 'success' as const },
-  { label: '手机号码：', val: props.currUser.mobile, tag: 'success' as const },
-  { label: '系统用户：', val: props.currUser.userName, tag: 'success' as const }
+  { label: '所属企业', val: props.currUser.entName },
+  { label: '所在部门', val: props.currUser.orgName },
+  { label: '所在岗位', val: props.currUser.stationName },
+  { label: '您的姓名', val: props.currUser.staffName },
+  { label: '手机号码', val: props.currUser.mobile },
+  { label: '系统用户', val: props.currUser.userName }
 ])
 </script>
 
 <template>
   <div class="panel-section">
-    <h3 class="panel-title">【{{ currUser.userName || '' }}】的系统登录信息 (保密)</h3>
+    <div class="panel-header">
+      <h3 class="panel-title">【{{ currUser.userName || '' }}】的系统登录信息</h3>
+      <span class="privacy-chip">内部保密</span>
+    </div>
 
     <div class="user-header">
       <img :src="userAvatar" class="avatar-img" alt="用户头像" />
       <div class="user-meta">
-        <div class="meta-row">
-          <span
-            >账号：<b>{{ currUser.loginCode || '-' }}</b></span
-          >
+        <div class="meta-row primary-row">
+          <span class="meta-pair">
+            <span class="meta-key">账号：</span>
+            <b class="meta-val">{{ currUser.loginCode || '-' }}</b>
+          </span>
           <span class="meta-divider">|</span>
-          <span
-            >角色：<b>{{ currUser.roles || '-' }}</b></span
-          >
+          <span class="meta-pair">
+            <span class="meta-key">角色：</span>
+            <b class="meta-val">{{ currUser.roles || '-' }}</b>
+          </span>
         </div>
         <div class="meta-row sub-row">
-          <span
-            >最后登录时间：<b>{{ currUser.lastTime || '-' }}</b></span
-          >
-          <span class="login-times"
-            >累计登录次数：<b>{{ loginTimesText }}</b></span
-          >
+          <span class="meta-pair">
+            <span class="meta-key">最后登录时间：</span>
+            <b class="meta-val tabular-num">{{ currUser.lastTime || '-' }}</b>
+          </span>
+          <span class="meta-pair login-times">
+            <span class="meta-key">累计登录次数：</span>
+            <b class="meta-val tabular-num">{{ loginTimesText }}</b>
+          </span>
         </div>
       </div>
     </div>
 
-    <el-divider />
-
     <div class="detail-grid">
       <div v-for="item in detailItems" :key="item.label" class="detail-item">
-        <el-tag :type="item.tag" effect="light" class="detail-tag">{{ item.label }}</el-tag>
+        <span class="detail-label">{{ item.label }}</span>
         <span class="detail-text">{{ item.val || '-' }}</span>
       </div>
     </div>
@@ -69,25 +74,50 @@ const detailItems = computed(() => [
 </template>
 
 <style scoped lang="scss">
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
 .panel-title {
-  margin: 0 0 20px;
-  font-size: 17px;
+  margin: 0;
+  font-size: var(--font-size-section);
   font-weight: 600;
-  text-align: center;
   color: var(--text);
+}
+
+.privacy-chip {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--font-size-mini);
 }
 
 .user-header {
   display: flex;
   align-items: center;
   gap: 20px;
+  padding: 18px 20px;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
 
   .avatar-img {
-    width: 72px;
-    height: 72px;
-    border-radius: var(--radius-button);
+    width: 68px;
+    height: 68px;
+    border-radius: var(--radius-tile);
     border: 1px solid var(--line);
+    background: var(--card);
     object-fit: cover;
+    flex-shrink: 0;
   }
 
   .user-meta {
@@ -96,42 +126,55 @@ const detailItems = computed(() => [
     gap: 8px;
     font-size: var(--font-size-small);
     color: var(--muted);
+    min-width: 0;
+
+    .meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
 
     .meta-divider {
-      margin: 0 8px;
-      color: var(--line);
+      color: var(--line-strong);
     }
 
-    .meta-row b {
+    .meta-val {
       color: var(--text);
+      font-weight: 600;
     }
 
-    .sub-row .login-times {
-      margin-left: 16px;
+    .tabular-num {
+      font-variant-numeric: tabular-nums;
     }
   }
 }
 
 .detail-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
-  margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
 }
 
 .detail-item {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: var(--font-size-small);
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
 
-  .detail-tag {
-    flex-shrink: 0;
+  .detail-label {
+    color: var(--muted);
+    font-size: var(--font-size-mini);
   }
 
   .detail-text {
     color: var(--text);
-    font-weight: 500;
+    font-size: var(--font-size-small);
+    font-weight: 600;
     word-break: break-all;
   }
 }

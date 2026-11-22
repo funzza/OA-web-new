@@ -107,15 +107,32 @@ watch(
   <div v-loading="loading" class="info-detail-view">
     <!-- 信息详情（wfInstId） -->
     <template v-if="mode === 'info'">
-      <div class="detail-card card">
+      <div class="detail-card">
         <h3 class="detail-title">{{ infoDetail.info?.infoTitle }}</h3>
-        <p class="detail-meta">
-          重要程度：{{ formatImportance(infoDetail.wfBaseMsg?.importance) || '-' }}
-        </p>
-        <p class="detail-meta">信息类型：{{ infoDetail.info?.bigCateName }}</p>
-        <p class="detail-meta">发布人：{{ infoDetail.info?.issueManName }}</p>
-        <p class="detail-meta">时间：{{ infoDetail.info?.createTime }}</p>
-        <p class="detail-meta">接收部门：{{ formatOrgNames(infoDetail.orgs) || '-' }}</p>
+        <div class="detail-meta-panel">
+          <p class="detail-meta">
+            <span class="meta-label">重要程度：</span>
+            <span class="meta-val">{{
+              formatImportance(infoDetail.wfBaseMsg?.importance) || '-'
+            }}</span>
+          </p>
+          <p class="detail-meta">
+            <span class="meta-label">信息类型：</span>
+            <span class="meta-val">{{ infoDetail.info?.bigCateName || '-' }}</span>
+          </p>
+          <p class="detail-meta">
+            <span class="meta-label">发布人：</span>
+            <span class="meta-val">{{ infoDetail.info?.issueManName || '-' }}</span>
+          </p>
+          <p class="detail-meta">
+            <span class="meta-label">时间：</span>
+            <span class="meta-val">{{ infoDetail.info?.createTime || '-' }}</span>
+          </p>
+          <p class="detail-meta detail-meta-wide">
+            <span class="meta-label">接收部门：</span>
+            <span class="meta-val">{{ formatOrgNames(infoDetail.orgs) || '-' }}</span>
+          </p>
+        </div>
         <div
           v-if="infoBody"
           class="detail-body oa-rich-text-readonly"
@@ -123,7 +140,7 @@ watch(
         />
       </div>
 
-      <div v-if="infoAttachments.length > 0" class="detail-card card">
+      <div v-if="infoAttachments.length > 0" class="detail-card">
         <h5 class="attachment-title">附件</h5>
         <OaAttachmentUpload :model-value="infoAttachments" readonly title="附件列表" />
       </div>
@@ -131,7 +148,7 @@ watch(
 
     <!-- 模板详情（infoModId） -->
     <template v-else-if="mode === 'mod'">
-      <div class="detail-card card">
+      <div class="detail-card">
         <div
           v-if="modBody"
           class="detail-body oa-rich-text-readonly"
@@ -139,7 +156,7 @@ watch(
         />
       </div>
 
-      <div v-if="modAttachments.length > 0" class="detail-card card">
+      <div v-if="modAttachments.length > 0" class="detail-card">
         <h5 class="attachment-title">附件</h5>
         <OaAttachmentUpload :model-value="modAttachments" readonly title="附件列表" />
       </div>
@@ -147,13 +164,25 @@ watch(
 
     <!-- 寻呼消息详情（msgId） -->
     <template v-else-if="mode === 'msg'">
-      <div class="detail-card card">
-        <p class="detail-meta">
-          主题：<span class="msg-title">{{ msgDetail.msgTitle }}</span>
-        </p>
-        <p class="detail-meta">发送人：{{ msgDetail.fromUserName }}</p>
-        <p class="detail-meta">时间：{{ msgDetail.sendTime }}</p>
-        <p class="detail-meta">接收人：{{ formatReceivesInfo(msgDetail.receivesInfo) || '-' }}</p>
+      <div class="detail-card">
+        <div class="detail-meta-panel">
+          <p class="detail-meta detail-meta-wide">
+            <span class="meta-label">主题：</span>
+            <span class="msg-title">{{ msgDetail.msgTitle }}</span>
+          </p>
+          <p class="detail-meta">
+            <span class="meta-label">发送人：</span>
+            <span class="meta-val">{{ msgDetail.fromUserName || '-' }}</span>
+          </p>
+          <p class="detail-meta">
+            <span class="meta-label">时间：</span>
+            <span class="meta-val">{{ msgDetail.sendTime || '-' }}</span>
+          </p>
+          <p class="detail-meta detail-meta-wide">
+            <span class="meta-label">接收人：</span>
+            <span class="meta-val">{{ formatReceivesInfo(msgDetail.receivesInfo) || '-' }}</span>
+          </p>
+        </div>
         <div
           v-if="msgBody"
           class="detail-body oa-rich-text-readonly"
@@ -161,7 +190,7 @@ watch(
         />
       </div>
 
-      <div v-if="msgAttachments.length > 0" class="detail-card card">
+      <div v-if="msgAttachments.length > 0" class="detail-card">
         <h5 class="attachment-title">附件</h5>
         <OaAttachmentUpload :model-value="msgAttachments" readonly title="附件列表" />
       </div>
@@ -172,34 +201,67 @@ watch(
 <style scoped lang="scss">
 .detail-card {
   margin-bottom: 16px;
-  padding: 20px 24px;
+  padding: 24px 28px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 
 .detail-title {
-  margin: 4px 0 16px;
+  margin: 0 0 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
   text-align: center;
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-section);
   font-weight: 700;
   color: var(--text);
 }
 
+.detail-meta-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 20px;
+  padding: 14px 18px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-tile);
+}
+
 .detail-meta {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--text);
   font-size: var(--font-size-small);
+  line-height: 1.6;
+}
+
+.detail-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.meta-label {
+  color: var(--muted);
+}
+
+.meta-val {
+  color: var(--text);
+  font-weight: 500;
 }
 
 .msg-title {
   font-weight: 700;
+  color: var(--text);
 }
 
 .detail-body {
-  margin-top: 16px;
-  padding: 15px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  margin-top: 18px;
+  padding: 20px 22px;
+  background-color: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-tile);
   color: var(--text);
   font-size: var(--font-size-small);
+  line-height: var(--line-height-base);
 }
 
 .attachment-title {

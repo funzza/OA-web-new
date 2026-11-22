@@ -82,7 +82,7 @@ async function doResetMsg() {
 
 <template>
   <div class="comm-publish-view">
-    <div class="form-card card">
+    <div class="form-card">
       <el-form label-width="90px" class="publish-form">
         <el-form-item label="寻呼主题：" required>
           <el-input v-model="msgParam.msgTitle" placeholder="请输入主题..." maxlength="50" />
@@ -130,7 +130,11 @@ async function doResetMsg() {
 
 <style scoped lang="scss">
 .form-card {
-  padding: 20px 24px;
+  padding: 22px 26px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 
 .publish-form {

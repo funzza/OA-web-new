@@ -100,17 +100,13 @@ onMounted(() => {
     <!-- 列表数据卡片 -->
     <el-card shadow="never" class="table-card">
       <div class="table-toolbar">
-        <el-button type="success" :icon="Plus" @click="handleAdd"> 添加 </el-button>
+        <el-button type="primary" :icon="Plus" @click="handleAdd"> 添加 </el-button>
       </div>
 
-      <el-table
-        v-loading="loading"
-        :data="scheduleList"
-        stripe
-        border
-        class="schedule-table"
-        empty-text="没有数据"
-      >
+      <el-table v-loading="loading" :data="scheduleList" stripe border class="schedule-table">
+        <template #empty>
+          <el-empty description="暂无日程安排" :image-size="72" />
+        </template>
         <el-table-column
           prop="createUserName"
           label="安排人"
@@ -140,12 +136,12 @@ onMounted(() => {
           min-width="120"
           show-overflow-tooltip
         />
-        <el-table-column label="操作" width="160" fixed="right" align="center">
+        <el-table-column label="操作" width="150" fixed="right" align="center">
           <template #default="{ row }">
-            <el-button type="primary" size="small" :icon="Edit" @click="handleEdit(row)">
+            <el-button link type="primary" size="small" :icon="Edit" @click="handleEdit(row)">
               修改
             </el-button>
-            <el-button type="danger" size="small" :icon="Delete" @click="handleDelete(row)">
+            <el-button link type="danger" size="small" :icon="Delete" @click="handleDelete(row)">
               删除
             </el-button>
           </template>
@@ -160,7 +156,6 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .personal-schedule-container {
-  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -169,7 +164,9 @@ onMounted(() => {
 .filter-card,
 .table-card {
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   background: var(--card);
+  box-shadow: var(--shadow-base);
 }
 
 .filter-form {

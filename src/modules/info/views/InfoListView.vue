@@ -128,7 +128,7 @@ function goToCurrPage() {
 }
 
 function onScan(wfInstId: number | string | undefined) {
-  router.push({ path: '/info/detail?wfInstId=' + wfInstId })
+  router.push({ path: '/info/detail', query: { wfInstId: String(wfInstId ?? '') } })
 }
 
 onMounted(() => {
@@ -217,7 +217,7 @@ onMounted(() => {
       </el-form-item>
     </OaSearchBar>
 
-    <div class="info-list-card card">
+    <div class="info-list-card">
       <h3 class="list-title">{{ pageTitle }}</h3>
 
       <ul v-if="infoPage.list.length > 0" class="text-list">
@@ -235,7 +235,7 @@ onMounted(() => {
           <span class="item-date">{{ formatInfoDate(item.issueDate) }}</span>
         </li>
       </ul>
-      <p v-else class="list-empty">暂无数据</p>
+      <el-empty v-else description="暂无数据" :image-size="72" class="list-empty" />
 
       <div class="list-pagination">
         <el-pagination
@@ -268,8 +268,27 @@ onMounted(() => {
 </template>
 
 <style scoped lang="scss">
+.info-list-view {
+  :deep(.query-input) {
+    width: 180px;
+  }
+
+  :deep(.query-select) {
+    width: 150px;
+  }
+
+  :deep(.query-datetime.el-date-editor) {
+    --el-date-editor-width: 190px;
+    width: 190px;
+  }
+}
+
 .info-list-card {
-  padding: 16px 20px;
+  padding: 20px 24px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 
 .list-title {

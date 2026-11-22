@@ -95,6 +95,21 @@ describe('ChangePwdView.vue 修改密码页', () => {
     expect(logoutSpy).toHaveBeenCalledWith(true)
     expect(routerPushMock).toHaveBeenCalledWith('/auth/login')
   })
+
+  it('三个密码框均开启 show-password 并渲染安全说明卡片（W3-01 P2-3）', async () => {
+    const wrapper = mount(ChangePwdView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const pwdInputs = wrapper.findAllComponents({ name: 'ElInput' })
+    expect(pwdInputs).toHaveLength(3)
+    pwdInputs.forEach((input) => {
+      expect(input.props('showPassword')).toBe(true)
+    })
+    expect(wrapper.find('.security-notice').exists()).toBe(true)
+    expect(wrapper.text()).toContain('密码安全要求')
+  })
 })
 
 describe('CurrUserView.vue 用户信息页', () => {
@@ -210,6 +225,26 @@ describe('CurrUserView.vue 用户信息页', () => {
 
     expect(wrapper.text()).toContain('累计登录次数：0')
   })
+
+  it('登录信息网格采用键值对展示且状态徽章为柔和样式（W3-01 P2-2）', async () => {
+    const authStore = useAuthStore()
+    authStore.userInfo = {
+      userId: 104,
+      userName: '赵六',
+      loginCode: 'zhaoliu',
+      entName: '宏发路桥',
+      orgName: '信息部'
+    }
+
+    const wrapper = mount(CurrUserView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.status-badge .status-dot').exists()).toBe(true)
+    expect(wrapper.findAll('.detail-grid .detail-item')).toHaveLength(6)
+    expect(wrapper.findAll('.detail-grid .el-tag')).toHaveLength(0)
+  })
 })
 
 describe('PersonalScheduleView.vue 个人日程列表 (LI-068)', () => {
@@ -286,5 +321,17 @@ describe('PersonalScheduleView.vue 个人日程列表 (LI-068)', () => {
       expect.objectContaining({ type: 'warning' })
     )
     expect(removeSpy).toHaveBeenCalledWith({ schId: 1 })
+  })
+
+  it('添加按钮使用主操作 primary 且空列表渲染 el-empty（W3-01 P2-1）', async () => {
+    vi.spyOn(homeApi, 'listScheduleApi').mockResolvedValueOnce([])
+    const wrapper = mount(PersonalScheduleView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const addBtn = wrapper.find('.table-toolbar button')
+    expect(addBtn.classes()).toContain('el-button--primary')
+    expect(wrapper.findComponent({ name: 'ElEmpty' }).exists()).toBe(true)
   })
 })

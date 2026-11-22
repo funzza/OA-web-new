@@ -97,7 +97,7 @@ async function onEdit(infoModId: number | string | undefined) {
 
 /** 预览（旧 :347-349） */
 function onScan(infoModId: number | string | undefined) {
-  router.push({ path: '/info/detail?infoModId=' + infoModId })
+  router.push({ path: '/info/detail', query: { infoModId: String(infoModId ?? '') } })
 }
 
 /** 删除（旧 :300-319）：id 为 0 表示批量删除 */
@@ -155,7 +155,7 @@ onMounted(() => {
 <template>
   <div class="info-mod-view">
     <template v-if="!isEdit">
-      <div class="list-toolbar card">
+      <div class="list-toolbar">
         <el-button type="success" @click="onAdd">添加</el-button>
         <div class="search-box">
           <el-input
@@ -256,6 +256,10 @@ onMounted(() => {
   gap: 16px;
   margin-bottom: 16px;
   padding: 16px 20px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 
 .search-box {

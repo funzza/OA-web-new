@@ -16,7 +16,7 @@ import OaTable from '@/components/table/OaTable.vue'
 import { pageMsgApi, removeMsgApi, type MsgListItem } from '@/api/info'
 import { getProcByWfInstIdApi } from '@/api/flow/task'
 import { listUnreadMsgApi } from '@/api/msg'
-import { buildCommMsgQuery, buildFlowMsgJumpUrl } from '../composables/infoCommPure'
+import { buildCommMsgQuery, buildFlowMsgJumpLocation } from '../composables/infoCommPure'
 import { toNumberOrZero } from '../composables/infoPure'
 import { DEFAULT_MSG_QUERY, MSG_STATE_OPTIONS } from '../types'
 
@@ -25,20 +25,28 @@ const router = useRouter()
 const loading = ref(false)
 const msgLists = ref<MsgListItem[]>([])
 const totalRows = ref(0)
-const pages = ref(1)
 const selectedRows = ref<MsgListItem[]>([])
 const tableRef = ref<InstanceType<typeof OaTable> | null>(null)
-const toPage = ref<number | string>('')
 
 const param = reactive({ ...DEFAULT_MSG_QUERY })
 
 /** 已勾选的消息 id（旧 msgIds） */
 const msgIds = computed(() => selectedRows.value.map((row) => row.msgId ?? ''))
 
-const isGoOk = computed(() => {
-  const target = Number(toPage.value)
-  return Number.isFinite(target) && target >= 1 && target <= pages.value
-})
+/** 消息类型语义展示（后端 Jackson2Object null -> ""，先做非空守卫再转数字） */
+function formatMsgTypeMeta(msgType: number | string | undefined): {
+  label: string
+  tagType: 'primary' | 'warning' | 'info'
+} {
+  if (msgType === '' || msgType === null || msgType === undefined) {
+    return { label: '—', tagType: 'info' }
+  }
+  const code = Number(msgType)
+  if (code === 1) return { label: '寻呼消息', tagType: 'info' }
+  if (code === 2) return { label: '流程消息', tagType: 'primary' }
+  if (code === 3) return { label: '预警消息', tagType: 'warning' }
+  return { label: '系统消息', tagType: 'info' }
+}
 
 /** 起止时间互校验（旧 :182-198：开始不能晚于结束，结束不能早于开始） */
 watch(
@@ -69,18 +77,15 @@ async function getPageMsg(pageNo?: number) {
   // 杜绝翻页/查询后旧勾选残留导致批量删除误删（范式同 MyProfileDetailView.vue:78-81）
   selectedRows.value = []
   tableRef.value?.clearSelection()
-  if (pageNo) toPage.value = ''
   param.pageNo = pageNo || param.pageNo || 1
   loading.value = true
   try {
     const res = await pageMsgApi(buildCommMsgQuery(param))
     msgLists.value = Array.isArray(res?.list) ? res.list : []
     totalRows.value = toNumberOrZero(res?.total)
-    pages.value = toNumberOrZero(res?.pages)
   } catch {
     msgLists.value = []
     totalRows.value = 0
-    pages.value = 1
   } finally {
     loading.value = false
   }
@@ -92,20 +97,14 @@ function handleSearch() {
 
 function handleReset() {
   Object.assign(param, DEFAULT_MSG_QUERY)
-  toPage.value = ''
   void getPageMsg(1)
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  param.pageNo = params.pageNo
+  const sizeChanged = params.pageSize !== param.pageSize
+  param.pageNo = sizeChanged ? 1 : params.pageNo
   param.pageSize = params.pageSize
-  toPage.value = ''
-  void getPageMsg(params.pageNo)
-}
-
-function goToCurrPage() {
-  if (!isGoOk.value) return
-  void getPageMsg(Number(toPage.value))
+  void getPageMsg(param.pageNo)
 }
 
 function handleSelectionChange(selection: unknown[]) {
@@ -139,26 +138,27 @@ async function deleteMsg(id: number | string) {
   }
 }
 
-/** 详情跳转（旧 :339-369）：流程消息走流程地址，其余走寻呼详情 */
+/** 详情跳转（旧 :339-369）：流程消息走流程地址，其余走寻呼详情（Vue Router 4 规范 { path, query }） */
 async function onScan(msg: MsgListItem) {
-  if (Number(msg.msgType) === 2 && msg.wfInstId) {
+  const detailLocation = { path: '/info/detail', query: { msgId: String(msg.msgId ?? '') } }
+  if (msg.msgType !== '' && msg.msgType != null && Number(msg.msgType) === 2 && msg.wfInstId) {
     try {
       const row = await getProcByWfInstIdApi({ wfInstId: msg.wfInstId, msgId: msg.msgId ?? '' })
-      const jumpUrl = buildFlowMsgJumpUrl(row)
-      if (jumpUrl) {
-        router.push({ path: jumpUrl })
+      const jumpLocation = buildFlowMsgJumpLocation(row)
+      if (jumpLocation) {
+        router.push(jumpLocation)
       } else {
-        router.push({ path: '/info/detail?msgId=' + msg.msgId })
+        router.push(detailLocation)
       }
     } catch {
-      router.push({ path: '/info/detail?msgId=' + msg.msgId })
+      router.push(detailLocation)
     } finally {
       // 旧 :363-365 跳转后刷新未读（msgType 0 为 falsy，旧实现实际传空串）
       void listUnreadMsgApi('')
     }
     return
   }
-  router.push({ path: '/info/detail?msgId=' + msg.msgId })
+  router.push(detailLocation)
 }
 
 onMounted(() => {
@@ -172,7 +172,7 @@ onMounted(() => {
       <el-form-item label="消息标题：">
         <el-input
           v-model="param.msgTitle"
-          placeholder=""
+          placeholder="请输入消息标题"
           clearable
           class="query-input"
           @keyup.enter="handleSearch"
@@ -182,7 +182,7 @@ onMounted(() => {
       <el-form-item label="发送人：">
         <el-input
           v-model="param.fromUserName"
-          placeholder=""
+          placeholder="请输入发送人"
           clearable
           class="query-input"
           @keyup.enter="handleSearch"
@@ -200,28 +200,28 @@ onMounted(() => {
         </el-select>
       </el-form-item>
 
-      <el-form-item label="发布时间：">
-        <el-date-picker
-          v-model="param.startTime"
-          type="date"
-          placeholder="请选择开始时间"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          clearable
-          class="query-date"
-        />
-      </el-form-item>
-
-      <el-form-item label="至：">
-        <el-date-picker
-          v-model="param.endTime"
-          type="date"
-          placeholder="请选择结束时间"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          clearable
-          class="query-date"
-        />
+      <el-form-item label="发布时间：" class="date-range-item">
+        <div class="date-range-group">
+          <el-date-picker
+            v-model="param.startTime"
+            type="date"
+            placeholder="请选择开始时间"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            clearable
+            class="query-date"
+          />
+          <span class="date-range-sep">至</span>
+          <el-date-picker
+            v-model="param.endTime"
+            type="date"
+            placeholder="请选择结束时间"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            clearable
+            class="query-date"
+          />
+        </div>
       </el-form-item>
     </OaSearchBar>
 
@@ -232,81 +232,64 @@ onMounted(() => {
       :loading="loading"
       :page-no="param.pageNo"
       :page-size="param.pageSize"
-      :show-pagination="false"
       row-key="msgId"
       @pagination-change="handlePaginationChange"
       @selection-change="handleSelectionChange"
     >
       <template #toolbar-left>
-        <el-button type="danger" :disabled="msgIds.length === 0" @click="deleteMsg(0)">
+        <el-button type="danger" plain :disabled="msgIds.length === 0" @click="deleteMsg(0)">
           批量删除
         </el-button>
       </template>
 
       <el-table-column type="selection" width="50" align="center" />
       <el-table-column prop="msgTitle" label="标题" min-width="240" show-overflow-tooltip />
+      <el-table-column label="消息类型" width="110" align="center">
+        <template #default="{ row }">
+          <el-tag :type="formatMsgTypeMeta(row.msgType).tagType" size="small" effect="light">
+            {{ formatMsgTypeMeta(row.msgType).label }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="fromUserName" label="发送人" min-width="120" show-overflow-tooltip />
       <el-table-column prop="sendTime" label="发送时间" min-width="170" show-overflow-tooltip />
 
-      <el-table-column label="操作" width="160" fixed="right">
+      <el-table-column label="操作" width="140" fixed="right" align="center">
         <template #default="{ row }">
+          <el-button link type="primary" size="small" @click="onScan(row)">详情</el-button>
           <el-button link type="danger" size="small" @click="deleteMsg(row.msgId)">删除</el-button>
-          <el-button link type="success" size="small" @click="onScan(row)">详情</el-button>
         </template>
       </el-table-column>
     </OaTable>
-
-    <div class="page-jumper-bar">
-      <el-pagination
-        :current-page="param.pageNo"
-        :page-size="param.pageSize"
-        :total="totalRows"
-        layout="prev, pager, next"
-        background
-        prev-text="上页"
-        next-text="下页"
-        @current-change="
-          (val: number) => handlePaginationChange({ pageNo: val, pageSize: param.pageSize })
-        "
-      />
-      <div class="page-jumper">
-        <el-input v-model="toPage" type="number" placeholder="页码" class="to-page-input" />
-        <el-button
-          type="primary"
-          :disabled="!isGoOk"
-          :title="isGoOk ? `跳转至第${toPage}页` : '页码范围超出'"
-          @click="goToCurrPage"
-        >
-          跳转
-        </el-button>
-      </div>
-      <span class="page-total">{{ param.pageSize }}条/页 | 共{{ totalRows || 0 }}条</span>
-    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-.page-jumper-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 16px;
+.comm-manage-view {
+  :deep(.query-input) {
+    width: 180px;
+  }
+
+  :deep(.query-select) {
+    width: 150px;
+  }
+
+  :deep(.query-date.el-date-editor) {
+    --el-date-editor-width: 160px;
+    width: 160px;
+  }
 }
 
-.page-jumper {
-  display: flex;
+.date-range-group {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: nowrap;
 }
 
-.to-page-input {
-  width: 90px;
-}
-
-.page-total {
-  margin-left: auto;
-  color: var(--muted);
+.date-range-sep {
+  color: var(--date-range-sep);
   font-size: var(--font-size-small);
+  flex-shrink: 0;
 }
 </style>

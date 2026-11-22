@@ -228,6 +228,47 @@ export function buildFlowMsgJumpUrl(row: FlowMsgJumpRow | null | undefined): str
   return path + separator + query
 }
 
+/** 流程消息跳转位置对象（Vue Router 4 规范：{ path, query }） */
+export interface FlowMsgJumpLocation {
+  path: string
+  query: Record<string, string>
+}
+
+/**
+ * 构造 Vue Router 4 规范的流程消息跳转位置对象（baseUrl 无值返回 null）
+ * 说明：Vue Router 4 的 `router.push({ path: '/foo?a=1' })` 会丢弃或转义 `?` 后的查询串，
+ * 导致流程详情页丢失 query 退化成空白新建页；统一拆分为 `{ path, query }` 对象，
+ * 既保留 baseUrl 自带参数（如 bigCate=1），又完整透传流程实例全部参数。
+ */
+export function buildFlowMsgJumpLocation(
+  row: FlowMsgJumpRow | null | undefined
+): FlowMsgJumpLocation | null {
+  if (!row) return null
+  const rawBaseUrl = row.baseUrl ? String(row.baseUrl).trim() : ''
+  if (!rawBaseUrl) return null
+  const qIndex = rawBaseUrl.indexOf('?')
+  const path = qIndex >= 0 ? rawBaseUrl.slice(0, qIndex) : rawBaseUrl
+  if (!path) return null
+
+  const query: Record<string, string> = {}
+  if (qIndex >= 0) {
+    const searchParams = new URLSearchParams(rawBaseUrl.slice(qIndex + 1))
+    searchParams.forEach((value, key) => {
+      if (key) query[key] = value
+    })
+  }
+  query.wfInstId = row.wfInstId !== null && row.wfInstId !== undefined ? String(row.wfInstId) : ''
+  query.procInstId =
+    row.procInstId !== null && row.procInstId !== undefined ? String(row.procInstId) : ''
+  query.tacheCode =
+    row.tacheCode !== null && row.tacheCode !== undefined ? String(row.tacheCode) : ''
+  query.taskId = row.taskId !== null && row.taskId !== undefined ? String(row.taskId) : ''
+  query.isH = row.isH !== null && row.isH !== undefined ? String(row.isH) : ''
+  query.userId = row.userId !== null && row.userId !== undefined ? String(row.userId) : ''
+
+  return { path, query }
+}
+
 /**
  * 寻呼发布按钮可用性判定
  * 对照旧 publish/index.vue:166-168 的 `ok` computed：
