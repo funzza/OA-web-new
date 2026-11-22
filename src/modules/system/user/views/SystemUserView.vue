@@ -97,6 +97,7 @@ onMounted(() => {
           <el-button type="primary" :icon="Plus" @click="handleAdd">添加</el-button>
           <el-button
             type="danger"
+            plain
             :icon="Delete"
             :disabled="selectedRows.length === 0"
             @click="handleBatchDelete"
@@ -105,6 +106,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="success"
+            plain
             :icon="Check"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(2)"
@@ -113,6 +115,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="warning"
+            plain
             :icon="Close"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(3)"
@@ -121,6 +124,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="info"
+            plain
             :icon="Lock"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(4)"
@@ -129,6 +133,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="warning"
+            plain
             :icon="Unlock"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(5)"
@@ -137,6 +142,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="danger"
+            plain
             :icon="Key"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(1)"
@@ -151,10 +157,10 @@ onMounted(() => {
       <el-table-column prop="loginCode" label="登录账号" min-width="120" />
       <el-table-column prop="userType" label="账号类型" min-width="110">
         <template #default="{ row }">
-          <span v-if="Number(row.userType) === 1">系统管理员</span>
-          <span v-else-if="Number(row.userType) === 2">管理员</span>
-          <span v-else-if="Number(row.userType) === 3">普通用户</span>
-          <span v-else>{{ row.userType ?? '-' }}</span>
+          <span v-if="toStateFlag(row.userType) === 1">系统管理员</span>
+          <span v-else-if="toStateFlag(row.userType) === 2">管理员</span>
+          <span v-else-if="toStateFlag(row.userType) === 3">普通用户</span>
+          <span v-else>{{ row.userType !== '' && row.userType != null ? row.userType : '-' }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="orgName" label="机构" min-width="140" />

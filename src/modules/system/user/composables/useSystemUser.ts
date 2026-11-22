@@ -103,7 +103,7 @@ export function useSystemUser() {
 
   /** 表格分页事件 */
   function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-    query.pageNo = params.pageNo
+    query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
     query.pageSize = params.pageSize
     loadUserData()
   }

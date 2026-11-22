@@ -46,5 +46,9 @@ function onRoleSelect(row: RoleItem) {
   :deep(.el-row) {
     row-gap: 16px;
   }
+
+  :deep(.el-col) {
+    min-width: 0;
+  }
 }
 </style>

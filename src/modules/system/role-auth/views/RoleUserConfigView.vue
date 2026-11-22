@@ -77,7 +77,7 @@ function handleReset() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadUserData()
 }
@@ -202,7 +202,8 @@ onMounted(() => {
       <template #toolbar-left>
         <div class="toolbar-actions">
           <el-button
-            :type="allChecked ? 'warning' : 'success'"
+            :type="allChecked ? 'warning' : undefined"
+            :plain="allChecked"
             :icon="allChecked ? Minus : Plus"
             @click="handleToggleAll"
           >

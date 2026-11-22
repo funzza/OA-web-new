@@ -98,7 +98,7 @@ function handleSearch() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadData()
 }
@@ -185,6 +185,23 @@ onMounted(() => {
 </template>
 
 <style scoped lang="scss">
+.role-assign-body {
+  min-width: 0;
+  overflow: hidden;
+
+  :deep(.table-pagination) {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  :deep(.table-pagination .el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px 0;
+    max-width: 100%;
+  }
+}
+
 .assign-target {
   margin-bottom: 12px;
   font-size: var(--font-size-small);

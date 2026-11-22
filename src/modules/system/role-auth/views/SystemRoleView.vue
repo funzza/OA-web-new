@@ -65,7 +65,7 @@ function handleReset() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadRoleData()
 }
@@ -200,6 +200,7 @@ onMounted(() => {
           <el-button :icon="Refresh" @click="handleReset">刷新</el-button>
           <el-button
             type="danger"
+            plain
             :icon="Delete"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(1)"
@@ -208,6 +209,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="success"
+            plain
             :icon="Check"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(2)"
@@ -216,6 +218,7 @@ onMounted(() => {
           </el-button>
           <el-button
             type="warning"
+            plain
             :icon="Close"
             :disabled="selectedRows.length === 0"
             @click="handleBatchOption(3)"

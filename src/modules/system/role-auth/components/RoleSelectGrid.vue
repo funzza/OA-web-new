@@ -79,7 +79,7 @@ function handleRefresh() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  query.pageNo = params.pageNo
+  query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadData()
 }
@@ -150,10 +150,29 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .role-select-grid {
+  min-width: 0;
+  overflow: hidden;
   background-color: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   padding: 16px;
+
+  :deep(.oa-table) {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  :deep(.table-pagination) {
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  :deep(.table-pagination .el-pagination) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px 0;
+    max-width: 100%;
+  }
 }
 
 .panel-heading {

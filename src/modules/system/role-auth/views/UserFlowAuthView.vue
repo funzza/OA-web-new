@@ -47,5 +47,9 @@ function onUserSelect(row: AuthUserItem) {
   :deep(.el-row) {
     row-gap: 16px;
   }
+
+  :deep(.el-col) {
+    min-width: 0;
+  }
 }
 </style>

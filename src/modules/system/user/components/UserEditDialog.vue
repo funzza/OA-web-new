@@ -106,7 +106,7 @@ function handleStaffSearch() {
 }
 
 function handleStaffPagination(params: { pageNo: number; pageSize: number }) {
-  staffQuery.pageNo = params.pageNo
+  staffQuery.pageNo = params.pageSize !== staffQuery.pageSize ? 1 : params.pageNo
   staffQuery.pageSize = params.pageSize
   loadStaffData()
 }
