@@ -184,7 +184,10 @@ function handleAttach(row: LegalItem) {
 
 function onScan(projectId: string | number | undefined) {
   if (projectId === '' || projectId === null || projectId === undefined) return
-  void router.push({ path: `/project/detail?projectId=${projectId}&isScan=1` })
+  void router.push({
+    path: '/project/detail',
+    query: { projectId: String(projectId), isScan: '1' }
+  })
 }
 
 onMounted(() => {
@@ -260,8 +263,8 @@ watch(
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" @click="handleExport">导出</el-button>
-          <el-button type="success" @click="handleDownloadTemplate">下载模板</el-button>
+          <el-button @click="handleExport">导出</el-button>
+          <el-button @click="handleDownloadTemplate">下载模板</el-button>
           <el-button type="primary" @click="handleAdd">新增</el-button>
           <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
             批量删除
@@ -282,7 +285,7 @@ watch(
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row)">修改</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            <el-button link type="success" @click="handleAttach(row)">附件</el-button>
+            <el-button link type="primary" @click="handleAttach(row)">附件</el-button>
           </div>
         </template>
       </el-table-column>
@@ -351,8 +354,9 @@ watch(
   width: 200px;
 }
 
-.query-date {
-  width: 170px;
+.query-date,
+:deep(.query-date.el-date-editor.el-input) {
+  width: 150px;
 }
 
 .toolbar-actions {

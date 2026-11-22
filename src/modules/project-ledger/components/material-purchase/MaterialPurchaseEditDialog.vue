@@ -265,7 +265,7 @@ async function onSubmit() {
       <div v-if="!props.readonly" class="dialog-footer">
         <el-button @click="visible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="onSubmit">提交</el-button>
-        <el-button type="success" :loading="saving" @click="onSave">保存</el-button>
+        <el-button type="primary" plain :loading="saving" @click="onSave">保存</el-button>
       </div>
       <div v-else class="dialog-footer">
         <el-button @click="visible = false">关闭</el-button>

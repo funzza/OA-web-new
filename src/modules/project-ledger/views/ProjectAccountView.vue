@@ -161,7 +161,7 @@ function handleAttach(row: AccountItem) {
 
 function onScan(projectId: string | number | undefined) {
   if (projectId === '' || projectId === null || projectId === undefined) return
-  void router.push({ path: `/project/detail?projectId=${projectId}` })
+  void router.push({ path: '/project/detail', query: { projectId: String(projectId) } })
 }
 
 onMounted(() => {
@@ -214,7 +214,7 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" @click="handleExport">导出</el-button>
+          <el-button @click="handleExport">导出</el-button>
           <el-button type="primary" @click="handleAdd">新增</el-button>
           <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
             批量删除
@@ -235,7 +235,7 @@ onMounted(() => {
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row)">修改</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            <el-button link type="success" @click="handleAttach(row)">附件</el-button>
+            <el-button link type="primary" @click="handleAttach(row)">附件</el-button>
           </div>
         </template>
       </el-table-column>

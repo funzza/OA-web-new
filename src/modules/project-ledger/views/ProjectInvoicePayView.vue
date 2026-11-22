@@ -7,7 +7,7 @@
  * LI-112③：旧导出按钮误指 /project/finance/outPutDeposit 且后端无发票导出接口，新仓移除；
  * LI-112③：旧死方法 getDetail()（:1022-1046）不迁移；:1062 残留 debugger 不迁移。
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
@@ -49,6 +49,16 @@ const summary = reactive({
   payMoney: ''
 })
 
+/** 防御后端 Jackson null -> "" 及缺失 invoiceData，三项全空时隐藏整条汇总栏 */
+const hasSummaryData = computed(
+  () => summary.invoiceAccount !== '' || summary.finalAccount !== '' || summary.payMoney !== ''
+)
+
+function normalizeSummaryValue(val: string | number | null | undefined): string {
+  if (val === null || val === undefined) return ''
+  return String(val).trim()
+}
+
 /** 新增/编辑/详情弹窗 */
 const dialogVisible = ref(false)
 const editingInvoice = ref<InvoicePayItem | null>(null)
@@ -78,10 +88,9 @@ async function loadData() {
     total.value = res.total || 0
     selectedIds.value = []
     const invoiceData = res.invoiceData || {}
-    summary.invoiceAccount =
-      invoiceData.invoiceAccount == null ? '' : String(invoiceData.invoiceAccount)
-    summary.finalAccount = invoiceData.finalAccount == null ? '' : String(invoiceData.finalAccount)
-    summary.payMoney = invoiceData.payMoney == null ? '' : String(invoiceData.payMoney)
+    summary.invoiceAccount = normalizeSummaryValue(invoiceData.invoiceAccount)
+    summary.finalAccount = normalizeSummaryValue(invoiceData.finalAccount)
+    summary.payMoney = normalizeSummaryValue(invoiceData.payMoney)
   } finally {
     loading.value = false
   }
@@ -170,7 +179,7 @@ function handleAttach(row: InvoicePayItem) {
 
 function onScan(projectId: string | number | undefined) {
   if (projectId === '' || projectId === null || projectId === undefined) return
-  void router.push({ path: `/project/detail?projectId=${projectId}` })
+  void router.push({ path: '/project/detail', query: { projectId: String(projectId) } })
 }
 
 onMounted(() => {
@@ -213,16 +222,19 @@ onMounted(() => {
       </el-form-item>
     </OaSearchBar>
 
-    <div class="summary-bar">
+    <div v-if="hasSummaryData" class="summary-bar">
       <span class="summary-bar__title">发票台账汇总数据</span>
       <span>
-        发票总额：<strong class="summary-bar__value">{{ summary.invoiceAccount }}</strong> 元；
+        发票总额：<strong class="summary-bar__value">{{ summary.invoiceAccount || '—' }}</strong>
+        <template v-if="summary.invoiceAccount !== ''"> 元</template>；
       </span>
       <span>
-        结算总额：<strong class="summary-bar__value">{{ summary.finalAccount }}</strong> 元；
+        结算总额：<strong class="summary-bar__value">{{ summary.finalAccount || '—' }}</strong>
+        <template v-if="summary.finalAccount !== ''"> 元</template>；
       </span>
       <span>
-        付款总额：<strong class="summary-bar__value">{{ summary.payMoney }}</strong> 元；
+        付款总额：<strong class="summary-bar__value">{{ summary.payMoney || '—' }}</strong>
+        <template v-if="summary.payMoney !== ''"> 元</template>；
       </span>
     </div>
 
@@ -259,7 +271,7 @@ onMounted(() => {
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row)">修改</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-            <el-button link type="success" @click="handleAttach(row)">附件</el-button>
+            <el-button link type="primary" @click="handleAttach(row)">附件</el-button>
           </div>
         </template>
       </el-table-column>
@@ -325,8 +337,9 @@ onMounted(() => {
   width: 200px;
 }
 
-.query-date {
-  width: 170px;
+.query-date,
+:deep(.query-date.el-date-editor.el-input) {
+  width: 150px;
 }
 
 .summary-bar {

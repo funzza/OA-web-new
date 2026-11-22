@@ -151,7 +151,10 @@ function handleAttach(row: GoodsPurItem) {
 
 function onScan(projectId: string | number | undefined) {
   if (projectId === '' || projectId === null || projectId === undefined) return
-  void router.push({ path: `/project/detail?projectId=${projectId}&isScan=1` })
+  void router.push({
+    path: '/project/detail',
+    query: { projectId: String(projectId), isScan: '1' }
+  })
 }
 
 onMounted(() => {
@@ -244,7 +247,7 @@ onMounted(() => {
             >
               删除
             </el-button>
-            <el-button link type="success" @click="handleAttach(row)">附件</el-button>
+            <el-button link type="primary" @click="handleAttach(row)">附件</el-button>
             <el-button link type="primary" @click="handleDetail(row)">详情</el-button>
           </div>
         </template>
