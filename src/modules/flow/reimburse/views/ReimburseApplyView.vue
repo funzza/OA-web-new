@@ -11,6 +11,8 @@
       :state="flowState"
       :actions="shellActions"
       :sections="sections"
+      :section-status="progress.sectionStatus"
+      :save-hint="progress.saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
       :proc-inst-id="route.query.procInstId as string"
@@ -50,38 +52,26 @@
       <!-- 流程标题与申请人信息 -->
       <FlowSection
         id="section-base"
-        number="01"
+        :number="sectionNumberOf('section-base')"
         title="报销申请人信息"
         subtitle="申请人及所在部门基本信息"
+        :status="progress.sectionStatus['section-base']"
       >
-        <el-row :gutter="16" class="base-info-row">
-          <el-col :xs="24" :sm="12">
-            <div class="field-cell">
-              <label class="field-label">流程标题</label>
-              <el-input :model-value="defWfTitle || form.wfTitle" readonly />
-            </div>
-          </el-col>
-          <el-col :xs="24" :sm="6">
-            <div class="field-cell">
-              <label class="field-label">申请人</label>
-              <el-input :model-value="form.applyManName" readonly />
-            </div>
-          </el-col>
-          <el-col :xs="24" :sm="6">
-            <div class="field-cell">
-              <label class="field-label">所在部门</label>
-              <el-input :model-value="form.orgName" readonly />
-            </div>
-          </el-col>
-        </el-row>
+        <FlowFieldGrid
+          :fields="REIMBURSE_BASE_FIELDS"
+          :model-value="baseFieldModel"
+          :is-form-edit="flowState.isFormEdit"
+        />
       </FlowSection>
 
       <!-- 区块 02: 收款与报销信息 -->
       <FlowSection
         id="section-payment"
-        number="02"
+        :number="sectionNumberOf('section-payment')"
         title="收款与报销基础信息"
         subtitle="归属单位、收款账户与项目关联"
+        :status="progress.sectionStatus['section-payment']"
+        :status-text="progress.paymentStatusText"
       >
         <PaymentInfoSection
           :form="form"
@@ -103,9 +93,10 @@
       <FlowSection
         v-if="flowState.isFormEdit"
         id="section-invoices"
-        number="03"
+        :number="sectionNumberOf('section-invoices')"
         title="发票上传与核验"
         subtitle="上传电子发票并进行实时 OCR 核验"
+        :status="progress.sectionStatus['section-invoices']"
       >
         <InvoiceUploadSection
           :invoices="invoicesHook.invoices.value"
@@ -121,16 +112,24 @@
       <!-- 区块 04: 报销明细行 -->
       <FlowSection
         id="section-items"
-        number="04"
+        :number="sectionNumberOf('section-items')"
         title="报销费用明细"
         subtitle="添加报销明细并关联已核验发票"
+        :status="progress.sectionStatus['section-items']"
+        :status-text="progress.itemsStatusText"
       >
+        <template v-if="flowState.isFormEdit" #extra>
+          <el-button type="primary" plain size="small" @click="addItem">
+            <el-icon><Plus /></el-icon>
+            <span>添加明细</span>
+          </el-button>
+        </template>
+
         <ReimbursementItemsTable
           :items="reimbursementItems"
           :expense-categories="expenseCategories"
           :can-operate-trip-flow-list="canOperateTripFlowList"
           :is-form-edit="flowState.isFormEdit"
-          @add-item="addItem"
           @remove-item="deleteRow"
           @open-invoice-modal="invoicesHook.openInvoiceModal"
           @delete-invoice="invoicesHook.deleteInvoice"
@@ -142,7 +141,13 @@
       </FlowSection>
 
       <!-- 区块 05: 附件 -->
-      <FlowSection id="section-attaches" number="05" title="单据附件" subtitle="项目凭证或补充单据">
+      <FlowSection
+        id="section-attaches"
+        :number="sectionNumberOf('section-attaches')"
+        title="单据附件"
+        subtitle="项目凭证或补充单据"
+        :status="progress.sectionStatus['section-attaches']"
+      >
         <OaAttachmentUpload
           v-model="attaches"
           :readonly="!flowState.isFormEdit"
@@ -161,14 +166,13 @@
           <span class="w-full"><strong>审批意见：</strong>{{ log.suggest || '-' }}</span>
         </div>
       </div>
-      <div v-else id="section-logs" />
 
-      <!-- 填表说明 -->
-      <FlowInstructions v-if="flowState.isFormEdit" class="no-print print-none instructions-wrap">
+      <!-- 填表说明（统一迁入 FlowShell #instructions 插槽） -->
+      <template v-if="flowState.isFormEdit" #instructions>
         <ol class="instructions-list">
-          <li v-for="(item, idx) in instructions" :key="idx">{{ item }}</li>
+          <li v-for="(item, idx) in REIMBURSE_INSTRUCTIONS" :key="idx">{{ item }}</li>
         </ol>
-      </FlowInstructions>
+      </template>
     </FlowShell>
 
     <!-- 选择发票弹窗 -->
@@ -208,11 +212,12 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { buildOnlinePreviewUrl } from '@/api/file'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
-import FlowInstructions from '@/flow/components/FlowInstructions.vue'
+import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowSectionItem } from '@/flow/types'
 import PaymentInfoSection from '../components/PaymentInfoSection.vue'
@@ -223,6 +228,11 @@ import InvoiceDetailDialog from '../components/InvoiceDetailDialog.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
 import type { ReimburseFormModel } from '../types'
 import { REIMBURSE_INSTRUCTIONS } from '../utils/reimburseTableHelpers'
+import {
+  REIMBURSE_BASE_FIELDS,
+  buildReimburseSections,
+  computeReimburseProgress
+} from '../utils/reimburseProgress'
 import { useReimburseForm } from '../composables/useReimburseForm'
 
 const route = useRoute()
@@ -266,33 +276,39 @@ const {
   handleUpdateAccount
 } = useReimburseForm()
 
-const sections = computed<FlowSectionItem[]>(() => {
-  const raw = [
-    { id: 'section-base', title: '申请人信息' },
-    { id: 'section-payment', title: '收款信息' },
-    ...(flowState.value.isFormEdit ? [{ id: 'section-invoices', title: '发票管理' }] : []),
-    { id: 'section-items', title: '费用明细' },
-    { id: 'section-attaches', title: '单据附件' },
-    { id: 'section-logs', title: '审批记录' }
-  ]
-  return raw.map((sec, idx) => ({
-    ...sec,
-    number: String(idx + 1).padStart(2, '0')
-  }))
-})
+const baseFieldModel = computed(() => ({
+  wfTitle: defWfTitle.value || form.wfTitle,
+  applyManName: form.applyManName,
+  orgName: form.orgName
+}))
 
-const instructions = REIMBURSE_INSTRUCTIONS
+const sections = computed<FlowSectionItem[]>(() =>
+  buildReimburseSections(flowState.value.isFormEdit, taskLogList.value.length)
+)
+const sectionNumberOf = (id: string) => sections.value.find((sec) => sec.id === id)?.number ?? ''
+
+const progress = computed(() =>
+  computeReimburseProgress({
+    form,
+    items: reimbursementItems.value,
+    invoiceCount: invoicesHook.invoices.value.length,
+    attachCount: attaches.value.length,
+    taskLogCount: taskLogList.value.length,
+    state: flowState.value,
+    canUpdateAccount: canUpdateAccount.value,
+    isCashier: isCashier.value
+  })
+)
 
 let flushScheduled = false
 function handleUploadInvoiceFile(file: File) {
   invoicesHook.handleAddInvoiceFile(file).then(() => {
-    if (!flushScheduled) {
-      flushScheduled = true
-      Promise.resolve().then(() => {
-        flushScheduled = false
-        invoicesHook.flushFilterErrors()
-      })
-    }
+    if (flushScheduled) return
+    flushScheduled = true
+    Promise.resolve().then(() => {
+      flushScheduled = false
+      invoicesHook.flushFilterErrors()
+    })
   })
 }
 
@@ -303,15 +319,11 @@ function handlePreviewFile(fileId: number | string) {
     staffId: authStore.userInfo?.staffId,
     entId: authStore.userInfo?.entId
   })
-  if (typeof window !== 'undefined') {
-    window.open(url, '_blank')
-  }
+  if (typeof window !== 'undefined') window.open(url, '_blank')
 }
 
-function handleShowTripFlow(wfInstId: string | number | null | undefined) {
-  if (wfInstId) {
-    router.push(`/flow/worktravel?wfInstId=${wfInstId}`)
-  }
+const handleShowTripFlow = (wfInstId: string | number | null | undefined) => {
+  if (wfInstId) router.push(`/flow/worktravel?wfInstId=${wfInstId}`)
 }
 
 function handleUpdateField<K extends keyof ReimburseFormModel>(
@@ -321,37 +333,16 @@ function handleUpdateField<K extends keyof ReimburseFormModel>(
   form[field] = val
 }
 
-onMounted(() => {
-  init()
-})
-
+onMounted(() => void init())
 watch(
   () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
-  () => {
-    void init()
-  }
+  () => void init()
 )
 </script>
 
 <style scoped lang="scss">
 .reimburse-apply-view {
   width: 100%;
-}
-
-.base-info-row {
-  margin-bottom: 8px;
-}
-
-.field-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-  }
 }
 
 .manual-alert-banner {
@@ -398,14 +389,10 @@ watch(
   }
 }
 
-.instructions-wrap {
-  margin-top: 16px;
-
-  .instructions-list {
-    margin: 0;
-    padding-left: 20px;
-    line-height: 1.8;
-  }
+.instructions-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
 }
 
 :deep(.print-area) {
@@ -418,7 +405,8 @@ watch(
     margin: 10mm;
   }
 
-  :deep(.print-none) {
+  :deep(.print-none),
+  :deep(.form-instructions) {
     display: none !important;
   }
 

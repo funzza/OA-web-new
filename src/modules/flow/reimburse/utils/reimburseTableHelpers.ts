@@ -2,8 +2,32 @@
  * 报销明细表格辅助纯函数
  */
 
-import type { ExpenseCategoryItem, TripFlowItem } from '@/api/flow/reimburse'
+import type { BankAccountItem, ExpenseCategoryItem, TripFlowItem } from '@/api/flow/reimburse'
 import type { ReimbursementItemModel } from '../types'
+
+export function formatBoolDisplay(val: unknown): string {
+  if (val === '' || val === null || val === undefined) return '-'
+  return Number(val) === 1 ? '是' : '否'
+}
+
+export function filterBankAccounts(
+  bankAccounts: BankAccountItem[],
+  isCorporateAccount: number | string | null,
+  query: string,
+  type: 'accountOwner' | 'accountNumber' | 'depositBank'
+): BankAccountItem[] {
+  const isCorp = Number(isCorporateAccount) === 1
+  const list = bankAccounts.filter((acc) =>
+    isCorp ? Number(acc.isCorporateAccount) === 1 : Number(acc.isCorporateAccount) !== 1
+  )
+  const q = (query || '').toLowerCase().trim()
+  if (!q) return list
+  return list.filter((item) =>
+    String(item[type] || '')
+      .toLowerCase()
+      .includes(q)
+  )
+}
 
 export function getCategoryName(
   id: string | number | null | undefined,

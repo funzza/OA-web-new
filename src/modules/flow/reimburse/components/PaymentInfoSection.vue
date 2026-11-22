@@ -114,19 +114,39 @@
     </el-row>
 
     <!-- 关联项目行 -->
-    <el-row v-if="Number(form.isProject) === 1" :gutter="16" class="print-none form-row">
+    <el-row
+      v-if="form.isProject !== '' && form.isProject !== null && Number(form.isProject) === 1"
+      :gutter="16"
+      class="print-none form-row"
+    >
       <el-col :span="24">
         <div class="field-group">
           <label class="field-label required">关联项目</label>
-          <div v-if="isFormEdit" class="sel-project-box" @click="$emit('select-project')">
+          <div v-if="isFormEdit" class="sel-project-box">
             <el-input
               :model-value="form.projectName"
               placeholder="点击选择项目"
               readonly
-              class="clickable-input"
-            />
+              class="clickable-input project-picker-input"
+              @click="$emit('select-project')"
+            >
+              <template #suffix>
+                <el-icon><Search /></el-icon>
+              </template>
+            </el-input>
+            <el-button
+              type="primary"
+              plain
+              class="btn-select-project"
+              @click="$emit('select-project')"
+            >
+              <el-icon><Search /></el-icon>
+              <span>选择项目</span>
+            </el-button>
           </div>
-          <el-input v-else :model-value="form.projectName || '-'" readonly />
+          <div v-else class="readonly-project-value" :class="{ 'is-empty': !form.projectName }">
+            {{ form.projectName || '—' }}
+          </div>
         </div>
       </el-col>
     </el-row>
@@ -207,8 +227,10 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import type { TaxpayerSelectItem, BankAccountItem } from '@/api/flow/reimburse'
 import type { ReimburseFormModel } from '../types'
+import { filterBankAccounts, formatBoolDisplay } from '../utils/reimburseTableHelpers'
 
 const props = defineProps<{
   form: ReimburseFormModel
@@ -258,10 +280,7 @@ const totalAmountDisplay = computed(() => {
   return `${num.toFixed(2)}元`
 })
 
-function boolDisplay(val: unknown): string {
-  if (val === '' || val === null || val === undefined) return '-'
-  return Number(val) === 1 ? '是' : '否'
-}
+const boolDisplay = formatBoolDisplay
 
 function handleProjectChange() {
   emit('update-field', 'projectId', '')
@@ -274,22 +293,7 @@ function queryBankSearch(
   cb: (res: BankAccountItem[]) => void,
   type: 'accountOwner' | 'accountNumber' | 'depositBank'
 ) {
-  const isCorp = Number(props.form.isCorporateAccount) === 1
-  const list = props.bankAccounts.filter((acc) =>
-    isCorp ? Number(acc.isCorporateAccount) === 1 : Number(acc.isCorporateAccount) !== 1
-  )
-  const q = (query || '').toLowerCase().trim()
-  if (!q) {
-    cb(list)
-    return
-  }
-  cb(
-    list.filter((item) =>
-      String(item[type] || '')
-        .toLowerCase()
-        .includes(q)
-    )
-  )
+  cb(filterBankAccounts(props.bankAccounts, props.form.isCorporateAccount, query, type))
 }
 
 const fetchAccountOwner = (q: string, cb: (res: BankAccountItem[]) => void) =>
@@ -341,11 +345,35 @@ function handleSelectBank(item: BankAccountItem) {
 }
 
 .sel-project-box {
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.project-picker-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .clickable-input :deep(.el-input__inner) {
   cursor: pointer;
+}
+
+.readonly-project-value {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: var(--radius-input);
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.6;
+  color: var(--readonly-text);
+  word-break: break-word;
+
+  &.is-empty {
+    color: var(--muted);
+  }
 }
 
 .account-error-alert {

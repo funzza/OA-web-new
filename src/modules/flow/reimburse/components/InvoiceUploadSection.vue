@@ -35,6 +35,8 @@
 
         <div class="uploader-actions">
           <el-button
+            type="primary"
+            plain
             :disabled="invoices.length === 0"
             class="btn-remove-invalid"
             @click="$emit('remove-invalid')"
@@ -229,12 +231,6 @@ function onShowDetail(row: unknown) {
 .uploader-actions {
   display: flex;
   gap: 10px;
-
-  .btn-remove-invalid {
-    color: var(--green);
-    border-color: var(--green-light-5);
-    background-color: var(--green-light-9);
-  }
 
   .btn-clear-all {
     color: var(--red);

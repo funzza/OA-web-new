@@ -1,13 +1,5 @@
 <template>
   <div class="reimbursement-items-wrap">
-    <!-- 屏幕端：标题栏与添加按钮 -->
-    <div class="table-header-bar print-none">
-      <span class="table-title">报销费用明细</span>
-      <el-button v-if="isFormEdit" link type="primary" size="small" @click="$emit('add-item')">
-        <el-icon><Plus /></el-icon> 添加明细
-      </el-button>
-    </div>
-
     <!-- 隐藏的文件选择框：处理单行凭证上传 -->
     <input
       ref="voucherFileInputRef"
@@ -167,8 +159,8 @@
             </div>
             <el-button
               v-if="isFormEdit && items[$index]"
-              link
-              type="success"
+              type="primary"
+              plain
               size="small"
               @click="onTriggerUploadVoucher(items[$index])"
             >
@@ -220,8 +212,8 @@
                 >清空本行</el-button
               >
               <el-button
-                link
-                type="success"
+                type="primary"
+                plain
                 size="small"
                 :disabled="Number(row.haveInvoice) === 0"
                 @click="onOpenInvoiceModal(items[$index], $index)"
@@ -233,6 +225,12 @@
         </template>
       </el-table-column>
     </el-table>
+    <el-empty
+      v-else
+      :image-size="64"
+      :description="isFormEdit ? '暂无报销明细，请点击右上角「添加明细」' : '暂无报销明细'"
+      class="print-none items-empty"
+    />
 
     <!-- 打印专用区块：明细卡片展示 -->
     <div class="print-area print-detail-wrap">
@@ -276,7 +274,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'add-item'): void
   (e: 'remove-item', index: number): void
   (e: 'open-invoice-modal', row: ReimbursementItemModel, index: number): void
   (
@@ -341,16 +338,8 @@ async function onVoucherFileChange(e: Event) {
   gap: 8px;
 }
 
-.table-header-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-
-  .table-title {
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    color: var(--blue);
-  }
+.items-empty {
+  padding: 20px 0 12px;
 }
 
 .full-width,
