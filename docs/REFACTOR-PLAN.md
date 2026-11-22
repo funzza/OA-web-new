@@ -1,7 +1,7 @@
 # OA 网页前端上线前深度梳理与缺陷清剿收官规划（REFACTOR-PLAN）
 
-> **编制时间**：2026-11-18 ｜ **最新更新**：2026-11-19 ｜ **当前代码基线**：`main` @ `e101b4f`（未 `git push`）
-> **当前阶段结论**：**Stage 1～3 + Stage 4（S4-1～S4-3）+ Stage 5（`T-0062`～`T-0070` 全部 9 卡）已 100% 严审合入 `main`**；全仓 `src/modules/`（1,130 文件）+ `src/api/`（177 文件）四项硬指标实测全部清零，全仓 `:append-to-body="false"` / 未净化 `v-html` / 绕过注释均为 `0`，正式进入 **Stage 6 终极收官（`T-0071` 永久门禁固化 + 双构建 + `14930` 真机总回归）**。
+> **编制时间**：2026-11-18 ｜ **最新更新**：2026-11-22 ｜ **当前代码基线**：`main` @ `0615521`（未 `git push`）
+> **当前阶段结论**：**Stage 1～6 已 100% 收官完成**——Stage 1～3 流程与底座加固、Stage 4 绩效 3 分支（S4-1～S4-3）、Stage 5 全部 9 卡（`T-0062`～`T-0070`）及 **Stage 6 终极收官（`T-0071` 永久门禁固化 + `T-0073` 4 项 E2E 回归修复 + `T-0072` 双构建与 `14930` 全量真机 E2E 总回归）** 均已严审验证通过；七段 `pnpm verify`（313 单测文件 / 5,806 用例、`check:hardening` 1,394 文件零违规）、`/next/` 灰度构建（811 文件 / 7,822,434 字节）与 `14930` 全量真机 E2E（22 spec / 349 passed）100% 绿灯，详见证据报告 `docs/checklists/stage6-final-regression.md`。
 
 ---
 
@@ -109,12 +109,18 @@ flowchart LR
 
 ---
 
-## 五、 Stage 6：全仓终极清零门禁与 `14930` 真机总回归（进行中）
+## 五、 Stage 6：全仓终极清零门禁与 `14930` 真机总回归（✅ 100% 完成）
 
-Stage 4（3 分支：`f1cab91`、`63c9ff9`、`3e66b8c`）与 Stage 5（`T-0062`～`T-0070` 共 9 卡：`34293de` ～ `e101b4f`）已全部合入 `main`，执行最后三道总收口：
+Stage 4（3 分支：`f1cab91`、`63c9ff9`、`3e66b8c`）与 Stage 5（`T-0062`～`T-0070` 共 9 卡：`34293de` ～ `e101b4f`）合入 `main` 后，Stage 6 全部收官环节已 100% 闭环验证通过：
+
 1. **全仓残余审计（✅ 已完成，`main` @ `e101b4f`）**：实测 `src/modules/`（1,130 文件）+ `src/api/`（177 文件）四项硬指标全 `0`；全仓 `src/`（1,394 源码文件）`:append-to-body="false"` = `0`、未净化 `v-html` = `0`、绕过注释 = `0`；仅 `src/core/`（1）、`src/components/`（3）、`src/flow/`（57）保留合法底层泛型/动态 JSON 边界；Stage 5 遗留问题已核实源码并统一编号登记入 `docs/legacy-issues.md`（`LI-180`～`LI-182`）。
-2. **防回退永久门禁固化与双构建验证（派发工程卡 `docs/tasks/T-0071.md`）**：新增 `scripts/check-hardening-gates.mjs`（及 `.d.mts` 与单测 `tests/unit/hardening-gates.spec.ts`）并接入 `pnpm verify`（`check:hardening`），永久锁死业务域零伪类型/强转与全仓零内联弹窗/零裸 `v-html`/零绕过注释，同时实跑新七段 `pnpm verify` 与 `pnpm build:gray`（`/next/` 灰度包）双构建全绿。
-3. **`14930` 本机隔离验收栈终极真机回归（`T-0071` 合入后执行）**：经 Owner 授权启动 `stack-control.ps1 -Action start`，全量实跑 `tests/e2e/` 全部 22 个 Playwright 套件（含 Stage 3 流程单抽检、Stage 4 绩效全链路、Stage 5 常规模块及 `/next/` 同域灰度演练），确认零未捕获 `pageerror`、零路由锁死、测试数据清理完毕后停栈收官并输出终极验收报告。
+2. **防回退永久门禁固化（✅ 已完成，`T-0071`，`main` @ `0334cc6`）**：新增 `scripts/check-hardening-gates.mjs`（含 `.d.mts` 与单测 `tests/unit/hardening-gates.spec.ts`）并接入 `pnpm verify` 第 5 段 `check:hardening`，永久机器锁死业务域零伪类型/强转与全仓零内联弹窗/零裸 `v-html`/零绕过注释。
+3. **全量真机 E2E 首轮检出 4 项回归问题清剿（✅ 已完成，`T-0073`，`main` @ `0615521`）**：恢复 `flow/project-bid` 6 条路由旧前端真实 `meta.title` 并补单测锁定全部 14 条路由标题；移除 `ProjectConbookView.vue` `loadList` `catch` 重复 `ElMessage.error` 并补单测；补全 `/flow/purchaseApply` 弹窗巡检前置联动 `preselect`；按 `LI-171` 既有裁定仅对 `/flow/ReimburseApply` 放行 `/bankAccount/getAccounts` 非 0 `code`。
+4. **七段门禁、`/next/` 双构建与 `14930` 全量真机 E2E 总回归验收（✅ 已完成，`T-0072`，详见 `docs/checklists/stage6-final-regression.md`）**：
+   - **七段全仓机器门禁 `pnpm verify`**：7/7 段 exit `0`（`typecheck` 0 错误、`lint` 0 错误 13 既有告警、`format:check` 通过、`check:colors` 1,408 文件零违规、`check:hardening` 1,394 文件零违规、`test:unit` 313 文件 / 5,806 用例全部通过、`build` 55.47s）；
+   - **`/next/` 同域灰度生产构建 `pnpm build:gray`**：exit `0`（33.33s），`hasNextAssets: true`，产物 811 文件 / 7,822,434 字节；
+   - **`14930` 全量真机 Playwright E2E（`$env:CI='1'; pnpm test:e2e`）**：全部 **22 个 spec / 349 条用例 100% passed（13.1m，0 failed / 0 skipped / 0 flaky）**；结束即停栈并复核 `就绪: 否`；
+   - **停栈态离线模式 E2E（`$env:E2E_FORCE_OFFLINE='1'; pnpm test:e2e`）**：exit `0`（`3 passed / 346 skipped / 0 failed`，1.4m）。
 
 ---
 
