@@ -39,6 +39,7 @@ import {
   buildDefWfTitle,
   buildPublishInfoPayload,
   buildShowSelOrgs,
+  computePublishInfoProgress,
   createInitialPublishInfoForm,
   flattenOrgTree,
   formatNowDate,
@@ -146,24 +147,52 @@ export function usePublishInfoForm(title: string) {
   const isNewsRoute = computed(() => title === '公司新闻')
 
   /** 选择模板行显隐（旧 :166 !exit_wfInstId && modList.length > 0） */
-  const showModRow = computed(() => !(Number(form.wfInstId) > 0) && modList.value.length > 0)
+  const showModRow = computed(
+    () =>
+      !(form.wfInstId !== '' && form.wfInstId != null && Number(form.wfInstId) > 0) &&
+      modList.value.length > 0
+  )
+
+  /** 分节填写进度与底部动态分态提示 */
+  const progressState = computed(() =>
+    computePublishInfoProgress({
+      form,
+      isFormEdit: isFormEdit.value,
+      isH: flowState.value.isH,
+      isOprate: flowState.value.isOprate
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const basePendingCount = computed(() => progressState.value.basePendingCount)
+  const saveHint = computed(() => progressState.value.saveHint)
 
   /** 初始化（旧 init :635-680） */
   async function init() {
     Object.assign(form, createInitialPublishInfoForm())
+    dictNewsTypeList.value = []
+    dictPlatformList.value = []
     initSelPlatforms.value = []
     infoModId.value = ''
     taskId.value = ''
     opinion.value = ''
     switchType.value = 1
 
-    // bigCate 为 1 时加载新闻类型与推广平台字典值（旧 :637 路由 query 字符串与数字 1 宽松比较）
-    if (String(route.query.bigCate) === '1') {
+    const rawBigCate = route.query.bigCate
+    const queryBigCate =
+      rawBigCate !== undefined && rawBigCate !== null && String(rawBigCate) !== ''
+        ? String(rawBigCate)
+        : ''
+    // 公司新闻路由缺少 bigCate 参数时兜底默认 '1'（与旧路由 ?bigCate=1 及后端 StmInfo.bigCate 一致）
+    const effectiveBigCate = queryBigCate || (isNewsRoute.value ? '1' : '')
+
+    // 公司新闻路由或 bigCate=1 时始终加载新闻类型与推广平台字典
+    if (isNewsRoute.value || effectiveBigCate === '1') {
       const newsTypeRes = await getSmDictValByKeyCodeApi('newsType').catch(() => [])
       dictNewsTypeList.value = newsTypeRes || []
       if (!route.query.wfInstId && dictNewsTypeList.value.length > 0) {
         // 新建时新闻类型默认选择第一项（旧 :641-645）
-        form.newsType = String(dictNewsTypeList.value[0].keyValue ?? '')
+        const firstVal = dictNewsTypeList.value[0].keyValue
+        form.newsType = firstVal !== '' && firstVal != null ? String(firstVal) : ''
       }
 
       const platformRes = await getSmDictValByKeyCodeApi('promPlatform').catch(() => [])
@@ -171,7 +200,7 @@ export function usePublishInfoForm(title: string) {
       if (!route.query.wfInstId) {
         // 新建时推广平台默认选择全部平台（旧 :650-653）
         initSelPlatforms.value = (platformRes || []).map((item) => ({
-          keyValue: String(item.keyValue ?? ''),
+          keyValue: item.keyValue !== '' && item.keyValue != null ? String(item.keyValue) : '',
           valueName: item.valueName
         }))
       }
@@ -187,10 +216,10 @@ export function usePublishInfoForm(title: string) {
       form.wfInstId = route.query.wfInstId as string
       await getNew()
     } else {
-      // 新建态：申请日期取今天，流程与大类取路由参数，申请人取当前登录用户
+      // 新建态：申请日期取今天，流程与大类取路由参数（公司新闻缺省兜底 '1'），申请人取当前登录用户
       form.applyDate = formatNowDate()
       form.wfId = (route.query.wfId as string) ?? ''
-      form.bigCate = (route.query.bigCate as string) ?? ''
+      form.bigCate = effectiveBigCate
       const userinfo = authStore.userInfo
       if (userinfo) {
         form.applyManName = userinfo.userName
@@ -385,6 +414,9 @@ export function usePublishInfoForm(title: string) {
     opinion,
     switchType,
     sections: PUBLISH_INFO_SECTIONS,
+    sectionStatus,
+    basePendingCount,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,

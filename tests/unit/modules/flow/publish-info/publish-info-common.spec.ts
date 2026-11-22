@@ -290,11 +290,15 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     expect(actionText).not.toContain('提交')
     expect(actionText).not.toContain('保存')
 
-    // 只读态展示：已选部门（textarea 值）、已选人员、富文本正文（LI-034 纯 HTML 展示）
-    const orgTextarea = wrapper.find('.scope-org-input textarea')
-    expect((orgTextarea.element as HTMLTextAreaElement).value).toBe('【总经办】')
+    // 只读态展示：已选部门（澄空只读面板，无 textarea）、已选人员、富文本正文（LI-034 纯 HTML 展示）
+    expect(wrapper.find('.scope-org-input textarea').exists()).toBe(false)
+    expect(wrapper.find('.scope-org-readonly').text()).toBe('【总经办】')
+    expect(wrapper.find('.receive-list').classes()).toContain('is-readonly')
     expect(wrapper.text()).toContain('已选部门')
     expect(wrapper.text()).toContain('【李四】')
+    expect(wrapper.find('.action-hint').text()).toContain(
+      '当前为只读/已归档查看态，仅支持打印与流转查阅'
+    )
     // 只读富文本容器双类名（.oa-rich-text-readonly .publish-rich-body，v-html 渲染）
     const richBody = wrapper.find('.publish-rich-body')
     expect(richBody.exists()).toBe(true)

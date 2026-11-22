@@ -13,6 +13,7 @@ import type {
 import type { DictValueItem } from '@/api/sys/dict'
 import type { OrgTreeNode } from '@/api/sys/org'
 import type { StaffItem } from '@/api/staff'
+import type { FlowSectionStatusMap } from '@/flow/types'
 import { WF_TITLE_SEPARATOR } from '../types'
 import type {
   PublishInfoFormModel,
@@ -135,9 +136,57 @@ export function buildShowSelOrgs(orgs?: PublishInfoOrgItem[] | null): string {
   return orgs.map((item) => `【${item.orgName || ''}】`).join('')
 }
 
-/** 流程标题拼接（旧 defWfTitle :560-568：申请人_标题_流程名） */
+/**
+ * 流程标题拼接（旧 defWfTitle :560-568：申请人_标题_流程名）
+ * 过滤空片段避免新建未填标题时出现双下划线「__」；提交时 infoTitle 必填，三段完整与旧契约一致
+ */
 export function buildDefWfTitle(applyManName?: string, infoTitle?: string, title?: string): string {
-  return `${applyManName || ''}${WF_TITLE_SEPARATOR}${infoTitle || ''}${WF_TITLE_SEPARATOR}${title || ''}`
+  return [applyManName, infoTitle, title]
+    .filter((seg): seg is string => typeof seg === 'string' && seg.trim() !== '')
+    .join(WF_TITLE_SEPARATOR)
+}
+
+/** 通用信息发布表单分节进度与底部提示状态 */
+export interface PublishInfoProgressState {
+  sectionStatus: FlowSectionStatusMap
+  basePendingCount: number
+  saveHint: string
+}
+
+/** 计算通用信息发布各分节进度与分态底部提示（编辑态提示必填项，只读/归档态明确只读说明） */
+export function computePublishInfoProgress(params: {
+  form: PublishInfoFormModel
+  isFormEdit: boolean
+  isH: boolean
+  isOprate: boolean
+}): PublishInfoProgressState {
+  const { form, isFormEdit, isH, isOprate } = params
+  const hasTitle = Boolean(form.infoTitle && form.infoTitle.trim())
+  const hasScope = (form.orgs?.length ?? 0) > 0 || (form.receives?.length ?? 0) > 0
+  const hasContent = Boolean(
+    form.infoDetail &&
+    (form.infoDetail.replace(/<[^>]+>/g, '').trim() !== '' || form.infoDetail.includes('<img'))
+  )
+  const basePendingCount = isFormEdit && !hasTitle ? 1 : 0
+  const sectionStatus: FlowSectionStatusMap = {
+    'section-base': !isFormEdit || hasTitle ? 'done' : 'todo',
+    'section-scope': hasScope ? 'done' : 'optional',
+    'section-content': hasContent ? 'done' : 'optional',
+    'section-attach': 'optional'
+  }
+
+  let saveHint: string
+  if (isH || (!isFormEdit && !isOprate)) {
+    saveHint = '当前为只读/已归档查看态，仅支持打印与流转查阅'
+  } else if (!isFormEdit && isOprate) {
+    saveHint = '请填写审批意见后执行办理或退回操作。'
+  } else if (!hasTitle) {
+    saveHint = '还差 1 项必填：标题'
+  } else {
+    saveHint = '必填信息已完整，可提交审批/发布。'
+  }
+
+  return { sectionStatus, basePendingCount, saveHint }
 }
 
 /** 推广平台字典 → 下拉选项（旧 mutiselOptions :603-617） */

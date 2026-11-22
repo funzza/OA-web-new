@@ -31,6 +31,9 @@ const {
   opinion,
   switchType,
   sections,
+  sectionStatus,
+  basePendingCount,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -111,6 +114,7 @@ const selectedModName = computed(() => {
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -119,7 +123,7 @@ const selectedModName = computed(() => {
     :show-back-dialog="actionController.backDirectVisible.value"
     :show-sel-deal-man-dialog="actionController.selDealManVisible.value"
     :show-rela-proc-dialog="actionController.relaProcVisible.value"
-    save-hint="填写完成后，可提交发布。"
+    :save-hint="saveHint"
     @update:show-back-dialog="(val) => (actionController.backDirectVisible.value = val)"
     @update:show-sel-deal-man-dialog="(val) => (actionController.selDealManVisible.value = val)"
     @update:show-rela-proc-dialog="(val) => (actionController.relaProcVisible.value = val)"
@@ -139,9 +143,11 @@ const selectedModName = computed(() => {
       number="01"
       title="基本信息"
       subtitle="流程标题、信息标题与备注说明"
+      :status="sectionStatus['section-base']"
+      :status-text="basePendingCount > 0 ? '待填 1 项' : undefined"
     >
       <template #extra>
-        <el-button v-if="isFormEdit" type="success" size="small" @click="doSaveTpl">
+        <el-button v-if="isFormEdit" type="primary" plain size="small" @click="doSaveTpl">
           存为模板
         </el-button>
       </template>
@@ -207,7 +213,13 @@ const selectedModName = computed(() => {
     </FlowSection>
 
     <!-- 区块 02: 发布范围 -->
-    <FlowSection id="section-scope" number="02" title="发布范围" subtitle="发布部门与接收人员">
+    <FlowSection
+      id="section-scope"
+      number="02"
+      title="发布范围"
+      subtitle="发布部门与接收人员"
+      :status="sectionStatus['section-scope']"
+    >
       <PublishInfoScopeSection
         :orgs="form.orgs || []"
         :show-sel-orgs="form.showSelOrgs || ''"
@@ -227,6 +239,7 @@ const selectedModName = computed(() => {
       number="03"
       title="信息内容"
       subtitle="信息正文，支持富文本编辑"
+      :status="sectionStatus['section-content']"
     >
       <RichEditorWidget
         v-if="isFormEdit"
@@ -242,7 +255,13 @@ const selectedModName = computed(() => {
     </FlowSection>
 
     <!-- 区块 04: 附件区域 -->
-    <FlowSection id="section-attach" number="04" title="附件区域" subtitle="相关附件上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="04"
+      title="附件区域"
+      subtitle="相关附件上传与查看"
+      :status="sectionStatus['section-attach']"
+    >
       <OaAttachmentUpload v-model="form.fileInfos" :readonly="!isFormEdit" />
     </FlowSection>
 

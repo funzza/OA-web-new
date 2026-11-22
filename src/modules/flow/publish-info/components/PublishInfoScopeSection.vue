@@ -40,29 +40,35 @@ function confirmStaffSelect(selection: StaffItem | StaffItem[]) {
 
 <template>
   <div class="publish-scope">
-    <!-- 发布部门：编辑态提供选择入口，只读态展示已选部门串 -->
+    <!-- 发布部门：编辑态提供选择入口，只读态渲染澄空只读展示面板（无拖拽角） -->
     <div class="scope-row">
       <span class="scope-label">{{ props.isFormEdit ? '发布部门' : '已选部门' }}</span>
       <div class="scope-body">
-        <el-input
-          class="scope-org-input"
-          :model-value="props.showSelOrgs"
-          type="textarea"
-          :rows="3"
-          readonly
-          :placeholder="props.isFormEdit ? '请选择发布部门' : ''"
-        />
-        <el-button v-if="props.isFormEdit" type="primary" @click="orgModalVisible = true">
-          {{ props.showSelOrgs ? '重新选择部门' : '点击选择部门' }}
-        </el-button>
+        <template v-if="props.isFormEdit">
+          <el-input
+            class="scope-org-input"
+            :model-value="props.showSelOrgs"
+            type="textarea"
+            :rows="3"
+            resize="none"
+            readonly
+            placeholder="请选择发布部门"
+          />
+          <el-button type="primary" @click="orgModalVisible = true">
+            {{ props.showSelOrgs ? '重新选择部门' : '点击选择部门' }}
+          </el-button>
+        </template>
+        <div v-else class="scope-readonly-panel scope-org-readonly">
+          {{ props.showSelOrgs || '—' }}
+        </div>
       </div>
     </div>
 
-    <!-- 接收人员：编辑态支持多选与单项删除，只读态展示【姓名】 -->
+    <!-- 接收人员：编辑态支持多选与单项删除，只读态展示澄空只读面板 -->
     <div class="scope-row">
       <span class="scope-label">接收人员</span>
       <div class="scope-body">
-        <div class="receive-list">
+        <div class="receive-list" :class="{ 'is-readonly': !props.isFormEdit }">
           <span v-for="(item, index) in props.receives" :key="index" class="receive-tag">
             【{{ item.staffName }}】
             <el-button
@@ -139,6 +145,21 @@ function confirmStaffSelect(selection: StaffItem | StaffItem[]) {
   min-width: 0;
 }
 
+.scope-readonly-panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-input);
+  background-color: var(--surface-2);
+  font-size: var(--font-size-small);
+  line-height: 1.65;
+  color: var(--text-2);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
 .receive-list {
   flex: 1;
   min-width: 0;
@@ -146,11 +167,16 @@ function confirmStaffSelect(selection: StaffItem | StaffItem[]) {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 4px 8px;
+  min-height: 36px;
+  padding: 6px 10px;
   border: 1px solid var(--table-border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-input);
   background-color: var(--card);
+
+  &.is-readonly {
+    border-color: var(--line-soft);
+    background-color: var(--surface-2);
+  }
 }
 
 .receive-tag {

@@ -35,6 +35,7 @@ import {
   buildShowSelOrgs,
   buildDefWfTitle,
   buildRedHeadPayload,
+  computeRedHeadProgress,
   createInitialRedHeadForm,
   mapWordList,
   parseInitSelPlatforms,
@@ -95,6 +96,20 @@ export function useRedHeadFileForm() {
   }))
 
   const defWfTitle = computed(() => buildDefWfTitle(form.applyManName, form.infoTitle))
+
+  /** 分节填写进度与底部动态分态提示 */
+  const progressState = computed(() =>
+    computeRedHeadProgress({
+      form,
+      isFormEdit: flowState.value.isFormEdit,
+      isH: flowState.value.isH,
+      isOprate: flowState.value.isOprate,
+      isReOperation: isReOperation.value
+    })
+  )
+  const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const basePendingCount = computed(() => progressState.value.basePendingCount)
+  const saveHint = computed(() => progressState.value.saveHint)
 
   /** 新建默认日期 YYYY-MM-DD */
   function today(): string {
@@ -251,6 +266,11 @@ export function useRedHeadFileForm() {
     showStaffPicker.value = false
   }
 
+  /** 删除单个已选接收人员 */
+  function handleDeleteReceive(index: number) {
+    form.receives?.splice(index, 1)
+  }
+
   /** 模板文件下载（旧 onDownload :1189-1191 util.downLoadFile） */
   function downloadTemplateFile(item: UploadedFileItem) {
     const url = buildFileUrlById(item.fileId, authStore.token ?? null)
@@ -378,12 +398,16 @@ export function useRedHeadFileForm() {
     isReOperation,
     actions,
     defWfTitle,
+    sectionStatus,
+    basePendingCount,
+    saveHint,
     init,
     buildPayload,
     handleWordChange,
     openOrgModal,
     confirmOrgModal,
     confirmStaffPicker,
+    handleDeleteReceive,
     downloadTemplateFile,
     handleSubmit,
     handleFinishProc,

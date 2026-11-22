@@ -13,6 +13,7 @@
 import type { UploadedFileItem } from '@/api/file'
 import type { OfficialWordItem } from '@/api/info'
 import type { OrgTreeNode } from '@/api/sys/org'
+import type { FlowSectionStatusMap } from '@/flow/types'
 import type {
   PublishInfoEntity,
   PublishInfoSaveSubmitPayload,
@@ -121,12 +122,59 @@ export function buildShowSelOrgs(orgs: PublishInfoOrgItem[] | undefined | null):
   return orgs.map((org) => `【${org.orgName || ''}】`).join('')
 }
 
-/** 流程标题（旧 defWfTitle :553-561：申请人_标题_红头文件） */
+/**
+ * 流程标题（旧 defWfTitle :553-561：申请人_标题_红头文件）
+ * 过滤空段避免新建未填标题时出现双下划线「__」；提交时 infoTitle 必填，三段完整与旧契约一致
+ */
 export function buildDefWfTitle(
   applyManName: string | null | undefined,
   infoTitle: string | null | undefined
 ): string {
-  return `${applyManName || ''}_${infoTitle || ''}_红头文件`
+  return [applyManName, infoTitle, '红头文件']
+    .filter((seg): seg is string => typeof seg === 'string' && seg.trim() !== '')
+    .join('_')
+}
+
+/** 红头文件分节进度与底部动态提示状态 */
+export interface RedHeadProgressState {
+  sectionStatus: FlowSectionStatusMap
+  basePendingCount: number
+  saveHint: string
+}
+
+/** 计算红头文件各分节填写状态与分态底部提示（无暂存按钮，禁止误显「可保存」） */
+export function computeRedHeadProgress(params: {
+  form: PublishInfoFormModel
+  isFormEdit: boolean
+  isH: boolean
+  isOprate: boolean
+  isReOperation: boolean
+}): RedHeadProgressState {
+  const { form, isFormEdit, isH, isOprate, isReOperation } = params
+  const hasTitle = Boolean(form.infoTitle && form.infoTitle.trim())
+  const hasScope = (form.orgs?.length ?? 0) > 0 || (form.receives?.length ?? 0) > 0
+  const hasWord = form.wordId !== '' && form.wordId !== null && form.wordId !== undefined
+  const basePendingCount = isFormEdit && !hasTitle ? 1 : 0
+  const sectionStatus: FlowSectionStatusMap = {
+    'section-base': !isFormEdit || hasTitle ? 'done' : 'todo',
+    'section-scope': hasScope ? 'done' : 'optional',
+    'section-redhead': !isFormEdit || hasWord ? 'done' : 'optional',
+    'section-attach': 'optional',
+    'section-spec': 'optional'
+  }
+
+  let saveHint: string
+  if (isH || (!isFormEdit && !isOprate)) {
+    saveHint = '当前为只读/已归档查看态，仅支持打印与流转查阅'
+  } else if (!isFormEdit && isOprate) {
+    saveHint = isReOperation ? '可补充附件后提交继续流转。' : '请填写审批意见后执行办理或退回操作。'
+  } else if (!hasTitle) {
+    saveHint = '还差 1 项必填：文件标题'
+  } else {
+    saveHint = '必填信息已完整，可提交审批/发布。'
+  }
+
+  return { sectionStatus, basePendingCount, saveHint }
 }
 
 /** 发文字号下拉选项映射（旧 getWord :711-730：text=word, value=seqId） */

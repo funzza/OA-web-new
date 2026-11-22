@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Folder, User, Document } from '@element-plus/icons-vue'
+import { Document } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
@@ -17,6 +17,7 @@ import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { FlowFieldSchema } from '@/flow/types'
 import RedHeadFileOrgModal from './RedHeadFileOrgModal.vue'
+import RedHeadFileScopeSection from './RedHeadFileScopeSection.vue'
 import { useRedHeadFileForm } from '../composables/useRedHeadFileForm'
 import '@/modules/info/components/quill-compat.css'
 
@@ -36,10 +37,14 @@ const {
   isReOperation,
   actions,
   defWfTitle,
+  sectionStatus,
+  basePendingCount,
+  saveHint,
   handleWordChange,
   openOrgModal,
   confirmOrgModal,
   confirmStaffPicker,
+  handleDeleteReceive,
   downloadTemplateFile,
   handleSubmit,
   handleFinishProc,
@@ -90,10 +95,12 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="红头文件"
-    eyebrow="RED-HEAD DOCUMENT"
+    eyebrow="INFORMATION PUBLISH"
     :state="flowState"
     :actions="actions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -116,7 +123,14 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
     @print="handlePrint"
   >
     <!-- 区块 01: 流程信息 -->
-    <FlowSection id="section-base" number="01" title="流程信息" subtitle="流程标题与文件标题">
+    <FlowSection
+      id="section-base"
+      number="01"
+      title="流程信息"
+      subtitle="流程标题与文件标题"
+      :status="sectionStatus['section-base']"
+      :status-text="basePendingCount > 0 ? '待填 1 项' : undefined"
+    >
       <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
         <template #field-wfTitle-readonly>
           <span>{{ defWfTitle }}</span>
@@ -133,37 +147,27 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
       number="02"
       title="发布范围"
       subtitle="选择发布的部门与接收人员"
+      :status="sectionStatus['section-scope']"
     >
-      <!-- 编辑态：选择部门 / 选择人员（旧选部门按钮注释属死代码，新实现登记） -->
-      <div v-if="isFormEdit" class="scope-actions">
-        <el-button size="small" @click="openOrgModal">
-          <el-icon><Folder /></el-icon><span>选择部门</span>
-        </el-button>
-        <el-button size="small" @click="showStaffPicker = true">
-          <el-icon><User /></el-icon><span>选择人员</span>
-        </el-button>
-        <span class="scope-hint">
-          已选 {{ (form.orgs || []).length }} 个部门 / {{ (form.receives || []).length }} 人
-        </span>
-      </div>
-      <!-- 只读态：已选部门（旧 :85-92） -->
-      <div v-else-if="form.orgs && form.orgs.length > 0" class="scope-row">
-        <span class="scope-label">已选部门：</span>
-        <div class="scope-orgs-box">{{ form.showSelOrgs }}</div>
-      </div>
-      <!-- 只读态：已选人员（旧 :96-112） -->
-      <div v-if="!isFormEdit && form.receives && form.receives.length > 0" class="scope-row">
-        <span class="scope-label">已选人员：</span>
-        <div class="receives-box">
-          <span v-for="(item, idx) in form.receives" :key="idx" class="receive-item">
-            【{{ item.staffName }}】;
-          </span>
-        </div>
-      </div>
+      <RedHeadFileScopeSection
+        :orgs="form.orgs || []"
+        :show-sel-orgs="form.showSelOrgs || ''"
+        :receives="form.receives || []"
+        :is-form-edit="isFormEdit"
+        @open-org="openOrgModal"
+        @open-staff="showStaffPicker = true"
+        @delete-receive="handleDeleteReceive"
+      />
     </FlowSection>
 
     <!-- 区块 03: 红头信息 -->
-    <FlowSection id="section-redhead" number="03" title="红头信息" subtitle="机关代字与发文字号">
+    <FlowSection
+      id="section-redhead"
+      number="03"
+      title="红头信息"
+      subtitle="机关代字与发文字号"
+      :status="sectionStatus['section-redhead']"
+    >
       <FlowFieldGrid :model-value="form" :fields="redHeadFields" :is-form-edit="isFormEdit">
         <template #field-wordId>
           <el-select
@@ -199,6 +203,7 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
       number="04"
       title="附件与模板"
       subtitle="附件上传与标准模板下载"
+      :status="sectionStatus['section-attach']"
     >
       <p class="sub-label">附件区域：</p>
       <OaAttachmentUpload v-model="form.fileInfos" :readonly="!(isFormEdit || isReOperation)" />
@@ -221,6 +226,8 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
       number="05"
       title="红头文件发布规范"
       subtitle="发布规范正文（只读）"
+      :status="sectionStatus['section-spec']"
+      status-text="只读规范"
     >
       <div class="oa-rich-text-readonly spec-body" v-html="sanitizeHtml(form.infoDetail)" />
     </FlowSection>
@@ -233,8 +240,9 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
       @confirm="confirmOrgModal"
     />
 
-    <!-- 选择人员弹窗（编辑态多选） -->
+    <!-- 选择人员弹窗（编辑态按需挂载，避免初始无条件拉取人员列表） -->
     <OaStaffPickerDialog
+      v-if="showStaffPicker"
       v-model="showStaffPicker"
       :multiple="true"
       title="选择接收人员"
@@ -244,63 +252,6 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
 </template>
 
 <style scoped lang="scss">
-.scope-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-
-  .el-icon {
-    margin-right: 4px;
-  }
-
-  .scope-hint {
-    font-size: var(--font-size-mini);
-    color: var(--muted);
-  }
-}
-
-.scope-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-
-  .scope-label {
-    flex: none;
-    font-size: var(--font-size-small);
-    color: var(--muted);
-    line-height: 1.6;
-  }
-}
-
-.scope-orgs-box {
-  flex: 1;
-  min-height: 29px;
-  padding: 4px 10px;
-  font-size: var(--font-size-base);
-  color: var(--readonly-text);
-  line-height: 1.6;
-  word-break: break-word;
-  white-space: pre-wrap;
-  background-color: var(--pale);
-  border: 1px solid var(--table-border);
-  border-radius: var(--radius-input);
-}
-
-.receives-box {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-
-  .receive-item {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    line-height: 1.6;
-  }
-}
-
 .fullword-empty {
   font-style: italic;
   color: var(--muted);
