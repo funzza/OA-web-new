@@ -67,7 +67,7 @@ function handleExport() {
     <OaTable :list="[]" :total="0" :show-pagination="false">
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" @click="handleExport">导出</el-button>
+          <el-button @click="handleExport">导出</el-button>
         </div>
       </template>
       <el-table-column type="index" label="勾选" width="60" align="center" />

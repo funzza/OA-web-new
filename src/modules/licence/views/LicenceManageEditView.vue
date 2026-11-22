@@ -159,19 +159,15 @@ async function handleImportChange(event: Event) {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" @click="handleAdd">添加</el-button>
+          <el-button type="primary" @click="handleAdd">添加</el-button>
           <el-button type="primary" :disabled="selectedRows.length === 0" @click="handleSave"
             >保存</el-button
           >
           <el-button type="danger" :disabled="selectedRows.length === 0" @click="handleDelete"
             >删除</el-button
           >
-          <el-button v-if="licenceType == 2" type="success" @click="handleDownloadTemplate"
-            >下载模板</el-button
-          >
-          <el-button v-if="licenceType == 2" type="success" @click="handleImportClick"
-            >导入</el-button
-          >
+          <el-button v-if="licenceType == 2" @click="handleDownloadTemplate">下载模板</el-button>
+          <el-button v-if="licenceType == 2" @click="handleImportClick">导入</el-button>
         </div>
       </template>
       <el-table-column type="selection" width="45" />

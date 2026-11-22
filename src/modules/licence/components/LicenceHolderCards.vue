@@ -123,7 +123,7 @@ function handleSaveHolder() {
           <el-button size="small" type="primary" @click="handleSaveHolder">完成</el-button>
           <el-button size="small" @click="emit('cancel-holder')">取消</el-button>
         </template>
-        <el-button size="small" type="success" @click="emit('add-licence')">添加</el-button>
+        <el-button size="small" type="primary" @click="emit('add-licence')">添加</el-button>
       </div>
     </div>
 

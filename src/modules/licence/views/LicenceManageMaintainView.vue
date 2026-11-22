@@ -24,6 +24,18 @@ import LicenceAttachDialog from '../components/LicenceAttachDialog.vue'
 /** 过滤掉首项 { key: 'licenceId', label: '勾选' } 占位列（修复 P0-4） */
 const companyTableFields = LICENCE_MAINTAIN_COMPANY_FIELDS.slice(1)
 
+/** 常规列最小宽度微调（P2-4：防止 1680 宽屏下备注表头紧邻固定操作列被半切） */
+const MAINTAIN_COL_MIN_WIDTH: Record<string, number> = {
+  gender: 70,
+  isLend: 86,
+  dayFee: 98,
+  issuing: 105,
+  yearlyInspection: 105,
+  remark: 88,
+  warningDays: 116,
+  idCard: 165
+}
+
 const {
   licenceType,
   isHolderViewType,
@@ -100,12 +112,7 @@ onMounted(init)
           @search="handleSearch"
         >
           <template #header-extra>
-            <el-button
-              v-if="licenceType == 2"
-              size="small"
-              type="success"
-              @click="handleSwitchView"
-            >
+            <el-button v-if="licenceType == 2" size="small" @click="handleSwitchView">
               切换视图
             </el-button>
           </template>
@@ -141,10 +148,7 @@ onMounted(init)
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="handleSearch">查询</el-button>
-              <el-button
-                v-if="licenceType == 1 || !isHolderViewType"
-                type="warning"
-                @click="reloadData"
+              <el-button v-if="licenceType == 1 || !isHolderViewType" @click="reloadData"
                 >重置</el-button
               >
             </el-form-item>
@@ -154,7 +158,7 @@ onMounted(init)
         <div class="card result-card">
           <div class="result-toolbar">
             <div class="toolbar-left">
-              <el-button type="success" @click="handleAdd">添加</el-button>
+              <el-button type="primary" @click="handleAdd">添加</el-button>
               <el-button
                 v-if="licenceType == 1 || !isHolderViewType"
                 type="danger"
@@ -214,8 +218,10 @@ onMounted(init)
               :prop="field.key"
               :label="field.label"
               :fixed="field.key === 'oprate' ? 'right' : false"
-              :width="field.key === 'oprate' ? 160 : undefined"
-              :min-width="field.key === 'oprate' ? undefined : 110"
+              :width="field.key === 'oprate' ? 148 : undefined"
+              :min-width="
+                field.key === 'oprate' ? undefined : (MAINTAIN_COL_MIN_WIDTH[field.key] ?? 108)
+              "
               :align="field.key === 'oprate' ? 'center' : undefined"
               :show-overflow-tooltip="field.key !== 'oprate'"
             >
@@ -231,10 +237,10 @@ onMounted(init)
               <template v-else-if="field.key === 'oprate'" #default="{ row }">
                 <div class="row-actions">
                   <el-button link type="primary" @click="handleEdit(row)">修改</el-button>
-                  <el-button link type="danger" @click="handleDelete(row.licenceId ?? 0)"
+                  <el-button link type="danger" @click="handleDelete(row.licenceId ?? '')"
                     >删除</el-button
                   >
-                  <el-button link type="success" @click="handleShowAttach(row)">附件</el-button>
+                  <el-button link type="primary" @click="handleShowAttach(row)">附件</el-button>
                 </div>
               </template>
             </el-table-column>
@@ -260,8 +266,10 @@ onMounted(init)
               :prop="field.key"
               :label="field.label"
               :fixed="field.key === 'oprate' ? 'right' : false"
-              :width="field.key === 'oprate' ? 160 : undefined"
-              :min-width="field.key === 'oprate' ? undefined : 110"
+              :width="field.key === 'oprate' ? 148 : undefined"
+              :min-width="
+                field.key === 'oprate' ? undefined : (MAINTAIN_COL_MIN_WIDTH[field.key] ?? 108)
+              "
               :align="field.key === 'oprate' ? 'center' : undefined"
               :show-overflow-tooltip="field.key !== 'oprate'"
             >
@@ -277,10 +285,10 @@ onMounted(init)
               <template v-else-if="field.key === 'oprate'" #default="{ row }">
                 <div class="row-actions">
                   <el-button link type="primary" @click="handleEdit(row)">修改</el-button>
-                  <el-button link type="danger" @click="handleDelete(row.licenceId ?? 0)"
+                  <el-button link type="danger" @click="handleDelete(row.licenceId ?? '')"
                     >删除</el-button
                   >
-                  <el-button link type="success" @click="handleShowAttach(row)">附件</el-button>
+                  <el-button link type="primary" @click="handleShowAttach(row)">附件</el-button>
                 </div>
               </template>
             </el-table-column>

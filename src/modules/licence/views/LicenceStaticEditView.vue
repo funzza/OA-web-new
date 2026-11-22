@@ -120,10 +120,10 @@ function handleDialogConfirm() {
     <OaTable :list="filteredItems" :total="filteredItems.length" :show-pagination="false">
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" @click="handleAdd">添加</el-button>
+          <el-button type="primary" @click="handleAdd">添加</el-button>
           <el-button type="primary" @click="guideToLicenceManageEdit">保存</el-button>
           <el-button type="danger" @click="guideToLicenceManageEdit">删除</el-button>
-          <el-button type="success" @click="guideToLicenceManageEdit">导入</el-button>
+          <el-button @click="guideToLicenceManageEdit">导入</el-button>
         </div>
       </template>
       <el-table-column type="index" label="勾选" width="60" align="center" />

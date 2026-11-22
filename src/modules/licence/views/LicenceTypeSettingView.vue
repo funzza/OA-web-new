@@ -235,14 +235,12 @@ onMounted(() => {
     <div class="card toolbar-card">
       <div class="toolbar-actions">
         <el-button type="primary" @click="handleAdd('top')">添加顶级</el-button>
-        <el-button type="primary" :disabled="!selectedMenu" @click="handleAdd('sub')"
-          >添加子级</el-button
-        >
-        <el-button type="primary" :disabled="!selectedMenu" @click="handleEdit">编辑</el-button>
+        <el-button :disabled="!selectedMenu" @click="handleAdd('sub')">添加子级</el-button>
+        <el-button :disabled="!selectedMenu" @click="handleEdit">编辑</el-button>
         <el-button type="danger" :disabled="!selectedMenu" @click="handleDelete">删除</el-button>
-        <el-button type="primary" @click="handleCollapsed(false)">全部展开</el-button>
-        <el-button type="primary" @click="handleCollapsed(true)">全部折叠</el-button>
-        <el-button type="primary" @click="handleRefresh">刷新</el-button>
+        <el-button @click="handleCollapsed(false)">全部展开</el-button>
+        <el-button @click="handleCollapsed(true)">全部折叠</el-button>
+        <el-button @click="handleRefresh">刷新</el-button>
       </div>
       <div class="search-box">
         <el-input v-model="keyword" placeholder="证照类别" clearable @keyup.enter="handleSearch" />

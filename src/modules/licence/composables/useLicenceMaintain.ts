@@ -191,7 +191,9 @@ export function useLicenceMaintain() {
 
   /* ---------------- 勾选 ---------------- */
   function handleSelectionChange(rows: unknown[]) {
-    selectedLicenceIds.value = (rows as LicenceInfoItem[]).map((row) => row.licenceId ?? '')
+    selectedLicenceIds.value = (rows as LicenceInfoItem[])
+      .map((row) => row.licenceId)
+      .filter((id): id is number | string => id != null && String(id).trim() !== '')
   }
 
   /* ---------------- 录入弹窗（新增/编辑） ---------------- */
@@ -252,10 +254,17 @@ export function useLicenceMaintain() {
   }
 
   /* ---------------- 删除 ---------------- */
-  async function handleDelete(id: number | string) {
+  async function handleDelete(id: number | string | null | undefined) {
     const isBatch = id === 0
-    const ids = isBatch ? selectedLicenceIds.value : [id]
-    if (ids.length === 0) return
+    const ids = isBatch
+      ? selectedLicenceIds.value.filter((item) => item != null && String(item).trim() !== '')
+      : id != null && String(id).trim() !== ''
+        ? [id]
+        : []
+    if (ids.length === 0) {
+      if (!isBatch) ElMessage.warning({ message: '缺少证照主键，无法删除', duration: 1500 })
+      return
+    }
     try {
       await ElMessageBox.confirm(
         isBatch ? '您确认要删除选中的数据?' : '您确认要删除该条数据?',
@@ -371,7 +380,7 @@ export function useLicenceMaintain() {
 
   /* ---------------- 持有人卡片操作 ---------------- */
   function handleCertificateDelete(row: LicenceInfoItem) {
-    void handleDelete(row.licenceId ?? 0)
+    void handleDelete(row.licenceId ?? '')
   }
 
   async function handleAttachDelete(attach: LicenceAttachFileInfo, idCard: string) {

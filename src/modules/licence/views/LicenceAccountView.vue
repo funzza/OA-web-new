@@ -213,7 +213,7 @@ onMounted(() => {
         </el-select>
       </el-form-item>
       <template #extra>
-        <el-button type="success" @click="handleExport">导出费用明细</el-button>
+        <el-button @click="handleExport">导出费用明细</el-button>
       </template>
     </OaSearchBar>
 
@@ -274,7 +274,7 @@ onMounted(() => {
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button
               link
-              type="success"
+              type="primary"
               :disabled="!canLaunchAccountFlow(row)"
               @click="handleLaunchProcess(row)"
             >

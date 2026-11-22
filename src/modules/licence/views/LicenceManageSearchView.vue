@@ -71,12 +71,7 @@ onMounted(init)
           @search="handleSearch"
         >
           <template #header-extra>
-            <el-button
-              v-if="licenceType == 2"
-              size="small"
-              type="success"
-              @click="handleSwitchView"
-            >
+            <el-button v-if="licenceType == 2" size="small" @click="handleSwitchView">
               切换视图
             </el-button>
           </template>
@@ -120,10 +115,7 @@ onMounted(init)
             </el-form-item>
             <el-form-item>
               <el-button type="primary" @click="handleSearch">查询</el-button>
-              <el-button
-                v-if="licenceType == 1 || !isHolderViewType"
-                type="warning"
-                @click="handleReset"
+              <el-button v-if="licenceType == 1 || !isHolderViewType" @click="handleReset"
                 >重置</el-button
               >
             </el-form-item>
@@ -139,7 +131,7 @@ onMounted(init)
             >
               {{ isShowDetails ? '隐藏详细信息' : '显示详细信息' }}
             </el-button>
-            <el-button type="success" class="export-btn" @click="handleExport">导出</el-button>
+            <el-button class="export-btn" @click="handleExport">导出</el-button>
           </div>
 
           <!-- 持有人视图（只读：无增删改与附件上传/删除，旧 Search.vue:106-199） -->
@@ -186,9 +178,7 @@ onMounted(init)
                 <span class="table-date">{{ formatDateText(row[field.key]) }}</span>
               </template>
               <template v-else-if="field.key === 'attach'" #default="{ row }">
-                <el-button size="small" type="success" @click="handleShowAttach(row)"
-                  >附件</el-button
-                >
+                <el-button link type="primary" @click="handleShowAttach(row)">附件</el-button>
               </template>
             </el-table-column>
           </OaTable>
@@ -226,9 +216,7 @@ onMounted(init)
                 <span class="table-date">{{ formatDateText(row[field.key]) }}</span>
               </template>
               <template v-else-if="field.key === 'attach'" #default="{ row }">
-                <el-button size="small" type="success" @click="handleShowAttach(row)"
-                  >附件</el-button
-                >
+                <el-button link type="primary" @click="handleShowAttach(row)">附件</el-button>
               </template>
             </el-table-column>
           </OaTable>

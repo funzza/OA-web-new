@@ -77,7 +77,7 @@ onMounted(() => {
         </el-form-item>
       </el-form>
       <div class="warn-toolbar">
-        <el-button type="success" :loading="saving" @click="handleSave">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
       </div>
     </div>
   </div>

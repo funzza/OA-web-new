@@ -96,7 +96,7 @@ onMounted(() => {
             {{ item.label }}
           </el-radio-button>
         </el-radio-group>
-        <el-button type="success" @click="handleExport">导出账单</el-button>
+        <el-button @click="handleExport">导出账单</el-button>
       </div>
     </div>
 
@@ -130,7 +130,7 @@ onMounted(() => {
       <el-table-column prop="totalAmount" label="总计应付" min-width="120" />
       <el-table-column label="操作" width="140" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="success" @click="handleLaunchProcess(row)">发起流程审批</el-button>
+          <el-button link type="primary" @click="handleLaunchProcess(row)">发起流程审批</el-button>
         </template>
       </el-table-column>
     </OaTable>
