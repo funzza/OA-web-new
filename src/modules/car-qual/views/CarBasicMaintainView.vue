@@ -85,7 +85,7 @@ function handleReset() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  page.pageNum = params.pageNo
+  page.pageNum = params.pageSize !== page.pageSize ? 1 : params.pageNo
   page.pageSize = params.pageSize
   void loadData()
 }
@@ -196,14 +196,14 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :loading="exporting" @click="handleExport">导出</el-button>
-          <el-button type="warning" :disabled="!selectedCarId" @click="handleMaintain(1)">
+          <el-button :loading="exporting" @click="handleExport">导出</el-button>
+          <el-button type="primary" plain :disabled="!selectedCarId" @click="handleMaintain(1)">
             维修
           </el-button>
-          <el-button type="success" :disabled="!selectedCarId" @click="handleMaintain(2)">
+          <el-button type="primary" plain :disabled="!selectedCarId" @click="handleMaintain(2)">
             保养
           </el-button>
-          <el-button type="success" :disabled="!selectedCarId" @click="handleMaintain(3)">
+          <el-button type="primary" plain :disabled="!selectedCarId" @click="handleMaintain(3)">
             年检
           </el-button>
           <el-button type="primary" :disabled="!selectedCarId" @click="handleShowRecords">

@@ -56,7 +56,7 @@ watch(
   <div v-loading="loading" class="car-use-detail-view">
     <div class="detail-card">
       <div class="detail-actions">
-        <el-button type="primary" @click="goBackUse">返回使用情况汇总</el-button>
+        <el-button @click="goBackUse">返回使用情况汇总</el-button>
       </div>
 
       <h3 class="detail-title">用车申请单</h3>

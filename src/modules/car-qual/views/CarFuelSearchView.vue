@@ -62,7 +62,7 @@ function handleReset() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  page.pageNum = params.pageNo
+  page.pageNum = params.pageSize !== page.pageSize ? 1 : params.pageNo
   page.pageSize = params.pageSize
   void loadData()
 }
@@ -159,7 +159,7 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" :loading="exporting" @click="handleExport">导出</el-button>
+          <el-button :loading="exporting" @click="handleExport">导出</el-button>
         </div>
       </template>
 

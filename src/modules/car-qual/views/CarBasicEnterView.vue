@@ -11,7 +11,7 @@
  */
 import { onMounted, reactive, ref } from 'vue'
 import { Upload } from '@element-plus/icons-vue'
-import type { UploadFile } from 'element-plus'
+import type { UploadFile, UploadInstance } from 'element-plus'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaTable from '@/components/table/OaTable.vue'
 import {
@@ -43,6 +43,7 @@ const page = reactive({ ...DEFAULT_CAR_INFO_QUERY })
 const loading = ref(false)
 const importing = ref(false)
 const downloading = ref(false)
+const uploadRef = ref<UploadInstance | null>(null)
 const carList = ref<CarInfoListItem[]>([])
 const total = ref(0)
 const typeList = ref<CarTypeOption[]>([])
@@ -63,7 +64,7 @@ async function loadData() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  page.pageNum = params.pageNo
+  page.pageNum = params.pageSize !== page.pageSize ? 1 : params.pageNo
   page.pageSize = params.pageSize
   void loadData()
 }
@@ -81,14 +82,20 @@ async function handleDownloadTemplate() {
 /** Excel 导入（对齐旧 :300-313：上传后提示并刷新；旧无扩展名校验，保持原样） */
 async function handleImport(uploadFile: UploadFile) {
   const raw = uploadFile.raw
-  if (!raw) return
+  if (!raw) {
+    uploadRef.value?.clearFiles()
+    return
+  }
   importing.value = true
   try {
     await importCarInfoApi(raw)
     ElMessage.success('导入成功 ！')
     void loadData()
+  } catch {
+    // 导入失败提示由 http 拦截器统一处理，避免未捕获拒绝
   } finally {
     importing.value = false
+    uploadRef.value?.clearFiles()
   }
 }
 
@@ -171,18 +178,17 @@ onMounted(() => {
       <div class="table-toolbar">
         <div class="toolbar-actions">
           <el-upload
+            ref="uploadRef"
             :auto-upload="false"
             :limit="1"
             accept=".xls,.xlsx"
             :show-file-list="false"
             :on-change="(file) => handleImport(file)"
           >
-            <el-button type="success" :icon="Upload" :loading="importing">导入</el-button>
+            <el-button :icon="Upload" :loading="importing">导入</el-button>
           </el-upload>
-          <el-button type="success" :loading="downloading" @click="handleDownloadTemplate">
-            下载模板
-          </el-button>
-          <el-button type="success" @click="handleAdd">添加</el-button>
+          <el-button :loading="downloading" @click="handleDownloadTemplate">下载模板</el-button>
+          <el-button type="primary" @click="handleAdd">添加</el-button>
         </div>
       </div>
 
@@ -229,7 +235,7 @@ onMounted(() => {
               <el-button
                 v-if="isCarStateEnabled(row.state)"
                 link
-                type="success"
+                type="warning"
                 @click="handleDisable(row)"
               >
                 停用
@@ -237,7 +243,7 @@ onMounted(() => {
               <el-button
                 v-if="isCarStateDisabled(row.state)"
                 link
-                type="warning"
+                type="success"
                 @click="handleEnable(row)"
               >
                 启用

@@ -448,16 +448,18 @@ describe('T-0025 LI-100 回归：根路由重定向与免授权白名单', () =>
     expect(qualParent?.name).toBe('QualInfoRoot')
   })
 
-  it('两条白名单路由标记 skipMenuAuth: true', () => {
+  it('/car/carusedetail 保留白名单 skipMenuAuth，/qualInfo/index 恢复默认顶级菜单守卫', () => {
     const carParent = carQualRoutes.find((route) => route.path === '/car')
     const detail = carParent?.children?.find((child) => child.path === 'carusedetail')
     expect(detail?.name).toBe('CarUseDetail')
     expect(detail?.meta?.skipMenuAuth).toBe(true)
+    expect(detail?.beforeEnter).toBeUndefined()
 
     const qualParent = carQualRoutes.find((route) => route.path === '/qualInfo')
     const qualIndex = qualParent?.children?.find((child) => child.path === 'index')
     expect(qualIndex?.name).toBe('QualInfoIndex')
-    expect(qualIndex?.meta?.skipMenuAuth).toBe(true)
+    expect(qualIndex?.meta?.skipMenuAuth).toBeUndefined()
+    expect(qualIndex?.beforeEnter).toBeUndefined()
   })
 
   it('路由总数为 10 条（/car 家族 8 + /qualInfo 家族 2）', () => {

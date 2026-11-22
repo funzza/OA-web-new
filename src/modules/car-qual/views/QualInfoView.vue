@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 资质信息管理主视图（T-0025，/qualInfo/index，meta.skipMenuAuth）
+ * 资质信息管理主视图（T-0025，/qualInfo/index）
  * 对照旧前端：src/views/qualInfo/Index.vue:1-357
  * - 工具栏：添加顶级 / 添加子级 / 编辑 / 删除 / 全部展开 / 全部折叠 / 刷新
  *   （后四项按钮的可用条件与旧 :11-16 一致：子级/编辑/删除需选中真实节点）
@@ -149,14 +149,12 @@ onMounted(() => {
       <div class="table-toolbar">
         <div class="toolbar-actions">
           <el-button type="primary" @click="handleAddTop">添加顶级</el-button>
-          <el-button type="primary" :disabled="!selectedMenu" @click="handleAddSub"
-            >添加子级</el-button
-          >
-          <el-button type="primary" :disabled="!selectedMenu" @click="handleEdit">编辑</el-button>
+          <el-button :disabled="!selectedMenu" @click="handleAddSub">添加子级</el-button>
+          <el-button :disabled="!selectedMenu" @click="handleEdit">编辑</el-button>
           <el-button type="danger" :disabled="!selectedMenu" @click="handleDelete">删除</el-button>
-          <el-button type="primary" @click="setAllNodesExpanded(true)">全部展开</el-button>
-          <el-button type="primary" @click="setAllNodesExpanded(false)">全部折叠</el-button>
-          <el-button type="success" @click="handleRefresh">刷新</el-button>
+          <el-button @click="setAllNodesExpanded(true)">全部展开</el-button>
+          <el-button @click="setAllNodesExpanded(false)">全部折叠</el-button>
+          <el-button @click="handleRefresh">刷新</el-button>
         </div>
       </div>
 

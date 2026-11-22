@@ -6,7 +6,8 @@
  * 对照旧前端：src/router/car/index.js:9-70、src/router/qualInfo/index.js:3-22（路径/名称/标题逐条对齐）
  * LI-100①：/car 根路由重定向自旧 '/car/CarUseCondtion'（不存在且拼写错误）修正为 '/car/caruse'
  * 免授权白名单：/car/carusedetail 命中 src/core/permission/whitelist.ts 的 IGNORE_AUTH_PAGES
- * （旧 Constant.js:45）；/qualInfo/index 按任务卡 §3.1 要求标记 skipMenuAuth
+ * （旧 Constant.js:45）且纯只读，保留 skipMenuAuth: true；
+ * /qualInfo/index 未在旧 Constant.js 白名单且对应菜单库 /qualinfo/index，走默认顶级菜单守卫
  */
 
 import type { RouteRecordRaw } from 'vue-router'
@@ -72,11 +73,11 @@ export const carQualRoutes: RouteRecordRaw[] = [
     meta: { title: '资质信息管理' },
     children: [
       {
-        // 旧 ignoreAuthPage 白名单路由（任务卡 §3.1 标记 skipMenuAuth: true）
+        // 非白名单顶级菜单路由（对应菜单库 /qualinfo/index，走全局默认菜单鉴权守卫）
         path: 'index',
         name: 'QualInfoIndex',
         component: () => import('@/modules/car-qual/views/QualInfoView.vue'),
-        meta: { title: '资质信息管理', skipMenuAuth: true }
+        meta: { title: '资质信息管理' }
       }
     ]
   }

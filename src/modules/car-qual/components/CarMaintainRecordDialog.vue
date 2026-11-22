@@ -38,13 +38,13 @@ const loading = ref(false)
 const recList = ref<CarMaintainRecordItem[]>([])
 const recTotal = ref(0)
 const pageNo = ref(DEFAULT_CAR_MAINTAIN_RECORD_QUERY.pageNo)
-const pageSize = DEFAULT_CAR_MAINTAIN_RECORD_QUERY.pageSize
+const pageSize = ref(DEFAULT_CAR_MAINTAIN_RECORD_QUERY.pageSize)
 
 async function loadRecords() {
   loading.value = true
   try {
     const res = await pageCarMaintainApi(
-      buildCarMaintainRecordQuery(props.carId, { pageNo: pageNo.value, pageSize })
+      buildCarMaintainRecordQuery(props.carId, { pageNo: pageNo.value, pageSize: pageSize.value })
     )
     recList.value = withSerialNumbers(res.list)
     recTotal.value = res.total || 0
@@ -54,7 +54,8 @@ async function loadRecords() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  pageNo.value = params.pageNo
+  pageNo.value = params.pageSize !== pageSize.value ? 1 : params.pageNo
+  pageSize.value = params.pageSize
   void loadRecords()
 }
 
@@ -64,6 +65,7 @@ watch(
   (val) => {
     if (val) {
       pageNo.value = DEFAULT_CAR_MAINTAIN_RECORD_QUERY.pageNo
+      pageSize.value = DEFAULT_CAR_MAINTAIN_RECORD_QUERY.pageSize
       recList.value = []
       recTotal.value = 0
       void loadRecords()

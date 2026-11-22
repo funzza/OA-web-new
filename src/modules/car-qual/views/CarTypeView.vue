@@ -51,7 +51,7 @@ async function loadData() {
 }
 
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
-  page.pageNum = params.pageNo
+  page.pageNum = params.pageSize !== page.pageSize ? 1 : params.pageNo
   page.pageSize = params.pageSize
   void loadData()
 }
@@ -117,7 +117,7 @@ onMounted(() => {
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="success" @click="handleAdd">添加</el-button>
+          <el-button type="primary" @click="handleAdd">添加</el-button>
         </div>
       </template>
 
