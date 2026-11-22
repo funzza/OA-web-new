@@ -126,7 +126,7 @@ async function handleSave(key: BaseSettingKey) {
       </template>
 
       <div v-if="enableOnlineSignature" class="setting-body">
-        <el-form label-width="150px">
+        <el-form label-width="180px">
           <el-form-item v-for="field in baseSettingFields" :key="field.key" :label="field.label">
             <div class="setting-row">
               <el-input
@@ -138,7 +138,7 @@ async function handleSave(key: BaseSettingKey) {
               <el-button v-if="!editFlags[field.key]" @click="handleEdit(field.key)"
                 >修改</el-button
               >
-              <el-button v-else type="success" @click="handleSave(field.key)">保存</el-button>
+              <el-button v-else type="primary" @click="handleSave(field.key)">保存</el-button>
             </div>
           </el-form-item>
         </el-form>

@@ -5,7 +5,8 @@
  * 落实 LI-104-②：关联 OA 流程跳转由纯函数剥离 '#' 前缀后走 router.resolve(path).href + window.open
  *   （旧 :428 硬编码 window.open('#' + flowPath + wfInstId)）；
  * 落实 LI-104-③：点击搜索时将 pageNo 重置为 1（旧 search 直接 getData 不重置页码）；
- * 差异说明：① 旧版无重置按钮（仅"搜索"），新实现按仓库标准 OaSearchBar 并关闭重置按钮保持一致；
+ * 差异说明：① 旧版无重置按钮（仅"搜索"），新实现按 W3-05 P2-2 补充标准 OaSearchBar 重置按钮，
+ *             恢复默认五状态与当月时间范围并重新查询；
  *           ② 详情弹窗旧版先打开空窗再回填（isModalVisible 在 then 外置真），新实现等待详情返回后打开；
  *           ③ 催办/撤销成功后旧版 toast 800ms 再延迟 1s 刷新，新实现保留 1s 延迟刷新语义；
  *           ④ 附件预览/下载复用 src/api/file 链路（旧 util.previewFile/downLoadFile）
@@ -66,6 +67,12 @@ async function loadData() {
 /** 搜索：回第 1 页（LI-104-③；旧 :301-303 search 直接 getData 不重置页码） */
 function handleSearch() {
   query.pageNo = 1
+  void loadData()
+}
+
+/** 重置：恢复默认五状态、当月 1 日至当天范围与第 1 页并重新查询（W3-05 P2-2） */
+function handleReset() {
+  Object.assign(query, buildDefaultSignFlowQuery())
   void loadData()
 }
 
@@ -203,7 +210,7 @@ onMounted(() => {
 
 <template>
   <div class="sign-flow-manage-view">
-    <OaSearchBar :search-loading="loading" :show-reset="false" @search="handleSearch">
+    <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <el-form-item label="签署状态：">
         <el-checkbox-group v-model="query.signFlowStatus">
           <el-checkbox

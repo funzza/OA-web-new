@@ -150,7 +150,7 @@ onMounted(() => {
       @pagination-change="handlePaginationChange"
     >
       <template #toolbar-left>
-        <el-button type="success" @click="handleAdd">添加</el-button>
+        <el-button type="primary" @click="handleAdd">添加</el-button>
       </template>
 
       <el-table-column type="index" label="序号" width="60" align="center" />

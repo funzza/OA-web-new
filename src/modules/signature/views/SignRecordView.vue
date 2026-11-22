@@ -238,24 +238,24 @@ onMounted(() => {
       <el-table-column
         prop="createManName"
         label="签章申请人"
-        min-width="120"
+        min-width="100"
         show-overflow-tooltip
       />
       <el-table-column
         prop="createOrgName"
         label="申请部门"
-        min-width="140"
+        min-width="110"
         show-overflow-tooltip
       />
-      <el-table-column prop="wfType" label="关联流程类别" min-width="150" show-overflow-tooltip />
-      <el-table-column label="关联流程名称" min-width="180" show-overflow-tooltip>
+      <el-table-column prop="wfType" label="关联流程类别" min-width="120" show-overflow-tooltip />
+      <el-table-column label="关联流程名称" min-width="160" show-overflow-tooltip>
         <template #default="{ row }">
           <el-link type="primary" underline="never" @click="handleViewFlow(row)">
             {{ truncateText(row.wfInstName, 12) }}
           </el-link>
         </template>
       </el-table-column>
-      <el-table-column label="关联项目名称" min-width="140" show-overflow-tooltip>
+      <el-table-column label="关联项目名称" min-width="110" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ row.projectName ? truncateText(row.projectName, 12) : '/' }}</span>
         </template>
@@ -263,18 +263,18 @@ onMounted(() => {
       <el-table-column
         prop="contractCategoryName"
         label="合同类别"
-        min-width="120"
+        min-width="95"
         show-overflow-tooltip
       />
-      <el-table-column prop="contractName" label="合同名称" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="createTime" label="申请日期" min-width="170" show-overflow-tooltip />
-      <el-table-column prop="signFileNum" label="签章文件数量" min-width="120" align="center" />
-      <el-table-column label="原件" width="90" align="center">
+      <el-table-column prop="contractName" label="合同名称" min-width="120" show-overflow-tooltip />
+      <el-table-column prop="createTime" label="申请日期" min-width="155" show-overflow-tooltip />
+      <el-table-column prop="signFileNum" label="签章文件数量" min-width="110" align="center" />
+      <el-table-column label="原件" width="72" align="center" fixed="right">
         <template #default="{ row }">
           <el-link type="primary" underline="never" @click="handleViewOriginal(row)">查看</el-link>
         </template>
       </el-table-column>
-      <el-table-column label="已签章文件" width="110" align="center">
+      <el-table-column label="已签章文件" width="100" align="center" fixed="right">
         <template #default="{ row }">
           <el-link type="primary" underline="never" @click="handleViewSigned(row)">查看</el-link>
         </template>

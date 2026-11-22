@@ -282,6 +282,18 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
     expect(window.open).toHaveBeenCalledWith('/mock/download/9001', '_blank')
     wrapper.unmount()
   })
+
+  it('W3-05 P1-2：原件与已签章文件两核心下载列固定右侧（fixed="right"）', async () => {
+    const { wrapper } = mountView()
+    await flushPromises()
+
+    const columns = wrapper.findAllComponents({ name: 'ElTableColumn' })
+    const originalCol = columns.find((col) => col.props('label') === '原件')
+    const signedCol = columns.find((col) => col.props('label') === '已签章文件')
+    expect(originalCol?.props('fixed')).toBe('right')
+    expect(signedCol?.props('fixed')).toBe('right')
+    wrapper.unmount()
+  })
 })
 
 /* ------------------------------------------------------------------ */
@@ -367,6 +379,21 @@ describe('T-0029 视图单测：签章设置（SignSettingView，LI-104-③）',
     // 保存后清空字段并退出编辑（复刻旧 eSignAppIdEditFinish）
     expect((wrapper.find('.setting-input input').element as HTMLInputElement).value).toBe('')
     expect(wrapper.findAll('.setting-row button')[0].text()).toBe('修改')
+    wrapper.unmount()
+  })
+
+  it('W3-05 P1-1/P1-4：基础设置表单 label-width="180px" 防断行撞车，保存按钮为 primary', async () => {
+    const wrapper = mount(SignSettingView, mountOptions())
+    await flushPromises()
+
+    expect(wrapper.findComponent({ name: 'ElForm' }).props('labelWidth')).toBe('180px')
+    await wrapper.findAll('.setting-row button')[0].trigger('click')
+    await flushPromises()
+
+    const saveBtn = wrapper.findAll('.setting-row button')[0]
+    expect(saveBtn.text()).toBe('保存')
+    expect(saveBtn.classes()).toContain('el-button--primary')
+    expect(saveBtn.classes()).not.toContain('el-button--success')
     wrapper.unmount()
   })
 })
@@ -656,6 +683,22 @@ describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）',
     expect(ElMessage.success).not.toHaveBeenCalledWith('添加关联主体成功!')
     wrapper.unmount()
   })
+
+  it('W3-05 P1-2/P1-4：添加主按钮为 primary，操作列加宽至 260px 且固定右侧', async () => {
+    const wrapper = mount(SealSettingView, mountOptions())
+    await flushPromises()
+
+    const addBtn = findButtonByText(wrapper, '添加')
+    expect(addBtn?.classes()).toContain('el-button--primary')
+    expect(addBtn?.classes()).not.toContain('el-button--success')
+
+    const actionCol = wrapper
+      .findAllComponents({ name: 'ElTableColumn' })
+      .find((col) => col.props('label') === '操作')
+    expect(actionCol?.props('width')).toBe('260')
+    expect(actionCol?.props('fixed')).toBe('right')
+    wrapper.unmount()
+  })
 })
 
 /* ------------------------------------------------------------------ */
@@ -839,6 +882,16 @@ describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () =
     expect(bodyDialogTitle()).toBe('编辑签章主体')
     wrapper.unmount()
   })
+
+  it('W3-05 P1-4：添加主按钮统一使用 primary 澄空主色', async () => {
+    const wrapper = mount(EntitySettingView, mountOptions())
+    await flushPromises()
+
+    const addBtn = findButtonByText(wrapper, '添加')
+    expect(addBtn?.classes()).toContain('el-button--primary')
+    expect(addBtn?.classes()).not.toContain('el-button--success')
+    wrapper.unmount()
+  })
 })
 
 /* ------------------------------------------------------------------ */
@@ -955,6 +1008,38 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
     expect(signatureApi.pageSignFlowApi).toHaveBeenLastCalledWith(
       expect.objectContaining({ pageNo: 1 })
     )
+    wrapper.unmount()
+  })
+
+  it('W3-05 P2-2：点击重置按钮恢复默认五状态、当月时间范围与第 1 页并重新查询', async () => {
+    const wrapper = mount(SignFlowManageView, mountOptions())
+    await flushPromises()
+
+    // 修改筛选态：取消勾选「签署中」、翻到第 2 页并设置自定义时间范围
+    const checkboxGroup = wrapper.findComponent({ name: 'ElCheckboxGroup' })
+    checkboxGroup.vm.$emit('update:modelValue', [2])
+    const datePickers = wrapper.findAllComponents({ name: 'ElDatePicker' })
+    datePickers[0].vm.$emit('update:modelValue', '2025-01-01')
+    datePickers[1].vm.$emit('update:modelValue', '2025-01-31')
+    datePickers[2].vm.$emit('update:modelValue', '2025-01-10 08:00:00')
+    datePickers[3].vm.$emit('update:modelValue', '2025-01-20 18:00:00')
+    wrapper
+      .findComponent({ name: 'OaTable' })
+      .vm.$emit('pagination-change', { pageNo: 2, pageSize: 20 })
+    await flushPromises()
+
+    expect(signatureApi.pageSignFlowApi).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pageNo: 2,
+        pageSize: 20,
+        signFlowStatus: [2],
+        signFlowStartTimeFrom: new Date('2025-01-01').getTime()
+      })
+    )
+
+    // 点击查询栏「重置」按钮：恢复默认五状态与当月 1 日至当天并立即重查
+    await clickReset(wrapper)
+    expect(signatureApi.pageSignFlowApi).toHaveBeenLastCalledWith(expectedDefaultParams())
     wrapper.unmount()
   })
 

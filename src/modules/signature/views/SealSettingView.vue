@@ -237,7 +237,7 @@ onMounted(() => {
       @pagination-change="handlePaginationChange"
     >
       <template #toolbar-left>
-        <el-button type="success" @click="handleAdd">添加</el-button>
+        <el-button type="primary" @click="handleAdd">添加</el-button>
       </template>
 
       <el-table-column type="index" label="序号" width="60" align="center" />
@@ -256,7 +256,7 @@ onMounted(() => {
       <el-table-column label="状态" min-width="90" align="center">
         <template #default="{ row }">{{ formatEnableState(row.state) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="240" align="center" fixed="right">
+      <el-table-column label="操作" width="260" align="center" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
@@ -300,9 +300,14 @@ onMounted(() => {
 
 .row-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 8px;
+  white-space: nowrap;
+
+  :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
 }
 </style>
