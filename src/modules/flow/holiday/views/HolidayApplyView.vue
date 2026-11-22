@@ -13,6 +13,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import type { FlowFieldSchema } from '@/flow/types'
+import { HOLIDAY_IMPORTANCE_OPTIONS } from '../types'
 import { useHolidayForm } from '../composables/useHolidayForm'
 
 const route = useRoute()
@@ -23,8 +24,12 @@ const {
   switchType,
   clockTimeOptions,
   filteredHolidayTypes,
-  defaultWfTitle,
+  displayWfTitle,
   sections,
+  sectionStatus,
+  holidayPendingCount,
+  attachSectionStatusText,
+  saveHint,
   flowState,
   isFormEdit,
   flowActions,
@@ -49,18 +54,14 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
     label: '流程标题',
     type: 'text',
     span: 2,
-    placeholder: defaultWfTitle.value
+    placeholder: displayWfTitle.value
   },
   {
     key: 'importance',
     label: '紧急程度',
     type: 'select',
     span: 2,
-    options: [
-      { label: '普通', value: '0' },
-      { label: '紧急', value: '1' },
-      { label: '特急', value: '2' }
-    ]
+    options: [...HOLIDAY_IMPORTANCE_OPTIONS]
   }
 ])
 
@@ -121,6 +122,8 @@ function onFieldChange(key: string, value: unknown) {
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
+    :section-status="sectionStatus"
+    :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
     :proc-inst-id="route.query.procInstId as string"
@@ -148,6 +151,7 @@ function onFieldChange(key: string, value: unknown) {
       number="01"
       title="流程基础信息"
       subtitle="包含流程标题与紧急程度"
+      :status="sectionStatus['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -156,7 +160,7 @@ function onFieldChange(key: string, value: unknown) {
         @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ form.wfTitle || defaultWfTitle }}</span>
+          <span>{{ form.wfTitle?.trim() || displayWfTitle }}</span>
         </template>
       </FlowFieldGrid>
     </FlowSection>
@@ -167,6 +171,8 @@ function onFieldChange(key: string, value: unknown) {
       number="02"
       title="休假基本信息"
       subtitle="休假时间、类型与折算天数"
+      :status="sectionStatus['section-holiday']"
+      :status-text="holidayPendingCount > 0 ? `待填 ${holidayPendingCount} 项` : '已完成'"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -268,7 +274,14 @@ function onFieldChange(key: string, value: unknown) {
     </FlowSection>
 
     <!-- 区块 03: 附件区域 -->
-    <FlowSection id="section-attach" number="03" title="附件区域" subtitle="相关证明材料上传与查看">
+    <FlowSection
+      id="section-attach"
+      number="03"
+      title="附件区域"
+      subtitle="相关证明材料上传与查看"
+      :status="sectionStatus['section-attach']"
+      :status-text="attachSectionStatusText"
+    >
       <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
     </FlowSection>
 
@@ -289,19 +302,22 @@ function onFieldChange(key: string, value: unknown) {
 
 <style scoped lang="scss">
 .time-picker-group {
-  display: flex;
+  --el-date-editor-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
   align-items: center;
   gap: 8px;
   width: 100%;
 
-  .date-picker-input {
-    flex: 1;
+  :deep(.date-picker-input.el-date-editor.el-input),
+  :deep(.date-picker-input.el-date-editor .el-input__wrapper) {
+    width: 100%;
     min-width: 0;
   }
 
   .hour-select-input {
-    width: 120px;
-    flex-shrink: 0;
+    width: 100%;
+    min-width: 0;
   }
 }
 
@@ -329,12 +345,7 @@ function onFieldChange(key: string, value: unknown) {
 
 @media (max-width: 768px) {
   .time-picker-group {
-    flex-direction: column;
-    align-items: stretch;
-
-    .hour-select-input {
-      width: 100%;
-    }
+    grid-template-columns: 1fr;
   }
 }
 </style>

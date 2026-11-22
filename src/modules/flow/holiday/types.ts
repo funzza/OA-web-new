@@ -73,6 +73,27 @@ export interface FormValidationResult {
   message?: string
 }
 
+/** 紧急程度权威选项（对照后端 WfBaseMsg.java:17：1 一般 2 重要 3 紧急；旧前端：正常/重要/紧急） */
+export const HOLIDAY_IMPORTANCE_OPTIONS = [
+  { label: '正常', value: '1' },
+  { label: '重要', value: '2' },
+  { label: '紧急', value: '3' }
+] as const
+
+/** 紧急程度合法枚举值 */
+export type HolidayImportanceValue = (typeof HOLIDAY_IMPORTANCE_OPTIONS)[number]['value']
+
+/** 紧急程度值归一化（兼容后端/历史单据数值型 1/2/3 与 Jackson null -> ""；空值或非法值回退 '1'） */
+export function normalizeHolidayImportance(value: unknown): HolidayImportanceValue {
+  if (value !== null && value !== undefined && value !== '') {
+    const normalized = String(value).trim()
+    if (normalized === '1' || normalized === '2' || normalized === '3') {
+      return normalized
+    }
+  }
+  return '1'
+}
+
 /** 构造新建态默认请假表单数据 */
 export function createDefaultHolidayForm(
   wfInstId: string | number | null = null,
@@ -80,7 +101,7 @@ export function createDefaultHolidayForm(
 ): HolidayFormData {
   return {
     wfTitle: '',
-    importance: '0',
+    importance: '1',
     applyMan: '',
     applyManName: '',
     applyDate: '',
@@ -109,6 +130,34 @@ export function formatHolidayDateStr(d: unknown): string {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
 }
 
+/** 将后端详情响应回填到表单（兼容数值型 importance 1/2/3 与 Jackson null -> ""） */
+export function applyHolidayDetailToForm(params: {
+  form: HolidayFormData
+  detail: import('@/api/flow/holiday').HolidayDetailResponse
+  routeWfId?: string | null
+  formatHourDisplay: (hour: string | null | undefined) => string
+}): void {
+  const { form, detail, routeWfId, formatHourDisplay } = params
+  const h = detail.holiday || {}
+  const wf = detail.wfBaseMsg || {}
+
+  form.wfTitle = wf.wfTitle || ''
+  form.importance = normalizeHolidayImportance(wf.importance)
+  form.wfId = (wf.wfId as string) || routeWfId || null
+  form.applyMan = h.applyMan ?? ''
+  form.applyManName = h.applyManName || ''
+  form.orgName = h.orgName || ''
+  form.holidayType = h.holidayType != null && h.holidayType !== '' ? String(h.holidayType) : ''
+  form.holidayTypeName = h.holidayTypeName || ''
+  form.beginDate = formatHolidayDateStr(h.beginDate)
+  form.beginHour = formatHourDisplay(h.beginHour)
+  form.endDate = formatHolidayDateStr(h.endDate)
+  form.endHour = formatHourDisplay(h.endHour)
+  form.applyDate = formatHolidayDateStr(h.applyDate)
+  form.totalDays = h.totalDays != null && h.totalDays !== '' ? String(h.totalDays) : ''
+  form.tripReason = h.tripReason || ''
+}
+
 /** 构造请假保存/提交载荷 */
 export function buildHolidaySaveSubmitPayload(params: {
   form: HolidayFormData
@@ -124,7 +173,7 @@ export function buildHolidaySaveSubmitPayload(params: {
       wfInstId: form.wfInstId ?? undefined,
       wfId: form.wfId ?? undefined,
       wfTitle: form.wfTitle?.trim() || defaultWfTitle,
-      importance: form.importance ?? '0',
+      importance: normalizeHolidayImportance(form.importance),
       nextStaffId: nextStaffId ?? form.nextStaffId ?? null
     },
     holiday: {

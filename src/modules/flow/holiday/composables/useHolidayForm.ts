@@ -28,8 +28,8 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import type { FlowSectionItem } from '@/flow/types'
 import {
+  applyHolidayDetailToForm,
   buildHolidaySaveSubmitPayload,
   createDefaultHolidayForm,
   formatHolidayDateStr,
@@ -37,6 +37,11 @@ import {
   type VacationResidues,
   type HolidayTypeOption
 } from '../types'
+import {
+  HOLIDAY_FLOW_SECTIONS,
+  formatDisplayHolidayWfTitle,
+  resolveHolidayProgress
+} from './holidayProgress'
 import {
   buildClockTimeOptions,
   buildDefaultHolidayWfTitle,
@@ -109,6 +114,28 @@ export function useHolidayForm() {
     })
   )
 
+  /** 展示层默认标题（仅用于 placeholder 与只读兜底，不改动提交载荷 defaultWfTitle 协议） */
+  const displayWfTitle = computed(() =>
+    formatDisplayHolidayWfTitle({
+      applyManName: form.applyManName,
+      tripReason: form.tripReason,
+      holidayTypeName: form.holidayTypeName,
+      totalDays: form.totalDays
+    })
+  )
+
+  const progress = computed(() =>
+    resolveHolidayProgress({
+      form,
+      attachCount: attachs.value.length,
+      state: flowState.value
+    })
+  )
+  const sectionStatus = computed(() => progress.value.sectionStatus)
+  const holidayPendingCount = computed(() => progress.value.holidayPendingCount)
+  const attachSectionStatusText = computed(() => progress.value.attachSectionStatusText)
+  const saveHint = computed(() => progress.value.saveHint)
+
   const filteredHolidayTypes = computed(() =>
     filterHolidayTypes(rawHolidayTypes.value, {
       orgType: orgType.value,
@@ -117,16 +144,7 @@ export function useHolidayForm() {
     })
   )
 
-  const sections: FlowSectionItem[] = [
-    { id: 'section-base', number: '01', title: '流程基础信息', subtitle: '包含流程标题与紧急程度' },
-    {
-      id: 'section-holiday',
-      number: '02',
-      title: '休假基本信息',
-      subtitle: '休假时间、类型与折算天数'
-    },
-    { id: 'section-attach', number: '03', title: '附件区域', subtitle: '相关证明材料上传与查看' }
-  ]
+  const sections = HOLIDAY_FLOW_SECTIONS
 
   function recalculateDays() {
     if (isInitializing.value) return
@@ -301,28 +319,13 @@ export function useHolidayForm() {
       if (instId && Number(instId) > 0) {
         form.wfInstId = instId as string
         const detail = await getHolidayInfoApi(instId as string)
-        const h = detail.holiday || {}
-        const wf = detail.wfBaseMsg || {}
         attachs.value = detail.attachs || []
-
-        form.wfTitle = wf.wfTitle || ''
-        form.importance =
-          wf.importance != null && wf.importance !== '' ? String(wf.importance) : '0'
-        form.wfId = (wf.wfId as string) || (route.query.wfId as string) || null
-
-        form.applyMan = h.applyMan ?? ''
-        form.applyManName = h.applyManName || ''
-        form.orgName = h.orgName || ''
-        form.holidayType =
-          h.holidayType != null && h.holidayType !== '' ? String(h.holidayType) : ''
-        form.holidayTypeName = h.holidayTypeName || ''
-        form.beginDate = formatHolidayDateStr(h.beginDate)
-        form.beginHour = formatHourDisplay(h.beginHour)
-        form.endDate = formatHolidayDateStr(h.endDate)
-        form.endHour = formatHourDisplay(h.endHour)
-        form.applyDate = formatHolidayDateStr(h.applyDate)
-        form.totalDays = h.totalDays != null && h.totalDays !== '' ? String(h.totalDays) : ''
-        form.tripReason = h.tripReason || ''
+        applyHolidayDetailToForm({
+          form,
+          detail,
+          routeWfId: (route.query.wfId as string) || null,
+          formatHourDisplay
+        })
 
         if (isFormEdit.value) {
           await loadResiduesAndOrg(authStore.userInfo?.orgId, authStore.userInfo?.staffId)
@@ -334,7 +337,7 @@ export function useHolidayForm() {
         form.orgId = u?.orgId ?? ''
         form.orgName = u?.orgName || ''
         form.applyDate = formatHolidayDateStr(new Date())
-        form.importance = '0'
+        form.importance = '1'
         form.wfTitle = ''
         form.wfId = (route.query.wfId as string) || null
 
@@ -413,7 +416,12 @@ export function useHolidayForm() {
     clockTimeOptions,
     filteredHolidayTypes,
     defaultWfTitle,
+    displayWfTitle,
     sections,
+    sectionStatus,
+    holidayPendingCount,
+    attachSectionStatusText,
+    saveHint,
     flowState,
     isFormEdit,
     flowActions,
