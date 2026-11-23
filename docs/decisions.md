@@ -134,6 +134,7 @@
 | D25 | 2026-11-16 | 授权 Agent 启动本机隔离验收栈后端并执行含写库闭环的全量 E2E 验收 | 为免启动高资源占用的 IDEA，授权 Agent 调用本机现成隔离验收栈 `v2-master-local-acceptance-20261011\runtime\stack-control.ps1` 启动非生产后端（`127.0.0.1:14930/oa`，含 `LoopbackOnlySecurityManager` 出站阻断、无定时调度入口、专属隔离库与 Redis），经 `VITE_API_PROXY_TARGET` 对接并执行含写库闭环的全量 Playwright E2E 巡检；**严禁运行 `D:\hf-project\oa\backend\target\oa-app-1.0.0.jar`（内置 `pro` 配置）**，严禁读明文凭据 | 已定 | 阶段 3 验收前 Owner 指示（2026-11-16） |
 | D25.1 | 2026-11-16 | 授权无回显自动解锁对齐 13307 隔离库测试账号并修复 `.env.development` 代理优先级（D25 子决策） | 仅针对本机 `127.0.0.1:13307` 专属隔离库 `oa_v2_realdata_uat_master_accept_20261011`，授权 `T-0056` 用内存无回显脚本解锁测试账号并对齐 `.env.local` 密码（硬校验回环地址与库名、零明文输出）；一并授权注释 `.env.development` 默认 `4890` 并修正 `playwright.config.ts` / `.env.example` 优先级说明 | 已定 | `T-0056` 熔断上报后 Owner 拍板（2026-11-16） |
 | D25.2 | 2026-11-17 | 授权在 13307 隔离库无回显补齐 E2E 测试账号缺失的 7 条菜单权限（D25 子决策） | 针对 `T-0056` 查明的 7 条未授权路由（`/stat/projectsealuse`、`/stat/out`、`/material/suppliers`、`/project/contract`、`/flow/stateOutApply`、`/flow/financialInvitationApply`、`/flow/ConstructorLicenceExpense`），授权 `T-0057`/`T-0058`/`T-0059` 按各自模块范围在本机 `127.0.0.1:13307` 专属隔离库 `sm_menu`/`sm_user_menu`/`sm_role_menu` 幂等补授菜单及按钮权限，实现真机穿透实测 | 已定 | `T-0056` 合入后 Owner 拍板（2026-11-17） |
+| D26 | 2026-11-23 | 收官专项行动五阶段总纲（代码质量 + 前后端安全 + App 解耦 + 后端重写债 + 破坏性验证 + 7 册活文档） | 批准 `docs/FINAL-HARDENING-MASTER-PLAN.md`（`T-0073`～`T-0095` 共 23 卡）：① 严守 Rule of Three 与 77 张流程单独立 `View+Composable`；② 前后端全栈安全清剿（根治 `?token=` 落库等 P0，后端只读全审计标 `SEC-xxx`）；③ `src/core/platform/` 薄适配层支撑未来独立 App（动态换服/异步文件/去浏览器强耦合）；④ `src/api/` 756 处弱类型与 `tests/` 1,221 处强转清零并 100% 双向锚定 `BD-xxx`/`SEC-xxx`；⑤ 清洗纯旧行号考古注释；⑥ 授权 Phase 3 在 `14930` 隔离栈执行多角色真写库与安全反向渗透；⑦ 日常标准满血并发档 + Carbon 逐阶段双门禁；⑧ Phase 4 归档过程工单并交付 7 册权威活文档 | 已定 | Wave 3 收官后 Owner 拍板 & Carbon `[STAGE_PASS]`（2026-11-23） |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
@@ -271,5 +272,13 @@
   1. 沿用 `D25.1` 安全规程（硬性断言 `127.0.0.1:13307` 且库名严格为 `oa_v2_realdata_uat_master_accept_20261011`、临时凭据文件 `finally` 删除、全程零凭据明文输出），授权消缺任务卡（`T-0057`、`T-0058`、`T-0059`）按各自分工对上述 7 条路由在隔离库 `sm_menu`（若缺失或未启用则幂等补齐/启用叶子菜单记录，挂入该账号已授权的对应父级菜单之下）及 `sm_user_menu` / `sm_role_menu`（含下挂按钮权限 `menu_type=2`）执行非破坏性幂等补授（各卡使用互不冲突的预留 `menu_id` / `seq_id` 号段）。
   2. 补授后对应真机 E2E 用例必须走通真实 `mounted` 页面断言（不再停留在 `/auth/noauth` 早退分支）。
 - 状态：已定（Owner 确认，2026-11-17）
+
+### D26 收官专项行动五阶段总纲（代码质量 + 前后端安全 + 独立 App 解耦 + 后端重写债 + 破坏性验证 + 7 册权威活文档）
+- 日期：2026-11-23
+- 背景/依据：Wave 1～3 完成全站 36 个业务模块 / 260 个 `*View.vue` 视觉升级与实网巡检（`8880209`）后，进入正式灰度上线前的最终工程加固与架构资产沉淀阶段。经主控起草五阶段总纲并拉起 `Gemini 4 Carbon (High)` 穿透源码独立评议（`[STAGE_PASS]`），Owner 正式批准定板。
+- 决策结论：
+  1. **五阶段路线图（`T-0073`～`T-0095`）**：依次推进 Phase 0 全仓只读体检定标 → Phase 1 `src/api/` 强类型防腐层三级收口与 `tests/` 假强转清零 → Phase 2 前端安全纵深加固 + `src/core/platform/` 独立 App 薄适配 + 克制质量整改与双主题换皮实证 → Phase 3 `14930` 多角色真写库 + 安全反向渗透 + 真 CSP 响应头破坏性验证 → Phase 4 历史过程工单两步无断链归档 + `docs/handbook/` 7 册权威活文档收官。
+  2. **七项硬性红线**：严守 Rule of Three（禁造黑盒 JSON 万能表单引擎）；根治富文本/上传 `?token=` 落库泄露等前端安全隐患并对后端做 100% 只读安全穿透审计（`@security-debt(SEC-xxx)`）；克制收口浏览器耦合至 `src/core/platform/`（零重型跨端包，支持运行时动态换服与异步文件保存）；按 36 模块 100% 覆盖底层接口输出后端重写蓝图（`@backend-debt(BD-xxx)`，严防旧 `ShiroConfig` `/api/**=anon` 陷阱）；清洗纯旧 Vue 2 行号注释但 100% 保留业务规则说明；日常默认启用标准满血算力并发（夜间可按需切静音档）；每一阶段规划与交付强制经 `Gemini 4 Carbon (High)` 只读审查 `[PASS]`/`[STAGE_PASS]` 方可放行。
+- 状态：已定（Owner 批准，2026-11-23）
 
 > 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
