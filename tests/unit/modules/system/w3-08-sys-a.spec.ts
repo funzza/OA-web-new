@@ -11,7 +11,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
+import { mockElMessage } from '../../../helpers'
 import { setupGuards } from '@/app/guards'
 import { useAuthStore } from '@/stores/auth'
 import type { MenuNode, UserInfo } from '@/api/sys/types'
@@ -140,7 +141,7 @@ describe('W3-08 Carbon #207 P0：/system/entmenu 路由级双向鉴权', () => {
 describe('W3-08 P1-1 / P1-2：FileAccessReqRecordView 定时器竞态、慢响应覆盖与行内按钮', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+    mockElMessage()
   })
 
   afterEach(() => {

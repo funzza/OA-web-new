@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import * as auditBidApi from '@/api/system/auditBid'
 import * as staffApi from '@/api/staff'
 import SystemLogView from '@/modules/system/audit-bid/views/SystemLogView.vue'
@@ -188,8 +189,7 @@ async function setSelectValue(
   value: unknown
 ) {
   const select = findSelect(wrapper, placeholder)
-  const vm = select.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }
-  vm.$emit('update:modelValue', value)
+  select.vm.$emit('update:modelValue', value)
   await flushPromises()
   return select
 }
@@ -358,10 +358,9 @@ describe('T-0017 视图单测：文件访问请求记录（FileAccessReqRecordVi
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(auditBidApi, 'listFileAccessReqRecordApi').mockResolvedValue(page(mockFileAccessList))
-    vi.spyOn(auditBidApi, 'allowFileAccessApi').mockResolvedValue({ success: true })
-    vi.spyOn(auditBidApi, 'rejectFileAccessApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(auditBidApi, 'allowFileAccessApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(auditBidApi, 'rejectFileAccessApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('初始加载并渲染页面标题「文件访问请求记录」', async () => {
@@ -449,8 +448,8 @@ describe('T-0017 视图单测：文件访问请求记录轮询（LI-077 定时�
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(auditBidApi, 'listFileAccessReqRecordApi').mockResolvedValue(page(mockFileAccessList))
-    vi.spyOn(auditBidApi, 'allowFileAccessApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+    vi.spyOn(auditBidApi, 'allowFileAccessApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
     vi.useFakeTimers()
   })
 
@@ -510,11 +509,10 @@ describe('T-0017 视图单测：开标人员管理（BidOpenUserView）', () => 
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(auditBidApi, 'pageBidOpenManApi').mockResolvedValue(page(mockBidOpenList))
-    vi.spyOn(auditBidApi, 'removeBidOpenManApi').mockResolvedValue({ success: true })
+    vi.spyOn(auditBidApi, 'removeBidOpenManApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(page(mockStaffList))
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载按旧契约传参（isHeadOrg 为 null 即全部）', async () => {
@@ -637,9 +635,8 @@ describe('T-0017 视图单测：新增开标人员弹窗（BidOpenStaffDialog，
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(page(mockStaffList))
-    vi.spyOn(auditBidApi, 'addBidOpenManApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(auditBidApi, 'addBidOpenManApi').mockResolvedValue(301)
+    mockElMessage()
   })
 
   /** 挂载并打开弹窗 */

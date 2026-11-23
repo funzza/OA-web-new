@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import SystemUserView from '@/modules/system/user/views/SystemUserView.vue'
 import UserEditDialog from '@/modules/system/user/components/UserEditDialog.vue'
 import * as userApi from '@/api/sys/user'
@@ -64,19 +65,19 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(userApi, 'addUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'updateUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'deleteUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'enableUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'disableUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'lockUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'unlockUserApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'resetPwdApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'resetPwdBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'enableUserBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'disableUserBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'lockUserBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(userApi, 'unlockUserBatchApi').mockResolvedValue({ success: true })
+    vi.spyOn(userApi, 'addUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'updateUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'deleteUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'enableUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'disableUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'lockUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'unlockUserApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'resetPwdApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'resetPwdBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'enableUserBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'disableUserBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'lockUserBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(userApi, 'unlockUserBatchApi').mockResolvedValue(createOaEmptyResultMock())
 
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
       list: [
@@ -94,9 +95,8 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
       pages: 1
     })
 
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('列表初始加载并正确回显状态文本与标签', async () => {

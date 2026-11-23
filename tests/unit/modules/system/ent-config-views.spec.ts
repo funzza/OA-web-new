@@ -18,8 +18,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox, ElTree } from 'element-plus'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import {
+  captureLastApiPayload,
+  createOaEmptyResultMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../../../helpers'
 import * as entConfigApi from '@/api/system/entConfig'
 import * as staffApi from '@/api/staff'
 import type { SmEntItem, SmsUserItem } from '@/api/system/entConfig'
@@ -159,20 +165,19 @@ describe('T-0016 视图单测：企业开通管理（EntOpenView，/system/open�
     })
     vi.spyOn(entConfigApi, 'listProvinceApi').mockResolvedValue(mockProvinces)
     vi.spyOn(entConfigApi, 'listSubAreaApi').mockResolvedValue(mockCities)
-    vi.spyOn(entConfigApi, 'enableSmEntApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'disableSmEntApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'deleteSmEntApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'resetEntPwdApi').mockResolvedValue(undefined)
+    vi.spyOn(entConfigApi, 'enableSmEntApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(entConfigApi, 'disableSmEntApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(entConfigApi, 'deleteSmEntApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(entConfigApi, 'resetEntPwdApi').mockResolvedValue(createOaEmptyResultMock())
     // 子弹窗（EntEditDialog / EntAdminConfigDialog）打开时用到的接口一并隔离
-    vi.spyOn(entConfigApi, 'addSmEntApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'updateSmEntApi').mockResolvedValue(undefined)
+    vi.spyOn(entConfigApi, 'addSmEntApi').mockResolvedValue(101)
+    vi.spyOn(entConfigApi, 'updateSmEntApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(entConfigApi, 'getEntAreaDictApi').mockResolvedValue([
       { keyValue: 1, valueName: '华北大区' }
     ])
-    vi.spyOn(entConfigApi, 'assignEntUserApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'assignEntUserApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载按旧契约传参（entName/deleteMark:0/pageSize:5）并回显列表（旧 EntGrid.vue:79-87）', async () => {
@@ -363,9 +368,8 @@ describe('T-0016 视图单测：企业开通管理（EntOpenView，/system/open�
 describe('T-0016 视图单测：企业管理员配置弹窗（EntAdminConfigDialog，LI-075）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(entConfigApi, 'assignEntUserApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'assignEntUserApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('未设置管理员时账号输入框预填 ${shortName}_admin 且标题含企业名（旧 EntAdminConfig.vue:68-69 formatField 笔误）', async () => {
@@ -464,16 +468,15 @@ describe('T-0016 视图单测：企业管理员配置弹窗（EntAdminConfigDial
 describe('T-0016 视图单测：企业编辑弹窗（EntEditDialog，LI-075）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(entConfigApi, 'addSmEntApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'updateSmEntApi').mockResolvedValue(undefined)
+    vi.spyOn(entConfigApi, 'addSmEntApi').mockResolvedValue(101)
+    vi.spyOn(entConfigApi, 'updateSmEntApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(entConfigApi, 'listProvinceApi').mockResolvedValue(mockProvinces)
     vi.spyOn(entConfigApi, 'listSubAreaApi').mockResolvedValue(mockCities)
     vi.spyOn(entConfigApi, 'getEntAreaDictApi').mockResolvedValue([
       { keyValue: 1, valueName: '华北大区' },
       { keyValue: 2, valueName: '华南大区' }
     ])
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessage()
   })
 
   /** 按模板顺序：0 全称 / 1 简称 / 2 电话 / 3 联系人 / 4 邮箱 / 5 地址 / 6 官网 / 7 简介 */
@@ -745,7 +748,7 @@ describe('T-0016 视图单测：企业编辑弹窗（EntEditDialog，LI-075）',
 
     expect(entConfigApi.addSmEntApi).toHaveBeenCalledTimes(1)
     expect(entConfigApi.updateSmEntApi).not.toHaveBeenCalled()
-    const payload = vi.mocked(entConfigApi.addSmEntApi).mock.calls[0][0] as { entId?: unknown }
+    const payload = captureLastApiPayload(vi.mocked(entConfigApi.addSmEntApi))
     expect(payload.entId).toBeUndefined()
     wrapper.unmount()
   })
@@ -778,9 +781,8 @@ describe('T-0016 视图单测：企业菜单分配（EntMenuConfigView，LI-075�
       entLoginCode: 'entuser'
     })
     vi.spyOn(entConfigApi, 'listEntUserMenuApi').mockResolvedValue(mockEntMenuTree)
-    vi.spyOn(entConfigApi, 'saveEntUserMenuApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'saveEntUserMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('从 query 取 entId/entUserId 并回显企业信息与菜单树（旧 EntMenuConfig.vue:178-215）', async () => {
@@ -805,13 +807,13 @@ describe('T-0016 视图单测：企业菜单分配（EntMenuConfigView，LI-075�
     const wrapper = mount(EntMenuConfigView, { global: { plugins: [ElementPlus, router] } })
     await flushPromises()
 
-    const tree = wrapper.findComponent({ name: 'ElTree' })
+    const tree = wrapper.findComponent(ElTree)
     // 默认勾选键只收 checked 为真的叶子节点；父节点 1 的全选/半选由 el-tree 自动计算
     expect(tree.props('defaultCheckedKeys')).toEqual([11])
-    const checkedIds = (tree.vm.getCheckedNodes() as Array<{ menuId: number }>).map((n) => n.menuId)
-    const halfCheckedIds = (tree.vm.getHalfCheckedNodes() as Array<{ menuId: number }>).map(
-      (n) => n.menuId
-    )
+    const checkedIds = tree.vm.getCheckedNodes().map((n) => Number(Reflect.get(n, 'menuId')))
+    const halfCheckedIds = tree.vm
+      .getHalfCheckedNodes()
+      .map((n) => Number(Reflect.get(n, 'menuId')))
     expect(checkedIds).toEqual([11])
     expect(halfCheckedIds).toEqual([1])
     wrapper.unmount()
@@ -857,7 +859,7 @@ describe('T-0016 视图单测：企业菜单分配（EntMenuConfigView，LI-075�
 
     expect(vi.mocked(entConfigApi.listEntUserMenuApi).mock.calls.length).toBe(1)
     // 新 API 层不存在废弃的 listEntRoleMenu 接口（源码级约束）
-    expect((entConfigApi as unknown as Record<string, unknown>).listEntRoleMenuApi).toBeUndefined()
+    expect('listEntRoleMenuApi' in entConfigApi).toBe(false)
     wrapper.unmount()
   })
 
@@ -923,12 +925,11 @@ describe('T-0016 视图单测：地域管理（SystemAreaView，/system/area）'
     vi.clearAllMocks()
     vi.spyOn(entConfigApi, 'listProvinceApi').mockResolvedValue(mockProvinces)
     vi.spyOn(entConfigApi, 'listSubAreaApi').mockResolvedValue(mockCities)
-    vi.spyOn(entConfigApi, 'removeAreaApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'saveAreaApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'updateAreaApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'removeAreaApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(entConfigApi, 'saveAreaApi').mockResolvedValue(201)
+    vi.spyOn(entConfigApi, 'updateAreaApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   /** 挂载并等待懒加载树渲染出省份 */
@@ -952,17 +953,22 @@ describe('T-0016 视图单测：地域管理（SystemAreaView，/system/area）'
 
   it('节点展开懒加载 listSubAreaApi({ upAreaId })（旧 Area.vue:239-253 loadSubNodes）', async () => {
     const wrapper = await mountAreaView()
-    const tree = wrapper.findComponent({ name: 'ElTree' })
-    const store = (
-      tree.vm as unknown as {
-        store: {
-          root: { childNodes: Array<{ childNodes: Array<{ expand: () => void }> }> }
-        }
-      }
-    ).store
+    const tree = wrapper.findComponent(ElTree)
+    const store: unknown = Reflect.get(tree.vm, 'store')
+    const root: unknown = store && typeof store === 'object' ? Reflect.get(store, 'root') : null
+    const rootChildren: unknown =
+      root && typeof root === 'object' ? Reflect.get(root, 'childNodes') : null
+    const systemRoot: unknown = Array.isArray(rootChildren) ? rootChildren[0] : null
+    const provinceNodes: unknown =
+      systemRoot && typeof systemRoot === 'object' ? Reflect.get(systemRoot, 'childNodes') : null
     // store.root.childNodes[0] 为「系统区域」，其下挂省份
-    const provinceNode = store.root.childNodes[0].childNodes[0]
-    provinceNode.expand()
+    const provinceNode: unknown = Array.isArray(provinceNodes) ? provinceNodes[0] : null
+    const expandFn: unknown =
+      provinceNode && typeof provinceNode === 'object' ? Reflect.get(provinceNode, 'expand') : null
+    expect(typeof expandFn).toBe('function')
+    if (typeof expandFn === 'function') {
+      expandFn.call(provinceNode)
+    }
     await flushPromises()
 
     expect(entConfigApi.listSubAreaApi).toHaveBeenCalledWith(110000)
@@ -1073,10 +1079,9 @@ describe('T-0016 视图单测：地域管理（SystemAreaView，/system/area）'
 describe('T-0016 视图单测：地域编辑弹窗（AreaEditDialog，P0-2 铁律五）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(entConfigApi, 'saveAreaApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'updateAreaApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'saveAreaApi').mockResolvedValue(201)
+    vi.spyOn(entConfigApi, 'updateAreaApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('P0-2：编辑关闭后以新增态提交必走 saveAreaApi 且载荷不含 areaId', async () => {
@@ -1111,7 +1116,7 @@ describe('T-0016 视图单测：地域编辑弹窗（AreaEditDialog，P0-2 铁�
 
     expect(entConfigApi.saveAreaApi).toHaveBeenCalledTimes(1)
     expect(entConfigApi.updateAreaApi).not.toHaveBeenCalled()
-    const payload = vi.mocked(entConfigApi.saveAreaApi).mock.calls[0][0] as { areaId?: unknown }
+    const payload = captureLastApiPayload(vi.mocked(entConfigApi.saveAreaApi))
     expect(payload.areaId).toBeUndefined()
     wrapper.unmount()
   })
@@ -1172,12 +1177,9 @@ describe('T-0016 视图单测：系统日历（SystemCalendarView，LI-076）', 
       afternoonStartTime: '13:30',
       afternoonEndTime: '17:30'
     })
-    vi.spyOn(entConfigApi, 'saveFestivalApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'saveWeekendWorkDayApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'saveFestivalApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(entConfigApi, 'saveWeekendWorkDayApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('进入页面调节假日/调休上班/当前排班三个接口并渲染 12 个月网格（旧 SysCalendar.vue:315-327）', async () => {
@@ -1438,9 +1440,8 @@ describe('T-0016 视图单测：工作时间设置弹窗（WorkScheduleDialog，
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(entConfigApi, 'getWorkScheduleInfoApi').mockResolvedValue([])
-    vi.spyOn(entConfigApi, 'saveWorkScheduleApi').mockResolvedValue(undefined)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(entConfigApi, 'saveWorkScheduleApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('打开时拉取当前上下班时间配置', async () => {
@@ -1574,8 +1575,8 @@ describe('T-0016 视图单测：短信配置（SystemSmsView，LI-076）', () =>
       { keyValue: 1, valueName: '节日祝福' },
       { keyValue: 2, valueName: '会议通知' }
     ])
-    vi.spyOn(entConfigApi, 'addSmsUserApi').mockResolvedValue(undefined)
-    vi.spyOn(entConfigApi, 'deleteSmsUserApi').mockResolvedValue(undefined)
+    vi.spyOn(entConfigApi, 'addSmsUserApi').mockResolvedValue(401)
+    vi.spyOn(entConfigApi, 'deleteSmsUserApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(entConfigApi, 'pageSmsStaffApi').mockResolvedValue({
       list: [
         { staffId: 1, staffName: '张三', orgName: '综合部', mobile: '13800000000', userId: 7 },
@@ -1586,9 +1587,8 @@ describe('T-0016 视图单测：短信配置（SystemSmsView，LI-076）', () =>
       pageSize: 5,
       pages: 1
     })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始 pageSmsUserApi 传参 { pageNo, pageSize, userName, smsType } 且短信类型字典渲染下拉（旧 Sms.vue:245-263）', async () => {
@@ -1771,7 +1771,7 @@ describe('T-0016 视图单测：选择员工弹窗（SmsStaffSelectDialog）', (
       pageSize: 5,
       pages: 1
     })
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessage()
   })
 
   /**

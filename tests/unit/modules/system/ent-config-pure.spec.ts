@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   WEB_SITE_URL_REGEXP,
   buildAreaSavePayload,
@@ -176,18 +177,24 @@ describe('企业编辑表单校验 validateEntForm（对照旧 EntEdit.vue:97-18
   })
 
   it('provinceId / cityId / area 为 null 或 undefined 也判为空', () => {
-    expect(validateEntForm({ ...validEntForm, provinceId: null as never })).toEqual({
+    expect(
+      validateEntForm({ ...validEntForm, provinceId: asDirtyBackendPayload<string>(null) })
+    ).toEqual({
       isOk: false,
       error: '所在省份不能为空'
     })
-    expect(validateEntForm({ ...validEntForm, cityId: undefined as never })).toEqual({
+    expect(
+      validateEntForm({ ...validEntForm, cityId: asDirtyBackendPayload<string>(undefined) })
+    ).toEqual({
       isOk: false,
       error: '所在城市不能为空'
     })
-    expect(validateEntForm({ ...validEntForm, area: null as never })).toEqual({
-      isOk: false,
-      error: '所在大区不能为空'
-    })
+    expect(validateEntForm({ ...validEntForm, area: asDirtyBackendPayload<string>(null) })).toEqual(
+      {
+        isOk: false,
+        error: '所在大区不能为空'
+      }
+    )
   })
 
   it('排序为非数字或负数时拦截', () => {
@@ -1093,7 +1100,9 @@ describe('短信配置按 seqId 勾选（LI-076，修复旧 Sms.vue:338-355 按 
   })
 
   it('toggleSeqIdSelection：非数组入参按空数组处理', () => {
-    expect(toggleSeqIdSelection(null as never, 5)).toEqual([5])
+    expect(toggleSeqIdSelection(asDirtyBackendPayload<Array<number | string>>(null), 5)).toEqual([
+      5
+    ])
   })
 
   it('toggleSeqIdSelection：不修改原数组', () => {
@@ -1123,7 +1132,9 @@ describe('短信配置按 seqId 勾选（LI-076，修复旧 Sms.vue:338-355 按 
     expect(collectSmsSeqIds(smsRows)).toEqual([1, 2, 3])
     expect(collectSmsSeqIds([{ seqId: '' }, { seqId: 5 }])).toEqual([5])
     expect(collectSmsSeqIds([])).toEqual([])
-    expect(collectSmsSeqIds(undefined as never)).toEqual([])
+    expect(
+      collectSmsSeqIds(asDirtyBackendPayload<Array<{ seqId: number | string }>>(undefined))
+    ).toEqual([])
   })
 
   it('checkSmsBatchOption：空选拦截（对照旧 util.js:594-627）', () => {

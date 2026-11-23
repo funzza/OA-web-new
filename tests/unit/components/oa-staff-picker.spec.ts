@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, DOMWrapper, type VueWrapper } from '@vue/test-utils'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
+import type { StaffQueryParams } from '@/api/staff'
 import { httpClient } from '@/core/http'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import ElementPlus, { ElCheckbox } from 'element-plus'
@@ -28,7 +29,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
 
   it('默认挂载至 body（appendToBody=true），默认调用 pageStaffApi（携带 state: 1, deleteMark: 0），validOnly: true 切换 pageValidStaffApi', async () => {
     const requestedUrls: string[] = []
-    const requestedParams: Array<Record<string, unknown>> = []
+    const requestedParams: StaffQueryParams[] = []
 
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       requestedUrls.push(config.url || '')
@@ -87,7 +88,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
   })
 
   it('hasUser 参数归一化：false/null/undefined/"" 均不发送，避免触发 MyBatis 误判；真值透传', async () => {
-    const capturedParams: Array<Record<string, unknown>> = []
+    const capturedParams: StaffQueryParams[] = []
 
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       capturedParams.push(config.params || {})
@@ -130,7 +131,7 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
   })
 
   it('组织机构树节点联动与 onReset 清空机构参数', async () => {
-    const requestedParams: Array<Record<string, unknown>> = []
+    const requestedParams: StaffQueryParams[] = []
 
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       if (config.url?.includes('/sm/org/tree')) {

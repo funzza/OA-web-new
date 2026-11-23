@@ -86,7 +86,7 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
 async function handleViewDetail(row: SignFlowItem) {
   try {
     const detail = await getSignFlowDetailApi(row.flowId ?? '')
-    currentDetail.value = detail ?? null
+    currentDetail.value = typeof detail === 'object' && detail !== null ? detail : null
     detailVisible.value = true
   } catch {
     // 失败时不打开弹窗，错误提示由 http 统一拦截器弹出

@@ -19,16 +19,12 @@ import {
 import { buildBarOption, buildLineOption, buildPieOption } from '@/components/charts/chartPresets'
 import { useSettingStore } from '@/stores/setting'
 import { swStorage } from '@/core/storage'
+import { installResizeObserverMock, type ResizeObserverMockHandle } from '../../../helpers'
 
-/** jsdom 无 ResizeObserver，挂载前打桩 */
-class ResizeObserverStub {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
+let roMock: ResizeObserverMockHandle | null = null
 
 beforeEach(() => {
-  vi.stubGlobal('ResizeObserver', ResizeObserverStub)
+  roMock = installResizeObserverMock()
   // 注入图表色盘令牌（模拟 tokens.scss 在 :root 的生效值）
   for (let i = 1; i <= CHART_COLOR_TOKEN_COUNT; i++) {
     document.documentElement.style.setProperty(`--chart-color-${i}`, `#chartColor${i}`)
@@ -36,7 +32,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  vi.unstubAllGlobals()
+  roMock?.restore()
+  roMock = null
   for (let i = 1; i <= CHART_COLOR_TOKEN_COUNT; i++) {
     document.documentElement.style.removeProperty(`--chart-color-${i}`)
   }
@@ -77,7 +74,7 @@ describe('T-0035 chartPresets：旧三类统计图形状承接', () => {
     expect(option.xAxis).toMatchObject({ type: 'category', data: ['一月', '二月'] })
     expect(option.yAxis).toMatchObject({ type: 'value' })
     expect(option.series).toHaveLength(2)
-    expect((option.series as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(Array.isArray(option.series) ? option.series[0] : option.series).toMatchObject({
       type: 'bar',
       name: '件数'
     })
@@ -90,18 +87,22 @@ describe('T-0035 chartPresets：旧三类统计图形状承接', () => {
     const option = buildLineOption({
       labels: ['1月'],
       series: [{ name: '总分', data: [80] }],
-      extra: { yAxis: { min: 60, max: 100 } as never }
+      extra: { yAxis: { type: 'value', min: 60, max: 100 } }
     })
-    expect((option.xAxis as Record<string, unknown>).axisLine).toEqual({
-      symbol: ['none', 'arrow']
+    expect(option.xAxis).toMatchObject({
+      axisLine: {
+        symbol: ['none', 'arrow']
+      }
     })
-    expect((option.series as Array<Record<string, unknown>>)[0]).toMatchObject({ type: 'line' })
+    expect(Array.isArray(option.series) ? option.series[0] : option.series).toMatchObject({
+      type: 'line'
+    })
     expect(option.yAxis).toMatchObject({ min: 60, max: 100 })
   })
 
   it('buildPieOption：labels+data → 扇区数据（旧 stat/PieChart.vue:20-38 形状）', () => {
     const option = buildPieOption({ labels: ['中标', '流标'], data: [5, 2] })
-    expect((option.series as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect(Array.isArray(option.series) ? option.series[0] : option.series).toMatchObject({
       type: 'pie',
       radius: ['45%', '70%'],
       data: [
@@ -122,11 +123,7 @@ describe('T-0035 OaChart：初始化/色盘注入/更新/空态/卸载', () => {
       global: { plugins: [ElementPlus] }
     })
     expect(wrapper.find('svg').exists()).toBe(true)
-    const instance = (
-      wrapper.vm as unknown as {
-        getChartInstance: () => { getOption: () => { color: string[] } } | null
-      }
-    ).getChartInstance()
+    const instance = wrapper.vm.getChartInstance()
     expect(instance).not.toBeNull()
     expect(instance!.getOption().color).toEqual([
       '#chartColor1',
@@ -149,17 +146,11 @@ describe('T-0035 OaChart：初始化/色盘注入/更新/空态/卸载', () => {
       },
       global: { plugins: [ElementPlus] }
     })
-    const vm = wrapper.vm as unknown as {
-      getChartInstance: () => {
-        setOption: (o: unknown, opts: unknown) => void
-        isDisposed: () => boolean
-      } | null
-    }
-    const instance = vm.getChartInstance()!
+    const instance = wrapper.vm.getChartInstance()!
     const setOptionSpy = vi.spyOn(instance, 'setOption')
     await wrapper.setProps({ option: buildBarOption({ labels: ['b'], series: [{ data: [2] }] }) })
     expect(setOptionSpy).toHaveBeenCalled()
-    expect(vm.getChartInstance()).toBe(instance)
+    expect(wrapper.vm.getChartInstance()).toBe(instance)
     wrapper.unmount()
     expect(instance.isDisposed()).toBe(true)
   })
@@ -176,9 +167,8 @@ describe('T-0035 OaChart：初始化/色盘注入/更新/空态/卸载', () => {
     })
     expect(wrapper.find('.el-empty').exists()).toBe(true)
     expect(wrapper.text()).toContain('本周期暂无数据')
-    const vm = wrapper.vm as unknown as { getChartInstance: () => unknown }
     // empty 时挂载阶段不注入 option，画布为空
-    expect(vm.getChartInstance()).not.toBeNull()
+    expect(wrapper.vm.getChartInstance()).not.toBeNull()
     wrapper.unmount()
   })
 
@@ -190,11 +180,7 @@ describe('T-0035 OaChart：初始化/色盘注入/更新/空态/卸载', () => {
       },
       global: { plugins: [ElementPlus] }
     })
-    const instance = (
-      wrapper.vm as unknown as {
-        getChartInstance: () => { showLoading: () => void; hideLoading: () => void } | null
-      }
-    ).getChartInstance()!
+    const instance = wrapper.vm.getChartInstance()!
     const showSpy = vi.spyOn(instance, 'showLoading')
     await wrapper.setProps({ loading: true })
     expect(showSpy).toHaveBeenCalled()
@@ -310,14 +296,7 @@ describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换�
       global: { plugins: [pinia, ElementPlus] }
     })
 
-    const instance = (
-      wrapper.vm as unknown as {
-        getChartInstance: () => {
-          setOption: (o: unknown, opts: unknown) => void
-          showLoading: (name?: string, cfg?: unknown) => void
-        } | null
-      }
-    ).getChartInstance()!
+    const instance = wrapper.vm.getChartInstance()!
 
     const setOptionSpy = vi.spyOn(instance, 'setOption')
     const showLoadingSpy = vi.spyOn(instance, 'showLoading')

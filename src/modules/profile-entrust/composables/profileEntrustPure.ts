@@ -26,8 +26,10 @@ type DatumRow = Partial<Omit<DatumItem, 'bidFlag'>> & {
   bidFlag?: number | string | null
 }
 
-/** 流程委托行最小结构（收集函数的入参） */
-type EntrustRow = Partial<EntrustItem>
+/** 流程委托行最小结构（收集函数的入参，兼容后端 null/"" 脏主键） */
+type EntrustRow = Partial<Omit<EntrustItem, 'entrustId'>> & {
+  entrustId?: number | string | null
+}
 
 /** 后端日期字符串前缀：'yyyy-MM-dd' 或 'yyyy-MM-dd HH:mm:ss'（WebMvcConfigurer.java:102） */
 const DATETIME_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/

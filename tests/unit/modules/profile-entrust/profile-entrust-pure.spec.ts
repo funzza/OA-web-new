@@ -355,13 +355,9 @@ describe('T-0021 纯函数单测：流程委托全选（LI-090）', () => {
     expect(collectWfIds([{ wfId: '' }, {}, { wfId: 9 }])).toEqual([9])
     expect(collectWfIds(undefined)).toEqual([])
     // null 亦按空值过滤（后端可能返回 null 主键）
-    expect(
-      collectEntrustIds([
-        { entrustId: 4 },
-        { entrustId: null as unknown as number },
-        { entrustId: 6 }
-      ])
-    ).toEqual([4, 6])
+    expect(collectEntrustIds([{ entrustId: 4 }, { entrustId: null }, { entrustId: 6 }])).toEqual([
+      4, 6
+    ])
     expect(collectEntrustIds(undefined)).toEqual([])
   })
 

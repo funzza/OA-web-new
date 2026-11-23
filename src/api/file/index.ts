@@ -54,7 +54,12 @@ export interface OnlinePreviewParams {
 
 /**
  * 通用附件上传（multipart/form-data，表单字段名固定为 file）
- * 对应后端：POST /upload
+ * 对应后端：POST /upload（FileController.java:114-185）
+ * @backend-debt(BD-004) 上传返回的雪花主键 fileId 以 JSON number 裸返，逼近 JS 安全整数上限
+ * @backend-debt(BD-046) 核心 FileController 混塞 kkFileView 演示端点与原生重型依赖
+ * @backend-debt(BD-160) 上传响应 FileInfo 仅含 3 字段（缺 MIME/字节大小）且与业务详情附件回填结构异构
+ * @security-debt(SEC-057) FileController 私有校验方法 fileUploadCheck 零调用，缺失服务端扩展名与魔数白名单
+ * @security-debt(SEC-161) 上传落盘与业务单据附件绑定分离且普遍缺少附件归属权核验
  */
 export async function uploadAttachmentApi(
   files: File | File[],
@@ -78,7 +83,8 @@ export async function uploadAttachmentApi(
 
 /**
  * 获取文件真实名称
- * 对应后端：GET /getFileName
+ * 对应后端：GET /getFileName（FileController.java:583-593）
+ * @backend-debt(BD-160) 因部分业务表仅存 fileId 未冗余文件名，额外暴露无租户隔离的单字段查询接口
  */
 export function getFileNameApi(fileId: number | string): Promise<string> {
   return http.get<string>('/getFileName', { fileId })
@@ -88,6 +94,7 @@ export function getFileNameApi(fileId: number | string): Promise<string> {
  * 生成当前站点同源的免登文件查阅申请页 URL
  * 对应旧规范：util.js:18-22 buildFilePreviewUrl
  * 格式：${pageOrigin}/#/notLoginOnlineFilePreview/Index?fileId=...&fileName=...
+ * @backend-debt(BD-161) 外发文件临时查阅依赖前端免登 Hash 页承接轮询状态机而非服务端签名短链
  */
 export function buildNotLoginFilePreviewHashUrl(
   fileId: number | string,
@@ -107,9 +114,14 @@ export function buildNotLoginFilePreviewHashUrl(
 
 /**
  * 构造已登录在线预览 URL
- * 对应旧规范：util.js:535
+ * 对应旧规范：util.js:535；后端：OnlinePreviewController.java:159-232
  * 落实 LI-054：清理死变量 isPermit，不擅加前端拦截，参数契约零改动
  * 格式：${apiBaseUrl}/onlinePreview?fileId=...&token=...&c=...&b=...&clientType=web
+ * @backend-debt(BD-045) 在线预览强耦合客户端 URL 明文传入 c=staffId 与 b=entId 记审计并拼水印
+ * @backend-debt(BD-046) 内嵌 kkFileView 与主业务进程同源耦合，转换负载与静态资源映射互相污染
+ * @backend-debt(BD-162) 预览地址硬编码磁盘前缀与非标查询参数，无法跨端统一作为受控资源句柄
+ * @security-debt(SEC-006) 旧契约向不读取 token 的 /onlinePreview 免鉴权端点冗余拼接 &token=，待 Phase 2 剥离
+ * @security-debt(SEC-059) 后端 /onlinePreview 在 ShiroConfig 中设为 anon 免登暴露，可遍历雪花 fileId 预览附件
  */
 export function buildOnlinePreviewUrl(params: OnlinePreviewParams): string {
   const base = getApiBaseUrl()
@@ -122,8 +134,12 @@ export function buildOnlinePreviewUrl(params: OnlinePreviewParams): string {
 
 /**
  * 免登录发起文件查阅/下载申请
- * 对应后端：GET /fileAccess/requestFileAccess
+ * 对应后端：GET /fileAccess/requestFileAccess（FileAccessController.java:55-75）
  * 返回生成的 Long requestId
+ * @backend-debt(BD-004) 返回的 64 位雪花申请单号 requestId 以 JSON number 裸返
+ * @backend-debt(BD-006) 新增访问申请写库操作误用幂等 GET 方法（且后端注释掉 entId 注入）
+ * @backend-debt(BD-161) 外发文件临时授权采用有状态建单 + 客户端高频轮询反模式
+ * @security-debt(SEC-040) /fileAccess/** 全前缀配置为 anon 免登，使同控制器下审批动作接口连带暴露
  */
 export function requestFileAccessApi(params: FileAccessRequestParams): Promise<number | string> {
   return http.get<number | string>('/fileAccess/requestFileAccess', params)
@@ -131,8 +147,11 @@ export function requestFileAccessApi(params: FileAccessRequestParams): Promise<n
 
 /**
  * 免登录轮询文件查阅/下载申请授权结果
- * 对应后端：GET /fileAccess/getResult
+ * 对应后端：GET /fileAccess/getResult（FileAccessController.java:78-89）
  * 返回 authorized 状态码：0 未处理, 1 允许, 2 拒绝, 3 取消, 4 超时
+ * @backend-debt(BD-006) GET 轮询接口在服务端每次执行 update 刷新 queryLastTime 产生高频写放大
+ * @backend-debt(BD-161) 依赖客户端短轮询驱动授权状态流转，无服务端事件推送或短时签名票据
+ * @security-debt(SEC-040) 隶属 /fileAccess/** 宽泛匿名白名单链路，需后端拆分匿名申请与受控审批边界
  */
 export function getFileAccessResultApi(reqId: number | string): Promise<number> {
   return http.get<number>('/fileAccess/getResult', { reqId })
@@ -140,9 +159,14 @@ export function getFileAccessResultApi(reqId: number | string): Promise<number> 
 
 /**
  * 构造免登授权通过后的下载通道 URL
- * 对应后端：FileController.java:363 /authorizedFileDownload
+ * 对应后端：FileController.java:363-470 /authorizedFileDownload
  * 落实 LI-027 与 D15：收口至 api 层统一构造，仅保留下载通道（down=1）
  * 格式：${apiBaseUrl}/authorizedFileDownload?fileId=...&down=1&reqId=...
+ * @backend-debt(BD-043) 后端流式写出二进制文件并关闭输出流后仍返回 Result.success() 触发二次序列化异常
+ * @backend-debt(BD-048) 配套免登预览端点硬编码生产域名端口，前端按 D15 仅收口开放下载通道
+ * @backend-debt(BD-161) 服务端在检查磁盘文件存在前提前将 isExecuted 置 1，网络中断后无法重下
+ * @security-debt(SEC-041) 后端未校验 reqId 与目标 fileId 绑定关系且保留未归一化的 filePath 形参
+ * @security-debt(SEC-042) 同源免登预览 checkAccessRequest 同样缺失 reqId-fileId 强绑定校验
  */
 export function buildAuthorizedFileDownloadUrl(
   fileId: number | string,

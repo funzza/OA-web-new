@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   checkUserBatchOption,
   BATCH_OPTION_META
@@ -12,7 +13,7 @@ describe('系统用户批量操作前置校验纯函数 (user-batch-check.spec.t
     expect(res1.ids).toEqual([])
     expect(res1.error).toBe('请选择需要操作的信息！')
 
-    const res2 = checkUserBatchOption(null as unknown as SystemUserItem[], 2)
+    const res2 = checkUserBatchOption(asDirtyBackendPayload<SystemUserItem[]>(null), 2)
     expect(res2.isOk).toBe(false)
     expect(res2.error).toBe('请选择需要操作的信息！')
   })

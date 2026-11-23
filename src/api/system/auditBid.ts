@@ -9,122 +9,63 @@
  * - src/views/system/bid_open_user/BidOpen.vue:110-128,249-255,372-407（开标人员管理）
  * - src/views/processEntrust/UserGrid.vue:51-58,145-150（开标人员选人分页，pageSize 固定 5）
  * 对照后端：
- * - SysLogController.java:37-39、StmSysLogServiceImpl.java:31-52、mapper/sys/StmSysLogMapper.xml:22-57
- * - FileOptionRecordController.java:31-36、StmFileOperationRecordServiceImpl.java:36-58、mapper/sys/StmFileOperationRecordMapper.xml:19-55
- * - FileAccessController.java:92-106、StmFileViewRequestsServiceImpl.java:38-56、mapper/sys/StmFileAccessRequestsMapper.xml:32-70
+ * - SysLogController.java:37-40、StmSysLogServiceImpl.java:31-52、mapper/sys/StmSysLogMapper.xml:22-57
+ * - FileOptionRecordController.java:31-37、StmFileOperationRecordServiceImpl.java:36-58、mapper/sys/StmFileOperationRecordMapper.xml:19-55
+ * - FileAccessController.java:92-137、StmFileViewRequestsServiceImpl.java:38-56、mapper/sys/StmFileAccessRequestsMapper.xml:32-70
  * - StaffHandler.java:732-742/677-697/705-721/72-78、mapper/staff/DefOpenManConfigMapper.xml:15-34
  */
 
 import { http } from '@/core/http'
 import type { OaRequestOptions } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
+import type {
+  AddBidOpenManPayload,
+  BidOpenManItem,
+  BidOpenManPageParams,
+  BidOpenStaffQueryParams,
+  FileAccessReqRecordItem,
+  FileAccessReqRecordPageParams,
+  FileOperationRecordItem,
+  FileOperationRecordPageParams,
+  LogTypeDictItem,
+  SysLogItem,
+  SysLogPageParams,
+  SystemSavedId
+} from './auditBidTypes'
 
-/** 日志类型字典项（GET /sm/dict/getDictValByKeyCode?keyCode=logType 列表行，对齐 sm_dict_value 键值对） */
-export interface LogTypeDictItem {
-  keyValue: string | number
-  valueName: string
-}
+export * from './auditBidTypes'
 
 /**
  * 查询日志类型字典
  * 路径：GET /sm/dict/getDictValByKeyCode
- * 对照旧前端 Log.vue:163-168（res.data 为字典数组；任务卡 §4.1 写的 getSmDictValByKeyCode 在旧前端与后端均不存在）
+ * 对照旧前端 Log.vue:163-168 与后端 SysDictController.java:43-50
+ * @backend-debt(BD-001) 空值经 Jackson2Object 序列化为空串
+ * @backend-debt(BD-129) 后端 StmSysLogMapper.xml:24 子查询查 sysLogType，而旧前端拉取 logType 字典覆盖展示（关联 SEC-103）
  */
 export function getLogTypeDictApi(): Promise<LogTypeDictItem[]> {
   return http.get<LogTypeDictItem[]>('/sm/dict/getDictValByKeyCode', { keyCode: 'logType' })
 }
 
-/** 系统日志行契约（GET /sm/log/pageSysLog 列表行，字段见 StmSysLogMapper.xml:8-24 与 resultMap） */
-export interface SysLogItem {
-  seqId?: number | string
-  userName?: string
-  loginCode?: string
-  entId?: number | string
-  orgId?: number | string
-  logType?: number | string
-  /** SQL 顺带算出的日志类型名，旧前端展示以前端字典映射覆盖（见 auditBidPure.formatLogTypeName） */
-  logTypeName?: string
-  operation?: string
-  method?: string
-  params?: string
-  time?: number | string
-  ip?: string
-  createTime?: string
-}
-
-/**
- * 系统日志分页查询参数
- * 对照旧前端 Log.vue:75-85 的 paramData（pageNo/pageSize/entId/userName/logType/operation/
- * startTime/endTime/state）与后端 StmSysLogMapper.xml:22-57（findSysLog 动态条件：
- * entId/logType/startTime/endTime/userName/loginCode/operation）
- * 说明：state 为旧 paramData 冗余透传项（后端 mapper 未读取该字段），按接口契约零改动保留
- */
-export interface SysLogPageParams {
-  pageNo?: number
-  pageSize?: number
-  entId?: string | number
-  userName?: string
-  /** 登录账号过滤：后端 mapper 实读条件（StmSysLogMapper.xml:48-50）；旧 paramData 与现有视图未使用，按后端契约声明保留 */
-  loginCode?: string
-  logType?: string | number
-  operation?: string
-  startTime?: string
-  endTime?: string
-  /** 冗余透传项：旧 paramData 携带（Log.vue:84），后端 mapper 未读取，按接口契约零改动保留 */
-  state?: string | number
-}
-
 /**
  * 分页查询系统日志
  * 路径：GET /sm/log/pageSysLog
- * 对照旧前端 store/modules/system/log/index.js:14-19 与后端 SysLogController.java:37-39
+ * 对照旧前端 store/modules/system/log/index.js:14-19 与后端 SysLogController.java:37-40
+ * @backend-debt(BD-004) 64 位雪花主键 seqId/entId/orgId 以 JSON number 下发
+ * @backend-debt(BD-005) Map<String, String> 查询参数裸解析分页且忽略 state 透传字段
+ * @backend-debt(BD-129) StmSysLogMapper.xml:26 硬编码过滤 login_code not like 'sys%' 隐藏超管操作轨迹
+ * @security-debt(SEC-125) SysLogController.java:37 缺失权限注解，普通登录账号可拉取操作日志
  */
 export function pageSysLogApi(params?: SysLogPageParams): Promise<PageResult<SysLogItem>> {
   return http.get<PageResult<SysLogItem>>('/sm/log/pageSysLog', params)
 }
 
-/** 文件操作记录行契约（GET /sm/fileOperationRecord/listRecord 列表行，字段见 StmFileOperationRecordMapper.xml:19-28 与 dto/FileOperationRecordDto.java:15-22） */
-export interface FileOperationRecordItem {
-  staffName?: string
-  orgName?: string
-  fileName?: string
-  operationType?: number | string
-  ipAddr?: string
-  /**
-   * UA 解析串（后端 parseUa 生成）。
-   * 注意后端 DTO 属性名为 uA（FileOperationRecordDto.java:19，Lombok 生成 getUA()），
-   * 但后端 ObjectMapper 显式配置 PropertyNamingStrategy.LOWER_CAMEL_CASE
-   * （WebMvcConfigurer.java:101）后，Jackson 2.11.4 实际序列化出的 JSON 键名为小写 ua
-   * （已用同版本 jackson-databind-2.11.4.jar 本地实证：getUA() → {"ua": ...}）；
-   * 旧前端 FileOperationRecord.vue:173 列键 ua 亦印证。视图按 row.ua ?? row.uA 兼容读取。
-   */
-  ua?: string
-  clientType?: string
-  operationTime?: string
-}
-
-/**
- * 文件操作记录分页查询参数（对齐旧 FileOperationRecord.vue:104-113 的 paramData）
- * clientType 为 LI-078 裁定修复新增项：旧 paramData 缺失该字段，新默认查询状态必须带 clientType: ''
- */
-export interface FileOperationRecordPageParams {
-  pageNo?: number
-  pageSize?: number
-  entId?: string | number
-  staffName?: string
-  fileName?: string
-  operationType?: string | number
-  clientType?: string
-  startTime?: string
-  endTime?: string
-}
-
 /**
  * 分页查询文件操作记录
  * 路径：GET /sm/fileOperationRecord/listRecord
- * 对照旧前端 FileOperationRecord.vue:225 与后端 FileOptionRecordController.java:31-36
- * 注：后端 mapper 不按 clientType 过滤，但旧版页面存在该下拉，按接口契约零改动原则原样发送
+ * 对照旧前端 FileOperationRecord.vue:225 与后端 FileOptionRecordController.java:31-37
+ * @backend-debt(BD-005) Map<String, Object> 弱类型分页查询入参
+ * @backend-debt(BD-130) FileOperationRecordDto.java:19 字段名 uA 依赖 Jackson 命名策略输出 ua，且 Mapper 忽略 clientType 过滤（LI-078②，关联 SEC-160）
  */
 export function listFileOperationRecordApi(
   params?: FileOperationRecordPageParams
@@ -132,45 +73,14 @@ export function listFileOperationRecordApi(
   return http.get<PageResult<FileOperationRecordItem>>('/sm/fileOperationRecord/listRecord', params)
 }
 
-/** 文件权限申请记录行契约（GET /fileAccess/listRecord 列表行，字段见 StmFileAccessRequestsMapper.xml:4-21 与 domain/StmFileAccessRequests.java:15-70） */
-export interface FileAccessReqRecordItem {
-  requestId: number | string
-  requesterName?: string
-  requestPhoneNumber?: string
-  reason?: string
-  fileId?: number | string
-  createTime?: string
-  handler?: number | string
-  handleTime?: string
-  /** 0 未处理 / 1 允许 / 2 拒绝 / 3 取消 / 4 超时 */
-  authorized?: number | string
-  noticeLastTime?: string
-  noticeNum?: number | string
-  queryLastTime?: string
-  /** 0 阅览 / 1 下载 */
-  accessType?: number | string
-  fileName?: string
-  /** 旧前端表格列展示用处理人姓名（FileNoticeInfo 扩展字段；后端 DTO 未下发，恒为空展示） */
-  handlerName?: string
-}
-
-/** 文件权限申请记录分页查询参数（对齐旧 FileAccessReqRecord.vue:117-127 的 paramData） */
-export interface FileAccessReqRecordPageParams {
-  pageNo?: number
-  pageSize?: number
-  requesterName?: string
-  fileName?: string
-  startTime?: string
-  endTime?: string
-  authorized?: string | number
-  accessType?: string | number
-}
-
 /**
  * 分页查询文件权限申请记录
  * 路径：GET /fileAccess/listRecord
  * 对照旧前端 FileAccessReqRecord.vue:246 与后端 FileAccessController.java:92-96
  * options 供视图层静默轮询（LI-077）时传 { showLoading: false, showError: false }
+ * @backend-debt(BD-004) 64 位雪花主键 requestId/fileId 以 JSON number 下发
+ * @backend-debt(BD-131) listRecord 未注入会话 entId 造成跨租户混查且未下发 handlerName（LI-086②），依赖前端 3 秒轮询（LI-077）
+ * @security-debt(SEC-044) /fileAccess/**=anon 导致申请记录列表免登裸露申请人手机号与文件元数据
  */
 export function listFileAccessReqRecordApi(
   params?: FileAccessReqRecordPageParams,
@@ -182,47 +92,36 @@ export function listFileAccessReqRecordApi(
 /**
  * 允许文件访问申请
  * 路径：GET /fileAccess/allowed
- * 对照旧前端 FileAccessReqRecord.vue:292 与后端 FileAccessController.java:98-101
+ * 对照旧前端 FileAccessReqRecord.vue:292 与后端 FileAccessController.java:98-101,136（返回无参 Result.success()）
+ * @backend-debt(BD-001) 无参 Result.success() 经 Jackson2Object 序列化为 data: ""
+ * @backend-debt(BD-006) 审批状态写操作误用幂等 GET 动词
+ * @backend-debt(BD-131) FileAccessController.java:133 注释掉 setHandler(getStaffId()) 导致审批人审计缺失（LI-086①）
+ * @security-debt(SEC-040) /fileAccess/allowed 暴露在 anon 免登路径下且无权限注解，存在未授权自审批风险
  */
-export function allowFileAccessApi(reqId: number | string): Promise<unknown> {
-  return http.get('/fileAccess/allowed', { reqId })
+export function allowFileAccessApi(reqId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/fileAccess/allowed', { reqId })
 }
 
 /**
  * 拒绝文件访问申请
  * 路径：GET /fileAccess/rejected
- * 对照旧前端 FileAccessReqRecord.vue:305 与后端 FileAccessController.java:103-106
+ * 对照旧前端 FileAccessReqRecord.vue:305 与后端 FileAccessController.java:103-106,136（返回无参 Result.success()）
+ * @backend-debt(BD-001) 无参 Result.success() 经 Jackson2Object 序列化为 data: ""
+ * @backend-debt(BD-006) 审批状态写操作误用幂等 GET 动词
+ * @backend-debt(BD-131) FileAccessController.java:133 注释掉 setHandler(getStaffId()) 导致审批人审计缺失（LI-086①）
+ * @security-debt(SEC-040) /fileAccess/rejected 暴露在 anon 免登路径下且无权限注解
  */
-export function rejectFileAccessApi(reqId: number | string): Promise<unknown> {
-  return http.get('/fileAccess/rejected', { reqId })
-}
-
-/** 开标人员行契约（POST /staff/base/pageBidOpenMan 列表行，字段见 DefOpenManConfigMapper.xml:15-19 与 resultMap） */
-export interface BidOpenManItem {
-  seqId: number | string
-  entId?: number | string
-  staffId: number | string
-  isHeadOrg?: number | string
-  deleteMark?: number | string
-  staffName?: string
-  mobile?: string
-  orgName?: string
-  userId?: number | string
-}
-
-/** 开标人员分页查询参数（对齐旧 BidOpen.vue:249-255，isHeadOrg：null 全部 / '1' 是 / '0' 否） */
-export interface BidOpenManPageParams {
-  pageNo?: number
-  pageSize?: number
-  staffName?: string
-  deleteMark?: number
-  isHeadOrg?: string | number | null
+export function rejectFileAccessApi(reqId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/fileAccess/rejected', { reqId })
 }
 
 /**
  * 分页查询开标人员
  * 路径：POST /staff/base/pageBidOpenMan
  * 对照旧前端 BidOpen.vue:255 与后端 StaffHandler.java:732-742
+ * @backend-debt(BD-005) StaffHandler.java:735-736 对 Map<String, String> 裸调 Integer.valueOf 解析分页参数
+ * @backend-debt(BD-006) 纯只读分页查询误用 POST JSON Map 入参
+ * @backend-debt(BD-132) DefOpenManConfigMapper.xml:21-26 在 WHERE 子句过滤 LEFT JOIN 右表 sb.state/sb.ent_id（关联 SEC-150）
  */
 export function pageBidOpenManApi(
   params?: BidOpenManPageParams
@@ -231,47 +130,33 @@ export function pageBidOpenManApi(
 }
 
 /**
- * 新增开标人员请求体
- * 对照旧前端 BidOpen.vue:396-401（表单值 staffId / staffName / isHeadOrg，isHeadOrg 旧表单默认 '1'）
- * 后端 DefOpenManConfig 仅绑定 staffId / isHeadOrg，staffName 旧版也发送，保持原样
- */
-export interface AddBidOpenManPayload {
-  staffId: number | string
-  staffName: string
-  isHeadOrg: number | string
-}
-
-/**
  * 新增开标人员
  * 路径：POST /staff/base/addBidOpenMan
- * 对照旧前端 BidOpen.vue:401 与后端 StaffHandler.java:677-697
+ * 对照旧前端 BidOpen.vue:401 与后端 StaffHandler.java:677-697（返回 Result.success(seqId)）
+ * @backend-debt(BD-004) 返回 64 位雪花主键 seqId
+ * @backend-debt(BD-132) StaffHandler.java:679 直绑持久化实体 DefOpenManConfig 且忽略旧前端冗余字段 staffName
  */
-export function addBidOpenManApi(data: AddBidOpenManPayload): Promise<unknown> {
-  return http.post('/staff/base/addBidOpenMan', data)
+export function addBidOpenManApi(data: AddBidOpenManPayload): Promise<SystemSavedId> {
+  return http.post<SystemSavedId>('/staff/base/addBidOpenMan', data)
 }
 
 /**
  * 删除开标人员（请求体为 seqId JSON 数组）
  * 路径：POST /staff/base/removeBidOpenMan
- * 对照旧前端 BidOpen.vue:372-380（单行 [row.seqId]）与后端 StaffHandler.java:705-721（批量传选中行 seqId 数组）
+ * 对照旧前端 BidOpen.vue:372-380 与后端 StaffHandler.java:705-721（返回无参 Result.success()）
+ * @backend-debt(BD-001) 无参 Result.success() 经 Jackson2Object 序列化为 data: ""
+ * @backend-debt(BD-006) 删除资源采用 POST 裸传主键数组而非标准 DELETE
+ * @backend-debt(BD-132) StaffHandler.java:705 逐条软删除未在 SQL 条件强绑当前会话 entId
  */
-export function removeBidOpenManApi(seqIds: Array<number | string>): Promise<unknown> {
-  return http.post('/staff/base/removeBidOpenMan', seqIds)
-}
-
-/** 开标人员选人分页查询参数（对齐旧 UserGrid.vue:51-58 的 paramData） */
-export interface BidOpenStaffQueryParams {
-  pageNo?: number
-  pageSize?: number
-  staffName?: string
+export function removeBidOpenManApi(seqIds: Array<number | string>): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/staff/base/removeBidOpenMan', seqIds)
 }
 
 /**
  * 分页查询开标人员候选员工（选人弹窗）
  * 路径：GET /staff/base/page（委托 src/api/staff 的 pageStaffApi）
  * 对照旧前端 UserGrid.vue:51-58,145-150（固定附带 state: 1, hasUser: 1, deleteMark: 0，pageSize 固定 5）
- * 委托原因：员工分页查询接口集中于 src/api/staff/index.ts，此处仅按旧选人参数固定附加过滤条件，
- * 避免重复定义 /staff/base/page，且不修改其他 API 文件（任务卡 §3.2「员工分页查询接口集中于本文件」的落地方式）
+ * @backend-debt(BD-132) 复用公共人员分页接口（关联 SEC-150），前端固定 pageSize=5 防止大页全量拉取
  */
 export function pageBidOpenStaffApi(
   params?: BidOpenStaffQueryParams

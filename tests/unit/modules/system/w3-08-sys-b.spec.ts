@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import * as roleAuthApi from '@/api/system/roleAuth'
 import * as userApi from '@/api/sys/user'
 import * as staffApi from '@/api/staff'
@@ -122,9 +123,8 @@ describe('W3-08 分片 C：按钮澄空统一与彩虹批处理降噪（P1-4）'
       pageSize: 10,
       pages: 4
     })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('UserSelectGrid「考照赋权」改为 primary plain，不再使用实心 success', async () => {

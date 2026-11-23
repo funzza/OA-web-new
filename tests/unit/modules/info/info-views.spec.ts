@@ -2,12 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
-import ElementPlus, {
-  ElMessage,
-  ElMessageBox,
-  type MessageBoxData,
-  type MessageHandler
-} from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import * as infoApi from '@/api/info'
 import type { MsgReceiveItem } from '@/api/info'
 import * as msgApi from '@/api/msg'
@@ -16,6 +11,7 @@ import * as dictApi from '@/api/sys/dict'
 import * as staffApi from '@/api/staff'
 import * as orgApi from '@/api/sys/org'
 import { useAuthStore } from '@/stores/auth'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import InfoListView from '@/modules/info/views/InfoListView.vue'
 import InfoManageView from '@/modules/info/views/InfoManageView.vue'
 import InfoDetailView from '@/modules/info/views/InfoDetailView.vue'
@@ -217,7 +213,7 @@ beforeEach(() => {
     { keyValue: '2', valueName: '紧急寻呼' }
   ])
   vi.spyOn(infoApi, 'pageInfoApi').mockResolvedValue(page(mockInfoList))
-  vi.spyOn(infoApi, 'removeInfoApi').mockResolvedValue({})
+  vi.spyOn(infoApi, 'removeInfoApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(infoApi, 'getInfoDetailApi').mockResolvedValue({
     info: {
       infoId: 101,
@@ -237,7 +233,7 @@ beforeEach(() => {
     orgs: [{ orgId: 10, orgName: '综合部' }],
     fileInfos: [{ fileId: 1, fileName: '附件.pdf' }]
   })
-  vi.spyOn(infoApi, 'updateInfoApi').mockResolvedValue({})
+  vi.spyOn(infoApi, 'updateInfoApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(infoApi, 'pageInfoModApi').mockResolvedValue(page(mockModList))
   vi.spyOn(infoApi, 'getInfoModApi').mockResolvedValue({
     infoModId: 401,
@@ -246,11 +242,11 @@ beforeEach(() => {
     infoDetail: '<p>模板正文</p>',
     attachs: []
   })
-  vi.spyOn(infoApi, 'saveInfoModApi').mockResolvedValue({})
-  vi.spyOn(infoApi, 'updateInfoModApi').mockResolvedValue({})
-  vi.spyOn(infoApi, 'removeInfoModApi').mockResolvedValue({})
+  vi.spyOn(infoApi, 'saveInfoModApi').mockResolvedValue(401)
+  vi.spyOn(infoApi, 'updateInfoModApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(infoApi, 'removeInfoModApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(infoApi, 'pageMsgApi').mockResolvedValue(page(mockMsgList))
-  vi.spyOn(infoApi, 'removeMsgApi').mockResolvedValue({})
+  vi.spyOn(infoApi, 'removeMsgApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(infoApi, 'getMsgApi').mockResolvedValue({
     msgId: 301,
     msgTitle: '请尽快审批报销单',
@@ -260,15 +256,15 @@ beforeEach(() => {
     receivesInfo: [{ staffName: '张三' }, { staffName: '李四' }],
     attachs: []
   })
-  vi.spyOn(infoApi, 'sendMsgApi').mockResolvedValue({})
-  vi.spyOn(infoApi, 'readAllMsgApi').mockResolvedValue({})
+  vi.spyOn(infoApi, 'sendMsgApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(infoApi, 'readAllMsgApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(infoApi, 'pageOfficialWordApi').mockResolvedValue({
     pageInfo: page(mockOfficialWordList)
   })
-  vi.spyOn(infoApi, 'saveOfficialWordApi').mockResolvedValue({})
-  vi.spyOn(infoApi, 'updateOfficialWordApi').mockResolvedValue({})
-  vi.spyOn(infoApi, 'removeOfficialWordApi').mockResolvedValue({})
-  vi.spyOn(infoApi, 'makeZeroOfficialWordApi').mockResolvedValue({})
+  vi.spyOn(infoApi, 'saveOfficialWordApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(infoApi, 'updateOfficialWordApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(infoApi, 'removeOfficialWordApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(infoApi, 'makeZeroOfficialWordApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(msgApi, 'listUnreadMsgApi').mockResolvedValue(mockMsgList)
   vi.spyOn(taskApi, 'getProcByWfInstIdApi').mockResolvedValue({
     baseUrl: '/flow/holiday',
@@ -294,18 +290,8 @@ beforeEach(() => {
       children: [{ orgId: 10, orgType: 2, fullName: '综合部' }]
     }
   ])
-  // ElMessage 静默桩：返回合法 MessageHandler（含 close），不弹真实消息
-  const silentMessageHandler: MessageHandler = { close: () => undefined }
-  vi.spyOn(ElMessage, 'success').mockReturnValue(silentMessageHandler)
-  vi.spyOn(ElMessage, 'warning').mockReturnValue(silentMessageHandler)
-  vi.spyOn(ElMessage, 'error').mockReturnValue(silentMessageHandler)
-  // ElMessageBox.confirm 桩：模拟用户点击「确认」
-  // 说明：element-plus 2.14.7 的 MessageBoxData = MessageBoxInputData & Action 是
-  // 「对象 & 字符串字面量」交叉类型，任何运行时可构造值都无法直接赋值（字面量直接传必报
-  // TS2322），故按 element-plus 真实 resolve 形态（{ value, action }）单步断言到声明类型；
-  // 此处仅此一处单步断言，严禁改用双重断言或 any 之类的方式绕过类型检查。
-  const confirmedBoxData = { value: '', action: 'confirm' } as MessageBoxData
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmedBoxData)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
 })
 
 describe('T-0020 视图单测：信息列表（InfoListView）', () => {

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox, ElTree } from 'element-plus'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import * as roleAuthApi from '@/api/system/roleAuth'
-import type { FlowTreeNode } from '@/api/system/roleAuth'
+import type { FlowTreeNode, MenuTreeNode, RoleItem, RoleWfOrgItem } from '@/api/system/roleAuth'
 import SystemRoleView from '@/modules/system/role-auth/views/SystemRoleView.vue'
 import RoleMenuAuthView from '@/modules/system/role-auth/views/RoleMenuAuthView.vue'
 import RoleUserConfigView from '@/modules/system/role-auth/views/RoleUserConfigView.vue'
@@ -16,12 +17,12 @@ import RoleWfOrgDialog from '@/modules/system/role-auth/components/RoleWfOrgDial
 import MenuAuthTreePanel from '@/modules/system/role-auth/components/MenuAuthTreePanel.vue'
 import FlowAuthTreePanel from '@/modules/system/role-auth/components/FlowAuthTreePanel.vue'
 
-const mockRoles = [
+const mockRoles: RoleItem[] = [
   { roleId: 1, roleName: '系统管理员', roleDesc: '全部权限', sort: 1, state: 1 },
   { roleId: 2, roleName: '普通角色', roleDesc: '部分权限', sort: 2, state: 0 }
 ]
 
-const mockMenuTree = [
+const mockMenuTree: MenuTreeNode[] = [
   {
     menuId: 1,
     menuName: '系统管理',
@@ -34,7 +35,7 @@ const mockMenuTree = [
   { menuId: 2, menuName: '流程中心', checked: false, subMenus: [] }
 ]
 
-const mockFlowTree = [
+const mockFlowTree: FlowTreeNode[] = [
   {
     id: 100,
     name: '行政分类',
@@ -112,7 +113,7 @@ const mockAuthUsers = [
   }
 ]
 
-const mockOrgs = Array.from({ length: 25 }, (_, index) => ({
+const mockOrgs: RoleWfOrgItem[] = Array.from({ length: 25 }, (_, index) => ({
   orgId: index + 1,
   fullName: `机构${index + 1}`,
   isCheck: index === 0 ? 1 : 0
@@ -140,17 +141,16 @@ describe('T-0015 视图单测：系统角色管理（SystemRoleView）', () => {
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(roleAuthApi, 'addRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'updateRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'deleteRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'enableRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'disableRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'deleteRoleBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'enableRoleBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'disableRoleBatchApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'addRoleApi').mockResolvedValue(501)
+    vi.spyOn(roleAuthApi, 'updateRoleApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'deleteRoleApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'enableRoleApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'disableRoleApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'deleteRoleBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'enableRoleBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'disableRoleBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载按旧契约传参并回显状态', async () => {
@@ -274,8 +274,8 @@ describe('T-0015 视图单测：系统角色管理（SystemRoleView）', () => {
 
     // 批量停用：含已停用行被拦截
     vi.clearAllMocks()
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
     oaTable.vm.$emit('selection-change', mockRoles)
     await flushPromises()
     const batchDisableBtn = wrapper
@@ -291,10 +291,9 @@ describe('T-0015 视图单测：系统角色管理（SystemRoleView）', () => {
 describe('T-0015 视图单测：角色编辑弹窗（RoleEditDialog）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(roleAuthApi, 'addRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'updateRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'addRoleApi').mockResolvedValue(501)
+    vi.spyOn(roleAuthApi, 'updateRoleApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   it('新增：必填校验拦截后提交正确请求体', async () => {
@@ -369,12 +368,11 @@ describe('T-0015 视图单测：角色菜单（RoleMenuAuthView + MenuAuthTreePa
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(roleAuthApi, 'listRoleMenuApi').mockResolvedValue(mockMenuTree as never)
-    vi.spyOn(roleAuthApi, 'saveRoleMenuApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'clearRelaMenuApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'listRoleMenuApi').mockResolvedValue(mockMenuTree)
+    vi.spyOn(roleAuthApi, 'saveRoleMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'clearRelaMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('选中角色联动加载菜单树并展示当前角色', async () => {
@@ -404,9 +402,9 @@ describe('T-0015 视图单测：角色菜单（RoleMenuAuthView + MenuAuthTreePa
     expect(roleAuthApi.listRoleMenuApi).toHaveBeenCalledWith(7)
     expect(wrapper.text()).toContain('系统菜单')
 
-    const tree = wrapper.findComponent({ name: 'ElTree' })
-    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([{ menuId: 11 }, { menuId: 2 }] as never)
-    vi.spyOn(tree.vm, 'getHalfCheckedNodes').mockReturnValue([{ menuId: 1 }] as never)
+    const tree = wrapper.findComponent(ElTree)
+    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([{ menuId: 11 }, { menuId: 2 }])
+    vi.spyOn(tree.vm, 'getHalfCheckedNodes').mockReturnValue([{ menuId: 1 }])
 
     await wrapper
       .findAll('.panel-toolbar button')
@@ -451,9 +449,9 @@ describe('T-0015 视图单测：角色菜单（RoleMenuAuthView + MenuAuthTreePa
     })
     await flushPromises()
 
-    const tree = wrapper.findComponent({ name: 'ElTree' })
-    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([] as never)
-    vi.spyOn(tree.vm, 'getHalfCheckedNodes').mockReturnValue([] as never)
+    const tree = wrapper.findComponent(ElTree)
+    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([])
+    vi.spyOn(tree.vm, 'getHalfCheckedNodes').mockReturnValue([])
 
     await wrapper
       .findAll('.panel-toolbar button')
@@ -496,8 +494,8 @@ describe('T-0015 视图单测：角色用户（RoleUserConfigView，LI-074）', 
     vi.spyOn(roleAuthApi, 'listOrgApi').mockResolvedValue([
       { orgId: 9, orgName: '综合部' },
       { orgId: 10, orgName: '财务部' }
-    ] as never)
-    vi.spyOn(roleAuthApi, 'clearRelaRoleApi').mockResolvedValue({ success: true })
+    ])
+    vi.spyOn(roleAuthApi, 'clearRelaRoleApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(roleAuthApi, 'pageRoleApi').mockResolvedValue({
       list: [{ roleId: 11, roleName: '角色甲', roleDesc: '描述甲' }],
       total: 25,
@@ -505,10 +503,9 @@ describe('T-0015 视图单测：角色用户（RoleUserConfigView，LI-074）', 
       pageSize: 10,
       pages: 3
     })
-    vi.spyOn(roleAuthApi, 'saveUserRoleApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'saveUserRoleApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载用户角色分页与机构下拉', async () => {
@@ -615,13 +612,12 @@ describe('T-0015 视图单测：权限管理与权限复制（UserMenuAuthView�
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(roleAuthApi, 'listUserMenuApi').mockResolvedValue(mockMenuTree as never)
-    vi.spyOn(roleAuthApi, 'saveUserMenuApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'clearUserMenuApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'copyUserMenuApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'listUserMenuApi').mockResolvedValue(mockMenuTree)
+    vi.spyOn(roleAuthApi, 'saveUserMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'clearUserMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'copyUserMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('用户分页按 authmanage 契约传参并支持赋权筛选', async () => {
@@ -703,14 +699,13 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(roleAuthApi, 'listRoleWfApi').mockResolvedValue(mockFlowTree as never)
-    vi.spyOn(roleAuthApi, 'saveRoleWfApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'clearRoleWfApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'pageRoleMenuOrgApi').mockResolvedValue(mockOrgs as never)
-    vi.spyOn(roleAuthApi, 'saveRoleWfOrgApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'listRoleWfApi').mockResolvedValue(mockFlowTree)
+    vi.spyOn(roleAuthApi, 'saveRoleWfApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'clearRoleWfApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'pageRoleMenuOrgApi').mockResolvedValue(mockOrgs)
+    vi.spyOn(roleAuthApi, 'saveRoleWfOrgApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('选中角色联动加载流程树', async () => {
@@ -735,11 +730,11 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
     })
     await flushPromises()
 
-    const tree = wrapper.findComponent({ name: 'ElTree' })
+    const tree = wrapper.findComponent(ElTree)
     vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([
       { id: 100, children: [{ id: 1001 }] },
       { id: 1001, children: [] }
-    ] as never)
+    ])
 
     await wrapper
       .findAll('.panel-toolbar button')
@@ -835,7 +830,7 @@ describe('T-0015 视图单测：角色流程权限与机构范围（RoleFlowAuth
 
   it('机构范围未选任何机构时拦截且弹窗不关闭（LI-074）', async () => {
     vi.spyOn(roleAuthApi, 'pageRoleMenuOrgApi').mockResolvedValue(
-      mockOrgs.map((item) => ({ ...item, isCheck: 0 })) as never
+      mockOrgs.map((item) => ({ ...item, isCheck: 0 }))
     )
     const wrapper = mount(FlowAuthTreePanel, {
       props: { mode: 'role', subjectId: 7 },
@@ -908,13 +903,12 @@ describe('T-0015 视图单测：用户流程发起/查询权限（LI-072）', ()
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(roleAuthApi, 'listUserWfApi').mockResolvedValue(mockFlowTree as never)
-    vi.spyOn(roleAuthApi, 'saveUserWfApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'clearUserWfApi').mockResolvedValue({ success: true })
-    vi.spyOn(roleAuthApi, 'clearRoleWfApi').mockResolvedValue({ success: true })
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(roleAuthApi, 'listUserWfApi').mockResolvedValue(mockFlowTree)
+    vi.spyOn(roleAuthApi, 'saveUserWfApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'clearUserWfApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(roleAuthApi, 'clearRoleWfApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('userauth：选中用户后按 wfAuthType=1 查询与保存', async () => {
@@ -926,10 +920,8 @@ describe('T-0015 视图单测：用户流程发起/查询权限（LI-072）', ()
     await flushPromises()
     expect(roleAuthApi.listUserWfApi).toHaveBeenCalledWith({ userId: 1, wfAuthType: 1 })
 
-    const tree = wrapper
-      .findComponent({ name: 'FlowAuthTreePanel' })
-      .findComponent({ name: 'ElTree' })
-    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([{ id: 1001, children: [] }] as never)
+    const tree = wrapper.findComponent({ name: 'FlowAuthTreePanel' }).findComponent(ElTree)
+    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([{ id: 1001, children: [] }])
     await wrapper
       .findComponent({ name: 'FlowAuthTreePanel' })
       .findAll('.panel-toolbar button')
@@ -980,10 +972,8 @@ describe('T-0015 视图单测：用户流程发起/查询权限（LI-072）', ()
     await flushPromises()
     expect(roleAuthApi.listUserWfApi).toHaveBeenCalledWith({ userId: 2, wfAuthType: 2 })
 
-    const tree = wrapper
-      .findComponent({ name: 'FlowAuthTreePanel' })
-      .findComponent({ name: 'ElTree' })
-    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([{ id: 1001, children: [] }] as never)
+    const tree = wrapper.findComponent({ name: 'FlowAuthTreePanel' }).findComponent(ElTree)
+    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([{ id: 1001, children: [] }])
     await wrapper
       .findComponent({ name: 'FlowAuthTreePanel' })
       .findAll('.panel-toolbar button')
@@ -1028,8 +1018,8 @@ describe('T-0015 视图单测：用户流程发起/查询权限（LI-072）', ()
     })
     await flushPromises()
 
-    const tree = wrapper.findComponent({ name: 'ElTree' })
-    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([] as never)
+    const tree = wrapper.findComponent(ElTree)
+    vi.spyOn(tree.vm, 'getCheckedNodes').mockReturnValue([])
     await wrapper
       .findAll('.panel-toolbar button')
       .find((b) => b.text() === '保存')!

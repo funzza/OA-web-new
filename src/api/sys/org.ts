@@ -5,7 +5,7 @@
  */
 
 import { http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 
 /**
  * 组织机构树节点数据契约
@@ -53,23 +53,27 @@ export interface GetOrgTreeParams {
   orgName?: string
 }
 
-/** 后端机构节点原始形状：仅声明归一化需要读取的字段，其余字段经 OrgTreeNode 逐字段窄化后透传 */
-interface RawOrgNode {
-  orgId?: unknown
-  id?: unknown
-  entId?: unknown
-  orgCode?: unknown
-  shortName?: unknown
-  fullName?: unknown
-  orgName?: unknown
-  orgType?: unknown
-  orgTypeName?: unknown
-  upOrgId?: unknown
-  sort?: unknown
-  isLeaf?: unknown
-  state?: unknown
-  checked?: unknown
-  subOrgs?: unknown
+/**
+ * 后端 GET /sm/org/tree 原始树节点响应形状（对齐 sys/dto/OrgNode.java:15-31）
+ * 说明：后端 getOrgNode 返回单根 OrgNode 对象（叶子节点 subOrgs 为 null 时经 Jackson2Object 变为 ""），
+ * 同时兼容部分测试桩或历史列表形态直接返回的节点数组。
+ */
+export interface OrgTreeRawNode {
+  orgId?: number | string | null
+  id?: number | string | null
+  entId?: number | string | null
+  orgCode?: string | null
+  shortName?: string | null
+  fullName?: string | null
+  orgName?: string | null
+  orgType?: number | string | null
+  orgTypeName?: string | null
+  upOrgId?: number | string | null
+  sort?: number | string | null
+  isLeaf?: number | string | null
+  state?: number | string | null
+  checked?: boolean | '' | null
+  subOrgs?: OrgTreeRawNode[] | '' | null
 }
 
 /** 读取字符串字段，非字符串按空串处理（兼容后端 Jackson null -> ""） */
@@ -100,7 +104,7 @@ export function normalizeOrgTreeNode(raw: unknown): OrgTreeNode {
     }
   }
 
-  const item = raw as RawOrgNode
+  const item = raw as OrgTreeRawNode
   const shortName = readText(item.shortName)
   const fullName = readText(item.fullName)
   const orgName = readText(item.orgName)
@@ -136,11 +140,14 @@ export function normalizeOrgTreeNode(raw: unknown): OrgTreeNode {
 
 /**
  * 获取组织机构树
- * 路径：GET /sm/org/tree
+ * 路径：GET /sm/org/tree（SysOrgController.java:128-138，SmOrgServiceImpl.java:210-276）
  * 接口层统一将单根对象或数组归一为 OrgTreeNode[]
+ * @backend-debt(BD-001) 叶子机构 subOrgs 为 null 时序列化为空串 ""，防腐层统一归一为 []
+ * @backend-debt(BD-007) 后端正常返回单个根 OrgNode 对象而非数组，无企业记录时返回空串 ""
+ * @backend-debt(BD-107) 后端把企业 entId 伪装写入根节点 orgId（orgType=1），选人组件须按 orgType 区分企业与部门
  */
 export async function getOrgTreeApi(params?: GetOrgTreeParams): Promise<OrgTreeNode[]> {
-  const res = await http.get<unknown>('/sm/org/tree', params)
+  const res = await http.get<OrgTreeRawNode | OrgTreeRawNode[] | '' | null>('/sm/org/tree', params)
   if (!res) return []
 
   if (Array.isArray(res)) {
@@ -157,7 +164,9 @@ export async function getOrgTreeApi(params?: GetOrgTreeParams): Promise<OrgTreeN
 /**
  * 获取机构详情信息
  * 路径：GET /sm/org/info
- * 后端：SysOrgController.java:151-154 → SmOrgServiceImpl.java:197-207 → SmOrgMapper.xml:89-96（resultType=SmOrgExtend）
+ * 后端：SysOrgController.java:151-154 → SmOrgServiceImpl.java:197-207 → SmOrgMapper.xml:89-96（resultType=SmOrgExtend，关联 SEC-126）
+ * @backend-debt(BD-001) 负责人 orgMan/orgLeader 等可空数值列在 null 时序列化为 ""
+ * @backend-debt(BD-107) 每次单查均递归遍历全部下级子机构统计在职人数，且未校验目标 orgId 所属租户 entId
  */
 export function getOrgInfoApi(orgId: number | string): Promise<OrgInfoItem> {
   return http.get<OrgInfoItem>('/sm/org/info', { orgId })
@@ -281,7 +290,10 @@ export interface SaveOrgPayload {
 
 /**
  * 分页查询下属机构
- * 路径：GET /sm/org/page
+ * 路径：GET /sm/org/page（SysOrgController.java:143-146，SmOrgServiceImpl.java:130-171）
+ * @backend-debt(BD-001) 机构扩展行可空数值字段经 Jackson2Object 序列化为 ""
+ * @backend-debt(BD-005) 入参采用 Map<String, String> 裸调 Integer.parseInt 解析页码
+ * @backend-debt(BD-107) 分页列表对每行机构循环递归查询全部下级子树统计在职人数，形成 N+1 性能瓶颈
  */
 export function pageOrgApi(params?: OrgPageQueryParams): Promise<PageResult<OrgPageItem>> {
   return http.get<PageResult<OrgPageItem>>('/sm/org/page', {
@@ -293,24 +305,35 @@ export function pageOrgApi(params?: OrgPageQueryParams): Promise<PageResult<OrgP
 
 /**
  * 新增机构
- * 路径：POST /sm/org/add
+ * 路径：POST /sm/org/add（SysOrgController.java:160-180，关联 SEC-126）
+ * @backend-debt(BD-004) 返回新生成的 64 位雪花主键 orgId（JSON number）
+ * @backend-debt(BD-007) 新增返回主键而修改/删除返回空串，写接口统一收口为 OaEmptyResult
+ * @backend-debt(BD-107) 入参直绑持久化实体 SmOrg，若请求体携带非零 entId 会绕过默认会话租户回填
  */
-export function addOrgApi(data: SaveOrgPayload): Promise<unknown> {
-  return http.post('/sm/org/add', data)
+export function addOrgApi(data: SaveOrgPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/sm/org/add', data)
 }
 
 /**
  * 修改机构（机构停用/启用亦经此路径，对齐旧 OrgInfo.vue:326-335）
- * 路径：POST /sm/org/update
+ * 路径：POST /sm/org/update（SysOrgController.java:186-209，SmOrgServiceImpl.java:74-89，关联 SEC-126）
+ * @backend-debt(BD-001) 无参 Result.success() 经 Jackson2Object 序列化为 data: ""
+ * @backend-debt(BD-007) 写操作空响应统一收敛为 OaEmptyResult
+ * @backend-debt(BD-009) 后端 updateOrg 调用 updateByPrimaryKey 全列覆盖 null，前端必须完整回传全部列
+ * @backend-debt(BD-107) 启停状态切换复用全量实体更新通道且入参直绑 SmOrg 表实体
  */
-export function updateOrgApi(data: SaveOrgPayload): Promise<unknown> {
-  return http.post('/sm/org/update', data)
+export function updateOrgApi(data: SaveOrgPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/sm/org/update', data)
 }
 
 /**
  * 删除机构
- * 路径：GET /sm/org/delete
+ * 路径：GET /sm/org/delete（SysOrgController.java:247-276）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为 data: ""
+ * @backend-debt(BD-006) 软删除组织机构写操作误用幂等 GET 方法
+ * @backend-debt(BD-007) 写操作空响应统一收敛为 OaEmptyResult
+ * @backend-debt(BD-107) 后端无 @Transactional，先落库将机构置为删除态再校验下属员工并报错，导致校验拦截时机构已被误删
  */
-export function deleteOrgApi(orgId: number | string): Promise<unknown> {
-  return http.get('/sm/org/delete', { orgId })
+export function deleteOrgApi(orgId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/sm/org/delete', { orgId })
 }

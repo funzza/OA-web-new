@@ -13,6 +13,7 @@ import {
 } from '@/core/loading'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
+import { createMockNavData } from '../../helpers'
 
 describe('路由鉴权守卫单元测试 (guards.spec.ts)', () => {
   beforeEach(() => {
@@ -153,7 +154,7 @@ describe('会话补拉失败的处理 (guards.spec.ts 补充)', () => {
     vi.spyOn(authStore, 'fetchCurrentUser').mockRejectedValue(
       new BusinessError(CODE_UNAUTHORIZED, '未登录', null)
     )
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue({ menus: [], permissions: [] } as never)
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
     const logoutSpy = vi.spyOn(authStore, 'logout').mockImplementation(async () => {
       authStore.token = ''
       authStore.isLogend = false
@@ -175,7 +176,7 @@ describe('会话补拉失败的处理 (guards.spec.ts 补充)', () => {
     authStore.authMenus = []
 
     vi.spyOn(authStore, 'fetchCurrentUser').mockRejectedValue(new Error('timeout of 10000ms'))
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue({ menus: [], permissions: [] } as never)
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
     const logoutSpy = vi.spyOn(authStore, 'logout').mockResolvedValue(undefined)
 
     const router = createTestRouter()

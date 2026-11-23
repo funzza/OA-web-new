@@ -20,10 +20,17 @@ import FiledownListView from '@/modules/profile-entrust/views/FiledownListView.v
 import MyProfileDetailView from '@/modules/profile-entrust/views/MyProfileDetailView.vue'
 import ProcessEntrustView from '@/modules/profile-entrust/views/ProcessEntrustView.vue'
 import EntrustEditDialog from '@/modules/profile-entrust/components/EntrustEditDialog.vue'
+import EntrustWfPicker from '@/modules/profile-entrust/components/EntrustWfPicker.vue'
 import DatumFolderModal from '@/modules/profile-entrust/components/DatumFolderModal.vue'
 import DatumProjectModal from '@/modules/profile-entrust/components/DatumProjectModal.vue'
 import * as profileApi from '@/api/profile-entrust'
 import * as fileApi from '@/api/file'
+import {
+  captureLastApiPayload,
+  createOaEmptyResultMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../../../helpers'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
 function page<T>(list: T[], total = list.length) {
@@ -107,9 +114,12 @@ const mockStaffList = [
 ]
 
 /** 路由状态：默认处于「我的资料详情」，datumId 由用例改写以验证 LI-089 刷新 */
-const currentRouteState = reactive({
+const currentRouteState: {
+  path: string
+  query: Record<string, string | undefined>
+} = reactive({
   path: '/myProfile/detail',
-  query: { datumId: '77', datumName: '项目A' } as Record<string, unknown>
+  query: { datumId: '77', datumName: '项目A' }
 })
 
 const routerPushMock = vi.fn()
@@ -207,21 +217,20 @@ function findDialogByTitle(wrapper: ReturnType<typeof mount>, title: string) {
   return dialog!
 }
 
-/** 取某接口最近一次调用的第一个参数 */
-function lastCallArgs(fn: unknown): Record<string, unknown> {
-  const mock = fn as { mock: { calls: unknown[][] } }
-  return (mock.mock.calls.at(-1)?.[0] ?? {}) as Record<string, unknown>
+/** 取资料分页接口最近一次调用参数 */
+function lastDatumPageQuery(): profileApi.DatumPageParams {
+  return captureLastApiPayload(vi.mocked(profileApi.pageDatumApi)) ?? {}
 }
 
 /** 资料三个视图共用的接口 mock */
 function stubDatumApis() {
   vi.spyOn(profileApi, 'pageDatumApi').mockResolvedValue(page(mockDatumList))
-  vi.spyOn(profileApi, 'copyDatumApi').mockResolvedValue({})
-  vi.spyOn(profileApi, 'moveDatumApi').mockResolvedValue({})
-  vi.spyOn(profileApi, 'delDatumApi').mockResolvedValue({})
-  vi.spyOn(profileApi, 'renameDatumApi').mockResolvedValue({})
-  vi.spyOn(profileApi, 'addBidDatumApi').mockResolvedValue({})
-  vi.spyOn(profileApi, 'uploadDatumApi').mockResolvedValue({})
+  vi.spyOn(profileApi, 'copyDatumApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(profileApi, 'moveDatumApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(profileApi, 'delDatumApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(profileApi, 'renameDatumApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(profileApi, 'addBidDatumApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(profileApi, 'uploadDatumApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(fileApi, 'uploadAttachmentApi').mockResolvedValue([{ fileId: 7001, fileName: 'a.pdf' }])
   vi.spyOn(fileApi, 'getFileNameApi').mockResolvedValue('合同.pdf')
   vi.spyOn(fileApi, 'buildOnlinePreviewUrl').mockReturnValue('/mock/preview/9001')
@@ -230,9 +239,8 @@ function stubDatumApis() {
 
 /** 资料三个视图共用的消息 mock */
 function stubMessages() {
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+  mockElMessageBoxConfirm('confirm')
+  mockElMessage()
   vi.spyOn(window, 'open').mockImplementation(() => null)
 }
 
@@ -279,7 +287,7 @@ describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProf
     await wrapper.find('input[placeholder="请输入资料名称"]').setValue('合同')
     await clickSearch(wrapper)
 
-    const args = lastCallArgs(profileApi.pageDatumApi)
+    const args = lastDatumPageQuery()
     expect(args.datumName).toBe('合同')
     expect(args.pageNo).toBe(1)
     expect('upperDatumId' in args).toBe(false)
@@ -557,7 +565,7 @@ describe('T-0021 视图单测：资料详细（FiledownListView，/filedown/inde
 
     await wrapper.find('input[placeholder="请输入上传者"]').setValue('张三')
     await clickSearch(wrapper)
-    expect(lastCallArgs(profileApi.pageDatumApi).createman).toBe('张三')
+    expect(lastDatumPageQuery().createman).toBe('张三')
 
     await clickReset(wrapper)
     expect(profileApi.pageDatumApi).toHaveBeenLastCalledWith({
@@ -783,7 +791,7 @@ describe('T-0021 视图单测：我的资料详情（MyProfileDetailView，/myPr
       .findComponent({ name: 'OaTable' })
       .vm.$emit('pagination-change', { pageNo: 2, pageSize: 10 })
     await flushPromises()
-    expect(lastCallArgs(profileApi.pageDatumApi)).toEqual(
+    expect(lastDatumPageQuery()).toEqual(
       expect.objectContaining({ datumName: '合同', pageNo: 2, upperDatumId: '77' })
     )
 
@@ -832,7 +840,7 @@ describe('T-0021 视图单测：流程委托（ProcessEntrustView，/processEntr
     currentRouteState.query = { datumId: '77', datumName: '项目A' }
     vi.spyOn(profileApi, 'pageEntrustApi').mockResolvedValue(page(mockEntrustList))
     vi.spyOn(profileApi, 'listEntrustWfApi').mockResolvedValue(mockWfList)
-    vi.spyOn(profileApi, 'delEntrustApi').mockResolvedValue({})
+    vi.spyOn(profileApi, 'delEntrustApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(profileApi, 'pageEntrustTrusteeApi').mockResolvedValue(page(mockStaffList))
     stubMessages()
   })
@@ -970,10 +978,21 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     vi.clearAllMocks()
     vi.spyOn(profileApi, 'listEntrustWfApi').mockResolvedValue(mockWfList)
     vi.spyOn(profileApi, 'pageEntrustTrusteeApi').mockResolvedValue(page(mockStaffList))
-    vi.spyOn(profileApi, 'addEntrustApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(profileApi, 'addEntrustApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
+
+  /** 通过真实日期控件填入起止日期（YYYY-MM-DD） */
+  function fillDialogDateRange(
+    wrapper: ReturnType<typeof mount>,
+    beginDate: string,
+    endDate: string
+  ) {
+    const datePickers = wrapper.findAllComponents({ name: 'ElDatePicker' })
+    expect(datePickers.length).toBe(2)
+    datePickers[0].vm.$emit('update:modelValue', beginDate)
+    datePickers[1].vm.$emit('update:modelValue', endDate)
+  }
 
   it('打开时拉取可委托流程与受托人第 1 页（pageNo 1、pageSize 5）', async () => {
     const wrapper = mount(EntrustEditDialog, {
@@ -1011,17 +1030,29 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
+    await findBodyButton('选择受托人').trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'ElTabs' }).props('modelValue')).toBe(1)
+
     // 受托人表格首个「选择」按钮对应 mockStaffList[0]（staffId 11 / userId 66 / 姓名 李四）
     await findBodyButton('选择').trigger('click')
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      form: { trusteeUserId: number | string; trusteeUserName: string }
-      tabIndex: number
-    }
-    expect(vm.form.trusteeUserId).toBe(66)
-    expect(vm.form.trusteeUserName).toBe('李四')
-    expect(vm.tabIndex).toBe(0)
+    expect(wrapper.findComponent({ name: 'ElTabs' }).props('modelValue')).toBe(0)
+    expect((findBodyElement('input[placeholder="请选择"]').element as HTMLInputElement).value).toBe(
+      '李四'
+    )
+
+    // 进一步补齐日期与流程后提交，断言回填进表单的 trusteeUserId 为真实 userId=66
+    fillDialogDateRange(wrapper, '2026-01-01', '2026-01-31')
+    wrapper.findComponent(EntrustWfPicker).vm.$emit('update:modelValue', [1])
+    await flushPromises()
+    await findDialogByTitle(wrapper, '设置委托').vm.$emit('confirm')
+    await flushPromises()
+
+    expect(profileApi.addEntrustApi).toHaveBeenCalledWith(
+      expect.objectContaining({ trusteeUserId: 66, trusteeUserName: '李四' })
+    )
     wrapper.unmount()
   })
 
@@ -1067,24 +1098,15 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
-    // 第一次打开：填写表单、勾选流程、翻到第 3 页并输入受托人姓名
-    const vm = wrapper.vm as unknown as {
-      form: {
-        beginDate: string
-        endDate: string
-        trusteeUserName: string
-        trusteeUserId: number | string
-      }
-      selectedWfIds: Array<number | string>
-      staffQuery: { staffName: string; pageNo: number; pageSize: number }
-    }
-    vm.form.beginDate = '2026-01-01'
-    vm.form.endDate = '2026-01-31'
-    vm.form.trusteeUserName = '李四'
-    vm.form.trusteeUserId = 66
-    vm.selectedWfIds = [1, 2]
-    vm.staffQuery.staffName = '李四'
-    vm.staffQuery.pageNo = 3
+    // 第一次打开：通过真实控件填写日期、选定受托人、勾选流程、翻到第 3 页并输入受托人姓名搜索词
+    await findBodyButton('选择').trigger('click')
+    fillDialogDateRange(wrapper, '2026-01-01', '2026-01-31')
+    wrapper.findComponent(EntrustWfPicker).vm.$emit('update:modelValue', [1, 2])
+    await findBodyElement('input[placeholder="请输入姓名"]').setValue('李四')
+    wrapper.findComponent({ name: 'OaTable' }).vm.$emit('pagination-change', {
+      pageNo: 3,
+      pageSize: 5
+    })
     await flushPromises()
 
     // 关闭后再次打开：必须全量回到初始态
@@ -1093,15 +1115,17 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     await wrapper.setProps({ modelValue: true })
     await flushPromises()
 
-    expect(vm.form).toEqual({
-      beginDate: '',
-      endDate: '',
-      trusteeUserName: '',
-      trusteeUserId: ''
-    })
-    expect(vm.selectedWfIds).toEqual([])
-    expect(vm.staffQuery.staffName).toBe('')
-    expect(vm.staffQuery.pageNo).toBe(1)
+    const datePickers = wrapper.findAllComponents({ name: 'ElDatePicker' })
+    expect(datePickers[0].props('modelValue')).toBe('')
+    expect(datePickers[1].props('modelValue')).toBe('')
+    expect((findBodyElement('input[placeholder="请选择"]').element as HTMLInputElement).value).toBe(
+      ''
+    )
+    expect(wrapper.findComponent(EntrustWfPicker).props('modelValue')).toEqual([])
+    expect(
+      (findBodyElement('input[placeholder="请输入姓名"]').element as HTMLInputElement).value
+    ).toBe('')
+    expect(wrapper.findComponent({ name: 'OaTable' }).props('pageNo')).toBe(1)
     expect(profileApi.pageEntrustTrusteeApi).toHaveBeenLastCalledWith(
       expect.objectContaining({ staffName: '', pageNo: 1, pageSize: 5 })
     )
@@ -1115,18 +1139,10 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      form: {
-        beginDate: string
-        endDate: string
-        trusteeUserName: string
-        trusteeUserId: number | string
-      }
-    }
-    vm.form.beginDate = '2026-01-01'
-    vm.form.endDate = '2026-01-31'
-    vm.form.trusteeUserName = '李四'
-    vm.form.trusteeUserId = ''
+    fillDialogDateRange(wrapper, '2026-01-01', '2026-01-31')
+    // 模拟绕过只读输入框仅灌入受托人姓名而未经过选人回填 trusteeUserId
+    await findBodyElement('input[placeholder="请选择"]').setValue('李四')
+    await flushPromises()
 
     await findDialogByTitle(wrapper, '设置委托').vm.$emit('confirm')
     await flushPromises()
@@ -1143,18 +1159,9 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      form: {
-        beginDate: string
-        endDate: string
-        trusteeUserName: string
-        trusteeUserId: number | string
-      }
-    }
-    vm.form.beginDate = '2026-01-01'
-    vm.form.endDate = '2026-01-31'
-    vm.form.trusteeUserName = '李四'
-    vm.form.trusteeUserId = 66
+    await findBodyButton('选择').trigger('click')
+    fillDialogDateRange(wrapper, '2026-01-01', '2026-01-31')
+    await flushPromises()
 
     await findDialogByTitle(wrapper, '设置委托').vm.$emit('confirm')
     await flushPromises()
@@ -1171,20 +1178,10 @@ describe('T-0021 组件单测：新增流程委托弹窗（EntrustEditDialog，L
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      form: {
-        beginDate: string
-        endDate: string
-        trusteeUserName: string
-        trusteeUserId: number | string
-      }
-      selectedWfIds: Array<number | string>
-    }
-    vm.form.beginDate = '2026-01-01'
-    vm.form.endDate = '2026-01-31'
-    vm.form.trusteeUserName = '李四'
-    vm.form.trusteeUserId = 66
-    vm.selectedWfIds = [1, 2]
+    await findBodyButton('选择').trigger('click')
+    fillDialogDateRange(wrapper, '2026-01-01', '2026-01-31')
+    wrapper.findComponent(EntrustWfPicker).vm.$emit('update:modelValue', [1, 2])
+    await flushPromises()
 
     await findDialogByTitle(wrapper, '设置委托').vm.$emit('confirm')
     await flushPromises()

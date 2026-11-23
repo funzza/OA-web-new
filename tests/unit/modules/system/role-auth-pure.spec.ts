@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   validateRoleForm,
   buildRolePayload,
@@ -49,7 +50,9 @@ describe('角色表单校验 validateRoleForm（T-0015）', () => {
       isOk: false,
       error: '排序不能为空'
     })
-    expect(validateRoleForm({ ...baseForm, sort: undefined as never })).toEqual({
+    expect(
+      validateRoleForm({ ...baseForm, sort: asDirtyBackendPayload<number>(undefined) })
+    ).toEqual({
       isOk: false,
       error: '排序不能为空'
     })
@@ -136,7 +139,7 @@ describe('菜单权限树格式化与默认勾选（T-0015）', () => {
   it('formatMenuTree 对非数组输入返回空数组', () => {
     expect(formatMenuTree(undefined)).toEqual([])
     expect(formatMenuTree(null)).toEqual([])
-    expect(formatMenuTree('x' as never)).toEqual([])
+    expect(formatMenuTree(asDirtyBackendPayload<MenuTreeNode[]>('x'))).toEqual([])
   })
 
   it('collectMenuDefaultCheckedKeys 仅收集叶子节点 menuId（父态由 el-tree 依据子态自动计算，P0 越权修复）', () => {
@@ -285,13 +288,26 @@ describe('ID 去重与拼接（T-0015 / LI-074）', () => {
   })
 
   it('dedupeByIds 对非数组输入返回空数组', () => {
-    expect(dedupeByIds(undefined as never, (item: { userId: number }) => item.userId)).toEqual([])
+    expect(
+      dedupeByIds(
+        asDirtyBackendPayload<Array<{ userId: number }>>(undefined),
+        (item: { userId: number }) => item.userId
+      )
+    ).toEqual([])
     expect(dedupeByIds([] as Array<{ userId: number }>, (item) => item.userId)).toEqual([])
   })
 
   it('joinIds 过滤空值并按逗号拼接', () => {
     expect(joinIds([1, 2, 3])).toBe('1,2,3')
-    expect(joinIds([1, '', null as never, undefined as never, 4])).toBe('1,4')
+    expect(
+      joinIds([
+        1,
+        '',
+        asDirtyBackendPayload<number>(null),
+        asDirtyBackendPayload<number>(undefined),
+        4
+      ])
+    ).toBe('1,4')
     expect(joinIds([])).toBe('')
   })
 })
@@ -311,7 +327,9 @@ describe('机构范围前端分页（T-0015 / LI-074）', () => {
     expect(sliceOrgPage(list, 0)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(sliceOrgPage(list, -5)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(sliceOrgPage(list, Number.NaN)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
-    expect(sliceOrgPage(list, '' as never)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(sliceOrgPage(list, asDirtyBackendPayload<number>(''))).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+    ])
   })
 
   it('sliceOrgPage 页码超出总页数时返回空数组', () => {

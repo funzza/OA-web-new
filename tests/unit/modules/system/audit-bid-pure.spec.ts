@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   normalizeTimeValue,
   buildSysLogQuery,
@@ -94,7 +95,7 @@ describe('查询参数构造 build*Query（T-0017）', () => {
       authorized: '0',
       accessType: '1',
       startTime: ' 2024-02-01 08:00:00 ',
-      endTime: null as unknown as string
+      endTime: asDirtyBackendPayload<string>(null)
     })
     expect(query).toEqual({
       pageNo: 1,
@@ -229,7 +230,7 @@ describe('开标人员 seqId 收集与批量校验（T-0017）', () => {
         { seqId: 101 },
         { seqId: undefined },
         { seqId: 102 },
-        { seqId: null as unknown as number },
+        { seqId: asDirtyBackendPayload<number>(null) },
         { seqId: '' },
         { seqId: '103' }
       ])
@@ -293,7 +294,7 @@ describe('开标人员表单校验 validateBidOpenStaffForm（T-0017）', () => 
       error: '是否总公司不能为空'
     })
     expect(
-      validateBidOpenStaffForm({ ...baseForm, isHeadOrg: undefined as unknown as string })
+      validateBidOpenStaffForm({ ...baseForm, isHeadOrg: asDirtyBackendPayload<string>(undefined) })
     ).toEqual({ isOk: false, error: '是否总公司不能为空' })
   })
 })

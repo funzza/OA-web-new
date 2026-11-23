@@ -11,7 +11,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import type { LocationQueryRaw } from 'vue-router'
+import ElementPlus from 'element-plus'
 import ChangePwdView from '@/modules/personal/views/ChangePwdView.vue'
 import CurrUserView from '@/modules/personal/views/CurrUserView.vue'
 import PersonalScheduleView from '@/modules/personal/views/PersonalScheduleView.vue'
@@ -21,12 +22,18 @@ import * as fileApi from '@/api/file'
 import * as dictApi from '@/api/sys/dict'
 import { useAuthStore } from '@/stores/auth'
 import { getTodayYmd } from '@/modules/personal/utils/personalPure'
+import {
+  asDirtyBackendPayload,
+  createOaEmptyResultMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../../../helpers'
 
 const routerPushMock = vi.fn()
 const routerReplaceMock = vi.fn()
-const currentRouteState = {
+const currentRouteState: { path: string; query: LocationQueryRaw } = {
   path: '/personal/curruser',
-  query: {} as Record<string, unknown>
+  query: {}
 }
 
 vi.mock('vue-router', () => ({
@@ -44,8 +51,10 @@ describe('ChangePwdView.vue 修改密码页', () => {
   })
 
   it('输入弱密码提交被拦截，不调用 modPasswdApi (LI-066)', async () => {
-    const modPasswdSpy = vi.spyOn(userApi, 'modPasswdApi').mockResolvedValue({})
-    const warningSpy = vi.spyOn(ElMessage, 'warning')
+    const modPasswdSpy = vi
+      .spyOn(userApi, 'modPasswdApi')
+      .mockResolvedValue(createOaEmptyResultMock())
+    const { warning: warningSpy } = mockElMessage()
 
     const wrapper = mount(ChangePwdView, {
       global: { plugins: [ElementPlus] }
@@ -73,8 +82,10 @@ describe('ChangePwdView.vue 修改密码页', () => {
   it('合法复杂密码提交成功：调用 modPasswdApi、logout 并跳转 /auth/login', async () => {
     const authStore = useAuthStore()
     const logoutSpy = vi.spyOn(authStore, 'logout').mockResolvedValue()
-    const modPasswdSpy = vi.spyOn(userApi, 'modPasswdApi').mockResolvedValue({})
-    const successSpy = vi.spyOn(ElMessage, 'success')
+    const modPasswdSpy = vi
+      .spyOn(userApi, 'modPasswdApi')
+      .mockResolvedValue(createOaEmptyResultMock())
+    const { success: successSpy } = mockElMessage()
 
     const wrapper = mount(ChangePwdView, {
       global: { plugins: [ElementPlus] }
@@ -170,10 +181,13 @@ describe('CurrUserView.vue 用户信息页', () => {
       avatarId: 0
     }
 
+    mockElMessage()
     const uploadAttachmentSpy = vi
       .spyOn(fileApi, 'uploadAttachmentApi')
       .mockResolvedValue([{ fileId: 999, fileName: 'avatar.png' }])
-    const uploadAvatarSpy = vi.spyOn(userApi, 'uploadUserAvatarApi').mockResolvedValue({})
+    const uploadAvatarSpy = vi
+      .spyOn(userApi, 'uploadUserAvatarApi')
+      .mockResolvedValue(createOaEmptyResultMock())
     const fetchUserSpy = vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue({
       userId: 102,
       userName: '李四',
@@ -215,7 +229,7 @@ describe('CurrUserView.vue 用户信息页', () => {
       userName: '王五',
       loginCode: 'wangwu',
       // 后端把 null 的 loginTimes 序列化为空字符串，展示必须回落 0
-      loginTimes: '' as unknown as number
+      loginTimes: asDirtyBackendPayload<number>('')
     }
 
     const wrapper = mount(CurrUserView, {
@@ -303,7 +317,7 @@ describe('PersonalScheduleView.vue 个人日程列表 (LI-068)', () => {
   })
 
   it('点击操作列删除时弹出确认框并成功调用 removeScheduleApi', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = mockElMessageBoxConfirm('confirm')
     const removeSpy = vi.spyOn(homeApi, 'removeScheduleApi')
 
     const wrapper = mount(PersonalScheduleView, {
@@ -315,7 +329,7 @@ describe('PersonalScheduleView.vue 个人日程列表 (LI-068)', () => {
     await deleteBtn?.trigger('click')
     await flushPromises()
 
-    expect(ElMessageBox.confirm).toHaveBeenCalledWith(
+    expect(confirmSpy).toHaveBeenCalledWith(
       '您确认删除该条信息吗？',
       '提示',
       expect.objectContaining({ type: 'warning' })

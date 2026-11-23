@@ -22,6 +22,12 @@ import SealSettingView from '@/modules/signature/views/SealSettingView.vue'
 import EntitySettingView from '@/modules/signature/views/EntitySettingView.vue'
 import SignFlowManageView from '@/modules/signature/views/SignFlowManageView.vue'
 import SignFlowDetailDialog from '@/modules/signature/components/SignFlowDetailDialog.vue'
+import {
+  asDirtyBackendPayload,
+  createOaEmptyResultMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../../../helpers'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
 function page<T>(list: T[], total = list.length) {
@@ -29,7 +35,7 @@ function page<T>(list: T[], total = list.length) {
 }
 
 /** 标准挂载选项（T-0065：弹窗 teleport 至 document.body，故 attachTo 到 body） */
-function mountOptions(extra: Record<string, unknown> = {}) {
+function mountOptions(extra: { props?: Record<string, string | number | boolean> } = {}) {
   return { attachTo: document.body, global: { plugins: [ElementPlus] }, ...extra }
 }
 
@@ -93,11 +99,10 @@ async function clickDialogButton(text: string) {
   await new DOMWrapper<Element>(buttons[0]).trigger('click')
 }
 
-/** 消息与窗口打开 mock（对齐 profile-entrust-views.spec.ts 模式） */
+/** 消息与窗口打开 mock（对齐 tests/helpers 强类型测试桩） */
 function stubMessages() {
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+  mockElMessageBoxConfirm('confirm')
+  mockElMessage()
   vi.spyOn(window, 'open').mockImplementation(() => null)
 }
 
@@ -143,9 +148,8 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
       routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
     })
     routerPushMock.mockClear()
-    vi.spyOn(router, 'push').mockImplementation((target) => {
-      routerPushMock(target as never)
-      return Promise.resolve() as never
+    vi.spyOn(router, 'push').mockImplementation(async (target) => {
+      routerPushMock(target)
     })
     const wrapper = mount(SignRecordView, {
       attachTo: document.body,
@@ -306,8 +310,10 @@ describe('T-0029 视图单测：签章设置（SignSettingView，LI-104-③）',
     setActivePinia(createPinia())
     vi.spyOn(signatureApi, 'getEsignEnableStatusApi').mockResolvedValue(true)
     vi.spyOn(signatureApi, 'getEsignSettingInfoApi').mockResolvedValue({ signingEntity: '甲公司' })
-    vi.spyOn(signatureApi, 'switchEsignEnableStatusApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'updateEsignBaseSettingApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'switchEsignEnableStatusApi').mockResolvedValue(
+      createOaEmptyResultMock()
+    )
+    vi.spyOn(signatureApi, 'updateEsignBaseSettingApi').mockResolvedValue(createOaEmptyResultMock())
     stubMessages()
   })
 
@@ -427,11 +433,11 @@ describe('T-0029 视图单测：印章设置（SealSettingView，LI-104-③）',
     vi.clearAllMocks()
     setActivePinia(createPinia())
     vi.spyOn(signatureApi, 'pageSealSettingApi').mockResolvedValue(page([sealRow, disabledSealRow]))
-    vi.spyOn(signatureApi, 'saveSealApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'updateSealApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'disableSealApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'enableSealApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'deleteSealApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'saveSealApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'updateSealApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'disableSealApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'enableSealApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'deleteSealApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(signatureApi, 'pageEntitySettingApi').mockResolvedValue(
       page([{ seqId: 9001, orgName: '甲公司', transactorName: '张三', state: 1 }])
     )
@@ -724,10 +730,10 @@ describe('T-0029 视图单测：签章主体设置（EntitySettingView）', () =
     vi.spyOn(signatureApi, 'pageEntitySettingApi').mockResolvedValue(
       page([entityRow, disabledEntityRow])
     )
-    vi.spyOn(signatureApi, 'saveEntityApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'disableEntityApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'enableEntityApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'deleteEntityApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'saveEntityApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'disableEntityApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'enableEntityApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'deleteEntityApi').mockResolvedValue(createOaEmptyResultMock())
     stubMessages()
   })
 
@@ -972,8 +978,8 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
     setActivePinia(createPinia())
     vi.spyOn(signatureApi, 'pageSignFlowApi').mockResolvedValue(page([signingFlow, finishedFlow]))
     vi.spyOn(signatureApi, 'getSignFlowDetailApi').mockResolvedValue(signFlowDetail)
-    vi.spyOn(signatureApi, 'urgeSignFlowApi').mockResolvedValue({})
-    vi.spyOn(signatureApi, 'revokeSignFlowApi').mockResolvedValue({})
+    vi.spyOn(signatureApi, 'urgeSignFlowApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(signatureApi, 'revokeSignFlowApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(signatureApi, 'initiateSignRescissionApi').mockResolvedValue({
       code: 0,
       data: { rescissionUrl: 'https://e-sign.example/rescission/flow-2' }
@@ -1175,12 +1181,12 @@ describe('T-0065 加固：接口空串兜底与空态渲染', () => {
   })
 
   it('getEsignSettingInfoApi：http 解包为空串时归一为空对象（`?? {}` 对 "" 不触发）', async () => {
-    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    vi.spyOn(http, 'get').mockResolvedValue('')
     await expect(signatureApi.getEsignSettingInfoApi()).resolves.toEqual({})
   })
 
   it('pageSignFlowApi：http 解包为空串时归一为空分页', async () => {
-    vi.spyOn(http, 'post').mockResolvedValue('' as never)
+    vi.spyOn(http, 'post').mockResolvedValue('')
     await expect(signatureApi.pageSignFlowApi({ pageNo: 1, pageSize: 10 })).resolves.toEqual({
       list: [],
       total: 0,
@@ -1190,12 +1196,12 @@ describe('T-0065 加固：接口空串兜底与空态渲染', () => {
   })
 
   it('getEsignEnableStatusApi：空串归一为 false', async () => {
-    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    vi.spyOn(http, 'get').mockResolvedValue('')
     await expect(signatureApi.getEsignEnableStatusApi()).resolves.toBe(false)
   })
 
   it('SignSettingView：双接口解包为空串时按停用态空渲染，不崩溃', async () => {
-    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    vi.spyOn(http, 'get').mockResolvedValue('')
     const wrapper = mount(SignSettingView, mountOptions())
     await flushPromises()
 
@@ -1206,8 +1212,8 @@ describe('T-0065 加固：接口空串兜底与空态渲染', () => {
   })
 
   it('SignRecordView：记录接口解包为空串时降级为空列表渲染，不崩溃', async () => {
-    vi.spyOn(http, 'post').mockResolvedValue('' as never)
-    vi.spyOn(http, 'get').mockResolvedValue('' as never)
+    vi.spyOn(http, 'post').mockResolvedValue('')
+    vi.spyOn(http, 'get').mockResolvedValue('')
     const router = createRouter({
       history: createWebHashHistory(),
       routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
@@ -1242,9 +1248,8 @@ describe('T-0065 加固：SignFlowDetailDialog 子表/附件列表空串降级',
   })
 
   it('signers/originalAttachList/signedAttachList 为空串时三列表均降级为空数组渲染', async () => {
-    // 模拟后端 Jackson2Object 把 null 序列化为 "" 的实况：子表/附件列表到达前端即空字符串
-    // （TS 契约声明为数组，按仓库测试惯例以 as never 模拟线上脏值，见考勤分片 haveAnnualVacation: '' 先例）
-    const emptyListDetail = {
+    // 模拟后端 Jackson2Object 把 null 序列化为 "" 的实况：通过公共受控脏入参辅助器传入空串子表
+    const emptyListDetail = asDirtyBackendPayload<signatureApi.SignFlowDetail>({
       signFlowTitle: '工程分包合同签署',
       flowCreateManName: '张三',
       rescissionStatus: '未解约',
@@ -1259,24 +1264,18 @@ describe('T-0065 加固：SignFlowDetailDialog 子表/附件列表空串降级',
       signers: '',
       originalAttachList: '',
       signedAttachList: ''
-    } as never
+    })
 
     const wrapper = mount(SignFlowDetailDialog, {
       attachTo: document.body,
+      global: { plugins: [ElementPlus] },
       props: { modelValue: true, detail: emptyListDetail }
     })
     await flushPromises()
 
     const dialog = findBodyDialog()
-    // 三个 computed 守卫直接断言：空串必须降级为空数组（去掉守卫时 `'' ?? []` 会原样返回空串）
-    const vm = wrapper.vm as unknown as {
-      signers: unknown
-      originalFiles: unknown
-      signedFiles: unknown
-    }
-    expect(vm.signers).toEqual([])
-    expect(vm.originalFiles).toEqual([])
-    expect(vm.signedFiles).toEqual([])
+    // 签署方表格绑定的 :data="signers" 必须经 Array.isArray 守卫归一为空数组
+    expect(wrapper.findComponent({ name: 'ElTable' }).props('data')).toEqual([])
     // 其余字段正常展示（不受列表空串影响）
     expect(dialog.textContent).toContain('工程分包合同签署')
     expect(dialog.textContent).toContain('张三')

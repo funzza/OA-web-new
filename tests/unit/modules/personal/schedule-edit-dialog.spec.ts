@@ -13,11 +13,13 @@
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
 import ScheduleEditDialog from '@/modules/personal/components/ScheduleEditDialog.vue'
+import type { PersonalScheduleForm } from '@/modules/personal/types'
 import * as homeApi from '@/api/home'
 import * as dictApi from '@/api/sys/dict'
 import { useAuthStore } from '@/stores/auth'
+import { createOaEmptyResultMock, mockElMessage } from '../../../helpers'
 
 /** 组件内部实例的最小形状（用于 teleport 后经 DOM 元素反查组件实例） */
 interface VueComponentLike {
@@ -26,10 +28,14 @@ interface VueComponentLike {
   emit?: (event: string, ...args: unknown[]) => void
 }
 
+function isVueComponentLike(value: unknown): value is VueComponentLike {
+  return typeof value === 'object' && value !== null
+}
+
 /** 经 DOM 元素向上查找目标组件实例（teleport 后 VTU 的 wrapper 组件查询不可达） */
 function findBodyComponentInstance(rootEl: Element, componentName: string): VueComponentLike {
-  let instance = (rootEl as unknown as { __vueParentComponent?: VueComponentLike | null })
-    .__vueParentComponent
+  const rawParent: unknown = Reflect.get(rootEl, '__vueParentComponent')
+  let instance: VueComponentLike | null = isVueComponentLike(rawParent) ? rawParent : null
   while (instance) {
     if (instance.type?.name === componentName) return instance
     instance = instance.parent ?? null
@@ -107,7 +113,7 @@ describe('ScheduleEditDialog.vue 日程弹窗（teleport 挂载 document.body，
 
   function mountDialog(props: {
     modelValue: boolean
-    editData?: Record<string, unknown> | null
+    editData?: Partial<PersonalScheduleForm> | null
   }): VueWrapper {
     const wrapper = mount(ScheduleEditDialog, {
       props,
@@ -122,9 +128,10 @@ describe('ScheduleEditDialog.vue 日程弹窗（teleport 挂载 document.body，
     setActivePinia(createPinia())
     vi.clearAllMocks()
     document.body.innerHTML = ''
+    mockElMessage()
 
     vi.spyOn(homeApi, 'saveScheduleApi').mockResolvedValue(1)
-    vi.spyOn(homeApi, 'updateScheduleApi').mockResolvedValue(null)
+    vi.spyOn(homeApi, 'updateScheduleApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([
       { keyValue: '1', valueName: '会议' },
       { keyValue: '2', valueName: '外勤' }
@@ -259,7 +266,7 @@ describe('ScheduleEditDialog.vue 日程弹窗（teleport 挂载 document.body，
     authStore.userInfo = { userId: 777, userName: '当前员工', loginCode: 'worker' }
     const saveSpy = vi.spyOn(homeApi, 'saveScheduleApi')
     const updateSpy = vi.spyOn(homeApi, 'updateScheduleApi')
-    const warningSpy = vi.spyOn(ElMessage, 'warning')
+    const { warning: warningSpy } = mockElMessage()
 
     mountDialog({ modelValue: true, editData: null })
     await flushPromises()

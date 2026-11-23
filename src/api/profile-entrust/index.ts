@@ -13,25 +13,24 @@
  * - src/components/Business/DatumModal/DatumModal.vue:149-173（目标文件夹查询）
  * 对照后端：
  * - BidDatumController.java:35,48-50,68-70,89-91,122-123,153-155,181-183,199-200
+ * - StmBidDatumServiceImpl.java:43-175、StmBidDatumMapper.java:18-45、StmBidDatumMapper.xml:21-92
  * - BidDatumQueryDto.java:16-63、BidDatumVo.java:16-48、BidDatumMcDto / BidDatumRenameDto / BidDatumUploadDto
- * - WfEntrustController.java:38,51-52,81-82,100-102,115-116、WfEntrustData.java:15-19、WfEntrustMsg.java:16-24
+ * - WfEntrustController.java:38,51-73,81-82,100-104,115-124
+ * - DefWfEntrustServiceImpl.java:37-122、DefWfEntrustMapper.xml:20-74
  * - BuildProjectController.java:277-281（GET /project/build/listRegistrant）、BidController.java:120-124（POST /busi/bid/page）
  * - StaffHandler.java:72-78（GET /staff/base/page）
- * 对照后端 Mapper（字段逐项收紧依据）：
- * - project/StmBidDatumMapper.xml:37-44（pageDatum 查询列）、:46-73（查询条件）
- * - project/StmProjectBaseMapper.xml:190-208（listRegistrant 返回 registrant / registrantName）
- * - busi/StmBidMapper.xml:35-58,177-188（bid/page 的 baseSql 与 filter）
- * - wf/DefWfEntrustMapper.xml:20-28,32-50（entrust/page 查询列与筛选条件）
- * 说明：本文件为本任务卡独占接口层，未修改 src/api/index.ts 及其他模块 API 文件；
- *       /project/build/listRegistrant 与 /busi/bid/page 在 src/api/project/build.ts 中另有封装，
- *       按任务卡 §3.2 要求在本卡内集中定义，避免改动公共 API 聚合文件造成并发冲突。
  */
 
 import { http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 import { pageStaffApi, type StaffItem } from '@/api/staff'
 
-/** 资料行契约（POST /bid/datum/pageDatum 列表行，字段见 BidDatumVo.java:16-48 与 StmBidDatumMapper.xml:37-44） */
+/**
+ * 资料行契约（POST /bid/datum/pageDatum 列表行，字段见 BidDatumVo.java:16-48 与 StmBidDatumMapper.xml:37-44）
+ * @backend-debt(BD-001) Jackson2Object 全局 null -> "" 导致空主键/枚举列返回空串
+ * @backend-debt(BD-004) 64 位 Long 主键 datumId/attachId 裸返 JSON number，前端统一兼容 number | string
+ * @backend-debt(BD-182) BidDatumVo 与 StmBidDatumMapper.xml 无 createman 列，且 bidFlag/datumName/bidName 依赖单层关联子查询计算
+ */
 export interface DatumItem {
   /** 资料ID */
   datumId?: number | string
@@ -188,7 +187,11 @@ export interface EntrustStaffParams {
 /**
  * 分页查询资料
  * 路径：POST /bid/datum/pageDatum
- * 对照旧 store/modules/profile/index.js:13-17 与后端 BidDatumController.java:199-200
+ * 对照旧 store/modules/profile/index.js:13-17 与后端 BidDatumController.java:199-214
+ * @backend-debt(BD-006) 纯只读分页查询误用 POST JSON 请求体
+ * @backend-debt(BD-181) StmBidDatumMapper.xml:63-65 queryDatum 搜索条件 `and d.datum_name like ... or d.bid_id in (...)` 漏加括号，OR 优先级击穿 ent_id 与 delete_mark 过滤
+ * @backend-debt(BD-182) BidDatumQueryDto 与 BidDatumVo 均缺失 createman 字段（LI-089），且列表展示列依赖逐行标量子查询
+ * @security-debt(SEC-181) /bid/datum/pageDatum 缺失 @RequiresPermissions 注解，叠加 OR 括号漏写存在跨租户资料检索越界风险
  */
 export function pageDatumApi(params?: DatumPageParams): Promise<PageResult<DatumItem>> {
   return http.post<PageResult<DatumItem>>('/bid/datum/pageDatum', params)
@@ -196,62 +199,88 @@ export function pageDatumApi(params?: DatumPageParams): Promise<PageResult<Datum
 
 /**
  * 添加项目资料文件夹（支持批量）
- * 路径：POST /bid/datum/addBid，请求体为 bidId 数组
- * 对照旧 store/modules/profile/index.js:18-22 与后端 BidDatumController.java:48-50
+ * 路径：POST /bid/datum/addBid，请求体为裸 bidId 数组，成功返回无参 Result.success()
+ * 对照旧 store/modules/profile/index.js:18-22 与后端 BidDatumController.java:48-65
+ * @backend-debt(BD-001) 无参 Result.success() 的 null data 被序列化为空字符串 ""
+ * @backend-debt(BD-006) 请求体直接绑定裸数组 List<Long> 而非标准语义化 DTO
+ * @backend-debt(BD-007) 写操作成功返回空载荷 Result.success()，未返回新建目录主键集合
+ * @backend-debt(BD-182) StmBidDatumServiceImpl.addBid 逐条同步查询插入且未校验目标 bidId 是否属于当前租户 ent_id
  */
-export function addBidDatumApi(bidIds: DatumAddBidPayload): Promise<unknown> {
-  return http.post<unknown>('/bid/datum/addBid', bidIds)
+export function addBidDatumApi(bidIds: DatumAddBidPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/bid/datum/addBid', bidIds)
 }
 
 /**
  * 上传资料文件
- * 路径：POST /bid/datum/uploadDatum
- * 对照旧 store/modules/profile/index.js:23-27 与后端 BidDatumController.java:181-183
+ * 路径：POST /bid/datum/uploadDatum，成功返回无参 Result.success()
+ * 对照旧 store/modules/profile/index.js:23-27 与后端 BidDatumController.java:181-196
+ * @backend-debt(BD-001) 无参 Result.success() 的 null data 被序列化为空字符串 ""
+ * @backend-debt(BD-007) 写操作成功返回空载荷 Result.success()
+ * @backend-debt(BD-182) StmBidDatumServiceImpl.java:135-140 注释掉父节点 bidId 继承逻辑并将 bidId 硬编码为 0L，深层子目录文件归属项目信息丢失
  */
-export function uploadDatumApi(payload: DatumUploadPayload): Promise<unknown> {
-  return http.post<unknown>('/bid/datum/uploadDatum', payload)
+export function uploadDatumApi(payload: DatumUploadPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/bid/datum/uploadDatum', payload)
 }
 
 /**
  * 重命名资料
- * 路径：POST /bid/datum/reNameDatum
- * 对照旧 store/modules/profile/index.js:28-32 与后端 BidDatumController.java:153-155
+ * 路径：POST /bid/datum/reNameDatum，成功返回无参 Result.success()
+ * 对照旧 store/modules/profile/index.js:28-32 与后端 BidDatumController.java:153-178
+ * @backend-debt(BD-001) 无参 Result.success() 的 null data 被序列化为空字符串 ""
+ * @backend-debt(BD-007) 更新成功返回空载荷 Result.success()
+ * @backend-debt(BD-012) 路径使用非标准驼峰拼写 `/bid/datum/reNameDatum`
+ * @backend-debt(BD-181) StmBidDatumMapper.java:39-40 误用 @Select 注解执行 UPDATE 语句且漏写 ent_id 与 modify_time
+ * @security-debt(SEC-181) reNameDatum 底层 SQL 未校验 datum_id 所属 ent_id，存在跨租户篡改资料名称风险
  */
-export function renameDatumApi(payload: DatumRenamePayload): Promise<unknown> {
-  return http.post<unknown>('/bid/datum/reNameDatum', payload)
+export function renameDatumApi(payload: DatumRenamePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/bid/datum/reNameDatum', payload)
 }
 
 /**
  * 移动资料
- * 路径：POST /bid/datum/moveTo
- * 对照旧 store/modules/profile/index.js:33-37 与后端 BidDatumController.java:89-91
+ * 路径：POST /bid/datum/moveTo，成功返回无参 Result.success()
+ * 对照旧 store/modules/profile/index.js:33-37 与后端 BidDatumController.java:89-110
+ * @backend-debt(BD-001) 无参 Result.success() 的 null data 被序列化为空字符串 ""
+ * @backend-debt(BD-007) 更新成功返回空载荷 Result.success()
+ * @backend-debt(BD-180) StmBidDatumMapper.xml:21-27 moveTo 未校验 ent_id 归属且缺失父子目录环路检测（可将父目录移入自身子目录形成死循环）
+ * @security-debt(SEC-181) moveTo 按主键批量改写 upper_datum_id 而未核验源/目标目录租户边界
  */
-export function moveDatumApi(payload: DatumMovePayload): Promise<unknown> {
-  return http.post<unknown>('/bid/datum/moveTo', payload)
+export function moveDatumApi(payload: DatumMovePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/bid/datum/moveTo', payload)
 }
 
 /**
  * 复制资料
- * 路径：POST /bid/datum/copyTo
- * 对照旧 store/modules/profile/index.js:44-48 与后端 BidDatumController.java:122-123
+ * 路径：POST /bid/datum/copyTo，成功返回无参 Result.success()
+ * 对照旧 store/modules/profile/index.js:44-48 与后端 BidDatumController.java:121-142
+ * @backend-debt(BD-001) 无参 Result.success() 的 null data 被序列化为空字符串 ""
+ * @backend-debt(BD-007) 复制成功返回空载荷 Result.success()
+ * @backend-debt(BD-180) StmBidDatumServiceImpl.java:95-116 仅用单层 for (Long fromDatumId : fromDatumIds) 浅拷贝顶层单行（BeanUtils.copyProperties 并直接共用原物理 attachId 插入，传入目录 ID 时子文件全部漏拷），且未核验源/目标目录 ent_id
  */
-export function copyDatumApi(payload: DatumMovePayload): Promise<unknown> {
-  return http.post<unknown>('/bid/datum/copyTo', payload)
+export function copyDatumApi(payload: DatumMovePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/bid/datum/copyTo', payload)
 }
 
 /**
  * 删除资料（支持批量）
- * 路径：POST /bid/datum/delDatum，请求体为 datumId 数组
- * 对照旧 store/modules/profile/index.js:38-42 与后端 BidDatumController.java:68-70
+ * 路径：POST /bid/datum/delDatum，请求体为 datumId 数组，成功返回无参 Result.success()
+ * 对照旧 store/modules/profile/index.js:38-42 与后端 BidDatumController.java:68-86
+ * @backend-debt(BD-001) 无参 Result.success() 的 null data 被序列化为空字符串 ""
+ * @backend-debt(BD-006) 删除动作误用 POST 绑定裸主键数组 List<Long>
+ * @backend-debt(BD-007) 删除成功返回空载荷 Result.success()
+ * @backend-debt(BD-180) StmBidDatumServiceImpl.java:63-71 递归将子孙 ID 收集进 datumIds 后，第 70 行却误传原始 ids 调 mapper.delDatum，导致子目录与子文件全部沦为孤儿未软删，且 SQL 漏写 ent_id
+ * @security-debt(SEC-181) delDatum 按主键直删未校验 ent_id 租户边界
  */
-export function delDatumApi(ids: DatumDelPayload): Promise<unknown> {
-  return http.post<unknown>('/bid/datum/delDatum', ids)
+export function delDatumApi(ids: DatumDelPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/bid/datum/delDatum', ids)
 }
 
 /**
  * 获取项目登记人列表
  * 路径：GET /project/build/listRegistrant
- * 对照旧 ProjectModal.vue:159-164 与后端 BuildProjectController.java:277-281
+ * 对照旧 ProjectModal.vue:159-164 与后端 BuildProjectController.java:277-281（跨模块关联项目立项控制器）
+ * @backend-debt(BD-001) Jackson2Object 全局 null -> "" 序列化污染
+ * @backend-debt(BD-004) registrant 雪花主键裸返 JSON number
  */
 export function listDatumRegistrantApi(): Promise<DatumRegistrantItem[]> {
   return http.get<DatumRegistrantItem[]>('/project/build/listRegistrant')
@@ -260,7 +289,9 @@ export function listDatumRegistrantApi(): Promise<DatumRegistrantItem[]> {
 /**
  * 分页查询投标登记项目
  * 路径：POST /busi/bid/page
- * 对照旧 ProjectModal.vue:174-191 与后端 BidController.java:120-124
+ * 对照旧 ProjectModal.vue:174-191 与后端 BidController.java:120-124（跨模块关联投标管理控制器）
+ * @backend-debt(BD-005) 后端以 @RequestBody Map<String, String> 接收分页参数并直接 Integer.parseInt，空串即触发 500
+ * @backend-debt(BD-006) 纯只读分页查询误用 POST Map 弱契约
  */
 export function pageDatumProjectApi(
   params?: DatumProjectPageParams
@@ -271,7 +302,11 @@ export function pageDatumProjectApi(
 /**
  * 分页查询流程委托
  * 路径：GET /wf/entrust/page
- * 对照旧 processEntrust/Index.vue:464 与后端 WfEntrustController.java:81-82
+ * 对照旧 processEntrust/Index.vue:464 与后端 WfEntrustController.java:81-97
+ * @backend-debt(BD-005) DefWfEntrustServiceImpl.java:100-106 对 pageNo/pageSize 直接 Integer.parseInt，空串将抛 NumberFormatException
+ * @backend-debt(BD-011) 查询入参要求 'yyyy-MM-dd' 字符串，而同模块新增入参要求毫秒时间戳，日期协议前后分裂（LI-090）
+ * @backend-debt(BD-184) DefWfEntrustServiceImpl.java:111-113 仅当 params.entId 为空才注入当前会话 entId，客户端显式传参可覆盖租户过滤
+ * @security-debt(SEC-180) GET /wf/entrust/page 缺失 @RequiresPermissions 注解且允许外部 entId 参数覆盖租户边界
  */
 export function pageEntrustApi(params?: EntrustPageParams): Promise<PageResult<EntrustItem>> {
   return http.get<PageResult<EntrustItem>>('/wf/entrust/page', params)
@@ -280,36 +315,50 @@ export function pageEntrustApi(params?: EntrustPageParams): Promise<PageResult<E
 /**
  * 获取可委托的业务流程列表
  * 路径：GET /wf/entrust/listWf
- * 对照旧 processEntrust/Index.vue:399-408（旧实现固定附带 wfName/state/deleteMark/pageNo/pageSize 参数，
- * 后端 WfEntrustController.java:51-52 并不读取这些参数，按接口契约零改动原则原样发送）
+ * 对照旧 processEntrust/Index.vue:399-408 与后端 WfEntrustController.java:51-73
+ * @backend-debt(BD-001) 空列表分支返回无参 Result.success()，经 null -> "" 序列化后返回空串 ""
+ * @backend-debt(BD-007) 有数据时返回 DefWfInfo[]、无数据时返回空串 ""，由本防腐层统一归一为 []
+ * @backend-debt(BD-183) WfEntrustController.listWf 跨 Controller 直接调用 wfController.listCateWf(0) 并忽略前端传入的全部筛选与分页参数（LI-098）
  */
-export function listEntrustWfApi(params?: EntrustPageParams): Promise<EntrustWfItem[]> {
-  return http.get<EntrustWfItem[]>('/wf/entrust/listWf', params)
+export async function listEntrustWfApi(params?: EntrustPageParams): Promise<EntrustWfItem[]> {
+  const res = await http.get<EntrustWfItem[] | OaEmptyResult>('/wf/entrust/listWf', params)
+  return Array.isArray(res) ? res : []
 }
 
 /**
  * 新增流程委托
- * 路径：POST /wf/entrust/add
- * 对照旧 processEntrust/Index.vue:621 与后端 WfEntrustController.java:100-102
+ * 路径：POST /wf/entrust/add，成功返回无参 Result.success()
+ * 对照旧 processEntrust/Index.vue:621 与后端 WfEntrustController.java:100-112
+ * @backend-debt(BD-001) 无参 Result.success() 被序列化为空字符串 ""
+ * @backend-debt(BD-007) 创建成功返回空载荷 Result.success()，未返回新建 entrustId 列表
+ * @backend-debt(BD-011) beginDate/endDate 要求传毫秒时间戳，与 page 接口的 'yyyy-MM-dd' 字符串分裂
+ * @backend-debt(BD-184) DefWfEntrustMapper.xml:68-74 checkIsEntrusted 仅拦截完全包含区间（begin_date <= beginDate AND end_date >= endDate），漏检部分重叠与反向包含的重复委托日期区间
  */
-export function addEntrustApi(payload: EntrustAddPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/entrust/add', payload)
+export function addEntrustApi(payload: EntrustAddPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/entrust/add', payload)
 }
 
 /**
  * 删除流程委托
- * 路径：POST /wf/entrust/delete，请求体为 entrustId 数组
- * 对照旧 processEntrust/Index.vue:590 与后端 WfEntrustController.java:115-116
+ * 路径：POST /wf/entrust/delete，请求体为 entrustId 数组，成功返回无参 Result.success()
+ * 对照旧 processEntrust/Index.vue:590 与后端 WfEntrustController.java:114-124
+ * @backend-debt(BD-001) 无参 Result.success() 被序列化为空字符串 ""
+ * @backend-debt(BD-006) 删除动作误用 POST 接收裸主键数组 List<Long>
+ * @backend-debt(BD-007) 删除成功返回空载荷 Result.success()
+ * @backend-debt(BD-184) DefWfEntrustServiceImpl.deleteEntrust 直接按主键批量删除，无租户与委托人状态校验
+ * @security-debt(SEC-180) /wf/entrust/delete 未核验被删记录的 entrustUserId 与 entId，非管理员亦可越权解除他人流程委托
  */
-export function delEntrustApi(ids: EntrustDelPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/entrust/delete', ids)
+export function delEntrustApi(ids: EntrustDelPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/entrust/delete', ids)
 }
 
 /**
  * 受托人选人分页薄封装
  * 路径：GET /staff/base/page（委托 src/api/staff 的 pageStaffApi，避免重复定义同一路径）
  * 固定附带 state: 1、hasUser: 1、deleteMark: 0，pageSize 缺失兜底 5
- * 对照旧 processEntrust/UserGrid.vue:51-58,145-150 与后端 StaffHandler.java:72-78
+ * 对照旧 processEntrust/UserGrid.vue:51-58,145-150 与后端 StaffHandler.java:72-78（关联公共选人接口）
+ * @backend-debt(BD-001) Jackson2Object 全局 null -> "" 序列化污染
+ * @backend-debt(BD-005) 委托复用 /staff/base/page 分页契约（旧 UserGrid.vue 曾误绑 pageNum 导致翻页失效 LI-090）
  */
 export function pageEntrustTrusteeApi(params?: EntrustStaffParams): Promise<PageResult<StaffItem>> {
   return pageStaffApi({

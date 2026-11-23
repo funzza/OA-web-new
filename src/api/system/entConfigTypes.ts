@@ -13,6 +13,9 @@
 
 import type { StaffQueryParams } from '@/api/staff'
 
+/** 企业/地域/短信新增写接口返回的雪花主键或空串兜底类型（对照 BD-004 Long 主键与 BD-001 空串契约） */
+export type SystemEntSavedId = number | string
+
 /* ------------------------------------------------------------------ 企业开通 */
 
 /** 企业列表行契约（GET /sm/ent/page，对齐 SmEntMapper.xml:33-55 的 entInfo 查询扩展字段） */

@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import SystemDictView from '@/modules/system/dict/views/SystemDictView.vue'
 import CustomDictView from '@/modules/system/dict/views/CustomDictView.vue'
 import DictKeyEditDialog from '@/modules/system/dict/components/DictKeyEditDialog.vue'
@@ -114,19 +115,19 @@ function mockValPage() {
 }
 
 function mockDictMutations() {
-  vi.spyOn(dictApi, 'addSmDictKeyApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'updateSmDictKeyApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'deleteSmDictKeyApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'addSmDictValApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'updateSmDictValApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'deleteSmDictValApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'addUserDictKeyApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'updateUserDictKeyApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'deleteUserDictKeyApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'addUserDictValApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'updateUserDictValApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'deleteUserDictValApi').mockResolvedValue({})
-  vi.spyOn(dictApi, 'deleteUserDictValBatchApi').mockResolvedValue({})
+  vi.spyOn(dictApi, 'addSmDictKeyApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'updateSmDictKeyApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'deleteSmDictKeyApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'addSmDictValApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'updateSmDictValApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'deleteSmDictValApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'addUserDictKeyApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'updateUserDictKeyApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'deleteUserDictKeyApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'addUserDictValApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'updateUserDictValApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'deleteUserDictValApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(dictApi, 'deleteUserDictValBatchApi').mockResolvedValue(createOaEmptyResultMock())
 }
 
 /** 以管理员身份挂载（自定义字典 isAdmin 控制） */
@@ -149,10 +150,8 @@ describe('T-0014 视图测试：系统字典 SystemDictView（LI-069 主从联�
     mockKeyPage()
     mockValPage()
     mockDictMutations()
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始仅加载 KEY 分页，未选 KEY 不发 pageDictVal 且右侧按钮禁用', async () => {
@@ -347,9 +346,8 @@ describe('T-0014 视图测试：自定义字典 CustomDictView（isAdmin 与批�
     mockKeyPage()
     mockValPage()
     mockDictMutations()
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('管理员可见 KEY 添加与操作列，未选 KEY 不发 pageDictVal（LI-069）', async () => {
@@ -485,13 +483,11 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
     vi.clearAllMocks()
     setActivePinia(createPinia())
     vi.spyOn(menuApi, 'listSmMenuApi').mockResolvedValue(mockMenuTree)
-    vi.spyOn(menuApi, 'addSmMenuApi').mockResolvedValue({})
-    vi.spyOn(menuApi, 'updateSmMenuApi').mockResolvedValue({})
-    vi.spyOn(menuApi, 'deleteSmMenuApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    vi.spyOn(menuApi, 'addSmMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(menuApi, 'updateSmMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(menuApi, 'deleteSmMenuApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('挂载加载菜单树并渲染虚拟根「系统菜单」与全部节点', async () => {
@@ -783,19 +779,17 @@ function mountOrgPage() {
     pageSize: 10,
     pages: 1
   })
-  vi.spyOn(orgApi, 'addOrgApi').mockResolvedValue({})
-  vi.spyOn(orgApi, 'updateOrgApi').mockResolvedValue({})
-  vi.spyOn(orgApi, 'deleteOrgApi').mockResolvedValue({})
+  vi.spyOn(orgApi, 'addOrgApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(orgApi, 'updateOrgApi').mockResolvedValue(createOaEmptyResultMock())
+  vi.spyOn(orgApi, 'deleteOrgApi').mockResolvedValue(createOaEmptyResultMock())
 }
 
 describe('T-0014 视图测试：机构部门 SystemOrgView（LI-071）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mountOrgPage()
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('挂载仅加载机构树，未选中机构不发起 /sm/org/info 请求（LI-071）', async () => {

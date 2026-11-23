@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import type { InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
 import {
   getDictValuesApi,
   getCustomDictValByKeyCodeApi,
-  getSmDictValByKeyCodeApi
+  getSmDictValByKeyCodeApi,
+  type DictValueItem
 } from '@/api/sys/dict'
+import { createApiResultMock, createAxiosResponseMock } from '../../helpers'
+
+interface DictKeyCodeQuery {
+  keyCode?: string
+}
 
 describe('数据字典接口路径契约回归（G-004 根因修复）', () => {
   beforeEach(() => {
@@ -13,23 +19,16 @@ describe('数据字典接口路径契约回归（G-004 根因修复）', () => {
   })
 
   it('getDictValuesApi 路由至 /custom/dict/getDictValByKeyCode（对齐旧前端 getDictValByKeyCode）', async () => {
-    const captured: Array<{ url?: string; params?: Record<string, unknown> }> = []
+    const captured: Array<{ url?: string; params?: DictKeyCodeQuery }> = []
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       captured.push({ url: config.url, params: config.params })
-      return {
-        data: {
-          code: 0,
-          msg: 'ok',
-          data: [
-            { keyValue: '1', valueName: '公司公章' },
-            { keyValue: '2', valueName: '合同专用章' }
-          ]
-        },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config
-      } as AxiosResponse
+      return createAxiosResponseMock(
+        createApiResultMock<DictValueItem[]>([
+          { keyValue: '1', valueName: '公司公章' },
+          { keyValue: '2', valueName: '合同专用章' }
+        ]),
+        { config }
+      )
     }
 
     const list = await getDictValuesApi('sealDesc')
@@ -44,13 +43,7 @@ describe('数据字典接口路径契约回归（G-004 根因修复）', () => {
     const capturedUrls: string[] = []
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       capturedUrls.push(config.url || '')
-      return {
-        data: { code: 0, msg: 'ok', data: [] },
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config
-      } as AxiosResponse
+      return createAxiosResponseMock(createApiResultMock<DictValueItem[]>([]), { config })
     }
 
     await getCustomDictValByKeyCodeApi('schType')

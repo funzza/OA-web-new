@@ -129,7 +129,11 @@ export interface StaffQueryParams {
 
 /**
  * 分页查询员工信息
- * 路径：GET /staff/base/page
+ * 路径：GET /staff/base/page（StaffHandler.java:72-78）
+ * @backend-debt(BD-001) 员工扩展宽表可空数值/日期列经 Jackson2Object 序列化为空串 ""
+ * @backend-debt(BD-005) 入参采用弱类型 Map<String, String> 手工解析分页参数，空串易致转换异常
+ * @backend-debt(BD-150) 公共选人列表直接复用 38+ 列人事全量连表 SQL，且静默忽略前端传入的 isOnLine 参数
+ * @security-debt(SEC-150) 接口无权限注解且无 pageSize 上限，连带返回手机号与身份证等过度冗余字段
  */
 export function pageStaffApi(params?: StaffQueryParams): Promise<PageResult<StaffItem>> {
   return http.get<PageResult<StaffItem>>('/staff/base/page', params)
@@ -137,7 +141,11 @@ export function pageStaffApi(params?: StaffQueryParams): Promise<PageResult<Staf
 
 /**
  * 分页查询有效员工信息（用于人员选择弹窗等）
- * 路径：GET /staff/base/valid/page
+ * 路径：GET /staff/base/valid/page（StaffHandler.java:84-87）
+ * @backend-debt(BD-001) 员工扩展列 null 值序列化为 ""，消费端判空须显式防御空串
+ * @backend-debt(BD-005) 接收弱契约查询 Map 手工分页，且底层 Mapper 存在 LEFT JOIN 右表 ent_id 过滤退化
+ * @backend-debt(BD-150) 选人弹窗接口未裁剪最小名片 DTO，全量下发 DefStaffBase 与扩展字段
+ * @security-debt(SEC-150) 无单页条数封顶与字段级脱敏，可被大 pageSize 批量枚举企业通讯录与敏感属性
  */
 export function pageValidStaffApi(params?: StaffQueryParams): Promise<PageResult<StaffItem>> {
   return http.get<PageResult<StaffItem>>('/staff/base/valid/page', params)
@@ -185,7 +193,10 @@ export interface StaffDetailInfo {
  * 获取员工详细信息
  * 路径：GET /staff/base/infoDetail
  * 对照旧前端：HolidayApply.vue:675
- * 后端对照：StaffHandler.java:255-265
+ * 后端对照：StaffHandler.java:255-266
+ * @backend-debt(BD-001) 工龄与假期余额等数值包装类为 null 时序列化为 ""，计算前须非空串守卫
+ * @backend-debt(BD-151) 详情拆分为 /info 与 /infoDetail 两套异构端点，扩展表无记录且有兼职时后端触发 NPE
+ * @security-debt(SEC-151) 接口缺失权限注解与 entId 租户边界核验，且将假期核算字段与明文 idCard 混装返回
  */
 export function getStaffInfoDetailApi(params: {
   staffId: number | string

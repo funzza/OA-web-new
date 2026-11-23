@@ -7,6 +7,7 @@
  */
 
 import { http } from '@/core/http'
+import type { OaEmptyResult } from '@/types/api'
 
 /** 菜单类型：1 菜单 / 2 按钮（后端 DictConstant.MenuType） */
 export type MenuType = 1 | 2
@@ -62,7 +63,10 @@ export interface SmMenuPayload {
 
 /**
  * 查询菜单列表树
- * 路径：GET /sm/menu/list
+ * 路径：GET /sm/menu/list（SysMenuController.java:74-77）
+ * @backend-debt(BD-001) 叶子菜单 subMenus 为 null 时经 Jackson2Object 序列化为 ""，树转换须判 Array.isArray
+ * @backend-debt(BD-106) 后端按层级递归执行 N+1 全表查询组装菜单树，无缓存与批量拉取优化
+ * @security-debt(SEC-101) 接口缺失 @RequiresPermissions 注解，低权限登录账号可枚举全站后台路由与权限码
  */
 export function listSmMenuApi(): Promise<SmMenuItem[]> {
   return http.get<SmMenuItem[]>('/sm/menu/list')
@@ -70,8 +74,11 @@ export function listSmMenuApi(): Promise<SmMenuItem[]> {
 
 /**
  * 查询菜单详情
- * 路径：GET /sm/menu/info（后端 SysMenuController.java:82 为 @GetMapping；
+ * 路径：GET /sm/menu/info（后端 SysMenuController.java:82-85 为 @GetMapping；
  * 旧 store/modules/system/menu/index.js:25 误写为 POST 且页面从未调用，按后端取 GET）
+ * @backend-debt(BD-001) 可空字符串与上级属性在 null 时序列化为 ""
+ * @backend-debt(BD-106) 旧前端与后端 HTTP 动词曾存在失配，新前端统一按后端真实 GET 契约收口
+ * @security-debt(SEC-101) 菜单单条详情接口缺失 @RequiresPermissions 权限注解
  */
 export function getSmMenuApi(menuId: number | string): Promise<SmMenuItem> {
   return http.get<SmMenuItem>('/sm/menu/info', { menuId })
@@ -79,24 +86,34 @@ export function getSmMenuApi(menuId: number | string): Promise<SmMenuItem> {
 
 /**
  * 新增菜单
- * 路径：POST /sm/menu/add
+ * 路径：POST /sm/menu/add（SysMenuController.java:91-98，SmMenuServiceImpl.java:41-66）
+ * @backend-debt(BD-004) 返回新生成的 64 位雪花主键 menuId（JSON number）
+ * @backend-debt(BD-007) 新增返回主键、修改/删除返回空串，写接口统一收口为 OaEmptyResult
+ * @backend-debt(BD-106) 入参直绑持久化实体 SmMenu，且 verifyForm 在上级菜单不存在时直接触发 NPE
  */
-export function addSmMenuApi(data: SmMenuPayload): Promise<unknown> {
-  return http.post('/sm/menu/add', data)
+export function addSmMenuApi(data: SmMenuPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/sm/menu/add', data)
 }
 
 /**
  * 修改菜单
- * 路径：POST /sm/menu/update
+ * 路径：POST /sm/menu/update（SysMenuController.java:104-114）
+ * @backend-debt(BD-001) 无参 Result.success() 经 Jackson2Object 序列化为 data: ""
+ * @backend-debt(BD-007) 写操作空响应统一收敛为 OaEmptyResult
+ * @backend-debt(BD-106) 入参直绑 SmMenu 实体，前端提交前必须通过 stripMenuTreeProps 剥离树临时属性
  */
-export function updateSmMenuApi(data: SmMenuPayload): Promise<unknown> {
-  return http.post('/sm/menu/update', data)
+export function updateSmMenuApi(data: SmMenuPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/sm/menu/update', data)
 }
 
 /**
  * 删除菜单
- * 路径：GET /sm/menu/delete
+ * 路径：GET /sm/menu/delete（SysMenuController.java:120-135，SmMenuServiceImpl.java:98-112）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为 data: ""
+ * @backend-debt(BD-006) 物理删除系统菜单写操作误用幂等 GET 方法
+ * @backend-debt(BD-007) 写操作空响应统一收敛为 OaEmptyResult
+ * @backend-debt(BD-106) 后端在无事务保护下物理硬删菜单并循环逐条删角色关联，且漏清 sm_user_menu 孤儿授权
  */
-export function deleteSmMenuApi(menuId: number | string): Promise<unknown> {
-  return http.get('/sm/menu/delete', { menuId })
+export function deleteSmMenuApi(menuId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/sm/menu/delete', { menuId })
 }

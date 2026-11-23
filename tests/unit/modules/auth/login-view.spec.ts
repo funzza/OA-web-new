@@ -1,9 +1,27 @@
+import { defineComponent, h, type PropType } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import type { StaffPartTimeJob } from '@/api'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
 import LoginView from '@/modules/auth/views/LoginView.vue'
+import {
+  createMockLoginTokenData,
+  createMockNavData,
+  createMockUserInfo,
+  mockElMessage
+} from '../../../helpers'
+
+interface LoginFormState {
+  loginCode: string
+  loginPwd: string
+}
+
+interface LoginFieldRule {
+  required?: boolean
+  message?: string
+}
 
 const pushMock = vi.fn()
 const routeQuery: Record<string, string> = {}
@@ -19,12 +37,29 @@ const PartTimeJobDialogStub = {
   template: '<div class="job-dialog-stub"></div>'
 }
 
+const ElFormStub = defineComponent({
+  name: 'ElFormStub',
+  props: {
+    model: {
+      type: Object as PropType<LoginFormState>,
+      default: undefined
+    },
+    rules: {
+      type: Object as PropType<Record<string, LoginFieldRule[]>>,
+      default: undefined
+    }
+  },
+  setup(_props, { slots, expose }) {
+    expose({
+      validate: () => Promise.resolve(true)
+    })
+    return () => h('form', slots.default?.())
+  }
+})
+
 const stubs = {
   'el-card': { template: '<div><slot /></div>' },
-  'el-form': {
-    template: '<form><slot /></form>',
-    methods: { validate: () => Promise.resolve(true) }
-  },
+  'el-form': ElFormStub,
   'el-form-item': { template: '<div><slot /></div>' },
   'el-input': {
     props: ['modelValue'],
@@ -47,14 +82,20 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     setActivePinia(createPinia())
     swStorage.clearOwnPrefix()
     pushMock.mockClear()
+    mockElMessage()
     for (const key of Object.keys(routeQuery)) delete routeQuery[key]
   })
 
   it('记住账号：勾选后提交时写入 rememberStatus=accepted 与 loginCode', async () => {
     const authStore = useAuthStore()
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: false } as never)
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue({ entShortName: '宏发' } as never)
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue({ menus: [], permissions: [] } as never)
+    vi.spyOn(authStore, 'login').mockResolvedValue({
+      isPartTimeJob: false,
+      tokenData: createMockLoginTokenData()
+    })
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
 
     const wrapper = mount(LoginView, { global: { stubs } })
     await wrapper.find('input[type="checkbox"]').setValue(true)
@@ -70,9 +111,14 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
   it('取消记住账号：写入 not_accepted 并删除已保存的 loginCode', async () => {
     swStorage.set('loginCode', 'old-user')
     const authStore = useAuthStore()
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: false } as never)
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue({ entShortName: '宏发' } as never)
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue({ menus: [], permissions: [] } as never)
+    vi.spyOn(authStore, 'login').mockResolvedValue({
+      isPartTimeJob: false,
+      tokenData: createMockLoginTokenData()
+    })
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
 
     const wrapper = mount(LoginView, { global: { stubs } })
     await wrapper.find('input[type="checkbox"]').setValue(false)
@@ -91,16 +137,17 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
 
     const wrapper = mount(LoginView, { global: { stubs } })
     await flushPromises()
-    // 直接断言组件状态，区分“状态未回填”与“DOM 未刷新”两种原因
-    expect((wrapper.vm as unknown as { form: { loginCode: string } }).form.loginCode).toBe(
+    // 同时断言表单 model 状态与输入框绑定值，区分“状态未回填”与“DOM 未刷新”
+    expect(wrapper.findComponent(ElFormStub).props('model')?.loginCode).toBe('saved-user')
+    expect(wrapper.find<HTMLInputElement>('input[autocomplete="username"]').element.value).toBe(
       'saved-user'
     )
   })
 
   it('login() 返回 isPartTimeJob 时弹出选岗弹窗，不立即跳转', async () => {
     const authStore = useAuthStore()
-    const jobs = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs } as never)
+    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
+    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
     const fetchUserSpy = vi.spyOn(authStore, 'fetchCurrentUser')
 
     const wrapper = mount(LoginView, { global: { stubs } })
@@ -118,23 +165,23 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
 
   it('表单必填规则：loginCode 与 loginPwd 声明为 required', () => {
     const wrapper = mount(LoginView, { global: { stubs } })
-    const rules = (
-      wrapper.vm as unknown as {
-        rules: Record<string, Array<{ required?: boolean; message?: string }>>
-      }
-    ).rules
+    const rules = wrapper.findComponent(ElFormStub).props('rules')
 
-    expect(rules.loginCode[0]).toMatchObject({ required: true, message: '账号不能为空' })
-    expect(rules.loginPwd[0]).toMatchObject({ required: true, message: '密码不能为空' })
+    expect(rules?.loginCode[0]).toMatchObject({ required: true, message: '账号不能为空' })
+    expect(rules?.loginPwd[0]).toMatchObject({ required: true, message: '密码不能为空' })
   })
 
   it('选岗确认未选择岗位时兜底 partTimeJobId 为 0', async () => {
     const authStore = useAuthStore()
-    const jobs = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs } as never)
-    const selectSpy = vi.spyOn(authStore, 'selectJobLogin').mockResolvedValue({} as never)
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue({ entShortName: '宏发' } as never)
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue({ menus: [], permissions: [] } as never)
+    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
+    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
+    const selectSpy = vi
+      .spyOn(authStore, 'selectJobLogin')
+      .mockResolvedValue(createMockLoginTokenData())
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
 
     const wrapper = mount(LoginView, { global: { stubs } })
     await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
@@ -150,11 +197,15 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
 
   it('选岗确认后调用 selectJobLogin 并携带所选岗位 seqId', async () => {
     const authStore = useAuthStore()
-    const jobs = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs } as never)
-    const selectSpy = vi.spyOn(authStore, 'selectJobLogin').mockResolvedValue({} as never)
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue({ entShortName: '宏发' } as never)
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue({ menus: [], permissions: [] } as never)
+    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
+    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
+    const selectSpy = vi
+      .spyOn(authStore, 'selectJobLogin')
+      .mockResolvedValue(createMockLoginTokenData())
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
 
     const wrapper = mount(LoginView, { global: { stubs } })
     await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')

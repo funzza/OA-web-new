@@ -110,11 +110,11 @@ async function loadExceptionDays() {
   }
 }
 
-/** 当前工作时间模式（旧 SysCalendar.vue:315-327 传当天日期） */
+/** 当前工作时间模式（旧 SysCalendar.vue:315-327 传当天日期；防御 BD-001 空表或跨年冬令时返 "" / null） */
 async function loadSeasonText() {
   try {
     const info = await getWorkScheduleTimesApi(todayKey)
-    seasonText.value = getSeasonText(info.season)
+    seasonText.value = getSeasonText(info && typeof info === 'object' ? info.season : undefined)
   } catch {
     seasonText.value = ''
   }
