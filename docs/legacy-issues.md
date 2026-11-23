@@ -522,5 +522,15 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 
 > 附注（`14930` 隔离库测试数据说明）：`W3-04` 实网深测 `ReimburseApply` 时，保存草稿成功生成 `[E2E-AUTO]` 记录（`wfInstId=1537304693055488`），随后调用 `cancelProcess` 撤销时触发既有 `LI-171`② 隔离栈 AES 密钥长度异常导致后端拒绝撤销，该条 `[E2E-AUTO]` 标记草稿留存于本机隔离库 `13307`，不影响业务与正式环境。
 
+---
+
+## Phase 0 全仓深度只读体检与安全穿透审计（`T-0073` ～ `T-0075`，2026-11-23）新增后端固有问题交叉备案
+
+> 说明：按 `D26`（`docs/FINAL-HARDENING-MASTER-PLAN.md`）单一事实源分工，全量 147+ 项前后端安全债务（`SEC-xxx`）与后端架构反模式（`BD-xxx`）统一登记于 `docs/checklists/phase0-fullstack-security-audit.md`（收官归口 `docs/handbook/` 第 4、6 册），此处仅对新检出的后端 SQL 语法阻断类固有 Bug 编号留档互引。
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-187** | 公司税号检索 / 工程量清单排序 / 多表租户关联（`T-0074`） | ① `D:\hf-project\oa\backend\src\main\resources\mapper\finance\TaxpayerIdentificationMapper.xml:44,54` 两处模糊查询 `CONCAT("%", #{taxNumber} "%")` 与 `CONCAT("%", #{companyName} "%")` 漏写第二个逗号，携带税号或公司名称过滤时必抛 MySQL 语法错误（关联 `SEC-581`，与 `LI-173`① 同类）；② `mapper/project/ProjectWorkItemsMapper.xml:99-105,136-142` 当传入非空但未命中 3 个分支的 `sortBy` 时留下裸 `ORDER BY` 触发 HTTP 500（关联 `SEC-400`）；③ 全仓 20 份 Mapper XML 共 56 处 `LEFT JOIN ... alias` 后在 `WHERE` 子句追加 `alias.ent_id = #{entId}` 隐式退化为 `INNER JOIN`（详见 `docs/checklists/phase0-fullstack-security-audit.md` §3.2） | **已备案（D17 后端 SQL 缺陷）**：前端侧保持既有接口契约与错误捕获空态降级，服务端根治方案统一纳入后端重写蓝图（`SEC-400` / `SEC-581` / `BD-0xx`） |
+
 
 
