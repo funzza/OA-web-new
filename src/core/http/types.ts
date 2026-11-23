@@ -5,6 +5,14 @@
 
 import type { AxiosRequestConfig } from 'axios'
 
+export {
+  extractOaFailedResult,
+  extractOaFailureReason,
+  isOaFailedResult,
+  type OaFailedResult,
+  type OaFailedResultData
+} from '@/types/api'
+
 export const CODE_SUCCESS = 0
 export const CODE_UNAUTHORIZED = 1
 export const CODE_NO_PERMISSION = 2
@@ -20,7 +28,7 @@ export interface OaRequestOptions {
   skipInterceptor?: boolean
   /**
    * 默认 false。为 true 时，HTTP 200 且顶层 code 非 0/1/2 的业务失败
-   * 以原始 Result 对象 reject 且不弹全局提示（由调用方自行处理）；
+   * 以原始 Result 对象挂载于 BusinessError.raw reject 且不弹全局提示（由调用方自行处理）；
    * code 1/2 仍走全局流程。对齐旧 axios.js:57 与 http.js:104
    */
   preserveResultError?: boolean
@@ -33,7 +41,14 @@ export interface OaRequestOptions {
 /** 扩展 AxiosRequestConfig，包含 OA 自定义请求控制项 */
 export type OaRequestConfig = AxiosRequestConfig & OaRequestOptions
 
-/** 业务异常结构，携带后端原始 Result 对象 */
+/**
+ * 业务异常结构，携带后端原始 Result 对象或底层传输错误
+ *
+ * @backend-debt(BD-002) 后端 Result.java:8-71、BaseExceptionHandler.java:44-235 与 OAuth2Filter.java:82-118
+ * 在 HTTP 200 响应内混排认证/权限/业务异常码，并在校验异常时将 HTTP 状态码写入 Result.code；
+ * 配合 @/types/api 同源导出的 isOaFailedResult / extractOaFailedResult / extractOaFailureReason
+ * （同时供受 no-restricted-imports 约束的业务模块直接从 @/types/api 按需引入），统一按 .raw 结构判别业务拒绝。
+ */
 export class BusinessError extends Error {
   constructor(
     public readonly code: number,

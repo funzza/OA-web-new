@@ -2,36 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { useSlidingIndicator } from '@/core/motion/useSlidingIndicator'
-
-interface MockResizeObserverInstance {
-  callback: ResizeObserverCallback
-  observe: ReturnType<typeof vi.fn>
-  disconnect: ReturnType<typeof vi.fn>
-}
+import { installResizeObserverMock, type ResizeObserverMockHandle } from '../../helpers'
 
 describe('通用滑动指示条 useSlidingIndicator', () => {
-  const observerInstances: MockResizeObserverInstance[] = []
-  let originalResizeObserver: typeof ResizeObserver | undefined
+  let roHandle: ResizeObserverMockHandle
   let originalRaf: typeof window.requestAnimationFrame
 
   beforeEach(() => {
-    observerInstances.length = 0
-    originalResizeObserver = globalThis.ResizeObserver
+    roHandle = installResizeObserverMock()
     originalRaf = window.requestAnimationFrame
-
-    class MockResizeObserver {
-      callback: ResizeObserverCallback
-      observe = vi.fn()
-      unobserve = vi.fn()
-      disconnect = vi.fn()
-
-      constructor(cb: ResizeObserverCallback) {
-        this.callback = cb
-        observerInstances.push(this)
-      }
-    }
-
-    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
     window.requestAnimationFrame = vi.fn((cb: FrameRequestCallback) => {
       cb(16)
       return 1
@@ -39,14 +18,12 @@ describe('通用滑动指示条 useSlidingIndicator', () => {
   })
 
   afterEach(() => {
-    if (originalResizeObserver) {
-      globalThis.ResizeObserver = originalResizeObserver
-    }
+    roHandle.restore()
     window.requestAnimationFrame = originalRaf
     vi.restoreAllMocks()
   })
 
-  function mockElementBox(el: HTMLElement, left: number, width: number): void {
+  function mockElementBox(el: Element, left: number, width: number): void {
     Object.defineProperty(el, 'offsetLeft', { configurable: true, value: left })
     Object.defineProperty(el, 'offsetWidth', { configurable: true, value: width })
   }
@@ -79,8 +56,8 @@ describe('通用滑动指示条 useSlidingIndicator', () => {
     })
 
     const wrapper = mount(TestComp)
-    const btn1 = wrapper.find('#t1').element as HTMLElement
-    const btn2 = wrapper.find('#t2').element as HTMLElement
+    const btn1 = wrapper.find('#t1').element
+    const btn2 = wrapper.find('#t2').element
     mockElementBox(btn1, 0, 88)
     mockElementBox(btn2, 116, 72)
 
@@ -108,8 +85,9 @@ describe('通用滑动指示条 useSlidingIndicator', () => {
 
     // ResizeObserver 尺寸变化重新测量
     mockElementBox(btn2, 140, 80)
-    expect(observerInstances.length).toBeGreaterThan(0)
-    observerInstances[0].callback([], observerInstances[0] as unknown as ResizeObserver)
+    const instances = roHandle.getInstances()
+    expect(instances.length).toBeGreaterThan(0)
+    roHandle.triggerAll()
     expect(indicatorRef!.indicatorStyle.value).toEqual({
       transform: 'translateX(140px)',
       width: '80px',
@@ -118,6 +96,6 @@ describe('通用滑动指示条 useSlidingIndicator', () => {
 
     // 卸载时自动 disconnect
     wrapper.unmount()
-    expect(observerInstances[0].disconnect).toHaveBeenCalled()
+    expect(instances[0].disconnectSpy).toHaveBeenCalled()
   })
 })

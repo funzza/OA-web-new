@@ -5,15 +5,18 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { browserPrint, isMobileDevice, printWithFallback, probeCLodop } from '@/core/lodop'
+import { installLodopMock, type LodopMockHandle } from '../../helpers'
 
 describe('打印双轨机制 (lodop)', () => {
   const originalUserAgent = navigator.userAgent
   let originalPrint: typeof window.print
+  let lodopEnv: LodopMockHandle
 
   beforeEach(() => {
     originalPrint = window.print
     window.print = vi.fn()
-    delete (window as unknown as { getCLodop?: () => unknown }).getCLodop
+    lodopEnv = installLodopMock()
+    lodopEnv.clear()
   })
 
   afterEach(() => {
@@ -22,7 +25,7 @@ describe('打印双轨机制 (lodop)', () => {
       value: originalUserAgent,
       configurable: true
     })
-    delete (window as unknown as { getCLodop?: () => unknown }).getCLodop
+    lodopEnv.restore()
     vi.restoreAllMocks()
   })
 
@@ -107,22 +110,19 @@ describe('打印双轨机制 (lodop)', () => {
 
   describe('C-Lodop 探测与首次端口命中提取实例', () => {
     it('window 已有 getCLodop 时直接返回 lodop 实例', async () => {
-      const mockLodop = { PRINT_INIT: vi.fn(), PRINT: vi.fn() }
-      ;(window as unknown as { getCLodop?: () => unknown }).getCLodop = () => mockLodop
+      lodopEnv.setAvailable(lodopEnv.lodop)
 
       const probe = await probeCLodop()
       expect(probe.available).toBe(true)
-      expect(probe.lodop).toBe(mockLodop)
+      expect(probe.lodop).toBe(lodopEnv.lodop)
     })
 
     it('首次端口探测命中时，提取注入的 getCLodop 实例', async () => {
-      const mockLodop = { PRINT_INIT: vi.fn() }
-
       // 拦截 document.head.appendChild，模拟 8000 端口脚本加载成功并挂载 window.getCLodop
       const originalAppend = document.head.appendChild.bind(document.head)
       vi.spyOn(document.head, 'appendChild').mockImplementation((node) => {
         if (node instanceof HTMLScriptElement && node.src.includes(':8000/')) {
-          ;(window as unknown as { getCLodop?: () => unknown }).getCLodop = () => mockLodop
+          lodopEnv.setAvailable(lodopEnv.lodop)
           setTimeout(() => {
             node.onload?.(new Event('load'))
           }, 10)
@@ -133,7 +133,7 @@ describe('打印双轨机制 (lodop)', () => {
       const probe = await probeCLodop(200)
       expect(probe.available).toBe(true)
       expect(probe.port).toBe(8000)
-      expect(probe.lodop).toBe(mockLodop)
+      expect(probe.lodop).toBe(lodopEnv.lodop)
     })
 
     it('两端口均失败时返回 clodop_service_not_found', async () => {
@@ -155,8 +155,7 @@ describe('打印双轨机制 (lodop)', () => {
 
   describe('printWithFallback 双轨回退', () => {
     it('C-Lodop 就绪时优先执行 onLodop', async () => {
-      const mockLodop = { PRINT_INIT: vi.fn() }
-      ;(window as unknown as { getCLodop?: () => unknown }).getCLodop = () => mockLodop
+      lodopEnv.setAvailable(lodopEnv.lodop)
 
       const onLodop = vi.fn()
       const result = await printWithFallback({
@@ -166,7 +165,7 @@ describe('打印双轨机制 (lodop)', () => {
 
       expect(result.channel).toBe('clodop')
       expect(result.ok).toBe(true)
-      expect(onLodop).toHaveBeenCalledWith(mockLodop)
+      expect(onLodop).toHaveBeenCalledWith(lodopEnv.lodop)
       expect(window.print).not.toHaveBeenCalled()
     })
 

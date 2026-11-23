@@ -10,20 +10,20 @@ import {
   WATERMARK_CELL_WIDTH,
   WATERMARK_CONTAINER_ID
 } from '@/core/watermark'
+import { installCanvas2dContextMock, type Canvas2dMockHandle } from '../../helpers'
 
 describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
+  let canvasEnv: Canvas2dMockHandle
+
   beforeEach(() => {
     unmountWatermark()
     document.documentElement.style.setProperty('--watermark-color', 'rgba(150, 160, 175, 0.1)')
-    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
-      rotate: vi.fn(),
-      fillText: vi.fn()
-    } as unknown as CanvasRenderingContext2D)
-    HTMLCanvasElement.prototype.toDataURL = vi.fn().mockReturnValue('data:image/png;base64,mock')
+    canvasEnv = installCanvas2dContextMock()
   })
 
   afterEach(() => {
     unmountWatermark()
+    canvasEnv.restore()
     document.documentElement.style.removeProperty('--watermark-color')
   })
 
@@ -169,7 +169,10 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
 
       mountWatermark('钱七', { container: area })
       const container = document.getElementById(WATERMARK_CONTAINER_ID)
-      area.removeChild(container as HTMLElement)
+      expect(container).not.toBeNull()
+      if (container) {
+        area.removeChild(container)
+      }
       expect(document.getElementById(WATERMARK_CONTAINER_ID)).toBeNull()
 
       await new Promise((resolve) => setTimeout(resolve, 20))
@@ -219,17 +222,8 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
     })
 
     it('refreshWatermark 与 html[data-theme] 变更均按最新 --watermark-color 重绘水印', async () => {
-      const fillStyles: string[] = []
-      const ctxMock = {
-        rotate: vi.fn(),
-        fillText: vi.fn(),
-        set fillStyle(val: string) {
-          fillStyles.push(val)
-        }
-      }
-      HTMLCanvasElement.prototype.getContext = vi
-        .fn()
-        .mockReturnValue(ctxMock as unknown as CanvasRenderingContext2D)
+      const { fillStyles } = canvasEnv
+      fillStyles.length = 0
 
       mountWatermark('换肤用户')
       expect(fillStyles).toEqual(['rgba(150, 160, 175, 0.1)'])

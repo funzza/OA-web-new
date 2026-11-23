@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import {
   configureHttpHooks,
   httpClient,
@@ -11,7 +12,14 @@ import {
   CODE_PWD_EXPIRED,
   type OaRequestConfig
 } from '@/core/http'
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import { createAxiosResponseMock } from '../../helpers'
+
+interface MockAdapterReply {
+  data?: unknown
+  status?: number
+  statusText?: string
+  headers?: Record<string, string>
+}
 
 describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
   let mockToken: string | null = null
@@ -41,27 +49,26 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
   })
 
   function setMockAdapter(
-    handler: (config: InternalAxiosRequestConfig) => Promise<Partial<AxiosResponse>>
+    handler: (config: InternalAxiosRequestConfig) => Promise<MockAdapterReply>
   ) {
     // 注入自定义 adapter，让 Axios 请求完整流经拦截器链路
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
       const partialRes = await handler(config)
-      return {
-        data: partialRes.data,
-        status: partialRes.status ?? 200,
-        statusText: partialRes.statusText ?? 'OK',
-        headers: partialRes.headers ?? {},
+      return createAxiosResponseMock(partialRes.data, {
+        status: partialRes.status,
+        statusText: partialRes.statusText,
+        headers: partialRes.headers,
         config
-      } as AxiosResponse
+      })
     }
   }
 
   it('请求拦截器：已登录时必须注入 headers.token，严禁发送 Authorization 头（LI-001）', async () => {
     mockToken = 'test-session-token-123'
-    let capturedHeaders: Record<string, unknown> | undefined
+    let capturedHeaders: InternalAxiosRequestConfig['headers'] | undefined
 
     setMockAdapter(async (config) => {
-      capturedHeaders = config.headers as unknown as Record<string, unknown>
+      capturedHeaders = config.headers
       return {
         data: { code: CODE_SUCCESS, msg: 'ok', data: { success: true } }
       }
@@ -70,16 +77,16 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
     const res = await http.get('/test/auth-header')
     expect(res).toEqual({ success: true })
     expect(capturedHeaders).toBeDefined()
-    expect(capturedHeaders!['token']).toBe('test-session-token-123')
-    expect(capturedHeaders!['Authorization']).toBeUndefined()
+    expect(capturedHeaders?.token).toBe('test-session-token-123')
+    expect(capturedHeaders?.Authorization).toBeUndefined()
   })
 
   it('请求拦截器：未登录时放行匿名请求，支持透传自定义请求头', async () => {
     mockToken = null
-    let capturedHeaders: Record<string, unknown> | undefined
+    let capturedHeaders: InternalAxiosRequestConfig['headers'] | undefined
 
     setMockAdapter(async (config) => {
-      capturedHeaders = config.headers as unknown as Record<string, unknown>
+      capturedHeaders = config.headers
       return {
         data: { code: CODE_SUCCESS, data: 'anon-data' }
       }
@@ -94,8 +101,8 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
     })
 
     expect(res).toBe('anon-data')
-    expect(capturedHeaders!['token']).toBeUndefined()
-    expect(capturedHeaders!['Idempotency-Key']).toBe('unique-uuid-key')
+    expect(capturedHeaders?.token).toBeUndefined()
+    expect(capturedHeaders?.['Idempotency-Key']).toBe('unique-uuid-key')
   })
 
   it('响应拦截器：code === 0 时自动拆包返回 data 字段', async () => {
@@ -162,11 +169,12 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
     // 开启 preserveResultError=true 时静默抛出原始 Result 供业务分支自处理
     try {
       await http.post('/business/submit', undefined, { preserveResultError: true })
-    } catch (err) {
+    } catch (err: unknown) {
       expect(err).toBeInstanceOf(BusinessError)
-      const bErr = err as BusinessError
-      expect(bErr.code).toBe(10001)
-      expect(bErr.raw).toEqual(rawResult)
+      if (err instanceof BusinessError) {
+        expect(err.code).toBe(10001)
+        expect(err.raw).toEqual(rawResult)
+      }
     }
 
     // 未产生全局错误弹窗
@@ -189,16 +197,13 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
 
   it('HTTP 状态码错误映射：404/500/网络超时均正确映射中文提示', async () => {
     setMockAdapter(async (config) => {
-      const err = new Error('Request failed with status code 404') as unknown as Record<
-        string,
-        unknown
-      >
-      err.response = {
-        status: 404,
-        data: null,
-        config
-      }
-      throw err
+      throw new AxiosError(
+        'Request failed with status code 404',
+        AxiosError.ERR_BAD_REQUEST,
+        config,
+        undefined,
+        createAxiosResponseMock(null, { status: 404, statusText: 'Not Found', config })
+      )
     })
 
     await expect(http.get('/not/exist/api')).rejects.toThrow(BusinessError)
@@ -234,13 +239,13 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
     expect(errorNoticeList).toEqual([])
 
     setMockAdapter(async (config) => {
-      const err = new Error('Request failed with status code 401') as unknown as Record<
-        string,
-        unknown
-      >
-      err.config = config
-      err.response = { status: 401, data: null, config }
-      throw err
+      throw new AxiosError(
+        'Request failed with status code 401',
+        AxiosError.ERR_BAD_REQUEST,
+        config,
+        undefined,
+        createAxiosResponseMock(null, { status: 401, statusText: 'Unauthorized', config })
+      )
     })
     await expect(
       http.get('/sm/user/getCurrUser', undefined, { showError: false, skipAuthRedirect: true })
@@ -251,13 +256,13 @@ describe('HTTP 统一请求封装与拦截处理验证 (http.spec.ts)', () => {
 
   it('LI-088：并发 HTTP 401 仅触发一次 onUnauthorized 与一次错误提示，消除红框报错风暴', async () => {
     setMockAdapter(async (config) => {
-      const err = new Error('Request failed with status code 401') as unknown as Record<
-        string,
-        unknown
-      >
-      err.config = config
-      err.response = { status: 401, data: null, config }
-      throw err
+      throw new AxiosError(
+        'Request failed with status code 401',
+        AxiosError.ERR_BAD_REQUEST,
+        config,
+        undefined,
+        createAxiosResponseMock(null, { status: 401, statusText: 'Unauthorized', config })
+      )
     })
 
     const [r1, r2, r3] = await Promise.allSettled([

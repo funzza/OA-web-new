@@ -4,7 +4,7 @@
  * 特性：FormData 字段名固定为 file；识别 JSON 错误 Blob；解析 RFC 5987 与 POI GBK 文件名
  */
 
-import type { ApiResult } from '@/types/api'
+import type { ApiResult, OaFormExtraData } from '@/types/api'
 import { httpClient } from './instance'
 import { BusinessError } from './types'
 
@@ -86,7 +86,7 @@ export function saveBlobAsFile(blob: Blob, filename: string): void {
 export async function uploadFiles<T = unknown>(
   url: string,
   files: File | File[],
-  extraData?: Record<string, unknown>,
+  extraData?: OaFormExtraData,
   onProgress?: (percent: number) => void
 ): Promise<T> {
   const formData = new FormData()

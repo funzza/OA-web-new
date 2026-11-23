@@ -7,6 +7,7 @@ import {
   useMessagePolling,
   type MsgItem
 } from '@/core/polling/useMessagePolling'
+import { createApiResultMock, createAxiosResponseMock } from '../../helpers'
 
 describe('6秒站内消息轮询与互斥保护验证 (polling.spec.ts)', () => {
   let playSpy: ReturnType<typeof vi.fn>
@@ -30,26 +31,20 @@ describe('6秒站内消息轮询与互斥保护验证 (polling.spec.ts)', () => 
 
   describe('getNewestMsgApi 响应拆包', () => {
     it('{ code: 0, data: null } 无新消息时拆包返回 null', async () => {
-      vi.spyOn(httpClient, 'request').mockResolvedValueOnce({
-        data: {
-          code: 0,
-          message: 'success',
-          data: null
-        }
-      } as unknown as Awaited<ReturnType<typeof httpClient.request>>)
+      vi.spyOn(httpClient, 'request').mockResolvedValueOnce(
+        createAxiosResponseMock(createApiResultMock(null))
+      )
 
       const res = await getNewestMsgApi()
       expect(res).toBeNull()
     })
 
     it('{ code: 1 } 会话失效时拆包返回 null（不误当有消息）', async () => {
-      vi.spyOn(httpClient, 'request').mockResolvedValueOnce({
-        data: {
-          code: 1,
-          message: '用户未登录',
-          data: null
-        }
-      } as unknown as Awaited<ReturnType<typeof httpClient.request>>)
+      vi.spyOn(httpClient, 'request').mockResolvedValueOnce(
+        createAxiosResponseMock(
+          createApiResultMock(null, { code: 1, message: '用户未登录', msg: '用户未登录' })
+        )
+      )
 
       const res = await getNewestMsgApi()
       expect(res).toBeNull()
@@ -64,13 +59,9 @@ describe('6秒站内消息轮询与互斥保护验证 (polling.spec.ts)', () => 
         sendTime: '2026-10-29 12:00:00'
       }
 
-      vi.spyOn(httpClient, 'request').mockResolvedValueOnce({
-        data: {
-          code: 0,
-          message: 'success',
-          data: mockMsg
-        }
-      } as unknown as Awaited<ReturnType<typeof httpClient.request>>)
+      vi.spyOn(httpClient, 'request').mockResolvedValueOnce(
+        createAxiosResponseMock(createApiResultMock(mockMsg))
+      )
 
       const res = await getNewestMsgApi()
       expect(res).toEqual(mockMsg)

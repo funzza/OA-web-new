@@ -7,7 +7,8 @@ import {
   uploadFiles,
   BusinessError
 } from '@/core/http'
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import type { InternalAxiosRequestConfig } from 'axios'
+import { createApiResultMock, createAxiosResponseMock, installObjectUrlMock } from '../../helpers'
 
 describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
   beforeEach(() => {
@@ -57,22 +58,20 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
       let progressReported = false
 
       httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-        capturedFormData = config.data as FormData
+        if (config.data instanceof FormData) {
+          capturedFormData = config.data
+        }
         if (config.onUploadProgress) {
           config.onUploadProgress({
             loaded: 50,
             total: 100,
             bytes: 50,
             lengthComputable: true
-          } as unknown as import('axios').AxiosProgressEvent)
+          })
         }
-        return {
-          data: { code: 0, msg: 'ok', data: { fileId: 'f-1001' } },
-          status: 200,
-          statusText: 'OK',
-          headers: {},
+        return createAxiosResponseMock(createApiResultMock({ fileId: 'f-1001' }, { msg: 'ok' }), {
           config
-        } as AxiosResponse
+        })
       }
 
       const file1 = new File(['content-1'], 'f1.txt', { type: 'text/plain' })
@@ -92,8 +91,8 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
       // 验证字段名为 'file'（对应后端 handleFileUpload: getFiles("file")）
       const files = capturedFormData!.getAll('file')
       expect(files.length).toBe(2)
-      expect((files[0] as File).name).toBe('f1.txt')
-      expect((files[1] as File).name).toBe('f2.txt')
+      expect(files[0] instanceof File && files[0].name).toBe('f1.txt')
+      expect(files[1] instanceof File && files[1].name).toBe('f2.txt')
       expect(capturedFormData!.get('category')).toBe('notice')
       expect(progressReported).toBe(true)
     })
@@ -101,18 +100,14 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
 
   describe('downloadBlob 文件流下载', () => {
     it('正常 Blob 响应：正确解析文件内容与文件名', async () => {
-      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-        return {
-          data: new Blob(['sample-excel-binary']),
-          status: 200,
-          statusText: 'OK',
+      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
+        createAxiosResponseMock(new Blob(['sample-excel-binary']), {
           headers: {
             'content-disposition': "attachment; filename*=UTF-8''%E5%AF%BC%E5%87%BA.xlsx",
             'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
           },
           config
-        } as AxiosResponse
-      }
+        })
 
       const result = await downloadBlob('/export/excel')
       expect(result.filename).toBe('导出.xlsx')
@@ -125,26 +120,26 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
         message: '数据量超过单次导出上限（5000条），请增加筛选条件'
       }
 
-      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-        return {
-          data: new Blob([JSON.stringify(errorJson)], { type: 'application/json' }),
-          status: 200,
-          statusText: 'OK',
-          headers: {
-            'content-type': 'application/json;charset=UTF-8'
-          },
-          config
-        } as AxiosResponse
-      }
+      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
+        createAxiosResponseMock(
+          new Blob([JSON.stringify(errorJson)], { type: 'application/json' }),
+          {
+            headers: {
+              'content-type': 'application/json;charset=UTF-8'
+            },
+            config
+          }
+        )
 
       try {
         await downloadBlob('/export/large-excel')
         expect.unreachable('应当抛出 BusinessError')
-      } catch (err) {
+      } catch (err: unknown) {
         expect(err).toBeInstanceOf(BusinessError)
-        const bErr = err as BusinessError
-        expect(bErr.code).toBe(500)
-        expect(bErr.message).toBe('数据量超过单次导出上限（5000条），请增加筛选条件')
+        if (err instanceof BusinessError) {
+          expect(err.code).toBe(500)
+          expect(err.message).toBe('数据量超过单次导出上限（5000条），请增加筛选条件')
+        }
       }
     })
 
@@ -153,17 +148,14 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
 
       httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
         capturedConfig = config
-        return {
-          data: new Blob(['contract-binary']),
-          status: 200,
-          statusText: 'OK',
+        return createAxiosResponseMock(new Blob(['contract-binary']), {
           headers: {
             'content-disposition':
               "attachment; filename*=UTF-8''%E5%8B%A4%E5%8A%A1%E5%90%88%E5%90%8C.pdf",
             'content-type': 'application/pdf'
           },
           config
-        } as AxiosResponse
+        })
       }
 
       const postData = { contractId: 1001, scope: 'all' }
@@ -185,28 +177,25 @@ describe('文件上传与 Blob 下载导出验证 (transfer.spec.ts)', () => {
 
     it('downloadAndSaveBlob 成功下载并触发浏览器另存为 saveBlobAsFile', async () => {
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-      const createObjectURLMock = vi.fn().mockReturnValue('blob:http://localhost/mock-uuid')
-      const revokeObjectURLMock = vi.fn()
-      window.URL.createObjectURL = createObjectURLMock
-      window.URL.revokeObjectURL = revokeObjectURLMock
+      const urlEnv = installObjectUrlMock('blob:http://localhost/mock-uuid-')
 
-      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
-        return {
-          data: new Blob(['auto-save-content']),
-          status: 200,
-          statusText: 'OK',
-          headers: {
-            'content-disposition': 'attachment; filename="autosave.txt"',
-            'content-type': 'text/plain'
-          },
-          config
-        } as AxiosResponse
+      try {
+        httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) =>
+          createAxiosResponseMock(new Blob(['auto-save-content']), {
+            headers: {
+              'content-disposition': 'attachment; filename="autosave.txt"',
+              'content-type': 'text/plain'
+            },
+            config
+          })
+
+        const result = await downloadAndSaveBlob('/file/download-save')
+        expect(result.filename).toBe('autosave.txt')
+        expect(urlEnv.createSpy).toHaveBeenCalledTimes(1)
+        expect(urlEnv.revokeSpy).toHaveBeenCalledWith('blob:http://localhost/mock-uuid-1')
+      } finally {
+        urlEnv.restore()
       }
-
-      const result = await downloadAndSaveBlob('/file/download-save')
-      expect(result.filename).toBe('autosave.txt')
-      expect(createObjectURLMock).toHaveBeenCalledTimes(1)
-      expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:http://localhost/mock-uuid')
     })
   })
 })

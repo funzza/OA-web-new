@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import { md5Hex } from '@/core/crypto/md5'
+import { asDirtyBackendPayload } from '../../helpers'
 
 describe('纯 TS MD5 摘要算法验证 (md5.spec.ts)', () => {
   it('应准确通过 RFC 1321 全部 7 组标准测试向量', () => {
@@ -49,7 +50,7 @@ describe('纯 TS MD5 摘要算法验证 (md5.spec.ts)', () => {
 
   it('异常与空输入安全容错', () => {
     expect(md5Hex('')).toBe('d41d8cd98f00b204e9800998ecf8427e')
-    expect(md5Hex(null as unknown as string)).toBe('')
-    expect(md5Hex(undefined as unknown as string)).toBe('')
+    expect(md5Hex(asDirtyBackendPayload<string>(null))).toBe('')
+    expect(md5Hex(asDirtyBackendPayload<string>(undefined))).toBe('')
   })
 })

@@ -7,6 +7,7 @@
 
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
+import type { OaEmptyResult } from '@/types/api'
 
 /**
  * 流程基础信息载荷
@@ -51,21 +52,47 @@ export interface FlowFormApiOptions {
   submitPath?: string
 }
 
+/**
+ * 标准流程表单保存/提交默认响应类型
+ *
+ * @backend-debt(BD-200)
+ * 后端流程控制器保存与提交返回载荷存在三种形态：
+ * 1. 多数流程（如 HolidayController.java:50-86）返回 Result.success(Long wfInstId)（number | string）；
+ * 2. 部分分步保存或老接口返回无参 Result.success()（经 Jackson2Object.java:20-26 序列化为 ""，即 OaEmptyResult）；
+ * 3. 复合校验结构（如 ReimburseController.java:41-66 返回 Map）通过第 3/4 泛型参数按单据精细指定。
+ */
+export type FlowSaveResult = number | string | OaEmptyResult
+
+/** 标准流程保存默认返回类型别名（向后兼容导出） */
+export type FlowDefaultSaveResult = FlowSaveResult
+
 /** 流程表单标准三件套 API 接口 */
-export interface FlowFormApi<TInfo, TSavePayload> {
+export interface FlowFormApi<
+  TInfo,
+  TSavePayload = TInfo,
+  TSaveResult = FlowSaveResult,
+  TSubmitResult = TSaveResult
+> {
   getInfo(wfInstId: number | string): Promise<TInfo>
-  save(payload: TSavePayload): Promise<unknown>
-  submit(payload: TSavePayload): Promise<unknown>
+  save(payload: TSavePayload): Promise<TSaveResult>
+  submit(payload: TSavePayload): Promise<TSubmitResult>
 }
 
 /**
  * 创建标准流程表单 API
  * 标准生成 getInfo(wfInstId), save(payload), submit(payload)
+ *
+ * @backend-debt(BD-200)
  */
-export function createFlowFormApi<TInfo = unknown, TSavePayload = unknown>(
+export function createFlowFormApi<
+  TInfo,
+  TSavePayload = TInfo,
+  TSaveResult = FlowSaveResult,
+  TSubmitResult = TSaveResult
+>(
   basePath: string,
   options?: FlowFormApiOptions
-): FlowFormApi<TInfo, TSavePayload> {
+): FlowFormApi<TInfo, TSavePayload, TSaveResult, TSubmitResult> {
   const normalizedBase = basePath.endsWith('/') ? basePath.slice(0, -1) : basePath
   const infoUrl = options?.infoPath ?? `${normalizedBase}/info`
   const saveUrl = options?.savePath ?? `${normalizedBase}/save`
@@ -75,11 +102,11 @@ export function createFlowFormApi<TInfo = unknown, TSavePayload = unknown>(
     getInfo(wfInstId: number | string): Promise<TInfo> {
       return http.get<TInfo>(infoUrl, { wfInstId })
     },
-    save(payload: TSavePayload): Promise<unknown> {
-      return http.post<unknown>(saveUrl, payload)
+    save(payload: TSavePayload): Promise<TSaveResult> {
+      return http.post<TSaveResult>(saveUrl, payload)
     },
-    submit(payload: TSavePayload): Promise<unknown> {
-      return http.post<unknown>(submitUrl, payload)
+    submit(payload: TSavePayload): Promise<TSubmitResult> {
+      return http.post<TSubmitResult>(submitUrl, payload)
     }
   }
 }

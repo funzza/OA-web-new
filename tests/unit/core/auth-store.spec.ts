@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useSettingStore } from '@/stores/setting'
 import { swStorage } from '@/core/storage'
 import * as authApi from '@/api/sys/auth'
-import type { LoginResult, MenuNode } from '@/api'
+import type { MenuNode, StaffPartTimeJob, UserInfo } from '@/api'
 
 describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
   beforeEach(() => {
@@ -49,12 +49,12 @@ describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
   })
 
   it('多岗位兼职分支（LI-049）：识别数组响应并挂起选岗，不提前写入空 Token', async () => {
-    const mockJobs = [
+    const mockJobs: StaffPartTimeJob[] = [
       { seqId: 1, orgName: '一公司', stationName: '项目经理' },
       { seqId: 2, orgName: '二公司', stationName: '技术负责人' }
     ]
 
-    vi.spyOn(authApi, 'loginApi').mockResolvedValue(mockJobs as unknown as LoginResult)
+    vi.spyOn(authApi, 'loginApi').mockResolvedValue(mockJobs)
 
     const authStore = useAuthStore()
     const result = await authStore.login({
@@ -279,7 +279,7 @@ describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
   })
 
   it('LI-088 冷启动验活：有效会话刷新用户信息与缺失菜单，单飞复用并置 sessionVerified=true', async () => {
-    let resolveUser: ((u: import('@/api').UserInfo) => void) | null = null
+    let resolveUser: ((u: UserInfo) => void) | null = null
     const userSpy = vi.spyOn(authApi, 'getCurrUserApi').mockImplementation(
       () =>
         new Promise((resolve) => {
