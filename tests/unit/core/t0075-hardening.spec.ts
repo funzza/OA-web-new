@@ -12,16 +12,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus from 'element-plus'
 import { ensureArray } from '@/core/utils/safeArray'
 import { instFlowToGraphData } from '@/flow/diagram/convert'
+import type { InstActInfo, InstMoveInfo } from '@/flow/diagram/types'
 import {
   assemblyCalendarRows,
   buildCalendarDayColumns
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
 import {
   resolveContractCategoryOptions,
-  summarizeContractByBigCategory
+  summarizeContractByBigCategory,
+  type DictOptionItem
 } from '@/modules/project-contract/composables/useProjectContractPure'
 import {
   buildPccRecordPayload,
@@ -46,19 +48,30 @@ import {
 } from '@/modules/flow/reimburse/utils/reimbursePure'
 import MyReceiveSignDialog from '@/modules/administrator/components/MyReceiveSignDialog.vue'
 import ParcelTakeOutDialog from '@/modules/administrator/components/ParcelTakeOutDialog.vue'
+import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import InvoiceDetailDialog from '@/modules/flow/reimburse/components/InvoiceDetailDialog.vue'
 import ConbookEditDialog from '@/modules/project-contract/components/ConbookEditDialog.vue'
 import ContractCachetApplyView from '@/modules/flow/admin-seal-licence/views/ContractCachetApplyView.vue'
 import * as administratorApi from '@/api/administrator'
+import type { AttendanceDetailItem, CheckinDayDataVo } from '@/api/crm/attendance'
+import type { UploadedFileItem } from '@/api/file'
 import * as contractApi from '@/api/project/contract'
+import type {
+  ConbookSpeciesItem,
+  ContractFileInfo,
+  ContractSummaryItem
+} from '@/api/project/contract'
 import * as sealApi from '@/api/flow/admin-seal-licence'
+import type { PccRecordSealInfoItem } from '@/api/flow/admin-seal-licence'
 import * as instApi from '@/api/flow/inst'
+import type { ReimbursementItemDto } from '@/api/flow/reimburse'
 import * as staffApi from '@/api/staff'
 import * as buildApi from '@/api/project/build'
 import * as hrStaffApi from '@/api/flow/hr-staff'
 import JobApplyView from '@/modules/flow/hr-staff/views/JobApplyView.vue'
 import RecruitApplyView from '@/modules/flow/hr-staff/views/RecruitApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
+import { asDirtyBackendPayload, mockElMessage, mockElMessageBoxConfirm } from '../../helpers'
 
 const routeQuery = reactive<Record<string, string>>({})
 vi.mock('vue-router', () => ({
@@ -79,8 +92,8 @@ describe('LI-082：ensureArray 与 Jackson 空串 "" 防御', () => {
   it('流程图 convert.ts：actInfos / moveInfos 为 Jackson 空串 "" 时安全返回空图', () => {
     const graph = instFlowToGraphData({
       flowInfo: {
-        actInfos: '' as never,
-        moveInfos: '' as never
+        actInfos: asDirtyBackendPayload<InstActInfo[]>(''),
+        moveInfos: asDirtyBackendPayload<InstMoveInfo[]>('')
       }
     })
     expect(graph).toEqual({ nodes: [], edges: [] })
@@ -88,7 +101,7 @@ describe('LI-082：ensureArray 与 Jackson 空串 "" 防御', () => {
     const graphWithActOnly = instFlowToGraphData({
       flowInfo: {
         actInfos: [{ actId: 1, actName: '开始', actType: 0, actState: 1 }],
-        moveInfos: '' as never
+        moveInfos: asDirtyBackendPayload<InstMoveInfo[]>('')
       }
     })
     expect(graphWithActOnly.nodes.length).toBe(1)
@@ -96,27 +109,31 @@ describe('LI-082：ensureArray 与 Jackson 空串 "" 防御', () => {
   })
 
   it('crmAttendancePure：detailList 与 checkinDayDataVoList 为 "" 时零崩溃', () => {
-    expect(buildCalendarDayColumns('' as never)).toEqual([])
-    expect(buildCalendarDayColumns([{ checkinDayDataVoList: '' as never } as never])).toEqual([])
-    expect(assemblyCalendarRows('' as never)).toEqual([])
+    expect(buildCalendarDayColumns(asDirtyBackendPayload<AttendanceDetailItem[]>(''))).toEqual([])
+    expect(
+      buildCalendarDayColumns([
+        { checkinDayDataVoList: asDirtyBackendPayload<CheckinDayDataVo[]>('') }
+      ])
+    ).toEqual([])
+    expect(assemblyCalendarRows(asDirtyBackendPayload<AttendanceDetailItem[]>(''))).toEqual([])
     expect(
       assemblyCalendarRows([
         {
           staffName: '张三',
           orgName: '技术部',
           stationName: '工程师',
-          checkinDayDataVoList: '' as never
+          checkinDayDataVoList: asDirtyBackendPayload<CheckinDayDataVo[]>('')
         }
       ])
     ).toEqual([{ staffName: '张三', orgName: '技术部', stationName: '工程师' }])
   })
 
   it('useProjectContractPure：sunContractData 与字典项为 "" 时零崩溃', () => {
-    const summary = summarizeContractByBigCategory('' as never)
+    const summary = summarizeContractByBigCategory(asDirtyBackendPayload<ContractSummaryItem[]>(''))
     expect(summary['1'].count).toBe(0)
     expect(
       resolveContractCategoryOptions('1', {
-        humanContract: '' as never,
+        humanContract: asDirtyBackendPayload<DictOptionItem[]>(''),
         materialContract: [],
         mechanicalContract: [],
         otherContract: []
@@ -127,13 +144,17 @@ describe('LI-082：ensureArray 与 Jackson 空串 "" 防御', () => {
   it('ConbookEditDialog：详情 attach / species 为 Jackson 空串 "" 时零崩溃', async () => {
     vi.spyOn(contractApi, 'getConbookApi').mockResolvedValue({
       conbookId: 10,
-      attach: '' as never,
-      species: '' as never
+      attach: asDirtyBackendPayload<ContractFileInfo[]>(''),
+      species: asDirtyBackendPayload<ConbookSpeciesItem[]>('')
     })
     const wrapper = mount(ConbookEditDialog, {
       props: {
         modelValue: false,
-        row: { conbookId: 10, contractName: '测合同', species: '' as never } as never
+        row: {
+          conbookId: 10,
+          contractName: '测合同',
+          species: asDirtyBackendPayload<ConbookSpeciesItem[]>('')
+        }
       },
       global: { plugins: [ElementPlus] }
     })
@@ -160,7 +181,11 @@ describe('LI-081：合同用章 StmPccRecord fileSealList 保留与还原', () =
     ).toEqual([])
     expect(
       buildPccRecordPayload(form, [
-        { fileId: 10, fileName: '无章.pdf', sealList: '' as never },
+        {
+          fileId: 10,
+          fileName: '无章.pdf',
+          sealList: asDirtyBackendPayload<PccRecordSealInfoItem[]>('')
+        },
         {
           fileId: 20,
           fileName: '有章.pdf',
@@ -212,7 +237,7 @@ describe('LI-081：合同用章 StmPccRecord fileSealList 保留与还原', () =
       pages: 0
     })
     vi.spyOn(buildApi, 'listBuildRegistrantApi').mockResolvedValue([])
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+    mockElMessage()
 
     const wrapper = mount(ContractCachetApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
@@ -235,7 +260,10 @@ describe('LI-080：工程请款草稿 validateFinPaySave 防空金额 500 NPE', 
     const base = createInitialFinPayForm()
     expect(validateFinPaySave({ ...base, depositDisplay: '' }).valid).toBe(false)
     expect(validateFinPaySave({ ...base, depositDisplay: '   ' }).valid).toBe(false)
-    expect(validateFinPaySave({ ...base, depositDisplay: undefined as never }).valid).toBe(false)
+    expect(
+      validateFinPaySave({ ...base, depositDisplay: asDirtyBackendPayload<string>(undefined) })
+        .valid
+    ).toBe(false)
     expect(validateFinPaySave({ ...base, depositDisplay: 'abc' }).valid).toBe(false)
     expect(validateFinPaySave({ ...base, depositDisplay: '0' }).valid).toBe(true)
     expect(validateFinPaySave({ ...base, depositDisplay: 12500.5 }).valid).toBe(true)
@@ -268,8 +296,8 @@ describe('LI-079：快递签收 payType 回显、必填校验与整型归一化'
 
   it('MyReceiveSignDialog：打开时回显 row.payType/payer/remark 并以整型 0/1 提交', async () => {
     const signSpy = vi.spyOn(administratorApi, 'clientSignParcelApi').mockResolvedValue('')
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
 
     const wrapper = mount(MyReceiveSignDialog, {
       props: {
@@ -280,7 +308,7 @@ describe('LI-079：快递签收 payType 回显、必填校验与整型归一化'
           payType: '1',
           payer: '财务部',
           remark: '总部寄出'
-        } as never
+        }
       },
       global: { plugins: [ElementPlus] }
     })
@@ -303,21 +331,22 @@ describe('LI-079：快递签收 payType 回显、必填校验与整型归一化'
   })
 
   it('ParcelTakeOutDialog：字符串 payType="0" 归一化为整型 0，空 payType 被拦截', async () => {
-    const warnSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    const { warning: warnSpy } = mockElMessage()
     const adminSignSpy = vi.spyOn(administratorApi, 'adminSignParcelApi').mockResolvedValue('')
 
     const wrapper = mount(ParcelTakeOutDialog, {
       props: {
         modelValue: true,
-        row: { parcelId: 88, expressNumber: 'YD888', owner: '李四', payType: '' } as never
+        row: { parcelId: 88, expressNumber: 'YD888', owner: '李四', payType: '' }
       },
       global: { plugins: [ElementPlus] }
     })
     await flushPromises()
 
     // 选人后未选付费模式，提交应被拦截
-    const picker = wrapper.findComponent({ name: 'OaStaffPickerDialog' })
-    ;(picker.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit('confirm', {
+    const picker = wrapper.findComponent(OaStaffPickerDialog)
+    picker.vm.$emit('confirm', {
+      staffId: 9,
       staffName: '王五',
       userId: 9,
       orgId: 1,
@@ -376,7 +405,7 @@ describe('LI-078 & LI-043：报销时间戳字符串兼容、发票空串防御�
           issueDate: String(ts),
           verificationResult: '核验正确',
           verificationStatus: true
-        } as never
+        }
       },
       global: { plugins: [ElementPlus] }
     })
@@ -395,12 +424,12 @@ describe('LI-078 & LI-043：报销时间戳字符串兼容、发票空串防御�
     vi.spyOn(hrStaffApi, 'getJobApplyInfoApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: '7001', wfId: '10' },
       jobApply: { applyMan: 101 },
-      fileInfos: '' as never
+      fileInfos: asDirtyBackendPayload<UploadedFileItem[]>('')
     })
     vi.spyOn(hrStaffApi, 'getRecruitInfoApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: '7001', wfId: '10' },
       recruitExtend: { applyMan: 101 },
-      attaches: '' as never
+      attaches: asDirtyBackendPayload<UploadedFileItem[]>('')
     })
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -429,14 +458,16 @@ describe('LI-078 & LI-043：报销时间戳字符串兼容、发票空串防御�
   })
 
   it('LI-043：normalizeReimburseDetailItems 遭遇 Jackson 空串 "" 子表不崩溃', () => {
-    expect(normalizeReimburseDetailItems('' as never)).toEqual({ items: [], invoices: [] })
+    expect(
+      normalizeReimburseDetailItems(asDirtyBackendPayload<ReimbursementItemDto[]>(''))
+    ).toEqual({ items: [], invoices: [] })
     const res = normalizeReimburseDetailItems([
-      {
+      asDirtyBackendPayload<ReimbursementItemDto>({
         expenseType: '1',
         amount: 100,
-        reimbursementInvoices: '' as never,
-        voucherFiles: '' as never
-      } as never
+        reimbursementInvoices: '',
+        voucherFiles: ''
+      })
     ])
     expect(res.items.length).toBe(1)
     expect(res.items[0].voucherFiles).toEqual([])

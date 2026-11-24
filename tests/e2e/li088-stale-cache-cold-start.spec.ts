@@ -11,6 +11,11 @@ import { hasRealCredentials, STAGE3_SKIP_REASON } from './helpers/authSession'
 const STORAGE_PREFIX = '_SW_PRODUCTION_'
 const ENVELOPE_EXPIRES_MS = 1000 * 3600 * 24 * 365
 
+interface ColdStartProbeWindow extends Window {
+  __sawAppShell?: boolean
+  __sawWatermark?: boolean
+}
+
 /** 预写模拟旧前端遗留的已过期 _SW_PRODUCTION_ 鉴权与记住账号缓存 */
 async function seedStaleLegacyCache(page: Page, staleToken = 'stale-legacy-token-0001') {
   await page.addInitScript(
@@ -89,12 +94,13 @@ test.describe('LI-088 离线 Mock：同域旧版过期 _SW_PRODUCTION_ 缓存冷
 
     await seedStaleLegacyCache(page)
     await page.addInitScript(() => {
+      const probeWindow: ColdStartProbeWindow = window
       const observer = new MutationObserver(() => {
         if (document.querySelector('.app-layout')) {
-          ;(window as unknown as Record<string, boolean>).__sawAppShell = true
+          probeWindow.__sawAppShell = true
         }
         if (document.querySelector('#oa-watermark-container, .oa-watermark')) {
-          ;(window as unknown as Record<string, boolean>).__sawWatermark = true
+          probeWindow.__sawWatermark = true
         }
       })
       observer.observe(document.documentElement, { childList: true, subtree: true })
@@ -187,12 +193,14 @@ test.describe('LI-088 离线 Mock：同域旧版过期 _SW_PRODUCTION_ 缓存冷
     await expect(page.locator('.login-page')).toBeVisible()
 
     // 断言 ① 不闪现业务壳层与水印，且无红框报错风暴
-    appShellEverMounted = await page.evaluate(() =>
-      Boolean((window as unknown as Record<string, boolean>).__sawAppShell)
-    )
-    watermarkEverMounted = await page.evaluate(() =>
-      Boolean((window as unknown as Record<string, boolean>).__sawWatermark)
-    )
+    appShellEverMounted = await page.evaluate(() => {
+      const probeWindow: ColdStartProbeWindow = window
+      return Boolean(probeWindow.__sawAppShell)
+    })
+    watermarkEverMounted = await page.evaluate(() => {
+      const probeWindow: ColdStartProbeWindow = window
+      return Boolean(probeWindow.__sawWatermark)
+    })
     expect(appShellEverMounted).toBe(false)
     expect(watermarkEverMounted).toBe(false)
     expect(await page.locator('.el-message--error').count()).toBe(0)

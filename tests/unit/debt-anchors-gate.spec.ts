@@ -10,6 +10,7 @@ type DebtViolationRule =
   | 'undefined-anchor'
   | 'orphan-anchor'
   | 'unregistered-api'
+  | 'duplicate-anchor'
 
 interface DebtAnchorViolation {
   rule: DebtViolationRule
@@ -67,8 +68,15 @@ interface DebtAnchorsModule {
     content: string,
     filePath: string,
     options?: { extractApis?: boolean }
-  ) => { definitions: Map<string, DocAnchorDef>; registeredApis: Set<string> }
+  ) => {
+    definitions: Map<string, DocAnchorDef>
+    registeredApis: Set<string>
+    duplicates: DebtAnchorViolation[]
+  }
   extractApiRequestExportsFromSource: (content: string, filePath: string) => ExtractedApiExport[]
+  extractApiRequestExportsFromFiles: (
+    fileEntries: Array<{ file: string; content: string }>
+  ) => ExtractedApiExport[]
   scanDebtAnchors: (
     rootDir: string,
     options?: { mode?: 'syntax' | 'strict' }
@@ -421,9 +429,208 @@ describe('T-0076 债务锚点门禁：文档提取、--syntax 与 --strict 全�
       }
     )
   })
+
+  it('重号检测（duplicate-anchor）：拦截同文档同形态重定义，放行总览表 + 详述标题合法配对', () => {
+    const md = [
+      '| 编号 | 摘要 |',
+      '| --- | --- |',
+      '| `SEC-001` | 总览表行（合法首见） |',
+      '| `BD-101` | 首次表格定义 |',
+      '| `BD-101` | 同文档第二次表格定义（重号） |',
+      '',
+      '##### `SEC-001`（Critical）：同文档详述标题（与总览表配对合法）',
+      '##### `SEC-001`（Critical）：同文档第二次标题（重号）',
+      '### `BD-102`：首次标题定义',
+      '### `BD-102`：同文档第二次标题定义（重号）'
+    ].join('\n')
+
+    const { definitions, duplicates } = gate.extractDocDefinitionsAndApis(
+      md,
+      'docs/checklists/demo-dup.md'
+    )
+    expect([...definitions.keys()].sort()).toEqual(['BD-101', 'BD-102', 'SEC-001'])
+    expect(duplicates.every((v) => v.rule === 'duplicate-anchor')).toBe(true)
+    expect(duplicates.map((v) => `${v.match}@L${v.line}`)).toEqual([
+      'BD-101@L5',
+      'SEC-001@L8',
+      'BD-102@L10'
+    ])
+  })
+
+  it('重号检测（duplicate-anchor）：拦截跨同级台账重号（draft 间 / phase0 与 draft / handbook 间），放行跨阶段共存', () => {
+    withTempFixture(
+      [
+        [
+          'docs/checklists/phase0-fullstack-security-audit.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `BD-001` | 全局空串 |',
+            '| `SEC-100` | 安全 |'
+          ].join('\n')
+        ],
+        [
+          'docs/checklists/phase1-bd-draft-100-common-sys.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `BD-101` | 公共支撑 |',
+            '| `SEC-100` | 与 phase0 重号 |'
+          ].join('\n')
+        ],
+        [
+          'docs/checklists/phase1-bd-draft-200-flow.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `BD-101` | 与 100 底稿重号 |',
+            '| `BD-200` | 流程底座 |'
+          ].join('\n')
+        ],
+        [
+          'docs/handbook/04-security-architecture.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `SEC-100` | Phase 4 正式归档（跨阶段不冲突） |'
+          ].join('\n')
+        ],
+        [
+          'docs/handbook/06-backend-blueprint/01-common-sys.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `BD-101` | Phase 4 正式归档（跨阶段不冲突） |',
+            '| `SEC-100` | 与 handbook 04 重号 |'
+          ].join('\n')
+        ],
+        [
+          'src/api/sys/user.ts',
+          '// @backend-debt(BD-001) @backend-debt(BD-101) @security-debt(SEC-100)\nexport const u = 1'
+        ],
+        ['src/api/flow/form-factory.ts', '// @backend-debt(BD-200)\nexport const f = 1']
+      ],
+      (tempRoot) => {
+        const syntaxRes = gate.scanDebtAnchors(tempRoot, { mode: 'syntax' })
+        const strictRes = gate.scanDebtAnchors(tempRoot, { mode: 'strict' })
+
+        const syntaxDups = syntaxRes.violations
+          .filter((v) => v.rule === 'duplicate-anchor')
+          .map((v) => `${v.file}:${v.match}`)
+          .sort()
+        const strictDups = strictRes.violations
+          .filter((v) => v.rule === 'duplicate-anchor')
+          .map((v) => `${v.file}:${v.match}`)
+          .sort()
+
+        const expected = [
+          'docs/checklists/phase1-bd-draft-100-common-sys.md:SEC-100',
+          'docs/checklists/phase1-bd-draft-200-flow.md:BD-101',
+          'docs/handbook/06-backend-blueprint/01-common-sys.md:SEC-100'
+        ]
+        expect(syntaxDups).toEqual(expected)
+        expect(strictDups).toEqual(expected)
+      }
+    )
+  })
+
+  it('--strict 跨文件委托封装解析：识别跨 src/api/ 委托请求封装与桶重导出，对纯工具函数零误报', () => {
+    withTempFixture(
+      [
+        [
+          'docs/checklists/phase1-bd-draft-100-common-sys.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `BD-150` | 员工分页 |',
+            '',
+            '| 导出符号 | 旧端点 |',
+            '| --- | --- |',
+            '| `pageStaffApi` | `GET /staff/base/page` |',
+            '| `pageRegisteredWrapperApi` | `GET /staff/base/page` |'
+          ].join('\n')
+        ],
+        ['src/api/file-url.ts', 'export function getApiBaseUrl(): string { return "/oa" }\n'],
+        [
+          'src/api/staff/raw.ts',
+          [
+            "import { http } from '@/core/http'",
+            '// @backend-debt(BD-150)',
+            'export function pageStaffApi() { return http.get("/staff/base/page") }'
+          ].join('\n')
+        ],
+        ['src/api/staff/index.ts', "export * from './raw'\n"],
+        [
+          'src/api/system/auditBid.ts',
+          [
+            "import { pageStaffApi } from '@/api/staff'",
+            "import * as staffApi from '@/api/staff'",
+            "import { getApiBaseUrl } from '../file-url'",
+            'export function pageRegisteredWrapperApi() { return pageStaffApi() }',
+            'export function pageUnregisteredWrapperApi() { return pageStaffApi() }',
+            'export function pageNamespaceWrapperApi() { return staffApi.pageStaffApi() }',
+            'export function buildPreviewLink(id: string) { return `${getApiBaseUrl()}/${id}` }'
+          ].join('\n')
+        ]
+      ],
+      (tempRoot) => {
+        const res = gate.scanDebtAnchors(tempRoot, { mode: 'strict' })
+        expect(res.extractedApiCount).toBe(4)
+        expect(res.violations.every((v) => v.rule === 'unregistered-api')).toBe(true)
+        expect(res.violations.map((v) => v.match).sort()).toEqual([
+          'pageNamespaceWrapperApi',
+          'pageUnregisteredWrapperApi'
+        ])
+      }
+    )
+  })
+
+  it('台账越界与越界孤儿拦截：底稿定义 | BD-999 | 与 phase0 定义 | SEC-700 | 报 range-out-of-bounds 且 --strict 同步报 orphan-anchor', () => {
+    withTempFixture(
+      [
+        [
+          'docs/checklists/phase0-fullstack-security-audit.md',
+          ['| 编号 | 摘要 |', '| --- | --- |', '| `SEC-700` | 越界安全锚点 |'].join('\n')
+        ],
+        [
+          'docs/checklists/phase1-bd-draft-200-flow.md',
+          [
+            '| 编号 | 摘要 |',
+            '| --- | --- |',
+            '| `BD-250` | 合法流程债 |',
+            '| `BD-999` | 越界孤儿锚点 |'
+          ].join('\n')
+        ],
+        ['src/api/flow/holiday.ts', '// @backend-debt(BD-250)\nexport const ok = true\n']
+      ],
+      (tempRoot) => {
+        const syntaxRes = gate.scanDebtAnchors(tempRoot, { mode: 'syntax' })
+        expect(
+          syntaxRes.violations
+            .filter((v) => v.rule === 'range-out-of-bounds')
+            .map((v) => v.match)
+            .sort()
+        ).toEqual(['BD-999', 'SEC-700'])
+
+        const strictRes = gate.scanDebtAnchors(tempRoot, { mode: 'strict' })
+        expect(
+          strictRes.violations
+            .filter((v) => v.rule === 'range-out-of-bounds')
+            .map((v) => v.match)
+            .sort()
+        ).toEqual(['BD-999', 'SEC-700'])
+        expect(
+          strictRes.violations
+            .filter((v) => v.rule === 'orphan-anchor')
+            .map((v) => v.match)
+            .sort()
+        ).toEqual(['BD-999'])
+      }
+    )
+  })
 })
 
-describe('T-0076 CLI 参数与真实仓库回归基线', () => {
+describe('T-0076 / T-0081 CLI 参数与真实仓库回归基线', () => {
   it('parseCliMode 默认 syntax，支持 --syntax / --strict，拒绝非法参数', () => {
     expect(gate.parseCliMode([])).toBe('syntax')
     expect(gate.parseCliMode(['--syntax'])).toBe('syntax')
@@ -438,5 +645,17 @@ describe('T-0076 CLI 参数与真实仓库回归基线', () => {
     expect(result.violations).toEqual([])
     expect(result.scannedSourceCount).toBeGreaterThan(1000)
     expect(result.definedAnchorCount).toBeGreaterThanOrEqual(173)
+  })
+
+  it('真实仓库运行 --strict 模式断言 0 违规、0 重号、100% API 覆盖闭合', () => {
+    const repoRoot = process.cwd()
+    const result = gate.scanDebtAnchors(repoRoot, { mode: 'strict' })
+
+    expect(result.violations).toEqual([])
+    expect(result.scannedSourceCount).toBeGreaterThan(1000)
+    expect(result.scannedApiFileCount).toBeGreaterThanOrEqual(177)
+    expect(result.extractedApiCount).toBeGreaterThanOrEqual(1100)
+    expect(result.definedAnchorCount).toBeGreaterThanOrEqual(380)
+    expect(result.referencedAnchorCount).toBeGreaterThanOrEqual(300)
   })
 })

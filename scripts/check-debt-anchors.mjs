@@ -322,7 +322,9 @@ function extractIdentifiersFromTableCell(cell, target) {
 }
 
 /**
- * 从单份 Markdown 台账或底稿中提取锚点定义（表格首列或标题）与已登记 API 标识符
+ * 从单份 Markdown 台账或底稿中提取锚点定义（表格首列或标题）、同文档重号违规与已登记 API 标识符
+ * 说明：允许同一文档中存在「1 条总览表行 + 1 条详述标题」配对（如 phase0 安全审计报告的 SEC-001~SEC-039），
+ * 若同一锚点在同一文档内出现 2 条及以上表格行或 2 条及以上标题定义，则记为 duplicate-anchor。
  * @param {string} content - Markdown 文本
  * @param {string} filePath - 文档相对路径
  * @param {{ extractApis?: boolean }} [options] - 提取选项
@@ -330,6 +332,9 @@ function extractIdentifiersFromTableCell(cell, target) {
 export function extractDocDefinitionsAndApis(content, filePath, options = {}) {
   const { extractApis = false } = options
   const definitions = new Map()
+  const seenTableAnchors = new Map()
+  const seenHeadingAnchors = new Map()
+  const duplicates = []
   const registeredApis = new Set()
   const lines = content.split(/\r?\n/)
   let inFence = false
@@ -344,17 +349,32 @@ export function extractDocDefinitionsAndApis(content, filePath, options = {}) {
     }
     if (inFence) continue
 
-    const anchorMatch =
-      TABLE_FIRST_COL_ANCHOR_PATTERN.exec(line) || HEADING_ANCHOR_PATTERN.exec(line)
+    const tableMatch = TABLE_FIRST_COL_ANCHOR_PATTERN.exec(line)
+    const headingMatch = tableMatch ? null : HEADING_ANCHOR_PATTERN.exec(line)
+    const anchorMatch = tableMatch || headingMatch
     if (anchorMatch) {
       const id = anchorMatch[1]
-      if (!definitions.has(id)) {
-        definitions.set(id, {
-          id,
+      const entry = {
+        id,
+        file: filePath,
+        line: index + 1,
+        content: trimmed
+      }
+      const sameKindMap = tableMatch ? seenTableAnchors : seenHeadingAnchors
+      if (sameKindMap.has(id)) {
+        const first = sameKindMap.get(id)
+        duplicates.push({
+          rule: 'duplicate-anchor',
           file: filePath,
           line: index + 1,
-          content: trimmed
+          match: id,
+          content: `${trimmed}（与同文档 ${first.file}:${first.line} 重复定义）`
         })
+      } else {
+        sameKindMap.set(id, entry)
+      }
+      if (!definitions.has(id)) {
+        definitions.set(id, entry)
       }
     }
 
@@ -366,7 +386,7 @@ export function extractDocDefinitionsAndApis(content, filePath, options = {}) {
     }
   }
 
-  return { definitions, registeredApis }
+  return { definitions, registeredApis, duplicates }
 }
 
 /**
@@ -415,27 +435,80 @@ function inferDraftCoveredRanges(fileName, definedIds) {
 }
 
 /**
- * 使用 TypeScript AST 静态解析单份 src/api/ 下 .ts 文件中的导出请求函数与 *FlowApi 实例
+ * 剥离括号、as 与 satisfies 包装表达式，返回底层核心节点
+ * @param {import('typescript').Expression} node
+ */
+function unwrapExpression(node) {
+  let curr = node
+  while (
+    ts.isParenthesizedExpression(curr) ||
+    ts.isAsExpression(curr) ||
+    ts.isSatisfiesExpression(curr)
+  ) {
+    curr = curr.expression
+  }
+  return curr
+}
+
+/**
+ * 在同文件声明表内运行传递闭包推导（支持本地 helper 与跨模块已识别请求调用）
+ * @param {Map<string, object>} declarations
+ * @param {Set<string>} [externalRequestLocals]
+ * @param {Set<string>} [externalRequestMembers]
+ * @returns {boolean} 是否产生新增命中
+ */
+function propagateIntraFileHits(
+  declarations,
+  externalRequestLocals = new Set(),
+  externalRequestMembers = new Set()
+) {
+  let anyNewHit = false
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const item of declarations.values()) {
+      if (item.directHit || item.transitiveHit) continue
+      let hit = false
+      for (const dep of item.deps) {
+        if (externalRequestLocals.has(dep)) {
+          hit = true
+          break
+        }
+        const depDecl = declarations.get(dep)
+        if (depDecl && (depDecl.directHit || depDecl.transitiveHit)) {
+          hit = true
+          break
+        }
+      }
+      if (!hit && externalRequestMembers.size > 0) {
+        for (const memberDep of item.memberDeps) {
+          if (externalRequestMembers.has(memberDep)) {
+            hit = true
+            break
+          }
+        }
+      }
+      if (hit) {
+        item.transitiveHit = true
+        changed = true
+        anyNewHit = true
+      }
+    }
+  }
+  return anyNewHit
+}
+
+/**
+ * 解析单份 src/api/ .ts 模块的 AST 声明、跨模块值导入与桶重导出信息
  * @param {string} content - TS 源码
  * @param {string} filePath - 相对路径
  */
-export function extractApiRequestExportsFromSource(content, filePath) {
+function parseApiModuleAst(content, filePath) {
   const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
   const primitiveCalls = new Set(DEFAULT_PRIMITIVE_CALLS)
   const primitiveObjects = new Set(DEFAULT_PRIMITIVE_OBJECTS)
-
-  // 跟踪对底层 HTTP / 流程工厂模块的别名导入
-  function unwrapExpression(node) {
-    let curr = node
-    while (
-      ts.isParenthesizedExpression(curr) ||
-      ts.isAsExpression(curr) ||
-      ts.isSatisfiesExpression(curr)
-    ) {
-      curr = curr.expression
-    }
-    return curr
-  }
+  const apiImports = []
+  const reExports = []
 
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
@@ -446,25 +519,51 @@ export function extractApiRequestExportsFromSource(content, filePath) {
       spec.startsWith('@/core/http/') ||
       spec === '@/api/flow/form-factory' ||
       spec.endsWith('/form-factory')
-    if (!isHttpOrFactory) continue
 
     const named = stmt.importClause?.namedBindings
-    if (named && ts.isNamedImports(named)) {
+    if (isHttpOrFactory) {
+      if (named && ts.isNamedImports(named)) {
+        for (const el of named.elements) {
+          if (el.isTypeOnly) continue
+          const importedName = (el.propertyName ?? el.name).text
+          const localName = el.name.text
+          if (DEFAULT_PRIMITIVE_CALLS.has(importedName)) primitiveCalls.add(localName)
+          if (DEFAULT_PRIMITIVE_OBJECTS.has(importedName)) primitiveObjects.add(localName)
+        }
+      }
+      continue
+    }
+
+    const isIntraApiImport =
+      spec.startsWith('@/api/') || spec.startsWith('./') || spec.startsWith('../')
+    if (!isIntraApiImport || !named) continue
+
+    if (ts.isNamedImports(named)) {
       for (const el of named.elements) {
         if (el.isTypeOnly) continue
-        const importedName = (el.propertyName ?? el.name).text
-        const localName = el.name.text
-        if (DEFAULT_PRIMITIVE_CALLS.has(importedName)) primitiveCalls.add(localName)
-        if (DEFAULT_PRIMITIVE_OBJECTS.has(importedName)) primitiveObjects.add(localName)
+        apiImports.push({
+          kind: 'named',
+          localName: el.name.text,
+          importedName: (el.propertyName ?? el.name).text,
+          targetSpec: spec
+        })
       }
+    } else if (ts.isNamespaceImport(named)) {
+      apiImports.push({
+        kind: 'namespace',
+        localName: named.name.text,
+        targetSpec: spec
+      })
     }
   }
 
   const declarations = new Map()
+  const lines = content.split(/\r?\n/)
 
   function analyzeNodeCalls(rootNode) {
     let directHit = false
     const deps = new Set()
+    const memberDeps = new Set()
 
     function visit(node) {
       if (ts.isCallExpression(node)) {
@@ -475,7 +574,10 @@ export function extractApiRequestExportsFromSource(content, filePath) {
         } else if (ts.isPropertyAccessExpression(expr) && ts.isIdentifier(expr.expression)) {
           const objName = expr.expression.text
           if (primitiveObjects.has(objName)) directHit = true
-          else deps.add(objName)
+          else {
+            deps.add(objName)
+            memberDeps.add(`${objName}.${expr.name.text}`)
+          }
         } else if (ts.isElementAccessExpression(expr) && ts.isIdentifier(expr.expression)) {
           const objName = expr.expression.text
           if (primitiveObjects.has(objName)) directHit = true
@@ -486,12 +588,12 @@ export function extractApiRequestExportsFromSource(content, filePath) {
     }
 
     visit(rootNode)
-    return { directHit, deps }
+    return { directHit, deps, memberDeps }
   }
 
   function getLineInfo(node) {
     const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf))
-    const rawLine = content.split(/\r?\n/)[line] ?? ''
+    const rawLine = lines[line] ?? ''
     return { line: line + 1, content: rawLine.trim() }
   }
 
@@ -512,6 +614,7 @@ export function extractApiRequestExportsFromSource(content, filePath) {
         directHit: info.directHit,
         transitiveHit: false,
         deps: info.deps,
+        memberDeps: info.memberDeps,
         line: loc.line,
         content: loc.content
       })
@@ -531,46 +634,53 @@ export function extractApiRequestExportsFromSource(content, filePath) {
           directHit: info.directHit,
           transitiveHit: false,
           deps: info.deps,
+          memberDeps: info.memberDeps,
           line: loc.line,
           content: loc.content
         })
       }
-    } else if (
-      ts.isExportDeclaration(stmt) &&
-      !stmt.moduleSpecifier &&
-      stmt.exportClause &&
-      ts.isNamedExports(stmt.exportClause)
-    ) {
-      for (const el of stmt.exportClause.elements) {
-        if (el.isTypeOnly) continue
-        const localName = (el.propertyName ?? el.name).text
-        const existing = declarations.get(localName)
-        if (existing && !existing.exportNames.includes(el.name.text)) {
-          existing.exportNames.push(el.name.text)
+    } else if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly) {
+      if (!stmt.moduleSpecifier) {
+        if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+          for (const el of stmt.exportClause.elements) {
+            if (el.isTypeOnly) continue
+            const localName = (el.propertyName ?? el.name).text
+            const existing = declarations.get(localName)
+            if (existing && !existing.exportNames.includes(el.name.text)) {
+              existing.exportNames.push(el.name.text)
+            }
+          }
+        }
+      } else if (ts.isStringLiteral(stmt.moduleSpecifier)) {
+        const targetSpec = stmt.moduleSpecifier.text
+        if (!stmt.exportClause) {
+          reExports.push({ kind: 'star', targetSpec })
+        } else if (ts.isNamedExports(stmt.exportClause)) {
+          for (const el of stmt.exportClause.elements) {
+            if (el.isTypeOnly) continue
+            reExports.push({
+              kind: 'named',
+              targetSpec,
+              importedName: (el.propertyName ?? el.name).text,
+              exportedName: el.name.text
+            })
+          }
         }
       }
     }
   }
 
-  // 同文件内局部 helper 与 *FlowApi 实例传递闭包推导
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const item of declarations.values()) {
-      if (item.directHit || item.transitiveHit) continue
-      for (const dep of item.deps) {
-        const depDecl = declarations.get(dep)
-        if (depDecl && (depDecl.directHit || depDecl.transitiveHit)) {
-          item.transitiveHit = true
-          changed = true
-          break
-        }
-      }
-    }
-  }
+  propagateIntraFileHits(declarations)
+  return { file: filePath, declarations, apiImports, reExports }
+}
 
+/**
+ * 从已解析的模块声明表中收集对外导出的请求函数与 *FlowApi 实例
+ * @param {{ file: string, declarations: Map<string, object> }} parsedModule
+ */
+function collectModuleRequestExports(parsedModule) {
   const results = []
-  for (const item of declarations.values()) {
+  for (const item of parsedModule.declarations.values()) {
     if (item.exportNames.length === 0) continue
     if (!item.isCallableOrFlowInstance) continue
     if (!item.directHit && !item.transitiveHit) continue
@@ -579,14 +689,136 @@ export function extractApiRequestExportsFromSource(content, filePath) {
       results.push({
         name: exportName,
         kind: item.kind,
-        file: filePath,
+        file: parsedModule.file,
         line: item.line,
         content: item.content
       })
     }
   }
-
   return results
+}
+
+/**
+ * 将 src/api/ 内的相对或 @/api/ 模块说明符解析为归一化模块路径
+ * @param {string} fromRelPath
+ * @param {string} spec
+ * @param {Map<string, object>} moduleMap
+ * @returns {string | null}
+ */
+function resolveApiModulePath(fromRelPath, spec, moduleMap) {
+  let rawBase
+  if (spec.startsWith('@/api/')) {
+    rawBase = `src/${spec.slice(2)}`
+  } else if (spec.startsWith('./') || spec.startsWith('../')) {
+    rawBase = path.posix.normalize(path.posix.join(path.posix.dirname(fromRelPath), spec))
+  } else {
+    return null
+  }
+
+  if (rawBase !== 'src/api' && !rawBase.startsWith('src/api/')) return null
+  if (rawBase.endsWith('.ts') && moduleMap.has(rawBase)) return rawBase
+  const withoutTs = rawBase.replace(/\.ts$/i, '')
+  if (moduleMap.has(`${withoutTs}.ts`)) return `${withoutTs}.ts`
+  if (moduleMap.has(`${withoutTs}/index.ts`)) return `${withoutTs}/index.ts`
+  return null
+}
+
+/**
+ * 使用 TypeScript AST 静态解析单份 src/api/ 下 .ts 文件中的导出请求函数与 *FlowApi 实例
+ * @param {string} content - TS 源码
+ * @param {string} filePath - 相对路径
+ */
+export function extractApiRequestExportsFromSource(content, filePath) {
+  const parsed = parseApiModuleAst(content, filePath)
+  return collectModuleRequestExports(parsed)
+}
+
+/**
+ * 跨文件模块图传递闭包解析：识别直接调用底层 HTTP/工厂以及跨文件委托其他 src/api/ 请求函数的薄封装导出
+ * @param {Array<{ file: string, content: string }>} fileEntries - src/api/ 下全部 .ts 模块
+ */
+export function extractApiRequestExportsFromFiles(fileEntries) {
+  const moduleMap = new Map()
+  const exportedRequestNames = new Map()
+
+  for (const entry of fileEntries) {
+    const parsed = parseApiModuleAst(entry.content, entry.file)
+    moduleMap.set(entry.file, parsed)
+    const names = new Set()
+    for (const exp of collectModuleRequestExports(parsed)) {
+      names.add(exp.name)
+    }
+    exportedRequestNames.set(entry.file, names)
+  }
+
+  let changed = true
+  while (changed) {
+    changed = false
+
+    for (const [relPath, parsed] of moduleMap.entries()) {
+      const ownNames = exportedRequestNames.get(relPath)
+
+      for (const reExp of parsed.reExports) {
+        const targetPath = resolveApiModulePath(relPath, reExp.targetSpec, moduleMap)
+        if (!targetPath) continue
+        const targetNames = exportedRequestNames.get(targetPath)
+        if (!targetNames) continue
+
+        if (reExp.kind === 'star') {
+          for (const name of targetNames) {
+            if (!ownNames.has(name)) {
+              ownNames.add(name)
+              changed = true
+            }
+          }
+        } else if (targetNames.has(reExp.importedName) && !ownNames.has(reExp.exportedName)) {
+          ownNames.add(reExp.exportedName)
+          changed = true
+        }
+      }
+
+      const externalRequestLocals = new Set()
+      const externalRequestMembers = new Set()
+      for (const imp of parsed.apiImports) {
+        const targetPath = resolveApiModulePath(relPath, imp.targetSpec, moduleMap)
+        if (!targetPath) continue
+        const targetNames = exportedRequestNames.get(targetPath)
+        if (!targetNames || targetNames.size === 0) continue
+
+        if (imp.kind === 'named') {
+          if (targetNames.has(imp.importedName)) {
+            externalRequestLocals.add(imp.localName)
+          }
+        } else if (imp.kind === 'namespace') {
+          for (const name of targetNames) {
+            externalRequestMembers.add(`${imp.localName}.${name}`)
+          }
+        }
+      }
+
+      if (externalRequestLocals.size > 0 || externalRequestMembers.size > 0) {
+        const hitNew = propagateIntraFileHits(
+          parsed.declarations,
+          externalRequestLocals,
+          externalRequestMembers
+        )
+        if (hitNew) {
+          for (const exp of collectModuleRequestExports(parsed)) {
+            if (!ownNames.has(exp.name)) {
+              ownNames.add(exp.name)
+              changed = true
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const allExports = []
+  for (const parsed of moduleMap.values()) {
+    allExports.push(...collectModuleRequestExports(parsed))
+  }
+  return allExports
 }
 
 function walkFiles(dirPath, predicate) {
@@ -608,7 +840,7 @@ function walkFiles(dirPath, predicate) {
 }
 
 /**
- * 收集工程内全部安全/重写台账定义、已落盘底稿覆盖区间及已登记接口标识符
+ * 收集工程内全部安全/重写台账定义、台账侧越界/重号违规、已落盘底稿覆盖区间与已登记接口标识符
  * @param {string} rootDir - 工程根目录
  */
 function collectLedgerState(rootDir) {
@@ -616,13 +848,46 @@ function collectLedgerState(rootDir) {
   const moduleDraftBdAnchors = new Map()
   const registeredApiIdentifiers = new Set()
   const coveredDraftBdRanges = []
+  const ledgerViolations = []
 
-  function mergeDefinitions(defs, intoModuleDraft = false) {
+  // 同级台账内严禁跨文档重号：
+  // 1) checklistScopeAnchors：Phase 0 安全审计底表 + Phase 1 分批底稿 phase1-bd-draft-*.md
+  // 2) handbookScopeAnchors：Phase 4 第 4 册安全活文档 04-*.md + 第 6 册后端重写蓝图 06-*.md
+  const checklistScopeAnchors = new Map()
+  const handbookScopeAnchors = new Map()
+
+  function mergeDefinitions(defs, duplicates, scopeMap, intoModuleDraft = false) {
+    ledgerViolations.push(...duplicates)
     for (const [id, info] of defs.entries()) {
+      const idMatch = /^(?:BD|SEC)-(\d{3})$/.exec(id)
+      const num = idMatch ? Number(idMatch[1]) : 0
+      if (num >= 700) {
+        ledgerViolations.push({
+          rule: 'range-out-of-bounds',
+          file: info.file,
+          line: info.line,
+          match: id,
+          content: `${info.content}（台账锚点编号超出合法上限 001~699）`
+        })
+      }
+
+      if (scopeMap.has(id)) {
+        const first = scopeMap.get(id)
+        ledgerViolations.push({
+          rule: 'duplicate-anchor',
+          file: info.file,
+          line: info.line,
+          match: id,
+          content: `${info.content}（与同级台账 ${first.file}:${first.line} 重号）`
+        })
+      } else {
+        scopeMap.set(id, info)
+      }
+
       if (!allDefinedAnchors.has(id)) {
         allDefinedAnchors.set(id, info)
       }
-      if (intoModuleDraft && /^BD-[1-6]\d{2}$/.test(id) && !moduleDraftBdAnchors.has(id)) {
+      if (intoModuleDraft && /^BD-[1-9]\d{2}$/.test(id) && !moduleDraftBdAnchors.has(id)) {
         moduleDraftBdAnchors.set(id, info)
       }
     }
@@ -637,18 +902,21 @@ function collectLedgerState(rootDir) {
   )
   if (fs.existsSync(phase0AuditPath)) {
     const rel = path.relative(rootDir, phase0AuditPath).replace(/\\/g, '/')
-    const { definitions } = extractDocDefinitionsAndApis(
+    const { definitions, duplicates } = extractDocDefinitionsAndApis(
       fs.readFileSync(phase0AuditPath, 'utf-8'),
       rel
     )
-    mergeDefinitions(definitions, false)
+    mergeDefinitions(definitions, duplicates, checklistScopeAnchors, false)
   }
 
   // 2. Phase 4 第 4 册安全活文档 docs/handbook/04-*.md（兼容单文件或子目录）
   const handbookDir = path.join(rootDir, 'docs', 'handbook')
   if (fs.existsSync(handbookDir)) {
-    for (const entry of fs.readdirSync(handbookDir, { withFileTypes: true })) {
-      if (!entry.name.startsWith('04-')) continue
+    const secEntries = fs
+      .readdirSync(handbookDir, { withFileTypes: true })
+      .filter((e) => e.name.startsWith('04-'))
+      .sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of secEntries) {
       const target = path.join(handbookDir, entry.name)
       const mdFiles = entry.isDirectory()
         ? walkFiles(target, (_f, name) => name.toLowerCase().endsWith('.md'))
@@ -657,8 +925,11 @@ function collectLedgerState(rootDir) {
           : []
       for (const full of mdFiles) {
         const rel = path.relative(rootDir, full).replace(/\\/g, '/')
-        const { definitions } = extractDocDefinitionsAndApis(fs.readFileSync(full, 'utf-8'), rel)
-        mergeDefinitions(definitions, false)
+        const { definitions, duplicates } = extractDocDefinitionsAndApis(
+          fs.readFileSync(full, 'utf-8'),
+          rel
+        )
+        mergeDefinitions(definitions, duplicates, handbookScopeAnchors, false)
       }
     }
   }
@@ -674,12 +945,12 @@ function collectLedgerState(rootDir) {
     for (const entry of draftEntries) {
       const full = path.join(checklistsDir, entry.name)
       const rel = path.relative(rootDir, full).replace(/\\/g, '/')
-      const { definitions, registeredApis } = extractDocDefinitionsAndApis(
+      const { definitions, registeredApis, duplicates } = extractDocDefinitionsAndApis(
         fs.readFileSync(full, 'utf-8'),
         rel,
         { extractApis: true }
       )
-      mergeDefinitions(definitions, true)
+      mergeDefinitions(definitions, duplicates, checklistScopeAnchors, true)
       for (const ident of registeredApis) registeredApiIdentifiers.add(ident)
       coveredDraftBdRanges.push(...inferDraftCoveredRanges(entry.name, definitions.keys()))
     }
@@ -699,12 +970,12 @@ function collectLedgerState(rootDir) {
     }
     for (const full of blueprintFiles.sort()) {
       const rel = path.relative(rootDir, full).replace(/\\/g, '/')
-      const { definitions, registeredApis } = extractDocDefinitionsAndApis(
+      const { definitions, registeredApis, duplicates } = extractDocDefinitionsAndApis(
         fs.readFileSync(full, 'utf-8'),
         rel,
         { extractApis: true }
       )
-      mergeDefinitions(definitions, true)
+      mergeDefinitions(definitions, duplicates, handbookScopeAnchors, true)
       for (const ident of registeredApis) registeredApiIdentifiers.add(ident)
     }
   }
@@ -713,7 +984,8 @@ function collectLedgerState(rootDir) {
     allDefinedAnchors,
     moduleDraftBdAnchors,
     registeredApiIdentifiers,
-    coveredDraftBdRanges
+    coveredDraftBdRanges,
+    ledgerViolations
   }
 }
 
@@ -736,7 +1008,7 @@ export function scanDebtAnchors(rootDir, options = {}) {
   )
 
   const ledger = collectLedgerState(rootDir)
-  const violations = []
+  const violations = [...ledger.ledgerViolations]
   const referencedIds = new Set()
 
   for (const fullPath of sourceFiles) {
@@ -803,22 +1075,22 @@ export function scanDebtAnchors(rootDir, options = {}) {
     )
     scannedApiFileCount = apiFiles.length
 
-    for (const fullPath of apiFiles) {
-      const relPath = path.relative(rootDir, fullPath).replace(/\\/g, '/')
-      const content = fs.readFileSync(fullPath, 'utf-8')
-      const apiExports = extractApiRequestExportsFromSource(content, relPath)
-      extractedApiCount += apiExports.length
+    const apiFileEntries = apiFiles.map((fullPath) => ({
+      file: path.relative(rootDir, fullPath).replace(/\\/g, '/'),
+      content: fs.readFileSync(fullPath, 'utf-8')
+    }))
+    const apiExports = extractApiRequestExportsFromFiles(apiFileEntries)
+    extractedApiCount = apiExports.length
 
-      for (const exp of apiExports) {
-        if (!ledger.registeredApiIdentifiers.has(exp.name)) {
-          violations.push({
-            rule: 'unregistered-api',
-            file: exp.file,
-            line: exp.line,
-            match: exp.name,
-            content: exp.content
-          })
-        }
+    for (const exp of apiExports) {
+      if (!ledger.registeredApiIdentifiers.has(exp.name)) {
+        violations.push({
+          rule: 'unregistered-api',
+          file: exp.file,
+          line: exp.line,
+          match: exp.name,
+          content: exp.content
+        })
       }
     }
   }

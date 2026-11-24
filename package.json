@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
+    "build:vite": "vite build",
     "build:gray": "vue-tsc -b && vite build --base=/next/",
     "preview": "vite preview",
     "preview:gray": "node scripts/preview-gray-next.mjs",
@@ -26,10 +27,11 @@
     "format": "prettier --write .",
     "check:colors": "node scripts/check-hardcoded-colors.mjs",
     "check:hardening": "node scripts/check-hardening-gates.mjs",
+    "check:anchors": "node scripts/check-debt-anchors.mjs --strict",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "api:gen": "node scripts/gen-api-types.mjs",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:colors && pnpm check:hardening && pnpm test:unit && pnpm build"
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm check:colors && pnpm check:hardening && pnpm check:anchors && pnpm test:unit && pnpm build:vite"
   },
   "dependencies": {
     "@element-plus/icons-vue": "2.3.2",

@@ -7,10 +7,19 @@ import {
   scanInlineDialogs,
   scanRawVHtml,
   scanGateBypass,
+  scanApiUnknown,
+  scanTestCasts,
+  scanOaApiTamper,
+  computeOaApiSha256,
   scanFileContent,
   scanProjectHardening,
   OA_API_RELATIVE_PATH,
-  WEAK_TYPE_SCOPE_PREFIXES
+  OA_API_GENERATED_BANNER,
+  OA_API_EXPECTED_SHA256,
+  WEAK_TYPE_SCOPE_PREFIXES,
+  API_UNKNOWN_SCOPE_PREFIX,
+  TEST_CAST_EXEMPT_PREFIXES,
+  TEST_CAST_EXEMPT_FILES
 } from '../../scripts/check-hardening-gates.mjs'
 import type { HardeningViolation } from '../../scripts/check-hardening-gates.mjs'
 
@@ -422,8 +431,12 @@ describe('T-0071 scanProjectHardening：临时工程四规则聚合', () => {
       // src/core/ 规则 1 豁免：同款 Record<string, unknown> 不应报
       fs.writeFileSync(allowedFile, 'const payload: Record<string, unknown> = {}', 'utf-8')
       fs.writeFileSync(cleanFile, 'export const ok = true', 'utf-8')
-      // 自动生成接口类型文件与 .d.ts 声明文件均不纳入扫描集
-      fs.writeFileSync(oaApiFile, '// eslint-disable', 'utf-8')
+      // 自动生成接口类型文件（合法未篡改快照）与 .d.ts 声明文件均不计入 src 源码 scannedCount
+      const validOaApiContent = fs.readFileSync(
+        path.join(process.cwd(), OA_API_RELATIVE_PATH),
+        'utf-8'
+      )
+      fs.writeFileSync(oaApiFile, validOaApiContent, 'utf-8')
       fs.writeFileSync(dtsFile, '/* eslint-disable */', 'utf-8')
 
       const { violations, scannedCount } = scanProjectHardening(path.join(tempDir, 'src'), tempDir)
@@ -506,10 +519,333 @@ describe('T-0071 scanFileContent：声明文件与按路径聚合行为', () => 
   })
 })
 
-describe('T-0071 真仓回归锚点：src/ 全仓零违规', () => {
+describe('T-0081 规则 5 api-unknown：接口层弱响应类型与裸调用清零', () => {
+  const apiFile = 'src/api/demo/demo.ts'
+
+  it('反例 1：Promise<unknown> 与 ApiResult<unknown> 均精准拦截', () => {
+    const content = [
+      'export function fetchA(): Promise<unknown> { return http.get<string>("/a") }',
+      'export type BadRes = ApiResult<unknown>',
+      'export function fetchB(): Promise<ApiResult<unknown>> { return http.get<ApiResult<string>>("/b") }'
+    ].join('\n')
+
+    const violations = scanApiUnknown(content, apiFile)
+    expectOnlyRule(violations, 'api-unknown', 3)
+    expect(violations.map((item) => ({ line: item.line, match: item.match }))).toEqual([
+      { line: 1, match: 'Promise<unknown>' },
+      { line: 2, match: 'ApiResult<unknown>' },
+      { line: 3, match: 'ApiResult<unknown>' }
+    ])
+  })
+
+  it('反例 2：http/httpClient.(get|post|put|delete|request)<unknown>(、uploadFiles<unknown>(、requestPreserving<unknown>( 全拦截', () => {
+    const content = [
+      'http.get<unknown>("/a")',
+      'http.post<unknown>("/b", {})',
+      'http.put<unknown>("/c", {})',
+      'http.delete<unknown>("/d")',
+      'http.request<unknown>({ url: "/e" })',
+      'httpClient.request<unknown>({ url: "/g" })',
+      'uploadFiles<unknown>("/upload", files)',
+      'requestPreserving<unknown>({ url: "/f" })'
+    ].join('\n')
+
+    const violations = scanApiUnknown(content, apiFile)
+    expectOnlyRule(violations, 'api-unknown', 8)
+    expect(violations.map((item) => item.match)).toEqual([
+      'http.get<unknown>(',
+      'http.post<unknown>(',
+      'http.put<unknown>(',
+      'http.delete<unknown>(',
+      'http.request<unknown>(',
+      'httpClient.request<unknown>(',
+      'uploadFiles<unknown>(',
+      'requestPreserving<unknown>('
+    ])
+  })
+
+  it('反例 3：未传 <T> 泛型参数的裸 http/httpClient.*( / uploadFiles( / requestPreserving( 调用全拦截', () => {
+    const content = [
+      'http.get("/a")',
+      'http.post("/b", {})',
+      'http.put("/c", {})',
+      'http.delete("/d")',
+      'http.request({ url: "/e" })',
+      'httpClient.get("/g")',
+      'uploadFiles("/upload", files)',
+      'requestPreserving({ url: "/f" })'
+    ].join('\n')
+
+    const violations = scanApiUnknown(content, apiFile)
+    expectOnlyRule(violations, 'api-unknown', 8)
+    expect(violations.map((item) => item.match)).toEqual([
+      'http.get(',
+      'http.post(',
+      'http.put(',
+      'http.delete(',
+      'http.request(',
+      'httpClient.get(',
+      'uploadFiles(',
+      'requestPreserving('
+    ])
+  })
+
+  it('防吞行：字符串中的 "**/oa/**" 不会触发假块注释吞掉后续裸调用', () => {
+    const content = [
+      'const pattern = "**/oa/**"',
+      'export const load = () => http.get("/real")'
+    ].join('\n')
+
+    const violations = scanApiUnknown(content, apiFile)
+    expectOnlyRule(violations, 'api-unknown', 1)
+    expect(violations[0].line).toBe(2)
+    expect(violations[0].match).toBe('http.get(')
+  })
+
+  it('正例：显式强类型调用、注释/字符串字面量与辅助函数 raw: unknown 均放行', () => {
+    const content = [
+      '// http.get("/commented") Promise<unknown>',
+      '/* uploadFiles("/commented") ApiResult<unknown> */',
+      'const doc = "http.post(\'/literal\') Promise<unknown>"',
+      'interface UserDto { id: number }',
+      'export function normalize(raw: unknown): string { return String(raw ?? "") }',
+      'export const getUser = (): Promise<UserDto> => http.get<UserDto>("/user")',
+      'export const saveUser = (): Promise<void> => http.post<void>("/user", {})',
+      'export const putUser = () => http.put<UserDto>("/user", {})',
+      'export const delUser = () => http.delete<void>("/user")',
+      'export const reqUser = () => http.request<ApiResult<UserDto>>({ url: "/user" })',
+      'export const reqClient = () => httpClient.request<ApiResult<UserDto>>({ url: "/user" })',
+      'export const up = () => uploadFiles<string[]>("/upload", [])',
+      'export const keep = () => requestPreserving<UserDto>({ url: "/keep" })'
+    ].join('\n')
+
+    expect(scanApiUnknown(content, apiFile)).toEqual([])
+  })
+
+  it('作用域：仅 src/api/** 生效；src/modules/**、src/core/**、tests/** 与 *.d.ts 豁免', () => {
+    const bad = 'export const x = () => http.get("/x")'
+
+    expect(API_UNKNOWN_SCOPE_PREFIX).toBe('src/api/')
+    expect(scanApiUnknown(bad, 'src/api/oa/demo.ts')).toHaveLength(1)
+    for (const exemptFile of [
+      'src/modules/demo/index.ts',
+      'src/core/http/index.ts',
+      'tests/unit/api-demo.spec.ts',
+      'src/api/demo.d.ts'
+    ]) {
+      expect(scanApiUnknown(bad, exemptFile)).toEqual([])
+    }
+  })
+})
+
+describe('T-0081 规则 6 test-cast：tests/** 暴力强转与 any 注解清零', () => {
+  const testFile = 'tests/unit/demo/sample.spec.ts'
+
+  it('反例 1：as any / as unknown as / (x as unknown) as T / as never / : any / any[] / Array<any> 全部精准命中', () => {
+    const content = [
+      'const a = raw as any',
+      'const b = raw as unknown as { id: number }',
+      'const c = (raw as unknown) as { id: number }',
+      'const d = raw as never',
+      'const e: any = 1',
+      'const f: any[] = []',
+      'const g: Array<any> = []'
+    ].join('\n')
+
+    const violations = scanTestCasts(content, testFile)
+    expectOnlyRule(violations, 'test-cast', 7)
+    expect(violations.map((item) => ({ line: item.line, match: item.match }))).toEqual([
+      { line: 1, match: 'as any' },
+      { line: 2, match: 'as unknown as' },
+      { line: 3, match: 'as unknown as' },
+      { line: 4, match: 'as never' },
+      { line: 5, match: ': any' },
+      { line: 6, match: 'any[]' },
+      { line: 7, match: 'any' }
+    ])
+  })
+
+  it('防吞行 1：Playwright glob "**/oa/**" 后紧跟 as unknown as 不吞行、全量拦截', () => {
+    const content = [
+      'await page.route("**/oa/**", (route) => route.continue())',
+      'const sawShell = Boolean((window as unknown as Record<string, boolean>).__sawAppShell)',
+      'const sawMark = Boolean((window as unknown as Record<string, boolean>).__sawWatermark)'
+    ].join('\n')
+
+    const violations = scanTestCasts(content, 'tests/e2e/sample.spec.ts')
+    expectOnlyRule(violations, 'test-cast', 2)
+    expect(violations.map((item) => ({ line: item.line, match: item.match }))).toEqual([
+      { line: 2, match: 'as unknown as' },
+      { line: 3, match: 'as unknown as' }
+    ])
+  })
+
+  it('防漏扫 2：单测字符串内的 "<!--" 绝不触发 HTML 注释状态机导致后续 as any 漏扫', () => {
+    const content = [
+      'const htmlSnippet = "<!-- <div>unclosed html comment in string"',
+      'const leaked = payload as any',
+      'const alsoLeaked = payload as never'
+    ].join('\n')
+
+    const violations = scanTestCasts(content, testFile)
+    expectOnlyRule(violations, 'test-cast', 2)
+    expect(violations.map((item) => ({ line: item.line, match: item.match }))).toEqual([
+      { line: 2, match: 'as any' },
+      { line: 3, match: 'as never' }
+    ])
+  })
+
+  it('正例：expect.any(...)、注释/字符串字面量与合法单次类型收窄均不误报', () => {
+    const content = [
+      '// const ignored = raw as any',
+      '/* const ignored2 = raw as unknown as Foo */',
+      'const text = "raw as never; const x: any = 1"',
+      'expect(payload).toEqual({ id: expect.any(Number), name: expect.any(String) })',
+      'const widened = payload as unknown',
+      'const narrowed = payload as { id: number }',
+      'try { run() } catch (err: unknown) { expect(err).toBeDefined() }'
+    ].join('\n')
+
+    expect(scanTestCasts(content, testFile)).toEqual([])
+  })
+
+  it('白名单精确边界：仅放行 tests/helpers/** 与 2 份门禁自测文件，严禁扩大', () => {
+    const bad = 'const bad = raw as unknown as { id: number }'
+
+    expect(TEST_CAST_EXEMPT_PREFIXES).toEqual(['tests/helpers/'])
+    expect(TEST_CAST_EXEMPT_FILES).toEqual([
+      'tests/unit/hardening-gates.spec.ts',
+      'tests/unit/flow/flow-field-grid-gate.spec.ts'
+    ])
+
+    for (const allowedFile of [
+      'tests/helpers/api-mocks.ts',
+      'tests/helpers/nested/dom-bridge.ts',
+      'D:\\repo\\tests\\helpers\\api-mocks.ts',
+      'tests/unit/hardening-gates.spec.ts',
+      'tests/unit/flow/flow-field-grid-gate.spec.ts',
+      'src/modules/demo/not-test.ts'
+    ]) {
+      expect(scanTestCasts(bad, allowedFile)).toEqual([])
+    }
+
+    for (const blockedFile of [
+      'tests/unit/other.spec.ts',
+      'tests/e2e/other.spec.ts',
+      'tests/helpers-fake/bridge.ts',
+      'tests/unit/hardening-gates-extra.spec.ts'
+    ]) {
+      expectOnlyRule(scanTestCasts(bad, blockedFile), 'test-cast', 1)
+    }
+  })
+})
+
+describe('T-0081 规则 7 oa-api-tamper：oa-api.ts 横幅与 SHA-256 防篡改', () => {
+  const realOaApiContent = fs.readFileSync(path.join(process.cwd(), OA_API_RELATIVE_PATH), 'utf-8')
+
+  it('正例：真实 src/types/api/oa-api.ts（LF 与 CRLF 换行）均通过横幅与 SHA-256 校验', () => {
+    const lfContent = realOaApiContent.replace(/\r\n/g, '\n')
+    const crlfContent = lfContent.replace(/\n/g, '\r\n')
+
+    expect(lfContent.startsWith(OA_API_GENERATED_BANNER)).toBe(true)
+    expect(computeOaApiSha256(lfContent)).toBe(OA_API_EXPECTED_SHA256)
+    expect(computeOaApiSha256(crlfContent)).toBe(OA_API_EXPECTED_SHA256)
+    expect(scanOaApiTamper(lfContent)).toEqual([])
+    expect(scanOaApiTamper(crlfContent)).toEqual([])
+  })
+
+  it('反例 1：保留横幅但手工追加代码 -> 触发 sha256-mismatch', () => {
+    const tampered = `${realOaApiContent}\nexport type ManualBackdoor = Record<string, unknown>\n`
+    const violations = scanOaApiTamper(tampered)
+
+    expectOnlyRule(violations, 'oa-api-tamper', 1)
+    expect(violations[0].match).toMatch(/^sha256-mismatch:[a-f0-9]{12}$/)
+  })
+
+  it('反例 2：删改自动生成横幅 -> 触发 missing-generated-banner 与 sha256-mismatch', () => {
+    const tampered = '// eslint-disable\nexport type paths = Record<string, never>\n'
+    const violations = scanOaApiTamper(tampered)
+
+    expectOnlyRule(violations, 'oa-api-tamper', 2)
+    expect(violations.map((item) => item.match)[0]).toBe('missing-generated-banner')
+    expect(violations.map((item) => item.match)[1]).toMatch(/^sha256-mismatch:/)
+  })
+
+  it('作用域：非 oa-api.ts 的 src/ 文件直接返回 []', () => {
+    expect(scanOaApiTamper('export const a = 1', 'src/modules/demo/a.ts')).toEqual([])
+  })
+})
+
+describe('T-0081 scanProjectHardening：临时工程七规则聚合（含 tests/ 与 oa-api.ts 篡改）', () => {
+  it('同步检出 api-unknown、test-cast 与 oa-api-tamper，且 oa-api.ts 保持规则 1/4 豁免、白名单测试文件豁免', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oa-hardening-t0081-'))
+    try {
+      const apiBad = path.join(tempDir, 'src', 'api', 'demo.ts')
+      const oaApi = path.join(tempDir, 'src', 'types', 'api', 'oa-api.ts')
+      const testBad = path.join(tempDir, 'tests', 'unit', 'bad.spec.ts')
+      const testHelper = path.join(tempDir, 'tests', 'helpers', 'bridge.ts')
+      const gateSelfTest = path.join(tempDir, 'tests', 'unit', 'hardening-gates.spec.ts')
+      const flowGateSelfTest = path.join(
+        tempDir,
+        'tests',
+        'unit',
+        'flow',
+        'flow-field-grid-gate.spec.ts'
+      )
+
+      for (const file of [apiBad, oaApi, testBad, testHelper, gateSelfTest, flowGateSelfTest]) {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+      }
+
+      fs.writeFileSync(apiBad, 'export const load = () => http.get("/demo")', 'utf-8')
+      // 含门禁绕过指令与弱类型，验证规则 1/4 仍对 oa-api.ts 豁免，但规则 7 精准拦截篡改
+      fs.writeFileSync(
+        oaApi,
+        '// eslint-disable\nexport type Hack = Record<string, unknown>\n',
+        'utf-8'
+      )
+      fs.writeFileSync(
+        testBad,
+        [
+          'const glob = "**/oa/**"',
+          'const html = "<!--"',
+          'const x = raw as unknown as { id: number }',
+          'const y = raw as any'
+        ].join('\n'),
+        'utf-8'
+      )
+      fs.writeFileSync(testHelper, 'export const bridge = (x: unknown) => x as any', 'utf-8')
+      fs.writeFileSync(gateSelfTest, 'const sample = raw as never', 'utf-8')
+      fs.writeFileSync(flowGateSelfTest, 'const sample: any = 1', 'utf-8')
+
+      const { violations, scannedCount } = scanProjectHardening(path.join(tempDir, 'src'), tempDir)
+
+      // 计入 src/api/demo.ts + tests/unit/bad.spec.ts 共 2 个有效扫描文件
+      expect(scannedCount).toBe(2)
+
+      const apiViolations = violations.filter((item) => item.rule === 'api-unknown')
+      const testViolations = violations.filter((item) => item.rule === 'test-cast')
+      const tamperViolations = violations.filter((item) => item.rule === 'oa-api-tamper')
+
+      expect(apiViolations).toHaveLength(1)
+      expect(testViolations).toHaveLength(2)
+      expect(tamperViolations).toHaveLength(2)
+      // oa-api.ts 不触发 gate-bypass 或 weak-type
+      expect(violations.filter((item) => item.rule === 'gate-bypass')).toEqual([])
+      expect(violations.filter((item) => item.rule === 'weak-type')).toEqual([])
+      // 白名单文件均不触发 test-cast
+      expect(
+        testViolations.every((item) => normalizePath(item.file).includes('tests/unit/bad.spec.ts'))
+      ).toBe(true)
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('T-0071 / T-0081 真仓回归锚点：src/ + tests/ + oa-api.ts 全仓零违规', () => {
   it('scanProjectHardening(真实 src) 返回 [] 且扫描文件数 > 1000', () => {
-    // Vitest 以 Worktree 根为 cwd；main @ e101b4f 基线实测 1394 个源码文件
-    // （已排除自动生成的 src/types/api/oa-api.ts 与全部 *.d.ts 声明文件）
+    // Vitest 以 Worktree 根为 cwd；全仓覆盖 src/（规则 1～5）、tests/（规则 6）与 oa-api.ts（规则 7）
     const repoRoot = process.cwd()
     const { violations, scannedCount } = scanProjectHardening(path.join(repoRoot, 'src'), repoRoot)
 

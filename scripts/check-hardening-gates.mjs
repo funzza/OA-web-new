@@ -1,7 +1,9 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 
 /** 参与防回退扫描的源码扩展名 */
 export const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.vue', '.js', '.jsx']
@@ -9,8 +11,36 @@ export const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.vue', '.js', '.jsx']
 /** 规则 1（weak-type）作用域前缀：仅业务模块与接口层 */
 export const WEAK_TYPE_SCOPE_PREFIXES = ['src/modules/', 'src/api/']
 
-/** 自动生成的接口类型文件：不纳入扫描集，规则 1 / 规则 4 永久豁免 */
+/** 规则 5（api-unknown）作用域前缀：仅接口层 */
+export const API_UNKNOWN_SCOPE_PREFIX = 'src/api/'
+
+/** 规则 6（test-cast）白名单目录前缀：仅底层测试环境桥接辅助库 */
+export const TEST_CAST_EXEMPT_PREFIXES = ['tests/helpers/']
+
+/** 规则 6（test-cast）白名单文件：仅 2 份门禁自测反例文件，严禁扩大 */
+export const TEST_CAST_EXEMPT_FILES = [
+  'tests/unit/hardening-gates.spec.ts',
+  'tests/unit/flow/flow-field-grid-gate.spec.ts'
+]
+
+/** 自动生成的接口类型文件：规则 1 / 规则 4 豁免，由规则 7 防篡改守卫 */
 export const OA_API_RELATIVE_PATH = 'src/types/api/oa-api.ts'
+
+/** 规则 7（oa-api-tamper）：自动生成接口类型文件首部横幅 */
+export const OA_API_GENERATED_BANNER = `/**
+ * 自动生成的 OpenAPI / Swagger 类型定义文件
+ * 本文件由 \`pnpm api:gen\` 自动生成，严禁手工修改。
+ */`
+
+/** 规则 7（oa-api-tamper）：src/types/api/oa-api.ts 归一 LF 后的预期 SHA-256 指纹 */
+export const OA_API_EXPECTED_SHA256 =
+  '1889b5576a6ed6f7bf0741db97408d2c725f9ccd4249fd8f411bf2f38f649a74'
+
+/** 规则 5：受监管的 http 客户端对象、方法、直调函数与响应泛型名 */
+const API_HTTP_CLIENTS = new Set(['http', 'httpClient'])
+const API_HTTP_METHODS = new Set(['get', 'post', 'put', 'delete', 'request'])
+const API_DIRECT_CALLS = new Set(['uploadFiles', 'requestPreserving'])
+const API_UNKNOWN_TYPE_NAMES = new Set(['Promise', 'ApiResult'])
 
 /** 规则 1：伪类型与暴力强转（逐条精确匹配） */
 const WEAK_TYPE_PATTERNS = [
@@ -355,7 +385,312 @@ export function scanGateBypass(content, filePath = 'anonymous') {
 }
 
 /**
- * 按已归一的项目相对路径聚合四类规则
+ * 将任意文件路径归一为以 tests/ 开头的项目相对路径；无法识别时返回 null
+ * @param {string} filePath - 原始文件路径
+ * @returns {string | null} tests 相对路径
+ */
+function toTestRelativePath(filePath) {
+  const normalized = String(filePath).replace(/\\/g, '/').replace(/^\.\//, '')
+  const markerIndex = normalized.lastIndexOf('/tests/')
+  if (markerIndex !== -1) return normalized.slice(markerIndex + 1)
+  if (normalized.startsWith('tests/')) return normalized
+  return null
+}
+
+/**
+ * 根据扩展名确定 TypeScript 解析器 ScriptKind
+ * @param {string} filePath - 文件路径
+ * @returns {import('typescript').ScriptKind}
+ */
+function resolveScriptKind(filePath) {
+  const ext = path.extname(String(filePath)).toLowerCase()
+  if (ext === '.tsx') return ts.ScriptKind.TSX
+  if (ext === '.jsx') return ts.ScriptKind.JSX
+  if (ext === '.js' || ext === '.mjs' || ext === '.cjs') return ts.ScriptKind.JS
+  return ts.ScriptKind.TS
+}
+
+/**
+ * 读取类型引用节点的类型名称（支持 Identifier 与 QualifiedName）
+ * @param {import('typescript').EntityName} typeName - AST 类型名节点
+ * @returns {string}
+ */
+function getTypeNameText(typeName) {
+  if (ts.isIdentifier(typeName)) return typeName.text
+  if (ts.isQualifiedName(typeName)) return typeName.right.text
+  return ''
+}
+
+/**
+ * 判断文件是否处于规则 5（api-unknown）作用域（src/api/**）
+ * 无项目路径信息时按全量规则扫描，供纯函数直测
+ * @param {string} filePath - 文件路径
+ * @returns {boolean}
+ */
+function isApiUnknownScope(filePath) {
+  const normalized = String(filePath).replace(/\\/g, '/').toLowerCase()
+  if (normalized.endsWith('.d.ts') || normalized.endsWith('.vue')) return false
+  const projectPath = toProjectRelativePath(filePath)
+  if (projectPath !== null) return projectPath.startsWith(API_UNKNOWN_SCOPE_PREFIX)
+  if (toTestRelativePath(filePath) !== null) return false
+  return true
+}
+
+/**
+ * 判断相对路径是否属于规则 6（test-cast）待扫测试文件（排除白名单）
+ * @param {string} relPath - 项目相对路径
+ * @returns {boolean}
+ */
+function isTestCastTargetRelativePath(relPath) {
+  const normalized = String(relPath).replace(/\\/g, '/')
+  const lower = normalized.toLowerCase()
+  if (lower.endsWith('.d.ts') || lower.endsWith('.vue')) return false
+  if (!normalized.startsWith('tests/')) return false
+  if (TEST_CAST_EXEMPT_PREFIXES.some((prefix) => normalized.startsWith(prefix))) return false
+  if (TEST_CAST_EXEMPT_FILES.includes(normalized)) return false
+  return true
+}
+
+/**
+ * 判断任意路径是否处于规则 6（test-cast）作用域
+ * 无项目路径信息时按全量规则扫描，供纯函数直测
+ * @param {string} filePath - 文件路径
+ * @returns {boolean}
+ */
+function isTestCastScope(filePath) {
+  const normalized = String(filePath).replace(/\\/g, '/').toLowerCase()
+  if (normalized.endsWith('.d.ts') || normalized.endsWith('.vue')) return false
+  if (toProjectRelativePath(filePath) !== null) return false
+  const testPath = toTestRelativePath(filePath)
+  if (testPath !== null) return isTestCastTargetRelativePath(testPath)
+  return true
+}
+
+/**
+ * 基于 TypeScript AST 收集规则 5（api-unknown）违规
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectApiUnknownViolations(content, filePath) {
+  const violations = []
+  const lines = content.split(/\r?\n/)
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    resolveScriptKind(filePath)
+  )
+
+  function pushViolation(pos, match) {
+    const line = sourceFile.getLineAndCharacterOfPosition(pos).line + 1
+    violations.push({
+      rule: 'api-unknown',
+      file: filePath,
+      line,
+      match,
+      content: (lines[line - 1] ?? '').trim()
+    })
+  }
+
+  function visit(node) {
+    if (ts.isTypeReferenceNode(node)) {
+      const typeName = getTypeNameText(node.typeName)
+      if (
+        API_UNKNOWN_TYPE_NAMES.has(typeName) &&
+        node.typeArguments?.some((arg) => arg.kind === ts.SyntaxKind.UnknownKeyword)
+      ) {
+        pushViolation(node.getStart(sourceFile), `${typeName}<unknown>`)
+      }
+    } else if (ts.isCallExpression(node)) {
+      let callName = null
+      const expr = node.expression
+      if (
+        ts.isPropertyAccessExpression(expr) &&
+        ts.isIdentifier(expr.expression) &&
+        API_HTTP_CLIENTS.has(expr.expression.text) &&
+        API_HTTP_METHODS.has(expr.name.text)
+      ) {
+        callName = `${expr.expression.text}.${expr.name.text}`
+      } else if (
+        ts.isElementAccessExpression(expr) &&
+        ts.isIdentifier(expr.expression) &&
+        API_HTTP_CLIENTS.has(expr.expression.text) &&
+        ts.isStringLiteral(expr.argumentExpression) &&
+        API_HTTP_METHODS.has(expr.argumentExpression.text)
+      ) {
+        callName = `${expr.expression.text}.${expr.argumentExpression.text}`
+      } else if (ts.isIdentifier(expr) && API_DIRECT_CALLS.has(expr.text)) {
+        callName = expr.text
+      }
+
+      if (callName !== null) {
+        const typeArgs = node.typeArguments
+        if (!typeArgs || typeArgs.length === 0) {
+          pushViolation(node.getStart(sourceFile), `${callName}(`)
+        } else if (typeArgs.some((arg) => arg.kind === ts.SyntaxKind.UnknownKeyword)) {
+          pushViolation(node.getStart(sourceFile), `${callName}<unknown>(`)
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return violations
+}
+
+/**
+ * 扫描接口层弱响应类型与裸调用（规则 5，仅 src/api/**）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanApiUnknown(content, filePath = 'anonymous') {
+  if (!isApiUnknownScope(filePath)) return []
+  return collectApiUnknownViolations(content, filePath)
+}
+
+/**
+ * 基于 TypeScript AST 收集规则 6（test-cast）违规
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectTestCastViolations(content, filePath) {
+  const violations = []
+  const lines = content.split(/\r?\n/)
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    resolveScriptKind(filePath)
+  )
+
+  function pushViolation(pos, match) {
+    const line = sourceFile.getLineAndCharacterOfPosition(pos).line + 1
+    violations.push({
+      rule: 'test-cast',
+      file: filePath,
+      line,
+      match,
+      content: (lines[line - 1] ?? '').trim()
+    })
+  }
+
+  function visit(node) {
+    if (ts.isAsExpression(node)) {
+      let inner = node.expression
+      while (ts.isParenthesizedExpression(inner)) {
+        inner = inner.expression
+      }
+      if (ts.isAsExpression(inner) && inner.type.kind === ts.SyntaxKind.UnknownKeyword) {
+        pushViolation(inner.type.getStart(sourceFile), 'as unknown as')
+      } else if (node.type.kind === ts.SyntaxKind.AnyKeyword) {
+        pushViolation(node.type.getStart(sourceFile), 'as any')
+      } else if (node.type.kind === ts.SyntaxKind.NeverKeyword) {
+        pushViolation(node.type.getStart(sourceFile), 'as never')
+      }
+    } else if (node.kind === ts.SyntaxKind.AnyKeyword) {
+      const isAsAnyType = node.parent && ts.isAsExpression(node.parent) && node.parent.type === node
+      if (!isAsAnyType) {
+        let match = 'any'
+        if (node.parent && ts.isArrayTypeNode(node.parent) && node.parent.elementType === node) {
+          match = 'any[]'
+        } else if (
+          node.parent &&
+          (ts.isVariableDeclaration(node.parent) ||
+            ts.isParameter(node.parent) ||
+            ts.isPropertySignature(node.parent) ||
+            ts.isPropertyDeclaration(node.parent) ||
+            ts.isFunctionLike(node.parent))
+        ) {
+          match = ': any'
+        }
+        pushViolation(node.getStart(sourceFile), match)
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return violations
+}
+
+/**
+ * 扫描测试目录暴力强转与 any 注解（规则 6，仅 tests/**，白名单仅限 helpers 与 2 份门禁自测文件）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanTestCasts(content, filePath = 'anonymous') {
+  if (!isTestCastScope(filePath)) return []
+  return collectTestCastViolations(content, filePath)
+}
+
+/**
+ * 计算 oa-api.ts 归一 LF 后的 SHA-256 指纹
+ * @param {string} content - 文件内容
+ * @returns {string} 64 位小写十六进制 SHA-256 指纹
+ */
+export function computeOaApiSha256(content) {
+  const normalized = String(content).replace(/\r\n/g, '\n')
+  return crypto.createHash('sha256').update(normalized, 'utf8').digest('hex')
+}
+
+/**
+ * 收集规则 7（oa-api-tamper）违规：校验首部自动生成横幅与 SHA-256 指纹
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectOaApiTamperViolations(content, filePath) {
+  const violations = []
+  const normalized = String(content).replace(/\r\n/g, '\n')
+  const lines = normalized.split('\n')
+
+  if (!normalized.startsWith(OA_API_GENERATED_BANNER)) {
+    violations.push({
+      rule: 'oa-api-tamper',
+      file: filePath,
+      line: 1,
+      match: 'missing-generated-banner',
+      content: (lines[0] ?? '').trim()
+    })
+  }
+
+  const actualSha256 = computeOaApiSha256(normalized)
+  if (actualSha256 !== OA_API_EXPECTED_SHA256) {
+    violations.push({
+      rule: 'oa-api-tamper',
+      file: filePath,
+      line: 1,
+      match: `sha256-mismatch:${actualSha256.slice(0, 12)}`,
+      content: `expected=${OA_API_EXPECTED_SHA256.slice(0, 12)} actual=${actualSha256.slice(0, 12)}`
+    })
+  }
+
+  return violations
+}
+
+/**
+ * 扫描自动生成接口类型文件是否被手工篡改（规则 7，仅 src/types/api/oa-api.ts）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanOaApiTamper(content, filePath = OA_API_RELATIVE_PATH) {
+  const projectPath = toProjectRelativePath(filePath)
+  if (projectPath !== null && projectPath !== OA_API_RELATIVE_PATH) return []
+  return collectOaApiTamperViolations(content, filePath)
+}
+
+/**
+ * 按已归一的项目相对路径聚合防回退规则（规则 1～7）
  * @param {string} content - 文件内容
  * @param {string} filePath - 对外展示的文件路径
  * @param {string} scopePath - 用于作用域判断的项目相对路径
@@ -365,10 +700,27 @@ function scanFileContentWithScope(content, filePath, scopePath) {
   const normalizedScope = String(scopePath).replace(/\\/g, '/')
   const violations = []
 
+  if (normalizedScope === OA_API_RELATIVE_PATH) {
+    return collectOaApiTamperViolations(content, filePath)
+  }
+
+  if (normalizedScope.startsWith('tests/')) {
+    if (isTestCastTargetRelativePath(normalizedScope)) {
+      violations.push(...collectTestCastViolations(content, filePath))
+    }
+    return violations
+  }
+
   if (WEAK_TYPE_SCOPE_PREFIXES.some((prefix) => normalizedScope.startsWith(prefix))) {
     violations.push(...collectWeakTypeViolations(content, filePath))
   }
-  if (!normalizedScope.startsWith('src/') || normalizedScope === OA_API_RELATIVE_PATH) {
+  if (
+    normalizedScope.startsWith(API_UNKNOWN_SCOPE_PREFIX) &&
+    !normalizedScope.toLowerCase().endsWith('.vue')
+  ) {
+    violations.push(...collectApiUnknownViolations(content, filePath))
+  }
+  if (!normalizedScope.startsWith('src/')) {
     return violations
   }
 
@@ -382,7 +734,7 @@ function scanFileContentWithScope(content, filePath, scopePath) {
 }
 
 /**
- * 按文件路径作用域聚合四类规则
+ * 按文件路径作用域聚合防回退规则（规则 1～7）
  * @param {string} content - 文件内容
  * @param {string} filePath - 文件路径
  * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
@@ -392,18 +744,23 @@ export function scanFileContent(content, filePath = 'anonymous') {
   if (String(filePath).replace(/\\/g, '/').toLowerCase().endsWith('.d.ts')) return []
 
   const projectPath = toProjectRelativePath(filePath)
-
-  // 无项目路径信息（匿名内容/临时目录等）：按完整规则集扫描，供纯函数直测
-  if (projectPath === null) {
-    return [
-      ...collectWeakTypeViolations(content, filePath),
-      ...collectInlineDialogViolations(content, filePath),
-      ...collectRawVHtmlViolations(content, filePath),
-      ...collectGateBypassViolations(content, filePath)
-    ]
+  if (projectPath !== null) {
+    return scanFileContentWithScope(content, filePath, projectPath)
   }
 
-  return scanFileContentWithScope(content, filePath, projectPath)
+  const testPath = toTestRelativePath(filePath)
+  if (testPath !== null) {
+    return scanFileContentWithScope(content, filePath, testPath)
+  }
+
+  // 无项目路径信息（匿名内容/临时目录等）：按规则 1～5 扫描，供纯函数直测
+  return [
+    ...collectWeakTypeViolations(content, filePath),
+    ...collectInlineDialogViolations(content, filePath),
+    ...collectRawVHtmlViolations(content, filePath),
+    ...collectGateBypassViolations(content, filePath),
+    ...collectApiUnknownViolations(content, filePath)
+  ]
 }
 
 /**
@@ -438,26 +795,55 @@ function walkSourceFiles(targetDir) {
 }
 
 /**
- * 扫描指定目录下的四项防回退门禁
- * @param {string} targetDir - 扫描目录
+ * 扫描指定工程的七项防回退门禁（src/**、tests/** 与 oa-api.ts）
+ * @param {string} targetDir - 源码扫描目录（通常为 src）
  * @param {string} rootDir - 工程根目录
  * @returns {{ violations: Array<{ rule: string, file: string, line: number, match: string, content: string }>, scannedCount: number }}
  */
 export function scanProjectHardening(targetDir, rootDir = path.resolve(targetDir, '..')) {
+  if (!fs.existsSync(targetDir)) {
+    return { violations: [], scannedCount: 0 }
+  }
+
   const violations = []
+  const resolvedTargetDir = path.resolve(targetDir)
+  const resolvedRootDir = path.resolve(rootDir)
   const sourceFiles = walkSourceFiles(targetDir).filter((fullPath) => {
-    const relFromRoot = path.relative(rootDir, fullPath).replace(/\\/g, '/')
+    const relFromRoot = path.relative(resolvedRootDir, fullPath).replace(/\\/g, '/')
     return relFromRoot !== OA_API_RELATIVE_PATH
   })
 
   for (const fullPath of sourceFiles) {
     const content = fs.readFileSync(fullPath, 'utf-8')
     const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
-    const relFromRoot = path.relative(rootDir, fullPath).replace(/\\/g, '/')
+    const relFromRoot = path.relative(resolvedRootDir, fullPath).replace(/\\/g, '/')
     violations.push(...scanFileContentWithScope(content, relPath, relFromRoot))
   }
 
-  return { violations, scannedCount: sourceFiles.length }
+  // 规则 7：校验 src/types/api/oa-api.ts 首部横幅与 SHA-256 指纹
+  const oaApiFullPath = path.resolve(resolvedRootDir, OA_API_RELATIVE_PATH)
+  if (fs.existsSync(oaApiFullPath)) {
+    const oaApiContent = fs.readFileSync(oaApiFullPath, 'utf-8')
+    const oaApiRelPath = path.relative(process.cwd(), oaApiFullPath).replace(/\\/g, '/')
+    violations.push(...collectOaApiTamperViolations(oaApiContent, oaApiRelPath))
+  }
+
+  // 规则 6：扫描 tests/** 暴力强转（排除白名单 tests/helpers/** 与 2 份门禁自测文件）
+  const testsDir = path.resolve(resolvedRootDir, 'tests')
+  let scannedTestCount = 0
+  if (fs.existsSync(testsDir) && testsDir !== resolvedTargetDir) {
+    const testFiles = walkSourceFiles(testsDir)
+    for (const fullPath of testFiles) {
+      const relFromRoot = path.relative(resolvedRootDir, fullPath).replace(/\\/g, '/')
+      if (!isTestCastTargetRelativePath(relFromRoot)) continue
+      scannedTestCount++
+      const content = fs.readFileSync(fullPath, 'utf-8')
+      const relPath = path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
+      violations.push(...collectTestCastViolations(content, relPath))
+    }
+  }
+
+  return { violations, scannedCount: sourceFiles.length + scannedTestCount }
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
@@ -477,7 +863,7 @@ if (isMain) {
     process.exit(1)
   } else {
     console.log(
-      `[check:hardening] 通过：未在 src/ 中发现伪类型、内联弹窗、未净化 v-html 或门禁绕过（共扫描 ${scannedCount} 个文件）。`
+      `[check:hardening] 通过：未在 src/ 与 tests/ 中发现伪类型、内联弹窗、未净化 v-html、门禁绕过、API 弱类型、测试强转或 oa-api 篡改（共扫描 ${scannedCount} 个文件）。`
     )
     process.exit(0)
   }
