@@ -159,6 +159,100 @@ describe('免登文件授权下载页 NotLoginPreviewView 验证 (not-login-prev
     expect(wrapper.find('.wait-alert').exists()).toBe(false)
   })
 
+  it('授权下载失败分支：捕获异常弹出 ElMessage.error、无未捕获拒绝且重置页面状态（T-0082 遗留修补 #1）', async () => {
+    const errorSpy = vi.spyOn(ElMessage, 'error')
+    const unhandledSpy = vi.fn()
+    process.on('unhandledRejection', unhandledSpy)
+
+    try {
+      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+        if (config.url?.includes('/fileAccess/requestFileAccess')) {
+          return {
+            data: { code: 0, msg: 'ok', data: 54321 },
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          } as AxiosResponse
+        }
+        if (config.url?.includes('/fileAccess/getResult')) {
+          return {
+            data: { code: 0, msg: 'ok', data: 1 },
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config
+          } as AxiosResponse
+        }
+        return {
+          data: { code: 0, msg: 'ok', data: null },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config
+        } as AxiosResponse
+      }
+
+      router.push('/notLoginOnlineFilePreview/Index?fileId=910&fileName=fail.docx')
+      await router.isReady()
+
+      const wrapper = mount(NotLoginPreviewView, {
+        global: { plugins: [ElementPlus, router] }
+      })
+      await flushPromises()
+
+      // 1. 具体错误消息透出
+      previewSpy.mockRejectedValueOnce(new Error('授权凭据已失效'))
+      const inputs = wrapper.findAllComponents({ name: 'ElInput' })
+      inputs[1].vm.$emit('update:modelValue', '张工')
+      await wrapper.find('.download-submit-btn').trigger('click')
+      await flushPromises()
+      expect(wrapper.find('.wait-alert').exists()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(3000)
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(2500)
+      await flushPromises()
+
+      expect(errorSpy).toHaveBeenCalledWith('授权凭据已失效')
+      expect(wrapper.find('.wait-alert').exists()).toBe(false)
+      expect(wrapper.find('.download-submit-btn').attributes('disabled')).toBeUndefined()
+
+      // 2. 非 Error 异常走默认兜底文案
+      errorSpy.mockClear()
+      previewSpy.mockRejectedValueOnce('unknown-failure')
+      inputs[1].vm.$emit('update:modelValue', '张工')
+      await wrapper.find('.download-submit-btn').trigger('click')
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(3000)
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(2500)
+      await flushPromises()
+
+      expect(errorSpy).toHaveBeenCalledWith('文件下载失败，请稍后重试')
+      expect(wrapper.find('.wait-alert').exists()).toBe(false)
+
+      // 3. ERR_CANCELED 静默忽略不弹错，仍正常 reset()
+      errorSpy.mockClear()
+      previewSpy.mockRejectedValueOnce(
+        Object.assign(new Error('canceled'), { code: 'ERR_CANCELED' })
+      )
+      inputs[1].vm.$emit('update:modelValue', '张工')
+      await wrapper.find('.download-submit-btn').trigger('click')
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(3000)
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(2500)
+      await flushPromises()
+
+      expect(errorSpy).not.toHaveBeenCalled()
+      expect(wrapper.find('.wait-alert').exists()).toBe(false)
+      expect(unhandledSpy).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', unhandledSpy)
+    }
+  })
+
   it('轮询分支 2（拒绝）与 3（已取消，LI-013 补齐提示）与 4（超时）', async () => {
     const errorSpy = vi.spyOn(ElMessage, 'error')
     const warningSpy = vi.spyOn(ElMessage, 'warning')

@@ -3,11 +3,19 @@
  * 依据：docs/decisions.md (D15) 及旧前端 D:\hf-project\oa\frontend\src\interceptor\index.js
  */
 
-import type { Directive, DirectiveBinding } from 'vue'
+import {
+  ref,
+  watchEffect,
+  type Directive,
+  type DirectiveBinding,
+  type Ref,
+  type WatchStopHandle
+} from 'vue'
 import { IGNORE_AUTH_PAGES, IGNORE_LOGIN_PAGES } from './whitelist'
 
 export * from './whitelist'
 export * from './session'
+export * from './parentMenuAuthGuard'
 
 /**
  * 规范化路由路径（纯函数）：
@@ -59,12 +67,16 @@ export function isIgnoreLoginRoute(
   return whitelist.some((item) => isPathSegmentMatched(routePath, item))
 }
 
-/** 检查路由是否命中 46 条免授权白名单（采用分段前缀无泄漏匹配） */
+/**
+ * 检查路由是否命中免授权白名单（SEC-028 收紧为默认精确路径匹配，
+ * 杜绝未来新增子路径如 /info/detail/audit 自动继承父白名单免鉴权）
+ */
 export function isIgnoreAuthRoute(
   routePath: string,
   whitelist: readonly string[] = IGNORE_AUTH_PAGES
 ): boolean {
-  return whitelist.some((pattern) => isPathSegmentMatched(routePath, pattern))
+  const normRoute = normalizeRoutePath(routePath)
+  return whitelist.some((pattern) => normalizeRoutePath(pattern) === normRoute)
 }
 
 export interface MenuItemLike {
@@ -157,9 +169,11 @@ let activeAccessor: PermissionStateAccessor = {
   getPermissions: () => [],
   getMenuList: () => []
 }
+const accessorVersion = ref<number>(0)
 
 export function configurePermissionAccessor(accessor: PermissionStateAccessor): void {
   activeAccessor = accessor
+  accessorVersion.value += 1
 }
 
 /**
@@ -176,22 +190,77 @@ export function usePermission() {
   }
 }
 
+interface PermissionDirectiveRecord {
+  requiredRef: Ref<string | string[] | undefined>
+  anchor: Comment | null
+  stop: WatchStopHandle
+}
+
+const permissionRecords = new WeakMap<HTMLElement, PermissionDirectiveRecord>()
+
+function syncPermissionElement(
+  el: HTMLElement,
+  record: PermissionDirectiveRecord,
+  permitted: boolean
+): void {
+  if (!permitted) {
+    if (el.parentNode) {
+      const anchor = record.anchor ?? document.createComment('v-permission')
+      record.anchor = anchor
+      el.parentNode.replaceChild(anchor, el)
+    } else if (!record.anchor) {
+      el.style.display = 'none'
+    }
+    return
+  }
+
+  if (record.anchor && record.anchor.parentNode) {
+    record.anchor.parentNode.replaceChild(el, record.anchor)
+    record.anchor = null
+  } else if (!record.anchor && el.style.display === 'none') {
+    el.style.display = ''
+  }
+}
+
 /**
- * v-permission 自定义指令
- * 使用：<el-button v-permission="'sys:user:add'">新增</el-button>
- * 或：<el-button v-permission="['sys:user:add', 'sys:user:edit']">操作</el-button>
+ * v-permission 自定义指令（SEC-029）：
+ * mounted 中通过 watchEffect 主动订阅响应式权限集合（authStore.permissions）与访问器版本，
+ * 即便模板采用静态绑定 v-permission="'sys:user:add'" 且父组件未重渲染，撤权/赋权也会即时同步 DOM；
+ * unmounted 中停止 effect 并清理注释占位锚点，杜绝监听器泄漏。
  */
 export const permissionDirective: Directive<HTMLElement, string | string[]> = {
   mounted(el: HTMLElement, binding: DirectiveBinding<string | string[]>) {
-    const value = binding.value
-    if (!value) return
-    const permitted = hasPermission(value, activeAccessor.getPermissions())
-    if (!permitted) {
-      if (el.parentNode) {
-        el.parentNode.removeChild(el)
-      } else {
-        el.style.display = 'none'
-      }
+    const requiredRef = ref<string | string[] | undefined>(binding.value)
+    const record: PermissionDirectiveRecord = {
+      requiredRef,
+      anchor: null,
+      stop: () => {}
     }
+    record.stop = watchEffect(
+      () => {
+        void accessorVersion.value
+        const value = requiredRef.value
+        const permitted = !value || hasPermission(value, activeAccessor.getPermissions())
+        syncPermissionElement(el, record, permitted)
+      },
+      { flush: 'sync' }
+    )
+    permissionRecords.set(el, record)
+  },
+  updated(el: HTMLElement, binding: DirectiveBinding<string | string[]>) {
+    const record = permissionRecords.get(el)
+    if (record) {
+      record.requiredRef.value = binding.value
+    }
+  },
+  unmounted(el: HTMLElement) {
+    const record = permissionRecords.get(el)
+    if (!record) return
+    record.stop()
+    if (record.anchor?.parentNode) {
+      record.anchor.parentNode.removeChild(record.anchor)
+    }
+    record.anchor = null
+    permissionRecords.delete(el)
   }
 }

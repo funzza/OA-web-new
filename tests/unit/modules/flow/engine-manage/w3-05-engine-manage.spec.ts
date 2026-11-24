@@ -275,6 +275,7 @@ describe('W3-05 分片 A：路由父级菜单继承安全护栏（P0-2 / Carbon 
     expect(typeof byPath.get('flow/manage/ruleGroup')?.beforeEnter).toBe('function')
     expect(typeof byPath.get('workflow')?.beforeEnter).toBe('function')
     expect(typeof byPath.get('workflow/wfdraw')?.beforeEnter).toBe('function')
+    expect(typeof byPath.get('workflow/wfshow')?.beforeEnter).toBe('function')
   })
 
   it('/flow/manage/ruleGroup：持 /flow/apply 父级菜单的管理员放行，无权普通员工拦截跳 /auth/noauth', async () => {
@@ -321,10 +322,22 @@ describe('W3-05 分片 A：路由父级菜单继承安全护栏（P0-2 / Carbon 
     expect(onlyApplyRouter.currentRoute.value.path).toBe('/auth/noauth')
   })
 
-  it('/workflow/wfshow：纯只读展示路由登录后可直接放行', async () => {
+  it('SEC-028：/workflow/wfshow 持 /flow/procmod 或 /flow/apply 父菜单放行，无权普通员工拦截跳 /auth/noauth', async () => {
+    const procModAdmin = createAuthTestRouter([
+      { menuId: 2, menuName: '流程模板', menuUrl: '/flow/procmod', state: 1 }
+    ])
+    await procModAdmin.push('/workflow/wfshow?wfId=101')
+    expect(procModAdmin.currentRoute.value.path).toBe('/workflow/wfshow')
+
+    const applyAdmin = createAuthTestRouter([
+      { menuId: 1, menuName: '流程应用', menuUrl: '/flow/apply', state: 1 }
+    ])
+    await applyAdmin.push('/workflow/wfshow?modId=55')
+    expect(applyAdmin.currentRoute.value.path).toBe('/workflow/wfshow')
+
     const staffRouter = createAuthTestRouter([])
     await staffRouter.push('/workflow/wfshow')
-    expect(staffRouter.currentRoute.value.path).toBe('/workflow/wfshow')
+    expect(staffRouter.currentRoute.value.path).toBe('/auth/noauth')
   })
 })
 

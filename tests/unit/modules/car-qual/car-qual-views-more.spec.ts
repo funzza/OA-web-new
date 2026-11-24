@@ -448,12 +448,12 @@ describe('T-0025 LI-100 回归：根路由重定向与免授权白名单', () =>
     expect(qualParent?.name).toBe('QualInfoRoot')
   })
 
-  it('/car/carusedetail 保留白名单 skipMenuAuth，/qualInfo/index 恢复默认顶级菜单守卫', () => {
+  it('SEC-026：/car/carusedetail 经 skipMenuAuth + beforeEnter 继承父菜单鉴权，/qualInfo/index 保持默认顶级菜单守卫', () => {
     const carParent = carQualRoutes.find((route) => route.path === '/car')
     const detail = carParent?.children?.find((child) => child.path === 'carusedetail')
     expect(detail?.name).toBe('CarUseDetail')
     expect(detail?.meta?.skipMenuAuth).toBe(true)
-    expect(detail?.beforeEnter).toBeUndefined()
+    expect(detail?.beforeEnter).toBeTypeOf('function')
 
     const qualParent = carQualRoutes.find((route) => route.path === '/qualInfo')
     const qualIndex = qualParent?.children?.find((child) => child.path === 'index')

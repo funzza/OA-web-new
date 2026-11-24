@@ -92,6 +92,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getProcByWfInstIdApi, listUnreadMsgApi, type MsgItem } from '@/api'
+import { sanitizeInternalRoutePath } from '@/core/utils/safeRedirect'
 
 const router = useRouter()
 const popoverVisible = ref<boolean>(false)
@@ -144,20 +145,22 @@ async function handleMessageClick(msg: MsgItem): Promise<void> {
       })
 
       if (row && row.baseUrl) {
-        const path = row.baseUrl
-        const query =
-          `wfInstId=${row.wfInstId || ''}` +
-          `&procInstId=${row.procInstId || ''}` +
-          `&tacheCode=${row.tacheCode || ''}` +
-          `&taskId=${row.taskId || ''}` +
-          `&isH=${row.isH || ''}` +
-          `&userId=${row.userId || ''}`
+        const path = sanitizeInternalRoutePath(row.baseUrl)
+        if (path) {
+          const query =
+            `wfInstId=${row.wfInstId || ''}` +
+            `&procInstId=${row.procInstId || ''}` +
+            `&tacheCode=${row.tacheCode || ''}` +
+            `&taskId=${row.taskId || ''}` +
+            `&isH=${row.isH || ''}` +
+            `&userId=${row.userId || ''}`
 
-        const sep = path.includes('?') ? '&' : '?'
-        await router.push(`${path}${sep}${query}`)
-        // 与旧 HeaderDropdownTasks.vue:67-83 一致：跳转后以 msgType=0 刷新未读
-        void refreshUnread(0)
-        return
+          const sep = path.includes('?') ? '&' : '?'
+          await router.push(`${path}${sep}${query}`)
+          // 与旧 HeaderDropdownTasks.vue:67-83 一致：跳转后以 msgType=0 刷新未读
+          void refreshUnread(0)
+          return
+        }
       }
     } catch {
       // 容错降级

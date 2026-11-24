@@ -1,9 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { useAuthStore } from '@/stores/auth'
-import { useSettingStore } from '@/stores/setting'
+import { AUTH_SESSION_TTL_MS, useAuthStore } from '@/stores/auth'
+import { DEFAULT_THEME, useSettingStore } from '@/stores/setting'
 import { swStorage } from '@/core/storage'
+import {
+  clearDiagnosticErrors,
+  getRecentDiagnosticErrors,
+  recordDiagnosticError
+} from '@/core/feedback/errorBuffer'
+import { clearDictCache, fetchDictItems } from '@/components/dict/useDict'
 import * as authApi from '@/api/sys/auth'
+import * as dictApi from '@/api/sys/dict'
 import type { MenuNode, StaffPartTimeJob, UserInfo } from '@/api'
 
 describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
@@ -13,7 +20,7 @@ describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
     vi.restoreAllMocks()
   })
 
-  it('普通登录：密码经 md5Hex 加密，缺省 clientType 补 web，成功后持久化 token/jwtToken/isLogend', async () => {
+  it('普通登录：密码经 md5Hex 加密，缺省 clientType 补 web，认证键设 12h TTL 且停写 jwtToken 磁盘持久化（SEC-030）', async () => {
     const loginApiSpy = vi.spyOn(authApi, 'loginApi').mockResolvedValue({
       token: 'mock-token-abc',
       jwtToken: 'mock-jwt-xyz',
@@ -42,10 +49,20 @@ describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
       })
     )
 
-    // 验证 swStorage 持久化一致性
+    // 验证 swStorage 持久化一致性与 12h TTL 信封（D8 键名与 { value, expires, time } 不变）
     expect(swStorage.get('token')).toBe('mock-token-abc')
-    expect(swStorage.get('jwtToken')).toBe('mock-jwt-xyz')
+    expect(swStorage.get('jwtToken')).toBeNull()
     expect(swStorage.get('isLogend')).toBe(true)
+    const tokenEnvelope = JSON.parse(swStorage.raw('token') ?? '{}') as {
+      value?: string
+      expires?: number
+      time?: number
+    }
+    expect(tokenEnvelope.value).toBe('mock-token-abc')
+    expect(tokenEnvelope.expires).toBe(AUTH_SESSION_TTL_MS)
+    expect(typeof tokenEnvelope.time).toBe('number')
+    const isLogendEnvelope = JSON.parse(swStorage.raw('isLogend') ?? '{}') as { expires?: number }
+    expect(isLogendEnvelope.expires).toBe(AUTH_SESSION_TTL_MS)
   })
 
   it('多岗位兼职分支（LI-049）：识别数组响应并挂起选岗，不提前写入空 Token', async () => {
@@ -137,6 +154,71 @@ describe('会话与设置 Store 验证 (auth-store.spec.ts)', () => {
     expect(authStore.userInfo?.staffName).toBe('张三')
     expect(authStore.userInfo?.isAdmin).toBe(1)
     expect(authStore.authMenuList.length).toBe(1)
+    const userEnvelope = JSON.parse(swStorage.raw('userInfo') ?? '{}') as { expires?: number }
+    const menusEnvelope = JSON.parse(swStorage.raw('authMenus') ?? '{}') as { expires?: number }
+    const menuListEnvelope = JSON.parse(swStorage.raw('authMenuList') ?? '{}') as {
+      expires?: number
+    }
+    expect(userEnvelope.expires).toBe(AUTH_SESSION_TTL_MS)
+    expect(menusEnvelope.expires).toBe(AUTH_SESSION_TTL_MS)
+    expect(menuListEnvelope.expires).toBe(AUTH_SESSION_TTL_MS)
+  })
+
+  it('登出与切岗联动清理诊断错误、设置内存态与企业字典缓存（SEC-032）', async () => {
+    clearDiagnosticErrors()
+    clearDictCache()
+
+    vi.spyOn(authApi, 'logoutApi').mockResolvedValue()
+    const dictSpy = vi
+      .spyOn(dictApi, 'getSmDictValByKeyCodeApi')
+      .mockResolvedValue([{ keyValue: '1', valueName: '项A' }])
+
+    const settingStore = useSettingStore()
+    settingStore.setTheme('dark')
+    settingStore.setSidebarCollapsed(true)
+    recordDiagnosticError({ source: 'http', pathname: '/secret/api', message: '旧账号报错' })
+    await fetchDictItems('sm', 'biz_type')
+    expect(dictSpy).toHaveBeenCalledTimes(1)
+    expect(getRecentDiagnosticErrors().length).toBe(1)
+
+    const authStore = useAuthStore()
+    authStore.token = 'tok-1'
+    authStore.isLogend = true
+
+    await authStore.logout(true)
+    expect(getRecentDiagnosticErrors().length).toBe(0)
+    expect(settingStore.theme).toBe(DEFAULT_THEME)
+    expect(settingStore.sidebarCollapsed).toBe(false)
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
+
+    // 字典缓存已被清空，再次拉取重新发起请求
+    await fetchDictItems('sm', 'biz_type')
+    expect(dictSpy).toHaveBeenCalledTimes(2)
+
+    // 切岗同样触发全链清理并递增 sessionScopeVersion（SEC-029 / SEC-032）
+    const versionBeforeSwitch = authStore.sessionScopeVersion
+    settingStore.setTheme('dark')
+    recordDiagnosticError({ source: 'http', pathname: '/job1/api', message: '岗位1报错' })
+    vi.spyOn(authApi, 'switchPartTimeJobApi').mockResolvedValue({
+      token: 'job2-token',
+      jwtToken: 'job2-jwt'
+    })
+    vi.spyOn(authApi, 'getCurrUserApi').mockResolvedValue({
+      userId: 1,
+      userName: '张三',
+      loginCode: 'user1',
+      staffId: 101,
+      entId: 200,
+      lastLoginPartTimeJob: 2
+    })
+    vi.spyOn(authApi, 'getNavMenuApi').mockResolvedValue({ menus: [], permissions: [] })
+
+    await authStore.switchPartTimeJob({ loginCode: 'user1', partTimeJobId: 2 })
+    expect(authStore.sessionScopeVersion).toBeGreaterThan(versionBeforeSwitch)
+    expect(getRecentDiagnosticErrors().length).toBe(0)
+    expect(settingStore.theme).toBe(DEFAULT_THEME)
+    await fetchDictItems('sm', 'biz_type')
+    expect(dictSpy).toHaveBeenCalledTimes(3)
   })
 
   it('同域灰度 authMenus 双向读写兼容（D8）：新旧前端格式互通', async () => {

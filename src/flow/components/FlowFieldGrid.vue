@@ -1,4 +1,4 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends object">
 /**
  * 流程表单字段单份定义多态渲染器（方向 ① 澄空升级）
  * 依据：T-0007 §3.3、LI-030、T-0053、opus-design-system-spec.md §5.6
@@ -6,12 +6,15 @@
  */
 
 import OaDictSelect from '@/components/dict/OaDictSelect.vue'
+import OaSensitiveText, {
+  type SensitiveFieldType
+} from '@/components/sensitive/OaSensitiveText.vue'
 import type { FlowFieldSchema } from '../types'
 
 const props = withDefaults(
   defineProps<{
     fields: FlowFieldSchema[]
-    modelValue: Record<string, unknown>
+    modelValue: T
     isFormEdit?: boolean
   }>(),
   {
@@ -20,9 +23,13 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (e: 'update:modelValue', val: Record<string, unknown>): void
+  (e: 'update:modelValue', val: T): void
   (e: 'change', key: string, value: unknown): void
 }>()
+
+function readModelField(key: string): unknown {
+  return Reflect.get(props.modelValue, key)
+}
 
 function isFieldEditable(field: FlowFieldSchema): boolean {
   if (field.readonly) return false
@@ -31,23 +38,23 @@ function isFieldEditable(field: FlowFieldSchema): boolean {
 }
 
 function getFieldValue(field: FlowFieldSchema): unknown {
-  return props.modelValue[field.key]
+  return readModelField(field.key)
 }
 
 function getStringValue(field: FlowFieldSchema): string {
-  const val = props.modelValue[field.key]
+  const val = readModelField(field.key)
   return val === undefined || val === null ? '' : String(val)
 }
 
 function getNumberOrStringValue(field: FlowFieldSchema): string | number {
-  const val = props.modelValue[field.key]
+  const val = readModelField(field.key)
   if (typeof val === 'number') return val
   if (typeof val === 'string') return val
   return ''
 }
 
 function getSelectValue(field: FlowFieldSchema): string | number | boolean | undefined {
-  const val = props.modelValue[field.key]
+  const val = readModelField(field.key)
   if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
     return val
   }
@@ -55,21 +62,48 @@ function getSelectValue(field: FlowFieldSchema): string | number | boolean | und
 }
 
 function getDictValue(field: FlowFieldSchema): string | number | null {
-  const val = props.modelValue[field.key]
+  const val = readModelField(field.key)
   if (typeof val === 'string' || typeof val === 'number') {
     return val
   }
   return null
 }
 
+function getSensitiveType(field: FlowFieldSchema): SensitiveFieldType | null {
+  const candidate = field.sensitiveType
+  if (
+    candidate === 'idCard' ||
+    candidate === 'bankCard' ||
+    candidate === 'phone' ||
+    candidate === 'salary'
+  ) {
+    return candidate
+  }
+  return null
+}
+
+function getReadonlyRawValue(field: FlowFieldSchema): string | number | null {
+  const displayVal = field.displayKey ? readModelField(field.displayKey) : undefined
+  const source = displayVal !== undefined ? displayVal : readModelField(field.key)
+  if (source === undefined || source === null || source === '') {
+    return null
+  }
+  if (typeof source === 'number' || typeof source === 'string') {
+    return source
+  }
+  return String(source)
+}
+
 function getReadonlyDisplayValue(field: FlowFieldSchema): string {
-  if (field.displayKey && props.modelValue[field.displayKey] !== undefined) {
-    const val = props.modelValue[field.displayKey]
-    if (val === undefined || val === null || val === '') return '—'
-    return field.unit ? `${val} ${field.unit}` : String(val)
+  if (field.displayKey) {
+    const val = readModelField(field.displayKey)
+    if (val !== undefined) {
+      if (val === null || val === '') return '—'
+      return field.unit ? `${val} ${field.unit}` : String(val)
+    }
   }
 
-  const rawVal = props.modelValue[field.key]
+  const rawVal = readModelField(field.key)
   if (rawVal === undefined || rawVal === null || rawVal === '') {
     return '—'
   }
@@ -88,8 +122,8 @@ function getReadonlyDisplayValue(field: FlowFieldSchema): string {
   return String(rawVal)
 }
 
-function updateFieldValue(key: string, value: unknown) {
-  const next = { ...props.modelValue, [key]: value }
+function updateFieldValue(key: string, value: unknown): void {
+  const next: T = Object.assign({}, props.modelValue, { [key]: value })
   emit('update:modelValue', next)
   emit('change', key, value)
 }
@@ -232,6 +266,12 @@ function updateFieldValue(key: string, value: unknown) {
             :name="(field.slotName || 'field-' + field.key) + '-readonly'"
             :field="field"
             :value="getFieldValue(field)"
+          />
+          <OaSensitiveText
+            v-else-if="getSensitiveType(field)"
+            :value="getReadonlyRawValue(field)"
+            :type="getSensitiveType(field) ?? 'phone'"
+            :unit="field.unit"
           />
           <span v-else>{{ getReadonlyDisplayValue(field) }}</span>
         </div>

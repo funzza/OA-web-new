@@ -179,7 +179,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useProtectedFileObjectUrl } from '@/core/platform/protectedMedia'
@@ -233,6 +233,11 @@ const orgName = computed(() => {
 // 顶栏头像：改经受保护媒体 Blob 桥拉取（Header 带 token，DOM 零 ?token= 暴露）；
 // 无 avatarId 时不发请求且 url 保持空串，显示首字字标兜底（原语义平移）
 const { url: protectedAvatarUrl } = useProtectedFileObjectUrl(() => authStore.userInfo?.avatarId)
+
+// 切换账号或更新头像地址时复位失败标记，避免新头像永久停留在首字字标兜底（对齐 BrandMark.vue）
+watch(protectedAvatarUrl, () => {
+  avatarLoadError.value = false
+})
 
 const avatarUrl = computed(() => {
   if (avatarLoadError.value) return ''

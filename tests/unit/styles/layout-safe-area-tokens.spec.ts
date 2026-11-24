@@ -109,21 +109,26 @@ describe('T-0082 顶栏安全区与 overlay 拖拽区接线（app-topbar.scss）
   })
 })
 
-describe('T-0082 侧栏安全区接线（sidebar-menu.scss）', () => {
+describe('T-0082 / T-0083 侧栏安全区几何修正（sidebar-menu.scss）', () => {
   const sidebarContent = fs.readFileSync(SIDEBAR_SCSS_FILE, 'utf-8')
+  const sidebarRoot = (sidebarContent.match(/\.app-sidebar\s*\{[\s\S]*?\.sidebar-brand/) || [''])[0]
 
-  it('.app-sidebar 顶部避让安全区与标题栏内缩，左右叠加安全区内边距', () => {
-    expect(sidebarContent).toMatch(
-      /top:\s*calc\(var\(--oa-safe-area-top\)\s*\+\s*var\(--oa-titlebar-inset-top\)\)/
+  it('.app-sidebar 贴顶 top: 0 并以 padding-top 避让安全区与标题栏，杜绝右侧与标题栏横向内缩挤压', () => {
+    expect(sidebarRoot).toMatch(/top:\s*0\s*;/)
+    expect(sidebarRoot).toMatch(
+      /padding-top:\s*calc\(var\(--oa-safe-area-top\)\s*\+\s*var\(--oa-titlebar-inset-top\)\)\s*;/
     )
-    expect(sidebarContent).toMatch(
-      /padding-left:\s*calc\(var\(--oa-safe-area-left\)\s*\+\s*var\(--oa-titlebar-inset-left\)\)/
+    expect(sidebarRoot).toMatch(/padding-left:\s*var\(--oa-safe-area-left\)\s*;/)
+    expect(sidebarRoot).toMatch(
+      /width:\s*calc\(var\(--sidebar-width\)\s*\+\s*var\(--oa-safe-area-left\)\)\s*;/
     )
+    expect(sidebarRoot).not.toMatch(/padding-right|--oa-titlebar-inset-(?:left|right)/)
+  })
+
+  it('.app-sidebar.is-collapsed 折叠态宽度同步补偿 --oa-safe-area-left', () => {
     expect(sidebarContent).toMatch(
-      /padding-right:\s*calc\(var\(--oa-safe-area-right\)\s*\+\s*var\(--oa-titlebar-inset-right\)\)/
+      /&\.is-collapsed\s*\{[\s\S]*?width:\s*calc\(var\(--sidebar-width-collapsed\)\s*\+\s*var\(--oa-safe-area-left\)\)\s*;/
     )
-    // 侧栏不再顶死视口顶部
-    expect(sidebarContent).toMatch(/top:\s*calc\(/)
   })
 
   it('.sidebar-footer 底部内边距叠加安全区，防 iPhone Home 横条重叠', () => {
@@ -133,7 +138,7 @@ describe('T-0082 侧栏安全区接线（sidebar-menu.scss）', () => {
   })
 })
 
-describe('T-0082 AppShell 水印与跨标签同步接线（AppShell.vue）', () => {
+describe('T-0082 / T-0083 AppShell 水印、侧栏宽补偿、切岗作用域与跨标签同步接线（AppShell.vue）', () => {
   const shellContent = fs.readFileSync(APP_SHELL_FILE, 'utf-8')
 
   it('水印 stickyTop 升级为 --topbar-effective-height，不再引用 --topbar-height', () => {
@@ -141,10 +146,30 @@ describe('T-0082 AppShell 水印与跨标签同步接线（AppShell.vue）', () 
     expect(shellContent).not.toContain("stickyTop: 'var(--topbar-height)'")
   })
 
-  it('跨标签同步句柄保存返回值并在 onUnmounted 判空调用（防 storage 监听器累积泄漏）', () => {
+  it('跨标签同步句柄保存返回值并在 onUnmounted 判空调用，且被动登出触发跳回登录页', () => {
     expect(shellContent).toContain('let stopCrossTabSync: (() => void) | null = null')
-    expect(shellContent).toContain('stopCrossTabSync = authStore.initCrossTabSync()')
+    expect(shellContent).toMatch(/stopCrossTabSync\s*=\s*authStore\.initCrossTabSync\(/)
+    expect(shellContent).toContain("router.replace('/auth/login')")
     expect(shellContent).toMatch(/onUnmounted\(\(\)\s*=>\s*\{[\s\S]*?stopCrossTabSync\?\.\(\)/)
+  })
+
+  it('router-view 舞台绑定覆盖同企切岗的 sessionScopeKey（staffId/entId/lastLoginPartTimeJob/orgId/sessionScopeVersion，SEC-029）', () => {
+    expect(shellContent).toContain('const sessionScopeKey = computed(')
+    expect(shellContent).toContain('lastLoginPartTimeJob')
+    expect(shellContent).toContain('sessionScopeVersion')
+    expect(shellContent).toContain(':key="`${sessionScopeKey}:${currentRoute.path}`"')
+  })
+
+  it('桌面态 --sidebar-current-width 补偿 --oa-safe-area-left，<= 960px 断点保持 0px', () => {
+    expect(shellContent).toMatch(
+      /--sidebar-current-width:\s*calc\(var\(--sidebar-width\)\s*\+\s*var\(--oa-safe-area-left\)\)\s*;/
+    )
+    expect(shellContent).toMatch(
+      /--sidebar-current-width:\s*calc\(var\(--sidebar-width-collapsed\)\s*\+\s*var\(--oa-safe-area-left\)\)\s*;/
+    )
+    expect(shellContent).toMatch(
+      /@media\s*\(max-width:\s*960px\)\s*\{[\s\S]*?--sidebar-current-width:\s*0px\s*;/
+    )
   })
 
   it('.content 左右内边距叠加安全区', () => {

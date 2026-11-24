@@ -11,7 +11,14 @@ import * as dictApi from '@/api/sys/dict'
 import * as staffApi from '@/api/staff'
 import * as orgApi from '@/api/sys/org'
 import { useAuthStore } from '@/stores/auth'
-import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
+import { httpClient } from '@/core/http/instance'
+import { clearProtectedMediaCache } from '@/core/platform/protectedMedia'
+import {
+  createOaEmptyResultMock,
+  installObjectUrlMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../../../helpers'
 import InfoListView from '@/modules/info/views/InfoListView.vue'
 import InfoManageView from '@/modules/info/views/InfoManageView.vue'
 import InfoDetailView from '@/modules/info/views/InfoDetailView.vue'
@@ -728,6 +735,68 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     expect(bodyHtml).not.toContain('onerror')
     expect(bodyHtml).not.toContain('alert(1)')
     wrapper.unmount()
+  })
+
+  it('信息正文含历史 /dlid/{id}/1 与 /dlfile/ 图片时：首次渲染零 token= 且 /dlid/ 无网络 src，水合后转为 blob: URL（T-0083 / SEC-001）', async () => {
+    clearProtectedMediaCache()
+    routeQuery.wfInstId = '201'
+    const urlEnv = installObjectUrlMock('blob:http://localhost/info-detail-img-')
+    let resolveBlob!: (val: { data: Blob; headers: Record<string, string> }) => void
+    const pendingBlob = new Promise<{ data: Blob; headers: Record<string, string> }>((r) => {
+      resolveBlob = r
+    })
+    const requestSpy = vi.spyOn(httpClient, 'request').mockReturnValueOnce(pendingBlob)
+
+    vi.spyOn(infoApi, 'getInfoDetailApi').mockResolvedValue({
+      info: {
+        infoId: 101,
+        wfInstId: 201,
+        infoTitle: '带受保护历史插图的通知',
+        bigCateName: '通知公告',
+        issueManName: '张三',
+        createTime: '2026-01-02 09:00:00',
+        infoDetail:
+          '<p><img class="legacy-dlid" src="/oa/dlid/888/1?token=expired-legacy" alt="历史插图"><img class="legacy-dlfile" src="/oa/dlfile/2026/pub.jpg?token=expired-legacy-2" alt="公共插图"></p>'
+      }
+    })
+
+    const wrapper = mount(InfoDetailView, {
+      global: { plugins: [ElementPlus], stubs: richTextStubs }
+    })
+    await flushPromises()
+
+    // 首次渲染出正文瞬间（Blob 请求尚未 resolve）：/dlid/ 无网络 src 且带 data-file-id，/dlfile/ 已剥离 token=
+    const dlidImg = wrapper.find('.detail-body img.legacy-dlid')
+    const dlfileImg = wrapper.find('.detail-body img.legacy-dlfile')
+    expect(dlidImg.exists()).toBe(true)
+    expect(dlidImg.attributes('src')).toBeUndefined()
+    expect(dlidImg.attributes('data-file-id')).toBe('888')
+    expect(dlfileImg.attributes('src')).toBe('/oa/dlfile/2026/pub.jpg')
+    expect(wrapper.find('.detail-body').html()).not.toContain('expired-legacy')
+    expect(wrapper.find('.detail-body').html()).not.toContain('token=')
+    expect(wrapper.find('.detail-body').html()).not.toContain('/dlid/')
+
+    // Blob 请求返回后自动水合为会话内 blob: URL
+    resolveBlob({
+      data: new Blob(['png-bytes'], { type: 'image/png' }),
+      headers: { 'content-type': 'image/png' }
+    })
+    await flushPromises()
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'GET',
+        url: '/dlid/888/1',
+        responseType: 'blob'
+      })
+    )
+    expect(dlidImg.attributes('src')).toBe('blob:http://localhost/info-detail-img-1')
+    expect(dlfileImg.attributes('src')).toBe('/oa/dlfile/2026/pub.jpg')
+
+    wrapper.unmount()
+    clearProtectedMediaCache()
+    urlEnv.restore()
+    requestSpy.mockRestore()
   })
 
   it('模板正文接入 sanitizeHtml：script 与 onerror 均被剥离（T-0062）', async () => {

@@ -6,6 +6,7 @@
     </div>
     <div
       v-else-if="props.widget.type === 'html-text'"
+      ref="htmlTextRef"
       class="vfj-html-text"
       v-html="sanitizedHtmlContent"
     ></div>
@@ -276,6 +277,7 @@
 import { computed, reactive, ref } from 'vue'
 import type { ButtonType, CascaderValue, DatePickerType } from 'element-plus'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
+import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { useVFormContext } from '../context'
 import { useFieldCtrl } from '../useFieldCtrl'
 import {
@@ -286,7 +288,7 @@ import {
 } from '../widgetRegistry'
 import RichEditorWidget from './RichEditorWidget.vue'
 import UploadWidget from './UploadWidget.vue'
-import type { UploadWidgetItem, VFormWidget } from '../types'
+import type { UploadWidgetItem, VFormDataModel, VFormWidget } from '../types'
 
 const props = defineProps<{ widget: VFormWidget }>()
 const context = useVFormContext()
@@ -297,7 +299,7 @@ function setCtrlRef(el: unknown) {
 
 const widgetOptions = computed(() => props.widget.options || {})
 const fieldName = computed(() => (widgetOptions.value.name as string | undefined) || undefined)
-const fallbackModel = reactive<Record<string, unknown>>({})
+const fallbackModel = reactive<VFormDataModel>({})
 const boundModel = computed(() => (context ? context.formDataModel : fallbackModel))
 
 const fieldModel = computed({
@@ -355,6 +357,8 @@ const staticTextContent = computed(() => {
   return (o.textContent as string) || (o.title as string) || (o.label as string) || ''
 })
 const sanitizedHtmlContent = computed(() => sanitizeHtml(staticTextContent.value))
+const htmlTextRef = ref<HTMLElement | null>(null)
+useProtectedRichHtmlHydrator(htmlTextRef, sanitizedHtmlContent)
 const alertSeverity = computed(() => {
   const map: Record<string, 'info' | 'warning' | 'error'> = {
     alert: 'warning',
@@ -392,9 +396,8 @@ const radioModel = computed(() => fieldModel.value as string | number | boolean 
 const checkboxModel = computed(() => fieldModel.value as Array<string | number>)
 const cascaderModel = computed(() => fieldModel.value as CascaderValue | undefined)
 const colorModel = computed(() => fieldModel.value as string)
-const selectModel = computed(
-  () => fieldModel.value as string | number | boolean | Record<string, unknown> | null
-)
+type SelectFieldValue = string | number | boolean | object | null
+const selectModel = computed(() => fieldModel.value as SelectFieldValue)
 const switchModel = computed(() => fieldModel.value as boolean | string | number)
 const dateModel = computed(() => fieldModel.value as string | number | string[] | Date | null)
 const richModel = computed(() => fieldModel.value as string)

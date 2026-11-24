@@ -3,12 +3,15 @@
  * 本卡 10 条路由统一在此导出，由 src/app/router.ts 展开挂载至 AppShell 子路由下
  * 对照旧前端：src/router/info/index.js:11-86（路径/名称/标题逐条对齐；
  * /info 重定向至 /info/index 对齐旧 :13-14）
- * 免授权白名单：/info/index、/info/detail、/info/update 命中
- * src/core/permission/whitelist.ts 的 IGNORE_AUTH_PAGES（旧 Constant.js:44-51），
- * 对应路由标记 skipMenuAuth: true（D15）
+ * 免授权白名单：/info/index、/info/detail 命中 src/core/permission/whitelist.ts；
+ * SEC-023 安全加固：/info/update 已移出白名单，通过 createParentMenuAuthGuard 继承
+ * /info/manage 与 /info/mod 父菜单鉴权，拦截无权普通员工越权篡改公告。
  */
 
 import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
+
+const requireInfoUpdateAuth = createParentMenuAuthGuard(['/info/manage', '/info/mod'])
 
 export const infoRoutes: RouteRecordRaw[] = [
   {
@@ -40,7 +43,8 @@ export const infoRoutes: RouteRecordRaw[] = [
     path: 'info/update',
     name: 'InfoUpdate',
     component: () => import('@/modules/info/views/InfoUpdateView.vue'),
-    meta: { title: '信息修改', skipMenuAuth: true }
+    meta: { title: '信息修改', skipMenuAuth: true },
+    beforeEnter: requireInfoUpdateAuth
   },
   {
     path: 'info/mod',

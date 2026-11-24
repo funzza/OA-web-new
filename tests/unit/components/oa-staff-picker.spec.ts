@@ -363,4 +363,70 @@ describe('通用选员工弹窗 OaStaffPickerDialog 验证 (oa-staff-picker.spec
     expect(emittedList.length).toBe(1)
     expect(emittedList[0].staffId).toBe(102)
   })
+
+  it('移动电话列默认脱敏展示，点击显隐不误选行，确认后透传原始完整手机号（SEC-036）', async () => {
+    httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+      return {
+        data: {
+          code: 0,
+          msg: 'ok',
+          data: {
+            list: [
+              {
+                staffId: 201,
+                staffName: '周工',
+                stationName: '安全员',
+                mobile: '13812345678',
+                orgName: '安环部'
+              }
+            ],
+            total: 1,
+            pageNo: 1,
+            pageSize: 10
+          }
+        },
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config
+      } as AxiosResponse
+    }
+
+    const wrapper = trackMount({
+      props: {
+        modelValue: true,
+        multiple: false,
+        showOrgTree: false
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const body = new DOMWrapper(document.body)
+    const sensitiveVal = body.find('.oa-sensitive-value')
+    expect(sensitiveVal.exists()).toBe(true)
+    expect(sensitiveVal.text()).toBe('138****5678')
+
+    // 点击脱敏显隐按钮：展开完整号且因 @click.stop 不触发行选中
+    await body.find('button.oa-sensitive-toggle').trigger('click')
+    await flushPromises()
+    expect(sensitiveVal.text()).toBe('13812345678')
+
+    // 尚未选中任何行，点确定不派发 confirm
+    await body.find('.confirm-btn').trigger('click')
+    expect(wrapper.emitted('confirm')).toBeFalsy()
+
+    // 重新打开后点击行选中，确认派发原始完整 mobile
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    await body.find('.el-table__row').trigger('click')
+    await flushPromises()
+    await body.find('.confirm-btn').trigger('click')
+
+    const confirmCalls = wrapper.emitted('confirm')
+    expect(confirmCalls).toBeTruthy()
+    const confirmed = confirmCalls![0][0] as { staffId: number; mobile?: string }
+    expect(confirmed.staffId).toBe(201)
+    expect(confirmed.mobile).toBe('13812345678')
+  })
 })

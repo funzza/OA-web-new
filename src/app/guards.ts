@@ -7,6 +7,7 @@ import type { Router } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   isIgnoreLoginRoute,
+  isPathSegmentMatched,
   isRouteAuthed,
   isSessionInvalidError,
   normalizeRoutePath
@@ -22,12 +23,12 @@ export function setupGuards(router: Router): void {
     const authStore = useAuthStore()
     const normPath = normalizeRoutePath(to.path)
 
-    // 1. 免登白名单优先判定（大小写不敏感匹配 /auth/*、/notLoginOnlineFilePreview/*）
+    // 1. 免登白名单优先判定（严格分段边界匹配 /auth、/notLoginOnlineFilePreview，大小写不敏感，SEC-022）
     const isPublic =
       isIgnoreLoginRoute(to.path) ||
       to.meta?.requiresAuth === false ||
-      normPath.startsWith('/auth') ||
-      normPath.startsWith('/notloginonlinefilepreview')
+      isPathSegmentMatched(normPath, '/auth') ||
+      isPathSegmentMatched(normPath, '/notloginonlinefilepreview')
 
     if (isPublic) {
       // 若已登录用户访问 /auth/login，冷启动时先静默验活再决定是否回跳首页（LI-088）

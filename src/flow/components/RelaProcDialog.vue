@@ -9,6 +9,7 @@ import { ref, watch, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { listBidProcApi, listProjectProcApi, type RelaProcItem } from '@/api/flow/inst'
+import { sanitizeInternalRoutePath } from '@/core/utils/safeRedirect'
 
 const props = withDefaults(
   defineProps<{
@@ -75,7 +76,8 @@ watch(
 )
 
 function onRowClick(row: RelaProcItem) {
-  if (!row.baseUrl) return
+  const safeBaseUrl = sanitizeInternalRoutePath(row.baseUrl)
+  if (!safeBaseUrl) return
 
   // 严格对齐 D22 空串保护
   const queryStr = [
@@ -87,8 +89,8 @@ function onRowClick(row: RelaProcItem) {
     `userId=${row.userId ?? ''}`
   ].join('&')
 
-  const separator = row.baseUrl.includes('?') ? '&' : '?'
-  const targetUrl = `${row.baseUrl}${separator}${queryStr}`
+  const separator = safeBaseUrl.includes('?') ? '&' : '?'
+  const targetUrl = `${safeBaseUrl}${separator}${queryStr}`
 
   emit('update:modelValue', false)
   router.push(targetUrl)

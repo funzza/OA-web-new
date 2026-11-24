@@ -5,12 +5,15 @@
  * 由 src/app/router.ts 在 AppShell 子路由下展开注册。
  * 对照旧前端：src/router/car/index.js:9-70、src/router/qualInfo/index.js:3-22（路径/名称/标题逐条对齐）
  * LI-100①：/car 根路由重定向自旧 '/car/CarUseCondtion'（不存在且拼写错误）修正为 '/car/caruse'
- * 免授权白名单：/car/carusedetail 命中 src/core/permission/whitelist.ts 的 IGNORE_AUTH_PAGES
- * （旧 Constant.js:45）且纯只读，保留 skipMenuAuth: true；
+ * SEC-026 安全加固：/car/carusedetail 已移出 whitelist.ts 白名单，改为通过
+ * createParentMenuAuthGuard(['/car/caruse']) 继承车辆使用情况汇总父菜单鉴权；
  * /qualInfo/index 未在旧 Constant.js 白名单且对应菜单库 /qualinfo/index，走默认顶级菜单守卫
  */
 
 import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
+
+const requireCarUseDetailAuth = createParentMenuAuthGuard(['/car/caruse'])
 
 export const carQualRoutes: RouteRecordRaw[] = [
   {
@@ -27,11 +30,12 @@ export const carQualRoutes: RouteRecordRaw[] = [
         meta: { title: '车辆使用情况汇总' }
       },
       {
-        // 旧 ignoreAuthPage 白名单路由（登录即可访问，不经菜单授权）
+        // SEC-026：移出白名单，继承父列表 /car/caruse 菜单鉴权
         path: 'carusedetail',
         name: 'CarUseDetail',
         component: () => import('@/modules/car-qual/views/CarUseDetailView.vue'),
-        meta: { title: '使用情况详情', skipMenuAuth: true }
+        meta: { title: '使用情况详情', skipMenuAuth: true },
+        beforeEnter: requireCarUseDetailAuth
       },
       {
         path: 'cartype',

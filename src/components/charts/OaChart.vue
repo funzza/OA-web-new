@@ -27,8 +27,13 @@ import {
   TooltipComponent
 } from 'echarts/components'
 import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
-import type { EChartsOption } from 'echarts'
+import type {
+  EChartsOption,
+  TooltipComponentFormatterCallbackParams,
+  TooltipComponentOption
+} from 'echarts'
 import type { EChartsType } from 'echarts/core'
+import { escapeHtml } from '@/core/utils/escapeHtml'
 import { useSettingStore } from '@/stores/setting'
 import {
   applyChartThemeDefaults,
@@ -95,10 +100,78 @@ function resolveSettingStore(): ReturnType<typeof useSettingStore> | null {
 
 const settingStore = resolveSettingStore()
 
-/** 业务 option 未显式给色值时注入令牌色盘与主题默认色（业务显式传值永远优先） */
+/** 从 ECharts Tooltip 单项中安全提取并转义展示值 */
+function formatSafeTooltipValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '-'
+  if (Array.isArray(value)) {
+    return value.map((item) => escapeHtml(item)).join(', ')
+  }
+  if (typeof value === 'object' && 'value' in value) {
+    return formatSafeTooltipValue(Reflect.get(value, 'value'))
+  }
+  return escapeHtml(value)
+}
+
+/** 读取 ECharts Tooltip 参数对象上的可选字段 */
+function readParamField(param: object, key: string): unknown {
+  return key in param ? Reflect.get(param, key) : undefined
+}
+
+/**
+ * 默认安全 Tooltip 格式化兜底（T-0083 / SEC-017，免疫 echarts@5.6.0 CVE-2026-45249）
+ * 仅在业务未显式配置 tooltip.formatter 时注入，确保所有数据文本经 escapeHtml 转义。
+ */
+function formatSafeDefaultTooltip(params: TooltipComponentFormatterCallbackParams): string {
+  if (Array.isArray(params)) {
+    if (params.length === 0) return ''
+    const first = params[0]
+    const rawHeader =
+      readParamField(first, 'axisValueLabel') ??
+      readParamField(first, 'axisValue') ??
+      first.name ??
+      ''
+    const header = escapeHtml(rawHeader)
+    const rows = params.map((item) => {
+      const label = escapeHtml(item.seriesName || item.name || '')
+      const valText = formatSafeTooltipValue(item.value)
+      return label ? `${label}: ${valText}` : valText
+    })
+    return header ? [header, ...rows].join('<br/>') : rows.join('<br/>')
+  }
+  const seriesTitle = escapeHtml(params.seriesName ?? '')
+  const rawName =
+    params.name ||
+    readParamField(params, 'axisValueLabel') ||
+    readParamField(params, 'axisValue') ||
+    ''
+  const nameText = escapeHtml(rawName)
+  const valText = formatSafeTooltipValue(params.value)
+  const rawPercent = readParamField(params, 'percent')
+  const percentText =
+    typeof rawPercent === 'number' && Number.isFinite(rawPercent) ? ` (${rawPercent}%)` : ''
+  const body = nameText ? `${nameText}: ${valText}${percentText}` : `${valText}${percentText}`
+  return seriesTitle ? `${seriesTitle}<br/>${body}` : body
+}
+
+function applySafeTooltipFallback(tooltip: TooltipComponentOption): TooltipComponentOption {
+  if (tooltip.formatter !== undefined) return tooltip
+  return {
+    ...tooltip,
+    formatter: formatSafeDefaultTooltip
+  }
+}
+
+/** 业务 option 未显式给色值时注入令牌色盘与主题默认色，并为未自定义 formatter 的 tooltip 注入安全转义兜底 */
 function buildFullOption(option: EChartsOption | undefined): EChartsOption | undefined {
   if (!option) return undefined
-  return applyChartThemeDefaults(option, readChartPalette(), readChartThemeTokens())
+  const themed = applyChartThemeDefaults(option, readChartPalette(), readChartThemeTokens())
+  if (!themed.tooltip) return themed
+  return {
+    ...themed,
+    tooltip: Array.isArray(themed.tooltip)
+      ? themed.tooltip.map(applySafeTooltipFallback)
+      : applySafeTooltipFallback(themed.tooltip)
+  }
 }
 
 /** 应用当前 option（notMerge 整体替换，序列增删不残留旧配置） */

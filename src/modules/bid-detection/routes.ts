@@ -9,30 +9,14 @@
  *
  * LI-109①：旧 /bid 跳 18 行空占位页（src/views/bid/Index.vue），新仓将 /bid 与 /bid/index
  * 统一重定向至 /bid/manage，保留路由记录不 404。
- * 免授权白名单：/bid/detail 与 /bid/edit 命中 src/core/permission/whitelist.ts 的
- * IGNORE_AUTH_PAGES（旧 Constant.js:46 白名单原样承接），标记 skipMenuAuth: true（D15）。
+ * SEC-022 / SEC-024 安全加固：/bid/detail 与 /bid/edit 已移出白名单并挂载父菜单守卫
+ * （/bid/manage），全模块统一使用公共标准工厂 createParentMenuAuthGuard（内部直调 isMenuRouteAuthed）。
  */
 
-import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
-import { isRouteAuthed } from '@/core/permission'
-import { useAuthStore } from '@/stores/auth'
+import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
 
-/**
- * 创建子路由父级菜单继承守卫（Carbon #135 安全护栏）：
- * 子详情页未单独挂在后台左侧菜单时，先通过 meta.skipMenuAuth 跳过全局精确 URL 匹配，
- * 再由路由级 beforeEnter 校验当前用户是否持有本页或对应父级列表菜单权限，
- * 避免无权普通员工手输 URL 越权访问检测业务详情与写接口（如 finishSubject）。
- */
-function createParentMenuAuthGuard(
-  allowedMenuPaths: readonly string[]
-): NavigationGuardWithThis<undefined> {
-  return () => {
-    const authStore = useAuthStore()
-    const menus = authStore.authMenuList
-    const permitted = allowedMenuPaths.some((path) => isRouteAuthed(path, menus))
-    return permitted ? true : '/auth/noauth'
-  }
-}
+const requireBidManageChildAuth = createParentMenuAuthGuard(['/bid/manage'])
 
 const requireDetectionDetailAuth = createParentMenuAuthGuard([
   '/detectionServiceManagement/detail',
@@ -68,18 +52,20 @@ export const bidDetectionRoutes: RouteRecordRaw[] = [
         meta: { title: '投标修改日志' }
       },
       {
-        // 旧 ignoreAuthPage 白名单路由（登录即可访问，不经菜单授权）
+        // SEC-024：移出白名单，继承父列表 /bid/manage 菜单鉴权
         path: 'detail',
         name: 'BidDetail',
         component: () => import('@/modules/bid-detection/views/BidDetailView.vue'),
-        meta: { title: '项目详情', skipMenuAuth: true }
+        meta: { title: '项目详情', skipMenuAuth: true },
+        beforeEnter: requireBidManageChildAuth
       },
       {
-        // 旧 ignoreAuthPage 白名单路由（登录即可访问，不经菜单授权）
+        // SEC-024：移出白名单，继承父列表 /bid/manage 菜单鉴权
         path: 'edit',
         name: 'BidEdit',
         component: () => import('@/modules/bid-detection/views/BidEditView.vue'),
-        meta: { title: '项目修改', skipMenuAuth: true }
+        meta: { title: '项目修改', skipMenuAuth: true },
+        beforeEnter: requireBidManageChildAuth
       }
     ]
   },

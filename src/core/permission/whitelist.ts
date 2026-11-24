@@ -16,19 +16,18 @@ export const IGNORE_LOGIN_PAGES: readonly string[] = [
 ] as const
 
 /**
- * 忽略授权页面白名单（共 46 条，原样对齐 Constant.js:44-51）
- * 采用分段前缀匹配（消除旧 includes 误命中子串漏洞，D15）
+ * 忽略授权页面白名单（共 40 条，T-0083 安全收口）：
+ * 仅保留合理公共页、工作台与审批流表单；敏感管理/编辑/下钻页（SEC-023~027）已全部移出，
+ * 并在各自路由表统一经 createParentMenuAuthGuard 继承父级菜单鉴权。
+ * 匹配语义经 SEC-028 收紧为默认精确路径匹配。
  */
 export const IGNORE_AUTH_PAGES: readonly string[] = [
   '/dashboard',
   '/system/change',
   '/personal/curruser',
-  '/car/carusedetail',
   '/flow/overtime',
   '/system/entmenu',
   '/info/detail',
-  '/info/update',
-  '/bid/detail',
   '/flow/licencebackapply',
   '/flow/bidproject',
   '/flow/result',
@@ -55,11 +54,8 @@ export const IGNORE_AUTH_PAGES: readonly string[] = [
   '/flow/useCachetApply',
   '/flow/projectCachetApply',
   '/flow/contractCachetApply',
-  'project/detail',
   'info/index',
   '/personal/index',
-  '/filedown/index',
-  '/bid/edit',
   '/flow/foreignbusicancel',
   '/flow/projectsealuse',
   '/flow/accountbusi',

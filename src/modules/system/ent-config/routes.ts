@@ -9,25 +9,8 @@
  * /system/sysCalendar 兼容历史别名 /system/calendar（任务卡 §3.1）
  */
 
-import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
-import { isMenuRouteAuthed } from '@/core/permission'
-import { useAuthStore } from '@/stores/auth'
-
-/**
- * 子页菜单权限继承守卫（Carbon #207 P0 安全护栏）：
- * 因 /system/entmenu 位于历史免授权白名单 IGNORE_AUTH_PAGES，必须调用 isMenuRouteAuthed
- * （跳过白名单直查 authStore.authMenuList 且要求 state === 1），避免白名单放行普通员工越权访问。
- */
-function createParentMenuAuthGuard(
-  allowedMenuPaths: readonly string[]
-): NavigationGuardWithThis<undefined> {
-  return () => {
-    const authStore = useAuthStore()
-    const menus = authStore.authMenuList
-    const permitted = allowedMenuPaths.some((path) => isMenuRouteAuthed(path, menus))
-    return permitted ? true : '/auth/noauth'
-  }
-}
+import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
 
 const requireEntMenuAuth = createParentMenuAuthGuard(['/system/entmenu', '/system/open'])
 

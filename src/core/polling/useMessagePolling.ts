@@ -47,12 +47,11 @@ export interface MessagePollingConfig {
   audioBaseUrl?: string
 }
 
-const audioCache: Record<number, HTMLAudioElement> = {}
+const audioCache: Record<string, HTMLAudioElement> = {}
 
-/** 提示音默认基址：经公共静态资源解析（保留 /next/ 等部署子路径），严禁硬编码 '/media' */
+/** 提示音默认基址：经公共静态资源解析（保留 /next/ 等部署子路径），按完整 URL 缓存避免基址切换命中脏实例 */
 function getAudioElement(msgType: number, baseUrl?: string): HTMLAudioElement | null {
   if (typeof Audio === 'undefined') return null
-  if (audioCache[msgType]) return audioCache[msgType]
 
   let filename = 'message.mp3'
   if (msgType === 2) {
@@ -63,8 +62,11 @@ function getAudioElement(msgType: number, baseUrl?: string): HTMLAudioElement | 
 
   const resolvedBase = baseUrl ?? resolvePublicAssetUrl('media')
   const cleanBase = resolvedBase.endsWith('/') ? resolvedBase.slice(0, -1) : resolvedBase
-  const audio = new Audio(`${cleanBase}/${filename}`)
-  audioCache[msgType] = audio
+  const audioUrl = `${cleanBase}/${filename}`
+  if (audioCache[audioUrl]) return audioCache[audioUrl]
+
+  const audio = new Audio(audioUrl)
+  audioCache[audioUrl] = audio
   return audio
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
-import { useAuthStore } from '@/stores/auth'
+import { configureRemoteLogoutHandler, useAuthStore } from '@/stores/auth'
 import { swStorage } from '@/core/storage'
 import { onSessionCleanup, sessionTempStorage } from '@/core/platform'
 import * as authApi from '@/api/sys/auth'
@@ -21,6 +21,7 @@ describe('认证 Store 平台接线：登出断流与跨标签同步桥 (tests/u
   })
 
   afterEach(() => {
+    configureRemoteLogoutHandler(null)
     vi.restoreAllMocks()
   })
 
@@ -133,5 +134,32 @@ describe('认证 Store 平台接线：登出断流与跨标签同步桥 (tests/u
     expect(authStore.isLogend).toBe(true)
 
     stop()
+  })
+
+  it('跨标签被动登出（SEC-033）：优先触发 onRemoteLogout 回调，缺省走已注册的全局登录页回跳处理', () => {
+    const onRemoteLogout = vi.fn()
+    const defaultRedirect = vi.fn()
+    configureRemoteLogoutHandler(defaultRedirect)
+
+    const authStore = useAuthStore()
+    authStore.token = 'tok-1'
+    authStore.isLogend = true
+
+    const stop1 = authStore.initCrossTabSync({ onRemoteLogout })
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: swStorage.prefix + 'token',
+        newValue: null
+      })
+    )
+    expect(onRemoteLogout).toHaveBeenCalledTimes(1)
+    expect(defaultRedirect).not.toHaveBeenCalled()
+    stop1()
+
+    // 未显式传 onRemoteLogout 时，回退触发全局注册的跳回 /auth/login 回调
+    const stop2 = authStore.initCrossTabSync()
+    window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }))
+    expect(defaultRedirect).toHaveBeenCalledTimes(1)
+    stop2()
   })
 })

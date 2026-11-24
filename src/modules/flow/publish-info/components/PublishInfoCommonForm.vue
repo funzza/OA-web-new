@@ -8,13 +8,14 @@
  * 由 FlowShell 驱动三页签与动作栏，单份定义驱动 D15 六状态多态；
  * 富文本只读态按 LI-034 以纯 HTML + Quill 兼容样式展示，不复刻旧 :readonly 失效缺陷
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import RichEditorWidget from '@/flow/dynamic-form/widgets/RichEditorWidget.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { FlowFieldSchema } from '@/flow/types'
 import '@/modules/info/components/quill-compat.css'
@@ -103,6 +104,10 @@ const selectedModName = computed(() => {
   const hit = modList.value.find((item) => String(item.infoModId) === String(infoModId.value))
   return hit?.modName || ''
 })
+
+const readonlyBodyRef = ref<HTMLElement | null>(null)
+// T-0083（SEC-002）：只读态正文内历史 /dlid/{id}/1 图片经 Header 鉴权水合为会话内 blob: URL
+useProtectedRichHtmlHydrator(readonlyBodyRef, [() => form.infoDetail, isFormEdit])
 
 defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, changeMod })
 </script>
@@ -251,6 +256,7 @@ defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, chan
       />
       <div
         v-else
+        ref="readonlyBodyRef"
         class="oa-rich-text-readonly publish-rich-body"
         v-html="sanitizeHtml(form.infoDetail)"
       />

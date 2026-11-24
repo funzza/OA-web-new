@@ -7,7 +7,7 @@
  * - P2-4：UseCarApplyView 等空段双下划线展示层收敛且提交协议 form.wfTitle 保持旧前端原样
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, type ComponentPublicInstance } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
@@ -18,6 +18,7 @@ import PurchaseApplyView from '@/modules/flow/admin-general/views/PurchaseApplyV
 import FinancialInvitationApplyView from '@/modules/flow/admin-general/views/FinancialInvitationApplyView.vue'
 import StateOutApplyView from '@/modules/flow/admin-general/views/StateOutApplyView.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import type { FlowFieldSchema } from '@/flow/types'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import * as adminGeneralApi from '@/api/flow/admin-general'
@@ -145,11 +146,16 @@ describe('W3-02 行政办公 6 视图 P1-2 / P1-3 / P1-7 / P2-4 体验升级', (
     mockCommonApis()
   })
 
+  type TestGridInstance = ComponentPublicInstance<{
+    fields: FlowFieldSchema[]
+    modelValue: { wfTitle?: string; reason?: string; projectName?: string }
+  }>
+
   it('P2-4 & P1-2：UseCarApplyView 展示层收敛双下划线、提交模型保真，并实时联动进度与分态 saveHint', async () => {
     const wrapper = mount(UseCarApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const grids = wrapper.findAllComponents(FlowFieldGrid)
+    const grids = wrapper.findAllComponents<TestGridInstance>(FlowFieldGrid)
     // 提交模型保持旧前端原样，展示层不出现双下划线
     expect(grids[0].props('modelValue').wfTitle).toBe('张三__用车申请')
     expect(wrapper.find('.ro-val').text()).toBe('张三_用车申请')
@@ -224,7 +230,7 @@ describe('W3-02 行政办公 6 视图 P1-2 / P1-3 / P1-7 / P2-4 体验升级', (
     const wrapper = mount(PurchaseApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const grid = wrapper.findComponent(FlowFieldGrid)
+    const grid = wrapper.findComponent<TestGridInstance>(FlowFieldGrid)
     expect(wrapper.find('.eyebrow').text()).toBe('ADMINISTRATION')
     expect(grid.exists()).toBe(true)
     expect(wrapper.find('.table-header-bar').exists()).toBe(false)
@@ -248,7 +254,7 @@ describe('W3-02 行政办公 6 视图 P1-2 / P1-3 / P1-7 / P2-4 体验升级', (
     const wrapper = mount(FinancialInvitationApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const grids = wrapper.findAllComponents(FlowFieldGrid)
+    const grids = wrapper.findAllComponents<TestGridInstance>(FlowFieldGrid)
     expect(wrapper.find('.eyebrow').text()).toBe('ADMINISTRATION')
     // 编辑态呈现 flex 组合控件与「选择项目」按钮
     const pickerBtn = wrapper.find('.project-picker-btn')

@@ -6,7 +6,7 @@
  * 由 useRedHeadFileForm 编排，FlowShell 驱动三页签 + 动作栏；
  * 落实 LI-034：红头文件发布规范只读态纯 HTML + Quill 兼容 CSS，不复刻旧 :readonly 失效 bug。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Document } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
@@ -14,6 +14,7 @@ import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
+import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { FlowFieldSchema } from '@/flow/types'
 import RedHeadFileOrgModal from './RedHeadFileOrgModal.vue'
@@ -88,6 +89,10 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wordId', label: '选择机关代字', type: 'select' },
   { key: 'fullWord', label: '发文字号', type: 'text', readonly: true }
 ])
+
+const specBodyRef = ref<HTMLElement | null>(null)
+// T-0083（SEC-002）：红头文件发布规范只读正文内历史 /dlid/{id}/1 图片经 Header 鉴权水合为会话内 blob: URL
+useProtectedRichHtmlHydrator(specBodyRef, () => form.infoDetail)
 
 defineExpose({
   form,
@@ -240,7 +245,11 @@ defineExpose({
       :status="sectionStatus['section-spec']"
       status-text="只读规范"
     >
-      <div class="oa-rich-text-readonly spec-body" v-html="sanitizeHtml(form.infoDetail)" />
+      <div
+        ref="specBodyRef"
+        class="oa-rich-text-readonly spec-body"
+        v-html="sanitizeHtml(form.infoDetail)"
+      />
     </FlowSection>
 
     <!-- 选择部门弹窗 -->

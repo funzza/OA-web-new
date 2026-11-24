@@ -6,9 +6,11 @@
 import type { App } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { Router } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { configureRemoteLogoutHandler, useAuthStore } from '@/stores/auth'
 import { installGlobalErrorCapture } from './feedback'
 import { configureHttpHooks } from './http'
+import { isPathSegmentMatched } from './permission'
+import { sanitizeRedirect } from './utils/safeRedirect'
 
 /**
  * 初始化全局运行时异常捕获（Vue errorHandler + window error / unhandledrejection）
@@ -22,6 +24,14 @@ export function setupGlobalErrorCapture(app?: App): () => void {
  * 初始化全局 HTTP 外部钩子（Token 注入、未登录登出、无权限跳转与错误提示）
  */
 export function setupAppHttpHooks(router: Router): void {
+  // SEC-033：跨标签被动登出时撤离当前受保护页面回跳登录页（已在 /auth/* 分段内不重复跳转）
+  configureRemoteLogoutHandler(() => {
+    const currentPath = router.currentRoute.value.path
+    if (!isPathSegmentMatched(currentPath, '/auth')) {
+      void router.replace('/auth/login')
+    }
+  })
+
   configureHttpHooks({
     getToken: () => {
       try {
@@ -36,9 +46,11 @@ export function setupAppHttpHooks(router: Router): void {
         const auth = useAuthStore()
         void auth.logout(false)
         const current = router.currentRoute.value.fullPath
+        // SEC-021：大小写无关分段判断 /auth 并净化 redirect，杜绝 /AUTH/login 叠套与非法重定向
+        const safeCurrent = sanitizeRedirect(current, '')
         const redirectQuery =
-          current && current !== '/' && !current.startsWith('/auth')
-            ? `?redirect=${encodeURIComponent(current)}`
+          safeCurrent && safeCurrent !== '/' && !isPathSegmentMatched(safeCurrent, '/auth')
+            ? `?redirect=${encodeURIComponent(safeCurrent)}`
             : ''
         void router.push(`/auth/login${redirectQuery}`)
       } catch {

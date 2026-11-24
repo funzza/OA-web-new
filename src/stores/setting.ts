@@ -64,6 +64,19 @@ export const useSettingStore = defineStore('setting', () => {
     applyThemeToDocument(normalized)
   }
 
+  /**
+   * 登出/切岗时重置内存偏好态与 DOM 主题属性（SEC-032）：
+   * 仅复位内存 ref 与 documentElement.dataset.theme，不主动写 localStorage，
+   * 避免被动跨标签登出时重复污染磁盘存储。
+   */
+  function resetToDefault(): void {
+    voiceStatus.value = true
+    msgWinAllowed.value = true
+    sidebarCollapsed.value = false
+    theme.value = DEFAULT_THEME
+    applyThemeToDocument(DEFAULT_THEME)
+  }
+
   return {
     voiceStatus,
     msgWinAllowed,
@@ -75,6 +88,7 @@ export const useSettingStore = defineStore('setting', () => {
     toggleMsgWin,
     setSidebarCollapsed,
     toggleSidebarCollapsed,
-    setTheme
+    setTheme,
+    resetToDefault
   }
 })

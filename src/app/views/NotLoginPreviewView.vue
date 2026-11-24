@@ -72,10 +72,19 @@ function startCountdown() {
   }, 1000)
 }
 
+/** 识别会话级取消异常（避免静默取消后误弹失败红框） */
+function isCanceledError(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false
+  if ('code' in err && err.code === 'ERR_CANCELED') return true
+  if ('name' in err && (err.name === 'CanceledError' || err.name === 'AbortError')) return true
+  return false
+}
+
 /**
- * 授权通过后的延迟下载（T-0082 收口裸窗口跳转）：
+ * 授权通过后的延迟下载（T-0082 收口裸窗口跳转 + T-0083 补齐异常捕获）：
  * 经平台受保护文件通道触发一次性授权下载（对齐后端 FileController.java:363-375
  * isExecuted 一次性语义，由平台转 Blob 另存，跳转地址不再落入新窗口），
+ * 底层 downloadBlob 设 skipInterceptor: true 跳过全局错误提示，故此处显式捕获非取消异常并弹窗，
  * 完成或失败后均重置页面状态，保持 2.5 秒延迟与提示语业务语义不变。
  */
 async function triggerAuthorizedDownload(requestId: number | string): Promise<void> {
@@ -86,6 +95,12 @@ async function triggerAuthorizedDownload(requestId: number | string): Promise<vo
       mode: 'authorized-download',
       reqId: requestId
     })
+  } catch (err: unknown) {
+    if (!isCanceledError(err)) {
+      ElMessage.error(
+        err instanceof Error && err.message ? err.message : '文件下载失败，请稍后重试'
+      )
+    }
   } finally {
     reset()
   }

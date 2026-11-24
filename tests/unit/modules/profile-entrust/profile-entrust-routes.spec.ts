@@ -112,4 +112,21 @@ describe('我的资料路由与鉴权守卫回归（F-003）', () => {
     expect(router.currentRoute.value.path).toBe('/auth/login')
     expect(router.currentRoute.value.query.redirect).toBe('/myProfile/detail?datumId=1')
   })
+
+  it('SEC-027：/filedown/index 移出白名单后需持 /filedown 或 /filedown/index 菜单放行，无权拦跳 /auth/noauth', async () => {
+    setupLoggedInUser(['/index/mfindex'])
+    const unauthedRouter = createTestRouter()
+    await unauthedRouter.push('/filedown/index')
+    expect(unauthedRouter.currentRoute.value.path).toBe('/auth/noauth')
+
+    setupLoggedInUser(['/filedown'])
+    const parentRouter = createTestRouter()
+    await parentRouter.push('/filedown/index')
+    expect(parentRouter.currentRoute.value.path).toBe('/filedown/index')
+
+    setupLoggedInUser(['/filedown/index'])
+    const selfRouter = createTestRouter()
+    await selfRouter.push('/filedown/index')
+    expect(selfRouter.currentRoute.value.path).toBe('/filedown/index')
+  })
 })

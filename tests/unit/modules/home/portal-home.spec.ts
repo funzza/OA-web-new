@@ -52,6 +52,24 @@ describe('工作台首页逻辑与数据契约 (portal-home.spec.ts)', () => {
         '/flow/form?type=annual&wfInstId=999&procInstId=888&tacheCode=START&taskId=777&isH=1&userId=12'
       )
     })
+
+    it('SEC-021：baseUrl 为外部协议、双斜杠、反斜杠或含控制字符时安全返回空串不导航', () => {
+      for (const badBaseUrl of [
+        '//evil.example/flow',
+        '/\\evil.example',
+        'https://evil.example/flow',
+        'javascript:alert(1)',
+        '/flow/holiday\r\nSet-Cookie:x=1'
+      ]) {
+        expect(
+          buildFlowDetailUrl({
+            baseUrl: badBaseUrl,
+            wfInstId: 1,
+            procInstId: 2
+          })
+        ).toBe('')
+      }
+    })
   })
 
   describe('日程载荷与校验（对齐旧 ScheduleEdit.vue:84-162, 220-250）', () => {

@@ -8,6 +8,7 @@
 import { ref, computed, watch } from 'vue'
 import OaDialog from '../dialog/OaDialog.vue'
 import OaOrgTree from '../org/OaOrgTree.vue'
+import OaSensitiveText from '../sensitive/OaSensitiveText.vue'
 import { pageStaffApi, pageValidStaffApi, type StaffItem } from '@/api/staff'
 import type { OrgTreeNode } from '@/api/sys/org'
 import { Search } from '@element-plus/icons-vue'
@@ -312,7 +313,11 @@ watch(
             </el-table-column>
             <el-table-column prop="staffName" label="姓名" min-width="90" />
             <el-table-column prop="stationName" label="岗位" min-width="100" />
-            <el-table-column prop="mobile" label="移动电话" min-width="110" />
+            <el-table-column prop="mobile" label="移动电话" min-width="135">
+              <template #default="{ row }">
+                <OaSensitiveText type="phone" :value="row.mobile" />
+              </template>
+            </el-table-column>
             <el-table-column prop="orgName" label="所属机构" min-width="130" />
           </el-table>
         </div>

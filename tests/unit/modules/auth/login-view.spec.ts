@@ -23,8 +23,8 @@ interface LoginFieldRule {
   message?: string
 }
 
-const pushMock = vi.fn()
-const routeQuery: Record<string, string> = {}
+const pushMock = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve())
+const routeQuery: Record<string, string | string[]> = {}
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock }),
@@ -266,5 +266,56 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     pwdInput.element.dispatchEvent(offEvent)
     await flushPromises()
     expect(wrapper.find('.caps-tip').exists()).toBe(false)
+  })
+
+  it.each([
+    ['协议相对开放重定向 //evil.example/phish', '//evil.example/phish', '/index/mfindex'],
+    ['反斜杠开放重定向 /\\evil.example', '/\\evil.example', '/index/mfindex'],
+    ['大小写认证回路 /AUTH/login', '/AUTH/login', '/index/mfindex'],
+    ['精确认证路径 /auth', '/auth', '/index/mfindex'],
+    ['重复 query 数组参数（首个合法）', ['/dashboard?tab=1', '/other'], '/dashboard?tab=1'],
+    ['重复 query 数组参数（首个恶意）', ['//evil.example', '/dashboard'], '/index/mfindex']
+  ])('SEC-020 直接登录重定向防护：%s', async (_label, rawRedirect, expectedTarget) => {
+    routeQuery.redirect = rawRedirect
+    const authStore = useAuthStore()
+    vi.spyOn(authStore, 'login').mockResolvedValue({
+      isPartTimeJob: false,
+      tokenData: createMockLoginTokenData()
+    })
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+
+    const wrapper = mount(LoginView, { global: { stubs } })
+    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
+    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
+    await wrapper.find('.submit-btn').trigger('click')
+    await flushPromises()
+
+    expect(pushMock).toHaveBeenCalledWith(expectedTarget)
+  })
+
+  it('SEC-020 多岗选岗登录分支同样净化 redirect 且导航失败时自动兜底首页', async () => {
+    routeQuery.redirect = '//evil.example/phish'
+    const authStore = useAuthStore()
+    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
+    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
+    vi.spyOn(authStore, 'selectJobLogin').mockResolvedValue(createMockLoginTokenData())
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+
+    const wrapper = mount(LoginView, { global: { stubs } })
+    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
+    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
+    await wrapper.find('.submit-btn').trigger('click')
+    await flushPromises()
+
+    wrapper.findComponent(PartTimeJobDialogStub).vm.$emit('confirm', 101)
+    await flushPromises()
+
+    expect(pushMock).toHaveBeenCalledWith('/index/mfindex')
   })
 })

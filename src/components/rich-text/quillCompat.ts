@@ -1,19 +1,27 @@
 /**
- * Quill HTML 与 wangEditor HTML 双向适配层（D6.1，任务卡 T-0020 / LI-034）
+ * Quill HTML 与 wangEditor HTML 双向适配层（D6.1 / T-0020 / LI-034 / T-0083 加固）
  *
- * T-0035：经 Owner 拍板由 `src/modules/info/components/` 移入公共层
- * `src/components/rich-text/`，供 info 模块与 `src/flow/dynamic-form/`
- * 富文本 widget 共用；函数实现零改动。
- *
- * 背景（docs/decisions.md D6.1 与 docs/phase0-print-and-globals.md 第二部分实测）：
- * - 加载方向：旧系统正文为 Quill HTML（ql-align-* / ql-indent-N / ql-size-* / ql-font-* class），
- *   wangEditor 不识别这些 class，直接加载会丢格式；需转换为等价内联样式后再进编辑器；
- * - 保存方向：新编辑器输出内联样式，灰度期旧前端只读展示依赖 quill.core.css 的 class 规则，
- *   需把内联样式回写为 ql-* class，保证旧前端展示不丢格式；
- * - 本模块只做 class/样式映射与内部属性清理，不改写正文文本与结构；
- * - 实现为正则级标签变换，输入为后端生成的 Quill HTML（结构规整），
- *   不对任意畸形 HTML 做保证。
+ * T-0083 安全加固（SEC-001 / SEC-002 / SEC-014）：
+ * - 废弃正则 TAG_PATTERN 标签分词器，改用离屏 DOMParser 遍历 DOM 树，彻底消除属性值含 `>`
+ *   导致标签提前截断的 mXSS 风险（无 DOMParser 环境走 escapeHtml Fail-Closed 安全降级）；
+ * - 加载方向 `quillHtmlToWangEditorHtml` 将受保护 `/dlid/{id}/1` 图片转为离线透明 1x1 GIF 占位
+ *   （`#oa-file-id=<id>`）并标记 `data-file-id`，确保编辑态首次挂载零裸网络请求、零 `?token=`，
+ *   且 wangEditor Slate 内部模型（仅保留 `src`/`alt`/`data-href`/`style`）完整保留图片身份不丢失；
+ * - 保存出口 `wangEditorToQuillHtml` 剥离历史脏数据残留的 `[?&]token=...` 查询参数，
+ *   并将编辑态占位或会话 `blob:` 图片无损还原为无查询串的规范 `/dlid/{id}/1` 路径；
+ * - 严守调用顺序铁律：外部 HTML 进入编辑器前，必须先经本适配层转换，再经 `sanitizeHtml(...)`
+ *   作为最后一道工序净化。
  */
+import { buildFileUrlById } from '@/api/file-url'
+import { escapeHtml } from '@/core/utils/escapeHtml'
+import {
+  buildProtectedImgPlaceholderSrc,
+  extractProtectedDlidFileId,
+  extractProtectedPlaceholderFileId,
+  stripQueryTokenFromUrl
+} from '@/core/utils/sanitizeHtml'
+
+export { stripQueryTokenFromUrl }
 
 /** Quill 对齐 class → 内联 text-align 值（quill.core.css 规则） */
 const ALIGN_CLASS_MAP: Record<string, string> = {
@@ -52,28 +60,11 @@ const SIZE_STYLE_TO_CLASS: Array<{ value: number; className: string }> = [
   { value: 2.5, className: 'ql-size-huge' }
 ]
 
-/** 匹配起始标签（不含闭合标签，因闭合标签 '<' 后为 '/'） */
-const TAG_PATTERN = /<([a-zA-Z][a-zA-Z0-9:-]*)((?:\s+[^>]*?)?)(\/?)>/g
+/** 需在进出边界剥离残留 token 查询参数的 URL 属性 */
+const URL_ATTRS_TO_STRIP_TOKEN = ['src', 'href', 'data-href'] as const
 
-/** 匹配标签内的 name="value" / name='value' / name=value 属性 */
-const ATTR_PATTERN = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g
-
-/** 解析标签属性串为 Map（保留原始顺序无关紧要，仅 class/style 参与变换） */
-function parseAttrs(attrText: string): Map<string, string> {
-  const attrs = new Map<string, string>()
-  if (!attrText) return attrs
-  ATTR_PATTERN.lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = ATTR_PATTERN.exec(attrText)) !== null) {
-    const name = match[1]
-    const value = match[2] ?? match[3] ?? match[4] ?? ''
-    if (!attrs.has(name)) attrs.set(name, value)
-  }
-  return attrs
-}
-
-/** 解析 style 属性为声明 Map（小写属性名，保留原值） */
-function parseStyleDeclarations(style: string | undefined): Map<string, string> {
+/** 解析 style 属性为声明 Map（小写属性名，保留原始色值字面量避免 jsdom 颜色规范化） */
+function parseStyleDeclarations(style: string | null | undefined): Map<string, string> {
   const declarations = new Map<string, string>()
   if (!style) return declarations
   style.split(';').forEach((declaration) => {
@@ -94,7 +85,7 @@ function serializeStyleDeclarations(declarations: Map<string, string>): string {
 }
 
 /** 合并 class 列表（去重且保持顺序） */
-function mergeClassNames(current: string | undefined, additions: string[]): string {
+function mergeClassNames(current: string | null | undefined, additions: string[]): string {
   const list = (current ?? '')
     .split(/\s+/)
     .map((item) => item.trim())
@@ -105,46 +96,96 @@ function mergeClassNames(current: string | undefined, additions: string[]): stri
   return list.join(' ')
 }
 
-/** 转义属性值中的双引号，保证重建标签合法 */
-function escapeAttrValue(value: string): string {
-  return value.replace(/"/g, '&quot;')
-}
-
-/** 重建起始标签 */
-function rebuildTag(tagName: string, attrs: Map<string, string>, selfClosing: boolean): string {
-  const parts: string[] = []
-  attrs.forEach((value, name) => {
-    parts.push(`${name}="${escapeAttrValue(value)}"`)
-  })
-  const attrText = parts.length > 0 ? ' ' + parts.join(' ') : ''
-  return `<${tagName}${attrText}${selfClosing ? '/' : ''}>`
-}
-
-/** 遍历并变换所有起始标签 */
-function transformHtmlTags(
-  html: string,
-  transform: (tagName: string, attrs: Map<string, string>) => void
-): string {
+/** 基于离屏 DOMParser 遍历并变换全部元素节点（无 DOM 环境安全降级为 escapeHtml） */
+function transformHtmlElements(html: string, transform: (el: Element) => void): string {
   if (!html) return ''
-  return html.replace(TAG_PATTERN, (_full, tagName: string, attrText: string, slash: string) => {
-    const attrs = parseAttrs(attrText)
-    transform(tagName, attrs)
-    return rebuildTag(tagName, attrs, slash === '/')
-  })
+  if (typeof DOMParser === 'undefined') {
+    return escapeHtml(html)
+  }
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(html, 'text/html')
+  const elements = Array.from(doc.body.querySelectorAll('*'))
+  for (const el of elements) {
+    transform(el)
+  }
+  return doc.body.innerHTML
+}
+
+/** 加载方向 URL 处理：剥离残留查询串 token，并将受保护 `/dlid/{id}/1` 图片转为编辑态离线占位 src */
+function sanitizeIncomingEditorUrls(el: Element): void {
+  const tagName = el.tagName.toLowerCase()
+  for (const attr of URL_ATTRS_TO_STRIP_TOKEN) {
+    const rawVal = el.getAttribute(attr)
+    if (!rawVal) continue
+    const cleaned = stripQueryTokenFromUrl(rawVal)
+    if (tagName === 'img' && attr === 'src') {
+      const protectedFileId = extractProtectedDlidFileId(cleaned)
+      if (protectedFileId) {
+        const placeholderSrc = buildProtectedImgPlaceholderSrc(protectedFileId)
+        el.setAttribute('data-file-id', protectedFileId)
+        if (placeholderSrc) {
+          el.setAttribute('src', placeholderSrc)
+        } else {
+          el.removeAttribute('src')
+        }
+        continue
+      }
+    }
+    if (cleaned !== rawVal) {
+      el.setAttribute(attr, cleaned)
+    }
+  }
+  // 兼容仅带 data-file-id 而无 src 的已净化图片节点进入编辑态
+  if (tagName === 'img' && !el.getAttribute('src')) {
+    const markedId = el.getAttribute('data-file-id')?.trim() ?? ''
+    const placeholderSrc = markedId ? buildProtectedImgPlaceholderSrc(markedId) : ''
+    if (placeholderSrc) {
+      el.setAttribute('src', placeholderSrc)
+    }
+  }
+}
+
+/** 保存方向 URL 处理：将编辑态离线占位或会话 blob: 图片还原为无 token 规范 `/dlid/{id}/1`，并剥离所有残留 token */
+function sanitizeOutgoingQuillUrls(el: Element): void {
+  const tagName = el.tagName.toLowerCase()
+  if (tagName === 'img') {
+    const src = el.getAttribute('src') ?? ''
+    const placeholderId = extractProtectedPlaceholderFileId(src)
+    if (placeholderId) {
+      el.setAttribute('src', buildFileUrlById(placeholderId))
+      el.removeAttribute('data-file-id')
+    } else {
+      const fileId = el.getAttribute('data-file-id')?.trim() ?? ''
+      if (fileId && (!src || src.toLowerCase().startsWith('blob:'))) {
+        el.setAttribute('src', buildFileUrlById(fileId))
+        el.removeAttribute('data-file-id')
+      }
+    }
+  }
+  for (const attr of URL_ATTRS_TO_STRIP_TOKEN) {
+    const rawVal = el.getAttribute(attr)
+    if (!rawVal) continue
+    const cleaned = stripQueryTokenFromUrl(rawVal)
+    if (cleaned !== rawVal) {
+      el.setAttribute(attr, cleaned)
+    }
+  }
 }
 
 /**
  * 加载方向：Quill HTML → wangEditor HTML
  * 把 ql-align-* / ql-indent-N / ql-size-* / ql-font-* class 追加为等价内联样式，
- * 原 class 与内联 color/background 样式原样保留（内联样式优先级更高，展示不变）
+ * 剥离历史脏数据残留 `?token=`，并将受保护 `/dlid/{id}/1` 图片转为离线占位 src 供 Slate 保真承载。
  */
 export function quillHtmlToWangEditorHtml(html: string): string {
-  return transformHtmlTags(html, (_tagName, attrs) => {
-    const className = attrs.get('class')
+  return transformHtmlElements(html, (el) => {
+    sanitizeIncomingEditorUrls(el)
+
+    const className = el.getAttribute('class')
     if (!className) return
     const classes = className.split(/\s+/).filter(Boolean)
     const additions: string[] = []
-    const declarations = parseStyleDeclarations(attrs.get('style'))
+    const declarations = parseStyleDeclarations(el.getAttribute('style'))
 
     classes.forEach((item) => {
       const alignValue = ALIGN_CLASS_MAP[item]
@@ -176,8 +217,8 @@ export function quillHtmlToWangEditorHtml(html: string): string {
     })
 
     if (additions.length === 0) return
-    attrs.set('style', serializeStyleDeclarations(declarations))
-    attrs.set('class', mergeClassNames(className, additions))
+    el.setAttribute('style', serializeStyleDeclarations(declarations))
+    el.setAttribute('class', mergeClassNames(className, additions))
   })
 }
 
@@ -194,17 +235,21 @@ function parseIndentLevel(emValue: string): number {
 /**
  * 保存方向：wangEditor HTML → Quill HTML
  * 把内联 text-align / padding-left(margin-left) / font-size / font-family 回写为 ql-* class，
- * 并清理 wangEditor slate 内部属性 data-href=""（phase0 实测：保存 HTML 会多出该空属性）
+ * 清理 wangEditor slate 内部空 data-href=""，强制剥离残留 `[?&]token=`，
+ * 并将编辑态受保护图片占位/会话 `blob:` 无损还原为规范 `/dlid/{id}/1`。
  */
 export function wangEditorToQuillHtml(html: string): string {
-  return transformHtmlTags(html, (_tagName, attrs) => {
+  return transformHtmlElements(html, (el) => {
     // 清理 wangEditor 内部属性：空 data-href
-    const dataHref = attrs.get('data-href')
-    if (dataHref !== undefined && dataHref.trim() === '') {
-      attrs.delete('data-href')
+    const dataHref = el.getAttribute('data-href')
+    if (dataHref !== null && dataHref.trim() === '') {
+      el.removeAttribute('data-href')
     }
 
-    const declarations = parseStyleDeclarations(attrs.get('style'))
+    // 保存出口强制还原受保护占位/blob: 并剥离任何残留 ?token= 查询参数
+    sanitizeOutgoingQuillUrls(el)
+
+    const declarations = parseStyleDeclarations(el.getAttribute('style'))
     const additions: string[] = []
 
     const textAlign = declarations.get('text-align')?.trim().toLowerCase()
@@ -233,6 +278,6 @@ export function wangEditorToQuillHtml(html: string): string {
     if (fontFamily.includes('mono')) additions.push('ql-font-monospace')
 
     if (additions.length === 0) return
-    attrs.set('class', mergeClassNames(attrs.get('class'), additions))
+    el.setAttribute('class', mergeClassNames(el.getAttribute('class'), additions))
   })
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { ComponentPublicInstance } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
@@ -13,8 +14,9 @@ import * as fileApi from '@/api/file'
 import * as staffApi from '@/api/staff'
 import * as orgApi from '@/api/sys/org'
 import * as instApi from '@/api/flow/inst'
-import type { StaffEntrySavePayload } from '@/api/flow/hr-staff/staff-entry'
+import type { StaffBaseExtendEntity, StaffEntrySavePayload } from '@/api/flow/hr-staff/staff-entry'
 import type { StaffContractSignSavePayload } from '@/api/flow/hr-staff/staff-contract-sign'
+import type { HrStaffFormMeta } from '@/modules/flow/hr-staff/composables/useHrStaffFlowBase'
 import type { HrStaffContractRow } from '@/modules/flow/hr-staff/types'
 import { HR_STAFF_STAFF_ENTRY_SEX_OPTIONS } from '@/modules/flow/hr-staff/types'
 import {
@@ -47,7 +49,7 @@ afterEach(() => {
 })
 
 /** 构造一份通过全部必填校验的员工入职表单 */
-function createFilledEntryForm(): Record<string, unknown> {
+function createFilledEntryForm(): StaffBaseExtendEntity & HrStaffFormMeta {
   return {
     staffId: '',
     importance: '1',
@@ -120,8 +122,8 @@ describe('员工入职 + 员工合同签署：纯函数（校验链 / 载荷组�
     })
 
     // ② 按旧 data 插入序逐项补齐，每步的拦截文案即下一必填项
-    const form: Record<string, unknown> = {}
-    const requiredSteps: Array<{ key: string; value: unknown; message: string }> = [
+    const form: Record<string, string | number> = {}
+    const requiredSteps: Array<{ key: string; value: string | number; message: string }> = [
       { key: 'staffState', value: 5, message: '入职员工状态不能为空' },
       { key: 'staffName', value: '李四', message: '入职员工姓名不能为空' },
       { key: 'sex', value: 1, message: '入职员工性别不能为空' },
@@ -394,7 +396,7 @@ describe('员工入职 + 员工合同签署：纯函数（校验链 / 载荷组�
   })
 
   it('mergeDetailIntoForm：仅合入表单已有键', () => {
-    const form: Record<string, unknown> = { wfTitle: '', staffName: '' }
+    const form = { wfTitle: '', staffName: '' }
     mergeDetailIntoForm(form, { wfTitle: '标题', notRegistered: 1 }, null)
     expect(form).toEqual({ wfTitle: '标题', staffName: '' })
   })
@@ -670,8 +672,8 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
 
     // 视图字段 schema 中的性别选项与旧源码逐字一致
     const sexField = wrapper
-      .findAllComponents(FlowFieldGrid)
-      .flatMap((grid) => grid.props('fields') as FlowFieldSchema[])
+      .findAllComponents<ComponentPublicInstance<{ fields: FlowFieldSchema[] }>>(FlowFieldGrid)
+      .flatMap((grid) => grid.props('fields'))
       .find((field) => field.key === 'sex')
     expect(sexField?.options).toEqual([
       { label: '男', value: 0 },

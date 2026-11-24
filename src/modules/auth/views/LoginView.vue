@@ -152,6 +152,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { StaffPartTimeJob } from '@/api'
 import BrandBridgeArt from '@/components/brand/BrandBridgeArt.vue'
 import { swStorage } from '@/core/storage'
+import { sanitizeRedirect } from '@/core/utils/safeRedirect'
 import { useAuthStore } from '@/stores/auth'
 import PartTimeJobDialog from '../components/PartTimeJobDialog.vue'
 
@@ -253,12 +254,15 @@ async function postLoginSuccess(): Promise<void> {
   }
 
   ElMessage.success('登录成功')
-  const redirect = route.query.redirect as string | undefined
-  const safeRedirect =
-    redirect && redirect.startsWith('/') && !redirect.startsWith('/auth/')
-      ? redirect
-      : '/index/mfindex'
-  await router.push(safeRedirect)
+  // SEC-020：净化 redirect 参数（阻断 //、/\、控制字符、数组参数崩溃与大小写 /AUTH/ 死循环）
+  const safeTarget = sanitizeRedirect(route.query.redirect, '/index/mfindex')
+  try {
+    await router.push(safeTarget)
+  } catch {
+    if (safeTarget !== '/index/mfindex') {
+      await router.push('/index/mfindex')
+    }
+  }
 }
 
 async function handleLogin(): Promise<void> {

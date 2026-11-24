@@ -167,15 +167,28 @@ describe('AppTopbar 顶栏头像经受保护媒体 Blob 桥渲染（M2）', () =
     wrapper.unmount()
   })
 
-  it('头像图片加载失败时回退首字字标（保留 avatarLoadError 语义）', async () => {
+  it('头像图片加载失败时回退首字字标，切换为新头像地址后自动复位失败标记（对齐 BrandMark）', async () => {
+    const urlRef = ref('blob:mock-avatar-66')
+    useProtectedFileObjectUrlMock.mockReset()
+    useProtectedFileObjectUrlMock.mockImplementation(() => ({
+      url: urlRef,
+      loading: ref(false),
+      error: ref(false),
+      reload: async () => {}
+    }))
     mockAuthStore.userInfo = { avatarId: 66, userName: '王五' }
-    mockProtectedMediaUrl('blob:mock-avatar-66')
     const wrapper = mountTopbar()
     await flushPromises()
 
     await wrapper.find('.user-avatar-img').trigger('error')
     expect(wrapper.find('.user-avatar-img').exists()).toBe(false)
     expect(wrapper.find('.user-avatar-fallback').exists()).toBe(true)
+
+    // 切换账号/头像 URL 后应复位 avatarLoadError，重新展示新头像
+    urlRef.value = 'blob:mock-avatar-77'
+    await flushPromises()
+    expect(wrapper.find('.user-avatar-img').exists()).toBe(true)
+    expect(wrapper.find('.user-avatar-img').attributes('src')).toBe('blob:mock-avatar-77')
 
     wrapper.unmount()
   })

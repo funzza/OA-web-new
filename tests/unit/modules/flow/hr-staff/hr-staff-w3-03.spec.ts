@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentPublicInstance } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
@@ -172,8 +173,11 @@ describe('W3-03 分片 C：人事员工异动类 7 视图 P0/P1/P2 修复与进�
       const wrapper = mount(component, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const baseGrid = wrapper.findComponent(FlowFieldGrid)
-      const fields = baseGrid.props('fields') as FlowFieldSchema[]
+      const baseGrid =
+        wrapper.findComponent<
+          ComponentPublicInstance<{ fields: FlowFieldSchema[]; modelValue: object }>
+        >(FlowFieldGrid)
+      const fields = baseGrid.props('fields')
       const modelValue = baseGrid.props('modelValue')
       const importance = Reflect.get(modelValue, 'importance')
 

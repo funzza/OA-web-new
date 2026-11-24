@@ -24,6 +24,7 @@ import {
   type UserInfo
 } from '@/api'
 import { md5Hex } from '@/core/crypto/md5'
+import { clearDiagnosticErrors } from '@/core/feedback/errorBuffer'
 import {
   configurePermissionAccessor,
   flattenEnabledMenus,
@@ -37,6 +38,23 @@ import {
   subscribeExternalStorageChange
 } from '@/core/platform'
 import { ensureArray } from '@/core/utils/safeArray'
+import { clearDictCache } from '@/components/dict/useDict'
+import { useSettingStore } from './setting'
+
+/** 会话认证持久化硬上限：12 小时（对齐后端 SmUserTokenServiceImpl EXPIRE=3600*12，SEC-030） */
+export const AUTH_SESSION_TTL_MS = 12 * 3600 * 1000
+
+export interface CrossTabSyncHandlers {
+  onUserChanged?: (newUserId: number | string) => void
+  onRemoteLogout?: () => void
+}
+
+let remoteLogoutRedirectHandler: (() => void) | null = null
+
+/** 注册被动跨标签登出后的默认登录页跳转回调（由 core/setup.ts 装配，单测可传 null 复位） */
+export function configureRemoteLogoutHandler(handler: (() => void) | null): void {
+  remoteLogoutRedirectHandler = handler
+}
 
 export type ColdStartVerifyResult = 'valid' | 'invalid' | 'network-error'
 
@@ -92,9 +110,10 @@ function hydrateAuthMenus(): {
 export const useAuthStore = defineStore('auth', () => {
   const initialAuth = hydrateAuthMenus()
 
-  // 核心认证状态（初始化自 swStorage）
+  // 核心认证状态（初始化自 swStorage；SEC-030 停用并清理全仓零消费的 jwtToken 磁盘持久化）
+  swStorage.remove('jwtToken')
   const token = ref<string | null>(swStorage.get<string>('token'))
-  const jwtToken = ref<string | null>(swStorage.get<string>('jwtToken'))
+  const jwtToken = ref<string | null>(null)
   const isLogend = ref<boolean>(swStorage.get<boolean>('isLogend') ?? false)
   const isTemporary = ref<boolean>(swStorage.get<boolean>('isTemporary') ?? false)
   const lastChgPwdTime = ref<number | null>(swStorage.get<number>('lastChgPwdTime'))
@@ -105,6 +124,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   // 仅内存态（非持久化）：当前页面生命周期内是否已经服务端验活或主动登录确认（LI-088）
   const sessionVerified = ref<boolean>(false)
+  // 仅内存态（SEC-029）：登录/选岗/切岗/登出/跨标签同步时单调递增，驱动 AppShell 重建视图树
+  const sessionScopeVersion = ref<number>(0)
   let coldStartVerifyPromise: Promise<ColdStartVerifyResult> | null = null
 
   // 待选兼职多岗位暂存（LI-049）
@@ -115,19 +136,32 @@ export const useAuthStore = defineStore('auth', () => {
     getMenuList: () => authMenuList.value as MenuItemLike[]
   })
 
+  function clearAuxiliaryCaches(): void {
+    clearDiagnosticErrors()
+    clearDictCache()
+    try {
+      useSettingStore().resetToDefault()
+    } catch {
+      // Pinia 未激活时安全兜底
+    }
+  }
+
   function setLoginTokenData(data: LoginTokenData): void {
     token.value = data.token
+    // jwtToken 仅保留内存态兼容，严禁写入磁盘持久化（SEC-030）
     jwtToken.value = data.jwtToken
     isLogend.value = Boolean(data.token)
     isTemporary.value = Boolean(data.isTemporary)
     lastChgPwdTime.value = data.days ?? null
     sessionVerified.value = Boolean(data.token)
+    sessionScopeVersion.value += 1
 
-    swStorage.set('token', data.token)
-    swStorage.set('jwtToken', data.jwtToken)
-    swStorage.set('isLogend', Boolean(data.token))
-    swStorage.set('isTemporary', Boolean(data.isTemporary))
-    swStorage.set('lastChgPwdTime', data.days ?? null)
+    // 认证键统一设置 12h TTL，保持 _SW_PRODUCTION_token 键名与 { value, expires, time } 信封不变（D8/SEC-030）
+    swStorage.set('token', data.token, AUTH_SESSION_TTL_MS)
+    swStorage.remove('jwtToken')
+    swStorage.set('isLogend', Boolean(data.token), AUTH_SESSION_TTL_MS)
+    swStorage.set('isTemporary', Boolean(data.isTemporary), AUTH_SESSION_TTL_MS)
+    swStorage.set('lastChgPwdTime', data.days ?? null, AUTH_SESSION_TTL_MS)
   }
 
   /**
@@ -176,7 +210,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * 切换兼职岗位（LI-049 补齐接通）
+   * 切换兼职岗位（LI-049 / SEC-031, SEC-032）：
+   * 切岗成功后立即中断旧岗位在途请求并清空临时会话存储、诊断错误缓存、偏好设置与企业字典缓存，
+   * 再写入新岗位 Token 并拉取新岗位用户信息与菜单树。
    */
   async function switchPartTimeJob(params: SwitchJobParams): Promise<LoginTokenData | void> {
     const payload: SwitchJobParams = {
@@ -184,8 +220,13 @@ export const useAuthStore = defineStore('auth', () => {
       clientType: params.clientType ?? 'web'
     }
     const res = await switchPartTimeJobApi(payload)
+    abortInFlightOnLogout('auth-switch-job')
+    sessionTempStorage.clearTracked()
+    clearAuxiliaryCaches()
     if (res && typeof res === 'object' && 'token' in res) {
       setLoginTokenData(res as LoginTokenData)
+    } else {
+      sessionScopeVersion.value += 1
     }
     // 切岗后刷新用户信息与菜单权限
     await fetchCurrentUser()
@@ -196,10 +237,10 @@ export const useAuthStore = defineStore('auth', () => {
   function applyCurrentUser(user: UserInfo): void {
     const oldUser = swStorage.get<UserInfo>('userInfo')
     if (oldUser && oldUser.userId && user && user.userId && oldUser.userId !== user.userId) {
-      swStorage.set('multipleUserId', user.userId)
+      swStorage.set('multipleUserId', user.userId, AUTH_SESSION_TTL_MS)
     }
     userInfo.value = user
-    swStorage.set('userInfo', user)
+    swStorage.set('userInfo', user, AUTH_SESSION_TTL_MS)
   }
 
   function applyNavMenus(nav: NavData): void {
@@ -211,9 +252,9 @@ export const useAuthStore = defineStore('auth', () => {
     const flatList = flattenEnabledMenus(menus)
     authMenuList.value = flatList
 
-    // 关键：按旧前端格式将 { menus, permissions } 持久化至 'authMenus' 键（D8 同域灰度共享，严禁写入独立 permissions 键）
-    swStorage.set('authMenus', { menus, permissions: perms })
-    swStorage.set('authMenuList', flatList)
+    // 关键：按旧前端格式将 { menus, permissions } 持久化至 'authMenus' 键（D8 同域灰度共享，12h TTL，严禁写入独立 permissions 键）
+    swStorage.set('authMenus', { menus, permissions: perms }, AUTH_SESSION_TTL_MS)
+    swStorage.set('authMenuList', flatList, AUTH_SESSION_TTL_MS)
     swStorage.remove('permissions')
   }
 
@@ -310,11 +351,12 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * 仅重置内存中各响应式会话状态（跨标签页被动同步时不重复写 localStorage）
-   * T-0082：清会话即断流——同步取消本会话全部在途请求并清空平台临时会话存储
+   * T-0082 / SEC-032：清会话即断流——同步取消在途请求并清空临时会话存储、诊断错误、设置内存态与字典缓存
    */
   function resetLocalState(): void {
     abortInFlightOnLogout('auth-logout')
     sessionTempStorage.clearTracked()
+    clearAuxiliaryCaches()
     token.value = null
     jwtToken.value = null
     isLogend.value = false
@@ -326,6 +368,7 @@ export const useAuthStore = defineStore('auth', () => {
     permissions.value = []
     pendingPartTimeJobs.value = null
     sessionVerified.value = false
+    sessionScopeVersion.value += 1
     coldStartVerifyPromise = null
   }
 
@@ -353,16 +396,34 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * 设置多标签页 storage 同步监听（T-0082 收口：改经平台跨标签同步桥订阅，
-   * 返回解绑函数的契约保持不变，AppShell 负责在卸载时执行解绑防泄漏）
+   * 设置多标签页 storage 同步监听（T-0082 / SEC-033）：
+   * - 经平台跨标签同步桥订阅并返回解绑函数（AppShell 卸载时释放防泄漏）；
+   * - 检测到其他标签页退出或清空存储时，同步重置本地敏感缓存并触发被动跳回 /auth/login。
    */
-  function initCrossTabSync(onUserChanged?: (newUserId: number | string) => void): () => void {
+  function initCrossTabSync(
+    handlersOrOnUserChanged?: ((newUserId: number | string) => void) | CrossTabSyncHandlers
+  ): () => void {
     if (typeof window === 'undefined') return () => {}
+
+    const onUserChanged =
+      typeof handlersOrOnUserChanged === 'function'
+        ? handlersOrOnUserChanged
+        : handlersOrOnUserChanged?.onUserChanged
+    const onRemoteLogout =
+      typeof handlersOrOnUserChanged === 'function'
+        ? undefined
+        : handlersOrOnUserChanged?.onRemoteLogout
+
+    const handleRemoteLogout = (): void => {
+      resetLocalState()
+      const redirectFn = onRemoteLogout ?? remoteLogoutRedirectHandler
+      redirectFn?.()
+    }
 
     const unsubscribe = subscribeExternalStorageChange((change) => {
       // 1. 同域旧前端登出调用 localStorage.clear() 时，浏览器派发 key === null 的事件
       if (change.key === null) {
-        resetLocalState()
+        handleRemoteLogout()
         return
       }
 
@@ -378,8 +439,8 @@ export const useAuthStore = defineStore('auth', () => {
         }
       }
       if (change.key === prefix + 'token' && !change.newValue) {
-        // 其他标签页退出，仅重置本页面内存状态，不重复回写/清理 localStorage
-        resetLocalState()
+        // 其他标签页退出，仅重置本页面内存状态并触发撤离受保护页面，不重复回写/清理 localStorage
+        handleRemoteLogout()
       }
     })
 
@@ -398,6 +459,7 @@ export const useAuthStore = defineStore('auth', () => {
     permissions,
     pendingPartTimeJobs,
     sessionVerified,
+    sessionScopeVersion,
     login,
     selectJobLogin,
     switchPartTimeJob,

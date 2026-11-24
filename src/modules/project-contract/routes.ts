@@ -8,26 +8,8 @@
  * LI-113：/project/ContractArchive 兼容旧书签大小写别名 /project/contractArchive。
  */
 
-import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
-import { isRouteAuthed } from '@/core/permission'
-import { useAuthStore } from '@/stores/auth'
-
-/**
- * 子详情路由父菜单继承守卫（W3-06 P0-2 / Carbon #135 最小权限安全护栏）：
- * /project/ticket 与 /project/invoice 未单独挂入左侧菜单时，先经 meta.skipMenuAuth 跳过全局精确 URL 匹配，
- * 再由路由级 beforeEnter 校验用户是否持有自身或合法穿透父菜单（仅 /project/contract 与 /project/contractTest，
- * 不放行无关的 /project/contractRegister），无权一律拦截重定向 /auth/noauth。
- */
-function createParentMenuAuthGuard(
-  allowedMenuPaths: readonly string[]
-): NavigationGuardWithThis<undefined> {
-  return () => {
-    const authStore = useAuthStore()
-    const menus = authStore.authMenuList
-    const permitted = allowedMenuPaths.some((path) => isRouteAuthed(path, menus))
-    return permitted ? true : '/auth/noauth'
-  }
-}
+import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
 
 const requireTicketAuth = createParentMenuAuthGuard([
   '/project/ticket',

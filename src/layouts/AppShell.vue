@@ -21,8 +21,13 @@
         <main class="content">
           <router-view v-slot="{ Component, route: currentRoute }">
             <Transition name="oa-page" mode="out-in" appear>
-              <!-- 单根 div 以 route.path 为 key（严禁 fullPath，保护既有 watch(route.query) 重置时序；同时避免多根节点视图产生 Transition 警告） -->
-              <div v-if="Component" :key="currentRoute.path" class="route-stage">
+              <!-- 单根 div 以 sessionScopeKey + route.path 为 key（严禁 fullPath，保护既有 watch(route.query) 重置时序；
+                   staffId/entId 兼职切岗时重建当前路由组件树，确保 v-permission 与页面状态同步刷新，SEC-029） -->
+              <div
+                v-if="Component"
+                :key="`${sessionScopeKey}:${currentRoute.path}`"
+                class="route-stage"
+              >
                 <component :is="Component" />
               </div>
             </Transition>
@@ -34,10 +39,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { getNewestMsgApi, listUnreadMsgApi } from '@/api'
-import { isIgnoreLoginRoute } from '@/core/permission'
+import { isIgnoreLoginRoute, isPathSegmentMatched } from '@/core/permission'
 import { createMessagePoller } from '@/core/polling/useMessagePolling'
 import { mountWatermark, unmountWatermark } from '@/core/watermark'
 import { useAuthStore } from '@/stores/auth'
@@ -46,11 +51,28 @@ import AppSidebar from './components/AppSidebar.vue'
 import AppTopbar from './components/AppTopbar.vue'
 
 const route = useRoute()
+const router = useRouter()
 const authStore = useAuthStore()
 const settingStore = useSettingStore()
 
 const drawerOpen = ref<boolean>(false)
 const contentAreaRef = ref<HTMLElement | null>(null)
+
+/**
+ * 兼职切岗/跨企业作用域键（SEC-029）：
+ * 同员工同企业切换兼职岗位时 staffId 与 entId 不变（后端 SmUserMapper.xml:261-272），
+ * 同步纳入 lastLoginPartTimeJob、orgId 与 authStore.sessionScopeVersion，
+ * 确保任意登录/选岗/切岗/登出切换都能可靠重建当前路由视图刷新 v-permission 与页面状态。
+ */
+const sessionScopeKey = computed(() => {
+  const info = authStore.userInfo
+  const staffId = info?.staffId ?? ''
+  const entId = info?.entId ?? ''
+  const partTimeJob = info?.lastLoginPartTimeJob ?? ''
+  const orgId = info?.orgId ?? ''
+  const version = authStore.sessionScopeVersion ?? 0
+  return `${staffId}:${entId}:${partTimeJob}:${orgId}:${version}`
+})
 
 /**
  * 跨标签页会话同步解绑句柄：initCrossTabSync 返回值契约保持不变（返回解绑函数），
@@ -94,8 +116,14 @@ onMounted(() => {
   // 1. 水印挂载与用户名变化响应 (LI-006 ~ LI-008)
   applyWatermark(authStore.userInfo?.userName)
 
-  // 2. 跨标签页会话同步接线（保存解绑句柄，onUnmounted 统一释放，防监听器累积泄漏）
-  stopCrossTabSync = authStore.initCrossTabSync()
+  // 2. 跨标签页会话同步接线（保存解绑句柄，onUnmounted 统一释放，被动登出即刻撤离至登录页，SEC-033）
+  stopCrossTabSync = authStore.initCrossTabSync({
+    onRemoteLogout: () => {
+      if (!isPathSegmentMatched(route.path, '/auth')) {
+        void router.replace('/auth/login')
+      }
+    }
+  })
 
   // 3. 启动静默消息轮询
   poller.start()
@@ -119,13 +147,14 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .app-layout {
-  --sidebar-current-width: var(--sidebar-width);
+  /* 桌面态侧栏总宽补偿左侧安全区，使右侧工作区与加宽后的 .app-sidebar 严格对齐（T-0083） */
+  --sidebar-current-width: calc(var(--sidebar-width) + var(--oa-safe-area-left));
   min-height: 100vh;
   min-height: 100dvh;
   background-color: var(--bg);
 
   &.is-collapsed {
-    --sidebar-current-width: var(--sidebar-width-collapsed);
+    --sidebar-current-width: calc(var(--sidebar-width-collapsed) + var(--oa-safe-area-left));
   }
 }
 

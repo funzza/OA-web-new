@@ -79,6 +79,7 @@ declare module 'vue' {
     OaOrgSelectDialog: typeof import('./components/org/OaOrgSelectDialog.vue')['default']
     OaOrgTree: typeof import('./components/org/OaOrgTree.vue')['default']
     OaSearchBar: typeof import('./components/search-bar/OaSearchBar.vue')['default']
+    OaSensitiveText: typeof import('./components/sensitive/OaSensitiveText.vue')['default']
     OaStaffPickerDialog: typeof import('./components/staff/OaStaffPickerDialog.vue')['default']
     OaTable: typeof import('./components/table/OaTable.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

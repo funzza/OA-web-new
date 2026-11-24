@@ -5,26 +5,8 @@
  * 与旧左侧菜单「流程引擎配置」各配置页路径。
  */
 
-import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
-import { isRouteAuthed } from '@/core/permission'
-import { useAuthStore } from '@/stores/auth'
-
-/**
- * 创建子路由父级菜单继承守卫（Carbon 安全护栏）：
- * 子路由未单独配置在后台左侧菜单时，先通过 meta.skipMenuAuth 跳过全局精确 URL 匹配，
- * 再由路由级 beforeEnter 校验当前用户是否持有本页或对应父级引擎管理菜单权限，
- * 避免无权普通员工手输 URL 越权访问规则组或流程图设计器。
- */
-function createParentMenuAuthGuard(
-  allowedMenuPaths: readonly string[]
-): NavigationGuardWithThis<undefined> {
-  return () => {
-    const authStore = useAuthStore()
-    const menus = authStore.authMenuList
-    const permitted = allowedMenuPaths.some((path) => isRouteAuthed(path, menus))
-    return permitted ? true : '/auth/noauth'
-  }
-}
+import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
 
 const requireRuleGroupAuth = createParentMenuAuthGuard(['/flow/manage/ruleGroup', '/flow/apply'])
 const requireWorkflowRootAuth = createParentMenuAuthGuard([
@@ -33,6 +15,13 @@ const requireWorkflowRootAuth = createParentMenuAuthGuard([
   '/flow/procmod'
 ])
 const requireWorkflowDrawAuth = createParentMenuAuthGuard(['/workflow/wfdraw', '/flow/procmod'])
+// SEC-028：经全仓核查，流程发起/审批页均经内嵌 FlowDiagramCanvas/WfDiagramPreview 展示流程图，
+// 零业务点跳 /workflow/wfshow 独立路由；补齐引擎管理父菜单守卫杜绝普通用户按 wfId/modId 枚举后台模板拓扑
+const requireWorkflowShowAuth = createParentMenuAuthGuard([
+  '/workflow/wfshow',
+  '/flow/procmod',
+  '/flow/apply'
+])
 
 export const flowEngineManageRoutes: RouteRecordRaw[] = [
   {
@@ -76,11 +65,12 @@ export const flowEngineManageRoutes: RouteRecordRaw[] = [
     beforeEnter: requireWorkflowDrawAuth
   },
   {
-    // 纯只读流程图展示，登录后可直接放行（零写操作）
+    // SEC-028：全仓流程查看均走内嵌组件，独立模板展示页仅向流程引擎管理父菜单授权开放
     path: 'workflow/wfshow',
     name: 'WorkflowShow',
     component: () => import('./views/WfShowView.vue'),
-    meta: { title: '模板展示', skipMenuAuth: true }
+    meta: { title: '模板展示', skipMenuAuth: true },
+    beforeEnter: requireWorkflowShowAuth
   }
 ]
 

@@ -4,9 +4,15 @@ import { httpClient } from '@/core/http'
 import { getNewestMsgApi } from '@/api/msg'
 import {
   createMessagePoller,
+  playMessageSound,
   useMessagePolling,
   type MsgItem
 } from '@/core/polling/useMessagePolling'
+import {
+  abortInFlightOnLogout,
+  configurePlatformAdapters,
+  resetPlatformAdaptersForTest
+} from '@/core/platform'
 import { createApiResultMock, createAxiosResponseMock } from '../../helpers'
 
 describe('6秒站内消息轮询与互斥保护验证 (polling.spec.ts)', () => {
@@ -27,6 +33,8 @@ describe('6秒站内消息轮询与互斥保护验证 (polling.spec.ts)', () => 
     vi.clearAllTimers()
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    resetPlatformAdaptersForTest()
   })
 
   describe('getNewestMsgApi 响应拆包', () => {
@@ -283,6 +291,79 @@ describe('6秒站内消息轮询与互斥保护验证 (polling.spec.ts)', () => 
       // 销毁作用域
       scope.stop()
       expect(pollerInstance!.getStatus().isPolling).toBe(false)
+    })
+  })
+
+  describe('音频缓存键与会话纪元（T-0082 遗留修补 #3）', () => {
+    it('getPublicBaseUrl 返回 /next/ 时按完整 URL 构造并缓存 /next/media/task.mp3，不因 msgType 缓存命中旧基址', () => {
+      const constructedUrls: string[] = []
+      const audioPlaySpy = vi.fn().mockResolvedValue(undefined)
+
+      class AudioStub {
+        readonly src: string
+        constructor(url?: string) {
+          this.src = url ?? ''
+          constructedUrls.push(this.src)
+        }
+        play(): Promise<void> {
+          return audioPlaySpy()
+        }
+      }
+
+      vi.stubGlobal('Audio', AudioStub)
+
+      // 先在默认基址 '/' 下播放 msgType=2（触发或命中 '/media/task.mp3' 缓存）
+      configurePlatformAdapters({ runtime: { getPublicBaseUrl: () => '/' } })
+      playMessageSound(2)
+
+      // 切换为灰度子路径 '/next/' 后再次播放同 msgType=2，必须构造 /next/media/task.mp3（不被旧 msgType 键短路）
+      configurePlatformAdapters({ runtime: { getPublicBaseUrl: () => '/next/' } })
+      playMessageSound(2)
+      expect(constructedUrls).toContain('/next/media/task.mp3')
+      expect(audioPlaySpy).toHaveBeenCalledTimes(1)
+
+      // 同完整 URL 再次播放应复用缓存，不重复 new Audio
+      playMessageSound(2)
+      expect(constructedUrls.filter((u) => u === '/next/media/task.mp3')).toHaveLength(1)
+      expect(audioPlaySpy).toHaveBeenCalledTimes(2)
+    })
+
+    it('pollOnce() 在途期间触发 abortInFlightOnLogout() 推进 sessionEpoch 后，迟到响应静默丢弃（不播音、不刷未读）', async () => {
+      let resolveInFlight: ((val: MsgItem | null) => void) | null = null
+      const refreshUnreadList = vi.fn().mockResolvedValue(undefined)
+
+      const poller = createMessagePoller({
+        fetchNewestMsg: () =>
+          new Promise<MsgItem | null>((resolve) => {
+            resolveInFlight = resolve
+          }),
+        refreshUnreadList,
+        isLoggedIn: () => true,
+        isIgnoredRoute: () => false,
+        isVoiceEnabled: () => true
+      })
+
+      const pollPromise = poller.pollOnce()
+      expect(poller.getStatus().inFlight).toBe(true)
+
+      // 请求在途期间触发登出/换服，推进 sessionEpoch
+      abortInFlightOnLogout('test-logout')
+
+      // 迟到响应到达
+      if (resolveInFlight) {
+        const resolver = resolveInFlight as (val: MsgItem | null) => void
+        resolver({
+          msgId: 2026,
+          msgType: 2,
+          msgTitle: '登出前迟到待办'
+        })
+      }
+      await pollPromise
+
+      expect(playSpy).not.toHaveBeenCalled()
+      expect(refreshUnreadList).not.toHaveBeenCalled()
+      expect(poller.getStatus().inFlight).toBe(false)
+      poller.destroy()
     })
   })
 })

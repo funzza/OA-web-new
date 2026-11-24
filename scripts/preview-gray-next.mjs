@@ -48,10 +48,17 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8'
 }
 
-if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
-  console.error(`[gray-preview] GRAY_PREVIEW_PORT 非法：${process.env.GRAY_PREVIEW_PORT ?? ''}`)
-  process.exit(1)
-}
+/** 生产级 HTTP CSP 基线指令（SEC-039：零 unsafe-inline/unsafe-eval 脚本） */
+export const GRAY_CSP_HEADER =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-src 'self' blob:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+
+/** /next/ 灰度预览服标准安全响应头（对齐 phase0-fullstack-security-audit.md §1.4.4） */
+export const GRAY_SECURITY_HEADERS = Object.freeze({
+  'Content-Security-Policy': GRAY_CSP_HEADER,
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
+})
 
 /** 反向代理时须剔除的逐跳头（逐跳转发会导致分块编码等行为错乱） */
 const HOP_BY_HOP_HEADERS = new Set([
@@ -65,38 +72,43 @@ const HOP_BY_HOP_HEADERS = new Set([
   'upgrade'
 ])
 
-/** 发送纯文本响应 */
+/** 发送纯文本响应（附带标准安全响应头） */
 function sendText(res, status, text, contentType = 'text/plain; charset=utf-8') {
-  res.writeHead(status, { 'content-type': contentType, 'cache-control': 'no-store' })
+  res.writeHead(status, {
+    ...GRAY_SECURITY_HEADERS,
+    'content-type': contentType,
+    'cache-control': 'no-store'
+  })
   res.end(text)
 }
 
-/** 将 /next/* 请求安全映射到 dist/ 内文件（防目录穿越），命中返回绝对路径，否则 null */
-function resolveDistFile(urlPath) {
+/** 将 /next/* 请求安全映射到 distDir 内文件（防目录穿越），命中返回绝对路径，否则 null */
+function resolveDistFile(distDir, urlPath) {
   let relative
   try {
     relative = decodeURIComponent(urlPath.slice('/next/'.length))
   } catch {
     return null
   }
-  const filePath = path.normalize(path.join(DIST_DIR, relative))
-  // normalize 后必须仍位于 DIST_DIR 之内，阻断 ../ 穿越
-  if (filePath !== DIST_DIR && !filePath.startsWith(DIST_DIR + path.sep)) return null
+  const filePath = path.normalize(path.join(distDir, relative))
+  // normalize 后必须仍位于 distDir 之内，阻断 ../ 穿越
+  if (filePath !== distDir && !filePath.startsWith(distDir + path.sep)) return null
   if (!existsSync(filePath)) return null
   return statSync(filePath).isFile() ? filePath : null
 }
 
 /** 托管 /next/* 静态资源：文件缺失时按 Nginx try_files 口径回退 SPA 入口 */
-function serveGrayStatic(res, urlPath) {
-  let filePath = resolveDistFile(urlPath)
-  if (!filePath && urlPath === '/next/') filePath = path.join(DIST_DIR, 'index.html')
-  if (!filePath) filePath = resolveDistFile('/next/index.html')
+function serveGrayStatic(res, urlPath, distDir) {
+  let filePath = resolveDistFile(distDir, urlPath)
+  if (!filePath && urlPath === '/next/') filePath = path.join(distDir, 'index.html')
+  if (!filePath) filePath = resolveDistFile(distDir, '/next/index.html')
   if (!filePath) {
     sendText(res, 404, 'gray dist 未构建：请先执行 pnpm build:gray')
     return
   }
   const ext = path.extname(filePath).toLowerCase()
   res.writeHead(200, {
+    ...GRAY_SECURITY_HEADERS,
     'content-type': MIME_TYPES[ext] ?? 'application/octet-stream',
     'cache-control': ext === '.html' ? 'no-store' : 'no-cache'
   })
@@ -104,8 +116,8 @@ function serveGrayStatic(res, urlPath) {
 }
 
 /** /oa/* 反向代理至隔离验收栈：保留方法与请求体，host 头改写为目标宿主（对齐 Vite changeOrigin） */
-function proxyOa(req, res) {
-  const target = new URL(req.url ?? '/', PROXY_TARGET)
+function proxyOa(req, res, proxyTarget) {
+  const target = new URL(req.url ?? '/', proxyTarget)
   const headers = { ...req.headers, host: target.host }
   const proxyReq = httpRequest(target, { method: req.method ?? 'GET', headers }, (proxyRes) => {
     const resHeaders = { ...proxyRes.headers }
@@ -123,53 +135,70 @@ function proxyOa(req, res) {
   req.pipe(proxyReq)
 }
 
-const server = createServer((req, res) => {
-  const urlPath = (req.url ?? '/').split('?')[0]
-  try {
-    if (req.method === 'GET' && urlPath === '/__gray_health__') {
-      sendText(res, 200, 'ok')
-      return
-    }
-    if (req.method === 'GET' && urlPath === '/favicon.ico') {
-      res.writeHead(204)
-      res.end()
-      return
-    }
-    if (urlPath === '/next') {
-      res.writeHead(302, { location: '/next/' })
-      res.end()
-      return
-    }
-    if (urlPath.startsWith('/next/')) {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        sendText(res, 405, 'method not allowed')
+/** 创建 /next/ 灰度预览 HTTP 服务实例（导出供单测无端口冲突直测） */
+export function createGrayPreviewServer(options = {}) {
+  const distDir = options.distDir ?? DIST_DIR
+  const proxyTarget = options.proxyTarget ?? PROXY_TARGET
+
+  return createServer((req, res) => {
+    const urlPath = (req.url ?? '/').split('?')[0]
+    try {
+      if (req.method === 'GET' && urlPath === '/__gray_health__') {
+        sendText(res, 200, 'ok')
         return
       }
-      serveGrayStatic(res, urlPath)
-      return
+      if (req.method === 'GET' && urlPath === '/favicon.ico') {
+        res.writeHead(204, GRAY_SECURITY_HEADERS)
+        res.end()
+        return
+      }
+      if (urlPath === '/next') {
+        res.writeHead(302, { ...GRAY_SECURITY_HEADERS, location: '/next/' })
+        res.end()
+        return
+      }
+      if (urlPath.startsWith('/next/')) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          sendText(res, 405, 'method not allowed')
+          return
+        }
+        serveGrayStatic(res, urlPath, distDir)
+        return
+      }
+      if (urlPath.startsWith('/oa/')) {
+        proxyOa(req, res, proxyTarget)
+        return
+      }
+      sendText(res, 404, 'not found')
+    } catch (err) {
+      if (!res.headersSent) sendText(res, 500, `gray preview error: ${err.message}`)
     }
-    if (urlPath.startsWith('/oa/')) {
-      proxyOa(req, res)
-      return
+  })
+}
+
+const isMain = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+
+if (isMain) {
+  if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+    console.error(`[gray-preview] GRAY_PREVIEW_PORT 非法：${process.env.GRAY_PREVIEW_PORT ?? ''}`)
+    process.exit(1)
+  }
+
+  const server = createGrayPreviewServer()
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(
+        `[gray-preview] 端口 ${PORT} 已被占用：请先释放或改用 GRAY_PREVIEW_PORT 指定其他端口`
+      )
+    } else {
+      console.error(`[gray-preview] 服务异常：${err.code ?? err.message}`)
     }
-    sendText(res, 404, 'not found')
-  } catch (err) {
-    if (!res.headersSent) sendText(res, 500, `gray preview error: ${err.message}`)
-  }
-})
+    process.exit(1)
+  })
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(
-      `[gray-preview] 端口 ${PORT} 已被占用：请先释放或改用 GRAY_PREVIEW_PORT 指定其他端口`
-    )
-  } else {
-    console.error(`[gray-preview] 服务异常：${err.code ?? err.message}`)
-  }
-  process.exit(1)
-})
-
-server.listen(PORT, () => {
-  console.log(`[gray-preview] /next/ 灰度预览已启动：http://127.0.0.1:${PORT}/next/`)
-  console.log(`[gray-preview] 静态根目录：${DIST_DIR}；/oa/ 反代目标：${PROXY_TARGET}`)
-})
+  server.listen(PORT, () => {
+    console.log(`[gray-preview] /next/ 灰度预览已启动：http://127.0.0.1:${PORT}/next/`)
+    console.log(`[gray-preview] 静态根目录：${DIST_DIR}；/oa/ 反代目标：${PROXY_TARGET}`)
+  })
+}

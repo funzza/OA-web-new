@@ -18,55 +18,27 @@
  * 各的占位视图，替换时两记录应指向同一实现视图。
  */
 
-import type { NavigationGuardWithThis, RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
-import { isMenuRouteAuthed } from '@/core/permission'
-import { useAuthStore } from '@/stores/auth'
+import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
 
-/**
- * 绩效 V1 子钻取页父级菜单继承守卫（Carbon #234 P1-0）：
- * 5 条子钻取路由（EmployeeConfigDetail / FormDesigner / FormRender / progressDetail /
- * 领导打分态 MyPerformanceReport）在生产菜单中不挂独立左侧菜单，需允许持有自身或
- * 对应父级菜单的账号进入，无权账号 100% 拦至 /auth/noauth；同时在无 Pinia 或未置
- * 登录态的孤立路由单测下放行，避免劫持本地单测路由。
- */
-function createParentMenuAuthGuard(
-  resolveAllowedPaths: (to: RouteLocationNormalized) => readonly string[]
-): NavigationGuardWithThis<undefined> {
-  return (to) => {
-    let authStore: ReturnType<typeof useAuthStore> | null = null
-    try {
-      authStore = useAuthStore()
-    } catch {
-      return true
-    }
-    if (!authStore.token && !authStore.isLogend) {
-      return true
-    }
-    const permitted = resolveAllowedPaths(to).some((p) =>
-      isMenuRouteAuthed(p, authStore.authMenuList)
-    )
-    return permitted ? true : '/auth/noauth'
-  }
-}
-
-const requireEmployeeConfigDetailAuth = createParentMenuAuthGuard(() => [
+const requireEmployeeConfigDetailAuth = createParentMenuAuthGuard([
   '/performance/EmployeeConfigDetail',
   '/performance/EmployeeSetting'
 ])
 
-const requireFormDesignerAuth = createParentMenuAuthGuard(() => [
+const requireFormDesignerAuth = createParentMenuAuthGuard([
   '/performance/FormDesigner',
   '/performance/EmployeeConfigDetail',
   '/performance/EmployeeSetting'
 ])
 
-const requireFormRenderAuth = createParentMenuAuthGuard(() => [
+const requireFormRenderAuth = createParentMenuAuthGuard([
   '/performance/FormRender',
   '/performance/EmployeeConfigDetail',
   '/performance/EmployeeSetting'
 ])
 
-const requireProgressDetailAuth = createParentMenuAuthGuard(() => [
+const requireProgressDetailAuth = createParentMenuAuthGuard([
   '/performance/progressDetail',
   '/performance/progressManagement'
 ])

@@ -19,7 +19,12 @@ import './styles/index.scss'
  * 3. 保持原有 createApp / 插件 / 守卫 / 挂载顺序完全不变。
  */
 async function bootstrap(): Promise<void> {
-  await hydrateFromNativeSecureStorage()
+  try {
+    await hydrateFromNativeSecureStorage()
+  } catch (err: unknown) {
+    // 原生安全存储预热失败时容错降级，确保绝不阻断应用挂载导致白屏
+    console.error('[oa-web] 原生安全存储预热失败，已降级启动：', err)
+  }
   registerFileNameResolver(getFileNameApi)
 
   const app = createApp(App)

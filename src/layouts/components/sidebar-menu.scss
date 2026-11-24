@@ -23,14 +23,14 @@
 
 .app-sidebar {
   position: fixed;
-  /* 顶部避让异形屏刘海（safe-area-inset-top）与桌面壳 Overlay 标题栏内缩（T-0082） */
-  top: calc(var(--oa-safe-area-top) + var(--oa-titlebar-inset-top));
+  /* 侧栏贴顶延伸消除顶部露底，内部用 padding-top 避让状态栏与标题栏（T-0083） */
+  top: 0;
   left: 0;
   bottom: 0;
-  /* 左右避让侧向安全区与标题栏内缩（全局 border-box，总宽不变） */
-  padding-left: calc(var(--oa-safe-area-left) + var(--oa-titlebar-inset-left));
-  padding-right: calc(var(--oa-safe-area-right) + var(--oa-titlebar-inset-right));
-  width: var(--sidebar-width);
+  padding-top: calc(var(--oa-safe-area-top) + var(--oa-titlebar-inset-top));
+  /* 左侧仅避让异形屏安全区并同步加宽总宽，保证内容净宽稳定 */
+  padding-left: var(--oa-safe-area-left);
+  width: calc(var(--sidebar-width) + var(--oa-safe-area-left));
   background: var(--nav);
   color: var(--nav-text);
   border-right: 1px solid var(--nav-line);
@@ -330,9 +330,9 @@
     }
   }
 
-  /* ================= 桌面端折叠态（72px） ================= */
+  /* ================= 桌面端折叠态（72px + 左侧安全区补偿） ================= */
   &.is-collapsed {
-    width: var(--sidebar-width-collapsed);
+    width: calc(var(--sidebar-width-collapsed) + var(--oa-safe-area-left));
 
     .sidebar-brand {
       justify-content: center;
@@ -392,7 +392,7 @@
 @media (max-width: 960px) {
   .app-sidebar,
   .app-sidebar.is-collapsed {
-    width: var(--sidebar-width);
+    width: calc(var(--sidebar-width) + var(--oa-safe-area-left));
     transform: translateX(-102%);
     visibility: hidden;
     box-shadow: var(--shadow-3);

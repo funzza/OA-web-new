@@ -13,26 +13,8 @@
  *   本页或父列表菜单权限（['/management/index', '/managementinfo/index']），无权拦截跳 /auth/noauth。
  */
 
-import type { NavigationGuardWithThis, RouteRecordRaw } from 'vue-router'
-import { isRouteAuthed } from '@/core/permission'
-import { useAuthStore } from '@/stores/auth'
-
-/**
- * 创建子路由父级菜单继承守卫（Carbon #207 安全护栏）：
- * 子详情页未单独挂在后台左侧菜单时，先通过 meta.skipMenuAuth 跳过全局精确 URL 匹配，
- * 再由路由级 beforeEnter 校验当前用户是否持有本页或对应父级列表菜单权限，
- * 防止无权普通员工手输 URL 越权访问租客台账详情与写接口。
- */
-function createParentMenuAuthGuard(
-  allowedMenuPaths: readonly string[]
-): NavigationGuardWithThis<undefined> {
-  return () => {
-    const authStore = useAuthStore()
-    const menus = authStore.authMenuList
-    const permitted = allowedMenuPaths.some((path) => isRouteAuthed(path, menus))
-    return permitted ? true : '/auth/noauth'
-  }
-}
+import type { RouteRecordRaw } from 'vue-router'
+import { createParentMenuAuthGuard } from '@/core/permission'
 
 const requireManagementDetailAuth = createParentMenuAuthGuard([
   '/management/index',

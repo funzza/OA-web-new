@@ -189,4 +189,64 @@ describe('单份定义多态字段渲染器 (FlowFieldGrid.vue)', () => {
     expect(selects[1].attributes('data-source')).toBe('sm')
     expect(selects[1].attributes('data-code')).toBe('infoBigCate')
   })
+
+  it('sensitiveType：仅在只读态渲染 OaSensitiveText 脱敏，编辑态严禁污染输入控件与 #field-<key> 契约（SEC-034~036）', async () => {
+    const sensitiveFields: FlowFieldSchema[] = [
+      { key: 'idCard', label: '身份证号', sensitiveType: 'idCard' },
+      { key: 'bankAccount', label: '银行账号', sensitiveType: 'bankCard' },
+      { key: 'mobile', label: '联系电话', sensitiveType: 'phone' },
+      { key: 'salary', label: '期望薪资', type: 'number', unit: '元', sensitiveType: 'salary' }
+    ]
+    const sensitiveModel = {
+      idCard: '430102199001011234',
+      bankAccount: '6222021001123456789',
+      mobile: '13812345678',
+      salary: 15000
+    }
+
+    // 1. 只读态：全部以 OaSensitiveText 默认脱敏渲染，点击可显隐且不改源对象
+    const readonlyWrapper = mount(FlowFieldGrid, {
+      props: {
+        fields: sensitiveFields,
+        modelValue: sensitiveModel,
+        isFormEdit: false
+      }
+    })
+
+    const sensitiveNodes = readonlyWrapper.findAll('.oa-sensitive-value')
+    expect(sensitiveNodes).toHaveLength(4)
+    expect(sensitiveNodes[0].text()).toBe('430102********1234')
+    expect(sensitiveNodes[1].text()).toBe('6222***********6789')
+    expect(sensitiveNodes[2].text()).toBe('138****5678')
+    expect(sensitiveNodes[3].text()).toBe('**** 元')
+
+    const toggleButtons = readonlyWrapper.findAll('button.oa-sensitive-toggle')
+    expect(toggleButtons).toHaveLength(4)
+    await toggleButtons[0].trigger('click')
+    expect(sensitiveNodes[0].text()).toBe('430102199001011234')
+    expect(sensitiveModel.idCard).toBe('430102199001011234')
+
+    // 2. 编辑态：严禁渲染 OaSensitiveText，保持原生输入框、明文值与 label[for="field-<key>"] 契约
+    const editWrapper = mount(FlowFieldGrid, {
+      props: {
+        fields: sensitiveFields,
+        modelValue: sensitiveModel,
+        isFormEdit: true
+      }
+    })
+
+    expect(editWrapper.findAll('.oa-sensitive-text')).toHaveLength(0)
+    expect(editWrapper.find('label[for="field-idCard"]').exists()).toBe(true)
+    expect(editWrapper.find('label[for="field-bankAccount"]').exists()).toBe(true)
+    expect(editWrapper.find('label[for="field-mobile"]').exists()).toBe(true)
+    expect(editWrapper.find('label[for="field-salary"]').exists()).toBe(true)
+
+    const editInputs = editWrapper.findAll('input')
+    expect(editInputs.map((i) => i.element.value)).toEqual([
+      '430102199001011234',
+      '6222021001123456789',
+      '13812345678',
+      '15000'
+    ])
+  })
 })

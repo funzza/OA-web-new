@@ -14,6 +14,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { UploadedFileItem } from '@/api/file'
 import {
@@ -48,6 +49,7 @@ function handleGoBack() {
   router.back()
 }
 
+const detailRootRef = ref<HTMLElement | null>(null)
 const loading = ref(false)
 const mode = ref<InfoDetailMode>('none')
 const infoDetail = ref<InfoDetailData>({})
@@ -71,6 +73,9 @@ const msgBody = computed(() => msgDetail.value?.msgDetail || '')
 const msgAttachments = computed<UploadedFileItem[]>(() =>
   Array.isArray(msgDetail.value?.attachs) ? msgDetail.value.attachs : []
 )
+
+// T-0083（SEC-001）：将三类只读正文内的历史 /dlid/{id}/1 图片经 Header 鉴权水合为会话内 blob: URL
+useProtectedRichHtmlHydrator(detailRootRef, [mode, infoBody, modBody, msgBody])
 
 async function init() {
   // T-0062：入口先全量重置三个模式的详情数据，杜绝跨模式切换或接口异常时的旧数据残留
@@ -117,7 +122,7 @@ watch(
 </script>
 
 <template>
-  <div v-loading="loading" class="info-detail-view">
+  <div ref="detailRootRef" v-loading="loading" class="info-detail-view">
     <div class="detail-topbar">
       <el-button :icon="ArrowLeft" @click="handleGoBack">返回</el-button>
     </div>

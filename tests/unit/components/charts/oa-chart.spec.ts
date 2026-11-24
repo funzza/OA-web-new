@@ -328,3 +328,82 @@ describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换�
     wrapper.unmount()
   })
 })
+
+describe('T-0083 OaChart：未自定义 formatter 时注入安全转义 Tooltip 兜底 (SEC-017 / CVE-2026-45249)', () => {
+  it('未自定义 tooltip.formatter 时自动注入转义格式化函数，阻断 axis 与 item 负载 XSS', () => {
+    const wrapper = mount(OaChart, {
+      props: {
+        renderer: 'svg',
+        option: buildBarOption({
+          labels: ['<img src=x onerror=alert(1)>'],
+          series: [{ name: '<script>alert(2)</script>', data: [88] }]
+        })
+      },
+      global: { plugins: [ElementPlus] }
+    })
+
+    const instance = wrapper.vm.getChartInstance()!
+    const currentOpt = instance.getOption()
+    const tooltipEntry = Array.isArray(currentOpt.tooltip)
+      ? currentOpt.tooltip[0]
+      : currentOpt.tooltip
+    expect(tooltipEntry).toBeDefined()
+    expect(typeof tooltipEntry?.formatter).toBe('function')
+
+    const formatter = tooltipEntry!.formatter as (params: unknown) => string
+
+    // 1. trigger: 'axis' 数组参数转义
+    const axisHtml = formatter([
+      {
+        axisValueLabel: '<img src=x onerror=alert(1)>',
+        seriesName: '<script>alert(2)</script>',
+        value: '<b>100</b>'
+      }
+    ])
+    expect(axisHtml).not.toContain('<img')
+    expect(axisHtml).not.toContain('<script')
+    expect(axisHtml).not.toContain('<b>')
+    expect(axisHtml).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(axisHtml).toContain('&lt;script&gt;alert(2)&lt;/script&gt;')
+    expect(axisHtml).toContain('&lt;b&gt;100&lt;/b&gt;')
+
+    // 2. trigger: 'item' 单对象参数转义（含饼图百分比）
+    const itemHtml = formatter({
+      seriesName: '类别"A"',
+      name: "<svg onload='alert(3)'>",
+      value: 25,
+      percent: 50
+    })
+    expect(itemHtml).not.toContain('<svg')
+    expect(itemHtml).toContain('类别&quot;A&quot;')
+    expect(itemHtml).toContain('&lt;svg onload=&#39;alert(3)&#39;&gt;: 25 (50%)')
+
+    wrapper.unmount()
+  })
+
+  it('业务方显式自定义 tooltip.formatter 时原样保留不被覆盖', () => {
+    const customFormatter = () => 'CUSTOM_SAFE_TEXT'
+    const wrapper = mount(OaChart, {
+      props: {
+        renderer: 'svg',
+        option: buildPieOption({
+          labels: ['甲'],
+          data: [10],
+          extra: {
+            tooltip: { trigger: 'item', formatter: customFormatter }
+          }
+        })
+      },
+      global: { plugins: [ElementPlus] }
+    })
+
+    const instance = wrapper.vm.getChartInstance()!
+    const currentOpt = instance.getOption()
+    const tooltipEntry = Array.isArray(currentOpt.tooltip)
+      ? currentOpt.tooltip[0]
+      : currentOpt.tooltip
+    expect(tooltipEntry?.formatter).toBe(customFormatter)
+
+    wrapper.unmount()
+  })
+})

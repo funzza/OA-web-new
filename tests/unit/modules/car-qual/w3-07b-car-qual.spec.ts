@@ -134,12 +134,22 @@ describe('W3-07B Carbon #180：car-qual 路由双向鉴权回归', () => {
     expect(router.currentRoute.value.path).toBe('/auth/noauth')
   })
 
-  it('无任何菜单权限的普通员工访问白名单 /car/carusedetail 仍直接放行', async () => {
-    const router = createAuthTestRouter([])
-    await router.push('/car/carusedetail?wfInstId=1001')
-    await router.isReady()
-    expect(router.currentRoute.value.path).toBe('/car/carusedetail')
-    expect(router.currentRoute.value.query.wfInstId).toBe('1001')
+  it('SEC-026：/car/carusedetail 已移出白名单，持父菜单 /car/caruse 放行并保留 query，无权/停用菜单拦跳 /auth/noauth', async () => {
+    const authedRouter = createAuthTestRouter([makeMenu(103, '/car/caruse')])
+    await authedRouter.push('/car/carusedetail?wfInstId=1001')
+    await authedRouter.isReady()
+    expect(authedRouter.currentRoute.value.path).toBe('/car/carusedetail')
+    expect(authedRouter.currentRoute.value.query.wfInstId).toBe('1001')
+
+    const noMenuRouter = createAuthTestRouter([])
+    await noMenuRouter.push('/car/carusedetail?wfInstId=1001')
+    await noMenuRouter.isReady()
+    expect(noMenuRouter.currentRoute.value.path).toBe('/auth/noauth')
+
+    const disabledRouter = createAuthTestRouter([makeMenu(103, '/car/caruse', 0)])
+    await disabledRouter.push('/car/carusedetail?wfInstId=1001')
+    await disabledRouter.isReady()
+    expect(disabledRouter.currentRoute.value.path).toBe('/auth/noauth')
   })
 })
 

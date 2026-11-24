@@ -1,28 +1,28 @@
 <script setup lang="ts">
 /**
- * VForm rich-editor widget → wangEditor 5 渲染（T-0035，D6.1 口径）
+ * VForm rich-editor widget → wangEditor 5 渲染（T-0035 / T-0083 安全加固，D6.1 口径）
  *
- * - 编辑内核：仓库既有 wangEditor 5 依赖（@wangeditor/editor 5.1.23 +
- *   @wangeditor/editor-for-vue 5.1.12），不引入旧 vue2-editor（Vue2 依赖）；
- * - quill 双向兼容：加载 ql-* class→内联样式、保存内联样式→ql-* 回写
- *   （复用公共层 @/components/rich-text/quillCompat，保证灰度期旧前端
- *   只读展示不丢格式，同 info 模块 OaRichText.vue 口径）；
- * - 图片上传：走后端统一上传接口（uploadAttachmentApi → buildFileUrlById），
- *   不新建上传通道；
- * - disabled 态经 wangEditor disable/enable 实现（旧 Quill :readonly 失效
- *   缺陷 LI-034 不复刻）；模型进出均为 Quill 兼容 HTML，与旧存储格式一致。
+ * - 编辑内核：wangEditor 5（@wangeditor/editor + @wangeditor/editor-for-vue）；
+ * - 双向兼容与 XSS 防护（SEC-013 / SEC-014）：加载时先经 quillHtmlToWangEditorHtml 转换，
+ *   再经 sanitizeHtml 作为最后一道工序净化入编辑器；保存时由 wangEditorToQuillHtml 回写 ql-*
+ *   并剥离历史脏数据残留的查询串凭据；
+ * - 图片上传（SEC-002）：优先写入免鉴权无凭据 buildFileUrlByPath(first.filePath)，缺失时
+ *   回退无查询串规范路径 buildFileUrlById(first.fileId)；
+ * - 受保护图片水合：经 useProtectedRichHtmlHydrator 将编辑区历史 /dlid/{id}/1 图片经 Header 鉴权
+ *   水合为会话内 blob: URL，卸载自动回收。
  */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import type { IDomEditor, IEditorConfig } from '@wangeditor/editor'
 import '@wangeditor/editor/dist/css/style.css'
 import { uploadAttachmentApi } from '@/api/file'
-import { buildFileUrlById } from '@/api/file-url'
-import { useAuthStore } from '@/stores/auth'
+import { buildFileUrlById, buildFileUrlByPath } from '@/api/file-url'
+import { buildProtectedImgPlaceholderSrc, sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import {
   quillHtmlToWangEditorHtml,
   wangEditorToQuillHtml
 } from '@/components/rich-text/quillCompat'
+import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { WANG_EDITOR_TOOLBAR_KEYS } from '@/components/rich-text/editorToolbar'
 
 const props = withDefaults(
@@ -49,25 +49,25 @@ const emit = defineEmits<{
   (e: 'change', val: string): void
 }>()
 
+/** 外部 HTML 进入编辑器前固定管线：先兼容转换，再由 sanitizeHtml 净化兜底（SEC-013/014） */
+function toSafeWangEditorHtml(rawHtml: string | undefined): string {
+  return sanitizeHtml(quillHtmlToWangEditorHtml(rawHtml || ''))
+}
+
+const rootRef = ref<HTMLElement | null>(null)
+const defaultEditorHtml = toSafeWangEditorHtml(props.modelValue)
 /** 编辑器内部值（wangEditor HTML：内联样式形态） */
-const innerValue = ref(quillHtmlToWangEditorHtml(props.modelValue || ''))
+const innerValue = ref(defaultEditorHtml)
 const editorInstance = shallowRef<IDomEditor | null>(null)
 
-function currentToken(): string | undefined {
-  try {
-    const authStore = useAuthStore()
-    return authStore.token ?? undefined
-  } catch {
-    return undefined
-  }
-}
+useProtectedRichHtmlHydrator(rootRef, [() => props.modelValue, () => editorInstance.value])
 
 const editorConfig = computed<Partial<IEditorConfig>>(() => ({
   placeholder: props.placeholder,
   readOnly: props.disabled,
   MENU_CONF: {
     uploadImage: {
-      // 自定义上传：走后端统一上传接口，成功后插入文件访问地址
+      // 自定义上传：优先落无凭据免鉴权 /dlfile 路径，回退仅存无查询串规范路径（SEC-002）
       customUpload: async (
         file: File,
         insertFn: (url: string, alt?: string, href?: string) => void
@@ -76,7 +76,12 @@ const editorConfig = computed<Partial<IEditorConfig>>(() => ({
           const uploadedList = await uploadAttachmentApi(file)
           const first = uploadedList[0]
           if (!first || first.fileId === undefined || first.fileId === null) return
-          insertFn(buildFileUrlById(first.fileId, currentToken()))
+          const imageUrl = first.filePath
+            ? buildFileUrlByPath(first.filePath)
+            : buildProtectedImgPlaceholderSrc(String(first.fileId)) ||
+              buildFileUrlById(first.fileId)
+          if (!imageUrl) return
+          insertFn(imageUrl)
         } catch {
           // 失败时由 http 拦截器统一提示，编辑器保持原状
         }
@@ -105,12 +110,12 @@ watch(
   () => props.modelValue,
   (val) => {
     const editor = editorInstance.value
+    const nextWangHtml = toSafeWangEditorHtml(val)
     if (!editor) {
-      innerValue.value = quillHtmlToWangEditorHtml(val || '')
+      innerValue.value = nextWangHtml
       return
     }
-    const nextWangHtml = quillHtmlToWangEditorHtml(val || '')
-    if (wangEditorToQuillHtml(editor.getHtml()) === (val || '')) return
+    if (wangEditorToQuillHtml(editor.getHtml()) === wangEditorToQuillHtml(val || '')) return
     editor.setHtml(nextWangHtml)
     innerValue.value = nextWangHtml
   }
@@ -139,7 +144,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="vfj-rich-editor" :style="{ height: `${props.height}px` }">
+  <div ref="rootRef" class="vfj-rich-editor" :style="{ height: `${props.height}px` }">
     <Toolbar
       v-if="editorInstance && !props.disabled"
       :editor="editorInstance"
@@ -149,7 +154,7 @@ onBeforeUnmount(() => {
     <Editor
       v-model="innerValue"
       :default-config="editorConfig"
-      :default-html="quillHtmlToWangEditorHtml(props.modelValue || '')"
+      :default-html="defaultEditorHtml"
       class="vfj-rich-editor-body"
       @on-created="handleCreated"
       @on-change="handleChange"

@@ -5,6 +5,7 @@
 
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { sanitizeInternalRoutePath } from '@/core/utils/safeRedirect'
 import {
   filedownListApi,
   getSmDictValByKeyCodeApi,
@@ -25,7 +26,7 @@ import {
 } from '@/api'
 
 export function buildFlowDetailUrl(item: FlowTaskItem): string {
-  const path = item.baseUrl || ''
+  const path = sanitizeInternalRoutePath(item.baseUrl)
   if (!path) return ''
 
   const query =

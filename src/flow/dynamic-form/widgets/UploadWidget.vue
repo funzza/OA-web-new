@@ -1,23 +1,26 @@
 <script setup lang="ts">
 /**
- * VForm file-upload / picture-upload widget 渲染（T-0035）
+ * VForm file-upload / picture-upload widget 渲染（T-0035 / T-0083 安全加固 SEC-003）
  *
- * - 复用 src/core/ 既有上传链路（uploadAttachmentApi → POST /upload，
- *   src/core/http/transfer.ts），不新建上传通道，不引入旧 bundle 的
- *   七牛云/又拍云 SDK；
- * - 模型形态：`{ name, fileId, url }[]`（url 为 fileId 换取的访问地址）。
- *   旧 bundle 走第三方 SDK 直传并存储外链，真实业务模板未使用这两类
- *   widget（fixture-stats.json 佐证），该差异已在核对表三.3.4 登记；
- * - picture-upload 以 picture-card 缩略图展示，file-upload 以链接列表展示；
- * - disabled/只读态隐藏上传与删除入口，仅保留列表。
+ * - 复用 src/core/ 既有上传链路（uploadAttachmentApi → POST /upload）；
+ * - 持久化模型形态：`{ name, fileId, url? }[]`，严禁写入带查询串凭据的 URL；
+ *   上传后优先落免鉴权无凭据 buildFileUrlByPath(first.filePath)，回退仅存无查询串规范路径
+ *   buildFileUrlById(first.fileId)；
+ * - picture-upload 缩略图对受保护 `/dlid/` 或仅含 fileId 的项统一经 `useProtectedFileObjectUrl`
+ *   拉取会话内 `blob:` ObjectURL 展示，组件卸载或移除时自动回收引用计数；
+ * - file-upload 列表取消裸 `<a :href="item.url" target="_blank">`，改调 `openProtectedFilePreview`。
  */
-import { computed, ref } from 'vue'
+import { computed, effectScope, onBeforeUnmount, reactive, ref, watch, type EffectScope } from 'vue'
 import type { UploadRequestOptions } from 'element-plus'
 import { ElMessage } from 'element-plus'
 import { Plus, Close } from '@element-plus/icons-vue'
 import { uploadAttachmentApi } from '@/api/file'
-import { buildFileUrlById } from '@/api/file-url'
-import { useAuthStore } from '@/stores/auth'
+import { buildFileUrlById, buildFileUrlByPath } from '@/api/file-url'
+import { openProtectedFilePreview } from '@/core/platform/file'
+import { useProtectedFileObjectUrl } from '@/core/platform/protectedMedia'
+import { hasProtectedDlidSegment } from '@/core/utils/sanitizeHtml'
+import { stripQueryTokenFromUrl } from '@/components/rich-text/quillCompat'
+import { extractProtectedDlidFileId } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import type { UploadWidgetItem } from '../types'
 
 const props = withDefaults(
@@ -48,27 +51,105 @@ const emit = defineEmits<{
 }>()
 
 const uploading = ref(false)
+/** 受保护图片 fileId → 会话内 blob: URL 映射表 */
+const protectedUrlMap = reactive<Record<string, string>>({})
+const protectedScopes = new Map<string, EffectScope>()
 
 /** 归一化模型值（null/undefined/非数组兜底为空数组） */
 const items = computed<UploadWidgetItem[]>(() =>
   Array.isArray(props.modelValue) ? props.modelValue : []
 )
 
-function currentToken(): string | undefined {
-  try {
-    const authStore = useAuthStore()
-    return authStore.token ?? undefined
-  } catch {
-    return undefined
+/** 解析项对应的 fileId（优先显式 fileId，其次从历史 /dlid/{id}/1 地址提取） */
+function resolveItemFileId(item: UploadWidgetItem): string | null {
+  if (item.fileId !== undefined && item.fileId !== null && item.fileId !== '') {
+    return String(item.fileId)
+  }
+  return extractProtectedDlidFileId(item.url)
+}
+
+/** 判断图片项是否需要走受保护 Header 鉴权 Blob 通道（覆盖分号矩阵参数与编码混淆路径） */
+function needsProtectedPictureBlob(item: UploadWidgetItem): boolean {
+  if (!item.url) return resolveItemFileId(item) !== null
+  return extractProtectedDlidFileId(item.url) !== null || hasProtectedDlidSegment(item.url)
+}
+
+/** 获取单张图片的最终安全展示地址（绝不暴露历史查询串凭据） */
+function resolvePictureSrc(item: UploadWidgetItem): string {
+  if (needsProtectedPictureBlob(item)) {
+    const fileId = resolveItemFileId(item)
+    return fileId ? (protectedUrlMap[fileId] ?? '') : ''
+  }
+  return item.url ? stripQueryTokenFromUrl(item.url) : ''
+}
+
+function syncProtectedPictures() {
+  const neededIds = new Set<string>()
+  if (props.picture) {
+    for (const item of items.value) {
+      if (!needsProtectedPictureBlob(item)) continue
+      const fileId = resolveItemFileId(item)
+      if (fileId) neededIds.add(fileId)
+    }
+  }
+
+  for (const fileId of neededIds) {
+    if (protectedScopes.has(fileId)) continue
+    const scope = effectScope(true)
+    scope.run(() => {
+      const state = useProtectedFileObjectUrl(() => fileId)
+      watch(
+        state.url,
+        (nextUrl) => {
+          protectedUrlMap[fileId] = nextUrl
+        },
+        { immediate: true }
+      )
+    })
+    protectedScopes.set(fileId, scope)
+  }
+
+  for (const [fileId, scope] of protectedScopes.entries()) {
+    if (!neededIds.has(fileId)) {
+      scope.stop()
+      protectedScopes.delete(fileId)
+      delete protectedUrlMap[fileId]
+    }
   }
 }
 
-function emitItems(next: UploadWidgetItem[]) {
-  emit('update:modelValue', next)
-  emit('change', next)
+watch([items, () => props.picture], syncProtectedPictures, { immediate: true, deep: true })
+
+onBeforeUnmount(() => {
+  for (const scope of protectedScopes.values()) {
+    scope.stop()
+  }
+  protectedScopes.clear()
+})
+
+/** 归一化单个待发射附件项：创建新对象并剥离历史 url 残留的查询串凭据与矩阵参数混淆（SEC-003，零原地修改） */
+function toSanitizedUploadItem(item: UploadWidgetItem): UploadWidgetItem {
+  const cleanedUrl = item.url ? stripQueryTokenFromUrl(item.url).trim() : ''
+  const sanitized: UploadWidgetItem = { name: item.name }
+  if (item.fileId !== undefined) sanitized.fileId = item.fileId
+  if (cleanedUrl) {
+    const protectedId = extractProtectedDlidFileId(cleanedUrl)
+    if (protectedId) {
+      sanitized.url = buildFileUrlById(protectedId)
+    } else if (!hasProtectedDlidSegment(cleanedUrl)) {
+      sanitized.url = cleanedUrl
+    }
+  }
+  return sanitized
 }
 
-/** 自定义上传：走后端统一上传接口，成功后按 fileId 落访问地址 */
+function emitItems(next: UploadWidgetItem[]) {
+  const sanitized = next.map(toSanitizedUploadItem)
+  emit('update:modelValue', sanitized)
+  emit('change', sanitized)
+}
+
+/** 自定义上传：走后端统一上传接口，持久化模型严禁写入任何查询串凭据（SEC-003） */
 async function handleUpload(options: UploadRequestOptions) {
   if (props.disabled || uploading.value) return
   if (props.limit > 0 && items.value.length >= props.limit) {
@@ -80,12 +161,15 @@ async function handleUpload(options: UploadRequestOptions) {
     const uploadedList = await uploadAttachmentApi(options.file as File)
     const first = uploadedList[0]
     if (!first || first.fileId === undefined || first.fileId === null) return
+    const cleanUrl = first.filePath
+      ? buildFileUrlByPath(first.filePath)
+      : buildFileUrlById(first.fileId)
     const next: UploadWidgetItem[] = [
       ...items.value,
       {
         name: first.fileName || options.file.name,
         fileId: first.fileId,
-        url: buildFileUrlById(first.fileId, currentToken())
+        url: cleanUrl || undefined
       }
     ]
     emitItems(next)
@@ -94,6 +178,16 @@ async function handleUpload(options: UploadRequestOptions) {
   } finally {
     uploading.value = false
   }
+}
+
+function handleOpenFile(item: UploadWidgetItem) {
+  const fileId = resolveItemFileId(item)
+  if (!fileId) return
+  void openProtectedFilePreview({
+    fileId,
+    fileName: item.name,
+    mode: 'download'
+  })
 }
 
 function handleRemove(index: number) {
@@ -131,9 +225,9 @@ function handleRemove(index: number) {
         class="vfj-upload-card"
       >
         <el-image
-          v-if="item.url"
-          :src="item.url"
-          :preview-src-list="[item.url]"
+          v-if="resolvePictureSrc(item)"
+          :src="resolvePictureSrc(item)"
+          :preview-src-list="[resolvePictureSrc(item)]"
           fit="cover"
           class="vfj-upload-card-image"
         />
@@ -143,22 +237,21 @@ function handleRemove(index: number) {
       </div>
     </div>
 
-    <!-- file 形态：链接列表 -->
+    <!-- file 形态：受控文件下载列表（取消裸 <a :href> 直链，统一走 openProtectedFilePreview） -->
     <ul v-else-if="!props.picture && items.length > 0" class="vfj-upload-list">
       <li
         v-for="(item, index) in items"
         :key="`${item.fileId ?? item.name}-${index}`"
         class="vfj-upload-list-item"
       >
-        <a
-          v-if="item.url"
-          :href="item.url"
-          target="_blank"
-          rel="noopener"
+        <button
+          v-if="resolveItemFileId(item)"
+          type="button"
           class="vfj-upload-list-link"
+          @click="handleOpenFile(item)"
         >
           {{ item.name }}
-        </a>
+        </button>
         <span v-else>{{ item.name }}</span>
         <el-icon v-if="!props.disabled" class="vfj-upload-list-remove" @click="handleRemove(index)">
           <Close />
@@ -229,9 +322,15 @@ function handleRemove(index: number) {
 }
 
 .vfj-upload-list-link {
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--blue);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
   word-break: break-all;
+  cursor: pointer;
 }
 
 .vfj-upload-list-remove {

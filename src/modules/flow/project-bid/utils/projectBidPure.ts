@@ -9,8 +9,8 @@
  *   （如 BailPayApply.vue:702-723、BidProject.vue:1033-1069、ForeignBusiCert.vue:430-455）
  */
 
-/** 旧 validator.js:48 url 正则（BidProject.vue:684 同款，原样保留） */
-const LEGACY_URL_REG = /http(s)?:\/\/([\w-]+\.)+[\w-]+(\/[\w- ./?%&=]*)?/
+/** 旧 validator.js:48 url 正则，补齐首尾 ^...$ 锚点阻断 javascript:...//http://... 伪协议（SEC-015） */
+const LEGACY_URL_REG = /^http(s)?:\/\/([\w-]+\.)+[\w-]+(\/[\w- ./?%&=]*)?$/i
 
 /** 旧 validator.js:54 positive 正则（is_positive 历史写法，原样保留） */
 const LEGACY_POSITIVE_REG = /^([1-9]\d*(\.\d*[1-9])?)|(0\.\d*[1-9])$/
@@ -103,9 +103,9 @@ export function isPositiveNumber(value: unknown): boolean {
   return LEGACY_POSITIVE_REG.test(text) || text === '0'
 }
 
-/** 旧 validator.js:75 is_url 语义（BidProject.vue biddingUrl 校验同款） */
+/** 旧 validator.js:75 is_url 语义（SEC-015 补齐锚点阻断伪协议注入） */
 export function isUrlText(value: unknown): boolean {
-  const text = value === null || value === undefined ? '' : String(value)
+  const text = value === null || value === undefined ? '' : String(value).trim()
   return LEGACY_URL_REG.test(text)
 }
 

@@ -3,8 +3,10 @@
  * 依据：docs/tasks/T-0007.md 与 docs/phase0-flow-and-vform.md
  */
 
-/** 路由传入的审批/新建态查询参数 */
-export interface FlowQueryStateParams {
+import type { LocationQuery } from 'vue-router'
+
+/** 路由传入的审批/新建态查询参数字段 */
+export interface FlowQueryStateFields {
   wfInstId?: number | string | null
   procInstId?: number | string | null
   tacheCode?: string | null
@@ -13,14 +15,15 @@ export interface FlowQueryStateParams {
   userId?: number | string | null
   wfId?: number | string | null
   wfModId?: number | string | null
-  [key: string]: unknown
 }
+
+/** 路由传入的审批/新建态查询参数（兼容 vue-router LocationQuery 与手动构造参数） */
+export type FlowQueryStateParams = FlowQueryStateFields | LocationQuery
 
 /** 用户信息（用于状态机计算） */
 export interface FlowUserState {
   userId?: number | string | null
   userType?: number | string | null
-  [key: string]: unknown
 }
 
 /** 流程核心 6 状态量与派生态 */
@@ -62,6 +65,8 @@ export interface FlowActionOverrides {
   isCashier?: boolean
   /** 是否交单节点（报销等流程打印开启标志） */
   isSubmitPaperDocuments?: boolean
+  /** 是否关联项目（加班/出差等表单状态扩展标记） */
+  hasProjectRela?: boolean
   /** 是否显式允许打印 */
   canPrint?: boolean
   /** 是否允许更正账户信息 */
@@ -70,7 +75,6 @@ export interface FlowActionOverrides {
   disableSave?: boolean
   /** 显式禁用提交 */
   disableSubmit?: boolean
-  [key: string]: unknown
 }
 
 /** 字段多态渲染 Schema 定义 */
@@ -113,7 +117,8 @@ export interface FlowFieldSchema {
   hint?: string
   /** 校验错误文本 */
   error?: string
-  [key: string]: unknown
+  /** 敏感隐私字段只读脱敏类型（仅在非编辑只读态渲染 OaSensitiveText，严禁影响可编辑输入） */
+  sensitiveType?: 'idCard' | 'bankCard' | 'phone' | 'salary'
 }
 
 /** 分节填写状态（可选，供 FlowNavRail / FlowSection 展示填写进度） */

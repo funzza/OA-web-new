@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { ref } from 'vue'
 import { useDict, fetchDictItems, clearDictCache } from '@/components/dict/useDict'
 import OaDictSelect from '@/components/dict/OaDictSelect.vue'
 import { httpClient } from '@/core/http'
+import { useAuthStore } from '@/stores/auth'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import ElementPlus from 'element-plus'
 
@@ -54,6 +56,39 @@ describe('数据字典 useDict 与 OaDictSelect 组件验证 (use-dict.spec.ts)'
       // clearDictCache 后重新发起请求
       clearDictCache()
       await fetchDictItems('sm', 'test_key')
+      expect(callCount).toBe(2)
+    })
+
+    it('SEC-032：缓存键拼入 entId 防跨企业串数据，切企后独立拉取互不污染', async () => {
+      setActivePinia(createPinia())
+      const authStore = useAuthStore()
+      authStore.userInfo = { userId: 1, userName: '张三', loginCode: 'z3', entId: 101 }
+
+      let callCount = 0
+      httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
+        callCount += 1
+        const entId = authStore.userInfo?.entId ?? 0
+        return {
+          data: {
+            code: 0,
+            msg: 'ok',
+            data: [{ keyValue: String(entId), valueName: `企业${entId}字典` }]
+          },
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          config
+        } as AxiosResponse
+      }
+
+      const ent101Items = await fetchDictItems('custom', 'projectProperty')
+      expect(ent101Items[0].valueName).toBe('企业101字典')
+      expect(callCount).toBe(1)
+
+      // 切换至企业 202：缓存键不同，严禁命中企业 101 缓存
+      authStore.userInfo = { userId: 1, userName: '张三', loginCode: 'z3', entId: 202 }
+      const ent202Items = await fetchDictItems('custom', 'projectProperty')
+      expect(ent202Items[0].valueName).toBe('企业202字典')
       expect(callCount).toBe(2)
     })
 

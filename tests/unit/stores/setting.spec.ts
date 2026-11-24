@@ -47,4 +47,22 @@ describe('useSettingStore 主题状态与持久化 (setting.spec.ts)', () => {
     expect(fallbackStore.theme).toBe(DEFAULT_THEME)
     expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
   })
+
+  it('resetToDefault 同步重置全部内存偏好态与 html[data-theme]，不回写磁盘存储（SEC-032）', () => {
+    const store = useSettingStore()
+    store.setTheme('dark')
+    store.setVoice(false)
+    store.setMsgWin(false)
+    store.setSidebarCollapsed(true)
+    swStorage.clearOwnPrefix()
+
+    store.resetToDefault()
+    expect(store.theme).toBe(DEFAULT_THEME)
+    expect(store.voiceStatus).toBe(true)
+    expect(store.msgWinAllowed).toBe(true)
+    expect(store.sidebarCollapsed).toBe(false)
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
+    // 不回写 localStorage，保障被动跨标签清理语义
+    expect(swStorage.get('theme')).toBeNull()
+  })
 })
