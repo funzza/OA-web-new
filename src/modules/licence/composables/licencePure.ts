@@ -409,11 +409,12 @@ export function buildHolderSummary(holder: LicenceHolderInfo): LicenceHolderSumm
   }
 }
 
-/** 持证人编辑性别回传（旧 Maintain.vue:1252-1257：中文转 1/0，数字原样） */
+/** 持证人编辑性别回传（旧 Maintain.vue:1252-1257：中文转 1/0，数字原样；显式防御空串 ""） */
 export function resolveSexValue(sex: number | string): number {
   if (typeof sex === 'number') return sex
-  if (Number.isNaN(Number(sex))) return sex === '男' ? 1 : 0
-  return Number(sex)
+  const trimmed = sex.trim()
+  if (trimmed === '' || Number.isNaN(Number(trimmed))) return trimmed === '男' ? 1 : 0
+  return Number(trimmed)
 }
 
 /** 组装变更持有人请求体（旧 Maintain.vue:1245-1271 editHolderOk） */

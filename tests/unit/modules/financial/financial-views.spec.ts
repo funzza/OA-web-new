@@ -24,6 +24,12 @@ import EnterpriseTaxNumberView from '@/modules/financial/views/EnterpriseTaxNumb
 import ExpenseCategoriesView from '@/modules/financial/views/ExpenseCategoriesView.vue'
 import ReimbursementPaymentView from '@/modules/financial/views/ReimbursementPaymentView.vue'
 import BankAccountsView from '@/modules/financial/views/BankAccountsView.vue'
+import {
+  createMockUserInfo,
+  createOaEmptyResultMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../../../helpers'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
 function page<T>(list: T[], total = list.length) {
@@ -131,7 +137,7 @@ describe('T-0024 视图单测：发票查验（InvoiceVerificationView，LI-091�
     })
     vi.spyOn(financialApi, 'uploadInvoiceFileApi').mockImplementation(uploadMock)
     vi.spyOn(financialApi, 'validateInvoiceApi').mockImplementation(validateMock)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    mockElMessage()
     vi.useFakeTimers()
   })
 
@@ -357,12 +363,11 @@ describe('T-0024 视图单测：公司税号管理（EnterpriseTaxNumberView，L
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(financialApi, 'pageTaxpayerApi').mockResolvedValue(page(rows))
-    vi.spyOn(financialApi, 'addTaxpayerApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'updateTaxpayerApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'deleteTaxpayerApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(financialApi, 'addTaxpayerApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'updateTaxpayerApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'deleteTaxpayerApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
+    mockElMessageBoxConfirm()
   })
 
   afterEach(() => {
@@ -503,12 +508,11 @@ describe('T-0024 视图单测：费用类别管理（ExpenseCategoriesView，LI-
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(financialApi, 'fetchAllExpenseCategoriesApi').mockResolvedValue(flatList)
-    vi.spyOn(financialApi, 'addExpenseCategoryApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'updateExpenseCategoryApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'deleteExpenseCategoryApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(financialApi, 'addExpenseCategoryApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'updateExpenseCategoryApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'deleteExpenseCategoryApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
+    mockElMessageBoxConfirm()
   })
 
   afterEach(() => {
@@ -734,15 +738,15 @@ describe('T-0024 视图单测：报销费用付款（ReimbursementPaymentView，
     vi.clearAllMocks()
     setActivePinia(createPinia())
     const authStore = useAuthStore()
-    authStore.userInfo = { userId: 42, userName: '出纳', loginCode: 'cashier' } as never
+    authStore.userInfo = createMockUserInfo({ userId: 42, userName: '出纳', loginCode: 'cashier' })
     vi.spyOn(financialApi, 'getReimbursementPaymentApi').mockResolvedValue(
       page([payableRow, paidRow, otherCashierRow, invalidRow])
     )
-    vi.spyOn(financialApi, 'finishPaymentTaskApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'finishPaymentTaskBatchApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'setBankAccountInvalidApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    vi.spyOn(financialApi, 'finishPaymentTaskApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'finishPaymentTaskBatchApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'setBankAccountInvalidApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
+    mockElMessageBoxConfirm()
   })
 
   afterEach(() => {
@@ -756,9 +760,9 @@ describe('T-0024 视图单测：报销费用付款（ReimbursementPaymentView，
       routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
     })
     routerPushMock.mockClear()
-    vi.spyOn(router, 'push').mockImplementation((target) => {
-      routerPushMock(target as never)
-      return Promise.resolve() as never
+    vi.spyOn(router, 'push').mockImplementation(async (target) => {
+      routerPushMock(target)
+      return undefined
     })
     const wrapper = trackMount(ReimbursementPaymentView, {
       global: { plugins: [ElementPlus, router] }
@@ -879,7 +883,7 @@ describe('T-0024 视图单测：报销费用付款（ReimbursementPaymentView，
   })
 
   it('确认框取消时不产生调用（旧版无 catch 产生 unhandled rejection）', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel' as never)
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel')
     const { wrapper } = mountView()
     await flushPromises()
 
@@ -944,13 +948,12 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(financialApi, 'pageBankAccountsApi').mockResolvedValue(page([manualRow, autoRow]))
-    vi.spyOn(financialApi, 'saveBankAccountApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'updateBankAccountApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'deleteBankAccountApi').mockResolvedValue({})
+    vi.spyOn(financialApi, 'saveBankAccountApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'updateBankAccountApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'deleteBankAccountApi').mockResolvedValue(createOaEmptyResultMock())
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(page([]))
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    mockElMessage()
+    mockElMessageBoxConfirm()
   })
 
   afterEach(() => {
@@ -989,10 +992,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
     const select = wrapper
       .findAllComponents({ name: 'ElSelect' })
       .find((item) => item.props('placeholder') === '请选择')!
-    ;(select.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit(
-      'update:modelValue',
-      true
-    )
+    select.vm.$emit('update:modelValue', true)
     await flushPromises()
     await clickSearch(wrapper)
     expect(financialApi.pageBankAccountsApi).toHaveBeenLastCalledWith(
@@ -1012,7 +1012,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
 
     // 对私：经选人回填持有人，输入 16 位但 Luhn 不通过的账号
     const picker = wrapper.findComponent({ name: 'OaStaffPickerDialog' })
-    ;(picker.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit('confirm', {
+    picker.vm.$emit('confirm', {
       staffName: '张三',
       userId: 7
     })
@@ -1037,7 +1037,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
     await flushPromises()
     const dialog = wrapper.findComponent({ name: 'BankAccountDialog' })
     const picker = wrapper.findComponent({ name: 'OaStaffPickerDialog' })
-    ;(picker.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit('confirm', {
+    picker.vm.$emit('confirm', {
       staffName: '张三',
       userId: 7
     })
@@ -1110,7 +1110,7 @@ describe('T-0024 视图单测：银行账户信息管理（BankAccountsView，LI
     await flushPromises()
     const picker = wrapper.findComponent({ name: 'OaStaffPickerDialog' })
     expect(picker.props('modelValue')).toBe(true)
-    ;(picker.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit('cancel')
+    picker.vm.$emit('cancel')
     await flushPromises()
 
     // 原值保留（旧代码取消置 null）

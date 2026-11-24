@@ -7,9 +7,10 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
 import * as financialApi from '@/api/financial'
 import BankAccountDialog from '@/modules/financial/components/BankAccountDialog.vue'
+import { createOaEmptyResultMock, mockElMessage } from '../../../helpers'
 
 /** 当前用例活动挂载实例（afterEach 兜底 unmount） */
 let activeWrapper: ReturnType<typeof mount> | null = null
@@ -49,10 +50,9 @@ const mountOptions = { global: { plugins: [ElementPlus] } }
 describe('T-0070 BankAccountDialog：createInitialForm 空串归一与弹窗重开重置', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(financialApi, 'saveBankAccountApi').mockResolvedValue({})
-    vi.spyOn(financialApi, 'updateBankAccountApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(financialApi, 'saveBankAccountApi').mockResolvedValue(createOaEmptyResultMock())
+    vi.spyOn(financialApi, 'updateBankAccountApi').mockResolvedValue(createOaEmptyResultMock())
+    mockElMessage()
   })
 
   afterEach(() => {

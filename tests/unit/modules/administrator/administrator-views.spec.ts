@@ -26,6 +26,7 @@ import AdminReceiveView from '@/modules/administrator/views/AdminReceiveView.vue
 import AdminExpressView from '@/modules/administrator/views/AdminExpressView.vue'
 import MyReceiveView from '@/modules/administrator/views/MyReceiveView.vue'
 import MyExpressView from '@/modules/administrator/views/MyExpressView.vue'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
 function page<T>(list: T[], total = list.length) {
@@ -60,8 +61,8 @@ interface VueComponentLike {
  * VTU 的 wrapper 组件查询不可达，改经 __vueParentComponent 链反查）
  */
 function findBodyComponentInstance(rootEl: Element, componentName: string): VueComponentLike {
-  let instance = (rootEl as unknown as { __vueParentComponent?: VueComponentLike | null })
-    .__vueParentComponent
+  const holder = rootEl as Element & { __vueParentComponent?: VueComponentLike | null }
+  let instance = holder.__vueParentComponent
   while (instance) {
     if (instance.type?.name === componentName) return instance
     instance = instance.parent ?? null
@@ -81,14 +82,8 @@ function bodyDialog(): Element | null {
 async function switchTab(wrapper: ReturnType<typeof mount>, value: unknown) {
   const group = wrapper.findComponent({ name: 'ElRadioGroup' })
   expect(group.exists(), '未找到页签单选框组').toBe(true)
-  ;(group.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'update:modelValue',
-    value
-  )
-  ;(group.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'change',
-    value
-  )
+  group.vm.$emit('update:modelValue', value)
+  group.vm.$emit('change', value)
   await flushPromises()
 }
 
@@ -102,10 +97,7 @@ async function setSelectValue(
     .findAllComponents({ name: 'ElSelect' })
     .find((item) => item.props('placeholder') === placeholder)
   expect(select, `未找到占位符为【${placeholder}】的下拉`).toBeTruthy()
-  ;(select!.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'update:modelValue',
-    value
-  )
+  select!.vm.$emit('update:modelValue', value)
   await flushPromises()
   return select!
 }
@@ -153,10 +145,7 @@ async function confirmStaffPicker(
 ) {
   const picker = wrapper.findComponent({ name: 'OaStaffPickerDialog' })
   expect(picker.exists(), '未找到选人弹窗').toBe(true)
-  ;(picker.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'confirm',
-    staff
-  )
+  picker.vm.$emit('confirm', staff)
   await flushPromises()
 }
 
@@ -194,25 +183,25 @@ const clientPostMock = vi.fn()
 beforeEach(() => {
   vi.clearAllMocks()
   vegetablesPageMock.mockResolvedValue(page([]))
-  saveVegetablesMock.mockResolvedValue({})
-  updateVegetablesMock.mockResolvedValue({})
-  deleteVegetablesMock.mockResolvedValue({})
+  saveVegetablesMock.mockResolvedValue(createOaEmptyResultMock())
+  updateVegetablesMock.mockResolvedValue(createOaEmptyResultMock())
+  deleteVegetablesMock.mockResolvedValue(createOaEmptyResultMock())
   myParcelHistoryMock.mockResolvedValue(page([]))
   receivePageMock.mockResolvedValue(page([]))
   expressPageMock.mockResolvedValue(page([]))
-  adminEnterMock.mockResolvedValue({})
-  adminPostMock.mockResolvedValue({})
-  adminSignMock.mockResolvedValue({})
-  adminVerifyMock.mockResolvedValue({})
-  removeParcelMock.mockResolvedValue({})
+  adminEnterMock.mockResolvedValue(createOaEmptyResultMock())
+  adminPostMock.mockResolvedValue(createOaEmptyResultMock())
+  adminSignMock.mockResolvedValue(createOaEmptyResultMock())
+  adminVerifyMock.mockResolvedValue(createOaEmptyResultMock())
+  removeParcelMock.mockResolvedValue(createOaEmptyResultMock())
   downloadReceiveMock.mockResolvedValue({ blob: new Blob(), filename: '收件表.xls' })
   downloadExpressMock.mockResolvedValue({ blob: new Blob(), filename: '寄件表.xls' })
   unTakeMock.mockResolvedValue(page([]))
   receivedHistoryMock.mockResolvedValue(page([]))
-  clientSignMock.mockResolvedValue({})
+  clientSignMock.mockResolvedValue(createOaEmptyResultMock())
   unConfirmedMock.mockResolvedValue(page([]))
   expressedHistoryMock.mockResolvedValue(page([]))
-  clientPostMock.mockResolvedValue({})
+  clientPostMock.mockResolvedValue(createOaEmptyResultMock())
 
   vi.spyOn(administratorApi, 'fetchVegetablesPageApi').mockImplementation(vegetablesPageMock)
   vi.spyOn(administratorApi, 'saveVegetablesApi').mockImplementation(saveVegetablesMock)
@@ -236,10 +225,8 @@ beforeEach(() => {
   vi.spyOn(administratorApi, 'clientPostParcelApi').mockImplementation(clientPostMock)
   vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(page([]))
   vi.spyOn(staffApi, 'pageValidStaffApi').mockResolvedValue(page([]))
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm()
 })
 
 afterEach(() => {

@@ -267,7 +267,7 @@ describe('LI-079：快递签收 payType 回显、必填校验与整型归一化'
   })
 
   it('MyReceiveSignDialog：打开时回显 row.payType/payer/remark 并以整型 0/1 提交', async () => {
-    const signSpy = vi.spyOn(administratorApi, 'clientSignParcelApi').mockResolvedValue({})
+    const signSpy = vi.spyOn(administratorApi, 'clientSignParcelApi').mockResolvedValue('')
     vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
     vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
 
@@ -304,7 +304,7 @@ describe('LI-079：快递签收 payType 回显、必填校验与整型归一化'
 
   it('ParcelTakeOutDialog：字符串 payType="0" 归一化为整型 0，空 payType 被拦截', async () => {
     const warnSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    const adminSignSpy = vi.spyOn(administratorApi, 'adminSignParcelApi').mockResolvedValue({})
+    const adminSignSpy = vi.spyOn(administratorApi, 'adminSignParcelApi').mockResolvedValue('')
 
     const wrapper = mount(ParcelTakeOutDialog, {
       props: {

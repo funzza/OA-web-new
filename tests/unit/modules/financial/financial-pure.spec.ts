@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   buildBankAccountsQuery,
   buildEnterpriseTaxQuery,
@@ -403,10 +404,10 @@ describe('报销付款排序（LI-092：补齐 submitTime 分支）', () => {
       )
     ).toEqual([1, 2])
 
-    const withNull = [
+    const withNull = asDirtyBackendPayload<ReimbursementPaymentItem[]>([
       { wfInstId: 1, finishState: 1 },
       { wfInstId: 2, finishState: null }
-    ] as unknown as ReimbursementPaymentItem[]
+    ])
     expect(
       sortPaymentRows(withNull, { prop: 'finishState', order: 'ascending' }).map((i) => i.wfInstId)
     ).toEqual([1, 2])

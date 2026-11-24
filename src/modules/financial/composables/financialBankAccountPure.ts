@@ -8,9 +8,14 @@
 import type { BankAccountPageParams } from '@/api/financial'
 import type { FieldCheckResult } from './financialPure'
 
+/** 是否为数值 1（铁律④：显式拦截空串 '' 与 null/undefined，严禁裸写 Number(val)） */
+function isFlagOne(value: unknown): boolean {
+  return value !== '' && value != null && Number(value) === 1
+}
+
 /** 是否对公账户文案（对照旧 BankAccounts.vue:273-275） */
 export function formatAccountType(value: unknown): string {
-  return Number(value) === 1 ? '是' : '否'
+  return isFlagOne(value) ? '是' : '否'
 }
 
 /** 是否允许编辑/删除：isRecordManually == 1 且 valid != 1（对照旧 BankAccounts.vue:96,104） */
@@ -24,7 +29,7 @@ export function canEditBankAccount(
     | undefined
 ): boolean {
   if (!row) return false
-  return Number(row.isRecordManually) === 1 && row.valid != 1
+  return isFlagOne(row.isRecordManually) && !isFlagOne(row.valid)
 }
 
 /** Luhn 模 10 校验（对照旧 BankAccounts.vue:394-416 的 validateBankCard 核心算法） */
@@ -58,7 +63,7 @@ export function validateBankAccountNumber(
   if (!/^\d+$/.test(accountNumber)) {
     return { valid: false, message: '银行账号格式不正确（仅支持数字）' }
   }
-  if (Number(isCorporateAccount) === 1) {
+  if (isFlagOne(isCorporateAccount)) {
     if (accountNumber.length < 8 || accountNumber.length > 32) {
       return { valid: false, message: '银行账号格式不正确（对公账户8-32位数字）' }
     }

@@ -11,6 +11,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import { useVacationRecordEntry } from '@/modules/crm-attendance/composables/useVacationRecordEntry'
 import {
   createHolidayRecordFormModel,
@@ -81,9 +82,7 @@ function createOvertimeEntry(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+  mockElMessage()
 })
 
 /* ================================================================== 一、弹窗重开全字段重置（铁律 5） */
@@ -350,7 +349,7 @@ describe('T-0065 保存与删除交互', () => {
   })
 
   it('删除确认后调用删除接口并刷新当前页', async () => {
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    mockElMessageBoxConfirm('confirm')
     const { entry, remove, fetchPage } = createOvertimeEntry()
     const callsBefore = fetchPage.mock.calls.length
     await entry.removeRow({ seqId: 1 })

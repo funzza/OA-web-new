@@ -14,7 +14,8 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessage } from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import { createPinia, setActivePinia } from 'pinia'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
@@ -143,10 +144,8 @@ beforeEach(() => {
   captured.length = 0
   httpClient.defaults.adapter = undefined
   setActivePinia(createPinia())
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm()
   installAdapter()
 })
 

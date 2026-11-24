@@ -13,7 +13,8 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import { createPinia, setActivePinia } from 'pinia'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
@@ -133,9 +134,7 @@ beforeEach(() => {
   captured.length = 0
   httpClient.defaults.adapter = undefined
   setActivePinia(createPinia())
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+  mockElMessage()
   installAdapter()
 })
 afterEach(() => {
@@ -301,7 +300,7 @@ describe('T-0066 返工：待批改行 checked/notMaterial 空串归一', () => 
 
 describe('W3-07B：删除接口空主键与临时行早退防御（必查④）', () => {
   it('MaterialSuppliersView：临时新增行删除直接本地移除，不向后端裸发 temp0', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = mockElMessageBoxConfirm()
     const wrapper = mount(MaterialSuppliersView, mountOptions())
     await flushPromises()
     await findButtonByText(wrapper, '添加供应商')?.trigger('click')
@@ -316,7 +315,7 @@ describe('W3-07B：删除接口空主键与临时行早退防御（必查④）'
   })
 
   it('MaterialSuppliersView：空串主键行删除直接早退，不向后端裸发空 Long 400', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = mockElMessageBoxConfirm()
     installAdapter({
       '/materialSuppliers/pageList': () => ok(page([{ id: '', companyName: '缺主键公司' }]))
     })
@@ -330,7 +329,7 @@ describe('W3-07B：删除接口空主键与临时行早退防御（必查④）'
   })
 
   it('GoodsBaseAddView：空串 goodsId 行删除直接早退，不调用 deleteGoodsbaseInfo', async () => {
-    const confirmSpy = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+    const confirmSpy = mockElMessageBoxConfirm()
     installAdapter({
       '/drp/goodsbase/info': () => ok(page([{ goodsId: '', goodsName: '缺主键物资', allNum: 1 }]))
     })

@@ -270,7 +270,7 @@ describe('T-0022 培训保存载荷回归（审查退回项 1）', () => {
 
 describe('T-0022 LI-094 回归单测：培训/合同/员工合同/花名册', () => {
   it('培训记录保存载荷先组装后提交（修旧 onRecordOk 的 data TDZ 崩溃）', async () => {
-    const saveSpy = vi.spyOn(hrApi, 'saveTrainRecordApi').mockResolvedValue(undefined)
+    const saveSpy = vi.spyOn(hrApi, 'saveTrainRecordApi').mockResolvedValue(1001)
     // 直接调用接口层即代表“先声明后使用”的新实现链路可正常执行
     await hrApi.saveTrainRecordApi({ trainName: '安全培训', beginDate: 1717171200000 })
     expect(saveSpy).toHaveBeenCalledTimes(1)

@@ -147,7 +147,7 @@ describe('T-0064 Slice B：员工合同起止日期校验与时间戳转换', ()
   })
 
   it('保存按主键空判定走新增/修改；删除显式传行主键（LI-094 + staffContactId 拼写保真）', async () => {
-    const saveSpy = vi.spyOn(hrApi, 'saveStaffContractApi').mockResolvedValue(undefined)
+    const saveSpy = vi.spyOn(hrApi, 'saveStaffContractApi').mockResolvedValue(1001)
     const updateSpy = vi.spyOn(hrApi, 'updateStaffContractApi').mockResolvedValue(undefined)
     const deleteSpy = vi.spyOn(hrApi, 'deleteStaffContractApi').mockResolvedValue(undefined)
     const attachSpy = vi
@@ -184,7 +184,7 @@ describe('T-0064 Slice B：职务/岗位/员工状态 composable 批量语义', 
     vi.spyOn(hrApi, 'pagePostCateApi').mockResolvedValue(pageStub([]))
     vi.spyOn(hrApi, 'pagePostApi').mockResolvedValue(pageStub([]))
     vi.spyOn(hrApi, 'deletePostCateBatchApi').mockResolvedValue(undefined)
-    vi.spyOn(hrApi, 'addPostApi').mockResolvedValue(undefined)
+    vi.spyOn(hrApi, 'addPostApi').mockResolvedValue(1001)
     const d = useDutyManage()
     await d.init()
 
@@ -250,7 +250,7 @@ describe('T-0064 Slice B：职务/岗位/员工状态 composable 批量语义', 
   it('员工状态批量：stateId 提取、启用语义与保存主键判定', async () => {
     vi.spyOn(hrApi, 'pageStaffStateApi').mockResolvedValue(pageStub([]))
     vi.spyOn(hrApi, 'enableStaffStateBatchApi').mockResolvedValue(undefined)
-    vi.spyOn(hrApi, 'addStaffStateApi').mockResolvedValue(undefined)
+    vi.spyOn(hrApi, 'addStaffStateApi').mockResolvedValue(1001)
     const c = useStaffState()
     await c.loadData()
 

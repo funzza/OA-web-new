@@ -1,23 +1,24 @@
 /**
- * 租客信息管理与园区经营台账模块接口（任务卡 T-0031）
+ * 租客信息管理与园区经营台账模块接口（任务卡 T-0031，T-0078 强类型收口与债务锚点标注）
  * 覆盖旧前端 29 个 /management_*.php 端点（控制仓库清单 inventory/A5/unmatched.md:14 记 29 个）
  * 加任务卡 §6.2.1 新增的 management_import.php，共 30 个，全部 POST。
  * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
  * - src/views/management/Index.vue:1622-2245（租户/电费/水费/车位/租金/停车费统计/停车卡）
  * - src/views/managementinfo/index.vue:400-435（项目新增/查询/删除）
  *
- * LI-110① 落实：旧代码在视图内硬编码 26 处 https://192.168.3.247:443/management_*.php，
+ * LI-110① 落实：旧代码在视图内硬编码 26 处独立内网 PHP 主机地址，
  * 新仓全部收敛本文件，经 @/core/http 的 http 实例调用，基地址由环境变量
  * VITE_MANAGEMENT_API_BASE_URL 拼接（resolveManagementUrl），代码零硬编码 IP/域名。
- * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）。
  */
 
 import { http, uploadFiles } from '@/core/http'
 import type {
   ManagementCarportItem,
   ManagementElectricityFeeItem,
+  ManagementImportResult,
   ManagementLegacyFormPayload,
   ManagementLegacyListResponse,
+  ManagementLegacyMutationResult,
   ManagementParkingCardItem,
   ManagementParkingFeeStatItem,
   ManagementProjectItem,
@@ -32,10 +33,13 @@ import type {
 export type {
   ManagementCarportItem,
   ManagementElectricityFeeItem,
+  ManagementImportResult,
+  ManagementLegacyAckPayload,
   ManagementLegacyFormField,
   ManagementLegacyFormPayload,
   ManagementLegacyListResponse,
   ManagementLegacyListResult,
+  ManagementLegacyMutationResult,
   ManagementNumericValue,
   ManagementParkingCardItem,
   ManagementParkingFeeStatItem,
@@ -72,10 +76,13 @@ export function resolveManagementUrl(endpoint: string): string {
 /* ------------------------------------------------------------------ */
 
 /**
- * 分页查询租客项目
- * 路径：POST /management_select.php，请求体 { projectName, pageNo, pageSize }
- * 对照旧 managementinfo/index.vue:415（旧 POST 字符串 '1'，按任务卡 §6.1 重建契约）；
- * 响应兼容 data 数组或数组直返（旧读取 res.data/res.total/res.pages）
+ * 分页查询租客项目（POST /management_select.php，请求体 { projectName, pageNo, pageSize }）
+ * 对照旧 managementinfo/index.vue:415
+ *
+ * @backend-debt(BD-594) 脱离 Java 后端直连独立 PHP，无标准 Result 信封且在 { data, total, pages } 与裸数组间漂移
+ * @backend-debt(BD-051) 园区经营模块游离于主后端外直连异构 PHP 脚本群（LI-110）
+ * @backend-debt(BD-003) 非标准响应信封，依赖前端 normalizeLegacyList 兼容 .data 与数组直返
+ * @security-debt(SEC-590) 外部 PHP 代理路径缺统一 OA 令牌鉴权与 ent_id 租户边界
  */
 export function selectManagementProjectApi(
   params: ManagementProjectQuery
@@ -87,21 +94,36 @@ export function selectManagementProjectApi(
 }
 
 /**
- * 新增/修改租客项目（新增时 projectId 为空，修改时传 projectId）
- * 路径：POST /management_up.php
- * 对照旧 managementinfo/index.vue:400（旧 POST 整个 this.params，按任务卡 §6.1 重建契约）
+ * 新增/修改租客项目（POST /management_up.php，新增时 projectId 为空，修改时传 projectId）
+ * 对照旧 managementinfo/index.vue:400
+ *
+ * @backend-debt(BD-594) 独立 PHP 单端点混载新增/修改且无标准化返回契约
+ * @backend-debt(BD-051) 独立 PHP 脚本群待收编至 /api/v2/property-management（LI-110）
+ * @security-debt(SEC-590) 外部 PHP 写操作缺统一认证鉴权与租户校验
  */
-export function saveManagementProjectApi(payload: ManagementProjectPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_up.php'), payload)
+export function saveManagementProjectApi(
+  payload: ManagementProjectPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_up.php'),
+    payload
+  )
 }
 
 /**
- * 删除租客项目
- * 路径：POST /management_delete.php，请求体 { projectId }
- * 对照旧 managementinfo/index.vue:435（旧传裸 serialNumber，按任务卡 §6.1 重建契约）
+ * 删除租客项目（POST /management_delete.php，请求体 { projectId }）
+ * 对照旧 managementinfo/index.vue:435
+ *
+ * @backend-debt(BD-594) 独立 PHP 删除脚本无关联台账引用检查与标准删除响应
+ * @backend-debt(BD-051) 独立 PHP 脚本群待收编至 /api/v2/property-management（LI-110）
+ * @security-debt(SEC-590) 外部 PHP 删除接口缺统一权限码与租户隔离
  */
-export function deleteManagementProjectApi(projectId: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_delete.php'), { projectId })
+export function deleteManagementProjectApi(
+  projectId: string | number
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(resolveManagementUrl('management_delete.php'), {
+    projectId
+  })
 }
 
 /* ------------------------------------------------------------------ */
@@ -109,9 +131,13 @@ export function deleteManagementProjectApi(projectId: string | number): Promise<
 /* ------------------------------------------------------------------ */
 
 /**
- * 查询租户信息（含合同历史记录行）
- * 路径：POST /management_select1.php，请求体为裸 projectId
- * 对照旧 Index.vue:1622（旧取 res.data[0] 回填表单；新仓同时保留数组行作历史表）
+ * 查询租户信息（含合同历史记录行，POST /management_select1.php，请求体为裸 projectId）
+ * 对照旧 Index.vue:1622
+ *
+ * @backend-debt(BD-594) 只读查询误用 POST 传裸标量 projectId 且响应信封与主站异构
+ * @backend-debt(BD-051) 独立 PHP 脚本群待收编至 /api/v2/property-management（LI-110）
+ * @backend-debt(BD-006) 只读查询使用 POST 裸标量请求体
+ * @security-debt(SEC-590) 外部 PHP 接口缺统一 OA 鉴权与租户隔离
  */
 export function selectManagementTenantApi(
   projectId: string | number
@@ -123,28 +149,45 @@ export function selectManagementTenantApi(
 }
 
 /**
- * 保存/更新租户信息（含退租字段，整行回传）
- * 路径：POST /management_update.php
- * 对照旧 Index.vue:1636（旧 POST 整个 this.param，载荷键名原样保留）
+ * 保存/更新租户信息（含退租字段，整行回传，POST /management_update.php）
+ * 对照旧 Index.vue:1636
+ *
+ * @backend-debt(BD-594) 租户主表与退租信息共用全量整行回传端点，漏传字段易覆写旧值
+ * @backend-debt(BD-051) 独立 PHP 脚本群待收编至 /api/v2/property-management（LI-110）
+ * @security-debt(SEC-590) 外部 PHP 写接口缺统一鉴权与租户边界
  */
-export function updateManagementTenantApi(payload: ManagementTenantInfo): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_update.php'), payload)
+export function updateManagementTenantApi(
+  payload: ManagementTenantInfo
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_update.php'),
+    payload
+  )
 }
 
 /**
- * 批量导入租户信息（multipart，字段名 file）
- * 路径：POST /management_import.php
- * 任务卡 §6.2.1 新增端点（旧前端无导入调用，全仓无 management_import.php 先例）
+ * 批量导入租户信息（multipart，字段名 file，POST /management_import.php）
+ * 任务卡 §6.2.1 新增端点（旧前端无导入调用）
+ *
+ * @backend-debt(BD-594) 遗留 PHP 导入端点缺乏标准校验明细回执与异步任务状态机
+ * @backend-debt(BD-051) 独立 PHP 扩展端点待统一收编至 /api/v2/property-management（LI-110）
+ * @security-debt(SEC-590) 外部 PHP 上传端点缺统一权限拦截与文件魔数检测
  */
-export async function importManagementTenantApi(file: File): Promise<unknown> {
-  return uploadFiles<unknown>(resolveManagementUrl('management_import.php'), file)
+export async function importManagementTenantApi(file: File): Promise<ManagementImportResult> {
+  return uploadFiles<ManagementImportResult>(resolveManagementUrl('management_import.php'), file)
 }
 
 /* ------------------------------------------------------------------ */
 /* 三、电费登记（type=1，management_consumption_*）                     */
 /* ------------------------------------------------------------------ */
 
-/** 电费列表：POST /management_consumption_select.php，裸 projectId（旧 Index.vue:2171） */
+/**
+ * 电费列表：POST /management_consumption_select.php，裸 projectId（旧 Index.vue:2171）
+ *
+ * @backend-debt(BD-595) 子台账查询误用 POST 裸标量 projectId 且响应无标准 Result 信封
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
 export function selectElectricityFeeApi(
   projectId: string | number
 ): Promise<ManagementLegacyListResponse<ManagementElectricityFeeItem>> {
@@ -155,33 +198,65 @@ export function selectElectricityFeeApi(
 }
 
 /**
- * 电费新增：POST /management_consumption_insert.php
- * 旧 Index.vue:1948（serialNumber 为空走新增）：直接 POST 整个 this.form1，
+ * 电费新增：POST /management_consumption_insert.php（旧 Index.vue:1948）
  * 线格式为嵌套 { 字段: { value, state: true } }（含 code 同构），原样保留
+ *
+ * @backend-debt(BD-595) 强耦合旧表单控件嵌套 { value, state } 线格式，无服务端强类型校验
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function insertElectricityFeeApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_consumption_insert.php'), payload)
+export function insertElectricityFeeApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_consumption_insert.php'),
+    payload
+  )
 }
 
 /**
- * 电费修改：POST /management_consumption_update.php
- * 旧 Index.vue:1933（serialNumber 非空走修改）：直接 POST 整个 this.form1，
- * 线格式为嵌套 { 字段: { value, state: true } }（含 code 同构），原样保留
+ * 电费修改：POST /management_consumption_update.php（旧 Index.vue:1933）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式全量覆写
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function updateElectricityFeeApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_consumption_update.php'), payload)
+export function updateElectricityFeeApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_consumption_update.php'),
+    payload
+  )
 }
 
-/** 电费删除：POST /management_consumption_delete.php，裸 serialNumber（旧 Index.vue:1986） */
-export function deleteElectricityFeeApi(id: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_consumption_delete.php'), id)
+/**
+ * 电费删除：POST /management_consumption_delete.php，裸 serialNumber（旧 Index.vue:1986）
+ *
+ * @backend-debt(BD-595) 删除接口接收裸标量 serialNumber 且无结构化返回
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
+export function deleteElectricityFeeApi(
+  id: string | number
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_consumption_delete.php'),
+    id
+  )
 }
 
 /* ------------------------------------------------------------------ */
 /* 四、水费登记（type=7，management_water_*）                           */
 /* ------------------------------------------------------------------ */
 
-/** 水费列表：POST /management_water_select.php，裸 projectId（旧 Index.vue:2186） */
+/**
+ * 水费列表：POST /management_water_select.php，裸 projectId（旧 Index.vue:2186）
+ *
+ * @backend-debt(BD-595) 子台账查询误用 POST 裸标量 projectId 且响应异构
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
 export function selectWaterFeeApi(
   projectId: string | number
 ): Promise<ManagementLegacyListResponse<ManagementWaterFeeItem>> {
@@ -192,31 +267,62 @@ export function selectWaterFeeApi(
 }
 
 /**
- * 水费新增：POST /management_water_insert.php
- * 旧 Index.vue:1822（serialNumber 为空走新增）：直接 POST 整个 this.form5，嵌套线格式原样保留
+ * 水费新增：POST /management_water_insert.php（旧 Index.vue:1822）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式且备注键误沿用 PowerConsumption
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function insertWaterFeeApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_water_insert.php'), payload)
+export function insertWaterFeeApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_water_insert.php'),
+    payload
+  )
 }
 
 /**
- * 水费修改：POST /management_water_update.php
- * 旧 Index.vue:1812（serialNumber 非空走修改）：直接 POST 整个 this.form5，嵌套线格式原样保留
+ * 水费修改：POST /management_water_update.php（旧 Index.vue:1812）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式全量覆写
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function updateWaterFeeApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_water_update.php'), payload)
+export function updateWaterFeeApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_water_update.php'),
+    payload
+  )
 }
 
-/** 水费删除：POST /management_water_delete.php，裸 serialNumber（旧 Index.vue:1973） */
-export function deleteWaterFeeApi(id: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_water_delete.php'), id)
+/**
+ * 水费删除：POST /management_water_delete.php，裸 serialNumber（旧 Index.vue:1973）
+ *
+ * @backend-debt(BD-595) 删除接口接收裸标量 serialNumber 且无结构化返回
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
+export function deleteWaterFeeApi(id: string | number): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_water_delete.php'),
+    id
+  )
 }
 
 /* ------------------------------------------------------------------ */
 /* 五、车位登记（type=2，management_car_*）                             */
 /* ------------------------------------------------------------------ */
 
-/** 车位列表：POST /management_car_select.php，裸 projectId（旧 Index.vue:2154） */
+/**
+ * 车位列表：POST /management_car_select.php，裸 projectId（旧 Index.vue:2154）
+ *
+ * @backend-debt(BD-595) 子台账查询误用 POST 裸标量 projectId 且响应异构
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
 export function selectCarportApi(
   projectId: string | number
 ): Promise<ManagementLegacyListResponse<ManagementCarportItem>> {
@@ -227,31 +333,62 @@ export function selectCarportApi(
 }
 
 /**
- * 车位新增：POST /management_car_insert.php
- * 旧 Index.vue:1697（serialNumber 为空走新增）：直接 POST 整个 this.form，嵌套线格式原样保留
+ * 车位新增：POST /management_car_insert.php（旧 Index.vue:1697）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function insertCarportApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_car_insert.php'), payload)
+export function insertCarportApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_car_insert.php'),
+    payload
+  )
 }
 
 /**
- * 车位修改：POST /management_car_update.php
- * 旧 Index.vue:1682（serialNumber 非空走修改）：直接 POST 整个 this.form，嵌套线格式原样保留
+ * 车位修改：POST /management_car_update.php（旧 Index.vue:1682）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式全量覆写
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function updateCarportApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_car_update.php'), payload)
+export function updateCarportApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_car_update.php'),
+    payload
+  )
 }
 
-/** 车位删除：POST /management_car_delete.php，裸 serialNumber（旧 Index.vue:2245） */
-export function deleteCarportApi(id: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_car_delete.php'), id)
+/**
+ * 车位删除：POST /management_car_delete.php，裸 serialNumber（旧 Index.vue:2245）
+ *
+ * @backend-debt(BD-595) 删除接口接收裸标量 serialNumber 且无结构化返回
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
+export function deleteCarportApi(id: string | number): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_car_delete.php'),
+    id
+  )
 }
 
 /* ------------------------------------------------------------------ */
 /* 六、租金登记（type=3，management_zjdj_*）                            */
 /* ------------------------------------------------------------------ */
 
-/** 租金列表：POST /management_zjdj_select.php，裸 projectId（旧 Index.vue:2230） */
+/**
+ * 租金列表：POST /management_zjdj_select.php，裸 projectId（旧 Index.vue:2230）
+ *
+ * @backend-debt(BD-595) 拼音缩写路径 zjdj、POST 裸标量 projectId 查询且响应异构
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
 export function selectRentRegisterApi(
   projectId: string | number
 ): Promise<ManagementLegacyListResponse<ManagementRentRegisterItem>> {
@@ -262,31 +399,64 @@ export function selectRentRegisterApi(
 }
 
 /**
- * 租金新增：POST /management_zjdj_insert.php
- * 旧 Index.vue:1782（serialNumber 为空走新增）：直接 POST 整个 this.form4，嵌套线格式原样保留
+ * 租金新增：POST /management_zjdj_insert.php（旧 Index.vue:1782）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式与拼音缩写路径 zjdj
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function insertRentRegisterApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_zjdj_insert.php'), payload)
+export function insertRentRegisterApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_zjdj_insert.php'),
+    payload
+  )
 }
 
 /**
- * 租金修改：POST /management_zjdj_update.php
- * 旧 Index.vue:1771（serialNumber 非空走修改）：直接 POST 整个 this.form4，嵌套线格式原样保留
+ * 租金修改：POST /management_zjdj_update.php（旧 Index.vue:1771）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式全量覆写
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function updateRentRegisterApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_zjdj_update.php'), payload)
+export function updateRentRegisterApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_zjdj_update.php'),
+    payload
+  )
 }
 
-/** 租金删除：POST /management_zjdj_delete.php，裸 serialNumber（旧 Index.vue:1839） */
-export function deleteRentRegisterApi(id: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_zjdj_delete.php'), id)
+/**
+ * 租金删除：POST /management_zjdj_delete.php，裸 serialNumber（旧 Index.vue:1839）
+ *
+ * @backend-debt(BD-595) 删除接口接收裸标量 serialNumber 且无结构化返回
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
+export function deleteRentRegisterApi(
+  id: string | number
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_zjdj_delete.php'),
+    id
+  )
 }
 
 /* ------------------------------------------------------------------ */
 /* 七、停车费统计（type=4，management_parkingfees_*）                   */
 /* ------------------------------------------------------------------ */
 
-/** 停车费统计列表：POST /management_parkingfees_select.php，裸 projectId（旧 Index.vue:2215） */
+/**
+ * 停车费统计列表：POST /management_parkingfees_select.php，裸 projectId（旧 Index.vue:2215）
+ *
+ * @backend-debt(BD-595) 子台账查询误用 POST 裸标量 projectId 且响应异构
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
 export function selectParkingFeeStatApi(
   projectId: string | number
 ): Promise<ManagementLegacyListResponse<ManagementParkingFeeStatItem>> {
@@ -297,31 +467,64 @@ export function selectParkingFeeStatApi(
 }
 
 /**
- * 停车费统计新增：POST /management_parkingfees_insert.php
- * 旧 Index.vue:1878（serialNumber 为空走新增）：直接 POST 整个 this.form2，嵌套线格式原样保留
+ * 停车费统计新增：POST /management_parkingfees_insert.php（旧 Index.vue:1878）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function insertParkingFeeStatApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_parkingfees_insert.php'), payload)
+export function insertParkingFeeStatApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_parkingfees_insert.php'),
+    payload
+  )
 }
 
 /**
- * 停车费统计修改：POST /management_parkingfees_update.php
- * 旧 Index.vue:1863（serialNumber 非空走修改）：直接 POST 整个 this.form2，嵌套线格式原样保留
+ * 停车费统计修改：POST /management_parkingfees_update.php（旧 Index.vue:1863）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式全量覆写
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function updateParkingFeeStatApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_parkingfees_update.php'), payload)
+export function updateParkingFeeStatApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_parkingfees_update.php'),
+    payload
+  )
 }
 
-/** 停车费统计删除：POST /management_parkingfees_delete.php，裸 serialNumber（旧 Index.vue:1896） */
-export function deleteParkingFeeStatApi(id: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_parkingfees_delete.php'), id)
+/**
+ * 停车费统计删除：POST /management_parkingfees_delete.php，裸 serialNumber（旧 Index.vue:1896）
+ *
+ * @backend-debt(BD-595) 删除接口接收裸标量 serialNumber 且无结构化返回
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
+export function deleteParkingFeeStatApi(
+  id: string | number
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_parkingfees_delete.php'),
+    id
+  )
 }
 
 /* ------------------------------------------------------------------ */
 /* 八、停车卡费用（type=5，management_parking_*）                       */
 /* ------------------------------------------------------------------ */
 
-/** 停车卡列表：POST /management_parking_select.php，裸 projectId（旧 Index.vue:2201） */
+/**
+ * 停车卡列表：POST /management_parking_select.php，裸 projectId（旧 Index.vue:2201）
+ *
+ * @backend-debt(BD-595) 子台账查询误用 POST 裸标量 projectId 且响应异构
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
 export function selectParkingCardApi(
   projectId: string | number
 ): Promise<ManagementLegacyListResponse<ManagementParkingCardItem>> {
@@ -332,22 +535,47 @@ export function selectParkingCardApi(
 }
 
 /**
- * 停车卡新增：POST /management_parking_insert.php
- * 旧 Index.vue:1741（serialNumber 为空走新增）：直接 POST 整个 this.form3，嵌套线格式原样保留
+ * 停车卡新增：POST /management_parking_insert.php（旧 Index.vue:1741）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function insertParkingCardApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_parking_insert.php'), payload)
+export function insertParkingCardApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_parking_insert.php'),
+    payload
+  )
 }
 
 /**
- * 停车卡修改：POST /management_parking_update.php
- * 旧 Index.vue:1726（serialNumber 非空走修改）：直接 POST 整个 this.form3，嵌套线格式原样保留
+ * 停车卡修改：POST /management_parking_update.php（旧 Index.vue:1726）
+ *
+ * @backend-debt(BD-595) 强耦合嵌套 { value, state } 线格式全量覆写
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
  */
-export function updateParkingCardApi(payload: ManagementLegacyFormPayload): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_parking_update.php'), payload)
+export function updateParkingCardApi(
+  payload: ManagementLegacyFormPayload
+): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_parking_update.php'),
+    payload
+  )
 }
 
-/** 停车卡删除：POST /management_parking_delete.php，裸 serialNumber（旧 Index.vue:1908） */
-export function deleteParkingCardApi(id: string | number): Promise<unknown> {
-  return http.post<unknown>(resolveManagementUrl('management_parking_delete.php'), id)
+/**
+ * 停车卡删除：POST /management_parking_delete.php，裸 serialNumber（旧 Index.vue:1908）
+ *
+ * @backend-debt(BD-595) 删除接口接收裸标量 serialNumber 且无结构化返回
+ * @backend-debt(BD-051) 独立 PHP 脚本待收编（LI-110）
+ * @security-debt(SEC-590) 缺统一 OA 鉴权与租户隔离
+ */
+export function deleteParkingCardApi(id: string | number): Promise<ManagementLegacyMutationResult> {
+  return http.post<ManagementLegacyMutationResult>(
+    resolveManagementUrl('management_parking_delete.php'),
+    id
+  )
 }

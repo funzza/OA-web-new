@@ -59,7 +59,12 @@ function createInitialForm(account: BankAccountItem | null): BankAccountFormMode
       account.accountId === '' || account.accountId === null || account.accountId === undefined
         ? null
         : account.accountId,
-    isCorporateAccount: Number(account.isCorporateAccount) === 1 ? 1 : 0,
+    isCorporateAccount:
+      account.isCorporateAccount !== '' &&
+      account.isCorporateAccount != null &&
+      Number(account.isCorporateAccount) === 1
+        ? 1
+        : 0,
     accountByUserId: account.accountByUserId ?? '',
     accountOwner: account.accountOwner ?? '',
     accountNumber: account.accountNumber ?? '',

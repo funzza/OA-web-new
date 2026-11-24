@@ -15,6 +15,26 @@
  * 无任何索引签名兜底：字段名与可空性均以旧页面表单/列定义逐键核对为准。
  */
 
+import type { OaEmptyResult } from '@/types/api'
+
+/**
+ * 遗留 PHP 写/删与导入接口最小回执信封（management_up/delete/update/import 与各台账 insert/update/delete.php）
+ * 旧前端 Index.vue 与 managementinfo/index.vue 对写删回调均不读取具体业务属性，
+ * 仅对齐通用 Result 最小信封键（code/msg/message/data），严禁臆造无源码依据字段。
+ */
+export interface ManagementLegacyAckPayload {
+  code?: number | string
+  msg?: string
+  message?: string
+  data?: OaEmptyResult
+}
+
+/** 遗留 PHP 写/删接口强类型返回联合（涵盖空响应、标量与最小回执信封） */
+export type ManagementLegacyMutationResult = OaEmptyResult | ManagementLegacyAckPayload
+
+/** 遗留 PHP 租户批量导入强类型返回联合（涵盖空响应、标量与最小回执信封） */
+export type ManagementImportResult = OaEmptyResult | ManagementLegacyAckPayload
+
 /** 遗留 PHP 服务分页响应（旧页面读取 res.data / res.total / res.pages，Index.vue:2157-2159 等） */
 export interface ManagementLegacyListResult<T> {
   data?: T[] | T

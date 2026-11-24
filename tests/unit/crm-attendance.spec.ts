@@ -17,10 +17,18 @@ import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
-import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
+import type { InternalAxiosRequestConfig } from 'axios'
 import { httpClient } from '@/core/http'
 import * as attendanceApi from '@/api/crm/attendance'
-import type { AttendanceSummaryItem } from '@/api/crm/attendance'
+import type { AttendanceSummaryItem, HolidayCountInfo } from '@/api/crm/attendance'
+import {
+  asDirtyBackendPayload,
+  createAxiosResponseMock,
+  createMockPageResult,
+  createOaEmptyResultMock,
+  mockElMessage,
+  mockElMessageBoxConfirm
+} from '../helpers'
 import CrmVacationQueryView from '@/modules/crm-attendance/views/CrmVacationQueryView.vue'
 import CrmVacationEditView from '@/modules/crm-attendance/views/CrmVacationEditView.vue'
 import CrmAttenRecordView from '@/modules/crm-attendance/views/CrmAttenRecordView.vue'
@@ -83,8 +91,11 @@ function createTestRouter(): Router {
 }
 
 /** 构造 PageInfo 形态分页响应（PageHelper：list/total/pageNum/pageSize/pages） */
-function page<T>(list: T[], overrides: Record<string, unknown> = {}) {
-  return { list, total: list.length, pageNum: 1, pageNo: 1, pageSize: 10, pages: 1, ...overrides }
+function page<T>(
+  list: T[],
+  overrides?: Partial<Omit<ReturnType<typeof createMockPageResult<T>>, 'list'>>
+) {
+  return createMockPageResult<T>(list, overrides)
 }
 
 /** 读取被拦截请求的 JSON 请求体（POST 场景 axios 将 data 序列化为字符串） */
@@ -98,13 +109,7 @@ function readJsonBody(config?: InternalAxiosRequestConfig): Record<string, unkno
 function mockAdapter(data: unknown, capture?: { config?: InternalAxiosRequestConfig }) {
   httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     if (capture) capture.config = config
-    return {
-      data,
-      status: 200,
-      statusText: 'OK',
-      headers: {},
-      config
-    } as AxiosResponse
+    return createAxiosResponseMock(data, { config })
   }
 }
 
@@ -257,7 +262,7 @@ describe('T-0023 纯函数（crmAttendancePure）', () => {
 
     it('已休假期录入校验与加班评优假查询前置校验', () => {
       // 已休假期：员工 → 天数 → 假期类型（旧 usedVacationEdit.vue formData rules）
-      expect(validateManuallyUsedVacationForm(createManuallyUsedVacationFormModel() as never)).toBe(
+      expect(validateManuallyUsedVacationForm(createManuallyUsedVacationFormModel())).toBe(
         '员工必选'
       )
       const usedForm = createManuallyUsedVacationFormModel()
@@ -357,16 +362,19 @@ describe('T-0023 纯函数（crmAttendancePure）', () => {
   describe('统计卡键过滤与分页工具', () => {
     it('仅拷贝初始声明键，忽略后端附加字段', () => {
       const defaults = createHolidayCountInfo()
-      const merged = mergeHolidayCountInfo(defaults, {
-        count: 5,
-        days: 8.5,
-        usedHolidayType1: 2,
-        extraField: '忽略'
-      } as never)
+      const merged = mergeHolidayCountInfo(
+        defaults,
+        asDirtyBackendPayload<HolidayCountInfo>({
+          count: 5,
+          days: 8.5,
+          usedHolidayType1: 2,
+          extraField: '忽略'
+        })
+      )
       expect(merged.count).toBe(5)
       expect(merged.days).toBe(8.5)
       expect(merged.usedHolidayType1).toBe(2)
-      expect((merged as Record<string, unknown>).extraField).toBeUndefined()
+      expect(Reflect.get(merged, 'extraField')).toBeUndefined()
     })
 
     it('我的休假记录统计卡按旧前端自有键 holidayType1..9 建模（后端不下发，恒空展示）', () => {
@@ -513,16 +521,13 @@ describe('T-0023 接口契约（src/api/crm/attendance.ts）', () => {
       const capture: { config?: InternalAxiosRequestConfig } = {}
       httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
         capture.config = config
-        return {
-          data: new Blob(['x']),
-          status: 200,
-          statusText: 'OK',
+        return createAxiosResponseMock(new Blob(['x']), {
           headers: {
             'content-type': 'application/vnd.ms-excel',
             'content-disposition': "attachment;filename*=utf-8''%E5%B9%B4%E5%81%87.xls"
           },
           config
-        } as AxiosResponse
+        })
       }
       const result = await attendanceApi.downloadVacationBalanceApi('annual')
       expect(capture.config?.url).toBe('/staff/hol/annualVacationDown')
@@ -584,13 +589,10 @@ describe('T-0023 接口契约（src/api/crm/attendance.ts）', () => {
       const capture: { config?: InternalAxiosRequestConfig } = {}
       httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
         capture.config = config
-        return {
-          data: new Blob(['x']),
-          status: 200,
-          statusText: 'OK',
+        return createAxiosResponseMock(new Blob(['x']), {
           headers: { 'content-type': 'application/vnd.ms-excel' },
           config
-        } as AxiosResponse
+        })
       }
       await attendanceApi.downloadOvertimeVacationRecordApi({ pageNo: 1 })
       expect(capture.config?.url).toBe('/staff/hol/workAwardRecordDown')
@@ -643,13 +645,10 @@ describe('T-0023 接口契约（src/api/crm/attendance.ts）', () => {
       const capture: { config?: InternalAxiosRequestConfig } = {}
       httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
         capture.config = config
-        return {
-          data: new Blob(['x']),
-          status: 200,
-          statusText: 'OK',
+        return createAxiosResponseMock(new Blob(['x']), {
           headers: { 'content-type': 'application/vnd.ms-excel' },
           config
-        } as AxiosResponse
+        })
       }
       await attendanceApi.downloadAttenRecordApi({ pageNo: 1, pageSize: 10, staffName: '张三' })
       expect(capture.config?.url).toBe('/staff/atten/export')
@@ -685,13 +684,10 @@ describe('T-0023 接口契约（src/api/crm/attendance.ts）', () => {
       const capture: { config?: InternalAxiosRequestConfig } = {}
       httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
         capture.config = config
-        return {
-          data: new Blob(['x']),
-          status: 200,
-          statusText: 'OK',
+        return createAxiosResponseMock(new Blob(['x']), {
           headers: { 'content-type': 'application/vnd.ms-excel' },
           config
-        } as AxiosResponse
+        })
       }
       await attendanceApi.downloadMonthAttendanceApi('2026-11')
       expect(capture.config?.url).toBe('/attendance/handle/exportAttendance')
@@ -805,11 +801,9 @@ describe('T-0023 视图单测', () => {
             residue: 8,
             haveAnnualVacation: 0
           }
-        ]) as never
+        ])
       )
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+      mockElMessage()
     })
 
     it('初始加载工龄年假 Tab（/staff/hol/annualVacation）', async () => {
@@ -843,8 +837,10 @@ describe('T-0023 视图单测', () => {
     })
 
     it('LI-095：启用年假确认文案为「您确认启用该条休假信息嘛？」', async () => {
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      vi.spyOn(attendanceApi, 'enableAnnualVacationApi').mockResolvedValue(undefined as never)
+      mockElMessageBoxConfirm('confirm')
+      vi.spyOn(attendanceApi, 'enableAnnualVacationApi').mockResolvedValue(
+        createOaEmptyResultMock()
+      )
       const wrapper = mount(CrmVacationQueryView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
 
@@ -863,10 +859,12 @@ describe('T-0023 视图单测', () => {
 
     it('停用年假确认文案保持旧文案「您确认停用该条休假信息嘛？」', async () => {
       vi.spyOn(attendanceApi, 'pageVacationBalanceApi').mockResolvedValue(
-        page([{ staffId: 1002, staffName: '李四', haveAnnualVacation: 1 }]) as never
+        page([{ staffId: 1002, staffName: '李四', haveAnnualVacation: 1 }])
       )
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-      vi.spyOn(attendanceApi, 'disableAnnualVacationApi').mockResolvedValue(undefined as never)
+      mockElMessageBoxConfirm('confirm')
+      vi.spyOn(attendanceApi, 'disableAnnualVacationApi').mockResolvedValue(
+        createOaEmptyResultMock()
+      )
       const wrapper = mount(CrmVacationQueryView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
 
@@ -884,7 +882,7 @@ describe('T-0023 视图单测', () => {
 
     it('铁律 4：haveAnnualVacation 为空串（后端 null→""）时启用与停用均不渲染', async () => {
       vi.spyOn(attendanceApi, 'pageVacationBalanceApi').mockResolvedValue(
-        page([{ staffId: 1003, staffName: '王五', haveAnnualVacation: '' }]) as never
+        page([{ staffId: 1003, staffName: '王五', haveAnnualVacation: '' }])
       )
       const wrapper = mount(CrmVacationQueryView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -900,7 +898,7 @@ describe('T-0023 视图单测', () => {
     it('工龄年假操作列：haveAnnualVacation=0 仅渲染启用、=1 仅渲染停用', async () => {
       // 0 → 仅启用（旧 :44）
       vi.spyOn(attendanceApi, 'pageVacationBalanceApi').mockResolvedValue(
-        page([{ staffId: 1004, staffName: '赵六', haveAnnualVacation: 0 }]) as never
+        page([{ staffId: 1004, staffName: '赵六', haveAnnualVacation: 0 }])
       )
       const enableWrapper = mount(CrmVacationQueryView, {
         global: { plugins: [ElementPlus, router] }
@@ -916,7 +914,7 @@ describe('T-0023 视图单测', () => {
 
       // 1 → 仅停用（旧 :45）
       vi.mocked(attendanceApi.pageVacationBalanceApi).mockResolvedValue(
-        page([{ staffId: 1005, staffName: '孙七', haveAnnualVacation: 1 }]) as never
+        page([{ staffId: 1005, staffName: '孙七', haveAnnualVacation: 1 }])
       )
       const disableWrapper = mount(CrmVacationQueryView, {
         global: { plugins: [ElementPlus, router] }
@@ -962,12 +960,10 @@ describe('T-0023 视图单测', () => {
             holidayDays: 3,
             note: '备注'
           }
-        ]) as never
+        ])
       )
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+      mockElMessage()
+      mockElMessageBoxConfirm('confirm')
     })
 
     it('LI-095：操作列正常渲染编辑/删除按钮（旧 <tempolate> 拼错致按钮消失）', async () => {
@@ -1017,7 +1013,9 @@ describe('T-0023 视图单测', () => {
     })
 
     it('LI-095：保存成功后刷新当前页列表（不再调用未定义方法）', async () => {
-      vi.spyOn(attendanceApi, 'saveManuallyUsedVacationApi').mockResolvedValue(undefined as never)
+      vi.spyOn(attendanceApi, 'saveManuallyUsedVacationApi').mockResolvedValue(
+        createOaEmptyResultMock()
+      )
       const wrapper = mount(CrmUsedVacationEditView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
       const callsBefore = vi.mocked(attendanceApi.pageManuallyUsedVacationApi).mock.calls.length
@@ -1049,7 +1047,9 @@ describe('T-0023 视图单测', () => {
     })
 
     it('删除确认后调用 /mUsedVacation/remove 并刷新列表', async () => {
-      vi.spyOn(attendanceApi, 'removeManuallyUsedVacationApi').mockResolvedValue(undefined as never)
+      vi.spyOn(attendanceApi, 'removeManuallyUsedVacationApi').mockResolvedValue(
+        createOaEmptyResultMock()
+      )
       const wrapper = mount(CrmUsedVacationEditView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
       const callsBefore = vi.mocked(attendanceApi.pageManuallyUsedVacationApi).mock.calls.length
@@ -1089,9 +1089,8 @@ describe('T-0023 视图单测', () => {
             wfInstId: 9001
           }
         ])
-      } as never)
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+      })
+      mockElMessage()
     })
 
     it('开始/截至日期格式化为 yyyy-MM-dd（旧 AttenRecord.vue:43-48 dateFormat）', async () => {
@@ -1122,7 +1121,7 @@ describe('T-0023 视图单测', () => {
       for (const item of cases) {
         vi.mocked(attendanceApi.pageAttenRecordApi).mockResolvedValue({
           pageInfo: page([{ seqId: 1, recordType: item.recordType, wfInstId: 42 }])
-        } as never)
+        })
         const wrapper = mount(CrmAttenRecordView, { global: { plugins: [ElementPlus, router] } })
         await flushPromises()
         await wrapper.findAll('.el-table__row')[0].trigger('click')
@@ -1139,9 +1138,7 @@ describe('T-0023 视图单测', () => {
 
     beforeEach(() => {
       router = createTestRouter()
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+      mockElMessage()
     })
 
     it('汇总视图渲染 28 列并加载当月数据', async () => {
@@ -1155,7 +1152,7 @@ describe('T-0023 视图单测', () => {
             lateCount: 1,
             replenishCardCount: 2
           }
-        ]) as never
+        ])
       )
       const wrapper = mount(CrmAttendanceManageView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -1171,7 +1168,7 @@ describe('T-0023 视图单测', () => {
     it('契约零改动：staffName/orgName 键始终携带（空串也保留，否则后端姓名模糊查询不触发）', async () => {
       const summarySpy = vi
         .spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi')
-        .mockResolvedValue(page([]) as never)
+        .mockResolvedValue(page([]))
       const wrapper = mount(CrmAttendanceManageView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
       // 初始即携带两个空串键（后端 AttendanceHandle.getStaffIds 依赖 orgName != "" 才进入模糊查询）
@@ -1192,8 +1189,8 @@ describe('T-0023 视图单测', () => {
     })
 
     it('LI-096：明细视图返回空数组时安全渲染固定列且不抛错', async () => {
-      vi.spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi').mockResolvedValue(page([]) as never)
-      vi.spyOn(attendanceApi, 'pageMonthAttendanceDetailApi').mockResolvedValue(page([]) as never)
+      vi.spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi').mockResolvedValue(page([]))
+      vi.spyOn(attendanceApi, 'pageMonthAttendanceDetailApi').mockResolvedValue(page([]))
       const wrapper = mount(CrmAttendanceManageView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
 
@@ -1210,7 +1207,7 @@ describe('T-0023 视图单测', () => {
     })
 
     it('LI-096：明细视图有数据时按首行生成日列表头', async () => {
-      vi.spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi').mockResolvedValue(page([]) as never)
+      vi.spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi').mockResolvedValue(page([]))
       vi.spyOn(attendanceApi, 'pageMonthAttendanceDetailApi').mockResolvedValue(
         page([
           {
@@ -1223,7 +1220,7 @@ describe('T-0023 视图单测', () => {
               { date: '2026-11-02', description: '旷工' }
             ]
           }
-        ]) as never
+        ])
       )
       const wrapper = mount(CrmAttendanceManageView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -1250,24 +1247,24 @@ describe('T-0023 视图单测', () => {
       vi.spyOn(attendanceApi, 'getVacationTypeDictApi').mockResolvedValue([
         { keyValue: 1, valueName: '评优奖励假' },
         { keyValue: 5, valueName: '年假' }
-      ] as never)
+      ])
       vi.spyOn(attendanceApi, 'getHolidayCountApi').mockResolvedValue({
         count: 3,
         days: 5,
         usedHolidayType1: 1
-      } as never)
-      vi.spyOn(attendanceApi, 'getAnnualVacationResidueApi').mockResolvedValue(5 as never)
-      vi.spyOn(attendanceApi, 'getAwardVacationResidueApi').mockResolvedValue(2 as never)
-      vi.spyOn(attendanceApi, 'getWorkVacationResidueApi').mockResolvedValue(1 as never)
-      vi.spyOn(attendanceApi, 'getExpatriateVacationResidueApi').mockResolvedValue(0 as never)
-      vi.spyOn(attendanceApi, 'getMonthlyVacationResidueApi').mockResolvedValue(3 as never)
+      })
+      vi.spyOn(attendanceApi, 'getAnnualVacationResidueApi').mockResolvedValue(5)
+      vi.spyOn(attendanceApi, 'getAwardVacationResidueApi').mockResolvedValue(2)
+      vi.spyOn(attendanceApi, 'getWorkVacationResidueApi').mockResolvedValue(1)
+      vi.spyOn(attendanceApi, 'getExpatriateVacationResidueApi').mockResolvedValue(0)
+      vi.spyOn(attendanceApi, 'getMonthlyVacationResidueApi').mockResolvedValue(3)
       vi.spyOn(attendanceApi, 'pageHolidayRecordApi').mockResolvedValue(
-        page([{ index: 1, type: '年假', days: 1, wfInstId: 100 }]) as never
+        page([{ index: 1, type: '年假', days: 1, wfInstId: 100 }])
       )
       vi.spyOn(attendanceApi, 'pageResumptionFromLeaveApi').mockResolvedValue(
-        page([{ type: 5, totalDays: 1, wfInstId: 200 }]) as never
+        page([{ type: 5, totalDays: 1, wfInstId: 200 }])
       )
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+      mockElMessage()
     })
 
     it('LI-096：销假记录假期类别按字典映射（type=5 → 年假）', async () => {
@@ -1308,20 +1305,22 @@ describe('T-0023 视图单测', () => {
       router = createTestRouter()
       vi.spyOn(attendanceApi, 'getDateModDictApi').mockResolvedValue([
         { keyValue: 1, valueName: '近一个月' }
-      ] as never)
+      ])
       vi.spyOn(attendanceApi, 'getVacationTypeDictApi').mockResolvedValue([
         { keyValue: 1, valueName: '评优奖励假' },
         { keyValue: 13, valueName: '路程假' }
-      ] as never)
-      vi.spyOn(attendanceApi, 'getHolidayCountApi').mockResolvedValue({
-        count: 1,
-        days: 1,
-        holidayType1: 1
-      } as never)
-      vi.spyOn(attendanceApi, 'pageHolidayRecordApi').mockResolvedValue(
-        page([{ index: 1, type: '事假', days: 1, wfInstId: 300 }]) as never
+      ])
+      vi.spyOn(attendanceApi, 'getHolidayCountApi').mockResolvedValue(
+        asDirtyBackendPayload<HolidayCountInfo>({
+          count: 1,
+          days: 1,
+          holidayType1: 1
+        })
       )
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
+      vi.spyOn(attendanceApi, 'pageHolidayRecordApi').mockResolvedValue(
+        page([{ index: 1, type: '事假', days: 1, wfInstId: 300 }])
+      )
+      mockElMessage()
     })
 
     it('LI-096：请求体仅含单套对齐键（keyWord 取 paramData 正名；dateMod 与后端 Mapper 参数名及字典 keyCode 一致，旧 paramData 的 dateMode 为拼写冗余）', async () => {
@@ -1408,13 +1407,13 @@ describe('T-0023 视图单测', () => {
         userName: '张三',
         loginCode: 'zhangsan',
         staffId: 1001
-      } as never
+      }
       const summarySpy = vi
         .spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi')
-        .mockResolvedValue(page([{ staffId: 1001, staffName: '张三' }]) as never)
+        .mockResolvedValue(page([{ staffId: 1001, staffName: '张三' }]))
       const detailSpy = vi
         .spyOn(attendanceApi, 'pageMonthAttendanceDetailApi')
-        .mockResolvedValue(page([]) as never)
+        .mockResolvedValue(page([]))
       const wrapper = mount(MyAttendanceView, {
         global: { plugins: [ElementPlus, pinia, router] }
       })
@@ -1443,10 +1442,10 @@ describe('T-0023 视图单测', () => {
     it('月份切换后重新同时请求两个接口（旧 changeFields 行为，经组合层验证）', async () => {
       const summarySpy = vi
         .spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi')
-        .mockResolvedValue(page([]) as never)
+        .mockResolvedValue(page([]))
       const detailSpy = vi
         .spyOn(attendanceApi, 'pageMonthAttendanceDetailApi')
-        .mockResolvedValue(page([]) as never)
+        .mockResolvedValue(page([]))
       // staffId 经解析函数在请求时动态读取（修复 setup 一次性取值缺陷）
       let currentStaffId: number | string | undefined = 1001
       const { loadAll } = useMyAttendance({ getStaffId: () => currentStaffId })
@@ -1482,13 +1481,11 @@ describe('T-0023 视图单测', () => {
 
     beforeEach(() => {
       router = createTestRouter()
-      vi.spyOn(attendanceApi, 'pageOvertimeVacationRecordApi').mockResolvedValue(page([]) as never)
-      vi.spyOn(attendanceApi, 'saveHolidayRecordApi').mockResolvedValue(undefined as never)
-      vi.spyOn(attendanceApi, 'removeHolidayRecordApi').mockResolvedValue(undefined as never)
-      vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+      vi.spyOn(attendanceApi, 'pageOvertimeVacationRecordApi').mockResolvedValue(page([]))
+      vi.spyOn(attendanceApi, 'saveHolidayRecordApi').mockResolvedValue(createOaEmptyResultMock())
+      vi.spyOn(attendanceApi, 'removeHolidayRecordApi').mockResolvedValue(createOaEmptyResultMock())
+      mockElMessage()
+      mockElMessageBoxConfirm('confirm')
     })
 
     it('旧 checkData 回归：未选休假类型时校验返回「请选择假期类型！」', () => {
@@ -1519,7 +1516,7 @@ describe('T-0023 视图单测', () => {
             cutOffDate: new Date('2026-12-31T12:00:00').getTime(),
             editDate: new Date('2026-01-02T12:00:00').getTime()
           }
-        ]) as never
+        ])
       )
       const wrapper = mount(CrmVacationEditView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -1551,7 +1548,7 @@ describe('T-0023 视图单测', () => {
             cutOffDate: '',
             editDate: new Date('2025-03-08T12:00:00').getTime()
           }
-        ]) as never
+        ])
       )
       const wrapper = mount(CrmVacationEditView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
@@ -1580,7 +1577,7 @@ describe('T-0023 视图单测', () => {
             cutOffDate: new Date('2026-12-31T12:00:00').getTime(),
             editDate: new Date('2026-01-02T12:00:00').getTime()
           }
-        ]) as never
+        ])
       )
       const wrapper = mount(CrmVacationEditView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()

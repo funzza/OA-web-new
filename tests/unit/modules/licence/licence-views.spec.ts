@@ -11,6 +11,7 @@ import { defineComponent, h, type Component } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { createOaEmptyResultMock, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import RealOaDialog from '@/components/dialog/OaDialog.vue'
 import * as licenceApi from '@/api/licence'
 import { licenceRoutes } from '@/modules/licence/routes'
@@ -51,7 +52,7 @@ function mountOptions() {
   return {
     global: {
       plugins: [ElementPlus, router],
-      stubs: { OaDialog: InlineOaDialog as never }
+      stubs: { OaDialog: InlineOaDialog }
     }
   }
 }
@@ -68,10 +69,7 @@ function findButton(wrapper: ReturnType<typeof mount>, text: string) {
 async function switchTab(wrapper: ReturnType<typeof mount>, value: unknown) {
   const group = wrapper.findComponent({ name: 'ElRadioGroup' })
   expect(group.exists(), '未找到页签单选框组').toBe(true)
-  ;(group.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'change',
-    value
-  )
+  group.vm.$emit('change', value)
   await flushPromises()
 }
 
@@ -81,10 +79,7 @@ async function setSelectByIndex(wrapper: ReturnType<typeof mount>, index: number
   expect(dialog.exists(), '未找到弹窗').toBe(true)
   const select = dialog.findAllComponents({ name: 'ElSelect' })[index]
   expect(select, `未找到弹窗内下标 ${index} 的下拉框`).toBeTruthy()
-  ;(select.vm as unknown as { $emit: (event: string, ...args: unknown[]) => void }).$emit(
-    'update:modelValue',
-    value
-  )
+  select.vm.$emit('update:modelValue', value)
   await flushPromises()
 }
 
@@ -108,10 +103,8 @@ function cateTree() {
 beforeEach(() => {
   vi.clearAllMocks()
   router = createRouter({ history: createMemoryHistory(), routes: [] })
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm()
   vi.spyOn(licenceApi, 'getLicenceCateTreeApi').mockResolvedValue(cateTree())
   vi.spyOn(licenceApi, 'getLicenceCateByCompanyApi').mockResolvedValue(cateTree())
   vi.spyOn(licenceApi, 'getHolderByCompanyListApi').mockResolvedValue([
@@ -204,7 +197,7 @@ describe('T-0028 视图：证照信息录入（LicenceManageEditView）', () => 
   it('添加弹窗录入个人证照并保存：时间戳转换后 POST /licence/info/input 且剥离 _localKey（修复 P0-5）', async () => {
     const inputMock = vi
       .spyOn(licenceApi, 'inputLicenceInfoApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceManageEditView, mountOptions())
     await flushPromises()
 
@@ -296,7 +289,7 @@ describe('T-0028 视图：证照信息维护（LicenceManageMaintainView）', ()
       .mockResolvedValue(page([{ licenceId: 1, licenceNo: 'A001', cateName: '建造师' }]))
     const deleteMock = vi
       .spyOn(licenceApi, 'deleteLicenceInfoApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceManageMaintainView, mountOptions())
     await flushPromises()
     expect(pageMock).toHaveBeenCalledWith(expect.objectContaining({ licenceType: 1 }))
@@ -324,10 +317,10 @@ describe('T-0028 视图：证照信息维护（LicenceManageMaintainView）', ()
     ])
     const removeAttachsMock = vi
       .spyOn(licenceApi, 'removeAttachsApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const inputMock = vi
       .spyOn(licenceApi, 'inputLicenceInfoApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
 
     const wrapper = mount(LicenceManageMaintainView, mountOptions())
     await flushPromises()
@@ -464,10 +457,10 @@ describe('T-0028 视图：证照信息维护（LicenceManageMaintainView）', ()
       .mockResolvedValue(holderBMock)
     const updateHolderMock = vi
       .spyOn(licenceApi, 'updateHolderApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const updateV2Mock = vi
       .spyOn(licenceApi, 'updateLicenceInfoV2Api')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
 
     const wrapper = mount(LicenceManageMaintainView, mountOptions())
     await flushPromises()
@@ -746,7 +739,7 @@ describe('T-0028 视图：类别设置（LicenceTypeSettingView）', () => {
   it('添加顶级类别：GET /licence/cate/info/save', async () => {
     const saveMock = vi
       .spyOn(licenceApi, 'saveLicenceCateApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceTypeSettingView, mountOptions())
     await flushPromises()
     expect(licenceApi.getLicenceCateTreeApi).toHaveBeenCalled()
@@ -768,10 +761,10 @@ describe('T-0028 视图：类别设置（LicenceTypeSettingView）', () => {
   it('选中节点后编辑改名点取消不污染树节点内存，点确定正常保存（修复 P1-5）', async () => {
     const updateMock = vi
       .spyOn(licenceApi, 'updateLicenceCateApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const removeMock = vi
       .spyOn(licenceApi, 'removeLicenceCateApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceTypeSettingView, mountOptions())
     await flushPromises()
 
@@ -830,7 +823,7 @@ describe('T-0028 视图：类别设置（LicenceTypeSettingView）', () => {
     })
     const updateMock = vi
       .spyOn(licenceApi, 'updateLicenceCateApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceTypeSettingView, mountOptions())
     await flushPromises()
     await switchTab(wrapper, 2)
@@ -866,7 +859,7 @@ describe('T-0028 视图：归还提醒设置（LicenceBackWarnSetView）', () =>
   it('挂载回填后端配置，保存合并原字段 POST /licence/warn/save', async () => {
     const saveMock = vi
       .spyOn(licenceApi, 'saveLicenceWarnApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceBackWarnSetView, mountOptions())
     await flushPromises()
     const inputs = wrapper.findAll('.warn-input input')
@@ -884,7 +877,7 @@ describe('T-0028 视图：归还提醒设置（LicenceBackWarnSetView）', () =>
   it('区分空值（不能为空）与负数（不可为负）警告文案且不调用保存接口（修复 P1-8）', async () => {
     const saveMock = vi
       .spyOn(licenceApi, 'saveLicenceWarnApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceBackWarnSetView, mountOptions())
     await flushPromises()
     await wrapper.findAll('.warn-input input')[0].setValue('')
@@ -914,7 +907,9 @@ describe('T-0028 视图：证件费用登记（LicenceExpenseView）', () => {
     const listMock = vi
       .spyOn(licenceApi, 'pageCateCostApi')
       .mockResolvedValue(page([{ cateId: 1, cateName: '建造师', price: 100, discount: '0.9' }]))
-    const saveMock = vi.spyOn(licenceApi, 'saveCateCostApi').mockResolvedValue(undefined as never)
+    const saveMock = vi
+      .spyOn(licenceApi, 'saveCateCostApi')
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceExpenseView, mountOptions())
     await flushPromises()
     expect(listMock).toHaveBeenCalledWith(expect.objectContaining({ entId: '1' }))
@@ -1008,7 +1003,7 @@ describe('T-0028 视图：证件费用台账（LicenceAccountView）', () => {
     )
     const saveMock = vi
       .spyOn(licenceApi, 'saveLicenceAccountApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceAccountView, mountOptions())
     await flushPromises()
 
@@ -1072,7 +1067,7 @@ describe('T-0028 视图：证件费用台账（LicenceAccountView）', () => {
     )
     const saveMock = vi
       .spyOn(licenceApi, 'saveLicenceAccountApi')
-      .mockResolvedValue(undefined as never)
+      .mockResolvedValue(createOaEmptyResultMock())
     const wrapper = mount(LicenceAccountView, mountOptions())
     await flushPromises()
 

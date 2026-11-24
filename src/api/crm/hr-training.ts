@@ -19,7 +19,8 @@
  */
 
 import { http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
+import type { HrSavedId } from './hr-staff'
 
 /** 培训安排分页行（后端 StaffTrainPlanDto = DefStaffTrainPlan + join 的 orgManName） */
 export interface TrainPlanItem {
@@ -99,46 +100,93 @@ export interface TrainRecordSavePayload {
   appraisalResult?: string
 }
 
-/** 分页查询培训安排：POST /staff/train/page */
+/**
+ * 分页查询培训安排：POST /staff/train/page（StaffTrainPlanController.java:119-123）
+ * @backend-debt(BD-001) 可空组织人 ID 与日期列序列化为空串 ""
+ * @backend-debt(BD-005) 入参采用弱类型 Map<String, String> 手工分页
+ * @backend-debt(BD-006) 纯只读列表查询误用 POST 动词
+ * @backend-debt(BD-505) 读接口无权限注解，且与培训记录表缺少外键关联
+ */
 export function pageTrainPlanApi(
   params?: TrainPlanQueryParams
 ): Promise<PageResult<TrainPlanItem>> {
   return http.post<PageResult<TrainPlanItem>>('/staff/train/page', params)
 }
 
-/** 新增培训安排：POST /staff/train/save */
-export function saveTrainPlanApi(data: TrainPlanSavePayload): Promise<unknown> {
-  return http.post('/staff/train/save', data)
+/**
+ * 新增培训安排：POST /staff/train/save（StaffTrainPlanController.java:45-56，返回无参 Result.success()）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为空串 ""
+ * @backend-debt(BD-007) 新增安排返回无参空串（与培训记录新增返回 seqId 不一致）
+ * @backend-debt(BD-505) 直绑 DefStaffTrainPlan 实体允许外传 entId 覆盖，且把 staffId 覆写为登录人 userId
+ * @security-debt(SEC-503) 实体 Mass Assignment 风险
+ */
+export function saveTrainPlanApi(data: TrainPlanSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/staff/train/save', data)
 }
 
-/** 修改培训安排：POST /staff/train/update */
-export function updateTrainPlanApi(data: TrainPlanSavePayload): Promise<unknown> {
-  return http.post('/staff/train/update', data)
+/**
+ * 修改培训安排：POST /staff/train/update（StaffTrainPlanController.java:64-69）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为空串 ""
+ * @backend-debt(BD-007) 写接口成功返回空串
+ * @backend-debt(BD-505) 直绑实体且无 seqId 判空与 entId 归属校验
+ * @security-debt(SEC-503) 实体 Mass Assignment 与跨租户更新隐患
+ */
+export function updateTrainPlanApi(data: TrainPlanSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/staff/train/update', data)
 }
 
-/** 删除培训安排：GET /staff/train/delete */
-export function deleteTrainPlanApi(seqId: number | string): Promise<unknown> {
-  return http.get('/staff/train/delete', { seqId })
+/**
+ * 删除培训安排：GET /staff/train/delete（StaffTrainPlanController.java:76-83）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为空串 ""
+ * @backend-debt(BD-006) 物理硬删除误用 GET 动词
+ * @backend-debt(BD-505) 按 seqId 直接物理硬删且无 entId 归属校验（同类 deleteBatch 更误用 GET+@RequestBody）
+ */
+export function deleteTrainPlanApi(seqId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/staff/train/delete', { seqId })
 }
 
-/** 分页查询培训记录：POST /staff/trainrecord/page */
+/**
+ * 分页查询培训记录：POST /staff/trainrecord/page（StaffTrainRecordController.java:123-129）
+ * @backend-debt(BD-001) 可空日期列序列化为空串 ""
+ * @backend-debt(BD-005) 暴露框架底层 BaseQuery 动态查询构造器，空 filter 触发 NPE
+ * @backend-debt(BD-006) 纯只读分页误用 POST 动词
+ * @backend-debt(BD-505) 培训记录表缺失 trainPlanId 外键，联动只能依赖 trainName 精确匹配（LI-094）
+ * @security-debt(SEC-502) 零权限注解且全仓唯一直绑 @RequestBody BaseQuery，可操控任意动态排序/查询条件
+ */
 export function pageTrainRecordApi(
   params?: TrainRecordQueryParams
 ): Promise<PageResult<TrainRecordItem>> {
   return http.post<PageResult<TrainRecordItem>>('/staff/trainrecord/page', params)
 }
 
-/** 新增培训记录：POST /staff/trainrecord/save */
-export function saveTrainRecordApi(data: TrainRecordSavePayload): Promise<unknown> {
-  return http.post('/staff/trainrecord/save', data)
+/**
+ * 新增培训记录：POST /staff/trainrecord/save（StaffTrainRecordController.java:45-58）
+ * @backend-debt(BD-004) 返回 64 位雪花主键裸 Long
+ * @backend-debt(BD-505) 直绑 StmStaffTrainRecord 实体，仅 entId 为空时才回填当前租户
+ * @security-debt(SEC-502) 零权限注解且允许外传 entId 跨企业污染培训台账
+ */
+export function saveTrainRecordApi(data: TrainRecordSavePayload): Promise<HrSavedId> {
+  return http.post<HrSavedId>('/staff/trainrecord/save', data)
 }
 
-/** 修改培训记录：POST /staff/trainrecord/update */
-export function updateTrainRecordApi(data: TrainRecordSavePayload): Promise<unknown> {
-  return http.post('/staff/trainrecord/update', data)
+/**
+ * 修改培训记录：POST /staff/trainrecord/update（StaffTrainRecordController.java:98-105）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为空串 ""
+ * @backend-debt(BD-007) 写接口成功返回空串
+ * @backend-debt(BD-505) 直绑实体修改且未校验原记录归属当前 entId
+ * @security-debt(SEC-502) 零权限注解，任意员工可跨租户篡改他人培训记录
+ */
+export function updateTrainRecordApi(data: TrainRecordSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/staff/trainrecord/update', data)
 }
 
-/** 删除培训记录：GET /staff/trainrecord/delete */
-export function deleteTrainRecordApi(seqId: number | string): Promise<unknown> {
-  return http.get('/staff/trainrecord/delete', { seqId })
+/**
+ * 删除培训记录：GET /staff/trainrecord/delete（StaffTrainRecordController.java:67-73）
+ * @backend-debt(BD-001) 无参 Result.success() 序列化为空串 ""
+ * @backend-debt(BD-006) 物理硬删除误用 GET 动词
+ * @backend-debt(BD-505) 按 seqId 直接物理硬删且无 entId 归属核验
+ * @security-debt(SEC-502) 零权限注解，任意登录员工可凭 seqId 物理删除培训记录
+ */
+export function deleteTrainRecordApi(seqId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/staff/trainrecord/delete', { seqId })
 }
