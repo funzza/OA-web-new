@@ -9,11 +9,8 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
-import {
-  requestFileAccessApi,
-  getFileAccessResultApi,
-  buildAuthorizedFileDownloadUrl
-} from '@/api/file'
+import { openProtectedFilePreview } from '@/core/platform/file'
+import { requestFileAccessApi, getFileAccessResultApi } from '@/api/file'
 
 const route = useRoute()
 
@@ -75,6 +72,25 @@ function startCountdown() {
   }, 1000)
 }
 
+/**
+ * 授权通过后的延迟下载（T-0082 收口裸窗口跳转）：
+ * 经平台受保护文件通道触发一次性授权下载（对齐后端 FileController.java:363-375
+ * isExecuted 一次性语义，由平台转 Blob 另存，跳转地址不再落入新窗口），
+ * 完成或失败后均重置页面状态，保持 2.5 秒延迟与提示语业务语义不变。
+ */
+async function triggerAuthorizedDownload(requestId: number | string): Promise<void> {
+  try {
+    await openProtectedFilePreview({
+      fileId: fileId.value,
+      fileName: fileName.value,
+      mode: 'authorized-download',
+      reqId: requestId
+    })
+  } finally {
+    reset()
+  }
+}
+
 function startPolling(requestId: number | string) {
   pollTimer = setInterval(async () => {
     if (authorized.value !== 0) {
@@ -97,11 +113,7 @@ function startPolling(requestId: number | string) {
           // 授权通过（按 D15 仅保留下载通道）
           ElMessage.success('恭喜！已获得管理员授权，正在为您跳转文件下载，请勿关闭页面！')
           downloadDelayTimer = setTimeout(() => {
-            const downloadUrl = buildAuthorizedFileDownloadUrl(fileId.value, requestId)
-            if (typeof window !== 'undefined') {
-              window.open(downloadUrl, '_blank')
-            }
-            reset()
+            void triggerAuthorizedDownload(requestId)
           }, 2500)
           break
         }

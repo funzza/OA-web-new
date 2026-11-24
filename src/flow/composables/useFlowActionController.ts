@@ -5,10 +5,12 @@
  */
 
 import { ref } from 'vue'
+import { useRouter, type Router } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { checkManTaskApi, finishTaskApi, cancelProcessApi, recallProcessApi } from '@/api/flow/inst'
 import type { StaffItem } from '@/api/staff'
 import { printWithFallback } from '@/core/lodop'
+import { navigateBack as platformNavigateBack } from '@/core/platform/navigation'
 
 export interface FlowActionControllerOptions {
   opinionInputId?: string
@@ -43,11 +45,14 @@ export interface FinishProcActionOptions {
 
 export function useFlowActionController(options?: FlowActionControllerOptions) {
   const opinionInputId = options?.opinionInputId ?? 'flow-opinion-input'
+  // 平台安全回退（T-0082 收口）：无注入上下文（隔离单测直调）时 router 为 undefined，
+  // 默认实现降级为静默不导航；有栈内历史则 back，否则回退至待办列表
+  const router: Router | undefined = useRouter()
   const navigateBack =
     options?.onNavigateBack ??
-    (() => {
-      if (typeof window !== 'undefined' && window.history) {
-        window.history.go(-1)
+    (async () => {
+      if (router) {
+        await platformNavigateBack(router, '/flow/waitdeal')
       }
     })
 

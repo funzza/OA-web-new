@@ -15,6 +15,7 @@ import { recordDiagnosticError } from '../feedback/errorBuffer'
 import { stripUrlQuery } from '../feedback/sanitizer'
 import { startLoading, stopLoading } from '../loading'
 import { swStorage } from '../storage'
+import { getSessionAbortSignal, resolveApiBaseUrl } from '@/core/platform/runtime'
 import {
   CODE_NO_PERMISSION,
   CODE_SUCCESS,
@@ -81,8 +82,8 @@ function resolveHttpErrorMessage(error: AxiosError): string {
 }
 
 export function createHttpClient(): AxiosInstance {
+  // T-0082：移除顶层固化 baseURL，改由请求拦截器每次实时解析（支持运行时动态换服）
   const instance = axios.create({
-    baseURL: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/oa',
     timeout: 60000,
     headers: {
       'Content-Type': 'application/json;charset=UTF-8'
@@ -96,6 +97,10 @@ export function createHttpClient(): AxiosInstance {
       if (config.showLoading !== false) {
         startLoading()
       }
+
+      // 动态网关基址与会话取消信号（T-0082：登出/换服时 abortInFlightOnLogout 取消在途请求）
+      config.baseURL = config.baseURL || resolveApiBaseUrl()
+      config.signal = config.signal ?? getSessionAbortSignal()
 
       // 请求头注入 token（LI-001：后端 OAuth2Filter 仅识别小写 token 头，严禁发送 Authorization）
       const hooks = getHttpHooks()
@@ -191,6 +196,15 @@ export function createHttpClient(): AxiosInstance {
     },
     (error: AxiosError) => {
       const config = error.config ?? error.response?.config
+
+      // 会话级取消（登出/换服触发 abort）：静默短路，严禁弹网络异常红框或跳登录（T-0082）
+      if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+        if (config?.showLoading !== false) {
+          stopLoading()
+        }
+        return Promise.reject(error)
+      }
+
       if (config?.showLoading !== false) {
         stopLoading()
       }

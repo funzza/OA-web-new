@@ -37,6 +37,7 @@
         target="_blank"
         rel="noopener noreferrer"
         class="menu-link external-link"
+        @click.prevent="openExternalUrl(item.path)"
       >
         <span class="menu-title">{{ item.name }}</span>
       </a>
@@ -50,6 +51,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { openExternalUrl } from '@/core/platform/navigation'
 import type { NavMenuItem } from '../composables/useNavTree'
 import { resolveMenuIcon } from '../composables/menuIcon'
 

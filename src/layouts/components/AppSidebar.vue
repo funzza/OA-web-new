@@ -110,7 +110,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { buildFileUrlById, getAvailablePartTimeJobsApi, type StaffPartTimeJob } from '@/api'
+import { getAvailablePartTimeJobsApi, type StaffPartTimeJob } from '@/api'
+import { useProtectedFileObjectUrl } from '@/core/platform/protectedMedia'
 import BrandMark from '@/components/BrandMark.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useNavTree } from '../composables/useNavTree'
@@ -151,10 +152,9 @@ const userName = computed(() => {
   return authStore.userInfo?.userName || '办公人员'
 })
 
-// 企业 Logo（旧 Header.vue:69 userInfo.logoId）；无 logoId 时为空串，由 BrandMark 显示字标
-const logoUrl = computed(() => {
-  return buildFileUrlById(authStore.userInfo?.logoId, authStore.token)
-})
+// 企业 Logo（旧 Header.vue:69 userInfo.logoId）：改经受保护媒体 Blob 桥拉取（Header 带 token，
+// DOM 零 ?token= 暴露）；无 logoId 时不发请求且 url 保持空串，由 BrandMark 显示字标兜底（语义平移）
+const { url: logoUrl } = useProtectedFileObjectUrl(() => authStore.userInfo?.logoId)
 
 const orgName = computed(() => {
   return authStore.userInfo?.orgName || '路桥事业部'

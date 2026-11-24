@@ -4,7 +4,8 @@
  */
 
 .app-topbar {
-  height: var(--topbar-height);
+  /* 顶栏有效总高度：基值 --topbar-height（移动断点自动跟随 56px 重定义）+ 顶部安全区 + 标题栏内缩 */
+  height: var(--topbar-effective-height);
   position: sticky;
   top: 0;
   z-index: 50;
@@ -14,7 +15,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 var(--page-pad);
+  /* 顶部避让异形屏刘海（safe-area-inset-top）与桌面壳 Overlay 标题栏；左右避让侧向安全区 */
+  padding: calc(var(--oa-safe-area-top) + var(--oa-titlebar-inset-top))
+    calc(var(--page-pad) + var(--oa-safe-area-right) + var(--oa-titlebar-inset-right)) 0
+    calc(var(--page-pad) + var(--oa-safe-area-left) + var(--oa-titlebar-inset-left));
   transition: background var(--motion-slow) var(--ease-standard);
 }
 
@@ -262,8 +266,10 @@
 
 @media (max-width: 960px) {
   .app-topbar {
-    height: 56px;
-    padding: 0 16px;
+    /* 高度随 --topbar-effective-height 自动跟随断点重定义的 56px 基值，不再写死 */
+    padding: calc(var(--oa-safe-area-top) + var(--oa-titlebar-inset-top))
+      calc(16px + var(--oa-safe-area-right) + var(--oa-titlebar-inset-right)) 0
+      calc(16px + var(--oa-safe-area-left) + var(--oa-titlebar-inset-left));
   }
 
   .sidebar-collapse-btn,
@@ -280,4 +286,30 @@
   .user-text-group {
     display: none;
   }
+}
+
+/* ================= 桌面壳 Overlay 自定义标题栏拖拽区（T-0082 §2.6.2） =================
+ * 桌面壳（Tauri 2 / Electron）以 html[data-shell-titlebar='overlay'] 标记顶栏充当标题栏：
+ * 整条顶栏开启 -webkit-app-region: drag 供窗口拖拽；顶栏内全部可交互元素必须显式
+ * no-drag 豁免，否则会被拖拽区吞掉点击（严禁遗漏交互元素）。
+ * 类名集合对照 AppTopbar.vue 与 TopbarMessagePopover.vue 真实 DOM 确认：
+ * 折叠按钮(.topbar-icon-btn)、移动菜单(.mobile-menu-btn)、面包屑(.topbar-breadcrumb)、
+ * 检索胶囊(.topbar-search-btn)、反馈按钮(.feedback-trigger-btn)、
+ * 消息气泡触发器(.message-badge-btn)、用户下拉触发器(.user-trigger)。
+ * button / a / input 元素选择器兜底覆盖 el-button 等渲染出的原生交互元素。 */
+html[data-shell-titlebar='overlay'] .app-topbar {
+  -webkit-app-region: drag;
+}
+
+html[data-shell-titlebar='overlay'] .app-topbar button,
+html[data-shell-titlebar='overlay'] .app-topbar a,
+html[data-shell-titlebar='overlay'] .app-topbar input,
+html[data-shell-titlebar='overlay'] .app-topbar .topbar-icon-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .mobile-menu-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .topbar-breadcrumb,
+html[data-shell-titlebar='overlay'] .app-topbar .topbar-search-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .feedback-trigger-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .message-badge-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .user-trigger {
+  -webkit-app-region: no-drag;
 }

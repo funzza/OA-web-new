@@ -7,6 +7,9 @@
 import type { ApiResult, OaFormExtraData } from '@/types/api'
 import { httpClient } from './instance'
 import { BusinessError } from './types'
+// T-0082：另存为实现整体收口至 platform/file（与 platform/file 存在双向函数级互导，
+// 双侧均为函数声明提升形式，严禁改为 const 箭头导出，否则 ESM 环求值期 TDZ）
+import { saveBlob } from '@/core/platform/file'
 
 /**
  * 解析 Content-Disposition 响应头中的文件名（纯函数）
@@ -62,21 +65,13 @@ export function parseContentDispositionFilename(
 }
 
 /**
- * 触发浏览器本地文件另存为
+ * 触发浏览器本地文件另存为（T-0082 升级）
+ * 历史同步签名升级为 Promise<void>：ObjectURL/anchor 逻辑已迁移至 platform/file.saveBlob
+ * （仅 platform/file.ts 与本文件保留 check-hardening 白名单资格），本函数仅保留函数名与调用兼容。
+ * 兼容说明：历史调用方未 await 不受影响（fire-and-forget），downloadAndSaveBlob 内部已改为 await。
  */
-export function saveBlobAsFile(blob: Blob, filename: string): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return
-  if (typeof URL.createObjectURL !== 'function') return
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  document.body.removeChild(anchor)
-  if (typeof URL.revokeObjectURL === 'function') {
-    URL.revokeObjectURL(url)
-  }
+export async function saveBlobAsFile(blob: Blob, filename: string): Promise<void> {
+  await saveBlob(blob, filename)
 }
 
 /**
@@ -204,6 +199,7 @@ export async function downloadAndSaveBlob(
   options?: DownloadBlobOptions
 ): Promise<{ blob: Blob; filename: string }> {
   const result = await downloadBlob(url, params, fallbackFilename, options)
-  saveBlobAsFile(result.blob, result.filename)
+  // T-0082：另存为升级为异步，await 打通全仓 55 处导出函数的完成时序
+  await saveBlobAsFile(result.blob, result.filename)
   return result
 }

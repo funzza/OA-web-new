@@ -8,6 +8,7 @@
  */
 
 import { computed, getCurrentInstance, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { submitFeedbackApi } from '@/api/msg'
@@ -16,6 +17,7 @@ import {
   type FeedbackFlowContext,
   type FeedbackMode
 } from '@/core/feedback'
+import { getCurrentPathname } from '@/core/platform/navigation'
 import { useFeedbackForm } from './useFeedbackForm'
 
 const props = withDefaults(
@@ -38,6 +40,7 @@ const emit = defineEmits<{
 }>()
 
 const instance = getCurrentInstance()
+const router = useRouter()
 
 function extractRoutePathFromGlobal(raw: unknown): string {
   if (!raw || typeof raw !== 'object' || !('path' in raw)) {
@@ -57,10 +60,9 @@ const resolvedRoutePath = computed<string>(() => {
   if (globalRoute) {
     return globalRoute
   }
-  if (typeof window !== 'undefined' && window.location) {
-    return window.location.pathname || '/'
-  }
-  return '/'
+  // T-0082 收口：兜底路径经平台导航桥解析（优先读当前路由，阻断 file:// 等受限
+  // 运行环境下本地磁盘绝对路径被上报进诊断上下文）
+  return getCurrentPathname(router)
 })
 
 const {

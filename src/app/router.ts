@@ -7,11 +7,15 @@ import { nextTick } from 'vue'
 import {
   createRouter,
   createWebHashHistory,
+  createWebHistory,
   type NavigationFailure,
   type RouteLocationNormalized,
   type RouteRecordRaw,
+  type RouterHistory,
   type RouterScrollBehavior
 } from 'vue-router'
+import { isNativeShellRuntime } from '@/core/platform/runtime'
+import { setPageTitle } from '@/core/platform/navigation'
 import { useAuthStore } from '@/stores/auth'
 import AppShell from '@/layouts/AppShell.vue'
 import LoginView from '@/modules/auth/views/LoginView.vue'
@@ -390,9 +394,26 @@ export function createRouterScrollHandlers(): RouterScrollHandlers {
 
 const routerScrollHandlers = createRouterScrollHandlers()
 
+/**
+ * 解析路由历史模式（T-0082 平台薄适配层接线）：
+ * 默认 'hash'——无缝兼容同域 '/next/' 灰度子路径、旧书签 '#/...' 及原生壳受限协议运行环境；
+ * 仅当显式配置 VITE_ROUTER_MODE='history' 且非原生壳运行时（isNativeShellRuntime 内部已含
+ * file: 等受限协议判断，严禁在此直读浏览器协议属性）才启用 HTML5 History。
+ */
+export function resolveRouterHistory(rawMode?: string, baseUrl?: string): RouterHistory {
+  const rawEnvMode: unknown = import.meta.env.VITE_ROUTER_MODE
+  const envMode = typeof rawEnvMode === 'string' ? rawEnvMode : ''
+  const normalized = (rawMode ?? envMode).trim().toLowerCase()
+  const base = baseUrl ?? import.meta.env.BASE_URL
+  if (normalized === 'history' && !isNativeShellRuntime()) {
+    return createWebHistory(base)
+  }
+  return createWebHashHistory(base)
+}
+
 export const router = createRouter({
-  // 使用 hash 模式，确保同域部署与旧前端路由机制平滑承接
-  history: createWebHashHistory(import.meta.env.BASE_URL),
+  // 经 resolveRouterHistory 动态解析历史模式（默认 hash），确保同域部署与旧前端路由机制平滑承接
+  history: resolveRouterHistory(),
   // 严禁开启 sensitive 与 strict，确保大小写兼容（LI-043 / D15）
   sensitive: false,
   strict: false,
@@ -417,9 +438,9 @@ router.afterEach((to) => {
   const pageTitle = to.meta.title as string | undefined
 
   if (to.path === '/index/mfindex' || to.path === '/dashboard') {
-    document.title = `${entName}OA协同平台`
+    setPageTitle(`${entName}OA协同平台`)
   } else {
-    document.title = pageTitle ? `${pageTitle} | ${baseTitle}` : baseTitle
+    setPageTitle(pageTitle ? `${pageTitle} | ${baseTitle}` : baseTitle)
   }
 })
 

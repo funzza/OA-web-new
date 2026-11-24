@@ -6,8 +6,10 @@ import {
   createRouterScrollHandlers,
   resetScrollContainers,
   resetViewportScroll,
+  resolveRouterHistory,
   router as appRouter
 } from '@/app/router'
+import { configurePlatformAdapters, resetPlatformAdaptersForTest } from '@/core/platform'
 
 function createMockRoute(
   path: string,
@@ -261,5 +263,87 @@ describe('路由滚动归顶与容器复位 (router.spec.ts · W3-02 P1-1)', () 
     expect(errorSpy).not.toHaveBeenCalled()
 
     wrapper.unmount()
+  })
+})
+
+describe('路由历史模式动态解析 (router.spec.ts · T-0082 resolveRouterHistory)', () => {
+  const EmptyHost = defineComponent({ template: '<div />' })
+
+  function buildTestRouter(history: ReturnType<typeof resolveRouterHistory>) {
+    return createRouter({
+      history,
+      routes: [
+        { path: '/auth/login', component: EmptyHost },
+        { path: '/flow/waitdeal', component: EmptyHost }
+      ]
+    })
+  }
+
+  afterEach(() => {
+    // 复位平台适配器与 jsdom 地址，避免跨用例串扰
+    resetPlatformAdaptersForTest()
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('1. 默认（未配置 VITE_ROUTER_MODE）使用 hash 历史：仅写 hash 不改 pathname', async () => {
+    const hashRouter = buildTestRouter(resolveRouterHistory())
+    await hashRouter.push('/auth/login')
+    await hashRouter.isReady()
+
+    expect(hashRouter.currentRoute.value.path).toBe('/auth/login')
+    expect(window.location.hash).toBe('#/auth/login')
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('2. 显式 history 模式在标准 Web 环境（jsdom http:）启用 HTML5 History', async () => {
+    const webRouter = buildTestRouter(resolveRouterHistory('history'))
+    await webRouter.push('/auth/login')
+    await webRouter.isReady()
+
+    expect(webRouter.currentRoute.value.path).toBe('/auth/login')
+    expect(window.location.pathname).toBe('/auth/login')
+    expect(window.location.hash).toBe('')
+  })
+
+  it('3. 模式配置大小写与首尾空白宽容： history / HASH 归一后生效', async () => {
+    const trimmedHistoryRouter = buildTestRouter(resolveRouterHistory('  HISTORY '))
+    await trimmedHistoryRouter.push('/flow/waitdeal')
+    await trimmedHistoryRouter.isReady()
+    expect(window.location.pathname).toBe('/flow/waitdeal')
+
+    window.history.replaceState(null, '', '/')
+    const upperHashRouter = buildTestRouter(resolveRouterHistory('HASH'))
+    await upperHashRouter.push('/flow/waitdeal')
+    await upperHashRouter.isReady()
+    expect(window.location.hash).toBe('#/flow/waitdeal')
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('4. 原生壳运行时（shell 非 web）强制回落 hash 历史，阻断 file: 协议下 HTML5 失效', async () => {
+    configurePlatformAdapters({ runtime: { shell: 'electron' } })
+
+    const shellRouter = buildTestRouter(resolveRouterHistory('history'))
+    await shellRouter.push('/auth/login')
+    await shellRouter.isReady()
+
+    expect(shellRouter.currentRoute.value.path).toBe('/auth/login')
+    expect(window.location.hash).toBe('#/auth/login')
+    expect(window.location.pathname).toBe('/')
+  })
+
+  it('5. baseUrl 透传：灰度子路径 /next/ 作为历史基址', async () => {
+    // 先模拟应用部署于 /next/ 子路径（hash 模式 pushState 仅写 hash，保留 pathname）
+    window.history.replaceState(null, '', '/next/')
+
+    const grayHashRouter = createRouter({
+      history: resolveRouterHistory(undefined, '/next/'),
+      routes: [{ path: '/auth/login', component: EmptyHost }]
+    })
+    await grayHashRouter.push('/auth/login')
+    await grayHashRouter.isReady()
+
+    expect(grayHashRouter.currentRoute.value.path).toBe('/auth/login')
+    expect(window.location.pathname).toBe('/next/')
+    expect(window.location.hash).toBe('#/auth/login')
   })
 })

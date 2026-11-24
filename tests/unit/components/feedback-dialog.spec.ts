@@ -277,4 +277,30 @@ describe('双模式问题报错 / 优化建议弹窗 (FeedbackDialog.vue)', () =
 
     wrapper.unmount()
   })
+
+  it('routePath 兜底链路：无注入路由时经平台导航桥解析当前路径（T-0082 收口零 window.location）', async () => {
+    // 未传 routePath 且未安装路由插件：兜底应取平台 getCurrentPathname 的
+    // Web 环境解析结果（jsdom 路径为 '/'），不再直读 window.location
+    const wrapper = mount(FeedbackDialog, {
+      props: {
+        modelValue: true
+      },
+      global: { plugins: [ElementPlus] }
+    })
+
+    await flushPromises()
+
+    const toggleDetailBtn =
+      document.body.querySelector<HTMLButtonElement>('.toggle-diag-detail-btn')
+    expect(toggleDetailBtn).not.toBeNull()
+    toggleDetailBtn?.click()
+    await flushPromises()
+
+    const routeRow = Array.from(document.body.querySelectorAll('.diag-row')).find((row) =>
+      row.textContent?.includes('来源路由')
+    )
+    expect(routeRow?.querySelector('.diag-val')?.textContent).toBe('/')
+
+    wrapper.unmount()
+  })
 })

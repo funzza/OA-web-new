@@ -4,6 +4,7 @@
 
 import { getRecentDiagnosticErrors } from './errorBuffer'
 import { sanitizeDiagnosticText, stripUrlQuery, truncateUtf16Safe } from './sanitizer'
+import { getCurrentPathname } from '@/core/platform/navigation'
 import type {
   DiagnosticErrorRecord,
   FeedbackEnvironmentSnapshot,
@@ -169,7 +170,8 @@ export function collectEnvironmentSnapshot(options?: {
   const hasNavigator = typeof navigator !== 'undefined'
 
   const baseUrl = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'
-  const winPathname = hasWindow && window.location ? window.location.pathname : '/'
+  // T-0082：路径快照经平台导航适配器获取（协议守卫降级，防止 file:// 物理路径泄露）
+  const winPathname = getCurrentPathname()
   const isGrayNext = baseUrl.startsWith('/next') || winPathname.startsWith('/next')
 
   const rawRoute = options?.routePath || winPathname || '/'

@@ -31,6 +31,11 @@ import {
   type MenuItemLike
 } from '@/core/permission'
 import { swStorage } from '@/core/storage'
+import {
+  abortInFlightOnLogout,
+  sessionTempStorage,
+  subscribeExternalStorageChange
+} from '@/core/platform'
 import { ensureArray } from '@/core/utils/safeArray'
 
 export type ColdStartVerifyResult = 'valid' | 'invalid' | 'network-error'
@@ -305,8 +310,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * 仅重置内存中各响应式会话状态（跨标签页被动同步时不重复写 localStorage）
+   * T-0082：清会话即断流——同步取消本会话全部在途请求并清空平台临时会话存储
    */
   function resetLocalState(): void {
+    abortInFlightOnLogout('auth-logout')
+    sessionTempStorage.clearTracked()
     token.value = null
     jwtToken.value = null
     isLogend.value = false
@@ -323,8 +331,13 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * 退出登录：仅清除本环境 _SW_<ENV>_ 前缀，严禁 localStorage.clear()（D15/LI-009）
+   * T-0082：首行断流——立即取消本会话在途请求（ERR_CANCELED 由 http 拦截器静默短路），
+   * 后续 logoutApi 走平台续签后的全新会话信号，不受断流影响
    */
   async function logout(isServer: boolean = true): Promise<void> {
+    abortInFlightOnLogout('auth-logout')
+    sessionTempStorage.clearTracked()
+
     if (isServer) {
       try {
         await logoutApi(false)
@@ -340,22 +353,23 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   /**
-   * 设置多标签页 storage 同步监听
+   * 设置多标签页 storage 同步监听（T-0082 收口：改经平台跨标签同步桥订阅，
+   * 返回解绑函数的契约保持不变，AppShell 负责在卸载时执行解绑防泄漏）
    */
   function initCrossTabSync(onUserChanged?: (newUserId: number | string) => void): () => void {
     if (typeof window === 'undefined') return () => {}
 
-    const handler = (event: StorageEvent) => {
+    const unsubscribe = subscribeExternalStorageChange((change) => {
       // 1. 同域旧前端登出调用 localStorage.clear() 时，浏览器派发 key === null 的事件
-      if (event.key === null) {
+      if (change.key === null) {
         resetLocalState()
         return
       }
 
       const prefix = swStorage.prefix
-      if (event.key === prefix + 'multipleUserId' && event.newValue) {
+      if (change.key === prefix + 'multipleUserId' && change.newValue) {
         try {
-          const parsed = JSON.parse(event.newValue)
+          const parsed = JSON.parse(change.newValue)
           if (parsed && parsed.value) {
             onUserChanged?.(parsed.value)
           }
@@ -363,16 +377,13 @@ export const useAuthStore = defineStore('auth', () => {
           // ignore
         }
       }
-      if (event.key === prefix + 'token' && !event.newValue) {
+      if (change.key === prefix + 'token' && !change.newValue) {
         // 其他标签页退出，仅重置本页面内存状态，不重复回写/清理 localStorage
         resetLocalState()
       }
-    }
+    })
 
-    window.addEventListener('storage', handler)
-    return () => {
-      window.removeEventListener('storage', handler)
-    }
+    return unsubscribe
   }
 
   return {

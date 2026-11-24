@@ -5,6 +5,7 @@
  */
 
 import { getCurrentScope, onScopeDispose } from 'vue'
+import { getSessionEpoch, resolvePublicAssetUrl } from '@/core/platform/runtime'
 
 export interface MessagePollingState {
   inFlight: boolean
@@ -48,7 +49,8 @@ export interface MessagePollingConfig {
 
 const audioCache: Record<number, HTMLAudioElement> = {}
 
-function getAudioElement(msgType: number, baseUrl: string = '/media'): HTMLAudioElement | null {
+/** 提示音默认基址：经公共静态资源解析（保留 /next/ 等部署子路径），严禁硬编码 '/media' */
+function getAudioElement(msgType: number, baseUrl?: string): HTMLAudioElement | null {
   if (typeof Audio === 'undefined') return null
   if (audioCache[msgType]) return audioCache[msgType]
 
@@ -59,7 +61,8 @@ function getAudioElement(msgType: number, baseUrl: string = '/media'): HTMLAudio
     filename = 'notice.mp3'
   }
 
-  const cleanBase = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl
+  const resolvedBase = baseUrl ?? resolvePublicAssetUrl('media')
+  const cleanBase = resolvedBase.endsWith('/') ? resolvedBase.slice(0, -1) : resolvedBase
   const audio = new Audio(`${cleanBase}/${filename}`)
   audioCache[msgType] = audio
   return audio
@@ -107,9 +110,13 @@ export function createMessagePoller(config: MessagePollingConfig) {
 
     inFlight = true
     try {
+      // 发包前记录会话纪元：登出/换服后返回的迟到响应静默丢弃（不播提示音、不刷新未读）
+      const epoch = getSessionEpoch()
       const msg = await config.fetchNewestMsg()
       // 实例销毁后在途响应到达：严禁播音与刷新未读
       if (isDestroyed) return
+      // 会话纪元已推进（登出/换服）：本轮结果视为陈旧数据丢弃
+      if (epoch !== getSessionEpoch()) return
 
       if (msg) {
         // 语音播报

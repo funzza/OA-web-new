@@ -5,13 +5,8 @@
  * 行为收敛旧 AttachmentSection.vue 与 HolidayApply.vue:1462-1485
  */
 import { ref } from 'vue'
-import {
-  uploadAttachmentApi,
-  getFileNameApi,
-  buildOnlinePreviewUrl,
-  buildNotLoginFilePreviewHashUrl,
-  type UploadedFileItem
-} from '@/api/file'
+import { uploadAttachmentApi, getFileNameApi, type UploadedFileItem } from '@/api/file'
+import { openProtectedFilePreview } from '@/core/platform/file'
 import { useAuthStore } from '@/stores/auth'
 import { Document, Upload, View, Download, Delete } from '@element-plus/icons-vue'
 
@@ -81,15 +76,16 @@ async function onPreview(item: UploadedFileItem) {
   const token = authStore?.token ?? null
   const staffId = authStore?.userInfo?.staffId ?? null
   const entId = authStore?.userInfo?.entId ?? null
-  const url = buildOnlinePreviewUrl({
+  // T-0082 收口：经平台受保护文件通道打开在线预览（受限运行环境安全降级）；
+  // token 入参仅为过渡兼容保留，平台层输出在线预览地址时按 SEC-006 收口忽略
+  await openProtectedFilePreview({
     fileId: item.fileId,
+    fileName: item.fileName,
+    mode: 'preview',
     token,
     staffId,
     entId
   })
-  if (typeof window !== 'undefined') {
-    window.open(url, '_blank')
-  }
 }
 
 async function onDownload(item: UploadedFileItem) {
@@ -103,10 +99,12 @@ async function onDownload(item: UploadedFileItem) {
   } catch {
     // 接口容错回退现有文件名
   }
-  const downloadUrl = buildNotLoginFilePreviewHashUrl(item.fileId, fileName)
-  if (typeof window !== 'undefined') {
-    window.open(downloadUrl, '_blank')
-  }
+  // T-0082 收口：经平台受保护文件通道跳转免登下载页（保留 getFileNameApi 文件名回源语义）
+  await openProtectedFilePreview({
+    fileId: item.fileId,
+    fileName,
+    mode: 'download'
+  })
 }
 
 function onDelete(index: number, item: UploadedFileItem) {

@@ -2,13 +2,28 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import { httpClient } from '@/core/http'
+import { openProtectedFilePreview } from '@/core/platform/file'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import ElementPlus from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 
+// 平台受保护文件通道部分打桩（保留其余真实导出，防桶依赖断裂）：
+// 组件层单测只验证参数编排与收口语义，不触发真实跳转/下载实现
+vi.mock('@/core/platform/file', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/core/platform/file')>()
+  return {
+    ...actual,
+    openProtectedFilePreview: vi.fn()
+  }
+})
+
 describe('通用附件上传与列表组件 OaAttachmentUpload 验证 (oa-attachment.spec.ts)', () => {
+  const previewSpy = vi.mocked(openProtectedFilePreview)
+
   beforeEach(() => {
     vi.restoreAllMocks()
+    previewSpy.mockReset()
+    previewSpy.mockResolvedValue(undefined)
     setActivePinia(createPinia())
   })
 
@@ -83,7 +98,7 @@ describe('通用附件上传与列表组件 OaAttachmentUpload 验证 (oa-attach
     expect(wrapper.find('.op-btn').exists()).toBe(true)
   })
 
-  it('单条预览：构造在线预览 URL 并新窗口打开', async () => {
+  it('单条预览：经平台受保护文件通道打开在线预览且零裸 window.open（T-0082 收口）', async () => {
     const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
     const wrapper = mount(OaAttachmentUpload, {
@@ -97,14 +112,20 @@ describe('通用附件上传与列表组件 OaAttachmentUpload 验证 (oa-attach
     await wrapper.find('.file-name').trigger('click')
     await flushPromises()
 
-    expect(windowOpenSpy).toHaveBeenCalledTimes(1)
-    const openedUrl = windowOpenSpy.mock.calls[0][0] as string
-    expect(openedUrl).toContain('/onlinePreview?fileId=301')
-    expect(openedUrl).toContain('clientType=web')
-    expect(windowOpenSpy.mock.calls[0][1]).toBe('_blank')
+    expect(previewSpy).toHaveBeenCalledTimes(1)
+    expect(previewSpy).toHaveBeenCalledWith({
+      fileId: 301,
+      fileName: '会议纪要.docx',
+      mode: 'preview',
+      token: null,
+      staffId: null,
+      entId: null
+    })
+    // 收口断言：严禁残留裸 window.open 直跳
+    expect(windowOpenSpy).not.toHaveBeenCalled()
   })
 
-  it('单条下载：调 getFileNameApi 后新窗口打开同源免登查阅页 #/notLoginOnlineFilePreview/Index', async () => {
+  it('单条下载：调 getFileNameApi 回源文件名后经平台免登下载通道打开（T-0082 收口）', async () => {
     const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
     httpClient.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
@@ -136,10 +157,14 @@ describe('通用附件上传与列表组件 OaAttachmentUpload 验证 (oa-attach
     await downloadBtn.trigger('click')
     await flushPromises()
 
-    expect(windowOpenSpy).toHaveBeenCalledTimes(1)
-    const openedUrl = windowOpenSpy.mock.calls[0][0] as string
-    expect(openedUrl).toContain('/#/notLoginOnlineFilePreview/Index?fileId=401')
-    expect(openedUrl).toContain(encodeURIComponent('真实服务器文件名.pdf'))
+    // 回源文件名优先于列表项默认文件名
+    expect(previewSpy).toHaveBeenCalledTimes(1)
+    expect(previewSpy).toHaveBeenCalledWith({
+      fileId: 401,
+      fileName: '真实服务器文件名.pdf',
+      mode: 'download'
+    })
+    expect(windowOpenSpy).not.toHaveBeenCalled()
   })
 
   it('删除操作：从列表移除并触发 delete 与 update:modelValue 事件', async () => {

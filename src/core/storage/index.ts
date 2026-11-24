@@ -79,9 +79,26 @@ function getDefaultBackingStorage(): SwStorageLike {
 }
 
 /**
+ * 默认底层存储解析器（T-0082）：
+ * 由 platform/storage.ts 注入动态代理（getActiveLocalBacking），未注入时回退安全探测的 window.localStorage。
+ * 读写方法体内每次实时调用解析器，严禁在工厂顶层闭包锁死静态 backing（防原生镜像热切换失效）。
+ * 本文件必须保持纯叶子模块：零向上导入 platform，仅暴露注入函数由 platform 下行调用。
+ */
+type BackingResolver = () => SwStorageLike
+let defaultBackingResolver: BackingResolver = getDefaultBackingStorage
+
+export function setDefaultBackingResolver(resolver: BackingResolver): void {
+  defaultBackingResolver = resolver
+}
+
+function resolveActiveBacking(fixedBacking?: SwStorageLike): SwStorageLike {
+  return fixedBacking ?? defaultBackingResolver()
+}
+
+/**
  * 工厂函数：创建 SwLocalStorage 实例
  * @param envName - 环境标识（如 production、development）
- * @param backing - 底层存储后端（可选）
+ * @param backing - 底层存储后端（可选；未显式传入时每次读写实时解析默认解析器）
  */
 export function createSwLocalStorage(envName?: string, backing?: SwStorageLike): SwLocalStorage {
   const resolvedEnv =
@@ -89,7 +106,6 @@ export function createSwLocalStorage(envName?: string, backing?: SwStorageLike):
     (typeof import.meta !== 'undefined' && import.meta.env?.VITE_STORAGE_ENV) ||
     'production'
   const prefix = buildStorePrefix(resolvedEnv)
-  const store = backing ?? getDefaultBackingStorage()
 
   return {
     prefix,
@@ -106,14 +122,14 @@ export function createSwLocalStorage(envName?: string, backing?: SwStorageLike):
         time: now
       }
       try {
-        store.setItem(prefix + key, JSON.stringify(record))
+        resolveActiveBacking(backing).setItem(prefix + key, JSON.stringify(record))
       } catch {
         // 存储空间满等异常时静默容错
       }
     },
     get<T = unknown>(key: string, now: number = Date.now()): T | null {
       if (!key) return null
-      const rawText = store.getItem(prefix + key)
+      const rawText = resolveActiveBacking(backing).getItem(prefix + key)
       if (rawText == null) return null
 
       let record: SwStoredRecord<T> | null = null
@@ -136,9 +152,10 @@ export function createSwLocalStorage(envName?: string, backing?: SwStorageLike):
     },
     remove(key: string) {
       if (!key) return
-      store.removeItem(prefix + key)
+      resolveActiveBacking(backing).removeItem(prefix + key)
     },
     keys(): string[] {
+      const store = resolveActiveBacking(backing)
       const result: string[] = []
       for (let i = 0; i < store.length; i++) {
         const fullKey = store.key(i)
@@ -149,6 +166,7 @@ export function createSwLocalStorage(envName?: string, backing?: SwStorageLike):
       return result
     },
     clearOwnPrefix(preserveKeys: string[] = []) {
+      const store = resolveActiveBacking(backing)
       const preserveFullKeys = new Set(preserveKeys.map((k) => prefix + k))
       const toRemove: string[] = []
 
@@ -161,7 +179,7 @@ export function createSwLocalStorage(envName?: string, backing?: SwStorageLike):
       toRemove.forEach((k) => store.removeItem(k))
     },
     raw(key: string): string | null {
-      return store.getItem(prefix + key)
+      return resolveActiveBacking(backing).getItem(prefix + key)
     }
   }
 }

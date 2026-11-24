@@ -35,12 +35,24 @@ describe('文件与图片 URL 工具纯函数 (file-url.spec.ts)', () => {
     expect(buildFileUrlByPath('http://cdn.hf.com/avatar.png')).toBe('http://cdn.hf.com/avatar.png')
   })
 
-  it('buildFileUrlByPath: 相对路径补全 /dlfile/ 前缀与 token 参数', () => {
-    const urlWithoutQuery = buildFileUrlByPath('images/avatar.png', 'my-token')
-    expect(urlWithoutQuery).toContain('/dlfile/images/avatar.png?token=my-token')
+  it('buildFileUrlByPath: 相对路径补全 /dlfile/ 前缀且 legacy query credential 占位参数被完全忽略', () => {
+    // T-0082 安全收口（SEC-009）：/dlfile/** 为 ShiroConfig.java:86 anon 免鉴权通道，
+    // 后端从不校验查询串凭据，运行时严禁输出任何 legacy query credential。
+    // 传与不传第二占位参数（T-0086 清理调用 / T-0087 删参落锁）输出完全一致。
+    const urlWithLegacyArg = buildFileUrlByPath('/imgGoods/1.jpg', '任意旧凭据')
+    expect(urlWithLegacyArg).toBe('/oa/dlfile/imgGoods/1.jpg')
+    expect(urlWithLegacyArg).not.toContain('任意旧凭据')
+    expect(urlWithLegacyArg.toLowerCase()).not.toContain('token')
 
-    const urlWithQuery = buildFileUrlByPath('images/avatar.png?v=1', 'my-token')
-    expect(urlWithQuery).toContain('/dlfile/images/avatar.png?v=1&token=my-token')
+    const urlWithoutLegacyArg = buildFileUrlByPath('/imgGoods/1.jpg')
+    expect(urlWithLegacyArg).toBe(urlWithoutLegacyArg)
+
+    const relativeUrl = buildFileUrlByPath('images/avatar.png')
+    expect(relativeUrl).toBe('/oa/dlfile/images/avatar.png')
+
+    const urlWithQuery = buildFileUrlByPath('images/avatar.png?v=1', '任意旧凭据')
+    expect(urlWithQuery).toBe('/oa/dlfile/images/avatar.png?v=1')
+    expect(urlWithQuery.toLowerCase()).not.toContain('token')
   })
 
   it('内置 SVG 占位使用 currentColor 且无硬编码色值', () => {

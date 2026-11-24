@@ -7,11 +7,13 @@
  * - src/views/managementinfo/index.vue:400-435（项目新增/查询/删除）
  *
  * LI-110① 落实：旧代码在视图内硬编码 26 处独立内网 PHP 主机地址，
- * 新仓全部收敛本文件，经 @/core/http 的 http 实例调用，基地址由环境变量
- * VITE_MANAGEMENT_API_BASE_URL 拼接（resolveManagementUrl），代码零硬编码 IP/域名。
+ * 新仓全部收敛本文件，经 @/core/http 的 http 实例调用，基地址由平台运行时
+ * getSubServiceBaseUrl('management') 动态解析（未配置时回退环境变量
+ * VITE_MANAGEMENT_API_BASE_URL 拼接，见 resolveManagementUrl），代码零硬编码 IP/域名。
  */
 
 import { http, uploadFiles } from '@/core/http'
+import { getPlatformAdapters } from '@/core/platform'
 import type {
   ManagementCarportItem,
   ManagementElectricityFeeItem,
@@ -57,13 +59,20 @@ export type {
 /* ------------------------------------------------------------------ */
 
 /**
- * 读取租客模块遗留服务基地址（环境变量 VITE_MANAGEMENT_API_BASE_URL）
+ * 读取租客模块遗留服务基地址（T-0082 收口：优先经平台运行时适配器动态解析，
+ * 支持原生壳/动态换服场景下的子服务寻址；适配器未提供或返回空时回退读取
+ * 环境变量 VITE_MANAGEMENT_API_BASE_URL，行为与既有版本完全兼容）
  * 未配置时回退空串：端点回落为同源相对路径 /management_*.php，
  * 经 Vite /oa 代理访问本机后端（LI-110：默认空串走同源代理）。
  */
 export function resolveManagementBaseUrl(): string {
-  const raw = (import.meta.env.VITE_MANAGEMENT_API_BASE_URL as string | undefined) ?? ''
-  return raw.replace(/\/+$/, '')
+  const fromAdapter = getPlatformAdapters().runtime.getSubServiceBaseUrl?.('management')
+  if (typeof fromAdapter === 'string' && fromAdapter.trim() !== '') {
+    return fromAdapter.replace(/\/+$/, '')
+  }
+  const raw: unknown = import.meta.env.VITE_MANAGEMENT_API_BASE_URL
+  const fallback = typeof raw === 'string' ? raw : ''
+  return fallback.replace(/\/+$/, '')
 }
 
 /** 拼接完整端点地址：${baseUrl}/${endpoint} */

@@ -151,6 +151,24 @@
   --page-pad: 28px;
   --page-pad-y: 24px;
 
+  /* ================= 异形屏安全区与桌面壳标题栏避让（T-0082 §2.6.2） ================= */
+  /* 异形屏四向安全区：桌面浏览器自动求值 0px，零视觉干扰；须先声明再引用 */
+  --oa-safe-area-top: env(safe-area-inset-top, 0px);
+  --oa-safe-area-right: env(safe-area-inset-right, 0px);
+  --oa-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --oa-safe-area-left: env(safe-area-inset-left, 0px);
+
+  /* 桌面壳（Tauri 2 / Electron）Overlay 自定义标题栏避让预留（Web 默认 0px） */
+  --oa-titlebar-inset-top: 0px;
+  --oa-titlebar-inset-left: 0px;
+  --oa-titlebar-inset-right: 0px;
+
+  /* 顶栏有效总高度（统一供给顶栏高度、水印 stickyTop、流程大厅吸顶栏与全屏减法；
+     --topbar-height 在移动断点被重定义时本令牌自动跟随） */
+  --topbar-effective-height: calc(
+    var(--topbar-height) + var(--oa-safe-area-top) + var(--oa-titlebar-inset-top)
+  );
+
   /* ================= 容器圆角 ================= */
   --radius-checkbox: 3px;
   --radius-button: 8px;

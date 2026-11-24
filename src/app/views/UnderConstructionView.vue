@@ -51,7 +51,10 @@ function handleGoHome() {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  /* 减去顶栏有效高度与页面上下留白，避免内层视图撑出双滚动条（T-0082） */
+  min-height: calc(100vh - var(--topbar-effective-height) - var(--page-pad-y) * 2);
+  /* 等值 dvh 兜底：移动端/异形屏动态视口高度 */
+  min-height: calc(100dvh - var(--topbar-effective-height) - var(--page-pad-y) * 2);
   padding: 24px;
   background-color: var(--bg);
 }

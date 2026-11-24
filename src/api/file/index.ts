@@ -7,6 +7,7 @@
 
 import { http, uploadFiles } from '@/core/http'
 import { getApiBaseUrl } from '../file-url'
+import { resolveWebAppBaseUrl } from '@/core/platform/runtime'
 
 /**
  * 上传成功返回的文件元数据
@@ -44,7 +45,7 @@ export interface FileAccessRequestParams {
   accessType?: number // 1: 下载, 0/2: 预览 (默认为 1)
 }
 
-/** 在线预览入参（对齐旧 util.js:535 与 LI-054） */
+/** 在线预览入参（对齐旧 util.js:535 与 LI-054）；token 为可选忽略过渡字段（后端不读取，T-0087 删参） */
 export interface OnlinePreviewParams {
   fileId: number | string
   token?: string | null
@@ -93,7 +94,10 @@ export function getFileNameApi(fileId: number | string): Promise<string> {
 /**
  * 生成当前站点同源的免登文件查阅申请页 URL
  * 对应旧规范：util.js:18-22 buildFilePreviewUrl
- * 格式：${pageOrigin}/#/notLoginOnlineFilePreview/Index?fileId=...&fileName=...
+ * 格式：${webAppBaseUrl}#/notLoginOnlineFilePreview/Index?fileId=...&fileName=...
+ * T-0082 收口：基址经平台运行时解析（自动保留 /next/ 灰度子路径，原生壳下回落
+ * 相对基址），剔除对 window.location origin/protocol/hostname/port 的直读；
+ * 可选 origin 入参原样保留兼容（外部显式指定时优先）。
  * @backend-debt(BD-161) 外发文件临时查阅依赖前端免登 Hash 页承接轮询状态机而非服务端签名短链
  */
 export function buildNotLoginFilePreviewHashUrl(
@@ -101,35 +105,33 @@ export function buildNotLoginFilePreviewHashUrl(
   fileName: string,
   origin?: string
 ): string {
-  const pageOrigin =
-    origin ||
-    (typeof window !== 'undefined'
-      ? window.location.origin ||
-        `${window.location.protocol}//${window.location.hostname}${window.location.port ? `:${window.location.port}` : ''}`
-      : '')
+  const rawBase = origin || resolveWebAppBaseUrl()
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`
   const fId = encodeURIComponent(String(fileId ?? ''))
   const fName = encodeURIComponent(String(fileName ?? ''))
-  return `${pageOrigin}/#/notLoginOnlineFilePreview/Index?fileId=${fId}&fileName=${fName}`
+  return `${normalizedBase}#/notLoginOnlineFilePreview/Index?fileId=${fId}&fileName=${fName}`
 }
 
 /**
  * 构造已登录在线预览 URL
  * 对应旧规范：util.js:535；后端：OnlinePreviewController.java:159-232
  * 落实 LI-054：清理死变量 isPermit，不擅加前端拦截，参数契约零改动
- * 格式：${apiBaseUrl}/onlinePreview?fileId=...&token=...&c=...&b=...&clientType=web
+ * 格式：${apiBaseUrl}/onlinePreview?fileId=...&c=...&b=...&clientType=web
  * @backend-debt(BD-045) 在线预览强耦合客户端 URL 明文传入 c=staffId 与 b=entId 记审计并拼水印
  * @backend-debt(BD-046) 内嵌 kkFileView 与主业务进程同源耦合，转换负载与静态资源映射互相污染
  * @backend-debt(BD-162) 预览地址硬编码磁盘前缀与非标查询参数，无法跨端统一作为受控资源句柄
- * @security-debt(SEC-006) 旧契约向不读取 token 的 /onlinePreview 免鉴权端点冗余拼接 &token=，待 Phase 2 剥离
+ * @security-debt(SEC-006) 旧契约向不读取 token 的 /onlinePreview 免鉴权端点冗余拼接 legacy query credential，Phase 2 已剥离输出
  * @security-debt(SEC-059) 后端 /onlinePreview 在 ShiroConfig 中设为 anon 免登暴露，可遍历雪花 fileId 预览附件
+ * @security-note SEC-006 收口实证：OnlinePreviewController.java:160 方法签名为
+ * (Long fileId, String url, Model model, Long c, Long b, String clientType)，后端从不读取
+ * 查询串 token；入参 OnlinePreviewParams.token 保留为可选忽略过渡字段（T-0087 删参落锁）。
  */
 export function buildOnlinePreviewUrl(params: OnlinePreviewParams): string {
   const base = getApiBaseUrl()
   const fileId = encodeURIComponent(String(params.fileId ?? ''))
-  const token = params.token ? encodeURIComponent(params.token) : ''
   const staffId = params.staffId != null ? encodeURIComponent(String(params.staffId)) : ''
   const entId = params.entId != null ? encodeURIComponent(String(params.entId)) : ''
-  return `${base}/onlinePreview?fileId=${fileId}&token=${token}&c=${staffId}&b=${entId}&clientType=web`
+  return `${base}/onlinePreview?fileId=${fileId}&c=${staffId}&b=${entId}&clientType=web`
 }
 
 /**

@@ -182,7 +182,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { buildFileUrlById } from '@/api'
+import { useProtectedFileObjectUrl } from '@/core/platform/protectedMedia'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingStore } from '@/stores/setting'
 import { useNavTree } from '../composables/useNavTree'
@@ -230,10 +230,13 @@ const orgName = computed(() => {
   return authStore.userInfo?.orgName || ''
 })
 
+// 顶栏头像：改经受保护媒体 Blob 桥拉取（Header 带 token，DOM 零 ?token= 暴露）；
+// 无 avatarId 时不发请求且 url 保持空串，显示首字字标兜底（原语义平移）
+const { url: protectedAvatarUrl } = useProtectedFileObjectUrl(() => authStore.userInfo?.avatarId)
+
 const avatarUrl = computed(() => {
   if (avatarLoadError.value) return ''
-  const avatarId = authStore.userInfo?.avatarId
-  return buildFileUrlById(avatarId, authStore.token)
+  return protectedAvatarUrl.value
 })
 
 const breadcrumbs = computed(() => {

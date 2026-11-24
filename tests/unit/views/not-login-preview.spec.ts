@@ -2,15 +2,29 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import NotLoginPreviewView from '@/app/views/NotLoginPreviewView.vue'
 import { httpClient } from '@/core/http'
+import { openProtectedFilePreview } from '@/core/platform/file'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import ElementPlus, { ElMessage } from 'element-plus'
 import { createRouter, createMemoryHistory } from 'vue-router'
 
+// 平台受保护文件通道部分打桩（保留其余真实导出，防桶依赖断裂）：
+// 页面层单测只验证一次性授权下载的参数编排，不触发真实 Blob 另存实现
+vi.mock('@/core/platform/file', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/core/platform/file')>()
+  return {
+    ...actual,
+    openProtectedFilePreview: vi.fn()
+  }
+})
+
 describe('免登文件授权下载页 NotLoginPreviewView 验证 (not-login-preview.spec.ts)', () => {
   let router: ReturnType<typeof createRouter>
+  const previewSpy = vi.mocked(openProtectedFilePreview)
 
   beforeEach(() => {
     vi.restoreAllMocks()
+    previewSpy.mockReset()
+    previewSpy.mockResolvedValue(undefined)
     vi.useFakeTimers()
 
     router = createRouter({
@@ -61,7 +75,7 @@ describe('免登文件授权下载页 NotLoginPreviewView 验证 (not-login-prev
     expect(apiCalled).toBe(false)
   })
 
-  it('轮询分支 1（授权通过）：提示成功并在延迟后触发授权下载链接 (D15)', async () => {
+  it('轮询分支 1（授权通过）：提示成功并在延迟后经平台通道触发一次性授权下载 (D15 / T-0082 收口)', async () => {
     const successSpy = vi.spyOn(ElMessage, 'success')
     const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
@@ -123,13 +137,23 @@ describe('免登文件授权下载页 NotLoginPreviewView 验证 (not-login-prev
       '恭喜！已获得管理员授权，正在为您跳转文件下载，请勿关闭页面！'
     )
 
-    // 推进下载延迟跳转定时器
+    // 延迟下载动作尚未触发（保持 2.5s 延迟语义）
+    expect(previewSpy).not.toHaveBeenCalled()
+
+    // 推进下载延迟定时器：经平台一次性授权下载通道（后端 isExecuted 一次性语义）
     await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()
 
-    expect(windowOpenSpy).toHaveBeenCalledTimes(1)
-    const openedUrl = windowOpenSpy.mock.calls[0][0] as string
-    expect(openedUrl).toContain('/authorizedFileDownload?fileId=909&down=1&reqId=12345')
+    expect(previewSpy).toHaveBeenCalledTimes(1)
+    expect(previewSpy).toHaveBeenCalledWith({
+      fileId: '909',
+      fileName: 'secret.docx',
+      mode: 'authorized-download',
+      reqId: 12345
+    })
+
+    // T-0082 收口断言：严禁残留裸 window.open 直跳下载地址
+    expect(windowOpenSpy).not.toHaveBeenCalled()
 
     // 终态已重置
     expect(wrapper.find('.wait-alert').exists()).toBe(false)

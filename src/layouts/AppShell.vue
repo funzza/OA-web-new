@@ -52,11 +52,17 @@ const settingStore = useSettingStore()
 const drawerOpen = ref<boolean>(false)
 const contentAreaRef = ref<HTMLElement | null>(null)
 
-/** 水印挂载到主内容区，sticky 顶部避开顶栏（D23） */
+/**
+ * 跨标签页会话同步解绑句柄：initCrossTabSync 返回值契约保持不变（返回解绑函数），
+ * 若挂载后不保存、卸载时不调用，每次重登/重建外壳都会累积一个 storage 监听器（T-0082 泄漏修复）
+ */
+let stopCrossTabSync: (() => void) | null = null
+
+/** 水印挂载到主内容区，sticky 顶部避开顶栏有效高度（基值 + 顶部安全区 + 标题栏内缩，D23 / T-0082） */
 function applyWatermark(name: string | null | undefined): void {
   mountWatermark(name, {
     container: contentAreaRef.value,
-    stickyTop: 'var(--topbar-height)'
+    stickyTop: 'var(--topbar-effective-height)'
   })
 }
 
@@ -88,8 +94,8 @@ onMounted(() => {
   // 1. 水印挂载与用户名变化响应 (LI-006 ~ LI-008)
   applyWatermark(authStore.userInfo?.userName)
 
-  // 2. 跨标签页会话同步接线
-  authStore.initCrossTabSync()
+  // 2. 跨标签页会话同步接线（保存解绑句柄，onUnmounted 统一释放，防监听器累积泄漏）
+  stopCrossTabSync = authStore.initCrossTabSync()
 
   // 3. 启动静默消息轮询
   poller.start()
@@ -103,6 +109,9 @@ watch(
 )
 
 onUnmounted(() => {
+  // 释放跨标签页 storage 监听器（泄漏修复：严禁丢弃 initCrossTabSync 返回的解绑函数）
+  stopCrossTabSync?.()
+  stopCrossTabSync = null
   unmountWatermark()
   poller.destroy()
 })
@@ -143,7 +152,9 @@ onUnmounted(() => {
   width: 100%;
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--page-pad-y) var(--page-pad);
+  /* 左右叠加安全区：异形屏内容不被刘海/圆角遮挡（T-0082） */
+  padding: var(--page-pad-y) calc(var(--page-pad) + var(--oa-safe-area-right)) var(--page-pad-y)
+    calc(var(--page-pad) + var(--oa-safe-area-left));
   box-sizing: border-box;
 }
 

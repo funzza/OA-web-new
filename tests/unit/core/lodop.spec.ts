@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { browserPrint, isMobileDevice, printWithFallback, probeCLodop } from '@/core/lodop'
+import { resetPlatformAdaptersForTest } from '@/core/platform'
 import { installLodopMock, type LodopMockHandle } from '../../helpers'
 
 describe('打印双轨机制 (lodop)', () => {
@@ -13,6 +14,8 @@ describe('打印双轨机制 (lodop)', () => {
   let lodopEnv: LodopMockHandle
 
   beforeEach(() => {
+    // T-0082：core/lodop 改为 platform/print 重导出层，每用例复位平台适配器默认状态
+    resetPlatformAdaptersForTest()
     originalPrint = window.print
     window.print = vi.fn()
     lodopEnv = installLodopMock()
@@ -117,7 +120,7 @@ describe('打印双轨机制 (lodop)', () => {
       expect(probe.lodop).toBe(lodopEnv.lodop)
     })
 
-    it('首次端口探测命中时，提取注入的 getCLodop 实例', async () => {
+    it('首次端口探测命中时，提取注入的 getCLodop 实例（显式开启脚本探测）', async () => {
       // 拦截 document.head.appendChild，模拟 8000 端口脚本加载成功并挂载 window.getCLodop
       const originalAppend = document.head.appendChild.bind(document.head)
       vi.spyOn(document.head, 'appendChild').mockImplementation((node) => {
@@ -130,13 +133,14 @@ describe('打印双轨机制 (lodop)', () => {
         return originalAppend(node)
       })
 
-      const probe = await probeCLodop(200)
+      // T-0082：端口脚本探测默认关停（enableCLodopProbe=false），显式开启后方可命中
+      const probe = await probeCLodop({ timeoutMs: 200, enableScriptProbe: true })
       expect(probe.available).toBe(true)
       expect(probe.port).toBe(8000)
       expect(probe.lodop).toBe(lodopEnv.lodop)
     })
 
-    it('两端口均失败时返回 clodop_service_not_found', async () => {
+    it('两端口均失败时返回 clodop_service_not_found（显式开启脚本探测）', async () => {
       const originalAppend = document.head.appendChild.bind(document.head)
       vi.spyOn(document.head, 'appendChild').mockImplementation((node) => {
         if (node instanceof HTMLScriptElement) {
@@ -147,9 +151,18 @@ describe('打印双轨机制 (lodop)', () => {
         return originalAppend(node)
       })
 
-      const probe = await probeCLodop(50)
+      const probe = await probeCLodop({ timeoutMs: 50, enableScriptProbe: true })
       expect(probe.available).toBe(false)
       expect(probe.error).toBe('clodop_service_not_found')
+    })
+
+    it('T-0082：默认关停脚本探测时纯数字入参不再注入 <script>，返回 clodop_probe_disabled', async () => {
+      const appendSpy = vi.spyOn(document.head, 'appendChild')
+
+      const probe = await probeCLodop(200)
+      expect(probe.available).toBe(false)
+      expect(probe.error).toBe('clodop_probe_disabled')
+      expect(appendSpy).not.toHaveBeenCalled()
     })
   })
 

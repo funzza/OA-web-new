@@ -23,9 +23,13 @@
 
 .app-sidebar {
   position: fixed;
-  top: 0;
+  /* 顶部避让异形屏刘海（safe-area-inset-top）与桌面壳 Overlay 标题栏内缩（T-0082） */
+  top: calc(var(--oa-safe-area-top) + var(--oa-titlebar-inset-top));
   left: 0;
   bottom: 0;
+  /* 左右避让侧向安全区与标题栏内缩（全局 border-box，总宽不变） */
+  padding-left: calc(var(--oa-safe-area-left) + var(--oa-titlebar-inset-left));
+  padding-right: calc(var(--oa-safe-area-right) + var(--oa-titlebar-inset-right));
   width: var(--sidebar-width);
   background: var(--nav);
   color: var(--nav-text);
@@ -279,10 +283,10 @@
     font-size: var(--font-size-caption);
   }
 
-  /* 底部灰度版本状态卡 */
+  /* 底部灰度版本状态卡（底部内边距叠加安全区，防 iPhone Home 横条重叠） */
   .sidebar-footer {
     flex-shrink: 0;
-    padding: 10px 10px 12px;
+    padding: 10px 10px calc(12px + var(--oa-safe-area-bottom));
     border-top: 1px solid var(--nav-line);
   }
 
