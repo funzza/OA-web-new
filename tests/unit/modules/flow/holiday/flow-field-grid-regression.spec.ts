@@ -8,7 +8,6 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { StaffDetailInfo } from '@/api/staff'
-import type { HolidayFormData } from '@/modules/flow/holiday/types'
 import type { HolidaySaveSubmitPayload } from '@/api/flow/holiday'
 import * as holidayApi from '@/api/flow/holiday'
 import * as dictApi from '@/api/sys/dict'
@@ -30,10 +29,6 @@ import * as instApi from '@/api/flow/inst'
  * 五层锁定正确接线范式 `:model-value="form"` + `@change="onFieldChange"`。
  * mock 骨架完整复用 tests/unit/modules/flow/holiday-apply-view.spec.ts。
  */
-
-interface HolidayApplyVm {
-  form: HolidayFormData
-}
 
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
@@ -125,11 +120,11 @@ describe('HolidayApplyView FlowFieldGrid 内置控件写回回归 (T-0053)', () 
       attachs: []
     })
     vi.spyOn(holidayApi, 'saveHolidayApi').mockResolvedValue(10)
-    vi.spyOn(holidayApi, 'submitHolidayApi').mockResolvedValue({ success: true })
+    vi.spyOn(holidayApi, 'submitHolidayApi').mockResolvedValue(10)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   })
 
   /** 挂载真实视图（含真实 FlowFieldGrid，不 stub 任何流程组件） */
@@ -154,7 +149,7 @@ describe('HolidayApplyView FlowFieldGrid 内置控件写回回归 (T-0053)', () 
     expect(wfTitleInput.exists()).toBe(true)
     await wfTitleInput.setValue(WF_TITLE_INPUT)
 
-    const vm = wrapper.vm as unknown as HolidayApplyVm
+    const vm = wrapper.vm
     expect(vm.form.wfTitle).toBe(WF_TITLE_INPUT)
 
     // 内置 textarea：tripReason（type: textarea，未配 slotName，span 2）
@@ -174,7 +169,7 @@ describe('HolidayApplyView FlowFieldGrid 内置控件写回回归 (T-0053)', () 
       .find('textarea.el-textarea__inner')
       .setValue(TRIP_REASON_INPUT)
 
-    const vm = wrapper.vm as unknown as HolidayApplyVm
+    const vm = wrapper.vm
     expect(vm.form.wfTitle).toBe(WF_TITLE_INPUT)
     expect(vm.form.tripReason).toBe(TRIP_REASON_INPUT)
 
@@ -203,7 +198,7 @@ describe('HolidayApplyView FlowFieldGrid 内置控件写回回归 (T-0053)', () 
   it('回归层 3：FlowFieldGrid 的 change 事件必须被 @change 单键原地写回（门禁接线）', async () => {
     const wrapper = await mountApplyView()
 
-    const vm = wrapper.vm as unknown as HolidayApplyVm
+    const vm = wrapper.vm
     const formRefBefore = vm.form
 
     // 逐个 FlowFieldGrid 派发 change(key, value)（真实组件实例，非 stub），

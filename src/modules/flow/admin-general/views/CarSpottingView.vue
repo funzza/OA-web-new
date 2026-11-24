@@ -131,6 +131,8 @@ const spottingFields = computed<FlowFieldSchema[]>(() => {
 function handleFieldUpdate(next: Partial<CarSpottingFormModel>) {
   Object.assign(form, next)
 }
+
+defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController })
 </script>
 
 <template>

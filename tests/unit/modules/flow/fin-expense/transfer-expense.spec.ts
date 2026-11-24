@@ -23,13 +23,7 @@ import type {
   InterTransferFormModel,
   ExpenseApprovalFormModel
 } from '@/modules/flow/fin-expense/types'
-
-interface TransferVm {
-  form: InterTransferFormModel
-}
-interface ExpenseVm {
-  form: ExpenseApprovalFormModel
-}
+import { createMockUserInfo } from '../../../../helpers/router-pinia'
 
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
@@ -75,13 +69,13 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1'
-    } as never
+    })
 
     vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockImplementation((keyCode: string) => {
       if (keyCode === 'payTypeList') {
@@ -89,19 +83,24 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
           { keyValue: '1', valueName: '社保' },
           { keyValue: '3', valueName: '五险' },
           { keyValue: '6', valueName: '在途' }
-        ] as never)
+        ])
       }
       if (keyCode === 'payCompany') {
-        return Promise.resolve([{ keyValue: '2', valueName: '甲公司' }] as never)
+        return Promise.resolve([{ keyValue: '2', valueName: '甲公司' }])
       }
-      return Promise.resolve([] as never)
+      return Promise.resolve([])
     })
-    vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({ list: [], total: 0 } as never)
-    vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false as never)
-    vi.spyOn(finExpenseApi, 'saveInterTransferApi').mockResolvedValue({ wfInstId: 1 } as never)
-    vi.spyOn(finExpenseApi, 'submitInterTransferApi').mockResolvedValue({ wfInstId: 1 } as never)
-    vi.spyOn(finExpenseApi, 'saveExpApprovalApi').mockResolvedValue({ wfInstId: 1 } as never)
-    vi.spyOn(finExpenseApi, 'submitExpApprovalApi').mockResolvedValue({ wfInstId: 1 } as never)
+    vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
+      list: [],
+      total: 0,
+      pageSize: 10,
+      pages: 0
+    })
+    vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
+    vi.spyOn(finExpenseApi, 'saveInterTransferApi').mockResolvedValue({ wfInstId: 1 })
+    vi.spyOn(finExpenseApi, 'submitInterTransferApi').mockResolvedValue({ wfInstId: 1 })
+    vi.spyOn(finExpenseApi, 'saveExpApprovalApi').mockResolvedValue({ wfInstId: 1 })
+    vi.spyOn(finExpenseApi, 'submitExpApprovalApi').mockResolvedValue({ wfInstId: 1 })
   })
 
   /* ---------------- 内转资金申请 · composable 逻辑 ---------------- */
@@ -168,7 +167,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
         inMoney: '200',
         applyDate: 1700000000000,
         attachs: [{ fileId: 'f1', fileName: 'a.pdf' }]
-      } as never)
+      })
       const { form, attaches, init } = useInterTransferForm()
       await init()
       expect(form.importance).toBe('2')
@@ -293,7 +292,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
         fileInfos: [{ fileId: 'f2', fileName: 'b.pdf' }],
         payTypes: ['1', '3'],
         payCompanys: ['2']
-      } as never)
+      })
       const { form, attaches, init } = useExpenseApprovalForm()
       await init()
       expect(form.projectName).toBe('项目甲')
@@ -312,7 +311,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
       vi.spyOn(finExpenseApi, 'getExpApprovalApi').mockResolvedValue({
         wfBaseMsg: { wfInstId: 999 },
         finexpense: { isProject: 1, bidId: 'B1', projectName: '项目甲' }
-      } as never)
+      })
       const { form, init } = useExpenseApprovalForm()
       await init()
       // el-select 选项值为字符串 '1'/'0'（旧 b-form-select :71-75），必须规范化后才能匹配到 label
@@ -326,7 +325,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
       vi.spyOn(finExpenseApi, 'getExpApprovalApi').mockResolvedValue({
         wfBaseMsg: { wfInstId: 999 },
         finexpense: { isProject: 0 }
-      } as never)
+      })
       const { form, init } = useExpenseApprovalForm()
       await init()
       expect(form.isProject).toBe('0')
@@ -338,7 +337,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
       vi.spyOn(finExpenseApi, 'getExpApprovalApi').mockResolvedValue({
         wfBaseMsg: { wfInstId: 999 },
         finexpense: { isProject: '' }
-      } as never)
+      })
       const { form, init } = useExpenseApprovalForm()
       await init()
       expect(form.isProject).toBe('1')
@@ -371,7 +370,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
     it('新建模式初始化申请人/日期并渲染标题与关键字段标签', async () => {
       const wrapper = mount(InterTransferApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as TransferVm
+      const vm = wrapper.vm
       expect(wrapper.text()).toContain('内转资金申请')
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -392,7 +391,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
       vi.spyOn(finExpenseApi, 'getInterTransferApi').mockResolvedValue({
         wfBaseMsg: { wfInstId: 777 },
         openAccountName: '甲公司'
-      } as never)
+      })
       const archived = mount(InterTransferApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
       expect(archived.findAll('button').find((b) => b.text().includes('保存'))).toBeUndefined()
@@ -406,7 +405,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
         .mockResolvedValue({ wfInstId: 123 })
       const wrapper = mount(InterTransferApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as TransferVm
+      const vm = wrapper.vm
       fillInterTransfer(vm.form)
       await flushPromises()
       const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
@@ -441,7 +440,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
         .mockResolvedValue({ wfInstId: 123 })
       const wrapper = mount(InterTransferApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as TransferVm
+      const vm = wrapper.vm
       fillInterTransfer(vm.form)
       await flushPromises()
       const submitBtn = wrapper.findAll('button').find((b) => b.text().includes('提交申请'))
@@ -455,7 +454,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
     it('新建模式初始化部门并渲染填表说明与字典选项', async () => {
       const wrapper = mount(ExpenseApprovalView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as ExpenseVm
+      const vm = wrapper.vm
       expect(wrapper.text()).toContain('费用审批单（不用于费用报销）')
       expect(vm.form.orgName).toBe('财务部')
       expect(wrapper.text()).toContain('是否与项目关联')
@@ -469,7 +468,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
     it('isProject 切换时项目字段显隐', async () => {
       const wrapper = mount(ExpenseApprovalView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as ExpenseVm
+      const vm = wrapper.vm
       // 默认 isProject='1' → 项目字段可见
       expect(wrapper.find('.project-select-input').exists()).toBe(true)
       vm.form.isProject = '0'
@@ -484,7 +483,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
       expect(dialog.exists()).toBe(true)
       dialog.vm.$emit('confirm', { bidId: 'B9', projectCode: 'PC9', projectName: '漳州跨海大桥' })
       await flushPromises()
-      const vm = wrapper.vm as unknown as ExpenseVm
+      const vm = wrapper.vm
       expect(vm.form.bidId).toBe('B9')
       expect(vm.form.projectCode).toBe('PC9')
       expect(vm.form.projectName).toBe('漳州跨海大桥')
@@ -496,7 +495,7 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
         .mockResolvedValue({ wfInstId: 456 })
       const wrapper = mount(ExpenseApprovalView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as ExpenseVm
+      const vm = wrapper.vm
       fillExpenseApproval(vm.form)
       await flushPromises()
       const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))

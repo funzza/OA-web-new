@@ -50,7 +50,7 @@ describe('UseCachetApplyView.vue 印章芯片化与填写进度联动（Wave 2 �
     ])
     vi.spyOn(sealApi, 'getSealUseInfoApi').mockResolvedValue({})
     vi.spyOn(sealApi, 'saveSealUseApi').mockResolvedValue(888)
-    vi.spyOn(sealApi, 'submitSealUseApi').mockResolvedValue({})
+    vi.spyOn(sealApi, 'submitSealUseApi').mockResolvedValue(888)
     vi.spyOn(buildApi, 'listBuildRegistrantApi').mockResolvedValue([])
     vi.spyOn(buildApi, 'pageBuildProjectApi').mockResolvedValue({
       pageInfo: { list: [], total: 0, pageSize: 5, pages: 0 }

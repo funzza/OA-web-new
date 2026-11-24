@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick, reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
 import UseLicenceApplyView from '@/modules/flow/admin-seal-licence/views/UseLicenceApplyView.vue'
 import LicenceBackApplyView from '@/modules/flow/admin-seal-licence/views/LicenceBackApplyView.vue'
 import LicenceTransferApplyView from '@/modules/flow/admin-seal-licence/views/LicenceTransferApplyView.vue'
@@ -128,7 +129,7 @@ beforeEach(() => {
   // 证照使用 / 归还 / 转出 三件套
   vi.spyOn(licenceApi, 'getLicenceUseInfoApi').mockResolvedValue(USE_DETAIL)
   vi.spyOn(licenceApi, 'saveLicenceUseApi').mockResolvedValue(10)
-  vi.spyOn(licenceApi, 'submitLicenceUseApi').mockResolvedValue({ success: true })
+  vi.spyOn(licenceApi, 'submitLicenceUseApi').mockResolvedValue(10)
   vi.spyOn(licenceApi, 'getLicenceBackInfoApi').mockResolvedValue({
     wfBaseMsg: { wfInstId: 10, wfId: 2, wfTitle: '归还详情标题', importance: '0' },
     licenceBack: {
@@ -148,7 +149,7 @@ beforeEach(() => {
     licences: [{ licenceId: 1, ownerName: '张三', notBackReason: '0', remark: '' }]
   })
   vi.spyOn(licenceApi, 'saveLicenceBackApi').mockResolvedValue(10)
-  vi.spyOn(licenceApi, 'submitLicenceBackApi').mockResolvedValue({ success: true })
+  vi.spyOn(licenceApi, 'submitLicenceBackApi').mockResolvedValue(10)
   vi.spyOn(licenceApi, 'getLicenceTransferInfoApi').mockResolvedValue({
     wfBaseMsg: { wfInstId: 12, wfId: 3, wfTitle: '转出详情标题', importance: '0' },
     licenceTransferExtend: {
@@ -168,7 +169,7 @@ beforeEach(() => {
     attaches: [{ fileId: 1, fileName: '材料.pdf' }]
   })
   vi.spyOn(licenceApi, 'saveLicenceTransferApi').mockResolvedValue(12)
-  vi.spyOn(licenceApi, 'submitLicenceTransferApi').mockResolvedValue({ success: true })
+  vi.spyOn(licenceApi, 'submitLicenceTransferApi').mockResolvedValue(12)
 
   // 证照公共子组件接口
   vi.spyOn(licenceComponentsApi, 'listLendLicencesApi').mockResolvedValue([
@@ -260,9 +261,9 @@ beforeEach(() => {
     { keyValue: '1', valueName: '仍在项目使用' }
   ])
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
     list: [],
     total: 0,
@@ -271,7 +272,7 @@ beforeEach(() => {
     pages: 0
   })
   vi.spyOn(instApi, 'getRefundableActApi').mockResolvedValue([])
-  vi.spyOn(instApi, 'backDirectApi').mockResolvedValue({ success: true })
+  vi.spyOn(instApi, 'backDirectApi').mockResolvedValue('')
   vi.spyOn(instApi, 'listBidProcApi').mockResolvedValue([])
   vi.spyOn(instApi, 'listProjectProcApi').mockResolvedValue([])
   vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({})
@@ -911,10 +912,7 @@ describe('证照三流程视图挂载', () => {
     expect(wrapper.find('.btn-submit').exists()).toBe(true)
     expect(wrapper.find('.action-btn-print').exists()).toBe(false)
 
-    const vm = wrapper.vm as unknown as {
-      form: LicenceUseFormData
-      licences: LicenceSelectRow[]
-    }
+    const vm = wrapper.vm
     vm.form.isProject = '0'
     vm.form.useDesc = '投标报名'
     vm.form.useTime = '2026-05-01'
@@ -960,7 +958,7 @@ describe('证照三流程视图挂载', () => {
     await dialogOkBtn()!.trigger('click')
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as { licences: LicenceSelectRow[] }
+    const vm = wrapper.vm
     expect(vm.licences).toHaveLength(1)
     // 行归一化默认值
     expect(vm.licences[0].needOriginal).toBe('1')
@@ -977,14 +975,11 @@ describe('证照三流程视图挂载', () => {
 
   it('UseLicenceApplyView：删除行走 confirm 并置 delId', async () => {
     useAuthStore().userInfo = makeUser()
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+    mockElMessageBoxConfirm('confirm')
     const wrapper = track(mount(UseLicenceApplyView, { global: { plugins: [ElementPlus] } }))
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      licences: LicenceSelectRow[]
-      delId: number
-    }
+    const vm = wrapper.vm
     vm.licences.push({ licenceId: 7, ownerName: '李四' } as LicenceSelectRow)
     await nextTick()
 
@@ -1079,10 +1074,7 @@ describe('证照三流程视图挂载', () => {
     const wrapper = track(mount(UseLicenceApplyView, { global: { plugins: [ElementPlus] } }))
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      form: LicenceUseFormData
-      licences: LicenceSelectRow[]
-    }
+    const vm = wrapper.vm
     expect(vm.form.useDesc).toBe('投标报名')
     expect(vm.form.useDay).toBe('10')
     expect(vm.licences).toHaveLength(1)

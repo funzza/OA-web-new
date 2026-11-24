@@ -398,6 +398,14 @@ export interface WfInfoListParams {
   entId?: number | string
 }
 
+/** 规则组批量添加员工响应（对齐后端 modules/flowgroup/dto/BatchAddResult.java） */
+export interface FlowGroupBatchAddResult {
+  addedCount: number
+  skippedCount: number
+  conflictCount: number
+  conflictList: string[]
+}
+
 /** 流程分类列表查询参数 */
 export interface WfCateListParams {
   state?: number | string

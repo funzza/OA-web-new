@@ -6,7 +6,10 @@
  * - src/views/flow/form/human_resource/RecruitApply.vue:857（save）
  * - src/views/flow/form/human_resource/RecruitApply.vue:898（submit）
  * - src/views/flow/form/human_resource/RecruitApply.vue:984（project/detail/get/formInfo）
- * 后端对照：RecruitController（/busi/recruit）
+ * 后端对照：RecruitApplyController（busi/recruit）
+ *
+ * @backend-debt(BD-331)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
@@ -110,9 +113,9 @@ export function saveRecruitApi(payload: RecruitSavePayload): Promise<RecruitSave
 
 /**
  * 提交招聘申请
- * 路径：POST /busi/recruit/submit
+ * 路径：POST /busi/recruit/submit，响应 data 为 wfInstId（RecruitApplyController.java:27-30）
  * 对照旧前端 RecruitApply.vue:898
  */
-export function submitRecruitApi(payload: RecruitSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/recruit/submit', payload)
+export function submitRecruitApi(payload: RecruitSavePayload): Promise<RecruitSaveResult> {
+  return http.post<RecruitSaveResult>('/busi/recruit/submit', payload)
 }

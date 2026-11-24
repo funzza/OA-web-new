@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import { validateTacheForm } from '@/modules/flow/engine-manage/composables/useTacheManage'
 import {
   toProcModForm,
@@ -117,7 +118,14 @@ describe('wfDiagramPure：GraphLinksModel 解析与序列化', () => {
 
   it('serializeGraphLinksModel 保留节点额外字段（remark 等）并字符串化编号', () => {
     const nodes: ModFlowNode[] = [
-      { key: 7, stepType: 2, text: '受理', tacheId: 88, remark: '备注', loc: '10 20' } as never
+      asDirtyBackendPayload<ModFlowNode>({
+        key: 7,
+        stepType: 2,
+        text: '受理',
+        tacheId: 88,
+        remark: '备注',
+        loc: '10 20'
+      })
     ]
     const payload = serializeGraphLinksModel(nodes, [], '9')
     const saved = JSON.parse(payload.nodeDataArray)
@@ -379,11 +387,11 @@ describe('wfDiagramPure：checkFlowDiagramData 拓扑校验（对齐旧 flow-des
   })
 
   it('兼容数字形态 stepType 入参', () => {
-    const nodes = [
+    const nodes = asDirtyBackendPayload<ModFlowNode[]>([
       { key: 'K1', stepType: 0, text: '开始' },
       { key: 'K2', stepType: 2, text: '工作', tacheId: '1' },
       { key: 'K3', stepType: 1, text: '结束' }
-    ] as unknown as ModFlowNode[]
+    ])
     const links = [link('K1', 'K2'), link('K2', 'K3')]
     expect(checkFlowDiagramData(nodes, links)).toBe('')
   })

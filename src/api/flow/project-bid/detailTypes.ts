@@ -3,14 +3,23 @@
  * 由 src/api/flow/project-bid/types.ts 统一再导出。
  */
 
+import type { QualInfoItem } from '@/api/car-qual'
 import type { ProjectBidAttachItem, ProjectBidFlowPayload, ProjectBidWfBaseMsg } from './types'
 
-/** 投标外付费用子实体（后端 StmBidOutfee） */
+/** 投标外付费用子实体（后端 StmBidOutfee.java:13-79） */
 export interface BidOutfeeDto {
   bidId?: number | string
+  regFee?: number | string
+  notarialFee?: number | string
+  travelFee?: number | string
+  legalFee?: number | string
+  builderFee?: number | string
+  ohterFee?: number | string
+  costIncome?: number | string
+  partnerUnit?: string
   partnerType?: number | string
   partnerRela?: string
-  ohterFee?: number | string
+  partnerDesc?: string
 }
 
 /** 投标企业资质明细项（后端 StmBidAptitude） */
@@ -29,7 +38,7 @@ export interface BidAptitudeDto {
   aptitudeLevel1Name?: string
   qualCate?: string | number
   qualMajor?: string | number
-  qualLevel1?: unknown[] | string | number
+  qualLevel1?: QualInfoItem[] | Array<string | number> | string | number
   qualLevel2?: string | number
 }
 
@@ -88,7 +97,7 @@ export interface ProjectGuaranteeExtendDto {
   requiresTransferIssuance?: boolean | string | number | null
   transferringBankName?: string | null
   remark?: string | null
-  attachs?: unknown[]
+  attachs?: ProjectBidAttachItem[]
 }
 
 /** 工程项目请款业务子实体（后端 StmProjectFunds） */
@@ -122,7 +131,7 @@ export interface ProjectFundsEntityDto {
   bankAddr?: string
   bankAccount?: string
   useDesc?: string
-  attachs?: unknown[]
+  attachs?: ProjectBidAttachItem[]
 }
 
 /** 外地经营证明业务子实体（后端 StmFurtherOper） */
@@ -159,7 +168,7 @@ export interface FurtherOperEntityDto {
   linkMan?: string
   linkPhone?: string
   remark?: string
-  attachs?: unknown[]
+  attachs?: ProjectBidAttachItem[]
 }
 
 /** 项目开销续户业务子实体（后端 StmAccountBusi） */
@@ -275,9 +284,17 @@ export interface BidProjectSavePayload extends ProjectBidFlowPayload {
   isRejoinName?: string
   isModel?: number | string
   isModelName?: string
+  regFee?: number | string
+  notarialFee?: number | string
+  travelFee?: number | string
+  legalFee?: number | string
+  builderFee?: number | string
+  costIncome?: number | string
   partnerType?: number | string
   partnerTypeName?: string
+  partnerUnit?: string
   partnerRela?: string
+  partnerDesc?: string
   ohterFee?: number | string
 }
 

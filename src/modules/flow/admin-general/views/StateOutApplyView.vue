@@ -89,6 +89,8 @@ function onFieldChange(key: string, value: unknown) {
   assignFormField(form, key, value)
   handleFieldChange(key)
 }
+
+defineExpose({ form })
 </script>
 
 <template>

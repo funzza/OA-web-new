@@ -27,11 +27,6 @@ import * as orgApi from '@/api/sys/org'
 import * as staffApi from '@/api/staff'
 import * as instApi from '@/api/flow/inst'
 
-interface HolidayApplyVm {
-  form: HolidayFormData
-  attachs: Array<{ fileId: number; fileName: string }>
-}
-
 const routeQuery = reactive<Record<string, string>>({})
 
 vi.mock('vue-router', () => ({
@@ -117,7 +112,7 @@ function setupCommonMocks(detailImportance: number | string = 1) {
     attachs: []
   })
   vi.spyOn(holidayApi, 'saveHolidayApi').mockResolvedValue(10)
-  vi.spyOn(holidayApi, 'submitHolidayApi').mockResolvedValue({ success: true })
+  vi.spyOn(holidayApi, 'submitHolidayApi').mockResolvedValue(10)
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
 }
 
@@ -274,7 +269,7 @@ describe('W3-03 分片 A：请假申请 P0-1 枚举契约与 P1-2/P1-3 体验升
       const wrapper = mount(HolidayApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as HolidayApplyVm
+      const vm = wrapper.vm
       expect(vm.form.importance).toBe('1')
       expect(wrapper.text()).toContain('正常')
       expect(wrapper.text()).not.toContain('普通')
@@ -329,7 +324,7 @@ describe('W3-03 分片 A：请假申请 P0-1 枚举契约与 P1-2/P1-3 体验升
       const wrapper = mount(HolidayApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as HolidayApplyVm
+      const vm = wrapper.vm
       expect(vm.form.importance).toBe('2')
       expect(wrapper.text()).toContain('重要')
       expect(wrapper.findComponent(FlowShell).props('saveHint')).toBe(
@@ -346,7 +341,7 @@ describe('W3-03 分片 A：请假申请 P0-1 枚举契约与 P1-2/P1-3 体验升
       const wrapper = mount(HolidayApplyView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as HolidayApplyVm
+      const vm = wrapper.vm
       expect(vm.form.importance).toBe('3')
       expect(wrapper.text()).toContain('紧急')
       expect(wrapper.findComponent(FlowShell).props('saveHint')).toBe(

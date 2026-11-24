@@ -81,6 +81,8 @@ const resumptionFields = computed<FlowFieldSchema[]>(() => [
     placeholder: '请输入销假说明..'
   }
 ])
+
+defineExpose({ form, hourOptions, switchType })
 </script>
 
 <template>

@@ -13,12 +13,16 @@
  * - src/views/flow/form/human_resource/ResignApply.vue:1626（saveFinanceExchange）
  * - src/views/flow/form/human_resource/ResignApply.vue:1639（saveHrExchange）
  * - src/views/flow/form/human_resource/ResignApply.vue:1666（getHandoverRes）
- * 后端对照：ResignApplyController（/busi/resignApply）
+ * 后端对照：StmResignApplyController（/busi/resignApply）
+ *
+ * @backend-debt(BD-333)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type { OaEmptyResult } from '@/types/api'
 
 /** 离职申请关联的证照行（旧 ResignApply.vue:897-905 表格列与 :1240-1246 组装） */
 export interface ResignLicenceItem {
@@ -123,11 +127,13 @@ export function saveResignApplyApi(
 
 /**
  * 提交离职申请
- * 路径：POST /busi/resignApply/submit
+ * 路径：POST /busi/resignApply/submit，响应 data 为 wfInstId（StmResignApplyController.java:52-55）
  * 对照旧前端 ResignApply.vue:1298
  */
-export function submitResignApplyApi(payload: ResignApplySavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/submit', payload)
+export function submitResignApplyApi(
+  payload: ResignApplySavePayload
+): Promise<ResignApplySaveResult> {
+  return http.post<ResignApplySaveResult>('/busi/resignApply/submit', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -161,24 +167,24 @@ export function getCertExchangeApi(handoverId: number | string): Promise<CertExc
 
 /**
  * 保存证书交接
- * 路径：POST /busi/resignApply/saveCertExchange
+ * 路径：POST /busi/resignApply/saveCertExchange，后端返无参 Result.success() 空串（StmResignApplyController.java:83-87）
  * 对照旧前端 ResignApply.vue:1567-1578
  */
 export function saveCertExchangeApi(
   payload: CertExchangeForm & { handoverId: number | string }
-): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/saveCertExchange', payload)
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/resignApply/saveCertExchange', payload)
 }
 
 /**
  * 保存证书费用结算交接
- * 路径：POST /busi/resignApply/saveCertFeeExchange
+ * 路径：POST /busi/resignApply/saveCertFeeExchange，后端返无参 Result.success() 空串（StmResignApplyController.java:89-93）
  * 对照旧前端 ResignApply.vue:1594-1605
  */
 export function saveCertFeeExchangeApi(
   payload: CertFeeExchangeForm & { handoverId: number | string }
-): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/saveCertFeeExchange', payload)
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/resignApply/saveCertFeeExchange', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -193,13 +199,13 @@ export interface DeptExchangeForm {
 
 /**
  * 保存部门交接
- * 路径：POST /busi/resignApply/saveDeptExchange
+ * 路径：POST /busi/resignApply/saveDeptExchange，后端返无参 Result.success() 空串（StmResignApplyController.java:113-117）
  * 对照旧前端 ResignApply.vue:1580-1592
  */
 export function saveDeptExchangeApi(
   payload: DeptExchangeForm & { handoverId: number | string }
-): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/saveDeptExchange', payload)
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/resignApply/saveDeptExchange', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -219,13 +225,13 @@ export interface AdminExchangeForm {
 
 /**
  * 保存行政交接
- * 路径：POST /busi/resignApply/saveAdminExchange
+ * 路径：POST /busi/resignApply/saveAdminExchange，后端返无参 Result.success() 空串（StmResignApplyController.java:95-99）
  * 对照旧前端 ResignApply.vue:1607-1618
  */
 export function saveAdminExchangeApi(
   payload: AdminExchangeForm & { handoverId: number | string }
-): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/saveAdminExchange', payload)
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/resignApply/saveAdminExchange', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -241,13 +247,13 @@ export interface FinanceExchangeForm {
 
 /**
  * 保存财务交接
- * 路径：POST /busi/resignApply/saveFinanceExchange
+ * 路径：POST /busi/resignApply/saveFinanceExchange，后端返无参 Result.success() 空串（StmResignApplyController.java:101-105）
  * 对照旧前端 ResignApply.vue:1621-1632
  */
 export function saveFinanceExchangeApi(
   payload: FinanceExchangeForm & { handoverId: number | string }
-): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/saveFinanceExchange', payload)
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/resignApply/saveFinanceExchange', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -265,13 +271,13 @@ export interface HrExchangeForm {
 
 /**
  * 保存人事交接
- * 路径：POST /busi/resignApply/saveHrExchange
+ * 路径：POST /busi/resignApply/saveHrExchange，后端返无参 Result.success() 空串（StmResignApplyController.java:107-111）
  * 对照旧前端 ResignApply.vue:1634-1646
  */
 export function saveHrExchangeApi(
   payload: HrExchangeForm & { handoverId: number | string }
-): Promise<unknown> {
-  return http.post<unknown>('/busi/resignApply/saveHrExchange', payload)
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/resignApply/saveHrExchange', payload)
 }
 
 /* ------------------------------------------------------------------ */

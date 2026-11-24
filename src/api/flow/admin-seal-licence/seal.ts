@@ -7,6 +7,11 @@
  * - UseCachetApply.vue:476,654,685、ProjectSealUse.vue:457,620,651
  * - ContractCachetApply.vue:495,650,674
  * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）
+ *
+ * @backend-debt(BD-280)
+ * @backend-debt(BD-281)
+ * @security-debt(SEC-280)
+ * @security-debt(SEC-281)
  */
 
 import { http } from '@/core/http'
@@ -32,20 +37,20 @@ export function getSealUseInfoApi(wfInstId: number | string): Promise<SealUseDet
 
 /**
  * 保存公章使用申请
- * 路径：POST /busi/sealuse/save
+ * 路径：POST /busi/sealuse/save，响应 data 为 wfInstId（SealUseController.java:42-46）
  * 对照旧前端 UseCachetApply.vue:685、ProjectSealUse.vue:651（saveSealUse）
  */
-export function saveSealUseApi(payload: SealUseSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/sealuse/save', payload)
+export function saveSealUseApi(payload: SealUseSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/sealuse/save', payload)
 }
 
 /**
  * 提交公章使用申请
- * 路径：POST /busi/sealuse/submit
+ * 路径：POST /busi/sealuse/submit，响应 data 为 wfInstId（SealUseController.java:53-61）
  * 对照旧前端 UseCachetApply.vue:654、ProjectSealUse.vue:620（submitSealUse）
  */
-export function submitSealUseApi(payload: SealUseSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/sealuse/submit', payload)
+export function submitSealUseApi(payload: SealUseSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/sealuse/submit', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -63,18 +68,18 @@ export function getPccrecordInfoApi(wfInstId: number | string): Promise<PccRecor
 
 /**
  * 保存合同用章申报审批备案
- * 路径：POST /busi/pccrecord/save
+ * 路径：POST /busi/pccrecord/save，响应 data 为 wfInstId（PccRecordController.java:66-71）
  * 对照旧前端 ContractCachetApply.vue:674（savePccrecord）
  */
-export function savePccrecordApi(payload: PccRecordSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/pccrecord/save', payload)
+export function savePccrecordApi(payload: PccRecordSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/pccrecord/save', payload)
 }
 
 /**
  * 提交合同用章申报审批备案
- * 路径：POST /busi/pccrecord/submit
+ * 路径：POST /busi/pccrecord/submit，响应 data 为 wfInstId（PccRecordController.java:79-86）
  * 对照旧前端 ContractCachetApply.vue:650（submitPccrecord）
  */
-export function submitPccrecordApi(payload: PccRecordSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/pccrecord/submit', payload)
+export function submitPccrecordApi(payload: PccRecordSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/pccrecord/submit', payload)
 }

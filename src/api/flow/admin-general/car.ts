@@ -6,6 +6,9 @@
  * - src/store/modules/flow/form/admin_office/index.js:13-32
  * 后端对照：CarUseController（/busi/caruse/*）、CarSpottingController（/busi/carSpotting/*）
  * 接口契约零改动：调用路径、请求参数、字段名与旧页面逐字一致（含看似冗余的参数原样保留）。
+ *
+ * @backend-debt(BD-265)
+ * @security-debt(SEC-265)
  */
 
 import { http } from '@/core/http'
@@ -77,11 +80,11 @@ export function saveUseCarApi(payload: UseCarSaveSubmitPayload): Promise<number 
 
 /**
  * 提交用车申请
- * 路径：POST /busi/caruse/submit
+ * 路径：POST /busi/caruse/submit，响应 data 为 wfInstId（CarUseController.java:65-73）
  * 对照旧 UseCarApply.vue:594 与 store/modules/flow/form/admin_office/index.js:20-22
  */
-export function submitUseCarApi(payload: UseCarSaveSubmitPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/caruse/submit', payload)
+export function submitUseCarApi(payload: UseCarSaveSubmitPayload): Promise<number | string> {
+  return http.post<number | string>('/busi/caruse/submit', payload)
 }
 
 /**
@@ -179,11 +182,13 @@ export function saveCarSpottingApi(
 
 /**
  * 提交车辆调配申请
- * 路径：POST /busi/carSpotting/submit
+ * 路径：POST /busi/carSpotting/submit，响应 data 为 wfInstId（CarSpottingController.java:33-36）
  * 对照旧 CarSpotting.vue:913
  */
-export function submitCarSpottingApi(payload: CarSpottingSaveSubmitPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/carSpotting/submit', payload)
+export function submitCarSpottingApi(
+  payload: CarSpottingSaveSubmitPayload
+): Promise<number | string> {
+  return http.post<number | string>('/busi/carSpotting/submit', payload)
 }
 
 /** 子公司下拉项（旧 getSubCompany：text/value 均取 fullName） */

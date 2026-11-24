@@ -24,6 +24,7 @@ import {
 } from '@/modules/flow/fin-expense/composables/useBoardExpenseForm'
 import type { BoardExpenseDetailResponse, HotelExpenseDetailResponse } from '@/api/flow/fin-expense'
 import type { BoardExpenseFormModel, HotelExpenseFormModel } from '@/modules/flow/fin-expense/types'
+import { createMockUserInfo } from '../../../../helpers/router-pinia'
 
 /** 详情接口使用的中午 UTC 时间戳：任意常见时区下本地日期均为当天，避免时区抖动 */
 const NOON_2026_01_01 = new Date('2026-01-01T12:00:00Z').getTime()
@@ -113,13 +114,13 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1'
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'getHotelExpenseApi').mockResolvedValue(
       {} as HotelExpenseDetailResponse
@@ -153,7 +154,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       pages: 0
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
   })
 
   /* ---------------- 组合式函数：流程标题 ---------------- */
@@ -554,7 +555,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       await flushPromises()
 
       expect(wrapper.text()).toContain('招待费-住宿费月结审批')
-      const vm = wrapper.vm as unknown as { form: HotelExpenseFormModel }
+      const vm = wrapper.vm
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.orgName).toBe('财务部')
       expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -619,7 +620,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       const wrapper = mount(HotelExpenseView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as { form: HotelExpenseFormModel }
+      const vm = wrapper.vm
       Object.assign(vm.form, {
         location: '福州酒店',
         guest: '张三、李四',
@@ -675,7 +676,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as { form: HotelExpenseFormModel }
+      const vm = wrapper.vm
       expect(vm.form.projectId).toBe('P01')
       expect(vm.form.projectName).toBe('福厦高铁二标段')
     })
@@ -702,7 +703,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       datePickers[1]?.vm.$emit('update:modelValue', '2026-02-04')
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as { form: HotelExpenseFormModel; daysDisplay: string }
+      const vm = wrapper.vm
       expect(vm.form.guest).toBe('王总、赵工')
       expect(vm.form.roomsNum).toBe('3')
       expect(vm.form.expense).toBe('1500')
@@ -722,7 +723,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       await flushPromises()
 
       expect(wrapper.text()).toContain('招待费-酒店签单审批')
-      const vm = wrapper.vm as unknown as { form: BoardExpenseFormModel }
+      const vm = wrapper.vm
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.orgName).toBe('财务部')
       expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -784,7 +785,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       const wrapper = mount(BoardExpenseView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as { form: BoardExpenseFormModel }
+      const vm = wrapper.vm
       Object.assign(vm.form, {
         location: '福州酒店',
         guest: '张三、李四',
@@ -833,7 +834,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       dialog.vm.$emit('confirm', { projectId: 'P02', projectName: '漳州跨海大桥' })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as { form: BoardExpenseFormModel }
+      const vm = wrapper.vm
       expect(vm.form.projectId).toBe('P02')
       expect(vm.form.projectName).toBe('漳州跨海大桥')
     })
@@ -859,7 +860,7 @@ describe('招待费-住宿费月结/酒店签单审批（T-0052 分片 B）', ()
       datePicker?.vm.$emit('update:modelValue', '2026-02-10')
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as { form: BoardExpenseFormModel }
+      const vm = wrapper.vm
       expect(vm.form.guest).toBe('林总一行')
       expect(vm.form.guestNum).toBe('6')
       expect(vm.form.mealDate).toBe('2026-02-10')

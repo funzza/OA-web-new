@@ -92,8 +92,14 @@ export interface InterTransferSavePayload extends StmInterTransferApplyEntity {
  * 获取内转资金申请详情
  * GET /busi/intertransfer/getintertransfer?wfInstId=
  * 旧前端 InterTransferApply.vue:445-447（经 store action :79）
+ * @backend-debt(BD-350) StmInterTransferApplyController 全端点注释或缺失权限注解且按 wfInstId 裸读出入账银行账号
+ * @backend-debt(BD-352) 扁平 DTO + attachs 与同域嵌套信封分裂，路径全小写 /getintertransfer 且逐条查文件形成 N+1
+ * @security-debt(SEC-350) GET /busi/intertransfer/getintertransfer 缺失权限注解
+ * @security-debt(SEC-035) 只读详情明文返回汇出账号 outAccount 与汇入账号 inAccount
  */
-export function getInterTransferApi(wfInstId: number | string) {
+export function getInterTransferApi(
+  wfInstId: number | string
+): Promise<InterTransferDetailResponse> {
   return http.get<InterTransferDetailResponse>('/busi/intertransfer/getintertransfer', {
     wfInstId
   })
@@ -103,8 +109,14 @@ export function getInterTransferApi(wfInstId: number | string) {
  * 保存内转资金申请
  * POST /busi/intertransfer/save
  * 旧前端 InterTransferApply.vue:589（经 store action :75）
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-352) 扁平载荷与同域嵌套信封分裂且内联 Gson 序列化
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @security-debt(SEC-350) POST /busi/intertransfer/save 注释屏蔽权限注解
  */
-export function saveInterTransferApi(payload: InterTransferSavePayload) {
+export function saveInterTransferApi(
+  payload: InterTransferSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/intertransfer/save', payload)
 }
 
@@ -112,7 +124,12 @@ export function saveInterTransferApi(payload: InterTransferSavePayload) {
  * 提交内转资金申请
  * POST /busi/intertransfer/submit
  * 旧前端 InterTransferApply.vue:574（经 store action :83）
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-352) 扁平载荷且后端仅校验 purpose 非空
+ * @security-debt(SEC-350) POST /busi/intertransfer/submit 注释屏蔽权限注解
  */
-export function submitInterTransferApi(payload: InterTransferSavePayload) {
+export function submitInterTransferApi(
+  payload: InterTransferSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/intertransfer/submit', payload)
 }

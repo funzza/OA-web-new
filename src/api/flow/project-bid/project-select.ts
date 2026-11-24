@@ -34,6 +34,10 @@ export type { BidProjectSelectItem, BuildProjectSelectItem }
  * 分页查询投标项目选单列表
  * 路径：POST /busi/bid/page
  * 对照旧前端 ProjectModal.vue:177（params.registrant/keyword/pageNo/pageSize）
+ * @backend-debt(BD-381) 流程选单跨调 0 权限注解 POST /busi/bid/page，允许客户端外传 entId 覆写租户且直接返裸 PageInfo
+ * @backend-debt(BD-005) 分页查询走 POST + 弱 Map 入参
+ * @backend-debt(BD-006) 纯只读列表误用 POST 动词
+ * @security-debt(SEC-370) 招投标流程选单跨调无权限与租户强锁的投标分页接口
  */
 export function pageBidProjectSelectApi(
   params: BidProjectSelectParams
@@ -45,6 +49,10 @@ export function pageBidProjectSelectApi(
  * 分页查询在建项目选单列表
  * 路径：POST /project/build/page
  * 对照旧前端 BuildModal.vue:175（params.registrant/keyword/pageNo/pageSize/flag）
+ * @backend-debt(BD-381) 流程选单跨调 0 权限注解 POST /project/build/page，允许客户端外传 entId 覆写租户且多包一层 pageInfo 壳
+ * @backend-debt(BD-005) 响应在 data 下再套一层 pageInfo 与裸 PageInfo 分裂
+ * @backend-debt(BD-006) 纯只读列表误用 POST 动词
+ * @security-debt(SEC-370) 工程流程选单跨调无权限与租户强锁的在建项目分页接口
  */
 export function pageBuildProjectSelectApi(
   params: BuildProjectSelectParams
@@ -56,6 +64,8 @@ export function pageBuildProjectSelectApi(
  * 获取在建项目详情（外经证开具/注销选单回填用）
  * 路径：GET /project/build/get
  * 对照旧前端 ForeignBusiCert.vue:403（恒带 isH: 0，接口契约零改动原样保留）
+ * @backend-debt(BD-381) 0 权限与租户归属校验且强依赖历史冗余查询参数 isH=0
+ * @security-debt(SEC-370) 外经证流程跨调无权限校验的在建项目详情端点
  */
 export function getBuildProjectDetailApi(projectId: number | string): Promise<BuildProjectDetail> {
   return http.get<BuildProjectDetail>('/project/build/get', { projectId, isH: 0 })

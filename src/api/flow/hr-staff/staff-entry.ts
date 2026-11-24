@@ -7,11 +7,14 @@
  * - src/views/flow/form/human_resource/StaffEntryApply.vue:1327（submit）
  * - src/views/flow/form/human_resource/StaffEntryApply.vue:949,958,967,979（staff/{state,station,post}/page）
  * - src/views/flow/form/human_resource/StaffEntryApply.vue:1033（esignSettingController/getEnableStatus）
- * 后端对照：StaffEntryController（/busi/staffEntry）
+ * 后端对照：StaffEntryApplyController（/busi/staffEntry）
  *
  * 员工状态 / 岗位 / 职务分页与线上签章启用状态在本仓已有契约一致的封装
  * （src/api/crm/hr-org.ts、src/api/signature/index.ts），此处按只读复用原则再导出，
  * 不修改既有 API 文件；附件用印与签章详情弹窗的联动见 staff-contract-sign.ts。
+ *
+ * @backend-debt(BD-335)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
@@ -163,11 +166,11 @@ export function saveStaffEntryApi(payload: StaffEntrySavePayload): Promise<Staff
 
 /**
  * 提交员工入职流程
- * 路径：POST /busi/staffEntry/submit
+ * 路径：POST /busi/staffEntry/submit，响应 data 为 wfInstId（StaffEntryApplyController.java:31-34）
  * 对照旧前端 StaffEntryApply.vue:1327
  */
-export function submitStaffEntryApi(payload: StaffEntrySavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/staffEntry/submit', payload)
+export function submitStaffEntryApi(payload: StaffEntrySavePayload): Promise<StaffEntrySaveResult> {
+  return http.post<StaffEntrySaveResult>('/busi/staffEntry/submit', payload)
 }
 
 /*

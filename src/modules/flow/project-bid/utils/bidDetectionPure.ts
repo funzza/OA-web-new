@@ -10,6 +10,7 @@ import type {
   BidProjectSavePayload,
   BidResultFlowDetail,
   DetectionOsItemDto,
+  ProjectBidAttachItem,
   ProjectBidFlowPayload,
   ProjectBidWfBaseMsg
 } from '@/api/flow/project-bid'
@@ -261,13 +262,11 @@ export function buildBidProjectPayload(
     isOtherProject: boolean
     otherProjectCate: string
     withCateName: boolean
-    attachs: unknown[]
+    attachs: ProjectBidAttachItem[]
   }
 ): BidProjectSavePayload {
   const params = { ...form } as BidProjectSavePayload
-  params.attachs = (options.attachs || []).map((it) =>
-    it && typeof it === 'object' ? { ...it } : it
-  )
+  params.attachs = (options.attachs || []).map((it) => ({ ...it }))
   params.outfee = buildBidOutfee(form)
   params.bidOpenDate = toLegacyTimestamp(Reflect.get(form, 'bidOpenDate'))
   params.wfBaseMsg = { ...wfBaseMsg, wfTitle: options.defWfTitle }
@@ -358,10 +357,10 @@ export function buildBidResultPayload(
   wfBaseMsg: ProjectBidWfBaseMsg,
   defWfTitle: string,
   companyLowerRate: string,
-  attachs: unknown[]
+  attachs: ProjectBidAttachItem[]
 ): ProjectBidFlowPayload {
   const params = { ...form } as ProjectBidFlowPayload
-  params.attachs = (attachs || []).map((it) => (it && typeof it === 'object' ? { ...it } : it))
+  params.attachs = (attachs || []).map((it) => ({ ...it }))
   Reflect.set(params, 'finalOpenDate', toLegacyTimestamp(Reflect.get(form, 'finalOpenDate')))
   params.backDate = toLegacyTimestamp(Reflect.get(form, 'backDate'))
   params.companyLowerRate = companyLowerRate

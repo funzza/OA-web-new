@@ -262,6 +262,8 @@ const useTimeFields = computed<FlowFieldSchema[]>(() => [
     placeholder: '请输入用途说明..'
   }
 ])
+
+defineExpose({ form, licences, delId })
 </script>
 
 <style scoped lang="scss">

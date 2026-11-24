@@ -153,6 +153,8 @@ function onIsHideChange(val: string) {
 function onSealDescsChange(val: Array<string | number>) {
   form.sealDescs = Array.isArray(val) ? val : []
 }
+
+defineExpose({ form })
 </script>
 
 <template>

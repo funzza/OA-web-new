@@ -243,6 +243,8 @@ watch(
     void init()
   }
 )
+
+defineExpose({ form, licenceRecords, autoFill, flowState, attaches, init })
 </script>
 
 <style scoped lang="scss">

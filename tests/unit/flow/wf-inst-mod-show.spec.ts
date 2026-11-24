@@ -9,6 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { ElMessage } from 'element-plus'
+import { installResizeObserverMock, mockElMessage } from '../../helpers'
 import WfInstShow from '@/flow/components/WfInstShow.vue'
 import WfModShow from '@/flow/components/WfModShow.vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
@@ -25,18 +26,12 @@ vi.mock('vue-router', () => ({
   })
 }))
 
-class MockResizeObserver {
-  observe = vi.fn()
-  unobserve = vi.fn()
-  disconnect = vi.fn()
-}
-globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver
+installResizeObserverMock()
 
 describe('流程图只读查看组件与 FlowShell 页签 2 联动 (wf-inst-mod-show)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
+    mockElMessage()
     vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
     vi.spyOn(flowInstApi, 'getRefundableActApi').mockResolvedValue([])
     vi.spyOn(flowInstApi, 'listActTaskLogApi').mockResolvedValue([])

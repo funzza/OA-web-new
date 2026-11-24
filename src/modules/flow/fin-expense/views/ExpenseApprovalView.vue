@@ -330,6 +330,8 @@ watch(
     void init()
   }
 )
+
+defineExpose({ form })
 </script>
 
 <style scoped lang="scss">

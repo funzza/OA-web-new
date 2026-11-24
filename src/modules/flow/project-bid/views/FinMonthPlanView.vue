@@ -118,6 +118,8 @@ const reasonFields = computed<FlowFieldSchema[]>(() => [
     rows: 3
   }
 ])
+
+defineExpose({ form })
 </script>
 
 <template>

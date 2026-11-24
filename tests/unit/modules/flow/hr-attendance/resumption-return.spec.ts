@@ -34,21 +34,6 @@ import {
 } from '@/modules/flow/hr-attendance/composables/useAttendanceFlowShared'
 import { flowHrAttendanceRoutes } from '@/modules/flow/hr-attendance/routes'
 
-/** 销假视图实例（script setup 绑定在测试环境经 vm 暴露） */
-interface ResumptionVm {
-  form: ResumptionFormData
-  hourOptions: string[]
-  switchType: number
-}
-
-/** 提前返岗视图实例 */
-interface ReturnEarlyVm {
-  form: ReturnToWorkEarlyFormData
-  hourOptions: string[]
-  selectOperateFlowList: Array<{ wfInstId?: number | string; wfTitle?: string }>
-  switchType: number
-}
-
 const routeQuery: Record<string, string> = {}
 const routerPushMock = vi.fn()
 const routerBackMock = vi.fn()
@@ -406,11 +391,11 @@ describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
     vi.spyOn(hrApi, 'getHolidayRecordApi').mockResolvedValue([])
     vi.spyOn(hrApi, 'getResumptionInfoApi').mockResolvedValue({})
     vi.spyOn(hrApi, 'saveResumptionApi').mockResolvedValue(10)
-    vi.spyOn(hrApi, 'submitResumptionApi').mockResolvedValue({ success: true })
+    vi.spyOn(hrApi, 'submitResumptionApi').mockResolvedValue(10)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'getRefundableActApi').mockResolvedValue([])
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -421,10 +406,10 @@ describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
     })
     vi.spyOn(instApi, 'listBidProcApi').mockResolvedValue([])
     vi.spyOn(instApi, 'listProjectProcApi').mockResolvedValue([])
-    vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({} as never)
-    vi.spyOn(instApi, 'backDirectApi').mockResolvedValue({ success: true })
-    vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({} as never)
-    vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({} as never)
+    vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'backDirectApi').mockResolvedValue('')
+    vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({})
+    vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({})
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -455,7 +440,7 @@ describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
     expect(actionText).not.toContain('回退')
 
     // 时刻下拉 08:00–17:30 共 20 项（旧 getClockTime:700-716）
-    expect((wrapper.vm as unknown as ResumptionVm).hourOptions).toHaveLength(20)
+    expect(wrapper.vm.hourOptions).toHaveLength(20)
     // 编辑态渲染关联流程下拉而非“查看”按钮
     expect(fieldOf(wrapper, '关联休假流程').find('button').exists()).toBe(false)
     expect(fieldOf(wrapper, '关联休假流程').findComponent({ name: 'ElSelect' }).exists()).toBe(true)
@@ -489,7 +474,7 @@ describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
     expect(warningSpy).toHaveBeenCalledWith('关联休假流程不能为空')
     expect(hrApi.saveResumptionApi).not.toHaveBeenCalled()
 
-    const vm = wrapper.vm as unknown as ResumptionVm
+    const vm = wrapper.vm
     vm.form.relevanceFlow = 500
     await flushPromises()
     // 选中关联流程即回填销假类别（旧 watch:431-442 → fillType:829-838）
@@ -563,7 +548,7 @@ describe('销假流程视图 (ResumptionFromLeaveView.vue)', () => {
     await flushPromises()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ResumptionVm
+    const vm = wrapper.vm
     // 详情日期格式化为 yyyy-MM-dd（旧 getDetail:820-822）
     expect(vm.form.applyDate).toBe('2026-11-16')
     expect(vm.form.beginDate).toBe('2026-11-10')
@@ -651,11 +636,11 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
     vi.spyOn(hrApi, 'getRelevanceFlowByTripApi').mockResolvedValue([])
     vi.spyOn(hrApi, 'getReturnToWorkEarlyInfoApi').mockResolvedValue({})
     vi.spyOn(hrApi, 'saveReturnToWorkEarlyApi').mockResolvedValue(20)
-    vi.spyOn(hrApi, 'submitReturnToWorkEarlyApi').mockResolvedValue({ success: true })
+    vi.spyOn(hrApi, 'submitReturnToWorkEarlyApi').mockResolvedValue(20)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'getRefundableActApi').mockResolvedValue([])
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -666,10 +651,10 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
     })
     vi.spyOn(instApi, 'listBidProcApi').mockResolvedValue([])
     vi.spyOn(instApi, 'listProjectProcApi').mockResolvedValue([])
-    vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({} as never)
-    vi.spyOn(instApi, 'backDirectApi').mockResolvedValue({ success: true })
-    vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({} as never)
-    vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({} as never)
+    vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'backDirectApi').mockResolvedValue('')
+    vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({})
+    vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({})
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -691,7 +676,7 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
 
     expect(wrapper.find('.status-badge').text()).toBe('填写中')
     // 时刻下拉去掉 08:00 与 12:30 共 18 项（旧 getClockTime:758-784）
-    expect((wrapper.vm as unknown as ReturnEarlyVm).hourOptions).toHaveLength(18)
+    expect(wrapper.vm.hourOptions).toHaveLength(18)
     // 关联流程类别渲染，关联流程下拉在列表为空时禁用（旧 :86）
     expect(fieldOf(wrapper, '关联流程类别').findComponent({ name: 'ElSelect' }).exists()).toBe(true)
     expect(fieldOf(wrapper, '关联流程').findComponent({ name: 'ElSelect' }).props('disabled')).toBe(
@@ -737,7 +722,7 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
     await flushPromises()
     fieldOf(wrapper2, '关联流程类别').findComponent({ name: 'ElSelect' }).vm.$emit('change', 0)
     await flushPromises()
-    expect((wrapper2.vm as unknown as ReturnEarlyVm).selectOperateFlowList).toHaveLength(1)
+    expect(wrapper2.vm.selectOperateFlowList).toHaveLength(1)
     expect(
       fieldOf(wrapper2, '关联流程').findComponent({ name: 'ElSelect' }).props('disabled')
     ).toBe(false)
@@ -773,7 +758,7 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
       .vm.$emit('update:modelValue', flowItem)
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ReturnEarlyVm
+    const vm = wrapper.vm
     const datePicker = fieldOf(wrapper, '返岗时间').findComponent({ name: 'ElDatePicker' })
     const hourSelect = fieldOf(wrapper, '返岗时间').findComponent({ name: 'ElSelect' })
 
@@ -846,7 +831,7 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
     await flushPromises()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ReturnEarlyVm
+    const vm = wrapper.vm
     // 后端无 return_to_work_early_hour 列，时刻由合成日期派生
     expect(vm.form.returnToWorkEarlyDate).toBe('2026-11-13')
     expect(vm.form.returnToWorkEarlyHour).toBe('13:30')
@@ -946,7 +931,7 @@ describe('提前返岗视图 (ReturnToWorkEarlyView.vue)', () => {
     await flushPromises()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ReturnEarlyVm
+    const vm = wrapper.vm
     expect(vm.form.relevanceFlowType).toBeNull()
 
     await clickAction(wrapper, '保存')

@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import FlowCateView from '@/modules/flow/fm-config/views/FlowCateView.vue'
 import FlowCateModView from '@/modules/flow/fm-config/views/FlowCateModView.vue'
 import FlowInfoView from '@/modules/flow/fm-config/views/FlowInfoView.vue'
@@ -94,18 +95,17 @@ describe('FlowCateView 流程类型页', () => {
     vi.spyOn(fmConfigApi, 'pageFlowCateApi').mockResolvedValue(page(mockCateList))
     vi.spyOn(fmConfigApi, 'listFlowCateApi').mockResolvedValue([])
     vi.spyOn(fmConfigApi, 'listCanAddWfCateModApi').mockResolvedValue(mockCateModList)
-    vi.spyOn(fmConfigApi, 'addFlowCateFromModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'createFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'deleteFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'disableFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'deleteFlowCateBatchApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowCateBatchApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'disableFlowCateBatchApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'addFlowCateFromModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'createFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'updateFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'deleteFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'disableFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'deleteFlowCateBatchApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowCateBatchApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'disableFlowCateBatchApi').mockResolvedValue('')
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载按契约默认参数分页查询并渲染列表', async () => {
@@ -281,14 +281,13 @@ describe('FlowCateModView 流程类型模板页', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(fmConfigApi, 'pageFlowCateModApi').mockResolvedValue(page(mockCateModList))
-    vi.spyOn(fmConfigApi, 'createFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'deleteFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'disableFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'createFlowCateModApi').mockResolvedValue(1)
+    vi.spyOn(fmConfigApi, 'updateFlowCateModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'deleteFlowCateModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowCateModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'disableFlowCateModApi').mockResolvedValue('')
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载与行操作链路', async () => {
@@ -348,18 +347,17 @@ describe('FlowInfoView 流程信息页', () => {
       { wfCateId: 6, cateName: '财务流程' }
     ])
     vi.spyOn(fmConfigApi, 'listCanAddWfModApi').mockResolvedValue(mockFlowModList)
-    vi.spyOn(fmConfigApi, 'addFlowInfoFromModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'createFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'deleteFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'disableFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'deleteFlowInfoBatchApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowInfoBatchApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'disableFlowInfoBatchApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'addFlowInfoFromModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'createFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'updateFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'deleteFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'disableFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'deleteFlowInfoBatchApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowInfoBatchApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'disableFlowInfoBatchApi').mockResolvedValue('')
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载流程类型下拉与分页参数', async () => {
@@ -451,14 +449,13 @@ describe('FlowInfoModView 流程信息模板页', () => {
     vi.clearAllMocks()
     vi.spyOn(fmConfigApi, 'pageFlowInfoModApi').mockResolvedValue(page(mockFlowModList))
     vi.spyOn(fmConfigApi, 'listFlowCateModApi').mockResolvedValue(mockCateModList)
-    vi.spyOn(fmConfigApi, 'createFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'deleteFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'disableFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'createFlowInfoModApi').mockResolvedValue(1)
+    vi.spyOn(fmConfigApi, 'updateFlowInfoModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'deleteFlowInfoModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowInfoModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'disableFlowInfoModApi').mockResolvedValue('')
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('初始加载流程类型模板下拉与列表', async () => {
@@ -502,12 +499,11 @@ describe('FlowInfoModView 流程信息模板页', () => {
 describe('CateEditDialog 流程类型/模板编辑弹窗', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(fmConfigApi, 'createFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowCateApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'createFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'createFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'updateFlowCateApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'createFlowCateModApi').mockResolvedValue(1)
+    vi.spyOn(fmConfigApi, 'updateFlowCateModApi').mockResolvedValue('')
+    mockElMessage()
   })
 
   it('cate 模式：空表单确定时拦截必填', async () => {
@@ -563,10 +559,9 @@ describe('CateEditDialog 流程类型/模板编辑弹窗', () => {
 describe('FlowInfoEditDialog 流程信息编辑弹窗（LI-079②）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(fmConfigApi, 'createFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'createFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'updateFlowInfoApi').mockResolvedValue('')
+    mockElMessage()
   })
 
   it('未选择流程类型（wfCateId 缺省）时拦截并提示，不发起请求', async () => {
@@ -624,10 +619,9 @@ describe('FlowInfoEditDialog 流程信息编辑弹窗（LI-079②）', () => {
 describe('FlowInfoModEditDialog 流程信息模板编辑弹窗（LI-079②）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(fmConfigApi, 'createFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'createFlowInfoModApi').mockResolvedValue(1)
+    vi.spyOn(fmConfigApi, 'updateFlowInfoModApi').mockResolvedValue('')
+    mockElMessage()
   })
 
   it('cateModId 为字符串 null 时拦截并提示', async () => {
@@ -691,9 +685,8 @@ describe('CateModSelectorDialog 从流程类型库中添加（LI-079③）', () 
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(fmConfigApi, 'listCanAddWfCateModApi').mockResolvedValue(mockCateModList)
-    vi.spyOn(fmConfigApi, 'addFlowCateFromModApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'addFlowCateFromModApi').mockResolvedValue('')
+    mockElMessage()
   })
 
   it('打开时加载可添加模板列表', async () => {
@@ -740,9 +733,8 @@ describe('FlowModSelectorDialog 从流程信息库中添加（LI-079③）', () 
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(fmConfigApi, 'listCanAddWfModApi').mockResolvedValue(mockFlowModList)
-    vi.spyOn(fmConfigApi, 'addFlowInfoFromModApi').mockResolvedValue({})
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    vi.spyOn(fmConfigApi, 'addFlowInfoFromModApi').mockResolvedValue('')
+    mockElMessage()
   })
 
   it('打开时加载可添加流程信息模板列表', async () => {

@@ -15,6 +15,9 @@
  * 在本仓 src/api/signature/index.ts 中尚无封装（该文件只覆盖签章管理台 6 条路由），
  * 故按本卡允许路径在此新增，路径与参数严格对齐旧前端；签章详情结构复用既有
  * `SignFlowDetail` 契约，零字段改动。
+ *
+ * @backend-debt(BD-336)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
@@ -139,13 +142,13 @@ export function saveStaffContractSignApi(
 
 /**
  * 提交员工合同签署流程
- * 路径：POST /busi/staffContractSignApply/submit
+ * 路径：POST /busi/staffContractSignApply/submit，响应 data 为 wfInstId（StaffContractSignApplyController.java:26-29）
  * 对照旧前端 StaffContractSignApply.vue:713
  */
 export function submitStaffContractSignApi(
   payload: StaffContractSignSavePayload
-): Promise<unknown> {
-  return http.post<unknown>('/busi/staffContractSignApply/submit', payload)
+): Promise<StaffContractSignSaveResult> {
+  return http.post<StaffContractSignSaveResult>('/busi/staffContractSignApply/submit', payload)
 }
 
 /**

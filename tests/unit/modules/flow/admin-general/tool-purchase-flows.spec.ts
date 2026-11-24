@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessage } from 'element-plus'
+import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
 import OfficeToolApplyView from '@/modules/flow/admin-general/views/OfficeToolApplyView.vue'
 import PurchaseApplyView from '@/modules/flow/admin-general/views/PurchaseApplyView.vue'
 import OfficeToolGoodsSelectDialog from '@/modules/flow/admin-general/views/OfficeToolGoodsSelectDialog.vue'
@@ -24,29 +25,6 @@ import {
   validatePurchaseItemAddForm
 } from '@/modules/flow/admin-general/composables/toolPurchasePure'
 import { buildPurchaseWfTitle } from '@/modules/flow/admin-general/utils/adminGeneralPure'
-
-interface OfficeToolVm {
-  form: OfficeToolFormModel
-  /** script setup 返回的 ref 经实例代理自动解包，此处直接为数组 */
-  saveGoodsList: Array<Record<string, unknown>>
-  actionController: {
-    selDealManVisible: { value: boolean }
-  }
-  switchType: number
-}
-
-interface PurchaseVm {
-  form: PurchaseFormModel
-  /** script setup 返回的 ref 经实例代理自动解包，此处直接为数组 */
-  osList: Array<Record<string, unknown>>
-  actionController: {
-    selDealManVisible: { value: boolean }
-  }
-  switchType: number
-  handleItemConfirm: (values: unknown) => boolean
-  openItemEditDialog: (index: number) => void
-  handleDeleteItem: (index: number) => Promise<void>
-}
 
 const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
@@ -71,17 +49,18 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
     authStore.userInfo = {
       userId: 101,
       userName: '张三',
+      loginCode: 'zhangsan',
       orgId: 10,
       orgName: '技术部',
       userType: 3
-    } as never
+    }
 
     vi.spyOn(adminGeneralApi, 'getOsUseInfoApi').mockResolvedValue({})
     vi.spyOn(adminGeneralApi, 'saveOsUseApi').mockResolvedValue(10)
-    vi.spyOn(adminGeneralApi, 'submitOsUseApi').mockResolvedValue({ success: true })
+    vi.spyOn(adminGeneralApi, 'submitOsUseApi').mockResolvedValue(10)
     vi.spyOn(adminGeneralApi, 'getPurchaseInfoApi').mockResolvedValue({})
     vi.spyOn(adminGeneralApi, 'savePurchaseApi').mockResolvedValue(20)
-    vi.spyOn(adminGeneralApi, 'submitPurchaseApi').mockResolvedValue({ success: true })
+    vi.spyOn(adminGeneralApi, 'submitPurchaseApi').mockResolvedValue(20)
     vi.spyOn(adminGeneralApi, 'pageGoodsSelectorApi').mockResolvedValue({
       list: [
         {
@@ -109,9 +88,9 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       pages: 1
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -397,7 +376,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       const addBtn = wrapper.findAll('button').find((b) => b.text().includes('添加'))
       expect(addBtn).toBeDefined()
 
-      const vm = wrapper.vm as unknown as OfficeToolVm
+      const vm = wrapper.vm
       // wfTitle 只读且 init 时生成（旧 :307-310）
       expect(vm.form.wfTitle).toBe('张三_办公用品领用登记')
       expect(vm.form.applyManName).toBe('张三')
@@ -436,7 +415,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as OfficeToolVm
+      const vm = wrapper.vm
       expect(adminGeneralApi.getOsUseInfoApi).toHaveBeenCalledWith('10')
       expect(vm.saveGoodsList).toHaveLength(1)
       expect(vm.saveGoodsList[0]).toMatchObject({
@@ -468,7 +447,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       expect(adminGeneralApi.submitOsUseApi).not.toHaveBeenCalled()
 
       // 数量超库存（旧文案半角逗号逐字保留）
-      const vm = wrapper.vm as unknown as OfficeToolVm
+      const vm = wrapper.vm
       vm.saveGoodsList = [
         { goodsId: 1, goodsName: '签字笔', price: 3, unit: '支', allNum: 5, neckNum: 6, note: '' }
       ]
@@ -526,7 +505,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as OfficeToolVm
+      const vm = wrapper.vm
       vm.saveGoodsList = [
         { goodsId: 1, goodsName: '签字笔', price: 3, unit: '支', allNum: 20, neckNum: 2, note: '' },
         { goodsId: 2, goodsName: '笔记本', price: 12, unit: '本', allNum: 8, neckNum: 1, note: '' }
@@ -573,7 +552,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       const addBtn = wrapper.findAll('button').find((b) => b.text().includes('添加'))
       expect(addBtn).toBeDefined()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       expect(vm.form.isProject).toBe('0')
       expect(vm.form.totalMoney).toBe('0.00')
       // 新建态 wfTitle 生成式（旧 :383）
@@ -586,7 +565,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       // 选“是”并回填项目
       vm.form.isProject = '1'
       await flushPromises()
@@ -610,7 +589,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       const warningSpy = vi.spyOn(ElMessage, 'warning')
 
       // 新增：校验不过（名称为空）
@@ -649,7 +628,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       expect(vm.form.totalMoney).toBe('58000.00')
 
       // 删除（确认框确认后 splice）
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+      mockElMessageBoxConfirm('confirm')
       await vm.handleDeleteItem(0)
       await flushPromises()
       expect(vm.osList).toHaveLength(0)
@@ -662,7 +641,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       vm.handleItemConfirm({
         purchaseName: '办公桌椅',
         price: '800',
@@ -715,7 +694,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       const warningSpy = vi.spyOn(ElMessage, 'warning')
       const submitBtn = wrapper.findAll('button').find((b) => b.text().includes('提交'))
 
@@ -767,7 +746,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       expect(adminGeneralApi.getPurchaseInfoApi).toHaveBeenCalledWith('20')
       expect(vm.osList).toHaveLength(1)
       expect(vm.form.isProject).toBe('1')
@@ -783,7 +762,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
       vm.form.isProject = '1'
       await flushPromises()
 
@@ -825,7 +804,7 @@ describe('行政物资采购类流程表单（tool-purchase-flows）', () => {
         global: { plugins: [ElementPlus] }
       })
       await flushPromises()
-      const vm = wrapper.vm as unknown as PurchaseVm
+      const vm = wrapper.vm
 
       // 数值 1 归一化为字符串 '1'，且修改 reason 时 wfTitle 保留原申请人“王五”而非当前登录人“张三”
       expect(vm.form.isProject).toBe('1')

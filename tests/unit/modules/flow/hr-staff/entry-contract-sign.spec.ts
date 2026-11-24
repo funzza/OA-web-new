@@ -34,27 +34,6 @@ import {
   validateStaffEntryFields
 } from '@/modules/flow/hr-staff/components/entry-contract-sign/entryContractSignPure'
 
-/** 视图实例代理（script setup 暴露的 setup 绑定子集） */
-interface EntryVm {
-  form: Record<string, unknown>
-  contractInfos: HrStaffContractRow[]
-  stateList: Array<{ stateId: number | string; stateName?: string }>
-  dutyList: Array<{ postId: number | string; shortName?: string }>
-  postList: Array<{ stationId: number | string; shortName?: string }>
-  settingEnableStatus: boolean
-  signedAttachs: Array<{ fileId: number | string; fileName?: string }>
-  postChange: (postId: number | string) => Promise<void>
-  onToggleSign: (rowIndex: number, attachIndex: number, status: boolean) => void
-}
-
-interface SignVm {
-  form: Record<string, unknown>
-  contractInfos: HrStaffContractRow[]
-  settingEnableStatus: boolean
-  signFlowDialogVisible: boolean
-  canShowSignFlow: boolean
-}
-
 const routeQuery: Record<string, string> = {}
 
 vi.mock('vue-router', () => ({
@@ -567,9 +546,9 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
       pages: 0
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   })
 
   it('新建态：员工状态/职务/岗位下拉加载，展示填写中徽标与保存/提交按钮', async () => {
@@ -598,7 +577,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
       deleteMark: 0
     })
 
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
     expect(vm.stateList).toHaveLength(2)
     expect(vm.dutyList).toHaveLength(2)
     expect(vm.postList).toHaveLength(2)
@@ -617,7 +596,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   it('职务联动：postChange 后以 postId 再次请求岗位分页', async () => {
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
 
     await vm.postChange(12)
     await flushPromises()
@@ -635,7 +614,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   it('用印开关：无需盖章清空 sealList，需要盖章仅复位开关', async () => {
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
 
     vm.contractInfos[0].attachs?.push({
       fileId: 901,
@@ -657,7 +636,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   it('保存：载荷含四键、wfCode 与毫秒时间戳', async () => {
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
 
     Object.assign(vm.form, createFilledEntryForm())
     vm.contractInfos.splice(0, 1, createFilledContractRow())
@@ -687,7 +666,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   it('契约锁定：性别字段使用旧口径三项，选中保密(2)后载荷 sex 仍为 2', async () => {
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
 
     // 视图字段 schema 中的性别选项与旧源码逐字一致
     const sexField = wrapper
@@ -716,7 +695,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   it('校验链：空表单先拦员工状态，合同附件缺失再拦附件上传', async () => {
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
     const warningSpy = vi.spyOn(ElMessage, 'warning')
 
     const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
@@ -746,7 +725,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
     routeQuery.wfInstId = '888'
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
 
     expect(vm.form.staffName).toBe('李四')
     expect(vm.form.officeDate).toBe('2026-01-01')
@@ -770,7 +749,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   it('提交：checkManTask 无需选人时直接调提交接口', async () => {
     const wrapper = mount(StaffEntryApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as EntryVm
+    const vm = wrapper.vm
 
     Object.assign(vm.form, createFilledEntryForm())
     vm.contractInfos.splice(0, 1, createFilledContractRow())
@@ -910,7 +889,7 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
   it('保存：载荷含 staffContractDtoList 与 staffContractSignApply.wfCode', async () => {
     const wrapper = mount(StaffContractSignApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as SignVm
+    const vm = wrapper.vm
 
     Object.assign(vm.form, {
       signByStaffId: 55,
@@ -938,7 +917,7 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
   it('校验链：待签署员工必选 + 合同行五种拦截（无合同行非空一条）', async () => {
     const wrapper = mount(StaffContractSignApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as SignVm
+    const vm = wrapper.vm
     const warningSpy = vi.spyOn(ElMessage, 'warning')
 
     const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
@@ -986,7 +965,7 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
     await flushPromises()
     expect(wrapperNew.text()).not.toContain('查看签章详情')
     expect(wrapperNew.text()).not.toContain('查看签章进度')
-    const vmNew = wrapperNew.vm as unknown as SignVm
+    const vmNew = wrapperNew.vm
     expect(vmNew.canShowSignFlow).toBe(false)
 
     // 已归档但申请人非当前用户：不展示
@@ -1007,7 +986,7 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
     routeQuery.wfInstId = '888'
     const wrapper = mount(StaffContractSignApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as SignVm
+    const vm = wrapper.vm
 
     expect(vm.form.signByStaffName).toBe('赵六')
     expect(vm.form.orgName).toBe('工程部')

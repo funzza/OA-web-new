@@ -45,7 +45,7 @@ import {
 } from './redHeadFilePure'
 
 /** 机关代字下拉选项 */
-interface WordOption {
+export interface WordOption {
   text: string
   value: string | number
 }

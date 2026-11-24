@@ -88,6 +88,17 @@ const redHeadFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wordId', label: '选择机关代字', type: 'select' },
   { key: 'fullWord', label: '发文字号', type: 'text', readonly: true }
 ])
+
+defineExpose({
+  form,
+  defWfTitle,
+  sectionStatus,
+  wordList,
+  templateFiles,
+  opinion,
+  switchType,
+  actionController
+})
 </script>
 
 <template>

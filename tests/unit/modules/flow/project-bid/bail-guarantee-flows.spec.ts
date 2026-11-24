@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import type { Component } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import BailPayApplyView from '@/modules/flow/project-bid/views/BailPayApplyView.vue'
@@ -25,12 +26,6 @@ import {
   validateBailPayForm,
   validateGuaranteeForm
 } from '@/modules/flow/project-bid/utils/bailGuaranteePure'
-
-/** 各视图 composable 暴露的表单对象（测试直接驱动字段后触发动作） */
-interface FormVm {
-  form: Record<string, unknown>
-  attachs?: unknown[]
-}
 
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
@@ -61,25 +56,26 @@ const ASSIGNEE: UserInfo = {
 }
 
 /** 挂载视图并等待 initForm（详情/字典异步拉取）完成 */
-async function mountView(component: unknown, user: UserInfo) {
+async function mountView<T extends Component>(component: T, user: UserInfo) {
   const authStore = useAuthStore()
   authStore.userInfo = user
-  const wrapper = mount(component as never, { global: { plugins: [ElementPlus] } })
+  const wrapper = mount(component, { global: { plugins: [ElementPlus] } })
   await flushPromises()
   return wrapper
 }
 
-function actionText(wrapper: Awaited<ReturnType<typeof mountView>>): string {
+function actionText(wrapper: Pick<VueWrapper, 'find'>): string {
   return wrapper.find('.form-actions').text()
 }
 
-function findButton(wrapper: Awaited<ReturnType<typeof mountView>>, text: string) {
+function findButton(wrapper: Pick<VueWrapper, 'findAll'>, text: string) {
   return wrapper.findAll('button').find((btn) => btn.text().includes(text))
 }
 
 /** 取最近一次保存/提交调用载荷 */
-function lastPayload(spy: { mock: { calls: unknown[][] } }): Record<string, unknown> {
-  return spy.mock.calls[spy.mock.calls.length - 1][0] as Record<string, unknown>
+function lastPayload<TPayload>(fn: (payload: TPayload) => unknown): TPayload {
+  const calls = vi.mocked(fn).mock.calls
+  return calls[calls.length - 1][0]
 }
 
 describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）', () => {
@@ -95,9 +91,9 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
     ])
     // 流程动作公共接口（选人判定/调度/撤销/撤回）
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -109,15 +105,15 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
     // 保证金支付
     vi.spyOn(projectBidApi, 'getDepPayApi').mockResolvedValue({})
     vi.spyOn(projectBidApi, 'saveDepPayApi').mockResolvedValue(9001)
-    vi.spyOn(projectBidApi, 'submitDepPayApi').mockResolvedValue({})
+    vi.spyOn(projectBidApi, 'submitDepPayApi').mockResolvedValue(9001)
     // 保证金返还
     vi.spyOn(projectBidApi, 'getDepBackApi').mockResolvedValue({})
     vi.spyOn(projectBidApi, 'saveDepBackApi').mockResolvedValue(9002)
-    vi.spyOn(projectBidApi, 'submitDepBackApi').mockResolvedValue({})
+    vi.spyOn(projectBidApi, 'submitDepBackApi').mockResolvedValue(9002)
     // 项目保函
     vi.spyOn(projectBidApi, 'getProjectGuaranteeInfoApi').mockResolvedValue({})
     vi.spyOn(projectBidApi, 'saveProjectGuaranteeApi').mockResolvedValue(9003)
-    vi.spyOn(projectBidApi, 'submitProjectGuaranteeApi').mockResolvedValue({})
+    vi.spyOn(projectBidApi, 'submitProjectGuaranteeApi').mockResolvedValue(9003)
   })
 
   /* ------------------------------------------------------------------ */
@@ -172,7 +168,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('保存：触发 saveDepPayApi，载荷为扁平表单 + wfBaseMsg 四键 + 毫秒日期 + attachs', async () => {
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       // 旧 initformInfo 前直接驱动表单字段（保存无校验，旧 :775-801）
       vm.form.wfId = 5
@@ -190,7 +186,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       await flushPromises()
 
       expect(projectBidApi.saveDepPayApi).toHaveBeenCalledTimes(1)
-      const payload = lastPayload(projectBidApi.saveDepPayApi as never)
+      const payload = lastPayload(projectBidApi.saveDepPayApi)
       // wfBaseMsg 四键（旧 :709-714，不含 wfInstId）
       expect(payload.wfBaseMsg).toEqual({
         wfId: 5,
@@ -214,7 +210,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       // 总公司（branch=2）口径：保证金配比说明展示且必填（旧 :165-171 与 :731-734）
       routeQuery.branch = '2'
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
       const warnSpy = vi.spyOn(ElMessage, 'warning')
 
       const submitBtn = findButton(wrapper, '提交申请')
@@ -240,7 +236,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       await submitBtn!.trigger('click')
       await flushPromises()
       expect(projectBidApi.submitDepPayApi).toHaveBeenCalledTimes(1)
-      const payload = lastPayload(projectBidApi.submitDepPayApi as never)
+      const payload = lastPayload(projectBidApi.submitDepPayApi)
       expect(payload.wfBaseMsg).toEqual({
         wfId: '',
         wfTitle: '张三_福厦高铁二标段_保证金支付申请',
@@ -254,7 +250,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
     it('提交：branch=1（分公司）跳过保证金配比说明校验；branch=2 时该字段必填', async () => {
       routeQuery.branch = '1'
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.bidName = '福厦高铁二标段'
       vm.form.openDate = '2026-06-01'
@@ -280,7 +276,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
     it('提交：branch=2（总公司）时保证金配比说明为空被拦截', async () => {
       routeQuery.branch = '2'
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
       const warnSpy = vi.spyOn(ElMessage, 'warning')
 
       vm.form.bidName = '福厦高铁二标段'
@@ -306,7 +302,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('选单回填：BidProjectSelectModal confirm 回填 bidId/bidName/bidAmount/openDate', async () => {
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       const modal = wrapper.findComponent(BidProjectSelectModal)
       modal.vm.$emit('confirm', {
@@ -339,7 +335,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       })
 
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       // transferAmountType == 0 → 万元旧视图
       expect(wrapper.text()).toContain('本项目转款合计(万元)')
@@ -362,7 +358,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       })
 
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       expect(wrapper.text()).toContain('本项目转款合计(元)')
       expect(vm.form.endDate).toBe('2026-06-20')
@@ -370,7 +366,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('万元提示：投标保证金达 10000 时弹出提示弹窗（单位万元）', async () => {
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.deposit = 20000
       await flushPromises()
@@ -438,7 +434,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('保存：载荷为扁平表单 + wfBaseMsg 四键 + backDate 毫秒，无 attachs 与 applyMan/applyDate', async () => {
       const wrapper = await mountView(BailBackApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.wfId = 3
       vm.form.bidName = '福厦高铁二标段'
@@ -450,7 +446,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       await flushPromises()
 
       expect(projectBidApi.saveDepBackApi).toHaveBeenCalledTimes(1)
-      const payload = lastPayload(projectBidApi.saveDepBackApi as never)
+      const payload = lastPayload(projectBidApi.saveDepBackApi)
       expect(payload.wfBaseMsg).toEqual({
         wfId: 3,
         wfTitle: '张三_福厦高铁二标段_保证金返还申请',
@@ -466,7 +462,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('提交：项目/保证金类型/返还金额/返还日期缺失时按旧规则逐项拦截', async () => {
       const wrapper = await mountView(BailBackApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
       const warnSpy = vi.spyOn(ElMessage, 'warning')
 
       await findButton(wrapper, '提交申请')!.trigger('click')
@@ -501,7 +497,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('选单回填：BidProjectSelectModal confirm 回填 bidId/bidName/projectCode/projectCateName', async () => {
       const wrapper = await mountView(BailBackApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       wrapper.findComponent(BidProjectSelectModal).vm.$emit('confirm', {
         bidId: 'B-009',
@@ -528,14 +524,14 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       })
 
       const wrapper = await mountView(BailBackApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
       expect(vm.form.backDate).toBe('2026-07-15')
       expect(vm.form.wfTitle).toBe('历史返还单')
     })
 
     it('万元提示：返还金额达 10000 时弹出提示弹窗', async () => {
       const wrapper = await mountView(BailBackApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.backAmount = 15000
       await flushPromises()
@@ -585,7 +581,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('保存：载荷为 extend + attachList + wfBaseMsg 五键，空串转 null、日期转毫秒', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.wfInstId = 10
       vm.form.wfId = 4
@@ -602,7 +598,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       await flushPromises()
 
       expect(projectBidApi.saveProjectGuaranteeApi).toHaveBeenCalledTimes(1)
-      const payload = lastPayload(projectBidApi.saveProjectGuaranteeApi as never)
+      const payload = lastPayload(projectBidApi.saveProjectGuaranteeApi)
       // wfBaseMsg 五键（旧 :1136-1142，含 wfInstId，与保证金两表单四键不同）
       expect(payload.wfBaseMsg).toEqual({
         wfInstId: 10,
@@ -632,7 +628,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('提交：未选项目被「请选择项目」拦截，选项目后触发 submitProjectGuaranteeApi', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
       const warnSpy = vi.spyOn(ElMessage, 'warning')
 
       await findButton(wrapper, '提交申请')!.trigger('click')
@@ -650,7 +646,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('选单回填：BuildProjectSelectModal(flag=2) confirm 回填项目六项', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       const modal = wrapper.findComponent(BuildProjectSelectModal)
       expect(modal.props('flag')).toBe(2)
@@ -675,7 +671,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('联动：界面输入保函金额自动换算占比，且输入值进入 composable 表单', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.projectId = 'P-1'
       vm.form.bidPrice = 100
@@ -693,7 +689,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('联动：未选项目时输入业务字段告警并清空（旧 checkProjectIdAndWarn）', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
       const warnSpy = vi.spyOn(ElMessage, 'warning')
 
       // projectId 为空时输入中标人：告警并清空（旧 :943-952）
@@ -713,7 +709,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('联动：界面输入押金/手续费按旧公式计算比例与总费用', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.projectId = 'P-1'
       vm.form.guaranteeAmountYuan = 1000000
@@ -736,7 +732,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('联动：有效期类型二选一字段的条件渲染与互相清空', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       // 默认两个条件字段均不渲染（旧 validityType 初始 null）
       expect(wrapper.find('#field-guaranteeDurationDays').exists()).toBe(false)
@@ -767,7 +763,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
 
     it('金额提示：保函开具金额达 1 亿元（单位为元）才弹提示', async () => {
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       vm.form.guaranteeAmountYuan = 50000
       await flushPromises()
@@ -797,7 +793,7 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
       })
 
       const wrapper = await mountView(LetterOfGuaranteeApplyView, APPLICANT)
-      const vm = wrapper.vm as unknown as FormVm
+      const vm = wrapper.vm
 
       expect(vm.form.projectName).toBe('漳州跨海大桥')
       expect(vm.form.validityType).toBe('end_date')

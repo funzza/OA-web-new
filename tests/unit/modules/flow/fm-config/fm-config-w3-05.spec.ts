@@ -114,8 +114,8 @@ describe('W3-05 P1-4 按钮澄空化统一与 P2-2 图标空态回显', () => {
       { cateModId: 10, cateName: '无图标模板', cateIcon: '' },
       { cateModId: 11, cateName: '带图标模板', cateIcon: 'fa fa-book' }
     ])
-    vi.spyOn(fmConfigApi, 'enableFlowCateBatchApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'enableFlowInfoBatchApi').mockResolvedValue({})
+    vi.spyOn(fmConfigApi, 'enableFlowCateBatchApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'enableFlowInfoBatchApi').mockResolvedValue('')
     Reflect.set(ElMessageBox, 'confirm', vi.fn().mockResolvedValue('confirm'))
     vi.spyOn(ElMessage, 'success').mockImplementation(mockMessageStub)
     vi.spyOn(ElMessage, 'warning').mockImplementation(mockMessageStub)
@@ -236,12 +236,12 @@ describe('W3-05 P1-4 按钮澄空化统一与 P2-2 图标空态回显', () => {
 describe('W3-05 弹窗关闭重开全字段重置回归', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(fmConfigApi, 'createFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowCateModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'createFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowInfoApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'createFlowInfoModApi').mockResolvedValue({})
-    vi.spyOn(fmConfigApi, 'updateFlowInfoModApi').mockResolvedValue({})
+    vi.spyOn(fmConfigApi, 'createFlowCateModApi').mockResolvedValue(1)
+    vi.spyOn(fmConfigApi, 'updateFlowCateModApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'createFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'updateFlowInfoApi').mockResolvedValue('')
+    vi.spyOn(fmConfigApi, 'createFlowInfoModApi').mockResolvedValue(1)
+    vi.spyOn(fmConfigApi, 'updateFlowInfoModApi').mockResolvedValue('')
     vi.spyOn(ElMessage, 'success').mockImplementation(mockMessageStub)
     vi.spyOn(ElMessage, 'warning').mockImplementation(mockMessageStub)
   })

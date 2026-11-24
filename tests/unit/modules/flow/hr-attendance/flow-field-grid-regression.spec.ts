@@ -83,25 +83,25 @@ function mockCommonApis() {
   vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({
     wfInstId: 10,
     procInstId: 50
-  } as never)
+  })
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({} as never)
-  vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({} as never)
-  vi.spyOn(hrAttendanceApi, 'getAttenInfoApi').mockResolvedValue({} as never)
+  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
+  vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({})
+  vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({})
+  vi.spyOn(hrAttendanceApi, 'getAttenInfoApi').mockResolvedValue({})
   vi.spyOn(hrAttendanceApi, 'saveAttenApi').mockResolvedValue(10)
-  vi.spyOn(hrAttendanceApi, 'submitAttenApi').mockResolvedValue({ success: true })
-  vi.spyOn(hrAttendanceApi, 'getOvertimeInfoApi').mockResolvedValue({} as never)
+  vi.spyOn(hrAttendanceApi, 'submitAttenApi').mockResolvedValue(10)
+  vi.spyOn(hrAttendanceApi, 'getOvertimeInfoApi').mockResolvedValue({})
   vi.spyOn(hrAttendanceApi, 'saveOvertimeApi').mockResolvedValue(20)
-  vi.spyOn(hrAttendanceApi, 'submitOvertimeApi').mockResolvedValue({ success: true })
-  vi.spyOn(tripApi, 'getTripInfoApi').mockResolvedValue({} as never)
+  vi.spyOn(hrAttendanceApi, 'submitOvertimeApi').mockResolvedValue(20)
+  vi.spyOn(tripApi, 'getTripInfoApi').mockResolvedValue({})
   vi.spyOn(tripApi, 'saveTripApi').mockResolvedValue(10)
-  vi.spyOn(tripApi, 'submitTripApi').mockResolvedValue({ success: true })
-  vi.spyOn(outApi, 'getOutInfoApi').mockResolvedValue({} as never)
+  vi.spyOn(tripApi, 'submitTripApi').mockResolvedValue(10)
+  vi.spyOn(outApi, 'getOutInfoApi').mockResolvedValue({})
   vi.spyOn(outApi, 'saveOutApi').mockResolvedValue(10)
-  vi.spyOn(outApi, 'submitOutApi').mockResolvedValue({ success: true })
+  vi.spyOn(outApi, 'submitOutApi').mockResolvedValue(10)
 }
 
 beforeEach(() => {
@@ -112,33 +112,31 @@ beforeEach(() => {
 })
 
 /** 新建态挂载（isFormEdit=true，插槽内可编辑控件才会渲染） */
-function mountView(comp: Component): VueWrapper {
+function mountView<T extends Component>(comp: T) {
   useAuthStore().userInfo = CREATOR
   return mount(comp, { global: { plugins: [ElementPlus] } })
 }
 
 /** 按按钮文案查找底部动作栏按钮 */
-function findBtn(wrapper: VueWrapper, text: string) {
+function findBtn(wrapper: { findAll: VueWrapper['findAll'] }, text: string) {
   return wrapper.findAll('button').find((b) => b.text().includes(text))
-}
-
-/** 取视图 script setup 暴露的 reactive form（各视图字段类型不同，统一按索引签名断言） */
-function formOf(wrapper: VueWrapper): Record<string, unknown> {
-  return (wrapper.vm as unknown as { form: Record<string, unknown> }).form
 }
 
 /**
  * 门禁接线回归（4 视图共用）：对每个 FlowFieldGrid 逐个 $emit('change', 'wfTitle', v)，
  * 断言 form.wfTitle 被原地更新。修复前视图无 @change 监听，该断言必然失败。
  */
-async function expectGateWiring(wrapper: VueWrapper) {
+async function expectGateWiring(wrapper: {
+  findAllComponents: VueWrapper['findAllComponents']
+  vm: { form: { wfTitle?: string } }
+}) {
   const grids = wrapper.findAllComponents(FlowFieldGrid)
   expect(grids.length).toBe(2)
   for (const grid of grids) {
     grid.vm.$emit('change', 'wfTitle', '门禁回归值')
   }
   await flushPromises()
-  expect(formOf(wrapper).wfTitle).toBe('门禁回归值')
+  expect(wrapper.vm.form.wfTitle).toBe('门禁回归值')
 }
 
 /* ------------------------------------------------------------------ */
@@ -154,14 +152,14 @@ describe('AttendanceUnusualView.vue 门禁回归（T-0053）', () => {
     expect(textarea.exists()).toBe(true)
     await textarea.setValue('插槽真实输入-未打卡原因')
 
-    expect(formOf(wrapper).clockReason).toBe('插槽真实输入-未打卡原因')
+    expect(wrapper.vm.form.clockReason).toBe('插槽真实输入-未打卡原因')
   })
 
   it('保存载荷生效：clockReason 经 saveAttenApi 的 attenAllege.clockReason 传出', async () => {
     const wrapper = mountView(AttendanceUnusualView)
     await flushPromises()
 
-    const form = formOf(wrapper)
+    const form = wrapper.vm.form
     // 保存前需满足 clockDate → clockType 必填校验（旧 onSave validateForm :521,548）
     form.clockDate = '2026-11-10'
     form.clockType = '1'
@@ -198,7 +196,7 @@ describe('OutApplyView.vue 门禁回归（T-0053）', () => {
     expect(textarea.exists()).toBe(true)
     await textarea.setValue('插槽真实输入-外出事由')
 
-    expect(formOf(wrapper).outReason).toBe('插槽真实输入-外出事由')
+    expect(wrapper.vm.form.outReason).toBe('插槽真实输入-外出事由')
   })
 
   it('保存载荷生效：outReason 经 saveOutApi 载荷顶层 outReason 传出', async () => {
@@ -206,7 +204,7 @@ describe('OutApplyView.vue 门禁回归（T-0053）', () => {
     await flushPromises()
 
     await wrapper.find('.el-textarea__inner').setValue('保存载荷-外出事由')
-    expect(formOf(wrapper).outReason).toBe('保存载荷-外出事由')
+    expect(wrapper.vm.form.outReason).toBe('保存载荷-外出事由')
 
     await findBtn(wrapper, '保存')!.trigger('click')
     await flushPromises()
@@ -236,7 +234,7 @@ describe('WorkOvertimeView.vue 门禁回归（T-0053）', () => {
     expect(textarea.exists()).toBe(true)
     await textarea.setValue('插槽真实输入-加班事由')
 
-    expect(formOf(wrapper).workReason).toBe('插槽真实输入-加班事由')
+    expect(wrapper.vm.form.workReason).toBe('插槽真实输入-加班事由')
   })
 
   it('保存载荷生效：workReason 经 saveOvertimeApi 的 overtime.workReason 传出', async () => {
@@ -244,7 +242,7 @@ describe('WorkOvertimeView.vue 门禁回归（T-0053）', () => {
     await flushPromises()
 
     await wrapper.find('.el-textarea__inner').setValue('保存载荷-加班事由')
-    expect(formOf(wrapper).workReason).toBe('保存载荷-加班事由')
+    expect(wrapper.vm.form.workReason).toBe('保存载荷-加班事由')
 
     await findBtn(wrapper, '保存')!.trigger('click')
     await flushPromises()
@@ -274,7 +272,7 @@ describe('WorkTravelApplyView.vue 门禁回归（T-0053）', () => {
     expect(textarea.exists()).toBe(true)
     await textarea.setValue('插槽真实输入-出差事由')
 
-    expect(formOf(wrapper).tripReason).toBe('插槽真实输入-出差事由')
+    expect(wrapper.vm.form.tripReason).toBe('插槽真实输入-出差事由')
   })
 
   it('保存载荷生效：tripReason 经 saveTripApi 载荷顶层 tripReason 传出', async () => {
@@ -282,7 +280,7 @@ describe('WorkTravelApplyView.vue 门禁回归（T-0053）', () => {
     await flushPromises()
 
     await wrapper.find('.el-textarea__inner').setValue('保存载荷-出差事由')
-    expect(formOf(wrapper).tripReason).toBe('保存载荷-出差事由')
+    expect(wrapper.vm.form.tripReason).toBe('保存载荷-出差事由')
 
     await findBtn(wrapper, '保存')!.trigger('click')
     await flushPromises()

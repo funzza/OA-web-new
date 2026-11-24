@@ -339,6 +339,8 @@ watch(
     void init()
   }
 )
+
+defineExpose({ form, carTypeOptions, publicTransportOptions })
 </script>
 
 <style scoped lang="scss">

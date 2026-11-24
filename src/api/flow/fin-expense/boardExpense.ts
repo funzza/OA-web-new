@@ -92,8 +92,10 @@ export interface BoardExpenseSavePayload {
  * 获取酒店签单审批详情
  * GET /busi/boardExpense/info?wfInstId=
  * 旧前端 BoardExpense.vue:632
+ * @backend-debt(BD-350) BoardExpenseController 全部端点缺权限注解且按 wfInstId 裸读无参与人/租户隔离
+ * @security-debt(SEC-350) 专项费用审批 8 大流程控制器 25 个端点全裸无权限注解
  */
-export function getBoardExpenseApi(wfInstId: number | string) {
+export function getBoardExpenseApi(wfInstId: number | string): Promise<BoardExpenseDetailResponse> {
   return http.get<BoardExpenseDetailResponse>('/busi/boardExpense/info', { wfInstId })
 }
 
@@ -101,8 +103,17 @@ export function getBoardExpenseApi(wfInstId: number | string) {
  * 保存酒店签单审批
  * POST /busi/boardExpense/save
  * 旧前端 BoardExpense.vue:712
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户且全删重插附件
+ * @backend-debt(BD-353) 日期字段需转毫秒时间戳、跨调项目详情回填且内置 Gson 序列化业务快照
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 附件更新采用先删后插非幂等模式
+ * @backend-debt(BD-010) Service 内联 new Gson().toJson 序列化快照
+ * @backend-debt(BD-011) mealDate 提交要求毫秒时间戳
+ * @security-debt(SEC-350) POST /busi/boardExpense/save 缺失权限注解
  */
-export function saveBoardExpenseApi(payload: BoardExpenseSavePayload) {
+export function saveBoardExpenseApi(
+  payload: BoardExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/boardExpense/save', payload)
 }
 
@@ -110,7 +121,12 @@ export function saveBoardExpenseApi(payload: BoardExpenseSavePayload) {
  * 提交酒店签单审批
  * POST /busi/boardExpense/submit
  * 旧前端 BoardExpense.vue:756
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户且缺失权限注解
+ * @backend-debt(BD-353) mealDate 提交要求毫秒时间戳且依赖前端剥离 applyDate
+ * @security-debt(SEC-350) POST /busi/boardExpense/submit 缺失权限注解
  */
-export function submitBoardExpenseApi(payload: BoardExpenseSavePayload) {
+export function submitBoardExpenseApi(
+  payload: BoardExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/boardExpense/submit', payload)
 }

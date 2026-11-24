@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
+import { createMockUserInfo } from '../../../helpers'
 import ReimburseApplyView from '@/modules/flow/reimburse/views/ReimburseApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
 import * as reimburseApi from '@/api/flow/reimburse'
@@ -9,11 +10,6 @@ import * as buildApi from '@/api/project/build'
 import * as instApi from '@/api/flow/inst'
 import * as fileApi from '@/api/file'
 import { http } from '@/core/http'
-import type { ReimburseFormModel } from '@/modules/flow/reimburse/types'
-
-interface ReimburseApplyVm {
-  form: ReimburseFormModel
-}
 
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
@@ -31,13 +27,13 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1'
-    } as never
+    })
 
     vi.spyOn(reimburseApi, 'getTaxpayerSelectListApi').mockResolvedValue([
       { identificationId: 1, taxNumber: '91350000', nameView: '宏发路桥集团' }
@@ -83,7 +79,7 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
       pages: 0
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
     vi.spyOn(reimburseApi, 'saveReimburseApi').mockResolvedValue({
       wfInstId: 123,
       wfTitle: '测试流程'
@@ -98,7 +94,7 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('费用报销审批')
-    const vm = wrapper.vm as unknown as ReimburseApplyVm
+    const vm = wrapper.vm
     expect(vm.form.applyManName).toBe('张三')
     expect(vm.form.orgName).toBe('财务部')
     expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -192,7 +188,7 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     expect(updateBtn.exists()).toBe(true)
 
     // 点击更正账户
-    const updateSpy = vi.spyOn(reimburseApi, 'updateReimburseAccountApi').mockResolvedValue({})
+    const updateSpy = vi.spyOn(reimburseApi, 'updateReimburseAccountApi').mockResolvedValue('')
     await updateBtn.trigger('click')
     await flushPromises()
     // 因 accountNumber 为空拦截
@@ -215,7 +211,7 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     projectDialog.vm.$emit('confirm', { projectId: 'P99', projectName: '漳州跨海大桥' })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ReimburseApplyVm
+    const vm = wrapper.vm
     expect(vm.form.projectId).toBe('P99')
     expect(vm.form.projectName).toBe('漳州跨海大桥')
   })
@@ -372,7 +368,7 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ReimburseApplyVm
+    const vm = wrapper.vm
     expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(Reflect.get(vm.form, 'manualVerificationRequired')).toBeUndefined()
     expect(instApi.pageProcTaskLogApi).toHaveBeenCalledWith({
@@ -434,12 +430,7 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ReimburseApplyVm & {
-      reimbursementItems: unknown[]
-      attaches: unknown[]
-      taskLogList: unknown[]
-      init: () => Promise<void>
-    }
+    const vm = wrapper.vm
     expect(vm.form.wfInstId).toBe(888)
     expect(vm.form.remark).toBe('旧备注')
     expect(vm.reimbursementItems).toHaveLength(1)

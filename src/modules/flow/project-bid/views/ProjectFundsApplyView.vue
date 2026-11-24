@@ -124,6 +124,8 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
     maxlength: 256
   }
 ])
+
+defineExpose({ form, attachs })
 </script>
 
 <template>

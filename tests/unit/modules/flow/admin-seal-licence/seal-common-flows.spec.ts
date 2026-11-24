@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { reactive } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessage } from 'element-plus'
+import { mockElMessageBoxAlert } from '../../../../helpers/element-plus'
 import UseCachetApplyView from '@/modules/flow/admin-seal-licence/views/UseCachetApplyView.vue'
 import ProjectSealUseView from '@/modules/flow/admin-seal-licence/views/ProjectSealUseView.vue'
 import ContractCachetApplyView from '@/modules/flow/admin-seal-licence/views/ContractCachetApplyView.vue'
@@ -63,24 +64,18 @@ const CREATOR: UserInfo = {
   userType: 3
 }
 
-interface FormVm {
-  form: SealUseFormData & PccRecordFormData
-}
-
 function setupCreator() {
   const authStore = useAuthStore()
   authStore.userInfo = { ...CREATOR }
 }
 
-function mountView(component: unknown): VueWrapper {
-  return mount(component as never, { global: { plugins: [ElementPlus] } })
-}
+const mountOptions = { global: { plugins: [ElementPlus] } }
 
-function findButton(wrapper: VueWrapper, text: string) {
+function findButton(wrapper: Pick<VueWrapper, 'findAll'>, text: string) {
   return wrapper.findAll('button').find((btn) => btn.text().includes(text))
 }
 
-async function clickButton(wrapper: VueWrapper, text: string) {
+async function clickButton(wrapper: Pick<VueWrapper, 'findAll'>, text: string) {
   const btn = findButton(wrapper, text)
   expect(btn).toBeDefined()
   await btn!.trigger('click')
@@ -101,10 +96,10 @@ beforeEach(() => {
   // 印章类三件套
   vi.spyOn(sealApi, 'getSealUseInfoApi').mockResolvedValue({})
   vi.spyOn(sealApi, 'saveSealUseApi').mockResolvedValue(888)
-  vi.spyOn(sealApi, 'submitSealUseApi').mockResolvedValue({})
+  vi.spyOn(sealApi, 'submitSealUseApi').mockResolvedValue(888)
   vi.spyOn(sealApi, 'getPccrecordInfoApi').mockResolvedValue({})
   vi.spyOn(sealApi, 'savePccrecordApi').mockResolvedValue(999)
-  vi.spyOn(sealApi, 'submitPccrecordApi').mockResolvedValue({})
+  vi.spyOn(sealApi, 'submitPccrecordApi').mockResolvedValue(999)
   // 项目选单两端点
   vi.spyOn(sealApi, 'pageProjectAndBidApi').mockResolvedValue({
     list: [],
@@ -522,7 +517,7 @@ describe('sealCommon 纯函数：详情回填', () => {
 
 describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
   it('新建态：渲染公章使用申请单大标题、填写中徽标、公章名称多选与打印按钮', async () => {
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
     expect(wrapper.text()).toContain('公章使用申请单')
@@ -536,14 +531,14 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
     // 旧打印按钮启用：canPrint=true
     expect(findButton(wrapper, '打印')).toBeDefined()
     // 新建态默认值
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     expect(vm.form.isHide).toBe('0')
     expect(vm.form.applyManName).toBe('张三')
     expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('保存不执行任何校验，载荷携带 wfCode/isHide 且删除展示字段', async () => {
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
     await clickButton(wrapper, '保存')
@@ -557,12 +552,12 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
     expect(payload.sealUse.isSelfSupportingProject).toBe(0)
     expect(payload.wfBaseMsg.isHide).toBe('0')
     // 保存成功后回写 wfInstId
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     expect(vm.form.wfInstId).toBe('888')
   })
 
   it('提交拦截：公章名称为空时提示且不发起提交', async () => {
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
     const warningSpy = vi.spyOn(ElMessage, 'warning')
@@ -574,7 +569,7 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
 
   it('合作项目分支：项目区渲染、标题拼接与 isProject 置位', async () => {
     routeQuery.wfId = String(SEAL_USE_WF_BRANCH_IDS.cooperativeProject)
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
     // 关联项目区渲染（旧 :80、:92）
@@ -586,7 +581,7 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
     expect(warningSpy).toHaveBeenCalledWith('请选择项目！')
     expect(sealApi.submitSealUseApi).not.toHaveBeenCalled()
 
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     vm.form.projectName = '福厦高铁'
     vm.form.bidId = 'B1'
     vm.form.useDesc = '工程合同签署'
@@ -605,13 +600,13 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
 
   it('合同用章分支：大标题切换且非项目分支清空关联项目字段', async () => {
     routeQuery.wfId = String(SEAL_USE_WF_BRANCH_IDS.contractSeal)
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
     expect(wrapper.text()).toContain('合同用章申请单')
     expect(wrapper.text()).not.toContain('关联项目名称')
 
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     vm.form.useDesc = '工程合同签署'
     // 旧 ok 计算在非项目分支清空 bidId/projectName/projectCode
     vm.form.projectName = '福厦高铁'
@@ -649,10 +644,10 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
       sealDescs: ['5', '6']
     })
 
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     expect(vm.form.wfTitle).toBe('张三_福厦高铁_合作项目公章使用申请')
     expect(vm.form.sealDescs).toEqual(['5', '6'])
     expect(vm.form.isProjectName).toBe('是')
@@ -662,7 +657,7 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
 
   it('项目选单走 BuildModal 端点（POST /project/build/page，flag=6）', async () => {
     routeQuery.wfId = String(SEAL_USE_WF_BRANCH_IDS.cooperativeProject)
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
 
     await wrapper.find('.sel-input').trigger('click')
@@ -685,7 +680,7 @@ describe('公章使用申请视图 (UseCachetApplyView.vue)', () => {
 
 describe('项目章使用申请视图 (ProjectSealUseView.vue)', () => {
   it('新建态：项目章使用申请单标题、无打印按钮、公章名称行不渲染', async () => {
-    const wrapper = mountView(ProjectSealUseView)
+    const wrapper = mount(ProjectSealUseView, mountOptions)
     await flushPromises()
 
     expect(wrapper.text()).toContain('项目章使用申请单')
@@ -696,13 +691,13 @@ describe('项目章使用申请视图 (ProjectSealUseView.vue)', () => {
     expect(wrapper.text()).not.toContain('公章名称')
     // 是否与项目关联默认「是」
     expect(wrapper.text()).toContain('是否与项目关联')
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     expect(vm.form.isProject).toBe('1')
     expect(vm.form.sealDescs).toEqual([5])
   })
 
   it('保存载荷：wfCode=projectSealUse 且 wfBaseMsg 不含 isHide', async () => {
-    const wrapper = mountView(ProjectSealUseView)
+    const wrapper = mount(ProjectSealUseView, mountOptions)
     await flushPromises()
 
     await clickButton(wrapper, '保存')
@@ -714,12 +709,12 @@ describe('项目章使用申请视图 (ProjectSealUseView.vue)', () => {
   })
 
   it('isProject 置否：项目区隐藏且标题改用用途说明拼接', async () => {
-    const wrapper = mountView(ProjectSealUseView)
+    const wrapper = mount(ProjectSealUseView, mountOptions)
     await flushPromises()
 
     expect(wrapper.text()).toContain('关联项目名称')
 
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     vm.form.isProject = '0'
     vm.form.useDesc = '现场检验'
     await flushPromises()
@@ -736,7 +731,7 @@ describe('项目章使用申请视图 (ProjectSealUseView.vue)', () => {
   })
 
   it('提交校验：isProject=1 未选项目提示请选择项目', async () => {
-    const wrapper = mountView(ProjectSealUseView)
+    const wrapper = mount(ProjectSealUseView, mountOptions)
     await flushPromises()
 
     const warningSpy = vi.spyOn(ElMessage, 'warning')
@@ -747,7 +742,7 @@ describe('项目章使用申请视图 (ProjectSealUseView.vue)', () => {
   })
 
   it('项目选单走 CachetProjectModal 端点（POST /project/build/pageProjectAndBid）', async () => {
-    const wrapper = mountView(ProjectSealUseView)
+    const wrapper = mount(ProjectSealUseView, mountOptions)
     await flushPromises()
 
     await wrapper.find('.sel-input').trigger('click')
@@ -769,7 +764,7 @@ describe('项目章使用申请视图 (ProjectSealUseView.vue)', () => {
 
 describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', () => {
   it('新建态：双行大标题、用表说明 5 条、申报日期默认今天', async () => {
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
     expect(wrapper.text()).toContain('宏发路桥')
@@ -782,7 +777,7 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
     expect(wrapper.text()).toContain('于2016年2月19日起施行。')
     // 无打印按钮（旧 :16 注释态）
     expect(findButton(wrapper, '打印')).toBeUndefined()
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     expect(String(vm.form.recMan)).toBe('101')
     expect(vm.form.entName).toBe('宏发路桥')
     expect(vm.form.recDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -790,7 +785,7 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
 
   it('路由 branch=1 时范本后缀切换为非合同范本', async () => {
     routeQuery.branch = '1'
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
     expect(wrapper.text()).toContain('(非合同范本)')
@@ -798,11 +793,11 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
   })
 
   it('合同价达到万元阈值且编辑态弹一次性提示', async () => {
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
-    const alertSpy = vi.spyOn(ElMessageBox, 'alert').mockResolvedValue(undefined as never)
-    const vm = wrapper.vm as unknown as FormVm
+    const alertSpy = mockElMessageBoxAlert()
+    const vm = wrapper.vm
 
     vm.form.projectPrice = 10000
     await flushPromises()
@@ -816,7 +811,7 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
   })
 
   it('保存载荷：pccRecord 删除 recDate、wfBaseMsg 不含 isHide', async () => {
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
     await clickButton(wrapper, '保存')
@@ -828,14 +823,14 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
   })
 
   it('提交校验顺序：rules 先行（合同价 is_positive）再校验项目', async () => {
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
     const warningSpy = vi.spyOn(ElMessage, 'warning')
     await clickButton(wrapper, '提交申请')
     expect(warningSpy).toHaveBeenCalledWith('合同价格必须为有效数字')
 
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     vm.form.projectPrice = '100'
     await clickButton(wrapper, '提交申请')
     expect(warningSpy).toHaveBeenCalledWith('项目承包人不能为空')
@@ -859,10 +854,10 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
   })
 
   it('isProject 置否时清空项目字段并隐藏项目名称区', async () => {
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
     vm.form.projectId = 'P1'
     vm.form.projectName = '福厦高铁'
     vm.form.projectPrice = '100'
@@ -879,7 +874,7 @@ describe('合同用章申报审批备案视图 (ContractCachetApplyView.vue)', (
   })
 
   it('项目选单走 BuildModal flag=1 端点', async () => {
-    const wrapper = mountView(ContractCachetApplyView)
+    const wrapper = mount(ContractCachetApplyView, mountOptions)
     await flushPromises()
 
     await wrapper.find('.sel-input').trigger('click')
@@ -1045,9 +1040,9 @@ describe('项目选单对话框组件', () => {
       sealDescs: ['5', '6']
     })
 
-    const wrapper = mountView(UseCachetApplyView)
+    const wrapper = mount(UseCachetApplyView, mountOptions)
     await flushPromises()
-    const vm = wrapper.vm as unknown as FormVm
+    const vm = wrapper.vm
 
     // isHide / isProject 归一化为字符串，且修改 useDesc 并保存时标题保留原申请人“王五”而非当前登录人“张三”
     expect(vm.form.isHide).toBe('1')

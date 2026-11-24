@@ -8,6 +8,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { captureLastApiPayload, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import FlowTacheView from '@/modules/flow/engine-manage/views/FlowTacheView.vue'
 import TacheEditDialog from '@/modules/flow/engine-manage/components/TacheEditDialog.vue'
 import TacheSelectorDialog from '@/modules/flow/engine-manage/components/TacheSelectorDialog.vue'
@@ -82,17 +83,17 @@ describe('流程模板管理与流程图设计器（/flow/procmod、/workflow/wf
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(engineApi, 'addProcModApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'updateProcModApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'deleteProcModApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'enableProcModApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'disableProcModApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'deleteProcModBatchApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'enableProcModBatchApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'disableProcModBatchApi').mockResolvedValue({})
+    vi.spyOn(engineApi, 'addProcModApi').mockResolvedValue(1)
+    vi.spyOn(engineApi, 'updateProcModApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteProcModApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'enableProcModApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'disableProcModApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteProcModBatchApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'enableProcModBatchApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'disableProcModBatchApi').mockResolvedValue('')
     vi.spyOn(engineApi, 'getProcModDetailApi').mockResolvedValue(validDiagram)
     vi.spyOn(engineApi, 'getProcModDetailByWfIdApi').mockResolvedValue(validDiagram)
-    vi.spyOn(engineApi, 'saveProcModDetailApi').mockResolvedValue({})
+    vi.spyOn(engineApi, 'saveProcModDetailApi').mockResolvedValue('')
     vi.spyOn(engineApi, 'pageTacheApi').mockResolvedValue({
       list: [{ tacheId: 88, tacheName: '测试环节', tacheDesc: '环节简介', tacheType: 2, state: 1 }],
       total: 1,
@@ -101,11 +102,11 @@ describe('流程模板管理与流程图设计器（/flow/procmod、/workflow/wf
       pages: 1
     })
 
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({ value: '条件A' } as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue(
+      Object.assign('confirm' as const, { value: '条件A', action: 'confirm' as const })
+    )
+    mockElMessage()
   })
 
   /** 挂载模板列表主视图 */
@@ -482,8 +483,7 @@ describe('流程模板管理与流程图设计器（/flow/procmod、/workflow/wf
     await flushPromises()
 
     expect(engineApi.saveProcModDetailApi).toHaveBeenCalledTimes(1)
-    const payload = (engineApi.saveProcModDetailApi as unknown as { mock: { calls: unknown[][] } })
-      .mock.calls[0][0] as Record<string, string>
+    const payload = captureLastApiPayload(vi.mocked(engineApi.saveProcModDetailApi))
 
     expect(payload.class).toBe('"go.GraphLinksModel"')
     expect(payload.modelData).toBe(JSON.stringify({ position: '-5 -5' }))
@@ -616,19 +616,17 @@ describe('环节配置（/flow/tache）', () => {
       pageSize: 10,
       pages: 1
     })
-    vi.spyOn(engineApi, 'addTacheApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'updateTacheApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'deleteTacheApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'enableTacheApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'disableTacheApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'deleteTacheBatchApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'enableTacheBatchApi').mockResolvedValue({} as never)
-    vi.spyOn(engineApi, 'disableTacheBatchApi').mockResolvedValue({} as never)
+    vi.spyOn(engineApi, 'addTacheApi').mockResolvedValue(1)
+    vi.spyOn(engineApi, 'updateTacheApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteTacheApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'enableTacheApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'disableTacheApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteTacheBatchApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'enableTacheBatchApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'disableTacheBatchApi').mockResolvedValue('')
 
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   it('列表初始加载参数与渲染', async () => {
@@ -801,7 +799,7 @@ describe('环节配置（/flow/tache）', () => {
     // 取消确认时不调用批量接口
     oaTable.vm.$emit('selection-change', mockTacheList)
     await flushPromises()
-    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel' as never)
+    vi.spyOn(ElMessageBox, 'confirm').mockRejectedValueOnce('cancel')
     const batchDeleteBtn = wrapper
       .findAll('.toolbar-actions button')
       .find((b) => b.text().includes('批量删除'))
@@ -1093,9 +1091,7 @@ function findButton(wrapper: ReturnType<typeof mount>, text: string, scope = '')
 
 /** 切换 el-tabs 页签（经 ElTabs 的 v-model 入口，避免依赖 Element Plus 内部 DOM 结构） */
 async function switchTab(wrapper: ReturnType<typeof mount>, index: number) {
-  const tabs = wrapper.findComponent({ name: 'ElTabs' }) as unknown as {
-    vm: { $emit: (event: string, value: unknown) => void }
-  }
+  const tabs = wrapper.findComponent({ name: 'ElTabs' })
   tabs.vm.$emit('update:modelValue', index)
 }
 
@@ -1107,8 +1103,7 @@ async function setSelectValue(
 ) {
   const select = wrapper
     .findAllComponents({ name: 'ElSelect' })
-    .find((s) => s.props('placeholder') === placeholder) as unknown as
-    { vm: { $emit: (event: string, ...args: unknown[]) => void } } | undefined
+    .find((s) => s.props('placeholder') === placeholder)
   expect(select, `未找到占位符为【${placeholder}】的下拉`).toBeTruthy()
   select!.vm.$emit('update:modelValue', value)
 }
@@ -1117,53 +1112,57 @@ describe('流程应用与环节调度配置（/flow/apply，含 LI-080 无死锁
   beforeEach(() => {
     vi.clearAllMocks()
 
-    vi.spyOn(engineApi, 'listWfInfoApi').mockResolvedValue(mockFlowList as never)
-    vi.spyOn(engineApi, 'listFlowCateApi').mockResolvedValue(mockCateList as never)
-    vi.spyOn(engineApi, 'pageProcAppApi').mockResolvedValue(pageResult(mockAppList) as never)
-    vi.spyOn(engineApi, 'addProcAppApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'updateProcAppApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'deleteProcAppApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'deleteProcAppBatchApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'enableProcAppApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'disableProcAppApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'pageTacheRuleApi').mockResolvedValue(pageResult(mockRuleList) as never)
-    vi.spyOn(engineApi, 'listWfTacheApi').mockResolvedValue(mockTacheList as never)
-    vi.spyOn(engineApi, 'addTacheRuleApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'updateTacheRuleApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'deleteTacheRuleApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'enableTacheRuleApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'disableTacheRuleApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'pageProcModApi').mockResolvedValue(pageResult(applyMockModList) as never)
-    vi.spyOn(engineApi, 'pageStationApi').mockResolvedValue(pageResult(mockStationList) as never)
-    vi.spyOn(engineApi, 'pageVirtualOrgApi').mockResolvedValue(
-      pageResult(applyMockVirtualOrgList) as never
-    )
+    vi.spyOn(engineApi, 'listWfInfoApi').mockResolvedValue(mockFlowList)
+    vi.spyOn(engineApi, 'listFlowCateApi').mockResolvedValue(mockCateList)
+    vi.spyOn(engineApi, 'pageProcAppApi').mockResolvedValue(pageResult(mockAppList))
+    vi.spyOn(engineApi, 'addProcAppApi').mockResolvedValue(1)
+    vi.spyOn(engineApi, 'updateProcAppApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteProcAppApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteProcAppBatchApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'enableProcAppApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'disableProcAppApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'pageTacheRuleApi').mockResolvedValue(pageResult(mockRuleList))
+    vi.spyOn(engineApi, 'listWfTacheApi').mockResolvedValue(mockTacheList)
+    vi.spyOn(engineApi, 'addTacheRuleApi').mockResolvedValue(1)
+    vi.spyOn(engineApi, 'updateTacheRuleApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteTacheRuleApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'enableTacheRuleApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'disableTacheRuleApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'pageProcModApi').mockResolvedValue(pageResult(applyMockModList))
+    vi.spyOn(engineApi, 'pageStationApi').mockResolvedValue(pageResult(mockStationList))
+    vi.spyOn(engineApi, 'pageVirtualOrgApi').mockResolvedValue(pageResult(applyMockVirtualOrgList))
     vi.spyOn(engineApi, 'getFlowGroupApi').mockResolvedValue({
       groupId: 700,
       groupName: '请假一组',
       targetOrgId: 500,
       state: 1
-    } as never)
+    })
     vi.spyOn(engineApi, 'addFlowGroupApi').mockResolvedValue({
       groupId: 701,
       groupName: '请假一组',
       targetOrgId: 500
-    } as never)
-    vi.spyOn(engineApi, 'updateFlowGroupApi').mockResolvedValue(1 as never)
-    vi.spyOn(engineApi, 'addFlowGroupStaffApi').mockResolvedValue({ addedCount: 1 } as never)
+    })
+    vi.spyOn(engineApi, 'updateFlowGroupApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'addFlowGroupStaffApi').mockResolvedValue({
+      addedCount: 1,
+      skippedCount: 0,
+      conflictCount: 0,
+      conflictList: []
+    })
     vi.spyOn(engineApi, 'addFlowGroupStaffByConditionApi').mockResolvedValue({
-      addedCount: 1
-    } as never)
+      addedCount: 1,
+      skippedCount: 0,
+      conflictCount: 0,
+      conflictList: []
+    })
 
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
 
     // 通用组件内部请求（机构树 / 员工选择器），避免未 mock 的接口走真实网络
-    vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([] as never)
-    vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(pageResult([]) as never)
-    vi.spyOn(staffApi, 'pageValidStaffApi').mockResolvedValue(pageResult([]) as never)
+    vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
+    vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(pageResult([]))
+    vi.spyOn(staffApi, 'pageValidStaffApi').mockResolvedValue(pageResult([]))
   })
 
   // ===================== FlowApplyView =====================
@@ -1766,14 +1765,14 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     vi.spyOn(engineApi, 'pageFlowGroupApi').mockResolvedValue(pageOf(mockGroupList, 2))
     vi.spyOn(engineApi, 'getFlowGroupApi').mockResolvedValue(mockGroupList[0])
     vi.spyOn(engineApi, 'addFlowGroupApi').mockResolvedValue({ groupId: 99 })
-    vi.spyOn(engineApi, 'updateFlowGroupApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'deleteFlowGroupApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'stopFlowGroupApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'startFlowGroupApi').mockResolvedValue({})
+    vi.spyOn(engineApi, 'updateFlowGroupApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteFlowGroupApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'stopFlowGroupApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'startFlowGroupApi').mockResolvedValue('')
     vi.spyOn(engineApi, 'pageVirtualOrgApi').mockResolvedValue(pageOf(rgMockVirtualOrgList, 1))
-    vi.spyOn(engineApi, 'addVirtualOrgApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'updateVirtualOrgApi').mockResolvedValue({})
-    vi.spyOn(engineApi, 'deleteVirtualOrgApi').mockResolvedValue({})
+    vi.spyOn(engineApi, 'addVirtualOrgApi').mockResolvedValue({ orgId: 701 })
+    vi.spyOn(engineApi, 'updateVirtualOrgApi').mockResolvedValue('')
+    vi.spyOn(engineApi, 'deleteVirtualOrgApi').mockResolvedValue('')
     vi.spyOn(engineApi, 'pageFlowGroupStaffApi').mockResolvedValue(pageOf(mockStaffList, 2))
     vi.spyOn(engineApi, 'addFlowGroupStaffApi').mockResolvedValue({
       addedCount: 2,
@@ -1787,7 +1786,7 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
       conflictCount: 0,
       conflictList: []
     })
-    vi.spyOn(engineApi, 'removeFlowGroupStaffApi').mockResolvedValue({})
+    vi.spyOn(engineApi, 'removeFlowGroupStaffApi').mockResolvedValue('')
     vi.spyOn(engineApi, 'pageStationApi').mockResolvedValue(
       pageOf([{ stationId: 8, stationName: '会计', fullName: '会计岗' }], 1)
     )
@@ -1802,10 +1801,8 @@ describe('流程规则组管理（/flow/manage/ruleGroup）', () => {
     vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
 
     // ---------- 全局提示 ----------
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessageBoxConfirm()
+    mockElMessage()
   })
 
   // ===================== 纯函数校验 =====================

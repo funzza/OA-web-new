@@ -16,6 +16,11 @@ vi.mock('element-plus', () => ({
   }
 }))
 
+const CONFIRM_RESULT: MessageBoxData = Object.assign('confirm' as const, {
+  value: '',
+  action: 'confirm' as const
+})
+
 describe('流程审批动作统一编排控制器 (useFlowActionController)', () => {
   const navigateBackMock = vi.fn()
 
@@ -119,7 +124,7 @@ describe('流程审批动作统一编排控制器 (useFlowActionController)', ()
 
   it('finishProcess：意见填写完整且无需人工选人时直接完成任务调度', async () => {
     vi.spyOn(flowInstApi, 'checkManTaskApi').mockResolvedValue(false)
-    const finishApiMock = vi.spyOn(flowInstApi, 'finishTaskApi').mockResolvedValue({})
+    const finishApiMock = vi.spyOn(flowInstApi, 'finishTaskApi').mockResolvedValue('')
     const controller = useFlowActionController({ onNavigateBack: navigateBackMock })
 
     const result = await controller.finishProcess({
@@ -138,8 +143,8 @@ describe('流程审批动作统一编排控制器 (useFlowActionController)', ()
   })
 
   it('cancelProcess：确认后调用 cancelProcessApi 并透传 taskId', async () => {
-    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as unknown as MessageBoxData)
-    const cancelApiMock = vi.spyOn(flowInstApi, 'cancelProcessApi').mockResolvedValue({})
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue(CONFIRM_RESULT)
+    const cancelApiMock = vi.spyOn(flowInstApi, 'cancelProcessApi').mockResolvedValue('')
     const controller = useFlowActionController({ onNavigateBack: navigateBackMock })
 
     const result = await controller.cancelProcess(789, '流程撤销理由', 555)
@@ -162,8 +167,8 @@ describe('流程审批动作统一编排控制器 (useFlowActionController)', ()
   })
 
   it('recallProcess：确认后调用 recallProcessApi 并提示返回', async () => {
-    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as unknown as MessageBoxData)
-    const recallApiMock = vi.spyOn(flowInstApi, 'recallProcessApi').mockResolvedValue({})
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue(CONFIRM_RESULT)
+    const recallApiMock = vi.spyOn(flowInstApi, 'recallProcessApi').mockResolvedValue('')
     const controller = useFlowActionController({ onNavigateBack: navigateBackMock })
 
     const result = await controller.recallProcess(321)

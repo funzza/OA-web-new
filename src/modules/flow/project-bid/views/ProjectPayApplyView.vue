@@ -98,6 +98,8 @@ const accountFields = computed<FlowFieldSchema[]>(() => [
   { key: 'bankAddr', label: '开户银行地址', required: true, maxlength: 30 },
   { key: 'bankAccount', label: '银行账号', required: true, maxlength: 30 }
 ])
+
+defineExpose({ form })
 </script>
 
 <template>

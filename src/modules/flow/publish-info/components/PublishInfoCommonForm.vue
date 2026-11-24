@@ -103,6 +103,8 @@ const selectedModName = computed(() => {
   const hit = modList.value.find((item) => String(item.infoModId) === String(infoModId.value))
   return hit?.modName || ''
 })
+
+defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, changeMod })
 </script>
 
 <template>

@@ -21,6 +21,10 @@ import type {
  * 获取中标结果反馈流程详情
  * 路径：GET /busi/bidResult/get，参数 { wfInstId }
  * 对照旧前端 BidResult.vue:888-890
+ * @backend-debt(BD-370) BidResultController 全端点缺权限注解且按 wfInstId 裸读投标报价与控制价
+ * @backend-debt(BD-372) getBidResult 对 lowerRate 乘 100 造成小数/百分比口径漂移且存在 lowerRate/LowerRate 双键及查文件 NPE 风险
+ * @backend-debt(BD-012) lowerRate/LowerRate 大小写双键历史兼容
+ * @security-debt(SEC-370) GET /busi/bidResult/get 缺失权限与参与人校验
  */
 export function getBidResultApi(params: ProjectBidWfInstParams): Promise<BidResultFlowDetail> {
   return http.get<BidResultFlowDetail>('/busi/bidResult/get', params)
@@ -30,6 +34,11 @@ export function getBidResultApi(params: ProjectBidWfInstParams): Promise<BidResu
  * 保存中标结果反馈
  * 路径：POST /busi/bidResult/save
  * 对照旧前端 BidResult.vue:1240；响应 data 为保存后的 wfInstId
+ * @backend-debt(BD-370) doSave 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-372) 附件先全删后重插且 lowerRate 口径与详情不对称
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 附件更新采用先删后插非幂等模式
+ * @security-debt(SEC-370) POST /busi/bidResult/save 注释屏蔽权限注解
  */
 export function saveBidResultApi(payload: ProjectBidFlowPayload): Promise<number | string> {
   return http.post<number | string>('/busi/bidResult/save', payload)
@@ -38,16 +47,21 @@ export function saveBidResultApi(payload: ProjectBidFlowPayload): Promise<number
 /**
  * 提交中标结果反馈（保存并启动流程）
  * 路径：POST /busi/bidResult/submit
- * 对照旧前端 BidResult.vue:1070
+ * 对照旧前端 BidResult.vue:1070；后端 BidResultController.java:58-66 返回 Long wfInstId
+ * @backend-debt(BD-370) doSave 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-372) lowerRate/LowerRate 双键保真透传
+ * @security-debt(SEC-370) POST /busi/bidResult/submit 注释屏蔽权限注解
  */
-export function submitBidResultApi(payload: ProjectBidFlowPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/bidResult/submit', payload)
+export function submitBidResultApi(payload: ProjectBidFlowPayload): Promise<number | string> {
+  return http.post<number | string>('/busi/bidResult/submit', payload)
 }
 
 /**
  * 计算下浮率（投标报价与控制价试算）
  * 路径：GET /busi/bidResult/getLowerRate，参数 { bidPrice, controlPrice }
  * 对照旧前端 BidResult.vue:838-842；响应 data 为下浮率
+ * @backend-debt(BD-372) 独立无鉴权纯算术试算端点，与详情 getBidResult 的 ×100 口径不一致
+ * @security-debt(SEC-370) GET /busi/bidResult/getLowerRate 缺失权限注解
  */
 export function getLowerRateApi(params: LowerRateParams): Promise<number | string> {
   return http.get<number | string>('/busi/bidResult/getLowerRate', params)

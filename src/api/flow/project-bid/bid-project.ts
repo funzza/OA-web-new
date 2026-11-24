@@ -17,6 +17,10 @@ import type { BidProjectFlowDetail, BidProjectSavePayload, ProjectBidWfInstParam
  * 获取投标立项流程详情
  * 路径：GET /busi/bid/getBidByWfInstId，参数 { wfInstId }
  * 对照旧前端 BidProject.vue:819-821
+ * @backend-debt(BD-370) BidController 全部端点缺权限注解且按 wfInstId 裸读商业投标标书与底价
+ * @backend-debt(BD-371) 详情路径命名异构（getBidByWfInstId）、存在错拼字段 ohterFee 且 setDetail 查文件未判空易 NPE
+ * @backend-debt(BD-012) 外付费用字段错拼 ohterFee 须原样保真
+ * @security-debt(SEC-370) GET /busi/bid/getBidByWfInstId 缺失权限与参与人校验
  */
 export function getBidProjectByWfInstIdApi(
   params: ProjectBidWfInstParams
@@ -28,6 +32,11 @@ export function getBidProjectByWfInstIdApi(
  * 保存投标立项
  * 路径：POST /busi/bid/save
  * 对照旧前端 BidProject.vue:1233；响应 data 为保存后的 wfInstId
+ * @backend-debt(BD-370) saveBid 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-371) 资质与附件子表先物理全删再重插且存在错拼字段 ohterFee
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 资质与附件子表先删后插非幂等模式
+ * @security-debt(SEC-370) POST /busi/bid/save 注释屏蔽权限注解
  */
 export function saveBidProjectApi(payload: BidProjectSavePayload): Promise<number | string> {
   return http.post<number | string>('/busi/bid/save', payload)
@@ -36,8 +45,11 @@ export function saveBidProjectApi(payload: BidProjectSavePayload): Promise<numbe
 /**
  * 提交投标立项（保存并启动流程）
  * 路径：POST /busi/bid/submit
- * 对照旧前端 BidProject.vue:1083
+ * 对照旧前端 BidProject.vue:1083；后端 BidController.java:71-79 返回 Long wfInstId
+ * @backend-debt(BD-370) saveBid 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-371) 资质与附件子表先删后插且保留错拼字段 ohterFee
+ * @security-debt(SEC-370) POST /busi/bid/submit 注释屏蔽权限注解
  */
-export function submitBidProjectApi(payload: BidProjectSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/bid/submit', payload)
+export function submitBidProjectApi(payload: BidProjectSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/bid/submit', payload)
 }

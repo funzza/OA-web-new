@@ -13,17 +13,26 @@ import type {
   ReturnToWorkEarlySaveSubmitPayload
 } from './types'
 
-/** 提前返岗标准三件套（info/save/submit） */
+/**
+ * 提前返岗标准三件套（info/save/submit）
+ * @backend-debt(BD-317) ReturnToWorkEarlyApplyController 全端点零权限，详情键非标准 returnToWorkEarlyExtend，查询误用 POST
+ * @security-debt(SEC-315)
+ */
 const returnToWorkEarlyFlowApi: FlowFormApi<
   ReturnToWorkEarlyDetailResponse,
-  ReturnToWorkEarlySaveSubmitPayload
-> = createFlowFormApi<ReturnToWorkEarlyDetailResponse, ReturnToWorkEarlySaveSubmitPayload>(
-  '/busi/returnToWorkEarly'
-)
+  ReturnToWorkEarlySaveSubmitPayload,
+  number | string
+> = createFlowFormApi<
+  ReturnToWorkEarlyDetailResponse,
+  ReturnToWorkEarlySaveSubmitPayload,
+  number | string
+>('/busi/returnToWorkEarly')
 
 /**
  * 获取提前返岗申请信息
  * 路径：GET /busi/returnToWorkEarly/info?wfInstId=...
+ * @backend-debt(BD-317)
+ * @security-debt(SEC-315)
  */
 export function getReturnToWorkEarlyInfoApi(
   wfInstId: number | string
@@ -34,20 +43,22 @@ export function getReturnToWorkEarlyInfoApi(
 /**
  * 保存提前返岗申请
  * 路径：POST /busi/returnToWorkEarly/save
+ * @backend-debt(BD-317)
  */
 export function saveReturnToWorkEarlyApi(
   payload: ReturnToWorkEarlySaveSubmitPayload
-): Promise<unknown> {
+): Promise<number | string> {
   return returnToWorkEarlyFlowApi.save(payload)
 }
 
 /**
  * 提交提前返岗申请（保存并启动流程）
  * 路径：POST /busi/returnToWorkEarly/submit
+ * @backend-debt(BD-317)
  */
 export function submitReturnToWorkEarlyApi(
   payload: ReturnToWorkEarlySaveSubmitPayload
-): Promise<unknown> {
+): Promise<number | string> {
   return returnToWorkEarlyFlowApi.submit(payload)
 }
 
@@ -55,6 +66,7 @@ export function submitReturnToWorkEarlyApi(
  * 获取可关联的外出流程列表
  * 路径：POST /busi/returnToWorkEarly/getRelevanceFlowByOut（空 body）
  * 对照旧前端：ReturnToWorkEarlyApply.vue:819
+ * @backend-debt(BD-317)
  */
 export function getRelevanceFlowByOutApi(): Promise<ReturnEarlyRelevanceFlowItem[]> {
   return http.post<ReturnEarlyRelevanceFlowItem[]>(
@@ -67,6 +79,7 @@ export function getRelevanceFlowByOutApi(): Promise<ReturnEarlyRelevanceFlowItem
  * 获取可关联的出差流程列表
  * 路径：POST /busi/returnToWorkEarly/getRelevanceFlowByTrip（空 body）
  * 对照旧前端：ReturnToWorkEarlyApply.vue:824
+ * @backend-debt(BD-317)
  */
 export function getRelevanceFlowByTripApi(): Promise<ReturnEarlyRelevanceFlowItem[]> {
   return http.post<ReturnEarlyRelevanceFlowItem[]>(

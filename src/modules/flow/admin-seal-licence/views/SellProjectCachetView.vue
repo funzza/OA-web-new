@@ -152,6 +152,14 @@ const inAccountFields: FlowFieldSchema[] = [
     placeholder: '请输入转入开户行'
   }
 ]
+
+defineExpose({
+  form,
+  contractPriceTipVisible,
+  isProjectContract,
+  formTitle,
+  handleContractTypeChange
+})
 </script>
 
 <template>

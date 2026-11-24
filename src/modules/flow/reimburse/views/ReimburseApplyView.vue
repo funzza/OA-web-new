@@ -338,6 +338,8 @@ watch(
   () => [route.query.wfInstId, route.query.wfId, route.query.isH, route.query.taskId],
   () => void init()
 )
+
+defineExpose({ form, reimbursementItems, attaches, taskLogList, init })
 </script>
 
 <style scoped lang="scss">

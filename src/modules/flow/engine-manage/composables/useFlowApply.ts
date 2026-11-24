@@ -39,7 +39,6 @@ import {
   pageVirtualOrgApi,
   updateFlowGroupApi,
   updateProcAppApi,
-  type FlowGroupItem,
   type FlowGroupSavePayload,
   type ProcAppItem,
   type ProcAppSavePayload,
@@ -351,10 +350,10 @@ export function useProcAppRuleGroup() {
       orgId = ruleGroupForm.targetOrgId ?? 0
     } else {
       // 新建规则组（旧 :453-464）
-      const created = (await addFlowGroupApi({
+      const created = await addFlowGroupApi({
         ...ruleGroupForm,
         wfId
-      } as FlowGroupSavePayload)) as FlowGroupItem | null
+      } as FlowGroupSavePayload)
       groupId = created?.groupId
       if (!groupId) {
         throw new Error('规则组创建失败')

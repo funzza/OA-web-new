@@ -7,6 +7,9 @@
  * 说明：/project/build/page 与 listRegistrant 已由 @/api/project/build 提供（只读复用），
  * 本文件仅补充旧 CachetProjectModal 专用的 pageProjectAndBid 端点。
  * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）
+ *
+ * @backend-debt(BD-285)
+ * @security-debt(SEC-281)
  */
 
 import { http } from '@/core/http'

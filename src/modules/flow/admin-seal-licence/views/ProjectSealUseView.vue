@@ -108,6 +108,8 @@ const sealFields = computed<FlowFieldSchema[]>(() => [
 function handleFormUpdate(next: Partial<SealUseFormData>) {
   Object.assign(form, next)
 }
+
+defineExpose({ form })
 </script>
 
 <template>

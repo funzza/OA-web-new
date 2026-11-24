@@ -11,7 +11,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessageBox } from 'element-plus'
+import { createMockUserInfo, mockElMessageBoxConfirm } from '../../../helpers'
 import FlowNewView from '@/modules/flow/center/views/FlowNewView.vue'
 import FlowNewModView from '@/modules/flow/center/views/FlowNewModView.vue'
 import FlowCenterListView from '@/modules/flow/center/views/FlowCenterListView.vue'
@@ -140,8 +141,8 @@ describe('FlowCenterListView.vue 五合一列表与批量操作', () => {
       total: 2,
       pages: 1
     })
-    const batchSpy = vi.spyOn(centerApi, 'finishTaskBatchApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+    const batchSpy = vi.spyOn(centerApi, 'finishTaskBatchApi').mockResolvedValue('')
+    mockElMessageBoxConfirm()
 
     const wrapper = mount(FlowCenterListView, {
       global: { plugins: [ElementPlus] }
@@ -180,11 +181,10 @@ describe('FlowCenterListView.vue 五合一列表与批量操作', () => {
       total: 2,
       pages: 1
     })
-    const batchSpy = vi.spyOn(centerApi, 'finishTaskBatchApi').mockResolvedValue({})
-    vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue({
-      action: 'confirm',
-      value: '同意报销'
-    } as unknown as MessageBoxData)
+    const batchSpy = vi.spyOn(centerApi, 'finishTaskBatchApi').mockResolvedValue('')
+    vi.spyOn(ElMessageBox, 'prompt').mockResolvedValue(
+      Object.assign('confirm' as const, { value: '同意报销', action: 'confirm' as const })
+    )
 
     const wrapper = mount(FlowCenterListView, {
       global: { plugins: [ElementPlus] }
@@ -215,7 +215,7 @@ describe('FlowCenterListView.vue 五合一列表与批量操作', () => {
   it('流程监控/查询 (type = 5)：催办勾选过滤与成功后彻底重置状态 (LI-064)', async () => {
     currentRouteState.path = '/flow/control'
     const authStore = useAuthStore()
-    authStore.userInfo = { userId: 999 } as unknown as typeof authStore.userInfo
+    authStore.userInfo = createMockUserInfo({ userId: 999 })
 
     vi.spyOn(centerApi, 'pageProcActApi').mockResolvedValue({
       list: [
@@ -229,7 +229,7 @@ describe('FlowCenterListView.vue 五合一列表与批量操作', () => {
       total: 3,
       pages: 1
     })
-    const urgeSpy = vi.spyOn(instApi, 'urgeTaskApi').mockResolvedValue({})
+    const urgeSpy = vi.spyOn(instApi, 'urgeTaskApi').mockResolvedValue('')
 
     const wrapper = mount(FlowCenterListView, {
       global: { plugins: [ElementPlus] }

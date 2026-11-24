@@ -151,6 +151,8 @@ const displayWfTitle = computed(() => formatWfTitleDisplay(form.wfTitle))
 function onFieldChange(key: string, value: unknown) {
   assignFormField(form, key, value)
 }
+
+defineExpose({ form, saveGoodsList, actionController, switchType })
 </script>
 
 <style scoped lang="scss">

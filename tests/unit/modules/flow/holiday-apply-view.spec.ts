@@ -2,25 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessageBoxConfirm } from '../../../helpers'
 import HolidayApplyView from '@/modules/flow/holiday/views/HolidayApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { StaffDetailInfo } from '@/api/staff'
-import type { HolidayFormData } from '@/modules/flow/holiday/types'
 import * as holidayApi from '@/api/flow/holiday'
 import * as dictApi from '@/api/sys/dict'
 import * as orgApi from '@/api/sys/org'
 import * as staffApi from '@/api/staff'
 import * as instApi from '@/api/flow/inst'
-
-interface HolidayApplyVm {
-  form: HolidayFormData
-  actionController: {
-    selDealManVisible: { value: boolean }
-  }
-  switchType: number
-}
 
 const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
@@ -97,11 +89,11 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
       attachs: []
     })
     vi.spyOn(holidayApi, 'saveHolidayApi').mockResolvedValue(10)
-    vi.spyOn(holidayApi, 'submitHolidayApi').mockResolvedValue({ success: true })
+    vi.spyOn(holidayApi, 'submitHolidayApi').mockResolvedValue(10)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   })
 
   it('新建态：渲染填写中徽标、展示岗位类别选择器与保存/提交按钮', async () => {
@@ -219,7 +211,7 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     routeQuery.tacheCode = 'leaderCheck'
     routeQuery.taskId = '99'
 
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+    mockElMessageBoxConfirm()
 
     const wrapper = mount(HolidayApplyView, {
       global: { plugins: [ElementPlus] }
@@ -266,7 +258,7 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     expect(warningSpy).toHaveBeenCalled()
 
     // 补齐字段后保存
-    const vm = wrapper.vm as unknown as HolidayApplyVm
+    const vm = wrapper.vm
     vm.form.holidayType = '2'
     vm.form.beginDate = '2026-05-11'
     vm.form.beginHour = '08:30时'
@@ -301,7 +293,7 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as HolidayApplyVm
+    const vm = wrapper.vm
     vm.form.holidayType = '2'
     vm.form.beginDate = '2026-05-11'
     vm.form.beginHour = '08:30时'
@@ -344,11 +336,11 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
 
     // 点击流程图
     await tabButtons[1].trigger('click')
-    expect((wrapper.vm as unknown as HolidayApplyVm).switchType).toBe(2)
+    expect(wrapper.vm.switchType).toBe(2)
 
     // 点击流程日志
     await tabButtons[2].trigger('click')
-    expect((wrapper.vm as unknown as HolidayApplyVm).switchType).toBe(3)
+    expect(wrapper.vm.switchType).toBe(3)
   })
 
   it('跨单重置：从详情态切换到新建态时完整清空残留字段与页签状态', async () => {
@@ -369,7 +361,7 @@ describe('请假申请视图组件 (HolidayApplyView.vue)', () => {
     })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as HolidayApplyVm
+    const vm = wrapper.vm
     expect(vm.form.tripReason).toBe('处理私事')
     vm.switchType = 3
 

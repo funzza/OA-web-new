@@ -71,6 +71,8 @@ const progress = computed(() =>
     state: flowState.value
   })
 )
+
+defineExpose({ form })
 </script>
 
 <template>

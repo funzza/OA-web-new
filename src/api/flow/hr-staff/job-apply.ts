@@ -6,7 +6,10 @@
  * - src/views/flow/form/human_resource/JobApply.vue:633（save）
  * - src/views/flow/form/human_resource/JobApply.vue:644（info）
  * - src/views/flow/form/human_resource/JobApply.vue:691（project/detail/get/formInfo）
- * 后端对照：JobApplyController（/busi/jobApply）
+ * 后端对照：StmJobApplyController（/busi/jobApply）
+ *
+ * @backend-debt(BD-330)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
@@ -115,9 +118,9 @@ export function saveJobApplyApi(payload: JobApplySavePayload): Promise<JobApplyS
 
 /**
  * 提交求职申请
- * 路径：POST /busi/jobApply/submit
+ * 路径：POST /busi/jobApply/submit，响应 data 为 wfInstId（StmJobApplyController.java:53-57）
  * 对照旧前端 JobApply.vue:587
  */
-export function submitJobApplyApi(payload: JobApplySavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/jobApply/submit', payload)
+export function submitJobApplyApi(payload: JobApplySavePayload): Promise<JobApplySaveResult> {
+  return http.post<JobApplySaveResult>('/busi/jobApply/submit', payload)
 }

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
 import ResignApplyView from '@/modules/flow/hr-staff/views/ResignApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
@@ -31,17 +32,6 @@ import {
   type ResignExchangeFormKey
 } from '@/modules/flow/hr-staff/composables/resignPure'
 import { formatDateText } from '@/modules/flow/hr-staff/types'
-
-interface ResignApplyVm {
-  form: Record<string, unknown>
-  attach: { fileId: number | string; fileName: string } | null
-  licences: Array<Record<string, unknown>>
-  exchangeForms: Record<string, Record<string, unknown>>
-  opinion: string
-  certExchangeVisible: boolean
-  certFeeExchangeVisible: boolean
-  handoverSummaryVisible: boolean
-}
 
 const routeQuery: Record<string, string> = {}
 
@@ -123,17 +113,17 @@ function setupApiMocks() {
     jobTitleCertificatesEntry: '已交接-职称证',
     functionalDepartmentCertificatesEntry: '已交接-职能部门证书'
   })
-  vi.spyOn(resignApi, 'saveCertExchangeApi').mockResolvedValue(undefined)
-  vi.spyOn(resignApi, 'saveCertFeeExchangeApi').mockResolvedValue(undefined)
-  vi.spyOn(resignApi, 'saveDeptExchangeApi').mockResolvedValue(undefined)
-  vi.spyOn(resignApi, 'saveAdminExchangeApi').mockResolvedValue(undefined)
-  vi.spyOn(resignApi, 'saveFinanceExchangeApi').mockResolvedValue(undefined)
-  vi.spyOn(resignApi, 'saveHrExchangeApi').mockResolvedValue(undefined)
+  vi.spyOn(resignApi, 'saveCertExchangeApi').mockResolvedValue('')
+  vi.spyOn(resignApi, 'saveCertFeeExchangeApi').mockResolvedValue('')
+  vi.spyOn(resignApi, 'saveDeptExchangeApi').mockResolvedValue('')
+  vi.spyOn(resignApi, 'saveAdminExchangeApi').mockResolvedValue('')
+  vi.spyOn(resignApi, 'saveFinanceExchangeApi').mockResolvedValue('')
+  vi.spyOn(resignApi, 'saveHrExchangeApi').mockResolvedValue('')
   vi.spyOn(resignApi, 'getHandoverResApi').mockResolvedValue(createHandoverSummary())
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
     list: [],
     total: 0,
@@ -558,7 +548,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
 
     const wrapper = await mountView()
     await flushPromises()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
 
     expect(resignApi.getResignApplyInfoApi).toHaveBeenCalledWith('10')
     expect(vm.form.hireDate).toBe(formatDateText('2020-03-05'))
@@ -581,7 +571,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     authStore.userInfo = createUser()
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
 
     vm.form.hireDate = '2020-03-05'
     vm.form.expectedDepartureTime = '2026-05-27'
@@ -613,7 +603,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     authStore.userInfo = createUser()
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
     vm.form.hireDate = '2020-03-05'
     vm.form.expectedDepartureTime = '2026-05-27'
     vm.form.cause = '个人原因'
@@ -641,7 +631,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     enterHandoverTache('CertExchange')
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
     const warningSpy = vi.spyOn(ElMessage, 'warning')
 
     const submitBtn = wrapper.findAll('button').find((btn) => btn.text().trim() === '提交')
@@ -696,7 +686,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     enterHandoverTache('CertFeeExchange')
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
     vm.opinion = '同意'
 
     const submitBtn = wrapper.findAll('button').find((btn) => btn.text().trim() === '提交')
@@ -752,7 +742,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
       for (const key of Object.keys(routeQuery)) delete routeQuery[key]
       enterHandoverTache(item.tacheCode)
       const wrapper = await mountView()
-      const vm = wrapper.vm as unknown as ResignApplyVm
+      const vm = wrapper.vm
       vm.opinion = '同意'
 
       const submitBtn = wrapper.findAll('button').find((btn) => btn.text().trim() === '提交')
@@ -796,7 +786,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     routeQuery.isH = '1'
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
 
     const summaryBtn = wrapper.findAll('button').find((btn) => btn.text().includes('交接汇总'))
     expect(summaryBtn).toBeDefined()
@@ -812,7 +802,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     HANDOVER_SUMMARY_GROUPS.forEach((group) => {
       group.fields.forEach((field) => {
         rendered += 1
-        expect(vm.exchangeForms[group.formKey][field.key]).toBe(`汇总-${field.key}`)
+        expect(Reflect.get(vm.exchangeForms[group.formKey], field.key)).toBe(`汇总-${field.key}`)
       })
     })
     expect(rendered).toBe(25)
@@ -828,7 +818,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     ])
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
 
     const fileInput = wrapper.find('input[type="file"]')
     expect(fileInput.exists()).toBe(true)
@@ -854,7 +844,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     authStore.userInfo = createUser()
 
     const wrapper = await mountView()
-    const vm = wrapper.vm as unknown as ResignApplyVm
+    const vm = wrapper.vm
 
     vm.form.haveCertificate = '1'
     vm.licences = [
@@ -876,7 +866,7 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
     expect(wrapper.find('.licence-table').exists()).toBe(false)
 
     // 删除需二次确认
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+    mockElMessageBoxConfirm('confirm')
     vm.form.haveCertificate = '1'
     vm.licences = [
       {

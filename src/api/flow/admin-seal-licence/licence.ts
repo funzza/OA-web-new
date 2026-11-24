@@ -6,6 +6,9 @@
  * - LicenceBackApply.vue:445,518,581,635（/busi/licenceBack、listLendLicences）
  * - LicenceTransferApply.vue:863,875,887（/busi/licenceTransfer 三件套）
  * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）
+ *
+ * @backend-debt(BD-282)
+ * @security-debt(SEC-281)
  */
 
 import { http } from '@/core/http'
@@ -33,20 +36,20 @@ export function getLicenceUseInfoApi(wfInstId: number | string): Promise<Licence
 
 /**
  * 保存证照使用申请
- * 路径：POST /busi/licenceuse/save
+ * 路径：POST /busi/licenceuse/save，响应 data 为 wfInstId（LicenceUseController.java:77-81）
  * 对照旧前端 UseLicenceApply.vue:813（saveLicenceUse）
  */
-export function saveLicenceUseApi(payload: LicenceUseSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/licenceuse/save', payload)
+export function saveLicenceUseApi(payload: LicenceUseSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/licenceuse/save', payload)
 }
 
 /**
  * 提交证照使用申请
- * 路径：POST /busi/licenceuse/submit
+ * 路径：POST /busi/licenceuse/submit，响应 data 为 wfInstId（LicenceUseController.java:89-95）
  * 对照旧前端 UseLicenceApply.vue:801（submitLicenceUse）
  */
-export function submitLicenceUseApi(payload: LicenceUseSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/licenceuse/submit', payload)
+export function submitLicenceUseApi(payload: LicenceUseSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/licenceuse/submit', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -64,20 +67,20 @@ export function getLicenceBackInfoApi(wfInstId: number | string): Promise<Licenc
 
 /**
  * 保存证照归还申请
- * 路径：POST /busi/licenceBack/save
+ * 路径：POST /busi/licenceBack/save，响应 data 为 wfInstId（LicenceBackController.java:49-53）
  * 对照旧前端 LicenceBackApply.vue:635
  */
-export function saveLicenceBackApi(payload: LicenceBackSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/licenceBack/save', payload)
+export function saveLicenceBackApi(payload: LicenceBackSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/licenceBack/save', payload)
 }
 
 /**
  * 提交证照归还申请
- * 路径：POST /busi/licenceBack/submit
+ * 路径：POST /busi/licenceBack/submit，响应 data 为 wfInstId（LicenceBackController.java:61-77）
  * 对照旧前端 LicenceBackApply.vue:581
  */
-export function submitLicenceBackApi(payload: LicenceBackSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/licenceBack/submit', payload)
+export function submitLicenceBackApi(payload: LicenceBackSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/licenceBack/submit', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -97,18 +100,22 @@ export function getLicenceTransferInfoApi(
 
 /**
  * 保存证照转出借调注销申请
- * 路径：POST /busi/licenceTransfer/save
+ * 路径：POST /busi/licenceTransfer/save，响应 data 为 wfInstId（LicenceTransferController.java:21-24）
  * 对照旧前端 LicenceTransferApply.vue:875
  */
-export function saveLicenceTransferApi(payload: LicenceTransferSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/licenceTransfer/save', payload)
+export function saveLicenceTransferApi(
+  payload: LicenceTransferSavePayload
+): Promise<number | string> {
+  return http.post<number | string>('/busi/licenceTransfer/save', payload)
 }
 
 /**
  * 提交证照转出借调注销申请
- * 路径：POST /busi/licenceTransfer/submit
+ * 路径：POST /busi/licenceTransfer/submit，响应 data 为 wfInstId（LicenceTransferController.java:26-29）
  * 对照旧前端 LicenceTransferApply.vue:863
  */
-export function submitLicenceTransferApi(payload: LicenceTransferSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/licenceTransfer/submit', payload)
+export function submitLicenceTransferApi(
+  payload: LicenceTransferSavePayload
+): Promise<number | string> {
+  return http.post<number | string>('/busi/licenceTransfer/submit', payload)
 }

@@ -4,8 +4,11 @@
  * - src/views/flow/form/admin_office/FinancialInvitationApply.vue:645-667,689-716,823-848,850-961
  * - src/views/flow/form/admin_office/StateOutApply.vue:398-417,438-459,518-542,544-603
  * - src/store/modules/flow/form/admin_office/index.js:62-74,119-134
- * 后端对照：FinPayController（/busi/finPay/*）、StayController（/busi/stay/*）
+ * 后端对照：FinPayController（/busi/finPay/*）、StmStayApplyController（/busi/stay/*）
  * 接口契约零改动：调用路径、请求参数、字段名与旧页面逐字一致。
+ *
+ * @backend-debt(BD-267)
+ * @security-debt(SEC-265)
  */
 
 import { http } from '@/core/http'
@@ -86,11 +89,11 @@ export function saveFinPayApi(payload: FinPaySaveSubmitPayload): Promise<number 
 
 /**
  * 提交请款单
- * 路径：POST /busi/finPay/submit
+ * 路径：POST /busi/finPay/submit，响应 data 为 wfInstId（FinPayController.java:57-64）
  * 对照旧 FinancialInvitationApply.vue:925 与 store/modules/flow/form/admin_office/index.js:127-129
  */
-export function submitFinPayApi(payload: FinPaySaveSubmitPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/finPay/submit', payload)
+export function submitFinPayApi(payload: FinPaySaveSubmitPayload): Promise<number | string> {
+  return http.post<number | string>('/busi/finPay/submit', payload)
 }
 
 /* ------------------------------------------------------------------ */
@@ -157,9 +160,9 @@ export function saveStayApi(payload: StaySaveSubmitPayload): Promise<number | st
 
 /**
  * 提交入退宿申请
- * 路径：POST /busi/stay/submit
+ * 路径：POST /busi/stay/submit，响应 data 为 wfInstId（StmStayApplyController.java:29-33）
  * 对照旧 StateOutApply.vue:575 与 store/modules/flow/form/admin_office/index.js:64-66
  */
-export function submitStayApi(payload: StaySaveSubmitPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/stay/submit', payload)
+export function submitStayApi(payload: StaySaveSubmitPayload): Promise<number | string> {
+  return http.post<number | string>('/busi/stay/submit', payload)
 }

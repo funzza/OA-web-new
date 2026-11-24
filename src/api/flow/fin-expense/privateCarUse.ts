@@ -105,8 +105,12 @@ export interface PrivateCarUseSavePayload {
  * 获取私车公用费用审批详情
  * GET /busi/privateCarUse/info?wfInstId=
  * 旧前端 PrivateCarUse.vue:776
+ * @backend-debt(BD-350) PrivateCarUseController 全端点缺权限注解且按 wfInstId 裸读无参与人/租户隔离
+ * @security-debt(SEC-350) 专项费用审批 8 大流程控制器 25 个端点全裸无权限注解
  */
-export function getPrivateCarUseApi(wfInstId: number | string) {
+export function getPrivateCarUseApi(
+  wfInstId: number | string
+): Promise<PrivateCarUseDetailResponse> {
   return http.get<PrivateCarUseDetailResponse>('/busi/privateCarUse/info', { wfInstId })
 }
 
@@ -114,8 +118,16 @@ export function getPrivateCarUseApi(wfInstId: number | string) {
  * 保存私车公用费用审批
  * POST /busi/privateCarUse/save
  * 旧前端 PrivateCarUse.vue:868
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-353) useDate 要求毫秒时间戳且 isProject 采用 1=否/0=是反直觉编码
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 附件更新采用先删后插非幂等模式
+ * @backend-debt(BD-012) isProject 布尔编码与常规约定相反
+ * @security-debt(SEC-350) POST /busi/privateCarUse/save 缺失权限注解
  */
-export function savePrivateCarUseApi(payload: PrivateCarUseSavePayload) {
+export function savePrivateCarUseApi(
+  payload: PrivateCarUseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/privateCarUse/save', payload)
 }
 
@@ -123,7 +135,12 @@ export function savePrivateCarUseApi(payload: PrivateCarUseSavePayload) {
  * 提交私车公用费用审批
  * POST /busi/privateCarUse/submit
  * 旧前端 PrivateCarUse.vue:913
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-353) useDate 要求毫秒时间戳且 isProject 反直觉编码
+ * @security-debt(SEC-350) POST /busi/privateCarUse/submit 缺失权限注解
  */
-export function submitPrivateCarUseApi(payload: PrivateCarUseSavePayload) {
+export function submitPrivateCarUseApi(
+  payload: PrivateCarUseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/privateCarUse/submit', payload)
 }

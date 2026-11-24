@@ -4,6 +4,9 @@
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
  * - sell_manage/ProjectContractCachetApply.vue:616,757,769
  * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）
+ *
+ * @backend-debt(BD-284)
+ * @security-debt(SEC-281)
  */
 
 import { http } from '@/core/http'
@@ -20,18 +23,20 @@ export function getProjectCachetInfoApi(wfInstId: number | string): Promise<Proj
 
 /**
  * 保存南昌县分公司合同用章申报审批备案
- * 路径：POST /sellmanage/projectcachet/save
+ * 路径：POST /sellmanage/projectcachet/save，响应 data 为 wfInstId（StmProjectCachetController.java:41-45）
  * 对照旧前端 ProjectContractCachetApply.vue:769
  */
-export function saveProjectCachetApi(payload: ProjectCachetSavePayload): Promise<unknown> {
-  return http.post<unknown>('/sellmanage/projectcachet/save', payload)
+export function saveProjectCachetApi(payload: ProjectCachetSavePayload): Promise<number | string> {
+  return http.post<number | string>('/sellmanage/projectcachet/save', payload)
 }
 
 /**
  * 提交南昌县分公司合同用章申报审批备案
- * 路径：POST /sellmanage/projectcachet/submit
+ * 路径：POST /sellmanage/projectcachet/submit，响应 data 为 wfInstId（StmProjectCachetController.java:53-57）
  * 对照旧前端 ProjectContractCachetApply.vue:757
  */
-export function submitProjectCachetApi(payload: ProjectCachetSavePayload): Promise<unknown> {
-  return http.post<unknown>('/sellmanage/projectcachet/submit', payload)
+export function submitProjectCachetApi(
+  payload: ProjectCachetSavePayload
+): Promise<number | string> {
+  return http.post<number | string>('/sellmanage/projectcachet/submit', payload)
 }

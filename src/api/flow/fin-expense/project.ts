@@ -56,7 +56,13 @@ export interface BidProjectQueryParams {
  * 分页查询投标与在建项目（含标段）
  * POST /project/build/pageProjectAndBid
  * 旧前端 CachetProjectModal.vue:177
+ * @backend-debt(BD-356) 误用 POST + Map<String,String>、0 权限注解、允许外传 entId 覆写租户，且直接返回裸 PageInfo 与同控制器 /page 外包壳分裂
+ * @backend-debt(BD-005) 分页查询走 POST + 弱 Map 入参
+ * @backend-debt(BD-006) 纯只读列表查询误用 POST 动词
+ * @security-debt(SEC-350) 费用审批单关联项目查询接口缺失权限注解与强制租户锁
  */
-export function pageBidProjectApi(params: BidProjectQueryParams) {
+export function pageBidProjectApi(
+  params: BidProjectQueryParams
+): Promise<PageResult<BidProjectItem>> {
   return http.post<PageResult<BidProjectItem>>('/project/build/pageProjectAndBid', params)
 }

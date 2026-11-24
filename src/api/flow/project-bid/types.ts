@@ -39,8 +39,8 @@ export interface ProjectBidAttachItem extends UploadedFileItem {
 /** 流程表单标准保存/提交载荷 */
 export interface ProjectBidFlowPayload {
   wfBaseMsg: ProjectBidWfBaseMsg
-  attachs?: unknown[]
-  attachList?: unknown[]
+  attachs?: ProjectBidAttachItem[]
+  attachList?: ProjectBidAttachItem[]
   wfInstId?: number | string | null
   wfId?: number | string | null
   wfTitle?: string
@@ -60,6 +60,7 @@ export interface ProjectBidFlowPayload {
   depositTypeName?: string
   isBided?: number | string
   isBidedName?: string
+  bidedOrg?: string
   bidPrice?: number | string
   bidMan?: string
   lowerRate?: number | string
@@ -67,6 +68,9 @@ export interface ProjectBidFlowPayload {
   companyBidPrice?: number | string
   controlPrice?: number | string
   companyLowerRate?: number | string
+  noticeUrl?: string
+  finalOpenDate?: number | string
+  joinOrg?: string
   bidNum?: number | string
   period?: number | string
   bidDate?: number | string
@@ -74,6 +78,7 @@ export interface ProjectBidFlowPayload {
   ownerUnit?: string
   projectOverview?: string
   remark?: string
+  orgName?: string
   deptId?: number | string
   deptName?: string
   reason?: string

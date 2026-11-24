@@ -84,6 +84,8 @@ function onDialogConfirm() {
 function onDialogCancel() {
   dialogVisible.value = false
 }
+
+defineExpose({ dialogVisible })
 </script>
 
 <template>

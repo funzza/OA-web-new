@@ -13,10 +13,6 @@ import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { OrgTreeNode } from '@/api/sys/org'
 import type { PublishInfoDetailData } from '@/api/flow/publish-info'
-import type {
-  PublishInfoFormModel,
-  PublishInfoPlatformOption
-} from '@/modules/flow/publish-info/types'
 import * as publishInfoApi from '@/api/flow/publish-info'
 import * as infoApi from '@/api/info'
 import * as dictApi from '@/api/sys/dict'
@@ -63,19 +59,6 @@ const mockOrgTree: OrgTreeNode[] = [
   }
 ]
 
-interface CommonVm {
-  form: PublishInfoFormModel
-  defWfTitle: string
-  selPlatforms: PublishInfoPlatformOption[]
-  sectionStatus: Record<string, string>
-}
-
-interface RedHeadVm {
-  form: PublishInfoFormModel
-  defWfTitle: string
-  sectionStatus: Record<string, string>
-}
-
 describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -120,7 +103,7 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
       }
     })
     vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({} as PublishInfoDetailData)
-    vi.spyOn(publishInfoApi, 'submitPublishInfoApi').mockResolvedValue({})
+    vi.spyOn(publishInfoApi, 'submitPublishInfoApi').mockResolvedValue(10)
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -129,7 +112,7 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
       pages: 0
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
   })
 
   it('P0-2：直接访问 /flow/news 缺少 bigCate query 时仍兜底 bigCate=1 并拉取新闻类型与推广平台字典', async () => {
@@ -143,7 +126,7 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
     expect(dictApi.getSmDictValByKeyCodeApi).toHaveBeenCalledWith('promPlatform')
 
     const commonWrapper = wrapper.findComponent(PublishInfoCommonForm)
-    const vm = commonWrapper.vm as unknown as CommonVm
+    const vm = commonWrapper.vm
     expect(vm.form.bigCate).toBe('1')
     expect(vm.form.newsType).toBe('1')
     expect(vm.selPlatforms).toEqual([
@@ -171,7 +154,7 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
       global: { plugins: [ElementPlus] }
     })
     await flushPromises()
-    const vm = wrapper.vm as unknown as CommonVm
+    const vm = wrapper.vm
 
     // P2-4：新建未填标题时无双下划线「__」
     expect(vm.defWfTitle).toBe('张三_公司新闻')
@@ -225,7 +208,7 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
     await flushPromises()
 
     const formWrapper = wrapper.findComponent(RedHeadFileForm)
-    const vm = formWrapper.vm as unknown as RedHeadVm
+    const vm = formWrapper.vm
 
     // P2-5：与其余 8 视图统一 eyebrow
     expect(wrapper.text()).toContain('INFORMATION PUBLISH')

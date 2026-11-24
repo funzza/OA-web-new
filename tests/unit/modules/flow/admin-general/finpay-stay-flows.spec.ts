@@ -2,12 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, {
-  ElCheckboxGroup,
-  ElMessage,
-  ElMessageBox,
-  type MessageBoxData
-} from 'element-plus'
+import ElementPlus, { ElCheckboxGroup, ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessage, mockElMessageBoxAlert } from '../../../../helpers/element-plus'
 import FinancialInvitationApplyView from '@/modules/flow/admin-general/views/FinancialInvitationApplyView.vue'
 import StateOutApplyView from '@/modules/flow/admin-general/views/StateOutApplyView.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
@@ -31,14 +27,6 @@ import {
   buildFinPayWfTitle,
   buildStayWfTitle
 } from '@/modules/flow/admin-general/utils/adminGeneralPure'
-
-interface FinPayVm {
-  form: FinPayFormModel
-}
-
-interface StayVm {
-  form: StayFormModel
-}
 
 const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
@@ -289,12 +277,12 @@ describe('行政请款与后勤住宿分片纯函数（finPayStayPure）', () =>
       expect(withAttachType(patched, 2)).toEqual(patched)
 
       // 字符串类型 attachType 也按 Number 归一匹配，已补全项原样返回（引用不变）
-      const strType = {
+      const strType: UploadedFileItem = {
         fileId: 2,
         fileName: 'b.png',
         attachType: '3',
         fileType: 'png'
-      } as unknown as UploadedFileItem
+      }
       expect(withAttachType(strType, 3)).toBe(strType)
     })
 
@@ -349,9 +337,9 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
       attachs: []
     })
     vi.spyOn(adminGeneralApi, 'saveFinPayApi').mockResolvedValue(10)
-    vi.spyOn(adminGeneralApi, 'submitFinPayApi').mockResolvedValue({ success: true })
+    vi.spyOn(adminGeneralApi, 'submitFinPayApi').mockResolvedValue(10)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(ElMessageBox, 'alert').mockResolvedValue('confirm' as unknown as MessageBoxData)
+    mockElMessageBoxAlert()
   })
 
   it('新建态：payType=1 标题为自营项目支付请款单并渲染保存/提交按钮', async () => {
@@ -368,7 +356,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     expect(actionText).toContain('提交申请')
     expect(actionText).not.toContain('回退')
 
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     // 新建态默认值（旧 init :657-663）
     expect(vm.form.applyMan).toBe(101)
     expect(vm.form.applyManName).toBe('张三')
@@ -383,7 +371,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     await flushPromises()
 
     expect(wrapper.find('.form-heading h1').text()).toContain('自营项目管理费用支付请款单')
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     expect(vm.form.wfTitle).toBe('张三_申请金额:  (元)_转出账号名称:  _自营项目管理费用支付请款单')
   })
 
@@ -425,7 +413,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     const wrapper = mountFinPay()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     expect(vm.form.projectName).toBe('测试项目')
     expect(vm.form.projectId).toBe(55)
     expect(vm.form.projectCode).toBe('P-2026-001')
@@ -485,7 +473,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
   })
 
   it('保存草稿：空金额前置拦截防后端 500 NPE（LI-080），填有效金额后载荷形状与旧 initformInfo 一致', async () => {
-    const warningSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    const { warning: warningSpy } = mockElMessage()
     const wrapper = mountFinPay()
     await flushPromises()
 
@@ -496,7 +484,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     expect(warningSpy).toHaveBeenCalledWith('请先填写申请金额后再保存草稿')
     expect(adminGeneralApi.saveFinPayApi).not.toHaveBeenCalled()
 
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     vm.form.depositDisplay = '1000'
     await flushPromises()
 
@@ -523,7 +511,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     const wrapper = mountFinPay()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     vm.form.projectName = '测试项目'
     vm.form.depositDisplay = '1000'
     vm.form.transferAmount = '200'
@@ -552,7 +540,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     const wrapper = mountFinPay()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     const group = wrapper.findComponent(ElCheckboxGroup)
 
     // 勾选第一项：赋值为字符串
@@ -582,7 +570,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
     const wrapper = mountFinPay()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     expect(vm.form.contant).toEqual(['1', '2'])
 
     const group = wrapper.findComponent(ElCheckboxGroup)
@@ -602,7 +590,7 @@ describe('请款单申请视图（FinancialInvitationApplyView.vue）', () => {
 
     const alertSpy = vi.mocked(ElMessageBox.alert)
     alertSpy.mockClear()
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
 
     vm.form.transferAmount = '10000'
     await flushPromises()
@@ -639,7 +627,7 @@ describe('入退宿申请视图（StateOutApplyView.vue）', () => {
       fileInfos: []
     })
     vi.spyOn(adminGeneralApi, 'saveStayApi').mockResolvedValue(20)
-    vi.spyOn(adminGeneralApi, 'submitStayApi').mockResolvedValue({ success: true })
+    vi.spyOn(adminGeneralApi, 'submitStayApi').mockResolvedValue(20)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
   })
 
@@ -654,7 +642,7 @@ describe('入退宿申请视图（StateOutApplyView.vue）', () => {
     expect(actionText).toContain('保存')
     expect(actionText).toContain('提交申请')
 
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     expect(vm.form.applyMan).toBe(101)
     expect(vm.form.applyManName).toBe('张三')
     expect(vm.form.orgName).toBe('技术部')
@@ -707,7 +695,7 @@ describe('入退宿申请视图（StateOutApplyView.vue）', () => {
     const wrapper = mountStay()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     // 第二张 FlowFieldGrid 为入退宿信息字段（首张为流程基础信息）
     const grid = wrapper.findAllComponents(FlowFieldGrid)[1]
 
@@ -750,7 +738,7 @@ describe('入退宿申请视图（StateOutApplyView.vue）', () => {
     const wrapper = mountStay()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     expect(vm.form.stayPerson).toBe('李四')
     expect(vm.form.sex).toBe('1')
     expect(vm.form.sexName).toBe('男')
@@ -787,7 +775,7 @@ describe('入退宿申请视图（StateOutApplyView.vue）', () => {
 
     const wrapper = mountStay()
     await flushPromises()
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
 
     expect(vm.form.sex).toBe('1')
     expect(vm.form.sexName).toBe('男')

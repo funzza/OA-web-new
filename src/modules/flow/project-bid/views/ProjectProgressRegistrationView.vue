@@ -97,6 +97,8 @@ const progressFields = computed<FlowFieldSchema[]>(() => [
     placeholder: '请输入备注说明..'
   }
 ])
+
+defineExpose({ form, projectSelectVisible })
 </script>
 
 <template>

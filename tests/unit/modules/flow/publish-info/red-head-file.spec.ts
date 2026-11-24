@@ -8,6 +8,8 @@ import RedHeadFileForm from '@/modules/flow/publish-info/components/RedHeadFileF
 import RedHeadFileOrgModal from '@/modules/flow/publish-info/components/RedHeadFileOrgModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
+import type { OrgTreeNode } from '@/api/sys/org'
+import { createEmptyPageInfoMock, createMockPageResult } from '../../../../helpers'
 import * as publishInfoApi from '@/api/flow/publish-info'
 import * as infoApi from '@/api/info'
 import * as orgApi from '@/api/sys/org'
@@ -15,32 +17,6 @@ import * as dictApi from '@/api/sys/dict'
 import * as staffApi from '@/api/staff'
 import * as instApi from '@/api/flow/inst'
 import { BOSS_USER_ID } from '@/modules/flow/publish-info/types'
-
-interface RedHeadFormModel {
-  infoTitle?: string
-  applyManName?: string
-  applyMan?: string | number
-  wordId?: string | number
-  word?: string
-  fullWord?: string
-  wfInstId?: string | number
-  infoId?: string | number
-  orgs?: Array<{ orgId: string | number; orgName: string }>
-  receives?: Array<{ userId?: string | number; staffId?: string | number; staffName?: string }>
-  showSelOrgs?: string
-}
-
-interface RedHeadVm {
-  form: RedHeadFormModel
-  wordList: Array<{ text: string; value: string | number }>
-  templateFiles: Array<{ fileName: string; fileId: string | number }>
-  opinion: string
-  switchType: number
-  actionController: {
-    selDealManVisible: { value: boolean }
-    submitting: { value: boolean }
-  }
-}
 
 const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
@@ -51,7 +27,7 @@ vi.mock('vue-router', () => ({
 }))
 
 /** 组织机构树 mock（root 为企业级 orgType=1，子节点为部门 orgType=3） */
-const ORG_TREE = [
+const ORG_TREE: OrgTreeNode[] = [
   {
     orgId: 'root',
     orgType: 1,
@@ -64,8 +40,8 @@ const ORG_TREE = [
 ]
 
 /** 取内层 RedHeadFileForm 组件实例（薄包装视图本身不含表单内部状态） */
-function asVm(wrapper: ReturnType<typeof mount>): RedHeadVm {
-  return wrapper.findComponent(RedHeadFileForm).vm as unknown as RedHeadVm
+function asVm(wrapper: ReturnType<typeof mount>) {
+  return wrapper.findComponent(RedHeadFileForm).vm
 }
 
 describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
@@ -74,42 +50,28 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
     vi.clearAllMocks()
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
-    vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue(ORG_TREE as never)
+    vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue(ORG_TREE)
     vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([])
     vi.spyOn(infoApi, 'getInfoModApi').mockResolvedValue({
       attachs: [{ fileId: 't1', fileName: '红头模板.docx' }],
       infoDetail: '<p>红头文件发布规范正文</p>'
-    } as never)
+    })
     vi.spyOn(infoApi, 'pageOfficialWordApi').mockResolvedValue({
-      pageInfo: {
-        list: [
-          { seqId: 100, word: '红代字A' },
-          { seqId: 200, word: '红代字B' }
-        ]
-      }
-    } as never)
-    vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({} as never)
-    vi.spyOn(publishInfoApi, 'submitPublishInfoApi').mockResolvedValue(undefined as never)
-    vi.spyOn(publishInfoApi, 'generateFullWordApi').mockResolvedValue(null as never)
-    vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
-      list: [],
-      total: 0,
-      pageNo: 1,
-      pageSize: 10,
-      pages: 0
-    } as never)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true } as never)
+      pageInfo: createMockPageResult([
+        { seqId: 100, word: '红代字A' },
+        { seqId: 200, word: '红代字B' }
+      ])
+    })
+    vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue({})
+    vi.spyOn(publishInfoApi, 'submitPublishInfoApi').mockResolvedValue(10)
+    vi.spyOn(publishInfoApi, 'generateFullWordApi').mockResolvedValue(null)
+    vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(createEmptyPageInfoMock())
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true } as never)
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true } as never)
-    vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
-      list: [],
-      total: 0,
-      pageNo: 1,
-      pageSize: 10,
-      pages: 0
-    } as never)
-    vi.spyOn(instApi, 'getRefundableActApi').mockResolvedValue([] as never)
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue(createEmptyPageInfoMock())
+    vi.spyOn(instApi, 'getRefundableActApi').mockResolvedValue([])
   })
 
   it('新建态：渲染表单各区域、机关代字下拉、发文字号提示、模板文件与只读规范正文（覆盖 ①②③）', async () => {
@@ -194,7 +156,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
       ],
       receives: [{ userId: '888', staffId: '777', staffName: '赵六' }],
       fileInfos: [{ fileId: 'f1', fileName: '附件.pdf' }]
-    } as never)
+    })
 
     const wrapper = mount(RedHeadFileFlowView, {
       global: { plugins: [ElementPlus] }
@@ -304,7 +266,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
       orgs: [],
       receives: [],
       fileInfos: []
-    } as never)
+    })
 
     const wrapper = mount(RedHeadFileFlowView, {
       global: { plugins: [ElementPlus] }
@@ -354,7 +316,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
       orgs: [],
       receives: [],
       fileInfos: []
-    } as never)
+    })
 
     const wrapper = mount(RedHeadFileFlowView, {
       global: { plugins: [ElementPlus] }
@@ -384,7 +346,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
       attachs: [{ fileId: 't1', fileName: '红头模板.docx' }],
       infoDetail:
         '<p class="ql-align-center">红头规范正文</p><script>window.__xss=1</script><img src="x" onerror="window.__xss=2" />'
-    } as never)
+    })
 
     routeQuery.wfInstId = '10'
     routeQuery.isH = '1'
@@ -404,7 +366,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
       orgs: [{ orgId: '1', orgName: '部门A' }],
       receives: [{ userId: '888', staffId: '777', staffName: '赵六' }],
       fileInfos: [{ fileId: 'f1', fileName: '附件1.pdf' }]
-    } as never)
+    })
 
     const wrapper = mount(RedHeadFileFlowView, {
       global: { plugins: [ElementPlus] }
@@ -436,7 +398,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
       orgs: [],
       receives: [],
       fileInfos: []
-    } as never)
+    })
     routeQuery.wfInstId = '20'
     await flushPromises()
 
@@ -459,7 +421,7 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
               { orgId: '1', orgType: 3, fullName: '部门A重复', children: [] }
             ]
           }
-        ] as never,
+        ],
         checkedKeys: ['1']
       },
       global: { plugins: [ElementPlus] }

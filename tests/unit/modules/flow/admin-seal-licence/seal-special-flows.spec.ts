@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
+import { mockElMessage } from '../../../../helpers/element-plus'
 import { defineComponent, nextTick, reactive } from 'vue'
 import ProjectCachetApplyView from '@/modules/flow/admin-seal-licence/views/ProjectCachetApplyView.vue'
 import ProjectCachetSubjectReportView from '@/modules/flow/admin-seal-licence/views/ProjectCachetSubjectReportView.vue'
@@ -167,51 +168,6 @@ const sellDetail: ProjectCachetDetail = {
   fileInfos: [{ fileId: 's1', fileName: '备案.pdf' }]
 }
 
-interface LabHarnessVm {
-  form: LabCcFormData
-  attachs: { fileId: string; fileName: string }[]
-  itemService: Array<Record<string, unknown> | number | string>
-  defaultWfTitle: string
-  contractTypeText: string
-  isFormEdit: boolean
-  actionController: {
-    selDealManVisible: { value: boolean }
-    handleStaffConfirmed: (staff: { staffId?: number | string }) => void
-  }
-  handleSave: () => void
-  handleSubmit: () => void
-}
-
-interface SubjectReportHarnessVm {
-  form: SubjectReportFormData
-  attachs: { fileId: string; fileName: string }[]
-  showEdit: boolean
-  searchQuery: string
-  filteredProjectOptions: { text: string; value: string | number }[]
-  subjectOptions: { value: string | number; id: string | number; text: string }[]
-  handleProjectIdChange: (val: string | number | null | undefined) => void
-  handleSubjectIdChange: (val: string | number | null | undefined) => void
-  toggleManualInput: () => void
-  toggleSelectMode: () => void
-  handleSave: () => void
-  handleSubmit: () => void
-}
-
-interface SellHarnessVm {
-  form: ProjectCachetFormData
-  attachs: { fileId: string; fileName: string }[]
-  contractCategoryOptions: { label: string; value: string | number }[]
-  contractPriceTipVisible: boolean
-  outMoneyTipVisible: boolean
-  formTitle: string
-  isProjectContract: boolean
-  typeLabels: Record<string, string>
-  defaultWfTitle: string
-  isFormEdit: boolean
-  handleSave: () => void
-  handleSubmit: () => void
-}
-
 /** 以真实组件上下文挂载 composable（onMounted 正常触发） */
 function mountLabHarness() {
   return mount(
@@ -270,20 +226,20 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     // 接口 Mock（不依赖后端；详情每次返回全新副本，避免跨用例共享同一对象）
     vi.spyOn(sealApi, 'getLabInfoApi').mockImplementation(async () => structuredClone(labDetail))
     vi.spyOn(sealApi, 'saveLabApi').mockResolvedValue('9001')
-    vi.spyOn(sealApi, 'submitLabApi').mockResolvedValue({})
+    vi.spyOn(sealApi, 'submitLabApi').mockResolvedValue('9001')
     vi.spyOn(sealApi, 'getLabDetailListApi').mockImplementation(async () =>
       structuredClone(subjectProjectList)
     )
     vi.spyOn(sealApi, 'getSubjectReportInfoApi').mockImplementation(async () =>
       structuredClone(subjectReportDetail)
     )
-    vi.spyOn(sealApi, 'saveSubjectReportApi').mockResolvedValue({})
-    vi.spyOn(sealApi, 'submitSubjectReportApi').mockResolvedValue({})
+    vi.spyOn(sealApi, 'saveSubjectReportApi').mockResolvedValue('8001')
+    vi.spyOn(sealApi, 'submitSubjectReportApi').mockResolvedValue('8001')
     vi.spyOn(sealApi, 'getProjectCachetInfoApi').mockImplementation(async () =>
       structuredClone(sellDetail)
     )
     vi.spyOn(sealApi, 'saveProjectCachetApi').mockResolvedValue('9501')
-    vi.spyOn(sealApi, 'submitProjectCachetApi').mockResolvedValue({})
+    vi.spyOn(sealApi, 'submitProjectCachetApi').mockResolvedValue('9501')
     // 合同类目字典 contractCategory
     vi.spyOn(dictApi, 'getDictValuesApi').mockResolvedValue([
       { keyValue: '3', valueName: '工程分包合同' },
@@ -291,9 +247,9 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     ])
     // 流程公共弹窗依赖
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -315,9 +271,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({})
     vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({})
     // 消息提示静音（保留调用断言）
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+    mockElMessage()
   })
 
   /* ---------------------------------------------------------------- */
@@ -591,7 +545,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     it('新建态：默认申请人/部门/申请日期与新建标题拼接', async () => {
       const wrapper = mountLabHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
 
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.applyMan).toBe('1001')
@@ -607,7 +561,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.wfInstId = '9001'
       const wrapper = mountLabHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
 
       expect(vm.form.projectName).toBe('南昌县检测项目')
       expect(vm.form.projectLeader).toBe('李四')
@@ -628,7 +582,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.wfInstId = '9001'
       const wrapper = mountLabHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
       vi.mocked(sealApi.getLabInfoApi).mockClear()
 
       // 模拟用户新增勾选 serviceType 5
@@ -658,7 +612,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     it('提交：附件/明细前置校验拦截，补齐后落库', async () => {
       const wrapper = mountLabHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
 
       vm.form.payType = '银行转账'
       vm.form.projectName = '南昌县检测项目'
@@ -696,7 +650,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     it('提交：必填校验按旧顺序给出首个失败文案', async () => {
       const wrapper = mountLabHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
       vm.handleSubmit()
       await flushPromises()
       expect(ElMessage.warning).toHaveBeenCalledWith('支付方式不能为空')
@@ -707,7 +661,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       vi.mocked(instApi.checkManTaskApi).mockResolvedValue(true)
       const wrapper = mountLabHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
 
       vm.form.payType = '银行转账'
       vm.form.projectName = '南昌县检测项目'
@@ -726,7 +680,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       expect(vm.actionController.selDealManVisible.value).toBe(true)
       expect(sealApi.submitLabApi).not.toHaveBeenCalled()
 
-      vm.actionController.handleStaffConfirmed({ staffId: '777' })
+      vm.actionController.handleStaffConfirmed({ staffId: '777', staffName: '审批人' })
       await flushPromises()
       const payload = vi.mocked(sealApi.submitLabApi).mock.calls[0][0]
       expect(payload.wfBaseMsg.nextStaffId).toBe('777')
@@ -743,7 +697,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.wfInstId = '8001'
       const wrapper = mountSubjectReportHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SubjectReportHarnessVm
+      const vm = wrapper.vm
 
       expect(vm.form.projectName).toBe('南昌县道路工程')
       expect(vm.form.subjectId).toBe(62)
@@ -759,7 +713,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     it('项目/科目联动与双模式切换清空', async () => {
       const wrapper = mountSubjectReportHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SubjectReportHarnessVm
+      const vm = wrapper.vm
 
       // 项目变更 → 回填项目名、重建科目、清空已选科目
       vm.handleProjectIdChange(502)
@@ -790,7 +744,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     it('项目下拉搜索过滤', async () => {
       const wrapper = mountSubjectReportHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SubjectReportHarnessVm
+      const vm = wrapper.vm
       expect(vm.filteredProjectOptions.length).toBe(2)
       vm.searchQuery = '九江'
       await nextTick()
@@ -800,7 +754,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
     it('提交：attachList 顶层与 outputTime 时间戳；保存 toast 保持旧文案', async () => {
       const wrapper = mountSubjectReportHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SubjectReportHarnessVm
+      const vm = wrapper.vm
 
       vm.form.projectName = '南昌县道路工程'
       vm.form.client = '南昌县交通局'
@@ -839,7 +793,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.typeContract = '1'
       const wrapper = mountSellHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
 
       expect(vm.isProjectContract).toBe(true)
       expect(vm.formTitle).toBe('工程项目合同用章申报审批备案表')
@@ -857,7 +811,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.typeContract = '2'
       const wrapper = mountSellHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
 
       expect(vm.isProjectContract).toBe(false)
       expect(vm.formTitle).toBe('购销合同用章申报审批备案表')
@@ -878,7 +832,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.wfInstId = '9501'
       const wrapper = mountSellHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
 
       expect(vm.form.projectName).toBe('南昌县分局项目')
       expect(vm.form.contractTypeName).toBe('工程分包合同')
@@ -893,7 +847,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.typeContract = '2'
       const wrapper = mountSellHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
 
       vm.form.contractPrice = 20000
       await nextTick()
@@ -913,7 +867,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.typeContract = '2'
       const wrapper = mountSellHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
 
       vm.form.projectName = '南昌县分局项目'
       vm.form.contractPrice = 500
@@ -949,7 +903,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       routeQuery.typeContract = '1'
       const wrapper = mountSellHarness()
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
       vm.form.projectName = ''
       vm.form.applyCompany = '南昌县分公司'
       vm.form.signatory = '王五'
@@ -1001,7 +955,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
         global: { plugins: [ElementPlus] }
       })
       await flushPromises()
-      const vm = wrapper.vm as unknown as LabHarnessVm
+      const vm = wrapper.vm
 
       await wrapper.find('input#field-projectLeader').setValue('李四')
       expect(vm.form.projectLeader).toBe('李四')
@@ -1033,7 +987,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
       const tabButtons = wrapper.findAll('.form-tabbar button')
       expect(tabButtons.length).toBe(3)
       await tabButtons[2].trigger('click')
-      expect((wrapper.vm as unknown as { switchType: number }).switchType).toBe(3)
+      expect(wrapper.vm.switchType).toBe(3)
     })
   })
 
@@ -1113,7 +1067,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
         global: { plugins: [ElementPlus] }
       })
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm
+      const vm = wrapper.vm
 
       await wrapper.find('input#field-contractPrice').setValue('20000')
       await nextTick()
@@ -1131,9 +1085,7 @@ describe('行政印章与证照类流程：Subagent C 三流程（实验室合�
         global: { plugins: [ElementPlus] }
       })
       await flushPromises()
-      const vm = wrapper.vm as unknown as SellHarnessVm & {
-        handleContractTypeChange: (val: string | number) => void
-      }
+      const vm = wrapper.vm
 
       // 切换合同类目同步更新 contractTypeName
       vm.handleContractTypeChange('4')

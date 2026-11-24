@@ -9,17 +9,27 @@ import { mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { nextTick } from 'vue'
 import VFormJsonRenderer from '@/flow/dynamic-form/VFormJsonRenderer.vue'
-import type { VFormJsonRendererExpose } from './renderer-types'
-import scaffold from './fixtures/kpi-adjustment-v1-scaffold.json'
-import mixed from './fixtures/mixed-v1-style.json'
+import type { VFormDocument } from '@/flow/dynamic-form/types'
+import scaffoldJson from './fixtures/kpi-adjustment-v1-scaffold.json'
+import mixedJson from './fixtures/mixed-v1-style.json'
+
+const scaffold: VFormDocument = scaffoldJson
+const mixed: VFormDocument = {
+  ...mixedJson,
+  formConfig: {
+    ...mixedJson.formConfig,
+    labelPosition: 'right',
+    size: 'small'
+  }
+}
 
 /** 统一挂载工具：wrapper 用于实例内 DOM 断言，避免跨用例 document 串扰 */
-function mountRenderer(formJson: unknown, formData?: Record<string, unknown>) {
+function mountRenderer(formJson: VFormDocument, formData?: Record<string, unknown>) {
   const wrapper = mount(VFormJsonRenderer, {
-    props: { formJson: formJson as never, formData: formData ?? {} },
+    props: { formJson, formData: formData ?? {} },
     global: { plugins: [ElementPlus] }
   })
-  return { wrapper, vm: wrapper.vm as unknown as VFormJsonRendererExpose }
+  return { wrapper, vm: wrapper.vm }
 }
 
 describe('T-0035 渲染器：真实 scaffold 全量渲染（POC DOM 统计口径）', () => {
@@ -226,7 +236,7 @@ describe('T-0035 渲染器：控件引用与禁用通道（本卡修正 POC 缺�
 describe('T-0035 渲染器：formChange 四参广播与公共层加固防回归', () => {
   it('输入期实时 emit (fieldName, newValue, oldValue, formDataModel) 且失焦不重复派发', async () => {
     const wrapper = mount(VFormJsonRenderer, {
-      props: { formJson: scaffold as never, formData: { self_kpi_1_score: '60' } },
+      props: { formJson: scaffold, formData: { self_kpi_1_score: '60' } },
       global: { plugins: [ElementPlus] }
     })
     const textarea = wrapper.find('textarea')
@@ -255,12 +265,12 @@ describe('T-0035 渲染器：formChange 四参广播与公共层加固防回归'
   it('watch(formJson) 重建内部 model 后若 props.formData 非空立即回灌，防止提交锁表后异步重置抹空', async () => {
     const wrapper = mount(VFormJsonRenderer, {
       props: {
-        formJson: scaffold as never,
+        formJson: scaffold,
         formData: { self_kpi_1_score: '85', self_bonus_score: '5' }
       },
       global: { plugins: [ElementPlus] }
     })
-    const vm = wrapper.vm as unknown as VFormJsonRendererExpose
+    const vm = wrapper.vm
     expect(vm.formDataModel['self_kpi_1_score']).toBe('85')
 
     // 模拟锁表切换新 formJson 引用（props.formData 保持不变）

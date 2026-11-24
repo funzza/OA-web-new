@@ -74,6 +74,8 @@ const carFields = computed<FlowFieldSchema[]>(() => [
 function handleFieldUpdate(next: Partial<UseCarFormModel>) {
   Object.assign(form, next)
 }
+
+defineExpose({ form, useTypeList, carList, actionController })
 </script>
 
 <template>

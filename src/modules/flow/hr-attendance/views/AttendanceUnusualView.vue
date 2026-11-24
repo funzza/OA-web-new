@@ -91,6 +91,8 @@ function onFieldChange(key: string, value: unknown) {
     Reflect.set(form, key, value)
   }
 }
+
+defineExpose({ form, attachs, actionController, switchType })
 </script>
 
 <template>

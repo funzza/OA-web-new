@@ -96,8 +96,10 @@ export interface HotelExpenseSavePayload {
  * 获取住宿费月结审批详情
  * GET /busi/hotelExpense/info?wfInstId=
  * 旧前端 HotelExpense.vue:672
+ * @backend-debt(BD-350) HotelExpenseController 全部端点缺权限注解且按 wfInstId 裸读无参与人/租户隔离
+ * @security-debt(SEC-350) 专项费用审批 8 大流程控制器 25 个端点全裸无权限注解
  */
-export function getHotelExpenseApi(wfInstId: number | string) {
+export function getHotelExpenseApi(wfInstId: number | string): Promise<HotelExpenseDetailResponse> {
   return http.get<HotelExpenseDetailResponse>('/busi/hotelExpense/info', { wfInstId })
 }
 
@@ -105,8 +107,16 @@ export function getHotelExpenseApi(wfInstId: number | string) {
  * 保存住宿费月结审批
  * POST /busi/hotelExpense/save
  * 旧前端 HotelExpense.vue:767
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-353) checkInDate/leftDate 要求毫秒时间戳且内联 Gson 序列化快照
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 附件更新采用先删后插非幂等模式
+ * @backend-debt(BD-011) 日期字段提交须转为毫秒时间戳
+ * @security-debt(SEC-350) POST /busi/hotelExpense/save 缺失权限注解
  */
-export function saveHotelExpenseApi(payload: HotelExpenseSavePayload) {
+export function saveHotelExpenseApi(
+  payload: HotelExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/hotelExpense/save', payload)
 }
 
@@ -114,7 +124,12 @@ export function saveHotelExpenseApi(payload: HotelExpenseSavePayload) {
  * 提交住宿费月结审批
  * POST /busi/hotelExpense/submit
  * 旧前端 HotelExpense.vue:813
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-353) 入离店日期提交要求毫秒时间戳
+ * @security-debt(SEC-350) POST /busi/hotelExpense/submit 缺失权限注解
  */
-export function submitHotelExpenseApi(payload: HotelExpenseSavePayload) {
+export function submitHotelExpenseApi(
+  payload: HotelExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/hotelExpense/submit', payload)
 }

@@ -13,10 +13,6 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { PublishInfoDetailData } from '@/api/flow/publish-info'
-import type {
-  PublishInfoFormModel,
-  PublishInfoPlatformOption
-} from '@/modules/flow/publish-info/types'
 import * as publishInfoApi from '@/api/flow/publish-info'
 import * as infoApi from '@/api/info'
 import * as dictApi from '@/api/sys/dict'
@@ -124,15 +120,6 @@ const editorUser: UserInfo = {
   userType: 3
 }
 
-/** 表单组件内部状态访问（script setup 经实例代理暴露） */
-interface PublishInfoFormVm {
-  form: PublishInfoFormModel
-  defWfTitle: string
-  selPlatforms: PublishInfoPlatformOption[]
-  showTplModal: boolean
-  changeMod: (val: unknown) => Promise<void>
-}
-
 /** 点击指定文案按钮 */
 async function clickButton(wrapper: ReturnType<typeof mount>, text: string) {
   const btn = wrapper.findAll('button').find((item) => item.text().includes(text))
@@ -174,9 +161,9 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
       infoDetail: '<p>模板正文</p>',
       attachs: [{ fileId: 't1', fileName: '模板附件.doc' }]
     })
-    vi.spyOn(infoApi, 'saveInfoModApi').mockResolvedValue({})
+    vi.spyOn(infoApi, 'saveInfoModApi').mockResolvedValue(401)
     vi.spyOn(publishInfoApi, 'getPublishInfoApi').mockResolvedValue(mockDetail)
-    vi.spyOn(publishInfoApi, 'submitPublishInfoApi').mockResolvedValue({})
+    vi.spyOn(publishInfoApi, 'submitPublishInfoApi').mockResolvedValue(10)
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -185,9 +172,9 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
       pages: 0
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   })
 
   it('① 新建态：渲染标题与字段、发布按钮显隐、无保存按钮、默认值正确', async () => {
@@ -222,7 +209,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     // 存为模板入口（编辑态显示，旧 :69-71）
     expect(wrapper.text()).toContain('存为模板')
 
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
     // 申请人与申请日期默认值（旧 :667,673-675）
     expect(vm.form.applyMan).toBe(101)
     expect(vm.form.applyManName).toBe('张三')
@@ -253,7 +240,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
 
     expect(publishInfoApi.getPublishInfoApi).toHaveBeenCalledWith('10')
 
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
     // info 段回填
     expect(vm.form.infoTitle).toBe('关于开展安全生产检查的通知')
     expect(vm.form.infoDetail).toBe('<p>正文内容</p>')
@@ -312,7 +299,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     const wrapper = mountEditorForm()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
     vm.form.infoTitle = '测试标题'
     vm.form.infoDetail = '<p>正文</p>'
     vm.form.remark = '测试备注'
@@ -369,7 +356,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     const wrapper = mountEditorForm()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
     await vm.changeMod(401)
     await flushPromises()
 
@@ -382,7 +369,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     const errorSpy = vi.spyOn(ElMessage, 'error')
     const wrapper = mountEditorForm()
     await flushPromises()
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
 
     // 信息内容为空：拦截且不弹窗（旧 doSaveTpl :697-703）
     await clickButton(wrapper, '存为模板')
@@ -453,7 +440,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
   it('⑧-b 发布范围：部门弹窗确认回写 showSelOrgs，已选人员支持单项删除', async () => {
     const wrapper = mountEditorForm()
     await flushPromises()
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
 
     // 部门弹窗确认（旧 onOk :812-820 收集口径）
     await clickButton(wrapper, '重新选择部门')
@@ -476,7 +463,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     const wrapper = mountEditorForm()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
     vm.form.infoTitle = '测试标题'
     await clickButton(wrapper, '提交申请')
 
@@ -542,7 +529,7 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
   it('⑪ 真实 DOM 输入写入与跨单切换 route.query.wfInstId 完整重置旧单残留字段', async () => {
     const wrapper = mountEditorForm()
     await flushPromises()
-    const vm = wrapper.vm as unknown as PublishInfoFormVm
+    const vm = wrapper.vm
 
     // 真实 DOM 事件写入信息标题
     const titleInput = wrapper.find('input#field-infoTitle')

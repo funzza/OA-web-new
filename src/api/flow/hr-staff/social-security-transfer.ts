@@ -7,6 +7,9 @@
  * - src/views/flow/form/human_resource/SocialSecurityTransfer.vue:753（submit）
  * - src/views/flow/form/human_resource/SocialSecurityTransfer.vue:511（payCompany 自定义字典）
  * 后端对照：SocialSecurityTransferController（/busi/socialSecurityTransfer）
+ *
+ * @backend-debt(BD-334)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
@@ -125,13 +128,13 @@ export function saveSocialSecurityTransferApi(
 
 /**
  * 提交社保增减员申请
- * 路径：POST /busi/socialSecurityTransfer/submit
+ * 路径：POST /busi/socialSecurityTransfer/submit，响应 data 为 wfInstId（SocialSecurityTransferController.java:27-30）
  * 对照旧前端 SocialSecurityTransfer.vue:753
  */
 export function submitSocialSecurityTransferApi(
   payload: SocialSecurityTransferSavePayload
-): Promise<unknown> {
-  return http.post<unknown>('/busi/socialSecurityTransfer/submit', payload)
+): Promise<SocialSecurityTransferSaveResult> {
+  return http.post<SocialSecurityTransferSaveResult>('/busi/socialSecurityTransfer/submit', payload)
 }
 
 /*

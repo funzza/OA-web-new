@@ -5,7 +5,11 @@
  * 全部为无副作用纯函数，供 3 个 composable 复用并便于单测；接口契约（字段名/层级）逐字沿用旧前端。
  */
 
-import type { ProjectBidFlowPayload, ProjectGuaranteeExtendDto } from '@/api/flow/project-bid'
+import type {
+  ProjectBidAttachItem,
+  ProjectBidFlowPayload,
+  ProjectGuaranteeExtendDto
+} from '@/api/flow/project-bid'
 import { isPositiveNumber, isRequiredFilled, toLegacyTimestamp } from './projectBidPure'
 
 /** 表单校验结果（旧 validateForm 取首个未通过字段的反馈文案） */
@@ -307,7 +311,7 @@ export function isOldViewMode(transferAmountType: unknown): boolean {
 /** 旧 BailPayApply.vue:702-723 initformInfo：保证金支付申请保存/提交载荷 */
 export function buildBailPayPayload(
   form: object,
-  attachs: unknown[],
+  attachs: ProjectBidAttachItem[],
   wfTitle: string
 ): ProjectBidFlowPayload {
   const formInfo = { ...form } as ProjectBidFlowPayload
@@ -343,7 +347,7 @@ export function buildBailBackPayload(form: object, wfTitle: string): ProjectBidF
 /** 旧 LetterOfGuaranteeApply.vue:1126-1161 initformInfo：项目保函开具申请保存/提交载荷 */
 export function buildGuaranteePayload(
   form: object,
-  attachs: unknown[],
+  attachs: ProjectBidAttachItem[],
   wfTitle: string
 ): ProjectBidFlowPayload {
   const extend: ProjectGuaranteeExtendDto = {}

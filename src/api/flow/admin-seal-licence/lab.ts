@@ -6,6 +6,9 @@
  * - admin_office/ProjectCachetSubjectReport.vue:537,558,670,756
  *   （/busi/lab/getDetailList、/busi/lab/subjectReport 三件套）
  * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）
+ *
+ * @backend-debt(BD-283)
+ * @security-debt(SEC-281)
  */
 
 import { http } from '@/core/http'
@@ -28,20 +31,20 @@ export function getLabInfoApi(wfInstId: number | string): Promise<LabCcDetail> {
 
 /**
  * 保存实验室项目合同用章申报审批
- * 路径：POST /busi/lab/save
+ * 路径：POST /busi/lab/save，响应 data 为 wfInstId（LabccController.java:53-57）
  * 对照旧前端 ProjectCachetApply.vue:680
  */
-export function saveLabApi(payload: LabCcSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/lab/save', payload)
+export function saveLabApi(payload: LabCcSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/lab/save', payload)
 }
 
 /**
  * 提交实验室项目合同用章申报审批
- * 路径：POST /busi/lab/submit
+ * 路径：POST /busi/lab/submit，响应 data 为 wfInstId（LabccController.java:65-73）
  * 对照旧前端 ProjectCachetApply.vue:582
  */
-export function submitLabApi(payload: LabCcSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/lab/submit', payload)
+export function submitLabApi(payload: LabCcSavePayload): Promise<number | string> {
+  return http.post<number | string>('/busi/lab/submit', payload)
 }
 
 /**
@@ -66,18 +69,22 @@ export function getSubjectReportInfoApi(
 
 /**
  * 保存检测业务报告出具审批
- * 路径：POST /busi/lab/subjectReport/save
+ * 路径：POST /busi/lab/subjectReport/save，响应 data 为 wfInstId（LabCcSubjectReportController.java:35-38）
  * 对照旧前端 ProjectCachetSubjectReport.vue:756
  */
-export function saveSubjectReportApi(payload: LabSubjectReportSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/lab/subjectReport/save', payload)
+export function saveSubjectReportApi(
+  payload: LabSubjectReportSavePayload
+): Promise<number | string> {
+  return http.post<number | string>('/busi/lab/subjectReport/save', payload)
 }
 
 /**
  * 提交检测业务报告出具审批
- * 路径：POST /busi/lab/subjectReport/submit
+ * 路径：POST /busi/lab/subjectReport/submit，响应 data 为 wfInstId（LabCcSubjectReportController.java:40-55）
  * 对照旧前端 ProjectCachetSubjectReport.vue:670
  */
-export function submitSubjectReportApi(payload: LabSubjectReportSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/lab/subjectReport/submit', payload)
+export function submitSubjectReportApi(
+  payload: LabSubjectReportSavePayload
+): Promise<number | string> {
+  return http.post<number | string>('/busi/lab/subjectReport/submit', payload)
 }

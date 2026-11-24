@@ -180,6 +180,8 @@ watch(
     void init()
   }
 )
+
+defineExpose({ form, daysDisplay })
 </script>
 
 <style scoped lang="scss">

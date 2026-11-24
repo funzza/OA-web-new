@@ -72,6 +72,8 @@ export interface FlowTaskQueryParams {
 /**
  * 分页查询待办任务
  * 路径：GET /process/inst/pageWaitDealTask
+ * @backend-debt(BD-201) 底层复用 pageProc，允许外部 entId 覆写租户，前端禁止外传跨企 entId
+ * @security-debt(SEC-201)
  */
 export function pageWaitDealTaskApi(params?: FlowTaskQueryParams): Promise<FlowTaskPageResult> {
   return http.get<FlowTaskPageResult>('/process/inst/pageWaitDealTask', params)
@@ -80,6 +82,8 @@ export function pageWaitDealTaskApi(params?: FlowTaskQueryParams): Promise<FlowT
 /**
  * 分页查询已办任务
  * 路径：GET /process/inst/pageDealedTask
+ * @backend-debt(BD-201)
+ * @security-debt(SEC-201)
  */
 export function pageDealedTaskApi(params?: FlowTaskQueryParams): Promise<FlowTaskPageResult> {
   return http.get<FlowTaskPageResult>('/process/inst/pageDealedTask', params)
@@ -88,6 +92,8 @@ export function pageDealedTaskApi(params?: FlowTaskQueryParams): Promise<FlowTas
 /**
  * 根据流程实例 ID 获取流程活动与路由信息
  * 路径：GET /process/inst/getProcByWfInstId
+ * @backend-debt(BD-203) 零权限注解且未校验当前用户是否为参与人
+ * @security-debt(SEC-202)
  */
 export function getProcByWfInstIdApi(params: {
   wfInstId: number | string

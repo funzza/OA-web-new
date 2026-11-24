@@ -25,27 +25,6 @@ import {
 import type { CarSpottingFormModel, UseCarFormModel } from '@/modules/flow/admin-general/types'
 import { toTimestampMs } from '@/modules/flow/admin-general/utils/adminGeneralPure'
 
-interface UseCarVm {
-  form: UseCarFormModel
-  useTypeList: Array<{ keyValue: string | number; valueName: string }>
-  carList: Array<{ carId?: number | string; carNo?: string }>
-  actionController: {
-    selDealManVisible: { value: boolean }
-    handleStaffConfirmed: (staff: { staffId?: number | string }) => void
-  }
-}
-
-interface CarSpottingVm {
-  form: CarSpottingFormModel
-  attaches: UploadedFileItem[]
-  defWfTitle: string
-  subCompanyOptions: Array<{ label: string; value: string }>
-  actionController: {
-    selDealManVisible: { value: boolean }
-    handleStaffConfirmed: (staff: { staffId?: number | string }) => void
-  }
-}
-
 const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
 
@@ -495,18 +474,18 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
       }
     })
     vi.spyOn(carApi, 'saveUseCarApi').mockResolvedValue(999)
-    vi.spyOn(carApi, 'submitUseCarApi').mockResolvedValue({ success: true })
+    vi.spyOn(carApi, 'submitUseCarApi').mockResolvedValue(999)
     vi.spyOn(carApi, 'getCarSpottingInfoApi').mockResolvedValue({})
     vi.spyOn(carApi, 'saveCarSpottingApi').mockResolvedValue(888)
-    vi.spyOn(carApi, 'submitCarSpottingApi').mockResolvedValue({ success: true })
+    vi.spyOn(carApi, 'submitCarSpottingApi').mockResolvedValue(888)
     vi.spyOn(carApi, 'listCarSpottingSubCompanyApi').mockResolvedValue([
       { fullName: '南昌分公司' },
       { fullName: '赣州分公司' }
     ])
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -555,7 +534,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     expect(actionText).toContain('保存')
     expect(actionText).toContain('提交申请')
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
     expect(vm.carList.map((item) => item.carNo)).toEqual(['闽A12345', '闽B66890'])
     expect(vm.useTypeList).toEqual([
       { keyValue: '1', valueName: '市内办公' },
@@ -592,7 +571,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     // canPrint: true 时打印按钮常显（含归档态）
     expect(actionText).toContain('打印')
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
     vm.form.carNo = ''
     await flushPromises()
     expect(wrapper.text()).toContain('不限')
@@ -604,7 +583,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
     expect(vm.form.destination).toBe('南昌西站')
     expect(vm.form.carNo).toBe('闽A12345')
     expect(vm.form.useType).toBe('2')
@@ -623,7 +602,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
 
     // 规则一：beginTime 变更且晚于 endTime（旧 UseCarApply.vue:341-350，文案错位保真）
     vm.form.endTime = '2026-03-01'
@@ -671,7 +650,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
     vm.form.useType = '2'
     vm.form.useTypeName = '外出办事'
     vm.form.destination = '南昌西站'
@@ -707,7 +686,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
     vm.form.useType = '2'
     vm.form.useTypeName = '外出办事'
     vm.form.destination = '南昌西站'
@@ -732,7 +711,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as UseCarVm
+    const vm = wrapper.vm
     vm.form.useType = '2'
     vm.form.useTypeName = '外出办事'
     vm.form.destination = '南昌西站'
@@ -749,7 +728,7 @@ describe('用车申请视图组件 (UseCarApplyView.vue)', () => {
     expect(vm.actionController.selDealManVisible.value).toBe(true)
     expect(carApi.submitUseCarApi).not.toHaveBeenCalled()
 
-    vm.actionController.handleStaffConfirmed({ staffId: 555 })
+    vm.actionController.handleStaffConfirmed({ staffId: 555, staffName: '审批人' })
     await flushPromises()
 
     expect(carApi.submitUseCarApi).toHaveBeenCalledTimes(1)
@@ -771,11 +750,11 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
     ])
     vi.spyOn(carApi, 'getCarSpottingInfoApi').mockResolvedValue({})
     vi.spyOn(carApi, 'saveCarSpottingApi').mockResolvedValue(888)
-    vi.spyOn(carApi, 'submitCarSpottingApi').mockResolvedValue({ success: true })
+    vi.spyOn(carApi, 'submitCarSpottingApi').mockResolvedValue(888)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
       total: 0,
@@ -824,7 +803,7 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
     expect(actionText).toContain('保存')
     expect(actionText).toContain('提交申请')
 
-    const vm = wrapper.vm as unknown as CarSpottingVm
+    const vm = wrapper.vm
     expect(vm.defWfTitle).toBe('张三_车辆调配用审批申请表')
     expect(vm.subCompanyOptions).toEqual([
       { label: '南昌分公司', value: '南昌分公司' },
@@ -840,7 +819,7 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
     setUser()
     const wrapper = mountView()
     await flushPromises()
-    const vm = wrapper.vm as unknown as CarSpottingVm
+    const vm = wrapper.vm
 
     expect(wrapper.text()).not.toContain('车辆所在分公司')
     expect(wrapper.text()).not.toContain('车辆所在项目部')
@@ -869,7 +848,7 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
     const warningSpy = vi.spyOn(ElMessage, 'warning')
     const wrapper = mountView()
     await flushPromises()
-    const vm = wrapper.vm as unknown as CarSpottingVm
+    const vm = wrapper.vm
 
     const submitBtn = wrapper.findAll('button').find((b) => b.text().includes('提交'))
     await submitBtn!.trigger('click')
@@ -890,7 +869,7 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
     setUser()
     const wrapper = mountView()
     await flushPromises()
-    const vm = wrapper.vm as unknown as CarSpottingVm
+    const vm = wrapper.vm
 
     vm.attaches = [{ fileId: 1, fileName: '借调函.pdf' }]
     vm.form.borrower = '李四'
@@ -956,7 +935,7 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
 
     const wrapper = mountView()
     await flushPromises()
-    const vm = wrapper.vm as unknown as CarSpottingVm
+    const vm = wrapper.vm
 
     expect(vm.form.borrower).toBe('李四')
     expect(vm.form.handoverTime).toBe('2026-01-01')
@@ -1044,7 +1023,7 @@ describe('车辆调配申请视图组件 (CarSpottingView.vue)', () => {
 
     const useCarWrapper = mount(UseCarApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const useCarVm = useCarWrapper.vm as unknown as UseCarVm
+    const useCarVm = useCarWrapper.vm
 
     // carId=0 归一化为 ''（匹配“不限”选项），useType 归一化为字符串 '2'，wfTitle 保留原申请人“王五”
     expect(useCarVm.form.carId).toBe('')

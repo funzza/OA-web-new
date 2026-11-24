@@ -8,6 +8,9 @@
  * 后端对照：OsUseController（/busi/osUse/*）、PurchaseController（/busi/purchase/*）、
  * DefGoodsbaseInfoController（/drp/goodsbase/info）
  * 接口契约零改动：路径、请求参数、字段名与旧页面逐字一致。
+ *
+ * @backend-debt(BD-266)
+ * @security-debt(SEC-265)
  */
 
 import { http } from '@/core/http'
@@ -93,11 +96,11 @@ export function saveOsUseApi(payload: OfficeToolSaveSubmitPayload): Promise<numb
 
 /**
  * 提交办公用品领取
- * 路径：POST /busi/osUse/submit
+ * 路径：POST /busi/osUse/submit，响应 data 为 wfInstId（OsUseController.java:57-61）
  * 对照旧 OfficeToolApply.vue:606 与 store/modules/flow/form/admin_office/index.js:36-38
  */
-export function submitOsUseApi(payload: OfficeToolSaveSubmitPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/osUse/submit', payload)
+export function submitOsUseApi(payload: OfficeToolSaveSubmitPayload): Promise<number | string> {
+  return http.post<number | string>('/busi/osUse/submit', payload)
 }
 
 /**
@@ -190,9 +193,9 @@ export function savePurchaseApi(payload: PurchaseSaveSubmitPayload): Promise<num
 
 /**
  * 提交采购申请
- * 路径：POST /busi/purchase/submit
+ * 路径：POST /busi/purchase/submit，响应 data 为 wfInstId（PurchaseController.java:44-48）
  * 对照旧 PurchaseApply.vue:715
  */
-export function submitPurchaseApi(payload: PurchaseSaveSubmitPayload): Promise<unknown> {
-  return http.post<unknown>('/busi/purchase/submit', payload)
+export function submitPurchaseApi(payload: PurchaseSaveSubmitPayload): Promise<number | string> {
+  return http.post<number | string>('/busi/purchase/submit', payload)
 }

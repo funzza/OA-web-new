@@ -20,6 +20,7 @@
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type { OaEmptyResult } from '@/types/api'
 import type { FinExpenseDetailEnvelope, FinExpenseSaveResult } from './types'
 
 /** 履约事由取值（旧 PerformanceOfContract.vue:366-370） */
@@ -159,8 +160,13 @@ export interface PerformanceOfContractUpdatePayload {
  * 获取履约出场审批详情
  * GET /busi/performanceOfContract/info?wfInstId=
  * 旧前端 PerformanceOfContract.vue:807
+ * @backend-debt(BD-350) PerformanceOfContractController 全端点缺权限注解且按 wfInstId 裸读无参与人/租户隔离
+ * @backend-debt(BD-355) getInfo 未判空 findEntityByWfInstId 即链式调用 setDetails 存在 NPE 风险
+ * @security-debt(SEC-350) GET /busi/performanceOfContract/info 缺失权限注解
  */
-export function getPerformanceOfContractApi(wfInstId: number | string) {
+export function getPerformanceOfContractApi(
+  wfInstId: number | string
+): Promise<PerformanceOfContractDetailResponse> {
   return http.get<PerformanceOfContractDetailResponse>('/busi/performanceOfContract/info', {
     wfInstId
   })
@@ -170,25 +176,44 @@ export function getPerformanceOfContractApi(wfInstId: number | string) {
  * 保存履约出场审批
  * POST /busi/performanceOfContract/save
  * 旧前端 PerformanceOfContract.vue:702
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-355) 明细行与附件先全删再重插且内联 Gson 序列化业务快照
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) details 与 attaches 先物理全删后重插
+ * @security-debt(SEC-350) POST /busi/performanceOfContract/save 缺失权限注解
  */
-export function savePerformanceOfContractApi(payload: PerformanceOfContractSavePayload) {
+export function savePerformanceOfContractApi(
+  payload: PerformanceOfContractSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/performanceOfContract/save', payload)
 }
 
 /**
- * 更新履约出场审批明细与总计（调度前调用）
+ * 更新履约出场审批明细与总计（调度前调用，严格保真 LI-077 先 update 后 finishTask）
  * POST /busi/performanceOfContract/update
  * 旧前端 PerformanceOfContract.vue:782
+ * @backend-debt(BD-355) LI-077 两步非原子协议：调度前独立 POST /update，无审批状态与参与人锁、findById 未判空且先物理全删 details 后重插，返回无参 Result.success()
+ * @backend-debt(BD-001) 无参 Result.success() 经 Jackson2Object 序列化为 data: ""
+ * @backend-debt(BD-007) 写接口返回无参空载荷 OaEmptyResult
+ * @backend-debt(BD-008) updateDetail 内部调 saveDetail 无条件物理全删 details 后重插
+ * @security-debt(SEC-350) POST /busi/performanceOfContract/update 0 权限注解且无状态锁允许篡改已审履约明细
  */
-export function updatePerformanceOfContractApi(payload: PerformanceOfContractUpdatePayload) {
-  return http.post<FinExpenseSaveResult>('/busi/performanceOfContract/update', payload)
+export function updatePerformanceOfContractApi(
+  payload: PerformanceOfContractUpdatePayload
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/performanceOfContract/update', payload)
 }
 
 /**
  * 提交履约出场审批
  * POST /busi/performanceOfContract/submit
  * 旧前端 PerformanceOfContract.vue:794
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-355) 明细行与附件先全删再重插
+ * @security-debt(SEC-350) POST /busi/performanceOfContract/submit 缺失权限注解
  */
-export function submitPerformanceOfContractApi(payload: PerformanceOfContractSavePayload) {
+export function submitPerformanceOfContractApi(
+  payload: PerformanceOfContractSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/performanceOfContract/submit', payload)
 }

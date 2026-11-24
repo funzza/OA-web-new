@@ -21,8 +21,7 @@ import {
   parseTravelDate,
   validateTravelEndDateChange,
   validateTravelEndHourChange,
-  validateTravelForm,
-  type WorkTravelFormData
+  validateTravelForm
 } from '@/modules/flow/hr-attendance/composables/useWorkTravelForm'
 import {
   buildOutWfTitle,
@@ -32,8 +31,7 @@ import {
   parseOutDate,
   validateOutEndDateChange,
   validateOutEndHourChange,
-  validateOutForm,
-  type OutApplyFormData
+  validateOutForm
 } from '@/modules/flow/hr-attendance/composables/useOutApplyForm'
 
 /**
@@ -41,16 +39,6 @@ import {
  * 覆盖：天数折算 / 冬令时工时 / 补办时限 / defWfTitle / 联动校验消息 + 视图三态挂载
  * 后端未启动，一律 mock；固定日期口径 2026-11-16（周一）
  */
-
-interface TravelVm {
-  form: WorkTravelFormData
-  switchType: number
-}
-
-interface OutVm {
-  form: OutApplyFormData
-  switchType: number
-}
 
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
@@ -146,15 +134,15 @@ function mockCommonApis() {
   })
   vi.spyOn(instApi, 'listBidProcApi').mockResolvedValue([])
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   vi.spyOn(tripApi, 'getTripInfoApi').mockResolvedValue(buildTripDetail())
   vi.spyOn(tripApi, 'saveTripApi').mockResolvedValue(10)
-  vi.spyOn(tripApi, 'submitTripApi').mockResolvedValue({ success: true })
+  vi.spyOn(tripApi, 'submitTripApi').mockResolvedValue(10)
   vi.spyOn(outApi, 'getOutInfoApi').mockResolvedValue(buildOutDetail())
   vi.spyOn(outApi, 'saveOutApi').mockResolvedValue(10)
-  vi.spyOn(outApi, 'submitOutApi').mockResolvedValue({ success: true })
+  vi.spyOn(outApi, 'submitOutApi').mockResolvedValue(10)
 }
 
 beforeEach(() => {
@@ -518,7 +506,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as TravelVm
+    const vm = wrapper.vm
     vm.form.tripReason = '项目考察'
     await flushPromises()
     expect(wrapper.text()).toContain('张三_项目考察_出差申请_天数：')
@@ -528,7 +516,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as TravelVm
+    const vm = wrapper.vm
 
     // 选择开始日期 → 清空开始时刻/结束日期/结束时刻
     vm.form.beginDate = '2026-11-16'
@@ -557,7 +545,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as TravelVm
+    const vm = wrapper.vm
 
     vm.form.endHour = '17:00'
     await flushPromises()
@@ -570,7 +558,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as TravelVm
+    const vm = wrapper.vm
 
     vm.form.beginDate = '2026-11-16'
     await flushPromises()
@@ -620,7 +608,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as TravelVm
+    const vm = wrapper.vm
     expect(vm.form.beginHour).toBe('09:30')
     expect(vm.form.endHour).toBe('17:00')
     expect(vm.form.beginDate).toBe('2026-11-16')
@@ -660,7 +648,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as TravelVm
+    const vm = wrapper.vm
     expect(vm.form.beginDate).toBe('2026-11-16 09:30')
     expect(vm.form.endDate).toBe('2026-11-17 17:00')
     // 同行人员只读展示姓名
@@ -677,7 +665,7 @@ describe('出差申请视图组件 (WorkTravelApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(WorkTravelApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as TravelVm & { confirmTogether: (list: unknown[]) => void }
+    const vm = wrapper.vm
 
     vm.confirmTogether([{ staffId: 9, staffName: '赵六' }])
     await flushPromises()
@@ -758,7 +746,7 @@ describe('外出申请视图组件 (OutApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(OutApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as OutVm
+    const vm = wrapper.vm
 
     vm.form.beginDate = '2026-11-16'
     await flushPromises()
@@ -781,7 +769,7 @@ describe('外出申请视图组件 (OutApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(OutApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as OutVm
+    const vm = wrapper.vm
 
     vm.form.beginDate = '2026-11-10'
     await flushPromises()
@@ -829,7 +817,7 @@ describe('外出申请视图组件 (OutApplyView.vue)', () => {
     useAuthStore().userInfo = CREATOR
     const wrapper = mount(OutApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
-    const vm = wrapper.vm as unknown as OutVm
+    const vm = wrapper.vm
 
     vm.form.totalHours = 7
     vm.form.outReason = '外出办事'
@@ -853,7 +841,7 @@ describe('外出申请视图组件 (OutApplyView.vue)', () => {
     const wrapper = mount(OutApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as OutVm
+    const vm = wrapper.vm
     expect(vm.form.beginHour).toBe('09:00')
     expect(vm.form.endHour).toBe('18:00')
     expect(vm.form.beginDate).toBe('2026-11-16')
@@ -871,7 +859,7 @@ describe('外出申请视图组件 (OutApplyView.vue)', () => {
     const wrapper = mount(OutApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as OutVm
+    const vm = wrapper.vm
     expect(vm.form.beginDate).toBe('2026-11-16 09:00')
     expect(vm.form.endDate).toBe('2026-11-16 18:00')
 

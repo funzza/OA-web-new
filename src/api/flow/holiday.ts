@@ -72,13 +72,24 @@ export interface VacationResidueQueryParams {
   wfInstId?: number | string | null
 }
 
-/** 标准休假流程三件套 API 工厂实例 */
-export const holidayFlowApi: FlowFormApi<HolidayDetailResponse, HolidaySaveSubmitPayload> =
-  createFlowFormApi<HolidayDetailResponse, HolidaySaveSubmitPayload>('/busi/holiday')
+/**
+ * 标准休假流程三件套 API 工厂实例
+ * @backend-debt(BD-250) HolidayController 全 5 端点零权限与参与人校验，日期需毫秒时间戳且附件必填硬编码
+ * @security-debt(SEC-251)
+ */
+export const holidayFlowApi: FlowFormApi<
+  HolidayDetailResponse,
+  HolidaySaveSubmitPayload,
+  number | string
+> = createFlowFormApi<HolidayDetailResponse, HolidaySaveSubmitPayload, number | string>(
+  '/busi/holiday'
+)
 
 /**
  * 获取休假申请信息
  * 路径：GET /busi/holiday/info
+ * @backend-debt(BD-250)
+ * @security-debt(SEC-251)
  */
 export function getHolidayInfoApi(wfInstId: number | string): Promise<HolidayDetailResponse> {
   return holidayFlowApi.getInfo(wfInstId)
@@ -87,16 +98,18 @@ export function getHolidayInfoApi(wfInstId: number | string): Promise<HolidayDet
 /**
  * 保存休假申请
  * 路径：POST /busi/holiday/save
+ * @backend-debt(BD-250)
  */
 export function saveHolidayApi(payload: HolidaySaveSubmitPayload): Promise<number | string> {
-  return holidayFlowApi.save(payload) as Promise<number | string>
+  return holidayFlowApi.save(payload)
 }
 
 /**
  * 提交休假申请（保存并启动流程）
  * 路径：POST /busi/holiday/submit
+ * @backend-debt(BD-250)
  */
-export function submitHolidayApi(payload: HolidaySaveSubmitPayload): Promise<unknown> {
+export function submitHolidayApi(payload: HolidaySaveSubmitPayload): Promise<number | string> {
   return holidayFlowApi.submit(payload)
 }
 
@@ -105,6 +118,7 @@ export function submitHolidayApi(payload: HolidaySaveSubmitPayload): Promise<unk
  * 路径：GET /sm/exceptionDays/get/thisYear/festival
  * 对照旧前端：HolidayApply.vue:1034
  * 后端对照：ExceptionDaysController.java:140-155
+ * @backend-debt(BD-251) 跨调无权限节假日与 HolController 5 个余额端点（公式双份人工同步）
  */
 export function getThisYearFestivalsApi(): Promise<ExceptionDayItem[]> {
   return http.get<ExceptionDayItem[]>('/sm/exceptionDays/get/thisYear/festival')

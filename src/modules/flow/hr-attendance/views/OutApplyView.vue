@@ -73,6 +73,8 @@ function onFieldChange(key: string, value: unknown) {
     Reflect.set(form, key, value)
   }
 }
+
+defineExpose({ form, switchType })
 </script>
 
 <template>

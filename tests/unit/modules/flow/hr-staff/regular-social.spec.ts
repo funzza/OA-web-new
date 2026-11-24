@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessage } from 'element-plus'
+import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
 import RegularWorkerApplyView from '@/modules/flow/hr-staff/views/RegularWorkerApplyView.vue'
 import SocialSecurityTransferView from '@/modules/flow/hr-staff/views/SocialSecurityTransferView.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -15,8 +16,7 @@ import {
   buildRegularWorkerPayload,
   createRegularWorkerForm,
   mergeRegularWorkerDetail,
-  validateRegularWorkerForm,
-  type RegularWorkerFormModel
+  validateRegularWorkerForm
 } from '@/modules/flow/hr-staff/composables/regularWorkerPure'
 import {
   buildInsuranceRows,
@@ -33,8 +33,7 @@ import {
   restoreInsuranceSelection,
   validateRelatedCompany,
   validateSocialSecurityForm,
-  type HrStaffInsuranceRow,
-  type SocialSecurityFormModel
+  type HrStaffInsuranceRow
 } from '@/modules/flow/hr-staff/composables/socialSecurityPure'
 import {
   extractSavedWfInstId,
@@ -42,7 +41,6 @@ import {
   mergeKnownKeys,
   normalizeEnumText
 } from '@/modules/flow/hr-staff/composables/regularSocialPure'
-import type { HrStaffInsuranceKey } from '@/modules/flow/hr-staff/types'
 import { HR_STAFF_INSURANCE_OPTIONS } from '@/modules/flow/hr-staff/types'
 
 /* ------------------------------------------------------------------ */
@@ -59,20 +57,6 @@ vi.mock('vue-router', () => ({
 
 /** 旧 RegularWorkerApply.vue:405 硬编码的人事部机构 ID */
 const HR_ORG_ID = 423836532678656
-
-interface RegularWorkerVm {
-  form: RegularWorkerFormModel
-  attachs: unknown[]
-  relevanceFlowList: Array<{ wfInstId?: number | string; wfTitle?: string }>
-  projectDialogVisible: boolean
-}
-
-interface SocialVm {
-  form: SocialSecurityFormModel
-  attachs: unknown[]
-  insuranceRows: HrStaffInsuranceRow[]
-  selected: HrStaffInsuranceKey[]
-}
 
 function setAuthUser(overrides: Partial<UserInfo> = {}) {
   const authStore = useAuthStore()
@@ -163,9 +147,9 @@ beforeEach(() => {
 
   // 流程公共动作依赖的接口
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   // 流程图 / 流程日志页签由 FlowShell 常驻挂载，需同步打桩避免真实请求
   vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({
     procInstId: 0,
@@ -181,7 +165,7 @@ beforeEach(() => {
 
   // 人事类流程接口默认桩
   vi.spyOn(hrStaffApi, 'listJobApplyApi').mockResolvedValue([])
-  vi.spyOn(hrStaffApi, 'bindRegularWorkerFlowApi').mockResolvedValue({})
+  vi.spyOn(hrStaffApi, 'bindRegularWorkerFlowApi').mockResolvedValue('')
   vi.spyOn(hrStaffApi, 'getProjectFormInfoForHrStaffApi').mockResolvedValue({
     projectName: '回查项目'
   })
@@ -603,7 +587,7 @@ describe('员工转正申请视图 (RegularWorkerApplyView.vue)', () => {
     }
 
     // 新建态职位默认取当前登录用户岗位（旧 RegularWorkerApply.vue:515）
-    const vm = wrapper.vm as unknown as RegularWorkerVm
+    const vm = wrapper.vm
     expect(vm.form.postName).toBe('开发工程师')
     expect(vm.form.importance).toBe('1')
   })
@@ -620,7 +604,7 @@ describe('员工转正申请视图 (RegularWorkerApplyView.vue)', () => {
     await flushPromises()
 
     expect(hrStaffApi.listJobApplyApi).toHaveBeenCalledWith({ defaultName: '张三' })
-    const vm = wrapper.vm as unknown as RegularWorkerVm
+    const vm = wrapper.vm
     expect(vm.relevanceFlowList).toEqual([{ wfInstId: 77, wfTitle: '张三-求职申请' }])
 
     const warningSpy = vi.spyOn(ElMessage, 'warning')
@@ -642,13 +626,13 @@ describe('员工转正申请视图 (RegularWorkerApplyView.vue)', () => {
     vi.spyOn(hrStaffApi, 'listJobApplyApi').mockResolvedValue([
       { wfInstId: 77, wfTitle: '张三-求职申请' }
     ])
-    vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+    mockElMessageBoxConfirm('confirm')
 
     const wrapper = mount(RegularWorkerApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
     expect(hrStaffApi.getRegularWorkerInfoApi).toHaveBeenCalledTimes(1)
 
-    const vm = wrapper.vm as unknown as RegularWorkerVm
+    const vm = wrapper.vm
     vm.form.relationJobApplyWfInstId = 77
     const confirmBtn = findButton(wrapper, '确认')
     await confirmBtn!.trigger('click')
@@ -669,7 +653,7 @@ describe('员工转正申请视图 (RegularWorkerApplyView.vue)', () => {
     const wrapper = mount(RegularWorkerApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as RegularWorkerVm
+    const vm = wrapper.vm
     const saveBtn = findButton(wrapper, '保存')
     expect(saveBtn).toBeTruthy()
 
@@ -722,7 +706,7 @@ describe('员工转正申请视图 (RegularWorkerApplyView.vue)', () => {
     const wrapper = mount(RegularWorkerApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as RegularWorkerVm
+    const vm = wrapper.vm
     // 已关联流程去重后仍只出现一次
     expect(vm.relevanceFlowList).toHaveLength(1)
     // 入职日期回填为 YYYY-MM-DD
@@ -750,7 +734,7 @@ describe('社保增、减员申请视图 (SocialSecurityTransferView.vue)', () =
     const wrapper = mount(SocialSecurityTransferView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as SocialVm
+    const vm = wrapper.vm
     expect(vm.selected).toEqual([
       'pensionInsurance',
       'employmentInjuryInsurance',
@@ -769,7 +753,7 @@ describe('社保增、减员申请视图 (SocialSecurityTransferView.vue)', () =
     const wrapper = mount(SocialSecurityTransferView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as SocialVm
+    const vm = wrapper.vm
     Object.assign(vm.form, {
       staffName: '赵六',
       departmentName: '研发部',
@@ -824,7 +808,7 @@ describe('社保增、减员申请视图 (SocialSecurityTransferView.vue)', () =
     const wrapper = mount(SocialSecurityTransferView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as SocialVm
+    const vm = wrapper.vm
     // 新建态自带一行空白明细
     expect(vm.insuranceRows).toHaveLength(1)
     expect(vm.insuranceRows[0].key).toBe('')

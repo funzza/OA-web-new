@@ -29,7 +29,7 @@ describe('404 错误页 Page404View.vue (page-404.spec.ts)', () => {
     expect(wrapper.text()).toContain('找不到您要找的页面。')
 
     // 组件名沿用旧 :32 的 name: 'Page404'
-    expect((wrapper.vm as unknown as { $options: { name: string } }).$options.name).toBe('Page404')
+    expect(wrapper.vm.$options.name).toBe('Page404')
   })
 
   it('点击「返回」调用 router.back()', async () => {

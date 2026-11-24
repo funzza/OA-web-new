@@ -33,7 +33,7 @@ export function createVFormDocumentError(code: string, userMessage: string): VFo
 }
 
 /** True 当该错误是适配层校验错误（旧 :220-223，按 name 判断） */
-export function isVFormDocumentError(error: unknown): boolean {
+export function isVFormDocumentError(error: unknown): error is VFormDocumentError {
   return Boolean(
     error && typeof error === 'object' && (error as Error).name === 'VFormDocumentError'
   )

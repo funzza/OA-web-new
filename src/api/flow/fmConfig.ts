@@ -14,7 +14,7 @@
  */
 
 import { http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 
 /** 流程类型行数据（GET /wf/cate/page、GET /wf/cate/list） */
 export interface FlowCateItem {
@@ -197,7 +197,11 @@ export interface FlowRelaWfSavePayload {
 
 // ==================== 流程类型（/wf/cate/*） ====================
 
-/** 分页查询流程类型：GET /wf/cate/page */
+/**
+ * 分页查询流程类型：GET /wf/cate/page
+ * @backend-debt(BD-204) 流程类型/模板配置单行删与启停全用 GET 写库、读取端点零权限、权限码错拼 wf:case:mod:*
+ * @security-debt(SEC-204)
+ */
 export function pageFlowCateApi(params: FlowCateQueryParams): Promise<PageResult<FlowCateItem>> {
   return http.get<PageResult<FlowCateItem>>('/wf/cate/page', params)
 }
@@ -208,48 +212,48 @@ export function listFlowCateApi(params?: FlowCateQueryParams): Promise<FlowCateI
 }
 
 /** 从流程类型模板库添加（提交 cateModIds 字符串）：POST /wf/cate/add */
-export function addFlowCateFromModApi(data: { cateModIds: string }): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/add', data)
+export function addFlowCateFromModApi(data: { cateModIds: string }): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/add', data)
 }
 
 /** 新增流程类型（完整分类对象）：POST /wf/cate/add */
-export function createFlowCateApi(data: FlowCateSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/add', data)
+export function createFlowCateApi(data: FlowCateSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/add', data)
 }
 
 /** 修改流程类型：POST /wf/cate/update */
-export function updateFlowCateApi(data: FlowCateSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/update', data)
+export function updateFlowCateApi(data: FlowCateSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/update', data)
 }
 
 /** 删除流程类型：GET /wf/cate/delete */
-export function deleteFlowCateApi(wfCateId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/cate/delete', { wfCateId })
+export function deleteFlowCateApi(wfCateId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/cate/delete', { wfCateId })
 }
 
 /** 启用流程类型：GET /wf/cate/enable */
-export function enableFlowCateApi(wfCateId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/cate/enable', { wfCateId })
+export function enableFlowCateApi(wfCateId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/cate/enable', { wfCateId })
 }
 
 /** 停用流程类型：GET /wf/cate/disable */
-export function disableFlowCateApi(wfCateId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/cate/disable', { wfCateId })
+export function disableFlowCateApi(wfCateId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/cate/disable', { wfCateId })
 }
 
 /** 批量删除流程类型：POST /wf/cate/deleteBatch */
-export function deleteFlowCateBatchApi(ids: BatchIdsPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/deleteBatch', ids)
+export function deleteFlowCateBatchApi(ids: BatchIdsPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/deleteBatch', ids)
 }
 
 /** 批量启用流程类型：POST /wf/cate/enableBatch */
-export function enableFlowCateBatchApi(ids: BatchIdsPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/enableBatch', ids)
+export function enableFlowCateBatchApi(ids: BatchIdsPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/enableBatch', ids)
 }
 
 /** 批量停用流程类型：POST /wf/cate/disableBatch */
-export function disableFlowCateBatchApi(ids: BatchIdsPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/disableBatch', ids)
+export function disableFlowCateBatchApi(ids: BatchIdsPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/disableBatch', ids)
 }
 
 // ==================== 流程类型模板（/wf/cate/mod/*） ====================
@@ -271,29 +275,29 @@ export function listCanAddWfCateModApi(params?: { cateName?: string }): Promise<
   return http.get<FlowCateModItem[]>('/wf/cate/mod/listCanAddWfCateMod', params)
 }
 
-/** 新增流程类型模板：POST /wf/cate/mod/add */
-export function createFlowCateModApi(data: FlowCateModSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/mod/add', data)
+/** 新增流程类型模板：POST /wf/cate/mod/add（后端 WfCateModController:147 返 seqId） */
+export function createFlowCateModApi(data: FlowCateModSavePayload): Promise<number | string> {
+  return http.post<number | string>('/wf/cate/mod/add', data)
 }
 
 /** 修改流程类型模板：POST /wf/cate/mod/update */
-export function updateFlowCateModApi(data: FlowCateModSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/cate/mod/update', data)
+export function updateFlowCateModApi(data: FlowCateModSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/cate/mod/update', data)
 }
 
 /** 删除流程类型模板：GET /wf/cate/mod/delete */
-export function deleteFlowCateModApi(cateModId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/cate/mod/delete', { cateModId })
+export function deleteFlowCateModApi(cateModId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/cate/mod/delete', { cateModId })
 }
 
 /** 启用流程类型模板：GET /wf/cate/mod/enable */
-export function enableFlowCateModApi(cateModId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/cate/mod/enable', { cateModId })
+export function enableFlowCateModApi(cateModId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/cate/mod/enable', { cateModId })
 }
 
 /** 停用流程类型模板：GET /wf/cate/mod/disable */
-export function disableFlowCateModApi(cateModId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/cate/mod/disable', { cateModId })
+export function disableFlowCateModApi(cateModId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/cate/mod/disable', { cateModId })
 }
 
 // ==================== 流程信息（/wf/*） ====================
@@ -309,48 +313,48 @@ export function listFlowInfoApi(params?: FlowInfoQueryParams): Promise<FlowInfoI
 }
 
 /** 从流程信息模板库添加（提交 wfModIds 字符串）：POST /wf/add */
-export function addFlowInfoFromModApi(data: { wfModIds: string }): Promise<unknown> {
-  return http.post<unknown>('/wf/add', data)
+export function addFlowInfoFromModApi(data: { wfModIds: string }): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/add', data)
 }
 
 /** 新增流程信息（完整流程信息对象）：POST /wf/add */
-export function createFlowInfoApi(data: FlowInfoSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/add', data)
+export function createFlowInfoApi(data: FlowInfoSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/add', data)
 }
 
 /** 修改流程信息：POST /wf/update */
-export function updateFlowInfoApi(data: FlowInfoSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/update', data)
+export function updateFlowInfoApi(data: FlowInfoSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/update', data)
 }
 
 /** 删除流程信息：GET /wf/delete */
-export function deleteFlowInfoApi(wfId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/delete', { wfId })
+export function deleteFlowInfoApi(wfId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/delete', { wfId })
 }
 
 /** 启用流程信息：GET /wf/enable */
-export function enableFlowInfoApi(wfId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/enable', { wfId })
+export function enableFlowInfoApi(wfId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/enable', { wfId })
 }
 
 /** 停用流程信息：GET /wf/disable */
-export function disableFlowInfoApi(wfId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/disable', { wfId })
+export function disableFlowInfoApi(wfId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/disable', { wfId })
 }
 
 /** 批量删除流程信息：POST /wf/deleteBatch */
-export function deleteFlowInfoBatchApi(ids: BatchIdsPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/deleteBatch', ids)
+export function deleteFlowInfoBatchApi(ids: BatchIdsPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/deleteBatch', ids)
 }
 
 /** 批量启用流程信息：POST /wf/enableBatch */
-export function enableFlowInfoBatchApi(ids: BatchIdsPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/enableBatch', ids)
+export function enableFlowInfoBatchApi(ids: BatchIdsPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/enableBatch', ids)
 }
 
 /** 批量停用流程信息：POST /wf/disableBatch */
-export function disableFlowInfoBatchApi(ids: BatchIdsPayload): Promise<unknown> {
-  return http.post<unknown>('/wf/disableBatch', ids)
+export function disableFlowInfoBatchApi(ids: BatchIdsPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/disableBatch', ids)
 }
 
 /** 查询可添加的流程信息模板：GET /wf/mod/listCanAddWfMod */
@@ -374,13 +378,13 @@ export function listCanAddRelaWfApi(wfId: number | string): Promise<FlowInfoItem
 }
 
 /** 添加关联流程：POST /wf/addRelaWf */
-export function addRelaWfApi(data: FlowRelaWfSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/addRelaWf', data)
+export function addRelaWfApi(data: FlowRelaWfSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/addRelaWf', data)
 }
 
 /** 清空关联流程：GET /wf/clearRelaWf */
-export function clearRelaWfApi(wfId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/clearRelaWf', { wfId })
+export function clearRelaWfApi(wfId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/clearRelaWf', { wfId })
 }
 
 // ==================== 流程信息模板（/wf/mod/*） ====================
@@ -392,27 +396,27 @@ export function pageFlowInfoModApi(
   return http.get<PageResult<FlowInfoModItem>>('/wf/mod/page', params)
 }
 
-/** 新增流程信息模板：POST /wf/mod/add */
-export function createFlowInfoModApi(data: FlowInfoModSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/mod/add', data)
+/** 新增流程信息模板：POST /wf/mod/add（后端 WfModController:157 返 seqId） */
+export function createFlowInfoModApi(data: FlowInfoModSavePayload): Promise<number | string> {
+  return http.post<number | string>('/wf/mod/add', data)
 }
 
 /** 修改流程信息模板：POST /wf/mod/update */
-export function updateFlowInfoModApi(data: FlowInfoModSavePayload): Promise<unknown> {
-  return http.post<unknown>('/wf/mod/update', data)
+export function updateFlowInfoModApi(data: FlowInfoModSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/wf/mod/update', data)
 }
 
 /** 删除流程信息模板：GET /wf/mod/delete */
-export function deleteFlowInfoModApi(wfModId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/mod/delete', { wfModId })
+export function deleteFlowInfoModApi(wfModId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/mod/delete', { wfModId })
 }
 
 /** 启用流程信息模板：GET /wf/mod/enable */
-export function enableFlowInfoModApi(wfModId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/mod/enable', { wfModId })
+export function enableFlowInfoModApi(wfModId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/mod/enable', { wfModId })
 }
 
 /** 停用流程信息模板：GET /wf/mod/disable */
-export function disableFlowInfoModApi(wfModId: number | string): Promise<unknown> {
-  return http.get<unknown>('/wf/mod/disable', { wfModId })
+export function disableFlowInfoModApi(wfModId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/wf/mod/disable', { wfModId })
 }

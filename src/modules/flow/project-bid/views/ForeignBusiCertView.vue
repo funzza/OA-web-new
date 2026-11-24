@@ -52,6 +52,8 @@ const saveHint = computed(() => progress.value.saveHint)
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 }
 ])
+
+defineExpose({ form, projectSelectVisible, actionController })
 </script>
 
 <template>

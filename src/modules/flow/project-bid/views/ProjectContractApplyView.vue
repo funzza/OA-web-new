@@ -132,6 +132,8 @@ const inAccountFields = computed<FlowFieldSchema[]>(() => [
   { key: 'inAccount', label: '转入账号', required: true, maxlength: 30 },
   { key: 'inBank', label: '转入开户行', required: true, maxlength: 30 }
 ])
+
+defineExpose({ form })
 </script>
 
 <template>

@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { nextTick, type Component } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import ProjectPayApplyView from '@/modules/flow/project-bid/views/ProjectPayApplyView.vue'
@@ -86,31 +86,32 @@ vi.mock('@/api/file', async (importOriginal) => {
 })
 
 /** 组件事件触发（VTU 2.x：VueWrapper 无 emit 方法，统一走 vm.$emit） */
-function emitOn(wrapper: VueWrapper, event: string, payload?: unknown) {
-  return (wrapper.vm as unknown as { $emit: (e: string, ...args: unknown[]) => void }).$emit(
-    event,
-    ...(payload === undefined ? [] : [payload])
-  )
+function emitOn(
+  wrapper: { vm: { $emit: (event: string, ...args: unknown[]) => void } },
+  event: string,
+  payload?: unknown
+) {
+  return wrapper.vm.$emit(event, ...(payload === undefined ? [] : [payload]))
 }
 
 /** 挂载公共参数 */
-function mountView(component: unknown): VueWrapper {
-  return mount(component as never, { global: { plugins: [ElementPlus] } })
+function mountView<T extends Component>(component: T) {
+  return mount(component, { global: { plugins: [ElementPlus] } })
 }
 
 /** 按钮文本查找 */
-function findButton(wrapper: VueWrapper, text: string) {
+function findButton(wrapper: Pick<VueWrapper, 'findAll'>, text: string) {
   return wrapper.findAll('button').find((b) => b.text().includes(text))
 }
 
 /** 动作栏文本 */
-function actionText(wrapper: VueWrapper): string {
+function actionText(wrapper: Pick<VueWrapper, 'find'>): string {
   return wrapper.find('.form-actions').text()
 }
 
 /** 表单对象访问 */
-function formOf(wrapper: VueWrapper): Record<string, unknown> {
-  return (wrapper.vm as unknown as { form: Record<string, unknown> }).form
+function formOf<TForm>(wrapper: { vm: { form: TForm } }): TForm {
+  return wrapper.vm.form
 }
 
 /** 取保存/提交接口入参 */
@@ -156,17 +157,17 @@ describe('工程项目资金与合同担保 4 表单（Subagent C 分片）', ()
       { keyValue: '2', valueName: '其他资料' }
     ])
     vi.mocked(checkManTaskApi).mockResolvedValue(false)
-    vi.mocked(finishTaskApi).mockResolvedValue({})
-    vi.mocked(cancelProcessApi).mockResolvedValue({})
-    vi.mocked(recallProcessApi).mockResolvedValue({})
+    vi.mocked(finishTaskApi).mockResolvedValue('')
+    vi.mocked(cancelProcessApi).mockResolvedValue('')
+    vi.mocked(recallProcessApi).mockResolvedValue('')
     vi.mocked(saveBidPayApi).mockResolvedValue(555)
-    vi.mocked(submitBidPayApi).mockResolvedValue({})
+    vi.mocked(submitBidPayApi).mockResolvedValue(555)
     vi.mocked(saveProjectFundsApi).mockResolvedValue(556)
-    vi.mocked(submitProjectFundsApi).mockResolvedValue({})
+    vi.mocked(submitProjectFundsApi).mockResolvedValue(556)
     vi.mocked(saveFinMonthApi).mockResolvedValue(557)
-    vi.mocked(submitFinMonthApi).mockResolvedValue({})
+    vi.mocked(submitFinMonthApi).mockResolvedValue(557)
     vi.mocked(saveGuarApi).mockResolvedValue(558)
-    vi.mocked(submitGuarApi).mockResolvedValue({})
+    vi.mocked(submitGuarApi).mockResolvedValue(558)
   })
 
   /* ------------------------------------------------------------------ */
@@ -564,7 +565,7 @@ describe('工程项目资金与合同担保 4 表单（Subagent C 分片）', ()
       // 分组上传：回写 attachType 后合入全量列表
       const upload = panel.findComponent(OaAttachmentUpload)
       await emitOn(upload, 'update:modelValue', [{ fileId: '9', fileName: '施工合同.pdf' }])
-      const attachs = (wrapper.vm as unknown as { attachs: Array<Record<string, unknown>> }).attachs
+      const attachs = wrapper.vm.attachs
       expect(attachs.length).toBe(1)
       expect(attachs[0].attachType).toBe('1')
       expect(attachs[0].fileName).toBe('施工合同.pdf')

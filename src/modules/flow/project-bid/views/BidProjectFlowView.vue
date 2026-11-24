@@ -163,6 +163,8 @@ const progress = computed(() =>
     state: flowState.value
   })
 )
+
+defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProvinceChange })
 </script>
 
 <template>

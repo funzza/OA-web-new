@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
-import { reactive, type Ref } from 'vue'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { reactive } from 'vue'
 import ForeignBusiCertView from '@/modules/flow/project-bid/views/ForeignBusiCertView.vue'
 import ForeignBusiCancelView from '@/modules/flow/project-bid/views/ForeignBusiCancelView.vue'
 import AccountBusiView from '@/modules/flow/project-bid/views/AccountBusiView.vue'
@@ -17,13 +17,7 @@ import * as dictApi from '@/api/sys/dict'
 import * as instApi from '@/api/flow/inst'
 import * as staffApi from '@/api/staff'
 import * as orgApi from '@/api/sys/org'
-
-/** 视图 VM 探针（composable 暴露的响应式表单与弹窗可见性） */
-interface ViewVm {
-  form: Record<string, unknown>
-  // 视图经 script setup 暴露的顶层 ref 在 vm 代理上已解包，按普通布尔访问与赋值
-  projectSelectVisible: boolean
-}
+import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
 
 const routeQuery = reactive<Record<string, string>>({})
 const routerBackMock = vi.fn()
@@ -76,7 +70,7 @@ function setupApiMocks() {
     attachs: []
   })
   vi.spyOn(projectBidApi, 'saveFurtherOperApi').mockResolvedValue(10)
-  vi.spyOn(projectBidApi, 'submitFurtherOperApi').mockResolvedValue({ success: true })
+  vi.spyOn(projectBidApi, 'submitFurtherOperApi').mockResolvedValue(10)
 
   // 开销续户（/busi/accoutbusi/*，旧路径拼写少一个 n）
   vi.spyOn(projectBidApi, 'getAccountBusiInfoApi').mockResolvedValue({
@@ -99,7 +93,7 @@ function setupApiMocks() {
     attaches: []
   })
   vi.spyOn(projectBidApi, 'saveAccountBusiApi').mockResolvedValue(20)
-  vi.spyOn(projectBidApi, 'submitAccountBusiApi').mockResolvedValue({ success: true })
+  vi.spyOn(projectBidApi, 'submitAccountBusiApi').mockResolvedValue(20)
 
   // 项目进度登记（/busi/projectProgress/*）
   vi.spyOn(projectBidApi, 'getProjectProgressInfoApi').mockResolvedValue({
@@ -114,7 +108,7 @@ function setupApiMocks() {
     attachList: []
   })
   vi.spyOn(projectBidApi, 'saveProjectProgressApi').mockResolvedValue(30)
-  vi.spyOn(projectBidApi, 'submitProjectProgressApi').mockResolvedValue({ success: true })
+  vi.spyOn(projectBidApi, 'submitProjectProgressApi').mockResolvedValue(30)
 
   // 在建项目选单与详情（/project/build/*）
   vi.spyOn(projectBidApi, 'getBuildProjectDetailApi').mockResolvedValue({
@@ -160,9 +154,9 @@ function setupApiMocks() {
 
   // 流程公共接口（FlowShell 周边组件与动作控制器）
   vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+  vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+  vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
   vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
     list: [],
     total: 0,
@@ -271,7 +265,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ForeignBusiCertView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.projectName = '测试项目'
       vm.form.projectId = 7
       vm.form.bidDate = '2026-05-01'
@@ -286,13 +280,12 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitFurtherOperApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock
-        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
-      expect(payload.furtherOper.wfCode).toBe('furtherOper')
-      expect(payload.furtherOper.projectId).toBe(7)
-      expect(payload.furtherOper.applyPrice).toBe('1000')
-      expect(typeof payload.furtherOper.bidDate).toBe('number')
-      expect(payload.furtherOper.bidDate).toBe(new Date('2026-05-01').getTime())
+      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock.calls[0][0]
+      expect(payload.furtherOper?.wfCode).toBe('furtherOper')
+      expect(payload.furtherOper?.projectId).toBe(7)
+      expect(payload.furtherOper?.applyPrice).toBe('1000')
+      expect(typeof payload.furtherOper?.bidDate).toBe('number')
+      expect(payload.furtherOper?.bidDate).toBe(new Date('2026-05-01').getTime())
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_测试项目_外地经营证明审批申请')
       expect(payload.wfBaseMsg.importance).toBe('1')
       expect(payload.projectName).toBe('测试项目')
@@ -313,12 +306,11 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.saveFurtherOperApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.saveFurtherOperApi).mock
-        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
-      expect(payload.furtherOper.wfCode).toBe('furtherOper')
+      const payload = vi.mocked(projectBidApi.saveFurtherOperApi).mock.calls[0][0]
+      expect(payload.furtherOper?.wfCode).toBe('furtherOper')
       expect(payload.wfBaseMsg.wfTitle).toContain('外地经营证明审批申请')
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       // 保存后回写 wfInstId 并重取详情，最终值以后端回写为准（旧 onSave:516-517）
       expect(String(vm.form.wfInstId)).toBe('10')
       // 新建态初始不请求详情；保存后 getBusiCert 重取 1 次（旧 onSave:517）
@@ -350,7 +342,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ForeignBusiCertView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.projectSelectVisible = true
       await flushPromises()
 
@@ -436,7 +428,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ForeignBusiCancelView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.projectName = '测试项目'
       vm.form.projectId = 7
       vm.form.bidDate = '2026-05-01'
@@ -451,10 +443,9 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitFurtherOperApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock
-        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
-      expect(payload.furtherOper.wfCode).toBe('furtherOperCancel')
-      expect(typeof payload.furtherOper.bidDate).toBe('number')
+      const payload = vi.mocked(projectBidApi.submitFurtherOperApi).mock.calls[0][0]
+      expect(payload.furtherOper?.wfCode).toBe('furtherOperCancel')
+      expect(typeof payload.furtherOper?.bidDate).toBe('number')
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_测试项目_外地经营证明注销审批申请')
     })
 
@@ -481,7 +472,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ForeignBusiCancelView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.projectSelectVisible = true
       await flushPromises()
 
@@ -564,7 +555,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.accoutTypeList = ['1', '3']
       vm.form.projectName = '测试项目'
       vm.form.projectId = 7
@@ -582,16 +573,15 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitAccountBusiApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock
-        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
-      expect(payload.accoutBusi.accoutType).toBe('1,3')
-      expect(payload.accoutBusi.openType).toBe('1')
-      expect(payload.accoutBusi.accountDatumList).toEqual([1, 2])
-      expect(payload.accoutBusi.accoutTypeList).toBeUndefined()
-      expect(payload.accoutBusi.openTypeList).toBeUndefined()
-      expect(payload.accoutBusi.applyManName).toBeUndefined()
-      expect(payload.accoutBusi.applyDate).toBeUndefined()
-      expect(payload.accoutBusi.projectName).toBe('测试项目')
+      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock.calls[0][0]
+      expect(payload.accoutBusi?.accoutType).toBe('1,3')
+      expect(payload.accoutBusi?.openType).toBe('1')
+      expect(payload.accoutBusi?.accountDatumList).toEqual([1, 2])
+      expect(payload.accoutBusi?.accoutTypeList).toBeUndefined()
+      expect(payload.accoutBusi?.openTypeList).toBeUndefined()
+      expect(payload.accoutBusi?.applyManName).toBeUndefined()
+      expect(payload.accoutBusi?.applyDate).toBeUndefined()
+      expect(payload.accoutBusi?.projectName).toBe('测试项目')
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_测试项目_开户、续户申请')
       expect(payload.attaches).toEqual([])
     })
@@ -608,7 +598,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.saveAccountBusiApi).toHaveBeenCalled()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.wfInstId).toBe('20')
     })
 
@@ -619,7 +609,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.accoutTypeList = ['1']
 
       const warningSpy = vi.spyOn(ElMessage, 'warning')
@@ -638,7 +628,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.accoutTypeList = ['10']
       vm.form.projectName = '测试项目'
       vm.form.bidDate = '2026-05-01'
@@ -662,7 +652,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.accoutTypeList = ['1']
       vm.form.projectName = '测试项目'
       vm.form.bidDate = '2026-05-01'
@@ -692,7 +682,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const dialog = wrapper.findComponent(WanAmountTipDialog)
       expect(dialog.props('visible')).toBe(false)
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.bidPrice = '20000'
       await flushPromises()
 
@@ -713,7 +703,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.accoutTypeList = ['1']
       vm.form.projectName = '测试项目'
       vm.form.bidDate = '2026-05-01'
@@ -735,9 +725,8 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitAccountBusiApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock
-        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
-      expect(payload.accoutBusi.nextStaffId).toBe(202)
+      const payload = vi.mocked(projectBidApi.submitAccountBusiApi).mock.calls[0][0]
+      expect(payload.accoutBusi?.nextStaffId).toBe(202)
       expect(payload.wfBaseMsg.nextStaffId).toBe(202)
     })
 
@@ -748,7 +737,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.projectSelectVisible = true
       await flushPromises()
 
@@ -832,7 +821,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ProjectProgressRegistrationView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.projectName = '测试项目'
       vm.form.projectId = 7
       vm.form.completeProducation = '1000'
@@ -843,14 +832,13 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.submitProjectProgressApi).toHaveBeenCalled()
-      const payload = vi.mocked(projectBidApi.submitProjectProgressApi).mock
-        .calls[0][0] as unknown as Record<string, Record<string, unknown>>
-      expect(payload.stmProjectProgressExtend.wfCode).toBe('ProjectProgressRegistration')
-      expect(payload.stmProjectProgressExtend.projectName).toBe('测试项目')
-      expect(payload.stmProjectProgressExtend.completeProducation).toBe('1000')
-      expect(payload.stmProjectProgressExtend.remark).toBe('进度正常')
-      expect(payload.stmProjectProgressExtend.applyManName).toBeUndefined()
-      expect(payload.stmProjectProgressExtend.applyDate).toBeUndefined()
+      const payload = vi.mocked(projectBidApi.submitProjectProgressApi).mock.calls[0][0]
+      expect(payload.stmProjectProgressExtend?.wfCode).toBe('ProjectProgressRegistration')
+      expect(payload.stmProjectProgressExtend?.projectName).toBe('测试项目')
+      expect(payload.stmProjectProgressExtend?.completeProducation).toBe('1000')
+      expect(payload.stmProjectProgressExtend?.remark).toBe('进度正常')
+      expect(payload.stmProjectProgressExtend?.applyManName).toBeUndefined()
+      expect(payload.stmProjectProgressExtend?.applyDate).toBeUndefined()
       expect(payload.wfBaseMsg.wfTitle).toBe('测试项目_张三_项目进度登记')
       expect(payload.wfBaseMsg.isHide).toBe('0')
       expect(payload.attachList).toEqual([])
@@ -868,7 +856,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(projectBidApi.saveProjectProgressApi).toHaveBeenCalled()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.wfInstId).toBe('30')
     })
 
@@ -895,7 +883,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ProjectProgressRegistrationView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.projectSelectVisible = true
       await flushPromises()
 
@@ -928,7 +916,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       const wrapper = mount(ForeignBusiCertView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.form.projectName = '测试项目'
       vm.form.projectId = 7
       vm.form.bidDate = '2026-05-01'
@@ -943,10 +931,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       await flushPromises()
 
       expect(instApi.checkManTaskApi).toHaveBeenCalled()
-      const controllerVm = wrapper.vm as unknown as {
-        actionController: { selDealManVisible: Ref<boolean> }
-      }
-      expect(controllerVm.actionController.selDealManVisible.value).toBe(true)
+      expect(wrapper.vm.actionController.selDealManVisible.value).toBe(true)
       expect(projectBidApi.submitFurtherOperApi).not.toHaveBeenCalled()
     })
 
@@ -959,7 +944,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
       routeQuery.tacheCode = 'leaderCheck'
       routeQuery.taskId = '99'
 
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+      mockElMessageBoxConfirm('confirm')
 
       const wrapper = mount(ForeignBusiCertView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
@@ -992,7 +977,7 @@ describe('外经证开具/注销、开销续户与项目进度登记四表单视
 
       const wrapper = mount(AccountBusiView, { global: { plugins: [ElementPlus] } })
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.accoutTypeList).toEqual(['1', '3'])
       expect(vm.form.openTypeList).toEqual(['1', '2'])
       expect(vm.form.accountDatumList).toEqual(['1', '2'])

@@ -140,6 +140,8 @@ const contantDisplay = computed(() =>
 function onFieldChange(key: string, value: unknown) {
   assignFormField(form, key, value)
 }
+
+defineExpose({ form })
 </script>
 
 <template>

@@ -92,8 +92,13 @@ export interface ConstructorExpenseSavePayload {
  * 获取建造师费用审批详情
  * GET /busi/constructorExpense/info?wfInstId=
  * 旧前端 ConstructorExpense.vue:586
+ * @backend-debt(BD-350) ConstructorExpenseController 全端点缺权限注解且按 wfInstId 裸读银行账号
+ * @security-debt(SEC-350) 专项费用审批 8 大流程控制器 25 个端点全裸无权限注解
+ * @security-debt(SEC-035) 只读详情明文返回建造师银行账号 account
  */
-export function getConstructorExpenseApi(wfInstId: number | string) {
+export function getConstructorExpenseApi(
+  wfInstId: number | string
+): Promise<ConstructorExpenseDetailResponse> {
   return http.get<ConstructorExpenseDetailResponse>('/busi/constructorExpense/info', {
     wfInstId
   })
@@ -103,8 +108,15 @@ export function getConstructorExpenseApi(wfInstId: number | string) {
  * 保存建造师费用审批
  * POST /busi/constructorExpense/save
  * 旧前端 ConstructorExpense.vue:666
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-353) hiringDate 提交要求毫秒时间戳且内联 Gson 序列化快照
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 附件更新采用先删后插非幂等模式
+ * @security-debt(SEC-350) POST /busi/constructorExpense/save 缺失权限注解
  */
-export function saveConstructorExpenseApi(payload: ConstructorExpenseSavePayload) {
+export function saveConstructorExpenseApi(
+  payload: ConstructorExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/constructorExpense/save', payload)
 }
 
@@ -112,7 +124,12 @@ export function saveConstructorExpenseApi(payload: ConstructorExpenseSavePayload
  * 提交建造师费用审批
  * POST /busi/constructorExpense/submit
  * 旧前端 ConstructorExpense.vue:710
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-353) hiringDate 提交要求毫秒时间戳
+ * @security-debt(SEC-350) POST /busi/constructorExpense/submit 缺失权限注解
  */
-export function submitConstructorExpenseApi(payload: ConstructorExpenseSavePayload) {
+export function submitConstructorExpenseApi(
+  payload: ConstructorExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/constructorExpense/submit', payload)
 }

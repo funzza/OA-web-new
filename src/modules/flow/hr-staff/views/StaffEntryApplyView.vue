@@ -167,6 +167,18 @@ function onFieldChange(key: string, value: unknown) {
     Reflect.set(form, key, value)
   }
 }
+
+defineExpose({
+  form,
+  contractInfos,
+  stateList,
+  dutyList,
+  postList,
+  settingEnableStatus,
+  signedAttachs,
+  postChange,
+  onToggleSign
+})
 </script>
 
 <template>

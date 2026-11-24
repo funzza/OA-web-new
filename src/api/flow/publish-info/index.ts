@@ -24,7 +24,8 @@
 
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
-import { createFlowFormApi } from '@/api/flow/form-factory'
+import type { OaEmptyResult } from '@/types/api'
+import { createFlowFormApi, type FlowFormApi } from '@/api/flow/form-factory'
 
 /** 流程基础信息载荷（WfBaseMsg.java:13-19；旧 getUploadData 的 wfBaseMsg 段） */
 export interface PublishInfoWfBaseMsg {
@@ -124,16 +125,25 @@ export interface PublishInfoSaveSubmitPayload {
   receives?: PublishInfoReceiveItem[]
 }
 
-/** 标准三件套工厂实例（info/save/submit 路径与 InfoController.java:65-94 一致） */
-export const publishInfoFlowApi = createFlowFormApi<
+/**
+ * 标准三件套工厂实例（info/save/submit 路径与 InfoController.java:65-94 一致）
+ * @backend-debt(BD-300) InfoController 权限注解被注释屏蔽、orgs 死代码残留、8 类公告共用单套 bigCate
+ * @security-debt(SEC-300)
+ */
+export const publishInfoFlowApi: FlowFormApi<
   PublishInfoDetailData,
-  PublishInfoSaveSubmitPayload
->('/busi/info')
+  PublishInfoSaveSubmitPayload,
+  number | string
+> = createFlowFormApi<PublishInfoDetailData, PublishInfoSaveSubmitPayload, number | string>(
+  '/busi/info'
+)
 
 /**
  * 获取信息发布详情（按流程实例）
  * 路径：GET /busi/info/info?wfInstId=
  * 对照 NewsContent.vue:831 与 InfoController.java:90-94
+ * @backend-debt(BD-300)
+ * @security-debt(SEC-300)
  */
 export function getPublishInfoApi(wfInstId: number | string): Promise<PublishInfoDetailData> {
   return publishInfoFlowApi.getInfo(wfInstId)
@@ -143,19 +153,23 @@ export function getPublishInfoApi(wfInstId: number | string): Promise<PublishInf
  * 保存信息发布（返回流程实例 ID）
  * 路径：POST /busi/info/save
  * 对照 NewsContent.vue:952 与 InfoController.java:65-69
+ * @backend-debt(BD-300)
  */
 export function savePublishInfoApi(
   payload: PublishInfoSaveSubmitPayload
 ): Promise<number | string> {
-  return publishInfoFlowApi.save(payload) as Promise<number | string>
+  return publishInfoFlowApi.save(payload)
 }
 
 /**
  * 提交信息发布（保存并启动/流转流程）
  * 路径：POST /busi/info/submit
  * 对照 NewsContent.vue:998 与 InfoController.java:76-82（后端强制校验 infoTitle 非空）
+ * @backend-debt(BD-300)
  */
-export function submitPublishInfoApi(payload: PublishInfoSaveSubmitPayload): Promise<unknown> {
+export function submitPublishInfoApi(
+  payload: PublishInfoSaveSubmitPayload
+): Promise<number | string> {
   return publishInfoFlowApi.submit(payload)
 }
 
@@ -164,7 +178,9 @@ export function submitPublishInfoApi(payload: PublishInfoSaveSubmitPayload): Pro
  * 路径：GET /busi/info/generate/fullWord?infoId=
  * 对照 RedHeadFile.vue:1261 与 InfoController.java:99-107
  * 注意：后端返回 Result.success() 无数据体，res.data 为 null（已登记核对表遗留观察项）
+ * @backend-debt(BD-301) 误用 GET 执行不可逆文号自增写库、不验 entId 与环节、infoId 不存在 NPE 且不回传 fullWord
+ * @security-debt(SEC-300)
  */
-export function generateFullWordApi(infoId: number | string): Promise<unknown> {
-  return http.get<unknown>('/busi/info/generate/fullWord', { infoId })
+export function generateFullWordApi(infoId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/busi/info/generate/fullWord', { infoId })
 }

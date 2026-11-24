@@ -250,6 +250,16 @@ const baseFields = computed<FlowFieldSchema[]>(() => {
 function onFieldChange(key: string, value: unknown) {
   assignFormField(form, key, value)
 }
+
+defineExpose({
+  form,
+  osList,
+  actionController,
+  switchType,
+  handleItemConfirm,
+  openItemEditDialog,
+  handleDeleteItem
+})
 </script>
 
 <style scoped lang="scss">

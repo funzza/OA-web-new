@@ -70,6 +70,8 @@ const progress = computed(() =>
     state: flowState.value
   })
 )
+
+defineExpose({ form, osList, totalMoney })
 </script>
 
 <template>

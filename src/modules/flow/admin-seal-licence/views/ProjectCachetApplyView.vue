@@ -94,6 +94,8 @@ const serviceFields = computed<FlowFieldSchema[]>(() => [
     placeholder: '请输入备注'
   }
 ])
+
+defineExpose({ form, switchType })
 </script>
 
 <template>

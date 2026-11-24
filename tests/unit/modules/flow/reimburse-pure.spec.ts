@@ -25,6 +25,51 @@ import {
 } from '@/modules/flow/reimburse/utils/reimbursePure'
 import type { ReimbursementItemModel, ReimburseFormModel } from '@/modules/flow/reimburse/types'
 
+function createTestItem(overrides?: Partial<ReimbursementItemModel>): ReimbursementItemModel {
+  return {
+    id: 'test-item-1',
+    expenseType: null,
+    haveInvoice: 0,
+    amount: null,
+    expenseDate: null,
+    description: null,
+    voucherFiles: [],
+    allocatedAmount: 0,
+    fullAllocated: false,
+    invoiceBindings: [],
+    ...overrides
+  }
+}
+
+function createTestForm(overrides?: Partial<ReimburseFormModel>): ReimburseFormModel {
+  return {
+    wfInstId: '',
+    wfId: '',
+    wfTitle: '',
+    importance: '',
+    isHide: 0,
+    nextStaffId: null,
+    applyMan: '',
+    applyManName: '',
+    applyDate: '',
+    orgName: '',
+    entId: '',
+    orgId: '',
+    taxpayer: '',
+    isProject: '',
+    isCorporateAccount: '',
+    accountOwner: '',
+    depositBank: '',
+    accountNumber: '',
+    invalid: 0,
+    totalAmount: 0,
+    remark: '',
+    projectName: '',
+    projectId: '',
+    ...overrides
+  }
+}
+
 describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
   describe('两位小数精度加减法', () => {
     it('精确加减浮点数避免精度丢失', () => {
@@ -71,9 +116,9 @@ describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
     })
 
     it('formatItemsForSubmission 不原地修改数组', () => {
-      const items = [
-        { expenseDate: '2026-05-12', amount: 100 }
-      ] as unknown as ReimbursementItemModel[]
+      const items: ReimbursementItemModel[] = [
+        createTestItem({ expenseDate: '2026-05-12', amount: 100 })
+      ]
       const formatted = formatItemsForSubmission(items)
       expect(typeof formatted[0].expenseDate).toBe('number')
       expect(typeof items[0].expenseDate).toBe('string')
@@ -155,7 +200,7 @@ describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
 
   describe('流程标题与表单校验', () => {
     it('buildReimburseWfTitle 动态生成标题', () => {
-      const items = [{ expenseType: '1', amount: 100 }] as unknown as ReimbursementItemModel[]
+      const items: ReimbursementItemModel[] = [createTestItem({ expenseType: '1', amount: 100 })]
       const cats = [{ id: '1', name: '办公费' }]
       expect(buildReimburseWfTitle('张三', items, cats, 100)).toBe(
         '张三_费用报销_(办公费￥100元)_总￥100元'
@@ -165,30 +210,23 @@ describe('费用报销纯函数与计算逻辑 (reimbursePure)', () => {
     })
 
     it('validateReimburseForSave 保存校验', () => {
-      const items = [{ amount: -10 }] as unknown as ReimbursementItemModel[]
+      const items: ReimbursementItemModel[] = [createTestItem({ amount: -10 })]
       expect(validateReimburseForSave(items).valid).toBe(false)
       items[0].amount = 100
       expect(validateReimburseForSave(items).valid).toBe(true)
     })
 
     it('validateReimburseForSubmit 8步严格校验', () => {
-      const form = {
-        taxpayer: '',
-        isCorporateAccount: '',
-        isProject: '',
-        accountOwner: '',
-        accountNumber: '',
-        depositBank: ''
-      } as unknown as ReimburseFormModel
-      const items = [
-        {
+      const form: ReimburseFormModel = createTestForm()
+      const items: ReimbursementItemModel[] = [
+        createTestItem({
           expenseType: '1',
           amount: 100,
           description: '买文具',
           haveInvoice: 1,
           allocatedAmount: 50
-        }
-      ] as unknown as ReimbursementItemModel[]
+        })
+      ]
 
       expect(validateReimburseForSubmit(form, items).message).toBe('请选择费用归属单位')
       form.taxpayer = '91350000'

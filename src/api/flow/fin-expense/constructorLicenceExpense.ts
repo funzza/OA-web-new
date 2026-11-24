@@ -167,8 +167,15 @@ export interface ConstructorLicenceExpenseSavePayload {
  * 获取建造师证照费用审批详情
  * GET /busi/constructorLicenceCost/info?wfInstId=
  * 旧前端 ConstructorLicenceExpense.vue:786
+ * @backend-debt(BD-350) ConstructorLicenceCostController 全端点缺权限注解且按 wfInstId 裸读身份证号与银行卡号
+ * @backend-debt(BD-354) 类路径漏前导斜杠且主实体明文返回 idCard 与 bankAccount
+ * @security-debt(SEC-350) 专项费用审批 8 大流程控制器 25 个端点全裸无权限注解
+ * @security-debt(SEC-034) 详情明文返回建造师身份证号 idCard
+ * @security-debt(SEC-035) 详情明文返回建造师收款银行账号 bankAccount
  */
-export function getConstructorLicenceExpenseApi(wfInstId: number | string) {
+export function getConstructorLicenceExpenseApi(
+  wfInstId: number | string
+): Promise<ConstructorLicenceExpenseDetailResponse> {
   return http.get<ConstructorLicenceExpenseDetailResponse>('/busi/constructorLicenceCost/info', {
     wfInstId
   })
@@ -178,8 +185,16 @@ export function getConstructorLicenceExpenseApi(wfInstId: number | string) {
  * 保存建造师证照费用审批
  * POST /busi/constructorLicenceCost/save
  * 旧前端 ConstructorLicenceExpense.vue:933
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-354) records 与 attaches 更新先全删再重插，日期字段要求毫秒时间戳
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 子表明细与附件先物理全删后重插
+ * @backend-debt(BD-011) dateStart/dateEnd 提交要求毫秒时间戳
+ * @security-debt(SEC-350) POST /busi/constructorLicenceCost/save 缺失权限注解
  */
-export function saveConstructorLicenceExpenseApi(payload: ConstructorLicenceExpenseSavePayload) {
+export function saveConstructorLicenceExpenseApi(
+  payload: ConstructorLicenceExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/constructorLicenceCost/save', payload)
 }
 
@@ -187,8 +202,13 @@ export function saveConstructorLicenceExpenseApi(payload: ConstructorLicenceExpe
  * 提交建造师证照费用审批
  * POST /busi/constructorLicenceCost/submit
  * 旧前端 ConstructorLicenceExpense.vue:984
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户
+ * @backend-debt(BD-354) records 更新先全删再重插
+ * @security-debt(SEC-350) POST /busi/constructorLicenceCost/submit 缺失权限注解
  */
-export function submitConstructorLicenceExpenseApi(payload: ConstructorLicenceExpenseSavePayload) {
+export function submitConstructorLicenceExpenseApi(
+  payload: ConstructorLicenceExpenseSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/constructorLicenceCost/submit', payload)
 }
 
@@ -196,8 +216,12 @@ export function submitConstructorLicenceExpenseApi(payload: ConstructorLicenceEx
  * 按证照 ID 带出证照计费明细
  * GET /licence/cost/getCostFlow?licenceId=
  * 旧前端 ConstructorLicenceExpense.vue:822
+ * @backend-debt(BD-354) 跨模块直调无鉴权 LicenceCostController.getCostFlow 按 licenceId 裸查证照持有人信息
+ * @security-debt(SEC-350) 流程表单跨调 0 权限注解的证照费用流水带出端点
  */
-export function getLicenceCostFlowByLicenceIdApi(licenceId: number | string) {
+export function getLicenceCostFlowByLicenceIdApi(
+  licenceId: number | string
+): Promise<ConstructorLicenceCostFlowResponse> {
   return http.get<ConstructorLicenceCostFlowResponse>('/licence/cost/getCostFlow', { licenceId })
 }
 
@@ -205,7 +229,12 @@ export function getLicenceCostFlowByLicenceIdApi(licenceId: number | string) {
  * 按身份证号带出证照计费明细
  * GET /licence/cost/getCostFlowAll?idCard=
  * 旧前端 ConstructorLicenceExpense.vue:849
+ * @backend-debt(BD-354) 跨模块直调无鉴权 LicenceCostController.getCostFlowAll 以 URL 明文身份证号查询全量证照费记录
+ * @security-debt(SEC-350) 流程表单跨调 0 权限注解端点且 URL Query 明文传输身份证号
+ * @security-debt(SEC-034) URL 参数与响应体明文暴露身份证号 idCard
  */
-export function getLicenceCostFlowByIdCardApi(idCard: string) {
+export function getLicenceCostFlowByIdCardApi(
+  idCard: string
+): Promise<ConstructorLicenceCostFlowResponse> {
   return http.get<ConstructorLicenceCostFlowResponse>('/licence/cost/getCostFlowAll', { idCard })
 }

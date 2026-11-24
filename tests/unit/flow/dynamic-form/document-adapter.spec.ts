@@ -60,7 +60,7 @@ describe('T-0035 文档适配层：normalizeVFormDocument', () => {
 
     // 业务字段：只补 icon/formItemFlag/options 缺省键，业务 name/textContent 不动
     // （首个单元格为标题静态文本，textarea 按绑定名全文档查找）
-    const textareas: Array<{ options: Record<string, unknown>; formItemFlag?: boolean }> = []
+    const textareas: NonNullable<typeof result.widgetList> = []
     const walk = (list: typeof result.widgetList) => {
       ;(list || []).forEach((w) => {
         if (w.type === 'table') {
@@ -71,14 +71,14 @@ describe('T-0035 文档适配层：normalizeVFormDocument', () => {
           walk(w.widgetList)
           return
         }
-        if (w.type === 'textarea') textareas.push(w as never)
+        if (w.type === 'textarea') textareas.push(w)
       })
     }
     walk(result.widgetList)
-    const business = textareas.find((w) => w.options.name === 'self_kpi_1_score')!
+    const business = textareas.find((w) => w.options?.name === 'self_kpi_1_score')!
     expect(business).toBeTruthy()
-    expect(business.options.textContent).toBe('')
-    expect(business.options.readonly).toBe(false)
+    expect(business.options?.textContent).toBe('')
+    expect(business.options?.readonly).toBe(false)
     expect(business.formItemFlag).toBe(true)
     // 渲染无关：18 个业务 textarea 全部完成 schema 补齐
     expect(textareas.length).toBe(18)
@@ -147,8 +147,10 @@ describe('T-0035 文档适配层：normalizeVFormDocument', () => {
   it('非完整文档抛 VFORM_DOCUMENT_INVALID；字段类型未支持抛 VFORM_WIDGET_TYPE_UNSUPPORTED', () => {
     const invalid = tryNormalizeVFormDocument({ widgetList: 'not-array' })
     expect(invalid.ok).toBe(false)
-    expect((invalid.error as unknown as { code: string }).code).toBe(VFORM_DOCUMENT_INVALID)
     expect(isVFormDocumentError(invalid.error)).toBe(true)
+    if (isVFormDocumentError(invalid.error)) {
+      expect(invalid.error.code).toBe(VFORM_DOCUMENT_INVALID)
+    }
 
     const unsupported = tryNormalizeVFormDocument({
       formConfig: {},
@@ -161,7 +163,10 @@ describe('T-0035 文档适配层：normalizeVFormDocument', () => {
     })
     expect(unsupported.ok).toBe(true)
     expect(unknown.ok).toBe(false)
-    expect((unknown.error as unknown as { code: string }).code).toBe(VFORM_WIDGET_TYPE_UNSUPPORTED)
+    expect(isVFormDocumentError(unknown.error)).toBe(true)
+    if (isVFormDocumentError(unknown.error)) {
+      expect(unknown.error.code).toBe(VFORM_WIDGET_TYPE_UNSUPPORTED)
+    }
   })
 
   it('结构畸形（widget 非对象/type 缺失/options 非对象/rows 非数组）抛 VFORM_WIDGET_MALFORMED', () => {
@@ -174,7 +179,10 @@ describe('T-0035 文档适配层：normalizeVFormDocument', () => {
     cases.forEach((document) => {
       const result = tryNormalizeVFormDocument(document)
       expect(result.ok).toBe(false)
-      expect((result.error as unknown as { code: string }).code).toBe(VFORM_WIDGET_MALFORMED)
+      expect(isVFormDocumentError(result.error)).toBe(true)
+      if (isVFormDocumentError(result.error)) {
+        expect(result.error.code).toBe(VFORM_WIDGET_MALFORMED)
+      }
     })
   })
 

@@ -8,11 +8,8 @@ import { useAuthStore } from '@/stores/auth'
 import * as finExpenseApi from '@/api/flow/fin-expense'
 import * as projectCoreApi from '@/api/project/core'
 import * as instApi from '@/api/flow/inst'
-import type {
-  PerformanceOfContractDetailItem,
-  PerformanceOfContractFormModel,
-  PrivateCarUseFormModel
-} from '@/modules/flow/fin-expense/types'
+import type { PerformanceOfContractDetailItem } from '@/modules/flow/fin-expense/types'
+import { createMockUserInfo } from '../../../../helpers/router-pinia'
 import { usePrivateCarUseForm } from '@/modules/flow/fin-expense/composables/usePrivateCarUseForm'
 import {
   computeDetailSubtotal,
@@ -71,14 +68,14 @@ describe('分片 C：私车公用与履约出场（composable 层）', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -87,18 +84,18 @@ describe('分片 C：私车公用与履约出场（composable 层）', () => {
       pages: 0
     })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
     vi.spyOn(finExpenseApi, 'savePrivateCarUseApi').mockResolvedValue({ wfInstId: 1 })
     vi.spyOn(finExpenseApi, 'submitPrivateCarUseApi').mockResolvedValue({ wfInstId: 1 })
-    vi.spyOn(finExpenseApi, 'getPrivateCarUseApi').mockResolvedValue({} as never)
-    vi.spyOn(finExpenseApi, 'getPerformanceOfContractApi').mockResolvedValue({} as never)
+    vi.spyOn(finExpenseApi, 'getPrivateCarUseApi').mockResolvedValue({})
+    vi.spyOn(finExpenseApi, 'getPerformanceOfContractApi').mockResolvedValue({})
     vi.spyOn(finExpenseApi, 'savePerformanceOfContractApi').mockResolvedValue({ wfInstId: 1 })
     vi.spyOn(finExpenseApi, 'submitPerformanceOfContractApi').mockResolvedValue({ wfInstId: 1 })
-    vi.spyOn(finExpenseApi, 'updatePerformanceOfContractApi').mockResolvedValue({})
+    vi.spyOn(finExpenseApi, 'updatePerformanceOfContractApi').mockResolvedValue('')
     vi.spyOn(projectCoreApi, 'getProjectFormInfoApi').mockResolvedValue({
       projectId: 'P01',
       projectName: '福厦高铁二标段'
-    } as never)
+    })
   })
 
   /* ---------------- 私车公用费用审批 ---------------- */
@@ -157,7 +154,7 @@ describe('分片 C：私车公用与履约出场（composable 层）', () => {
         miles: '120'
       },
       attaches: [{ fileId: 1, fileName: 'a.pdf' }]
-    } as never)
+    })
 
     const vm = mountComposable(() => usePrivateCarUseForm())
     await vm.init()
@@ -179,7 +176,7 @@ describe('分片 C：私车公用与履约出场（composable 层）', () => {
     vi.spyOn(finExpenseApi, 'getPrivateCarUseApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: 98 },
       privateCarUseExtend: { wfInstId: 98, carType: '0', havePublicTransport: 0, projectId: '' }
-    } as never)
+    })
 
     const vm = mountComposable(() => usePrivateCarUseForm())
     await vm.init()
@@ -299,7 +296,7 @@ describe('分片 C：私车公用与履约出场（composable 层）', () => {
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       },
       attaches: []
-    } as never)
+    })
 
     const vm = mountComposable(() => usePerformanceOfContractForm())
     await vm.init()
@@ -330,14 +327,14 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -348,7 +345,7 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
     vi.spyOn(projectCoreApi, 'getProjectFormInfoApi').mockResolvedValue({
       projectId: 'P01',
       projectName: '福厦高铁二标段'
-    } as never)
+    })
   })
 
   it('新建模式初始化申请人与申请日期，并渲染流程标题', async () => {
@@ -365,7 +362,7 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
     expect(wrapper.text()).toContain('附件区域')
     // 旧 :54 部门行内标签为「所在部门：」（经共享组件 orgLabel prop 传入）
     expect(wrapper.text()).toContain('所在部门')
-    const vm = wrapper.vm as unknown as { form: PrivateCarUseFormModel }
+    const vm = wrapper.vm
     expect(vm.form.applyManName).toBe('张三')
     expect(vm.form.orgName).toBe('财务部')
     expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -388,7 +385,7 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
     vi.spyOn(finExpenseApi, 'getPrivateCarUseApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: 5, wfId: 'wf-1', wfTitle: '历史单' },
       privateCarUseExtend: { wfInstId: 5, applyMan: '1001', carType: '0' }
-    } as never)
+    })
 
     const archived = mount(PrivateCarUseView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
@@ -404,10 +401,7 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
     const wrapper = mount(PrivateCarUseView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as {
-      carTypeOptions: Array<{ text: string; value: string }>
-      publicTransportOptions: Array<{ text: string; value: number }>
-    }
+    const vm = wrapper.vm
     expect(vm.carTypeOptions.map((o) => o.text)).toEqual(['油车', '纯电车', '油电混动车'])
     expect(vm.publicTransportOptions.map((o) => o.text)).toEqual(['无', '有'])
 
@@ -433,12 +427,12 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
         useDate: tsOf('2026-11-05')
       },
       attaches: []
-    } as never)
+    })
 
     const wrapper = mount(PrivateCarUseView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as { form: PrivateCarUseFormModel }
+    const vm = wrapper.vm
     expect(vm.form.carTypeName).toBe('油电混动车')
     expect(vm.form.havePublicTransportName).toBe('有')
     // 只读态通过只读输入框展示派生名称
@@ -464,7 +458,7 @@ describe('分片 C：私车公用视图组件 (PrivateCarUseView.vue)', () => {
     const wrapper = mount(PrivateCarUseView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as { form: PrivateCarUseFormModel }
+    const vm = wrapper.vm
     vm.form.useDate = '2026-11-05'
     vm.form.carType = '0'
     vm.form.beginLocation = '公司'
@@ -530,14 +524,14 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -548,7 +542,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     vi.spyOn(projectCoreApi, 'getProjectFormInfoApi').mockResolvedValue({
       projectId: 'P01',
       projectName: '福厦高铁二标段'
-    } as never)
+    })
   })
 
   it('新建模式初始化申请人与申请日期，并渲染无下划线流程标题', async () => {
@@ -563,7 +557,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     expect(wrapper.text()).toContain('附件区域')
     // 旧 :55 部门行内标签为「所在部门：」（经共享组件 orgLabel prop 传入）
     expect(wrapper.text()).toContain('所在部门')
-    const vm = wrapper.vm as unknown as { form: PerformanceOfContractFormModel }
+    const vm = wrapper.vm
     expect(vm.form.applyManName).toBe('张三')
     expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
@@ -582,7 +576,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     vi.spyOn(finExpenseApi, 'getPerformanceOfContractApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: 6, wfId: 'wf-2', wfTitle: '历史单' },
       performanceOfContract: { wfInstId: 6, applyMan: '1001', cause: 1, details: [] }
-    } as never)
+    })
 
     const archived = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
@@ -637,14 +631,14 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     routeQuery.userId = '424209072271360'
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '424209072271360',
       userName: '财务专员',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'getPerformanceOfContractApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: 6, wfId: 'wf-2', wfTitle: '待审单' },
@@ -655,13 +649,13 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
         totalCost: '350.00',
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       }
-    } as never)
+    })
 
     const wrapper = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     const table = wrapper.findComponent({ name: 'PerformanceDetailTable' })
-    const vm = wrapper.vm as unknown as { form: PerformanceOfContractFormModel }
+    const vm = wrapper.vm
 
     // 白名单审批态：费用列可输入，姓名列与增删不可用（旧 :121-178）
     expect(table.props('feeEditable')).toBe(true)
@@ -698,7 +692,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
         cause: 1,
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       }
-    } as never)
+    })
 
     const wrapper = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
@@ -721,7 +715,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
         cause: 1,
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       }
-    } as never)
+    })
 
     const wrapper = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
@@ -748,7 +742,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
         flowDate: '2026年11月20日 全天',
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       }
-    } as never)
+    })
 
     const wrapper = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
@@ -777,7 +771,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     await flushPromises()
 
     const table = wrapper.findComponent({ name: 'PerformanceDetailTable' })
-    const vm = wrapper.vm as unknown as { form: PerformanceOfContractFormModel }
+    const vm = wrapper.vm
     vm.form.cause = 1
     vm.form.flowDate = '2026-11-20'
     table.vm.$emit('add-item')
@@ -813,14 +807,14 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
     routeQuery.userId = '424209072271360'
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '424209072271360',
       userName: '财务专员',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'getPerformanceOfContractApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: 6, wfId: 'wf-2', wfTitle: '待审单' },
@@ -831,7 +825,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
         totalCost: '350.00',
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       }
-    } as never)
+    })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
 
     const wrapper = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })
@@ -869,7 +863,7 @@ describe('分片 C：履约出场视图组件 (PerformanceOfContractView.vue)', 
         totalCost: '350.00',
         details: [createDetail({ name: '赵六', subtotal: '350.00', seqId: 1 })]
       }
-    } as never)
+    })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
 
     const wrapper = mount(PerformanceOfContractView, { global: { plugins: [ElementPlus] } })

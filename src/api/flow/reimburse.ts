@@ -8,6 +8,7 @@
 
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
+import type { OaEmptyResult } from '@/types/api'
 import { createFlowFormApi, type WfBaseMsgPayload, type FlowFormApi } from '@/api/flow/form-factory'
 
 /** 发票核验原始数据及关联信息 */
@@ -191,80 +192,108 @@ export interface BankAccountUpdatePayload {
 
 /**
  * 费用报销标准流程表单 API 实例
+ * @backend-debt(BD-252) ReimburseController 全 5 端点零权限注解，详情走 /getInfo，保存/提交返复合 Map
+ * @security-debt(SEC-250)
  */
-export const reimburseFlowApi: FlowFormApi<ReimburseDetailResponse, ReimburseSaveSubmitPayload> =
-  createFlowFormApi<ReimburseDetailResponse, ReimburseSaveSubmitPayload>('/reimburse', {
+export const reimburseFlowApi: FlowFormApi<
+  ReimburseDetailResponse,
+  ReimburseSaveSubmitPayload,
+  ReimburseSaveResult
+> = createFlowFormApi<ReimburseDetailResponse, ReimburseSaveSubmitPayload, ReimburseSaveResult>(
+  '/reimburse',
+  {
     infoPath: '/reimburse/getInfo'
-  })
+  }
+)
 
 /**
  * 获取费用报销详情
  * 对照旧前端 ReimburseApply.vue:799，GET /reimburse/getInfo?wfInstId=
+ * @backend-debt(BD-252)
+ * @security-debt(SEC-250)
  */
-export function getReimburseInfoApi(wfInstId: number | string) {
+export function getReimburseInfoApi(wfInstId: number | string): Promise<ReimburseDetailResponse> {
   return http.get<ReimburseDetailResponse>('/reimburse/getInfo', { wfInstId })
 }
 
 /**
  * 保存费用报销流程
  * 对照旧前端 ReimburseApply.vue:1510，POST /reimburse/save
+ * @backend-debt(BD-252)
  */
-export function saveReimburseApi(payload: ReimburseSaveSubmitPayload) {
+export function saveReimburseApi(
+  payload: ReimburseSaveSubmitPayload
+): Promise<ReimburseSaveResult> {
   return http.post<ReimburseSaveResult>('/reimburse/save', payload)
 }
 
 /**
  * 提交费用报销流程
  * 对照旧前端 ReimburseApply.vue:1538，POST /reimburse/submit
+ * @backend-debt(BD-252)
  */
-export function submitReimburseApi(payload: ReimburseSaveSubmitPayload) {
+export function submitReimburseApi(
+  payload: ReimburseSaveSubmitPayload
+): Promise<ReimburseSaveResult> {
   return http.post<ReimburseSaveResult>('/reimburse/submit', payload)
 }
 
 /**
  * 更正收款银行账户
  * 对照旧前端 ReimburseApply.vue:1674，POST /reimburse/updateAccount
+ * @backend-debt(BD-252) 零权限与参与人归属校验，可跨单劫持收款卡号，成功返无参 Result.success()
+ * @security-debt(SEC-250)
  */
-export function updateReimburseAccountApi(payload: BankAccountUpdatePayload) {
-  return http.post<unknown>('/reimburse/updateAccount', payload)
+export function updateReimburseAccountApi(
+  payload: BankAccountUpdatePayload
+): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/reimburse/updateAccount', payload)
 }
 
 /**
  * 核验发票
  * 对照旧前端 ReimburseApply.vue:1032，POST /invoice/validateInvoice
+ * @backend-debt(BD-253) 关联辅助端点普遍零权限注解，validateInvoice 接裸 Map 且核验失败亦返 Result.success
  */
-export function validateInvoiceApi(payload: { fileId: number | string; taxpayer: string }) {
+export function validateInvoiceApi(payload: {
+  fileId: number | string
+  taxpayer: string
+}): Promise<InvoiceItem> {
   return http.post<InvoiceItem>('/invoice/validateInvoice', payload)
 }
 
 /**
  * 获取纳税人识别号列表
  * 对照旧前端 ReimburseApply.vue:1595，GET /taxpayerIdentification/getSelectList
+ * @backend-debt(BD-253)
  */
-export function getTaxpayerSelectListApi() {
+export function getTaxpayerSelectListApi(): Promise<TaxpayerSelectItem[]> {
   return http.get<TaxpayerSelectItem[]>('/taxpayerIdentification/getSelectList')
 }
 
 /**
  * 获取银行账户列表
  * 对照旧前端 ReimburseApply.vue:1603，GET /bankAccount/getAccounts
+ * @backend-debt(BD-253)
  */
-export function getBankAccountsApi() {
+export function getBankAccountsApi(): Promise<BankAccountItem[]> {
   return http.get<BankAccountItem[]>('/bankAccount/getAccounts')
 }
 
 /**
  * 获取费用报销科目叶子节点
  * 对照旧前端 ReimburseApply.vue:1620，GET /expenseCategories/getLeafList
+ * @backend-debt(BD-253)
  */
-export function getExpenseCategoryLeafListApi() {
+export function getExpenseCategoryLeafListApi(): Promise<ExpenseCategoryItem[]> {
   return http.get<ExpenseCategoryItem[]>('/expenseCategories/getLeafList')
 }
 
 /**
  * 获取近一年当前用户出差流程
  * 对照旧前端 ReimburseApply.vue:1635，GET /busi/trip/getForLastYearByUser
+ * @backend-debt(BD-253)
  */
-export function getTripForLastYearByUserApi() {
+export function getTripForLastYearByUserApi(): Promise<TripFlowItem[]> {
   return http.get<TripFlowItem[]>('/busi/trip/getForLastYearByUser')
 }

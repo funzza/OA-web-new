@@ -22,10 +22,11 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
 import BuildProjectSelectModal from '@/modules/flow/project-bid/components/shared/BuildProjectSelectModal.vue'
 import BidProjectSelectModal from '@/modules/flow/project-bid/components/shared/BidProjectSelectModal.vue'
 import * as projectBidApi from '@/api/flow/project-bid'
+import { mockElMessage } from '../../../../helpers/element-plus'
 
 const registrantList = [
   { registrant: 'zhangsan', registrantName: '张三' },
@@ -70,12 +71,11 @@ function footerButton(wrapper: ReturnType<typeof mount>, text: string) {
 describe('T-0058 DEFECT-07：BuildProjectSelectModal 取消/关闭回写 update:visible', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(projectBidApi, 'listBuildRegistrantApi').mockResolvedValue(registrantList as never)
+    vi.spyOn(projectBidApi, 'listBuildRegistrantApi').mockResolvedValue(registrantList)
     vi.spyOn(projectBidApi, 'pageBuildProjectSelectApi').mockResolvedValue({
       pageInfo: { list: projectList, total: 2, pageNo: 1, pageSize: 5, pages: 1 }
-    } as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+    })
+    mockElMessage()
   })
 
   it('打开即拉取登记人下拉与项目分页（flag 恒传，接口契约零改动）', async () => {
@@ -167,7 +167,7 @@ describe('T-0058 DEFECT-07：BuildProjectSelectModal 取消/关闭回写 update:
       pageNo: 1,
       pageSize: 5,
       pages: 1
-    } as never)
+    })
 
     const bidWrapper = mount(BidProjectSelectModal, {
       props: { visible: false },

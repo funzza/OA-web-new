@@ -11,6 +11,7 @@
  */
 
 import { http, downloadAndSaveBlob } from '@/core/http'
+import type { OaEmptyResult } from '@/types/api'
 import type { FlowTaskPageResult } from './task'
 
 /** 流程分类下拉项 */
@@ -155,6 +156,7 @@ export interface FlowCateListParams {
 /**
  * 查询新建流程分类与流程列表
  * 路径：GET /wf/listCateWf
+ * @backend-debt(BD-204) 流程分类/模板列表空集返空串且无权限注解
  */
 export function listCateWfApi(params: { wfFlag: number }): Promise<FlowCateWfGroup[]> {
   return http.get<FlowCateWfGroup[]>('/wf/listCateWf', params)
@@ -163,6 +165,7 @@ export function listCateWfApi(params: { wfFlag: number }): Promise<FlowCateWfGro
 /**
  * 查询新建流程模板分类与流程列表
  * 路径：GET /wf/mod/listCateWf
+ * @backend-debt(BD-204)
  */
 export function listModCateWfApi(params: { wfFlag: number }): Promise<FlowModCateWfGroup[]> {
   return http.get<FlowModCateWfGroup[]>('/wf/mod/listCateWf', params)
@@ -191,6 +194,7 @@ export function listWfInfoApi(params?: {
 /**
  * 分页查询当前用户发起的流程请求（我的请求，type = 1）
  * 路径：GET /process/inst/pageReqProc
+ * @backend-debt(BD-201)
  */
 export function pageReqProcApi(params?: FlowCenterQueryParams): Promise<FlowTaskPageResult> {
   return http.get<FlowTaskPageResult>('/process/inst/pageReqProc', params)
@@ -199,6 +203,8 @@ export function pageReqProcApi(params?: FlowCenterQueryParams): Promise<FlowTask
 /**
  * 分页查询流程活动（流程查询 type = 4 / 流程监控 type = 5）
  * 路径：GET /process/inst/pageProcAct
+ * @backend-debt(BD-201) 允许外部 entId 覆写租户，前端禁止外传跨企 entId
+ * @security-debt(SEC-201)
  */
 export function pageProcActApi(params?: FlowCenterQueryParams): Promise<FlowTaskPageResult> {
   return http.get<FlowTaskPageResult>('/process/inst/pageProcAct', params)
@@ -207,15 +213,18 @@ export function pageProcActApi(params?: FlowCenterQueryParams): Promise<FlowTask
 /**
  * 待办批量任务审批 / 批量知晓（修复 LI-063）
  * 路径：POST /process/inst/finishTaskBatch
+ * @backend-debt(BD-201) 接收 List<Map<String, String>> 且空列表静默返无参 Result.success()
  */
-export function finishTaskBatchApi(data: BatchFinishTaskItem[]): Promise<unknown> {
-  return http.post<unknown>('/process/inst/finishTaskBatch', data)
+export function finishTaskBatchApi(data: BatchFinishTaskItem[]): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/process/inst/finishTaskBatch', data)
 }
 
 /**
  * 导出流程数据
  * 路径：GET /process/inst/exportProc
  * 走二进制流带 token 头下载并解析后端 Content-Disposition 文件名
+ * @backend-debt(BD-201) 流式写出后仍返 Result.success()，且 fromFlag 缺严格白名单
+ * @security-debt(SEC-201)
  */
 export async function exportProcApi(params: FlowExportProcParams): Promise<void> {
   await downloadAndSaveBlob('/process/inst/exportProc', params, '流程列表.xls')

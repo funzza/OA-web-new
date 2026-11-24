@@ -353,6 +353,17 @@ function onFieldChange(key: string, value: unknown) {
     Reflect.set(form, key, value)
   }
 }
+
+defineExpose({
+  form,
+  attach,
+  licences,
+  exchangeForms,
+  opinion,
+  certExchangeVisible,
+  certFeeExchangeVisible,
+  handoverSummaryVisible
+})
 </script>
 
 <style scoped lang="scss">

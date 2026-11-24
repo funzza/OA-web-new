@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
-import { ElMessage } from 'element-plus'
+import { mockElMessage } from '../../../../helpers/element-plus'
+import { createMockUserInfo } from '../../../../helpers/router-pinia'
 import {
   addAmount,
   subtractAmount,
@@ -314,14 +315,14 @@ describe('useFinExpenseBase 公共编排', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
   })
 
   it('新建态初始化申请人、部门与申请日期', () => {
@@ -475,9 +476,7 @@ describe('useFinExpenseBase 公共编排', () => {
   })
 
   it('handleSave 保存返回裸数字时回写 form.wfInstId（T-0060：修复前按 { wfInstId } 对象读取恒为空）', async () => {
-    const successSpy = vi
-      .spyOn(ElMessage, 'success')
-      .mockImplementation(() => ({ close: () => {} }) as never)
+    const msg = mockElMessage()
     routeQuery.wfId = 'wf-1'
     routeQuery.tacheCode = 'wfApply'
     const form = reactive({ ...createForm(), applyMan: '1001' })
@@ -499,13 +498,11 @@ describe('useFinExpenseBase 公共编排', () => {
     expect(form.wfInstId).toBe(753243902255104)
     // 回写后撤销分支成立（isCancel），用户保存即可直接撤销
     expect(base.shellActions.value.showCancel).toBe(true)
-    successSpy.mockRestore()
+    msg.success.mockRestore()
   })
 
   it('handleSave 保存返回 { wfInstId } 对象时同样回写（双口径兼容）', async () => {
-    const successSpy = vi
-      .spyOn(ElMessage, 'success')
-      .mockImplementation(() => ({ close: () => {} }) as never)
+    const msg = mockElMessage()
     routeQuery.wfId = 'wf-1'
     routeQuery.tacheCode = 'wfApply'
     const form = reactive({ ...createForm(), applyMan: '1001' })
@@ -524,6 +521,6 @@ describe('useFinExpenseBase 公共编排', () => {
     })
 
     expect(form.wfInstId).toBe(995253183455232)
-    successSpy.mockRestore()
+    msg.success.mockRestore()
   })
 })

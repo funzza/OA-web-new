@@ -126,6 +126,8 @@ const contractFields = computed<FlowFieldSchema[]>(() => {
 function handleFormUpdate(next: Partial<PccRecordFormData>) {
   Object.assign(form, next)
 }
+
+defineExpose({ form })
 </script>
 
 <template>

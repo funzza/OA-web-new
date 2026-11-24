@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import OaDialog from '@/components/dialog/OaDialog.vue'
 import FlowLogPanel from '@/flow/components/FlowLogPanel.vue'
 import TaskLogDialog from '@/flow/components/TaskLogDialog.vue'
 import BackDirectDialog from '@/flow/components/BackDirectDialog.vue'
@@ -108,7 +109,7 @@ describe('流程日志与三大公共弹窗 (flow-dialogs-and-log)', () => {
       { key: 11, label: '环节一：部门初核' },
       { key: 12, label: '环节二：分管复核' }
     ])
-    const backDirectSpy = vi.spyOn(flowInstApi, 'backDirectApi').mockResolvedValue({})
+    const backDirectSpy = vi.spyOn(flowInstApi, 'backDirectApi').mockResolvedValue('')
 
     const wrapper = mount(BackDirectDialog, {
       props: {
@@ -121,21 +122,19 @@ describe('流程日志与三大公共弹窗 (flow-dialogs-and-log)', () => {
     await flushPromises()
     expect(getActsSpy).toHaveBeenCalledWith({ taskId: 888 })
 
-    // 验证退往节点列表拉取成功
-    const vm = wrapper.vm as unknown as {
-      toActInstId: number | string
-      note: string
-      actList: flowInstApi.RefundableActItem[]
-      onConfirm: () => Promise<void>
-    }
-    expect(vm.actList.length).toBe(2)
-    expect(vm.actList[0].label).toBe('环节一：部门初核')
+    // 验证退往节点列表渲染成功并通过控件事件驱动选择与确认
+    const options = wrapper.findAllComponents({ name: 'ElOption' })
+    expect(options.length).toBe(2)
+    expect(options[0].props('label')).toBe('环节一：部门初核')
 
     // 选中退往节点并输入原因
-    vm.toActInstId = 11
-    vm.note = '信息补充不完整，请补充凭证'
+    wrapper.findComponent({ name: 'ElSelect' }).vm.$emit('update:modelValue', 11)
+    wrapper
+      .findComponent({ name: 'ElInput' })
+      .vm.$emit('update:modelValue', '信息补充不完整，请补充凭证')
+    await flushPromises()
 
-    await vm.onConfirm()
+    wrapper.findComponent(OaDialog).vm.$emit('confirm')
     await flushPromises()
 
     expect(backDirectSpy).toHaveBeenCalledWith({
@@ -178,16 +177,15 @@ describe('流程日志与三大公共弹窗 (flow-dialogs-and-log)', () => {
     expect(wrapper.text()).toContain('李四')
     expect(wrapper.text()).toContain('项目经理')
 
-    // 选择员工并点击确认
-    const vm = wrapper.vm as unknown as {
-      selectedStaff: staffApi.StaffItem | null
-      onConfirm: () => void
-    }
-    vm.selectedStaff = { staffId: 501, staffName: '李四' }
-    vm.onConfirm()
+    // 通过原生单选框与弹窗确认事件驱动
+    await wrapper.find('input[type="radio"]').trigger('change')
+    wrapper.findComponent(OaDialog).vm.$emit('confirm')
+    await flushPromises()
 
     expect(wrapper.emitted('confirm')).toBeTruthy()
-    expect(wrapper.emitted('confirm')![0]).toEqual([{ staffId: 501, staffName: '李四' }])
+    expect(wrapper.emitted('confirm')![0]).toEqual([
+      { staffId: 501, staffName: '李四', stationName: '项目经理' }
+    ])
   })
 
   it('RelaProcDialog：根据 bidId 查询并在行点击时执行 ?? "" 空值保护跳转 (D22)', async () => {
@@ -221,9 +219,8 @@ describe('流程日志与三大公共弹窗 (flow-dialogs-and-log)', () => {
     expect(wrapper.text()).toContain('江西南昌路面工程投标')
     expect(wrapper.text()).toContain('已归档')
 
-    // 点击行触发跳转
-    const vm = wrapper.vm as unknown as { onRowClick: (row: flowInstApi.RelaProcItem) => void }
-    vm.onRowClick({
+    // 通过表格 row-click 事件触发跳转
+    wrapper.findComponent({ name: 'ElTable' }).vm.$emit('row-click', {
       wfInstId: 101,
       procInstId: undefined, // 测试 undefined 是否回退为空字符串
       tacheCode: 'audit',

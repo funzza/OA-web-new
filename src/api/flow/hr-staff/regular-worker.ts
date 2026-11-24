@@ -8,12 +8,17 @@
  * - src/views/flow/form/human_resource/RegularWorkerApply.vue:862（/busi/jobApply/list 绑定求职申请单）
  * - src/views/flow/form/human_resource/RegularWorkerApply.vue:884（/busi/regularWorker/bindingFlow）
  * - src/views/flow/form/human_resource/RegularWorkerApply.vue:845（project/detail/get/formInfo）
- * 后端对照：RegularWorkerController（/busi/regularWorker）、JobApplyController（/busi/jobApply）
+ * 后端对照：RegularWorkerApplyController（busi/regularWorker）、StmJobApplyController（/busi/jobApply）
+ *
+ * @backend-debt(BD-332)
+ * @backend-debt(BD-330)
+ * @security-debt(SEC-330)
  */
 
 import { http } from '@/core/http'
 import type { UploadedFileItem } from '@/api/file'
 import type { WfBaseMsgPayload } from '@/api/flow/form-factory'
+import type { OaEmptyResult } from '@/types/api'
 
 /** 关联的求职申请流程项（旧 RegularWorkerApply.vue:832-837 组装 relevanceFlowList） */
 export interface JobApplyFlowItem {
@@ -106,11 +111,13 @@ export function saveRegularWorkerApi(
 
 /**
  * 提交员工转正申请
- * 路径：POST /busi/regularWorker/submit
+ * 路径：POST /busi/regularWorker/submit，响应 data 为 wfInstId（RegularWorkerApplyController.java:30-33）
  * 对照旧前端 RegularWorkerApply.vue:804
  */
-export function submitRegularWorkerApi(payload: RegularWorkerSavePayload): Promise<unknown> {
-  return http.post<unknown>('/busi/regularWorker/submit', payload)
+export function submitRegularWorkerApi(
+  payload: RegularWorkerSavePayload
+): Promise<RegularWorkerSaveResult> {
+  return http.post<RegularWorkerSaveResult>('/busi/regularWorker/submit', payload)
 }
 
 /**
@@ -124,14 +131,14 @@ export function listJobApplyApi(params: { defaultName: string }): Promise<JobApp
 
 /**
  * 绑定员工入职关联的求职申请流程
- * 路径：POST /busi/regularWorker/bindingFlow
+ * 路径：POST /busi/regularWorker/bindingFlow，后端返无参 Result.success() 空串（RegularWorkerApplyController.java:46-53）
  * 对照旧前端 RegularWorkerApply.vue:869-892
  */
 export function bindRegularWorkerFlowApi(params: {
   wfInstId: number | string
   relevanceFlowId: number | string
-}): Promise<unknown> {
-  return http.post<unknown>('/busi/regularWorker/bindingFlow', params)
+}): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/regularWorker/bindingFlow', params)
 }
 
 /*

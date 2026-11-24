@@ -95,6 +95,8 @@ function onFieldChange(key: string, value: unknown) {
     Reflect.set(form, key, value)
   }
 }
+
+defineExpose({ form, contractInfos, settingEnableStatus, signFlowDialogVisible, canShowSignFlow })
 </script>
 
 <template>

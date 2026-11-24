@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox, type MessageBoxData } from 'element-plus'
+import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessageBoxConfirm } from '../../../../helpers'
 import AttendanceUnusualView from '@/modules/flow/hr-attendance/views/AttendanceUnusualView.vue'
 import WorkOvertimeView from '@/modules/flow/hr-attendance/views/WorkOvertimeView.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -35,19 +36,6 @@ import {
 /** 固定日期口径（与 shared.spec.ts 一致）：2026-11-16 为周一，11-14/15 为周末 */
 function msOf(y: number, m: number, d: number, h = 0, mi = 0): number {
   return new Date(y, m - 1, d, h, mi, 0, 0).getTime()
-}
-
-interface UnusualVm {
-  form: AttendanceUnusualFormData
-  attachs: Array<{ fileId: number | string; fileName: string }>
-  actionController: { selDealManVisible: { value: boolean } }
-  switchType: number
-}
-
-interface OvertimeVm {
-  form: WorkOvertimeFormData
-  actionController: { selDealManVisible: { value: boolean } }
-  switchType: number
 }
 
 const routeQuery: Record<string, string> = {}
@@ -121,21 +109,21 @@ function makeOvertimeForm(overrides: Partial<WorkOvertimeFormData> = {}) {
 }
 
 /** 以指定登录用户挂载考勤异常申诉视图 */
-function mountUnusual(user: UserInfo = APPLICANT): VueWrapper {
+function mountUnusual(user: UserInfo = APPLICANT) {
   const authStore = useAuthStore()
   authStore.userInfo = user
   return mount(AttendanceUnusualView, { global: { plugins: [ElementPlus] } })
 }
 
 /** 以指定登录用户挂载加班申请视图 */
-function mountOvertime(user: UserInfo = APPLICANT): VueWrapper {
+function mountOvertime(user: UserInfo = APPLICANT) {
   const authStore = useAuthStore()
   authStore.userInfo = user
   return mount(WorkOvertimeView, { global: { plugins: [ElementPlus] } })
 }
 
 /** 按按钮文案查找底部动作栏按钮 */
-function findBtn(wrapper: VueWrapper, text: string) {
+function findBtn(wrapper: Pick<VueWrapper, 'findAll'>, text: string) {
   return wrapper.findAll('button').find((b) => b.text().includes(text))
 }
 
@@ -162,11 +150,11 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
     vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({
       wfInstId: 10,
       procInstId: 50
-    } as never)
+    })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({ success: true })
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({ success: true })
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     // 选人弹窗机构树与员工分页
     vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
     vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({
@@ -177,8 +165,8 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       pages: 0
     })
     // 流程图模板弹窗
-    vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({} as never)
-    vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({} as never)
+    vi.spyOn(modApi, 'getProcModDetailApi').mockResolvedValue({})
+    vi.spyOn(modApi, 'getProcModDetailByWfIdApi').mockResolvedValue({})
     // 本分片接口（/busi/atten 与 /busi/overtime），字段对齐后端 StmAttenAllegeExtend / Overtime
     vi.spyOn(hrAttendanceApi, 'getAttenInfoApi').mockResolvedValue({
       attenAllege: {
@@ -200,9 +188,9 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
         nextStaffId: null
       },
       attachs: [{ fileId: 1, fileName: '监控.png' }]
-    } as never)
+    })
     vi.spyOn(hrAttendanceApi, 'saveAttenApi').mockResolvedValue(10)
-    vi.spyOn(hrAttendanceApi, 'submitAttenApi').mockResolvedValue({ success: true })
+    vi.spyOn(hrAttendanceApi, 'submitAttenApi').mockResolvedValue(10)
     vi.spyOn(hrAttendanceApi, 'getOvertimeInfoApi').mockResolvedValue({
       overtime: {
         wfInstId: 20,
@@ -221,9 +209,9 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
         importance: '1',
         nextStaffId: null
       }
-    } as never)
+    })
     vi.spyOn(hrAttendanceApi, 'saveOvertimeApi').mockResolvedValue(20)
-    vi.spyOn(hrAttendanceApi, 'submitOvertimeApi').mockResolvedValue({ success: true })
+    vi.spyOn(hrAttendanceApi, 'submitOvertimeApi').mockResolvedValue(20)
   })
 
   /* ---------------- 纯函数：考勤异常申诉 ---------------- */
@@ -526,7 +514,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       expect(actionText).toContain('提交申请')
       expect(actionText).not.toContain('回退')
 
-      const vm = wrapper.vm as unknown as UnusualVm
+      const vm = wrapper.vm
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.orgName).toBe('技术部')
       expect(vm.form.applyDate).toBe('2026-11-16')
@@ -543,7 +531,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountUnusual()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as UnusualVm
+      const vm = wrapper.vm
       expect(hrAttendanceApi.getAttenInfoApi).toHaveBeenCalledWith('10')
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.clockType).toBe('1')
@@ -561,7 +549,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountUnusual()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as UnusualVm
+      const vm = wrapper.vm
       expect(vm.form.clockDate).toBe('2026-11-10')
       expect(wrapper.find('.status-badge').text()).toBe('已归档')
       const actionText = wrapper.find('.form-actions').text()
@@ -582,7 +570,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       expect(warningSpy).toHaveBeenCalled()
       expect(hrAttendanceApi.saveAttenApi).not.toHaveBeenCalled()
 
-      const vm = wrapper.vm as unknown as UnusualVm
+      const vm = wrapper.vm
       vm.form.clockDate = '2026-11-10'
       vm.form.clockType = '1'
       await saveBtn!.trigger('click')
@@ -609,7 +597,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       expect(warningSpy).toHaveBeenCalledWith('请选择未打卡时间！')
       expect(hrAttendanceApi.submitAttenApi).not.toHaveBeenCalled()
 
-      const vm = wrapper.vm as unknown as UnusualVm
+      const vm = wrapper.vm
       vm.form.clockDate = '2026-11-10'
       vm.form.clockType = '1'
 
@@ -632,7 +620,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountUnusual()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as UnusualVm
+      const vm = wrapper.vm
       vm.form.clockDate = '2026-11-10'
       vm.form.clockType = '1'
       vm.attachs.push({ fileId: 1, fileName: '监控.png' })
@@ -670,7 +658,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       routeQuery.tacheCode = 'leaderCheck'
       routeQuery.taskId = '99'
 
-      vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as unknown as MessageBoxData)
+      mockElMessageBoxConfirm()
 
       const wrapper = mountUnusual()
       await flushPromises()
@@ -691,9 +679,9 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const tabButtons = wrapper.findAll('.form-tabbar button')
       expect(tabButtons.length).toBe(3)
       await tabButtons[1].trigger('click')
-      expect((wrapper.vm as unknown as UnusualVm).switchType).toBe(2)
+      expect(wrapper.vm.switchType).toBe(2)
       await tabButtons[2].trigger('click')
-      expect((wrapper.vm as unknown as UnusualVm).switchType).toBe(3)
+      expect(wrapper.vm.switchType).toBe(3)
     })
   })
 
@@ -723,7 +711,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       // 旧 WorkOvertime.vue 无附件区域
       expect(wrapper.text()).not.toContain('附件区域')
 
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       expect(vm.form.isHoliday).toBe('0')
       expect(vm.form.importance).toBe('1')
       expect(vm.form.applyDate).toBe('2026-11-16')
@@ -733,7 +721,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountOvertime()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       vm.form.beginTime = new Date(2026, 10, 16, 18, 0)
       vm.form.endTime = new Date(2026, 10, 16, 21, 30)
       await flushPromises()
@@ -746,7 +734,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       await flushPromises()
 
       const warningSpy = vi.spyOn(ElMessage, 'warning')
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       // 旧 watch 为异步触发：先选开始时间（对端未选，不联动），再选早于开始的结束时间
       vm.form.beginTime = new Date(2026, 10, 16, 18, 0)
       await flushPromises()
@@ -764,7 +752,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       await flushPromises()
 
       const warningSpy = vi.spyOn(ElMessage, 'warning')
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       // 先选结束时间，再选晚于结束的开始时间
       vm.form.endTime = new Date(2026, 10, 16, 18, 0)
       await flushPromises()
@@ -781,7 +769,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountOvertime()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       vm.form.beginTime = new Date(2026, 10, 16, 18, 0)
       vm.form.endTime = new Date(2026, 10, 16, 21, 30)
       await flushPromises()
@@ -800,7 +788,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountOvertime()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       expect(hrAttendanceApi.getOvertimeInfoApi).toHaveBeenCalledWith('20')
       expect(vm.form.isHolidayName).toBe('是')
       expect(vm.form.beginTime).toBeInstanceOf(Date)
@@ -816,7 +804,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const wrapper = mountOvertime()
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       expect(vm.form.beginTime).toBe('2026-11-16 18:00')
       expect(vm.form.endTime).toBe('2026-11-16 21:30')
       expect(wrapper.find('.status-badge').text()).toBe('已归档')
@@ -845,7 +833,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       expect(warningSpy).toHaveBeenCalledWith('请填写加班总小时数')
       expect(hrAttendanceApi.submitOvertimeApi).not.toHaveBeenCalled()
 
-      const vm = wrapper.vm as unknown as OvertimeVm
+      const vm = wrapper.vm
       vm.form.workHours = '3.50'
       vm.form.workReason = '项目上线'
       vm.form.beginTime = new Date(2026, 10, 16, 18, 0)
@@ -884,7 +872,7 @@ describe('考勤异常申诉 + 加班申请迁移（T-0047 Subagent A）', () =>
       const tabButtons = wrapper.findAll('.form-tabbar button')
       expect(tabButtons.length).toBe(3)
       await tabButtons[1].trigger('click')
-      expect((wrapper.vm as unknown as OvertimeVm).switchType).toBe(2)
+      expect(wrapper.vm.switchType).toBe(2)
     })
   })
 })

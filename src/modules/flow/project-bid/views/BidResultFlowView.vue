@@ -146,6 +146,8 @@ const progress = computed(() =>
     state: flowState.value
   })
 )
+
+defineExpose({ form, wfBaseMsg, attachs, projectName, handleIsBidedChange })
 </script>
 
 <template>

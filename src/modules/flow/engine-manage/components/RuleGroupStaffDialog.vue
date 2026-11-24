@@ -17,6 +17,7 @@ import {
   addFlowGroupStaffApi,
   addFlowGroupStaffByConditionApi,
   pageStationApi,
+  type FlowGroupBatchAddResult,
   type StationItem
 } from '@/api/flow/engineManage'
 import { ensureArray } from '@/core/utils/safeArray'
@@ -44,16 +45,8 @@ interface BatchAddMessage {
   message: string
 }
 
-/** 批量添加员工结果（后端 BatchAddResult） */
-interface BatchAddResult {
-  addedCount?: number
-  skippedCount?: number
-  conflictCount?: number
-  conflictList?: string[]
-}
-
 /** 构建批量添加结果提示（对齐旧 RuleGroupStaffEdit.vue:399-425） */
-function buildBatchAddMessage(result?: BatchAddResult | null): BatchAddMessage {
+function buildBatchAddMessage(result?: Partial<FlowGroupBatchAddResult> | null): BatchAddMessage {
   const addedCount = Number(result?.addedCount ?? 0)
   const skippedCount = Number(result?.skippedCount ?? 0)
   const conflictCount = Number(result?.conflictCount ?? 0)
@@ -84,7 +77,7 @@ function buildBatchAddMessage(result?: BatchAddResult | null): BatchAddMessage {
 }
 
 /** 展示批量添加结果提示 */
-function showBatchAddResult(result?: BatchAddResult | null): void {
+function showBatchAddResult(result?: Partial<FlowGroupBatchAddResult> | null): void {
   const { type, message } = buildBatchAddMessage(result)
   if (type === 'success') ElMessage.success(message)
   else if (type === 'warning') ElMessage.warning(message)
@@ -157,21 +150,21 @@ async function onConfirm() {
         return
       }
       const result = await addFlowGroupStaffApi({
-        groupId: props.groupId as number | string,
+        groupId: props.groupId,
         staffIds: selectedStaff.value.map((item) => item.staffId)
       })
-      showBatchAddResult(result as BatchAddResult | null)
+      showBatchAddResult(result)
     } else {
       if (!conditionOrgId.value) {
         ElMessage.warning('请选择部门')
         return
       }
       const result = await addFlowGroupStaffByConditionApi({
-        groupId: props.groupId as number | string,
+        groupId: props.groupId,
         orgId: conditionOrgId.value,
         stationId: stationId.value
       })
-      showBatchAddResult(result as BatchAddResult | null)
+      showBatchAddResult(result)
     }
     emit('added')
     visible.value = false

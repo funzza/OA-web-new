@@ -13,7 +13,8 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
+import { createEmptyPageInfoMock, mockElMessage } from '../../../../helpers'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import FlowApplyView from '@/modules/flow/engine-manage/views/FlowApplyView.vue'
 import * as engineApi from '@/api/flow/engineManage'
@@ -95,19 +96,13 @@ function findDialogByTitle(wrapper: ReturnType<typeof mount>, title: string) {
 describe('T-0058 DEFECT-04：FlowApplyView 纯展示弹窗确认键关闭（/flow/apply）', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(engineApi, 'listWfInfoApi').mockResolvedValue(mockFlowList as never)
-    vi.spyOn(engineApi, 'listFlowCateApi').mockResolvedValue(mockCateList as never)
-    vi.spyOn(engineApi, 'pageProcAppApi').mockResolvedValue({
-      list: [],
-      total: 0,
-      pageNo: 1,
-      pageSize: 10,
-      pages: 1
-    } as never)
-    vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-    vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([] as never)
-    vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue({ list: [], total: 0 } as never)
-    vi.spyOn(staffApi, 'pageValidStaffApi').mockResolvedValue({ list: [], total: 0 } as never)
+    vi.spyOn(engineApi, 'listWfInfoApi').mockResolvedValue(mockFlowList)
+    vi.spyOn(engineApi, 'listFlowCateApi').mockResolvedValue(mockCateList)
+    vi.spyOn(engineApi, 'pageProcAppApi').mockResolvedValue(createEmptyPageInfoMock())
+    mockElMessage()
+    vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
+    vi.spyOn(staffApi, 'pageStaffApi').mockResolvedValue(createEmptyPageInfoMock())
+    vi.spyOn(staffApi, 'pageValidStaffApi').mockResolvedValue(createEmptyPageInfoMock())
   })
 
   it('点「配置说明」打开弹窗，点「我知道了」关闭弹窗', async () => {
@@ -138,7 +133,7 @@ describe('T-0058 DEFECT-04：FlowApplyView 纯展示弹窗确认键关闭（/flo
           modName: '请假模板A',
           orgId: 0,
           orgName: '',
-          flowGroupId: null,
+          flowGroupId: undefined,
           flowGroupName: '',
           state: 1
         }
@@ -147,7 +142,7 @@ describe('T-0058 DEFECT-04：FlowApplyView 纯展示弹窗确认键关闭（/flo
       pageNo: 1,
       pageSize: 10,
       pages: 1
-    } as never)
+    })
 
     const wrapper = mountView()
     await flushPromises()

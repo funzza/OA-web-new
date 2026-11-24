@@ -90,8 +90,12 @@ export interface ExpenseApprovalDetailResponse extends FinExpenseDetailEnvelope 
   fileInfos?: UploadedFileItem[]
   /** 付款类型（详情顶层返回） */
   payTypes?: Array<string | number>
+  /** 付款类型名称列表（StmExpApprovalDto.java:17） */
+  payTypesName?: string[]
   /** 付款单位（详情顶层返回） */
   payCompanys?: Array<string | number>
+  /** 付款单位名称列表（StmExpApprovalDto.java:21） */
+  payCompanysName?: string[]
 }
 
 /** 费用审批单保存/提交载荷 */
@@ -112,8 +116,15 @@ export interface ExpenseApprovalSavePayload {
  * 获取费用审批单详情
  * GET /busi/expapproval/getExpApproval?wfInstId=
  * 旧前端 ExpenseApproval.vue:552（经 store action :87）
+ * @backend-debt(BD-350) StmExpApprovalController 全端点注释或缺失权限注解且按 wfInstId 裸读无参与人隔离
+ * @backend-debt(BD-351) 使用无动词限制 @RequestMapping、Service 错拼 getExpApprovla 且附件键异构为 fileInfos
+ * @backend-debt(BD-006) 控制器端点未限定 HTTP 动词
+ * @security-debt(SEC-350) GET /busi/expapproval/getExpApproval 缺失权限注解
+ * @security-debt(SEC-035) 只读详情明文返回收款账号 outAccount
  */
-export function getExpApprovalApi(wfInstId: number | string) {
+export function getExpApprovalApi(
+  wfInstId: number | string
+): Promise<ExpenseApprovalDetailResponse> {
   return http.get<ExpenseApprovalDetailResponse>('/busi/expapproval/getExpApproval', {
     wfInstId
   })
@@ -123,8 +134,15 @@ export function getExpApprovalApi(wfInstId: number | string) {
  * 保存费用审批单
  * POST /busi/expapproval/save
  * 旧前端 ExpenseApproval.vue:736（经 store action :83）
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-351) 使用无动词限制 @RequestMapping 且 payTypes/payCompanys 先全删再重插
+ * @backend-debt(BD-004) 返 64 位雪花主键 wfInstId
+ * @backend-debt(BD-008) 付款类型、付款单位与附件先全删再重插
+ * @security-debt(SEC-350) POST /busi/expapproval/save 注释屏蔽权限注解
  */
-export function saveExpApprovalApi(payload: ExpenseApprovalSavePayload) {
+export function saveExpApprovalApi(
+  payload: ExpenseApprovalSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/expapproval/save', payload)
 }
 
@@ -132,7 +150,12 @@ export function saveExpApprovalApi(payload: ExpenseApprovalSavePayload) {
  * 提交费用审批单
  * POST /busi/expapproval/submit
  * 旧前端 ExpenseApproval.vue:724（经 store action :79）
+ * @backend-debt(BD-350) doSave 信任请求体 entId 覆写会话租户且注释屏蔽权限码
+ * @backend-debt(BD-351) submit 判空写成 payTypes.size()<0 与 payCompanys.size()<0 恒假失效
+ * @security-debt(SEC-350) POST /busi/expapproval/submit 注释屏蔽权限注解
  */
-export function submitExpApprovalApi(payload: ExpenseApprovalSavePayload) {
+export function submitExpApprovalApi(
+  payload: ExpenseApprovalSavePayload
+): Promise<FinExpenseSaveResult> {
   return http.post<FinExpenseSaveResult>('/busi/expapproval/submit', payload)
 }

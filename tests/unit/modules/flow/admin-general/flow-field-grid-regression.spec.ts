@@ -35,18 +35,8 @@ import * as instApi from '@/api/flow/inst'
 import {
   IN_OUT_STAY_OPTIONS,
   IS_CONTINUE_OPTIONS,
-  STAY_SEX_OPTIONS,
-  type FinPayFormModel,
-  type StayFormModel
+  STAY_SEX_OPTIONS
 } from '@/modules/flow/admin-general/types'
-
-interface FinPayVm {
-  form: FinPayFormModel
-}
-
-interface StayVm {
-  form: StayFormModel
-}
 
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
@@ -111,13 +101,13 @@ describe('FinancialInvitationApplyView 内置控件写回回归 (T-0053)', () =>
       attachs: []
     })
     vi.spyOn(adminGeneralApi, 'saveFinPayApi').mockResolvedValue(10)
-    vi.spyOn(adminGeneralApi, 'submitFinPayApi').mockResolvedValue({ success: true })
+    vi.spyOn(adminGeneralApi, 'submitFinPayApi').mockResolvedValue(10)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
   })
 
   it('回归层 1：真实 DOM 输入（transferAmount / outAccount / outBank）写回同一 reactive form', async () => {
     const wrapper = await mountFinPayView()
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     const formRefBefore = vm.form
 
     // 定位口径：Element Plus 的 el-input 把 :id 只落在 <label for>，故按
@@ -161,7 +151,7 @@ describe('FinancialInvitationApplyView 内置控件写回回归 (T-0053)', () =>
 
   it('回归层 3：三张 FlowFieldGrid 的 change 均单键原地写回（门禁接线）', async () => {
     const wrapper = await mountFinPayView()
-    const vm = wrapper.vm as unknown as FinPayVm
+    const vm = wrapper.vm
     const formRefBefore = vm.form
 
     const grids = wrapper.findAllComponents(FlowFieldGrid)
@@ -193,13 +183,13 @@ describe('StateOutApplyView 内置控件写回与联动回归 (T-0053)', () => {
       fileInfos: []
     })
     vi.spyOn(adminGeneralApi, 'saveStayApi').mockResolvedValue(20)
-    vi.spyOn(adminGeneralApi, 'submitStayApi').mockResolvedValue({ success: true })
+    vi.spyOn(adminGeneralApi, 'submitStayApi').mockResolvedValue(20)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
   })
 
   it('回归层 1：真实 DOM 输入（stayPerson / phone / remark）写回同一 reactive form', async () => {
     const wrapper = await mountStayView()
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     const formRefBefore = vm.form
 
     // 定位口径同请款单：按 placeholder 定位真实内层控件（未配 placeholder 的
@@ -240,7 +230,7 @@ describe('StateOutApplyView 内置控件写回与联动回归 (T-0053)', () => {
 
   it('回归层 3：两张 FlowFieldGrid 的 change 均单键原地写回（门禁接线）', async () => {
     const wrapper = await mountStayView()
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     const formRefBefore = vm.form
 
     const grids = wrapper.findAllComponents(FlowFieldGrid)
@@ -260,7 +250,7 @@ describe('StateOutApplyView 内置控件写回与联动回归 (T-0053)', () => {
 
   it('回归层 4：联动陷阱——sex / inOutStay / isContinue 先写回再派生 *Name', async () => {
     const wrapper = await mountStayView()
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     // 第二张 FlowFieldGrid 为入退宿信息字段（首张为流程基础信息）
     const grid = wrapper.findAllComponents(FlowFieldGrid)[1]
 
@@ -283,7 +273,7 @@ describe('StateOutApplyView 内置控件写回与联动回归 (T-0053)', () => {
 
   it('回归层 4：普通字段写回通道补齐——stayPerson 经 change 原地写回', async () => {
     const wrapper = await mountStayView()
-    const vm = wrapper.vm as unknown as StayVm
+    const vm = wrapper.vm
     const grid = wrapper.findAllComponents(FlowFieldGrid)[1]
 
     grid.vm.$emit('change', 'stayPerson', '赵六')

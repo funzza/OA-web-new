@@ -9,6 +9,9 @@
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
  * - LicenceApplyGrid.vue:136、LicenceListGrid.vue:108、LicenceWfInfo.vue:105
  * 门禁合规：本文件位于 src/api/，是唯一允许引入 @/core/http 的目录之一（D18）
+ *
+ * @backend-debt(BD-282)
+ * @security-debt(SEC-281)
  */
 
 import { http } from '@/core/http'

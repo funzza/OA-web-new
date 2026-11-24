@@ -10,12 +10,9 @@ import * as projectCoreApi from '@/api/project/core'
 import * as instApi from '@/api/flow/inst'
 import { useConstructorExpenseForm } from '@/modules/flow/fin-expense/composables/useConstructorExpenseForm'
 import { useConstructorLicenceExpenseForm } from '@/modules/flow/fin-expense/composables/useConstructorLicenceExpenseForm'
-import type {
-  ConstructorExpenseFormModel,
-  ConstructorLicenceExpenseFormModel,
-  ConstructorLicenceRecordItem
-} from '@/modules/flow/fin-expense/types'
+import type { ConstructorLicenceRecordItem } from '@/modules/flow/fin-expense/types'
 import type { ConstructorLicenceRecordItem as LicenceRecordApiRow } from '@/api/flow/fin-expense'
+import { createMockUserInfo } from '../../../../helpers/router-pinia'
 
 /** 合法 19 位 Luhn 账号（与公共层单测同一口径） */
 const VALID_ACCOUNT = '6222021200018888888'
@@ -27,17 +24,6 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ query: routeQuery }),
   useRouter: () => ({ back: routerBackMock, push: vi.fn() })
 }))
-
-interface ConstructorExpenseVm {
-  form: ConstructorExpenseFormModel
-}
-
-interface ConstructorLicenceVm {
-  form: ConstructorLicenceExpenseFormModel
-  licenceRecords: ConstructorLicenceRecordItem[]
-  autoFill: boolean
-  flowState?: { isFormEdit: boolean }
-}
 
 /** 在挂载组件中使用组合式函数（与 fin-expense-shared.spec.ts 同范式） */
 function mountHook<T>(use: () => T): T {
@@ -92,14 +78,14 @@ describe('建造师费用审批 · 组合式函数 (useConstructorExpenseForm)',
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'saveConstructorExpenseApi').mockResolvedValue({ wfInstId: 123 })
     vi.spyOn(finExpenseApi, 'submitConstructorExpenseApi').mockResolvedValue({ wfInstId: 123 })
@@ -205,14 +191,14 @@ describe('建造师证照费用审批 · 组合式函数 (useConstructorLicenceE
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'saveConstructorLicenceExpenseApi').mockResolvedValue({
       wfInstId: 456
@@ -430,14 +416,14 @@ describe('建造师费用审批视图 (ConstructorExpenseView.vue)', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'getConstructorExpenseApi').mockResolvedValue({
       wfBaseMsg: { wfInstId: 777, wfTitle: '张三_建造师费用审批申请表', applyMan: '1001' },
@@ -447,8 +433,9 @@ describe('建造师费用审批视图 (ConstructorExpenseView.vue)', () => {
     vi.spyOn(finExpenseApi, 'saveConstructorExpenseApi').mockResolvedValue({ wfInstId: 123 })
     vi.spyOn(finExpenseApi, 'submitConstructorExpenseApi').mockResolvedValue({ wfInstId: 123 })
     vi.spyOn(projectCoreApi, 'getProjectFormInfoApi').mockResolvedValue({
+      projectId: 'P01',
       projectName: '福厦高铁二标段'
-    } as never)
+    })
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
@@ -463,7 +450,7 @@ describe('建造师费用审批视图 (ConstructorExpenseView.vue)', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('建造师费用审批')
-    const vm = wrapper.vm as unknown as ConstructorExpenseVm
+    const vm = wrapper.vm
     expect(vm.form.applyManName).toBe('张三')
     expect(vm.form.orgName).toBe('财务部')
     expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -533,7 +520,7 @@ describe('建造师费用审批视图 (ConstructorExpenseView.vue)', () => {
     const wrapper = mount(ConstructorExpenseView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ConstructorExpenseVm
+    const vm = wrapper.vm
     vm.form.contractor = '李四'
     vm.form.subject = '市政公用工程'
     vm.form.hiringDate = '2026-03-05'
@@ -578,7 +565,7 @@ describe('建造师费用审批视图 (ConstructorExpenseView.vue)', () => {
     await flushPromises()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ConstructorExpenseVm
+    const vm = wrapper.vm
     expect(vm.form.contractor).toBe('李四')
     expect(vm.form.hiringDate).toBe('2024-06-30')
     expect(vm.form.applyDate).toBe('2026-11-16')
@@ -594,14 +581,14 @@ describe('建造师证照费用审批视图 (ConstructorLicenceExpenseView.vue)'
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
-    authStore.userInfo = {
+    authStore.userInfo = createMockUserInfo({
       userId: '1001',
       userName: '张三',
       orgId: '2001',
       orgName: '财务部',
       entId: '1',
       userType: 0
-    } as never
+    })
 
     vi.spyOn(finExpenseApi, 'saveConstructorLicenceExpenseApi').mockResolvedValue({
       wfInstId: 456
@@ -706,7 +693,7 @@ describe('建造师证照费用审批视图 (ConstructorLicenceExpenseView.vue)'
     expect(table.exists()).toBe(true)
     expect(table.props('records')).toHaveLength(2)
 
-    const vm = wrapper.vm as unknown as ConstructorLicenceVm
+    const vm = wrapper.vm
     // 旧 getDetail :784-817 未格式化 applyDate（只读输入框直显毫秒时间戳），
     // 新实现按 D17.1 纯前端最小修复接纳 formatDateDisplay
     expect(vm.form.applyDate).toBe('2026-11-16')
@@ -789,7 +776,7 @@ describe('建造师证照费用审批视图 (ConstructorLicenceExpenseView.vue)'
     await flushPromises()
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ConstructorLicenceVm
+    const vm = wrapper.vm
     expect(vm.autoFill).toBe(true)
     expect(vm.form.ownerName).toBe('李四')
     // 自动带出场景下即使处于编辑态，持有人相关字段也只读
@@ -900,7 +887,7 @@ describe('建造师证照费用审批视图 (ConstructorLicenceExpenseView.vue)'
     totalInput.vm.$emit('update:modelValue', '880')
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as ConstructorLicenceVm
+    const vm = wrapper.vm
     expect(vm.form.totalAmount).toBe('880')
 
     const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('保存'))
@@ -924,10 +911,7 @@ describe('建造师证照费用审批视图 (ConstructorLicenceExpenseView.vue)'
     // Live-3 防回归：同组件从 ?wfInstId=777 切换到新建 ?wfId=999 时，form.wfInstId 归零且明细/附件清空
     delete routeQuery.wfInstId
     routeQuery.wfId = '999'
-    const vmWithInit = wrapper.vm as unknown as ConstructorLicenceVm & {
-      attaches: unknown[]
-      init: () => Promise<void>
-    }
+    const vmWithInit = wrapper.vm
     await vmWithInit.init()
     await flushPromises()
 

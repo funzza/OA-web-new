@@ -21,7 +21,11 @@ const notFoundFallback: RouteRecordRaw = {
 /** 按路径取路由表声明（RouteRecordRaw 联合类型下读取 name/component） */
 function findRoute(path: string): { name?: string | symbol; component?: unknown } | undefined {
   const found = flowProjectBidRoutes.find((route) => route.path === path)
-  return found as unknown as { name?: string | symbol; component?: unknown } | undefined
+  if (!found) return undefined
+  return {
+    name: found.name,
+    component: 'component' in found ? found.component : undefined
+  }
 }
 
 describe('T-0051 路由表：D17.1 重名修复回归', () => {

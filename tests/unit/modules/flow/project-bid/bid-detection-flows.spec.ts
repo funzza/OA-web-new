@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import type { Component } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import BidProjectFlowView from '@/modules/flow/project-bid/views/BidProjectFlowView.vue'
@@ -98,18 +99,6 @@ const DETECTION_DETAIL = {
   osList: [{ purchaseName: '检测仪', price: '100', num: '2', account: '200' }]
 }
 
-interface ViewVm {
-  form: Record<string, unknown>
-  wfBaseMsg: Record<string, unknown>
-  attachs: Array<Record<string, unknown>>
-  info: Array<Record<string, unknown>>
-  osList: Array<Record<string, unknown>>
-  projectName: string
-  otherProjectCate: string
-  totalMoney: string
-  [key: string]: unknown
-}
-
 const routeQuery: Record<string, string> = {}
 const routerBackMock = vi.fn()
 
@@ -155,14 +144,14 @@ const BID_CREATOR: UserInfo = {
   userType: 3
 }
 
-function mountView(component: unknown, user: UserInfo) {
+function mountView<T extends Component>(component: T, user: UserInfo) {
   const authStore = useAuthStore()
   authStore.userInfo = user
-  return mount(component as never, { global: { plugins: [ElementPlus] } })
+  return mount(component, { global: { plugins: [ElementPlus] } })
 }
 
 /** 查找动作栏按钮并点击 */
-async function clickActionButton(wrapper: ReturnType<typeof mountView>, text: string) {
+async function clickActionButton(wrapper: Pick<VueWrapper, 'findAll'>, text: string) {
   const btn = wrapper.findAll('button').find((b) => b.text().includes(text))
   expect(btn, `动作栏按钮「${text}」应存在`).toBeDefined()
   await btn!.trigger('click')
@@ -176,7 +165,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     // 数据字典（招标方式 / 项目类别 / 保证金类型）
-    vi.spyOn(dictApi, 'getDictValuesApi').mockImplementation((async (keyCode: string) => {
+    vi.spyOn(dictApi, 'getDictValuesApi').mockImplementation(async (keyCode: string) => {
       if (keyCode === 'tenderMethod') {
         return [
           { keyValue: '1', valueName: '公开招标' },
@@ -196,36 +185,36 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
         ]
       }
       return []
-    }) as never)
+    })
 
     // 省市区两级
     vi.spyOn(entConfigApi, 'listProvinceApi').mockResolvedValue([
       { areaId: '330000', areaName: '浙江省' },
       { areaId: '320000', areaName: '江苏省' }
-    ] as never)
+    ])
     vi.spyOn(entConfigApi, 'listSubAreaApi').mockResolvedValue([
       { areaId: '330100', areaName: '杭州市' }
-    ] as never)
+    ])
 
     // 企业资质四级联动
     vi.spyOn(carQualApi, 'listQualInfoByUpApi').mockResolvedValue([
       { aptitudeId: '10', aptitudeName: '建筑工程' }
-    ] as never)
+    ])
 
     // 流程实例动作与日志/流程图
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
-    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue({})
-    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue({})
+    vi.spyOn(instApi, 'finishTaskApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'cancelProcessApi').mockResolvedValue('')
+    vi.spyOn(instApi, 'recallProcessApi').mockResolvedValue('')
     vi.spyOn(instApi, 'pageProcTaskLogApi').mockResolvedValue({
       list: [],
       total: 0,
       pageNo: 1,
       pageSize: 10,
       pages: 0
-    } as never)
-    vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue(null as never)
-    vi.spyOn(flowModApi, 'getProcModDetailByWfIdApi').mockResolvedValue(null as never)
+    })
+    vi.spyOn(instApi, 'getProcInstDetailApi').mockResolvedValue({})
+    vi.spyOn(flowModApi, 'getProcModDetailByWfIdApi').mockResolvedValue({})
 
     // 开标人员选单
     vi.spyOn(auditBidApi, 'pageBidOpenManApi').mockResolvedValue({
@@ -234,25 +223,23 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       pageNo: 1,
       pageSize: 5,
       pages: 0
-    } as never)
+    })
 
     // 投标立项
-    vi.spyOn(projectBidApi, 'getBidProjectByWfInstIdApi').mockResolvedValue(
-      BID_PROJECT_DETAIL as never
-    )
-    vi.spyOn(projectBidApi, 'saveBidProjectApi').mockResolvedValue(1001 as never)
-    vi.spyOn(projectBidApi, 'submitBidProjectApi').mockResolvedValue({} as never)
+    vi.spyOn(projectBidApi, 'getBidProjectByWfInstIdApi').mockResolvedValue(BID_PROJECT_DETAIL)
+    vi.spyOn(projectBidApi, 'saveBidProjectApi').mockResolvedValue(1001)
+    vi.spyOn(projectBidApi, 'submitBidProjectApi').mockResolvedValue(1001)
 
     // 中标结果反馈
-    vi.spyOn(projectBidApi, 'getBidResultApi').mockResolvedValue(BID_RESULT_DETAIL as never)
-    vi.spyOn(projectBidApi, 'saveBidResultApi').mockResolvedValue(2001 as never)
-    vi.spyOn(projectBidApi, 'submitBidResultApi').mockResolvedValue({} as never)
-    vi.spyOn(projectBidApi, 'getLowerRateApi').mockResolvedValue('16.67' as never)
+    vi.spyOn(projectBidApi, 'getBidResultApi').mockResolvedValue(BID_RESULT_DETAIL)
+    vi.spyOn(projectBidApi, 'saveBidResultApi').mockResolvedValue(2001)
+    vi.spyOn(projectBidApi, 'submitBidResultApi').mockResolvedValue(2001)
+    vi.spyOn(projectBidApi, 'getLowerRateApi').mockResolvedValue('16.67')
 
     // 检测采购
-    vi.spyOn(projectBidApi, 'getDetectionPurchaseApi').mockResolvedValue(DETECTION_DETAIL as never)
-    vi.spyOn(projectBidApi, 'saveDetectionPurchaseApi').mockResolvedValue(3001 as never)
-    vi.spyOn(projectBidApi, 'submitDetectionPurchaseApi').mockResolvedValue({} as never)
+    vi.spyOn(projectBidApi, 'getDetectionPurchaseApi').mockResolvedValue(DETECTION_DETAIL)
+    vi.spyOn(projectBidApi, 'saveDetectionPurchaseApi').mockResolvedValue(3001)
+    vi.spyOn(projectBidApi, 'submitDetectionPurchaseApi').mockResolvedValue(3001)
 
     // 选单（仅在弹窗打开时调用，默认不触发）
     vi.spyOn(projectBidApi, 'pageBidProjectSelectApi').mockResolvedValue({
@@ -261,8 +248,8 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       pageNo: 1,
       pageSize: 5,
       pages: 0
-    } as never)
-    vi.spyOn(projectBidApi, 'listBuildRegistrantApi').mockResolvedValue([] as never)
+    })
+    vi.spyOn(projectBidApi, 'listBuildRegistrantApi').mockResolvedValue([])
   })
 
   /* ================================================================ */
@@ -293,7 +280,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       // 新建默认省份（旧 BidProject.vue:789-790）
       expect(entConfigApi.listSubAreaApi).toHaveBeenCalledWith('330000')
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.province).toBe('330000')
     })
@@ -319,7 +306,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(wrapper.find('.field-readonly').exists()).toBe(true)
 
       // 详情回填（旧 getProject）
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.projectName).toBe('漳州跨海大桥')
       expect(vm.form.projectCode).toBe('BID2025001')
       expect(vm.form.applyManName).toBe('李四')
@@ -358,7 +345,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await flushPromises()
 
       expect(carQualApi.listQualInfoByUpApi).toHaveBeenCalledWith({ upAptitudeId: '10' })
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.info[0].aptitudeCate).toBe('10')
       expect(vm.info[0].qualType).toEqual([{ aptitudeId: '10', aptitudeName: '建筑工程' }])
     })
@@ -366,7 +353,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     it('保存：触发 save 且载荷含 wfBaseMsg/时间戳 bidOpenDate/瘦身 bidAptitudes，保存后回写 wfInstId 并重取', async () => {
       const wrapper = mountView(BidProjectFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.form.projectName = '漳州跨海大桥'
       vm.form.tenderMethod = '1'
@@ -392,14 +379,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '保存')
 
       expect(projectBidApi.saveBidProjectApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.saveBidProjectApi).mock.calls[0][0] as unknown as {
-        wfBaseMsg: Record<string, unknown>
-        bidOpenDate: unknown
-        bidAptitudes: Array<Record<string, unknown>>
-        outfee: Record<string, unknown>
-        regFee: unknown
-        attachs: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.saveBidProjectApi).mock.calls[0][0]
       // 默认流程标题（旧 :746-748）
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_漳州跨海大桥_项目登记申请')
       expect(payload.wfBaseMsg.importance).toBe('1')
@@ -407,17 +387,17 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(typeof payload.bidOpenDate).toBe('number')
       expect(payload.bidOpenDate).toBe(new Date('2026-06-01').getTime())
       // 提交体剔除资质下拉数组（旧 :1064-1067）
-      expect(payload.bidAptitudes[0]).not.toHaveProperty('qualType')
-      expect(payload.bidAptitudes[0]).not.toHaveProperty('qualLevel')
+      expect(payload.bidAptitudes?.[0]).not.toHaveProperty('qualType')
+      expect(payload.bidAptitudes?.[0]).not.toHaveProperty('qualLevel')
       // outfee 十一字段与顶层扁平字段（旧 :1046-1058）
-      expect(payload.outfee.regFee).toBe('0')
-      expect(payload.outfee.costIncome).toBe('0')
+      expect(payload.outfee?.regFee).toBe('0')
+      expect(payload.outfee?.costIncome).toBe('0')
       expect(payload.outfee).toHaveProperty('partnerType')
       expect(payload.regFee).toBe('0')
       // 附件随载荷提交（旧 :1038-1039 扁平化 params.attachs = form.attachs.value）
       expect(payload.attachs).toHaveLength(3)
-      expect(payload.attachs.map((item) => item.attachType)).toEqual([1, 2, 3])
-      expect(payload.attachs.map((item) => item.fileName)).toEqual([
+      expect(payload.attachs?.map((item) => item.attachType)).toEqual([1, 2, 3])
+      expect(payload.attachs?.map((item) => item.fileName)).toEqual([
         'notice.png',
         'bid.pdf',
         'list.xlsx'
@@ -434,7 +414,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       const wrapper = mountView(BidProjectFlowView, LEADER)
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       // 详情回填附件并补 fileType（旧 getProject :823-828）
       expect(vm.attachs).toHaveLength(1)
       expect(vm.attachs[0]).toMatchObject({
@@ -447,11 +427,9 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '保存')
 
       expect(projectBidApi.saveBidProjectApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.saveBidProjectApi).mock.calls[0][0] as unknown as {
-        attachs: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.saveBidProjectApi).mock.calls[0][0]
       expect(payload.attachs).toHaveLength(1)
-      expect(payload.attachs[0]).toMatchObject({
+      expect(payload.attachs?.[0]).toMatchObject({
         fileId: 1,
         fileName: 'notice.png',
         attachType: 1,
@@ -476,7 +454,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
 
       const wrapper = mountView(BidProjectFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       const warnSpy = vi.spyOn(ElMessage, 'warning')
 
       vm.form.projectName = '漳州跨海大桥'
@@ -505,7 +483,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
 
       const wrapper = mountView(BidProjectFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.form.projectName = '漳州跨海大桥'
       vm.form.tenderMethod = '1'
@@ -536,28 +514,22 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '提交申请')
 
       expect(projectBidApi.submitBidProjectApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.submitBidProjectApi).mock.calls[0][0] as unknown as {
-        wfBaseMsg: Record<string, unknown>
-        projectCate: string
-        projectCateName: string
-        bidAptitudes: Array<Record<string, unknown>>
-        attachs: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.submitBidProjectApi).mock.calls[0][0]
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_漳州跨海大桥_项目登记申请')
       // 旧 :1078-1079 提交态拼接类别编码与自定义名
       expect(payload.projectCate).toBe('99|市政工程')
       expect(payload.projectCateName).toBe('市政工程')
-      expect(payload.bidAptitudes[0]).not.toHaveProperty('qualType')
-      expect(payload.bidAptitudes[0]).not.toHaveProperty('qualLevel')
+      expect(payload.bidAptitudes?.[0]).not.toHaveProperty('qualType')
+      expect(payload.bidAptitudes?.[0]).not.toHaveProperty('qualLevel')
       // 三类附件随提交载荷透传（旧 :1038-1039）
       expect(payload.attachs).toHaveLength(3)
-      expect(payload.attachs.map((item) => item.attachType)).toEqual([1, 2, 3])
+      expect(payload.attachs?.map((item) => item.attachType)).toEqual([1, 2, 3])
     })
 
     it('项目造价过万触发万元单位提示弹窗', async () => {
       const wrapper = mountView(BidProjectFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.form.projectCost = '15000'
       await flushPromises()
@@ -572,18 +544,16 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
 
       // 网格内置控件编辑后抛出整表快照，视图侧合并回同一响应式表单
       wrapper.findComponent({ name: 'FlowFieldGrid' }).vm.$emit('update:modelValue', {
-        ...(wrapper.vm as unknown as ViewVm).form,
+        ...wrapper.vm.form,
         projectName: '网格回填项目'
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.projectName).toBe('网格回填项目')
 
       await clickActionButton(wrapper, '保存')
-      const payload = vi.mocked(projectBidApi.saveBidProjectApi).mock.calls[0][0] as unknown as {
-        projectName: string
-      }
+      const payload = vi.mocked(projectBidApi.saveBidProjectApi).mock.calls[0][0]
       expect(payload.projectName).toBe('网格回填项目')
     })
   })
@@ -603,7 +573,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(actionText).toContain('提交申请')
 
       expect(dictApi.getDictValuesApi).toHaveBeenCalledWith('depositType')
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     })
@@ -626,7 +596,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
 
       // 只读态：项目/开标人员选单点击区不渲染
       expect(wrapper.find('.sel-input').exists()).toBe(false)
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.projectCode).toBe('BID2025001')
       expect(vm.projectName).toBe('漳州跨海大桥')
       expect(vm.form.isBidedName).toBe('是')
@@ -660,7 +630,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       })
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.bidId).toBe('777')
       expect(vm.form.projectCode).toBe('BID777')
       expect(vm.form.controlPrice).toBe('8888')
@@ -670,7 +640,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     it('中标价格与控制价联动触发 getLowerRate 下浮率试算', async () => {
       const wrapper = mountView(BidResultFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.form.bidPrice = '5000'
       await flushPromises()
@@ -689,7 +659,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     it('选中“是”回填中标单位为本单位名称，选中“否”清空', async () => {
       const wrapper = mountView(BidResultFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as { handleIsBidedChange: (val: string) => void } & ViewVm
+      const vm = wrapper.vm
 
       vm.handleIsBidedChange('1')
       expect(vm.form.bidedOrg).toBe('宏发路桥集团')
@@ -711,7 +681,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     it('提交：载荷含 wfBaseMsg、时间戳字段与自动计算的本公司下浮率', async () => {
       const wrapper = mountView(BidResultFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.projectName = '测试项目'
       vm.form.projectCode = 'BID777'
@@ -740,13 +710,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '提交申请')
 
       expect(projectBidApi.submitBidResultApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.submitBidResultApi).mock.calls[0][0] as unknown as {
-        wfBaseMsg: Record<string, unknown>
-        finalOpenDate: unknown
-        backDate: unknown
-        companyLowerRate: string
-        attachs: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.submitBidResultApi).mock.calls[0][0]
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_测试项目_中标结果反馈及保证金返还')
       expect(payload.finalOpenDate).toBe(new Date('2026-06-01').getTime())
       expect(payload.backDate).toBe(new Date('2026-07-01').getTime())
@@ -754,24 +718,26 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(payload.companyLowerRate).toBe('0.9167')
       // 六类附件随提交载荷透传（旧 :1053-1055 扁平化 params.attachs = form.attachs.value）
       expect(payload.attachs).toHaveLength(6)
-      expect(payload.attachs.map((item) => item.attachType)).toEqual([1, 6, 2, 3, 4, 5])
+      expect(payload.attachs?.map((item) => item.attachType)).toEqual([1, 6, 2, 3, 4, 5])
     })
 
     it('保存：触发 save 后回写 wfInstId 并重取详情', async () => {
       const wrapper = mountView(BidResultFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       vm.attachs.push({ fileId: 1, fileName: 'notice.png', attachType: 1 })
 
       await clickActionButton(wrapper, '保存')
 
       expect(projectBidApi.saveBidResultApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.saveBidResultApi).mock.calls[0][0] as unknown as {
-        attachs: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.saveBidResultApi).mock.calls[0][0]
       // 附件随保存载荷透传（旧 :1053-1055）
       expect(payload.attachs).toHaveLength(1)
-      expect(payload.attachs[0]).toMatchObject({ fileId: 1, fileName: 'notice.png', attachType: 1 })
+      expect(payload.attachs?.[0]).toMatchObject({
+        fileId: 1,
+        fileName: 'notice.png',
+        attachType: 1
+      })
       // 保存后以新 wfInstId 重取详情（旧 :1242-1243）
       expect(projectBidApi.getBidResultApi).toHaveBeenCalledWith({ wfInstId: '2001' })
     })
@@ -783,7 +749,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       const wrapper = mountView(BidResultFlowView, BID_CREATOR)
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       // 详情回填附件并补 fileType（旧 BidResult.vue:896-899）
       expect(vm.attachs).toHaveLength(1)
       expect(vm.attachs[0]).toMatchObject({
@@ -796,11 +762,9 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '保存')
 
       expect(projectBidApi.saveBidResultApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.saveBidResultApi).mock.calls[0][0] as unknown as {
-        attachs: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.saveBidResultApi).mock.calls[0][0]
       expect(payload.attachs).toHaveLength(1)
-      expect(payload.attachs[0]).toMatchObject({
+      expect(payload.attachs?.[0]).toMatchObject({
         fileId: 2,
         fileName: 'result.pdf',
         attachType: 1,
@@ -811,7 +775,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     it('中标价格过万触发万元单位提示弹窗', async () => {
       const wrapper = mountView(BidResultFlowView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.form.bidPrice = '15000'
       await flushPromises()
@@ -834,7 +798,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(actionText).toContain('保存')
       expect(actionText).toContain('提交申请')
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.form.applyManName).toBe('张三')
       expect(vm.form.orgName).toBe('技术部')
       expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -858,7 +822,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       expect(actionText).toContain('提交')
       expect(actionText).not.toContain('保存')
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.osList.length).toBe(1)
       expect(vm.totalMoney).toBe('200.00')
       expect(vm.form.applyDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -884,7 +848,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
     it('明细新增/修改/删除与合计金额计算', async () => {
       const wrapper = mountView(DetectionPurchaseView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       const table = wrapper.findComponent(DetectionPurchaseItemsTable)
 
       table.vm.$emit('confirm', {
@@ -932,7 +896,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
 
       expect(warnSpy).toHaveBeenCalledWith('物品名称不能为空')
       // 校验失败保持弹窗打开（jsdom 不触发过渡结束，以组件状态断言）
-      expect((table.vm as unknown as { dialogVisible: boolean }).dialogVisible).toBe(true)
+      expect(table.vm.dialogVisible).toBe(true)
 
       // 补齐必填后确认回抛，明细落库
       const inputs = dialog.findAll('input')
@@ -942,11 +906,11 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await confirmBtn!.trigger('click')
       await flushPromises()
 
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
       expect(vm.osList.length).toBe(1)
       expect(vm.osList[0].purchaseName).toBe('检测仪')
       expect(vm.totalMoney).toBe('200.00')
-      expect((table.vm as unknown as { dialogVisible: boolean }).dialogVisible).toBe(false)
+      expect(table.vm.dialogVisible).toBe(false)
     })
 
     it('提交：无采购明细拦截（请添加采购明细）', async () => {
@@ -964,7 +928,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       routeQuery.wfId = '8'
       const wrapper = mountView(DetectionPurchaseView, CREATOR)
       await flushPromises()
-      const vm = wrapper.vm as unknown as ViewVm
+      const vm = wrapper.vm
 
       vm.form.projectName = '检测中心设备'
       vm.form.reason = '买设备'
@@ -977,23 +941,17 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '保存')
 
       expect(projectBidApi.saveDetectionPurchaseApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.saveDetectionPurchaseApi).mock
-        .calls[0][0] as unknown as {
-        wfBaseMsg: Record<string, unknown>
-        osList: Array<Record<string, unknown>>
-        totalMoney: string
-        applyDate?: unknown
-      }
+      const payload = vi.mocked(projectBidApi.saveDetectionPurchaseApi).mock.calls[0][0]
       expect(payload.wfBaseMsg).toEqual({
         wfId: '8',
         wfTitle: '张三_检测采购申请_采购原因:_买设备',
         nextStaffId: ''
       })
-      expect(payload.osList.length).toBe(1)
+      expect(payload.osList?.length).toBe(1)
       expect(payload.totalMoney).toBe('200.00')
       expect(payload).not.toHaveProperty('applyDate')
 
-      const vmAfter = wrapper.vm as unknown as ViewVm
+      const vmAfter = wrapper.vm
       expect(vmAfter.form.wfInstId).toBe('3001')
     })
 
@@ -1011,13 +969,9 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       await clickActionButton(wrapper, '提交申请')
 
       expect(projectBidApi.submitDetectionPurchaseApi).toHaveBeenCalledTimes(1)
-      const payload = vi.mocked(projectBidApi.submitDetectionPurchaseApi).mock
-        .calls[0][0] as unknown as {
-        wfBaseMsg: Record<string, unknown>
-        osList: Array<Record<string, unknown>>
-      }
+      const payload = vi.mocked(projectBidApi.submitDetectionPurchaseApi).mock.calls[0][0]
       expect(payload.wfBaseMsg.wfTitle).toBe('张三_检测采购申请_采购原因:_')
-      expect(payload.osList.length).toBe(1)
+      expect(payload.osList?.length).toBe(1)
     })
 
     it('防回归：审批人打开检测采购不覆盖申请人 wfTitle，中标结果实时计算本公司下浮率，切换省份清空旧城市', async () => {
@@ -1036,14 +990,14 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       })
       const detWrapper = mountView(DetectionPurchaseView, LEADER)
       await flushPromises()
-      const detVm = detWrapper.vm as unknown as ViewVm
+      const detVm = detWrapper.vm
       expect(detVm.form.wfTitle).toBe('张三_检测采购申请_采购原因:_校准设备')
 
       // 2. 中标结果反馈：修改 companyBidPrice 与 controlPrice 实时计算 companyLowerRate，且兼容后端小写 lowerRate
       for (const k of Object.keys(routeQuery)) delete routeQuery[k]
       const resWrapper = mountView(BidResultFlowView, CREATOR)
       await flushPromises()
-      const resVm = resWrapper.vm as unknown as ViewVm
+      const resVm = resWrapper.vm
       resVm.form.controlPrice = '1000'
       resVm.form.companyBidPrice = '850'
       await flushPromises()
@@ -1052,9 +1006,7 @@ describe('T-0051 Subagent A：投标与检测采购 3 流程表单', () => {
       // 3. 投标立项：切换省份时清空旧城市 ID
       const bidWrapper = mountView(BidProjectFlowView, CREATOR)
       await flushPromises()
-      const bidVm = bidWrapper.vm as unknown as {
-        handleProvinceChange: (v: string) => void
-      } & ViewVm
+      const bidVm = bidWrapper.vm
       bidVm.form.city = '350200'
       bidVm.form.cityName = '厦门市'
       bidVm.handleProvinceChange('330000')

@@ -34,42 +34,6 @@ import {
 } from '@/modules/flow/hr-staff/composables/jobRecruitPure'
 import { toTimeStamp } from '@/modules/flow/hr-staff/types'
 
-/** 求职申请视图实例（仅测试需要的成员） */
-interface JobApplyVm {
-  form: {
-    name: string
-    age: string
-    post: string
-    sex: string
-    isProject: string
-    projectId: string
-    projectName: string
-    [key: string]: unknown
-  }
-  actionController: { selDealManVisible: { value: boolean } }
-  handleProjectConfirm: (project: { projectId?: number | string; projectName?: string }) => void
-}
-
-/** 招聘申请视图实例（仅测试需要的成员） */
-interface RecruitApplyVm {
-  form: {
-    postName: string
-    numberNeeded: string
-    expectDate: string
-    requireSex: number | string
-    requireSexName: string
-    requireEducation: number | string
-    requireEducationName: string
-    requireAge: number | string
-    requireAgeName: string
-    jobCategory: number | string
-    jobCategoryName: string
-    projectId: string
-    projectName: string
-    [key: string]: unknown
-  }
-}
-
 const routeQuery: Record<string, string> = {}
 
 vi.mock('vue-router', () => ({
@@ -180,7 +144,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     }
 
     // 新建态默认值：性别 1（男）、最高学历 3（专科）、是否与项目相关 1（是）
-    const vm = wrapper.vm as unknown as JobApplyVm
+    const vm = wrapper.vm
     expect(vm.form.sex).toBe('1')
     expect(vm.form.maxEducatiom).toBe('3')
     expect(vm.form.isProject).toBe('1')
@@ -215,7 +179,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     expect(hrStaffApi.saveJobApplyApi).not.toHaveBeenCalled()
 
     // 补齐必填项后保存
-    const vm = wrapper.vm as unknown as JobApplyVm
+    const vm = wrapper.vm
     vm.form.name = '李四'
     vm.form.age = '28'
     vm.form.post = '招聘专员'
@@ -241,7 +205,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(JobApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as JobApplyVm
+    const vm = wrapper.vm
     const nameInput = wrapper.find('input#field-name')
     await nameInput.setValue('王五')
     await flushPromises()
@@ -257,7 +221,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(JobApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as JobApplyVm
+    const vm = wrapper.vm
     vm.form.name = '李四'
     vm.form.age = '28'
     vm.form.post = '招聘专员'
@@ -306,7 +270,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(JobApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as JobApplyVm
+    const vm = wrapper.vm
     expect(hrStaffApi.getJobApplyInfoApi).toHaveBeenCalledWith('20')
     expect(vm.form.name).toBe('李四')
     expect(vm.form.post).toBe('工程师')
@@ -330,7 +294,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(RecruitApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as RecruitApplyVm
+    const vm = wrapper.vm
     expect(hrStaffApi.getRecruitInfoApi).toHaveBeenCalledWith('10')
 
     // 详情值合并进表单
@@ -365,7 +329,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(RecruitApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as RecruitApplyVm
+    const vm = wrapper.vm
     vm.form.postName = 'Java 高级工程师'
     vm.form.numberNeeded = '2'
     vm.form.expectDate = '2026-03-01'
@@ -398,7 +362,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(RecruitApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as RecruitApplyVm
+    const vm = wrapper.vm
     expect(wrapper.text()).not.toContain('年龄要求区间')
 
     vm.form.requireAge = 1
@@ -416,7 +380,7 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
     const wrapper = mount(JobApplyView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const vm = wrapper.vm as unknown as JobApplyVm
+    const vm = wrapper.vm
     vm.handleProjectConfirm({ projectId: 9, projectName: '智慧园区项目' })
 
     expect(vm.form.projectId).toBe(9)

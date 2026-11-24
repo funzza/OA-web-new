@@ -5,7 +5,7 @@
  */
 
 import { http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 import type { InstFlowData } from '@/flow/diagram/types'
 
 /** 流程任务日志明细项（对齐后端 FmTaskLogExtend extends FmTaskLog） */
@@ -146,6 +146,8 @@ export interface RelaProcItem {
 /**
  * 分页查询流程任务日志
  * 路径：GET /process/inst/pageProcTaskLog
+ * @backend-debt(BD-203) 流程日志与元信息读取接口零权限注解且缺参与人归属校验
+ * @security-debt(SEC-202)
  */
 export function pageProcTaskLogApi(
   params: FlowTaskLogQueryParams
@@ -156,6 +158,8 @@ export function pageProcTaskLogApi(
 /**
  * 查询指定环节的单任务日志列表
  * 路径：GET /process/inst/listActTaskLog
+ * @backend-debt(BD-203)
+ * @security-debt(SEC-202)
  */
 export function listActTaskLogApi(params: ActTaskLogQueryParams): Promise<FlowTaskLogItem[]> {
   return http.get<FlowTaskLogItem[]>('/process/inst/listActTaskLog', params)
@@ -164,6 +168,8 @@ export function listActTaskLogApi(params: ActTaskLogQueryParams): Promise<FlowTa
 /**
  * 获取流程当前能够退往的活动节点列表
  * 路径：GET /process/inst/getRefundableAct
+ * @backend-debt(BD-203)
+ * @security-debt(SEC-202)
  */
 export function getRefundableActApi(params: {
   taskId: number | string
@@ -174,23 +180,26 @@ export function getRefundableActApi(params: {
 /**
  * 回退到指定活动节点
  * 路径：POST /process/inst/backDirect
+ * @backend-debt(BD-202) 接收裸 Map<String, String> 且返无参 Result.success()
  */
-export function backDirectApi(data: BackDirectPayload): Promise<unknown> {
-  return http.post<unknown>('/process/inst/backDirect', data)
+export function backDirectApi(data: BackDirectPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/process/inst/backDirect', data)
 }
 
 /**
  * 任务调度（提交审批意见并转下一环节）
  * 路径：POST /process/inst/finishTask
+ * @backend-debt(BD-202) 接收裸 Map<String, String> 且返无参 Result.success()
  */
-export function finishTaskApi(data: FinishTaskPayload): Promise<unknown> {
-  return http.post<unknown>('/process/inst/finishTask', data)
+export function finishTaskApi(data: FinishTaskPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/process/inst/finishTask', data)
 }
 
 /**
  * 校验是否需要人工确认下一环节处理人
  * 路径：GET /process/inst/checkManTask
  * 返回值支持原生 boolean 与字符串 'true' 归一化为 boolean
+ * @backend-debt(BD-202)
  */
 export async function checkManTaskApi(params?: CheckManTaskParams): Promise<boolean> {
   const res = await http.get<boolean | string>('/process/inst/checkManTask', params)
@@ -200,30 +209,35 @@ export async function checkManTaskApi(params?: CheckManTaskParams): Promise<bool
 /**
  * 撤销流程
  * 路径：POST /process/inst/cancelProcess
+ * @backend-debt(BD-202) 缺失发起人与 entId 归属校验，且返无参 Result.success()
+ * @security-debt(SEC-200)
  */
-export function cancelProcessApi(data: CancelProcessPayload): Promise<unknown> {
-  return http.post<unknown>('/process/inst/cancelProcess', data)
+export function cancelProcessApi(data: CancelProcessPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/process/inst/cancelProcess', data)
 }
 
 /**
  * 发起人撤回流程
  * 路径：GET /process/inst/toWfApply
+ * @backend-debt(BD-202) 误用幂等 GET 执行流程撤回写库且返无参 Result.success()
  */
-export function recallProcessApi(params: RecallProcessParams): Promise<unknown> {
-  return http.get<unknown>('/process/inst/toWfApply', params)
+export function recallProcessApi(params: RecallProcessParams): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/process/inst/toWfApply', params)
 }
 
 /**
  * 流程任务催办
  * 路径：POST /process/inst/urgeTask
+ * @backend-debt(BD-202) 返无参 Result.success()
  */
-export function urgeTaskApi(data: UrgeTaskPayload): Promise<unknown> {
-  return http.post<unknown>('/process/inst/urgeTask', data)
+export function urgeTaskApi(data: UrgeTaskPayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/process/inst/urgeTask', data)
 }
 
 /**
  * 分页查询关联流程
  * 路径：GET /process/inst/pageRelaProc
+ * @backend-debt(BD-203)
  */
 export function pageRelaProcApi(
   params: PageRelaProcQueryParams
@@ -234,6 +248,7 @@ export function pageRelaProcApi(
 /**
  * 根据投标 ID 获取已存档的关联流程列表
  * 路径：GET /busi/bid/listBidProc
+ * @backend-debt(BD-203)
  */
 export function listBidProcApi(params: { bidId: number | string }): Promise<RelaProcItem[]> {
   return http.get<RelaProcItem[]>('/busi/bid/listBidProc', params)
@@ -242,6 +257,7 @@ export function listBidProcApi(params: { bidId: number | string }): Promise<Rela
 /**
  * 根据工程项目 ID 获取已存档的关联流程列表
  * 路径：GET /project/build/listBidProc
+ * @backend-debt(BD-203)
  */
 export function listProjectProcApi(params: {
   projectId: number | string
@@ -252,6 +268,8 @@ export function listProjectProcApi(params: {
 /**
  * 获取流程实例明细与节点连线数据
  * 路径：GET /process/inst/getProcess
+ * @backend-debt(BD-203)
+ * @security-debt(SEC-202)
  */
 export function getProcInstDetailApi(params: { wfInstId: number | string }): Promise<InstFlowData> {
   return http.get<InstFlowData>('/process/inst/getProcess', params)
