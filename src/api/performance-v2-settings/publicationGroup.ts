@@ -43,6 +43,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
  * 分页列出显式周期生效的发布组版本
  * 路径：GET /performance/appraisal/v2/publication-groups
  * 对照旧 publicationGroupApi.js:54-63。
+ * @backend-debt(BD-654) PerformanceV2PublishGroupController.java:84-114 混合返回分页行与周期级权威诊断 checks
  */
 export function listPublicationGroups(
   params: PublicationGroupQuery
@@ -95,6 +96,8 @@ export function listPublisherCandidates(
  * 路径：POST /performance/appraisal/v2/publication-groups
  * 对照旧 publicationGroupApi.js:136-146。每个发布人由后端以同一规范化
  * perf:publication:publish 权限在保存时复检。
+ * @backend-debt(BD-650) PerformanceV2PublishGroupController.java:171-186 原始 byte[] 接收载荷（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function createPublicationGroup(
   body: PublicationGroupCreateBody,
@@ -115,6 +118,8 @@ export function createPublicationGroup(
  * 更新既有发布组（追加新版本；expectedVersion 必须来自 GET 列表行的 version）
  * 路径：PUT /performance/appraisal/v2/publication-groups/{groupId}
  * 对照旧 publicationGroupApi.js:167-177。
+ * @backend-debt(BD-650) PerformanceV2PublishGroupController.java:190-206 原始 byte[] 接收载荷（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function updatePublicationGroup(
   groupId: number | string,
@@ -137,6 +142,7 @@ export function updatePublicationGroup(
  * 路径：POST /performance/appraisal/v2/publication-groups/recovery/preview
  * 对照旧 publicationGroupApi.js:196-204。预览物化预览授权（仅可执行时在
  * data.previewAuthority 返回 ref/expiresAt），绝非零写 GET。
+ * @backend-debt(BD-654) PerformanceV2PublishGroupController.java:221-245 动态 Map 返回 blockers 与预览授权
  */
 export function previewPublicationGroupRecovery(
   body: RecoveryPreviewBody
@@ -155,6 +161,7 @@ export function previewPublicationGroupRecovery(
  * 路径：POST /performance/appraisal/v2/publication-groups/recovery
  * 对照旧 publicationGroupApi.js:221-231。仅回绑目标周期未发布的关联，
  * 绝不发布考核结果；未知结果必须以同一键与载荷原样重放。
+ * @backend-debt(BD-650) PerformanceV2PublishGroupController.java:251-265 原始 byte[] 接收载荷（BD-002）
  */
 export function executePublicationGroupRecovery(
   body: RecoveryExecuteBody,

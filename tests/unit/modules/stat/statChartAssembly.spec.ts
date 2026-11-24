@@ -18,6 +18,7 @@ import {
   buildStatPieOption,
   toStatOptionList
 } from '@/modules/stat/composables/statChartAssembly'
+import { asDirtyBackendPayload } from '../../../helpers'
 
 describe('buildTrendBarInput 走势装配（→ buildBarOption 入参形状）', () => {
   it('单序列：公章走势 {xAxis, yAxis} → labels + 单 series（序列名进图例）', () => {
@@ -186,14 +187,29 @@ describe('DEFECT-01 空串/非数组 data 归一（后端 Result.success() 序�
   it('三函数：null / undefined / 非数组对象入参均归一为空序列', () => {
     const oddInputs: Array<unknown> = [null, undefined, {}, 42, true]
     for (const items of oddInputs) {
-      const trend = buildTrendBarInput(items as never, [{ field: 'yAxis', name: 'n' }])
+      const trend = buildTrendBarInput(
+        asDirtyBackendPayload<Array<{ xAxis?: string; yAxis?: number }>>(items),
+        [{ field: 'yAxis', name: 'n' }]
+      )
       expect(trend.labels).toEqual([])
       expect(trend.series[0].data).toEqual([])
-      expect(buildStatPieInput(items as never, 'orgName', 'times')).toEqual({
+      expect(
+        buildStatPieInput(
+          asDirtyBackendPayload<Array<{ orgName?: string; times?: number }>>(items),
+          'orgName',
+          'times'
+        )
+      ).toEqual({
         labels: [],
         data: []
       })
-      expect(toStatOptionList(items as never, 'name', 'num')).toEqual([])
+      expect(
+        toStatOptionList(
+          asDirtyBackendPayload<Array<{ name?: string; num?: number }>>(items),
+          'name',
+          'num'
+        )
+      ).toEqual([])
     }
   })
 

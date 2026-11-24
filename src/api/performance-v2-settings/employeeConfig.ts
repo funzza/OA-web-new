@@ -34,6 +34,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
  * 路径：GET /performance/appraisal/v2/employee-configs
  * 对照旧 employeeConfigApi.js:38-47。读操作由页面分类拒绝态
  * （readPermissionDenied 面板），走 preserveResultError:true + showError:false。
+ * @backend-debt(BD-654) PerformanceV2EmployeeConfigController.java:68-90 业务拒绝走 HTTP 200 非 0 code（BD-002）
  */
 export function listEmployeeConfigs(
   params: EmployeeConfigListQuery
@@ -71,6 +72,8 @@ export function getEmployeeConfig(
  * 路径：PUT /performance/appraisal/v2/employee-configs/{staffId}
  * 对照旧 employeeConfigApi.js:104-114。expectedVersion 必须来自 GET 详情；
  * 首次创建（无既有配置）不带伪造的 expectedVersion。
+ * @backend-debt(BD-650) PerformanceV2EmployeeConfigController.java:116-128 原始 byte[] 接收载荷（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function saveEmployeeConfig(
   staffId: number | string,
@@ -93,6 +96,9 @@ export function saveEmployeeConfig(
  * 路径：POST /performance/appraisal/v2/employee-configs/batch
  * 对照旧 employeeConfigApi.js:132-142。expectedVersionByStaffId 必须逐个来自
  * GET /employee-configs/{staffId}，严禁推导或借用。
+ * @backend-debt(BD-650) PerformanceV2EmployeeConfigController.java:132-144 原始 byte[] 批量接收载荷缺体积上限（BD-002）
+ * @backend-debt(BD-654) 逐人失败详情嵌套于 HTTP 200 成功信封内
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function batchEmployeeConfigs(
   body: EmployeeBatchBody,

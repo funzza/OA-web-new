@@ -7,6 +7,8 @@
  * 预览请求上下文绑定与页面一致性校验。
  */
 import { describe, expect, it } from 'vitest'
+import type { CorrectionPreviewData, OfficialResultsData } from '@/api/performance-v2-eval'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   findOfficialItem,
   formatGradeOptionLabel,
@@ -14,7 +16,8 @@ import {
   parseGradeOptionsFromDraftEnvelope,
   parseOfficialResultsEnvelope,
   parsePreviewEnvelope,
-  type OfficialItemRow
+  type OfficialItemRow,
+  type ParsedPreview
 } from '@/modules/performance-v2-eval/composables/officialResultModel'
 import {
   buildExecuteBody,
@@ -35,7 +38,7 @@ import {
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-09' }
 
 /** 通用执行可用的预览载荷（executable + 授权 + 版本一致） */
-function fullPreview(sourceResultVersion = 7, deptPeriodVersion = 42) {
+function fullPreview(sourceResultVersion = 7, deptPeriodVersion: number | null = 42) {
   return parsePreviewEnvelope({
     executable: true,
     reasonCode: null,
@@ -118,9 +121,11 @@ describe('parseOfficialResultsEnvelope：列表信封防御解析', () => {
 
   it('orgId 非数字 / deptResultVersion 非正整数时整响应报错', () => {
     expect(() =>
-      parseOfficialResultsEnvelope({
-        items: [{ orgId: '101', deptResultVersion: 7 }]
-      } as never)
+      parseOfficialResultsEnvelope(
+        asDirtyBackendPayload<OfficialResultsData>({
+          items: [{ orgId: '101', deptResultVersion: 7 }]
+        })
+      )
     ).toThrow('正式结果缺少组织标识')
     expect(() =>
       parseOfficialResultsEnvelope({ items: [{ orgId: 101, deptResultVersion: 0 }] })
@@ -131,8 +136,12 @@ describe('parseOfficialResultsEnvelope：列表信封防御解析', () => {
   })
 
   it('items 非数组 / 响应非对象报错；total/page/pageSize 缺省回退', () => {
-    expect(() => parseOfficialResultsEnvelope({} as never)).toThrow('正式部门结果列表无效')
-    expect(() => parseOfficialResultsEnvelope(null as never)).toThrow('正式部门结果列表响应无效')
+    expect(() =>
+      parseOfficialResultsEnvelope(asDirtyBackendPayload<OfficialResultsData>({}))
+    ).toThrow('正式部门结果列表无效')
+    expect(() =>
+      parseOfficialResultsEnvelope(asDirtyBackendPayload<OfficialResultsData>(null))
+    ).toThrow('正式部门结果列表响应无效')
     const parsed = parseOfficialResultsEnvelope({ items: [] })
     expect(parsed).toEqual({ items: [], total: 0, page: 1, pageSize: 20, hasNext: false })
   })
@@ -211,7 +220,9 @@ describe('parsePreviewEnvelope：预览信封解析', () => {
   })
 
   it('响应非对象报错', () => {
-    expect(() => parsePreviewEnvelope(null as never)).toThrow('更正预览响应无效')
+    expect(() => parsePreviewEnvelope(asDirtyBackendPayload<CorrectionPreviewData>(null))).toThrow(
+      '更正预览响应无效'
+    )
   })
 })
 
@@ -280,9 +291,10 @@ describe('buildExecuteBody：执行命令体与授权引用', () => {
   })
 
   it('previewAuthority 为字符串形态时取 trim 后 ref', () => {
-    const preview = fullPreview()
-    ;(preview.previewAuthority as unknown as { ref: unknown }).ref = null
-    ;(preview as unknown as { previewAuthority: unknown }).previewAuthority = ' str-ref '
+    const preview = asDirtyBackendPayload<ParsedPreview>({
+      ...fullPreview(),
+      previewAuthority: ' str-ref '
+    })
     const body = buildExecuteBody(PERIOD, 'A', '评语', '原因', preview)
     expect(body.previewAuthority).toEqual({ ref: 'str-ref' })
   })
@@ -357,7 +369,7 @@ describe('canPreviewNow / canExecuteNow：按钮开关', () => {
     const noRef = fullPreview(7)
     noRef.previewAuthority.ref = ''
     expect(canExecuteNow(item, true, period, busy, 'A', 'c', 'r', noRef)).toBe(false)
-    const noVersion = fullPreview(7, null as unknown as number)
+    const noVersion = fullPreview(7, null)
     expect(canExecuteNow(item, true, period, busy, 'A', 'c', 'r', noVersion)).toBe(false)
     expect(canExecuteNow(item, true, period, busy, 'A', 'c', 'r', null)).toBe(false)
   })

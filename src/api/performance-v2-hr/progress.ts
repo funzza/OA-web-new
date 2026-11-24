@@ -23,7 +23,8 @@
  * （原始 Result 挂在 .raw），本文件在出口处还原旧形状。
  */
 import { BusinessError, httpClient, type OaRequestConfig } from '@/core/http'
-import type { ApiResult } from '@/types/api'
+import { isOaFailedResult, type ApiResult, type OaFailedResultData } from '@/types/api'
+import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
 
 /** 绩效 V2 基址（旧 progressApi.js:40 V2_BASE_PATH） */
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -82,7 +83,81 @@ export interface EmployeeProgressFilterOptions {
 /** 客户端拒绝错误：携带旧实现一致的 code:-1 与 data.reasonCode，供 resultReasons 谓词消费 */
 export interface ProgressClientRefusalError extends Error {
   code: number
-  data: { reasonCode: string; details: unknown[] }
+  data: OaFailedResultData<string>
+}
+
+/** GET /progress/employees 响应项（对齐 PerformanceV2EmployeeProgressData.java:103-350） */
+export interface EmployeeProgressItemWire {
+  staffId?: number
+  staffName?: string | null
+  currentOrgId?: number | null
+  currentOrgName?: string | null
+  progressStatus?: EmployeeProgressStatus | string
+  configurationComplete?: boolean | null
+  selfAssessmentState?: string | null
+  selfScore?: {
+    kpiScore?: number | null
+    bonus?: number | null
+    deduction?: number | null
+    totalScore?: number | null
+  } | null
+  evaluatorProgress?: Array<{
+    assignmentNo?: number | null
+    evaluatorId?: number | null
+    evaluatorName?: string | null
+    state?: string | null
+    score?: {
+      kpiScore?: number | null
+      bonus?: number | null
+      deduction?: number | null
+      totalScore?: number | null
+      submitted?: boolean | null
+    } | null
+  }>
+  pendingReasons?: string[]
+}
+
+/** GET /progress/employees 响应 data（对齐 PerformanceV2EmployeeProgressData.java:26-38） */
+export interface EmployeeProgressListData {
+  schemaVersion?: string
+  period?: ProgressPeriodIdentity | null
+  items?: EmployeeProgressItemWire[]
+  page?: number
+  pageSize?: number
+  total?: number
+  hasNext?: boolean
+}
+
+/** GET /progress/employees/options 响应 data（对齐 PerformanceV2EmployeeProgressOptionsData.java:22-140） */
+export interface EmployeeProgressOptionsData {
+  schemaVersion?: string
+  period?: ProgressPeriodIdentity | null
+  departments?: Array<{ orgId?: number; orgName?: string | null }>
+  evaluators?: Array<{
+    evaluatorId?: number
+    evaluatorName?: string | null
+    completion?: string | null
+    expectedTaskCount?: number | null
+    submittedTaskCount?: number | null
+    reason?: string | null
+  }>
+}
+
+/** POST /reminders/dispatch 响应 data（对齐 PerformanceV2ReminderDispatchService.java:230-239） */
+export interface ReminderDispatchResponseData {
+  businessDate?: string
+  actualPendingCount?: number
+  createdOutboxCount?: number
+  existingSameDayCount?: number
+  skippedCompletedCount?: number
+  failedSubjectCount?: number
+  failedSubjects?: Array<{
+    rootId?: string | null
+    subjectId?: string | null
+    subjectType?: string | null
+    code?: string | null
+    message?: string | null
+  }>
 }
 
 /** 构造客户端拒绝错误（对应旧 progressApi.js:75-103 的四个错误工厂） */
@@ -209,6 +284,9 @@ function appendPositiveIdFilter(
  */
 function toPreservedRejection(error: unknown): unknown {
   if (error instanceof BusinessError) {
+    if (isOaFailedResult(error.raw)) {
+      return error.raw
+    }
     const raw = error.raw as { code?: unknown } | null | undefined
     if (raw && typeof raw === 'object' && typeof raw.code === 'number') {
       return raw
@@ -219,7 +297,7 @@ function toPreservedRejection(error: unknown): unknown {
 }
 
 /** 以旧契约发出请求：成功 resolve 完整 Result，失败还原旧拒绝形状 */
-async function requestResult<T = unknown>(config: OaRequestConfig): Promise<ApiResult<T>> {
+async function requestResult<T>(config: OaRequestConfig): Promise<ApiResult<T>> {
   try {
     const response = await httpClient.request<ApiResult<T>>(config)
     return response.data as ApiResult<T>
@@ -233,16 +311,17 @@ async function requestResult<T = unknown>(config: OaRequestConfig): Promise<ApiR
  * GET /performance/appraisal/v2/periods/discover
  * 仅转发 entryClass（及切换时的 periodType）；无参调用省略 query（后端 COMPAT）。
  * 失败 Result 保留（preserveResultError）供共享层与页面 retryDiscovery 分类。
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export function discoverProgressPeriods(
   params?: ProgressDiscoverPeriodsParams
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<PeriodDiscoveryData>> {
   const query: Record<string, string> = {}
   const entryClass = params?.entryClass
   const periodType = params?.periodType
   if (typeof entryClass === 'string' && entryClass) query.entryClass = entryClass
   if (typeof periodType === 'string' && periodType) query.periodType = periodType
-  return requestResult({
+  return requestResult<PeriodDiscoveryData>({
     method: 'GET',
     url: V2_BASE_PATH + '/periods/discover',
     params: Object.keys(query).length > 0 ? query : undefined,
@@ -257,11 +336,12 @@ export function discoverProgressPeriods(
  * query：periodType,periodKey（必发）+ currentOrgId?/evaluatorId?/staffId?
  * （正整数才发）+ progressStatus?（五枚举闭校验）+ page,pageSize。
  * 本页绝不发送旧版 orgId/status/groupId 选择器。
+ * @backend-debt(BD-688) PerformanceV2EmployeeProgressController.java:65-89 进度明细与周期级筛选项拆分为双端点
  */
 export function listEmployeeProgress(
   period: unknown,
   options?: EmployeeProgressFilterOptions
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<EmployeeProgressListData>> {
   const explicit = requireExplicitPeriod(period)
   const params: EmployeeProgressQueryParams = {
     periodType: explicit.periodType,
@@ -284,7 +364,7 @@ export function listEmployeeProgress(
       params.pageSize = options.pageSize
     }
   }
-  return requestResult({
+  return requestResult<EmployeeProgressListData>({
     method: 'GET',
     url: V2_BASE_PATH + '/progress/employees',
     params,
@@ -298,10 +378,13 @@ export function listEmployeeProgress(
  * GET /performance/appraisal/v2/progress/employees/options
  * query 仅 periodType/periodKey：任何筛选/分页参数绝不转发，保证考核人完成
  * 摘要始终覆盖全期、不随分页/部门/进度筛选收缩。
+ * @backend-debt(BD-688) PerformanceV2EmployeeProgressController.java:91-108 与进度列表双端点分离
  */
-export function listEmployeeProgressOptions(period: unknown): Promise<ApiResult<unknown>> {
+export function listEmployeeProgressOptions(
+  period: unknown
+): Promise<ApiResult<EmployeeProgressOptionsData>> {
   const explicit = requireExplicitPeriod(period)
-  return requestResult({
+  return requestResult<EmployeeProgressOptionsData>({
     method: 'GET',
     url: V2_BASE_PATH + '/progress/employees/options',
     params: {
@@ -320,12 +403,14 @@ export function listEmployeeProgressOptions(period: unknown): Promise<ApiResult<
  * Idempotency-Key 携带（一个逻辑催办一个键，未知结果重试必须原键原 body 重放）。
  * 命令为 create-like：无聚合 expectedVersion；从不发送 businessDate/义务/收件人
  * 选择；非六枚举 eventType 客户端拒绝、绝不发送。
+ * @backend-debt(BD-686) PerformanceV2ReminderController.java:57-70 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
+ * @backend-debt(BD-688) 异常明细 rootId/subjectId 需以十进制字符串防御雪花精度与空串污染（BD-001/BD-004）
  */
 export function dispatchReminder(
   period: unknown,
   eventType: string,
   idempotencyKey?: string
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<ReminderDispatchResponseData>> {
   const candidate = period as { periodType?: unknown; periodKey?: unknown } | null
   if (
     !candidate ||
@@ -346,7 +431,7 @@ export function dispatchReminder(
     )
   }
   const key = idempotencyKey || generateProgressIdempotencyKey()
-  return requestResult({
+  return requestResult<ReminderDispatchResponseData>({
     method: 'POST',
     url: V2_BASE_PATH + '/reminders/dispatch',
     data: {

@@ -9,6 +9,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   REPORT_PAGE_SIZE,
   applyReportDateInvertedCheck,
@@ -119,8 +120,8 @@ describe('起止倒置互斥（旧五页 watch 对称行为，attenAllege/Index.
   it('useReportDatePickers：el-date-picker 清空（null）归一为空串', () => {
     const range = useStatDateRange()
     const { startTimeModel, endTimeModel } = useReportDatePickers(range)
-    startTimeModel.value = null as unknown as string
-    endTimeModel.value = null as unknown as string
+    startTimeModel.value = asDirtyBackendPayload<string>(null)
+    endTimeModel.value = asDirtyBackendPayload<string>(null)
     expect(range.startTime.value).toBe('')
     expect(range.endTime.value).toBe('')
     startTimeModel.value = '2026-11-01'

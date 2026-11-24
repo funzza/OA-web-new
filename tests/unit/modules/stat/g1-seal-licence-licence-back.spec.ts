@@ -12,7 +12,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
+import { mockElMessage } from '../../../helpers'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { configurePermissionAccessor } from '@/core/permission'
 import LicenceBackCateTreeSelect from '@/modules/stat/components/LicenceBackCateTreeSelect.vue'
@@ -90,7 +91,7 @@ function createTestRouter(): Router {
 beforeEach(() => {
   vi.clearAllMocks()
   mockPage()
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+  mockElMessage()
 })
 
 afterEach(() => {

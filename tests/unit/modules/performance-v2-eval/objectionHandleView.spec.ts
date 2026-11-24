@@ -18,6 +18,7 @@ import HandleItemDialog from '@/modules/performance-v2-eval/components/objection
 import { useObjectionHandle } from '@/modules/performance-v2-eval/composables/useObjectionHandle'
 import { swStorage } from '@/core/storage'
 import { configurePermissionAccessor } from '@/core/permission'
+import { asDirtyBackendPayload, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 
 type ObjectionHandleApi = ReturnType<typeof useObjectionHandle>
 
@@ -95,11 +96,11 @@ function setupApiDefaults() {
 }
 
 async function mountHarness(): Promise<{ wrapper: VueWrapper; oh: ObjectionHandleApi }> {
+  let capturedOh: ObjectionHandleApi | null = null
   const Harness = defineComponent({
     name: 'ObjectionHandleHarness',
-    setup(_, { expose }) {
-      const oh = useObjectionHandle()
-      expose({ oh })
+    setup() {
+      capturedOh = useObjectionHandle()
       return () => h('div')
     }
   })
@@ -110,8 +111,10 @@ async function mountHarness(): Promise<{ wrapper: VueWrapper; oh: ObjectionHandl
     global: { plugins: [ElementPlus, createPinia(), router] }
   })
   await flushPromises()
-  const oh = (wrapper.vm as unknown as { oh: ObjectionHandleApi }).oh
-  return { wrapper, oh }
+  if (!capturedOh) {
+    throw new Error('ObjectionHandleHarness setup did not initialize composable')
+  }
+  return { wrapper, oh: capturedOh }
 }
 
 async function mountView(): Promise<VueWrapper> {
@@ -138,10 +141,8 @@ beforeEach(() => {
   })
   swStorage.set('userInfo', { staffId: 77 })
   setupApiDefaults()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
 })
 
 afterEach(() => {
@@ -257,7 +258,9 @@ describe('列表失败态与分页', () => {
   it('GET 行 fail-closed 解析抛错：错误提示可重试，绝不卡死在加载态', async () => {
     // 成功应答但载荷畸形（items 缺失）→ parseHandlingItemsEnvelope 抛错，
     // 旧 VUE:511-537 的 .catch 必须接住：loading 复位、首页清空、错误可重试
-    vi.spyOn(perfApi, 'getMyHandlingItems').mockResolvedValue({ broken: true } as never)
+    vi.spyOn(perfApi, 'getMyHandlingItems').mockResolvedValue(
+      asDirtyBackendPayload<HandlingItemsData>({ broken: true })
+    )
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('异议处理项响应无效，请稍后重试')
     expect(wrapper.findComponent(ElSelect).props('disabled')).toBe(false)
@@ -463,7 +466,7 @@ describe('处理命令（MAINTAIN/CORRECT）', () => {
         data: { reasonCode: 'PERF_KPI_KEY_MISMATCH', details: [] }
       }
     })
-    vi.spyOn(perfApi, 'handleMyObjectionItem').mockRejectedValueOnce(validationErr as never)
+    vi.spyOn(perfApi, 'handleMyObjectionItem').mockRejectedValueOnce(validationErr)
     const wrapper = await mountView()
     await findButton(wrapper, '处理')?.trigger('click')
     await flushPromises()

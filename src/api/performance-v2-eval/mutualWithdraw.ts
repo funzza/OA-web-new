@@ -96,12 +96,18 @@ function assertWithdrawalTargetsPage(
 /**
  * 列出当前可撤回的已提交互评批次
  * 路径：GET /performance/appraisal/v2/mutual/withdrawal-targets
+ * 后端定位：PerformanceV2MutualWithdrawController.java:69-86
  * 依据：旧 mutualWithdrawApi.js:52-103（getWithdrawalTargets）——授权页列表必须
  * 省略全部选择器；显式 0 或负选择器被拒绝，绝不作为隐藏全集请求发送；正数
  * batchId（或 evaluatingOrgId+evaluatorId 组合）仅作单目标选择器且必须完整；
  * 页面据保留 Result 分类拒绝读取并记录 reason code
+ * @backend-debt(BD-005) 采用私有分页结构 { items, total, page, pageSize, hasNext }。
+ * @backend-debt(BD-679) 撤回候选列表强制互斥选择器规则（batchId 与 evaluatingOrgId+evaluatorId 二选一且禁传 0/负值），前端须前置守卫并串行聚合全页。
  */
-export function getWithdrawalTargets(period: PerfV2Period, options?: WithdrawalTargetsQuery) {
+export function getWithdrawalTargets(
+  period: PerfV2Period,
+  options?: WithdrawalTargetsQuery
+): Promise<WithdrawalTargetsData> {
   const params: WithdrawalTargetsRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
@@ -154,9 +160,11 @@ export function getWithdrawalTargets(period: PerfV2Period, options?: WithdrawalT
 /**
  * 跨页取回全部可撤回候选。恒省略全部选择器；畸形或不前进的页 fail closed。
  * 路径：GET /performance/appraisal/v2/mutual/withdrawal-targets
+ * 后端定位：PerformanceV2MutualWithdrawController.java:69-86
  * 依据：旧 mutualWithdrawApi.js:140-180（getAllWithdrawalTargets）。回包口径：
  * 新 core 下本模块各读取函数均解包 Result.data，聚合器相应合并 data 负载
  * 返回 {items,total,page,pageSize,hasNext}，不再拼接旧完整 Result 外壳。
+ * @backend-debt(BD-679) 缺乏全量候选返回端点，前端串行翻页并严格校验页推进完整性。
  */
 export function getAllWithdrawalTargets(period: PerfV2Period): Promise<WithdrawalTargetsData> {
   let allItems: WithdrawalTargetsData['items'] = []
@@ -195,7 +203,10 @@ export function getAllWithdrawalTargets(period: PerfV2Period): Promise<Withdrawa
  * 预览一次版本化人事互评撤回（A 类预览：body 恰为 {commandDraft}，绝不发送
  * Idempotency-Key；服务端仅写入预览授权安全事实）
  * 路径：POST /performance/appraisal/v2/mutual/withdraw/preview
+ * 后端定位：PerformanceV2MutualWithdrawController.java:88-99；PerformanceV2PreviewWriteEntry.java:23-67
  * 依据：旧 mutualWithdrawApi.js:199-207（previewMutualWithdraw）
+ * @backend-debt(BD-006) 预览以原始 byte[] 接收 { commandDraft } 包装体并禁带 Idempotency-Key。
+ * @backend-debt(BD-679) 互评撤回预览落库 perf_v2_preview_authority 凭据，与部门更正预览并存两套独立 PreviewWriteEntry。
  */
 export function previewMutualWithdraw(
   commandDraftOrBody: WithdrawCommandDraft | PreviewBody<WithdrawCommandDraft>
@@ -211,7 +222,11 @@ export function previewMutualWithdraw(
  * 执行一次版本化人事互评撤回（expectedVersion = 预览 sourceVersions.batchVersion，
  * previewAuthority.ref，全新 Idempotency-Key）
  * 路径：POST /performance/appraisal/v2/mutual/withdraw
+ * 后端定位：PerformanceV2MutualWithdrawController.java:101-114
  * 依据：旧 mutualWithdrawApi.js:217-227（executeMutualWithdraw）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，HTTP 200 返回业务拒绝 reasonCode。
+ * @backend-debt(BD-679) 执行命令强依赖两阶段预览签发的 previewAuthority.ref 与预览派生的 batchVersion。
+ * @security-debt(SEC-671) 撤回理由留痕展示于审计与历史界面，渲染侧须防脚本注入。
  */
 export function executeMutualWithdraw(
   body: WithdrawExecuteBody,

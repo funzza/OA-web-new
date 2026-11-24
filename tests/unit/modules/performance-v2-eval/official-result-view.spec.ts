@@ -24,6 +24,8 @@ import { configurePermissionAccessor } from '@/core/permission'
 import * as officialApi from '@/api/performance-v2-eval'
 import type { OfficialResultPage } from '@/modules/performance-v2-eval/composables/useOfficialResultPage'
 import OfficialResultView from '@/modules/performance-v2-eval/views/OfficialResultView.vue'
+import { mockElMessage } from '../../../helpers'
+import { createDiscoveryResult, createOfficialResultsData } from './evalTestFixtures'
 
 /**
  * jsdom 无 matchMedia，且 @wangeditor（经 performance-shared →
@@ -97,18 +99,15 @@ const OFFICIAL_TEST_ROUTES = [
 /** 当前测试账号权限集合（权限仅页面 created 同步一次，重挂载生效） */
 let permissions: string[] = ['perf:final:read', 'perf:final:correct']
 
-const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-09' }
-const DISCOVERY_RESULT = {
-  code: 0,
-  data: {
-    items: [
-      { periodType: 'MONTHLY', periodKey: '2026-09' },
-      { periodType: 'MONTHLY', periodKey: '2026-10' }
-    ],
-    serverDefault: { periodType: 'MONTHLY', periodKey: '2026-09' }
-  }
-}
-const LIST_RESULT = {
+const PERIOD: officialApi.PerfV2Period = { periodType: 'MONTHLY', periodKey: '2026-09' }
+const DISCOVERY_RESULT: officialApi.PerfV2DiscoveryResult = createDiscoveryResult(
+  [
+    { periodType: 'MONTHLY', periodKey: '2026-09' },
+    { periodType: 'MONTHLY', periodKey: '2026-10' }
+  ],
+  { periodType: 'MONTHLY', periodKey: '2026-09' }
+)
+const LIST_RESULT: officialApi.OfficialResultsData = {
   items: [
     {
       orgId: 101,
@@ -144,13 +143,13 @@ const LIST_RESULT = {
   pageSize: 2,
   hasNext: false
 }
-const DRAFT_RESULT = {
+const DRAFT_RESULT: officialApi.OfficialDraftReferenceData = {
   gradeOptions: [
     { code: 'A', name: '优秀', coefficient: '1.2' },
     { code: 'B', name: '良好', coefficient: '1.0' }
   ]
 }
-const PREVIEW_RESULT = {
+const PREVIEW_RESULT: officialApi.CorrectionPreviewData = {
   executable: true,
   reasonCode: null,
   sourceVersions: {
@@ -181,7 +180,7 @@ function mountView(): { wrapper: VueWrapper; page: OfficialResultPage } {
     global: { plugins: [ElementPlus, createPinia(), router] },
     attachTo: document.body
   })
-  return { wrapper: mounted, page: (mounted.vm as { page: OfficialResultPage }).page }
+  return { wrapper: mounted, page: mounted.vm.page }
 }
 
 async function mountReady(): Promise<{ wrapper: VueWrapper; page: OfficialResultPage }> {
@@ -197,7 +196,7 @@ async function mountReady(): Promise<{ wrapper: VueWrapper; page: OfficialResult
 function findButton(text: string): HTMLButtonElement | null {
   const buttons = wrapper ? wrapper.findAll('button') : []
   const found = buttons.find((item) => item.text().trim() === text)
-  return found ? (found.element as HTMLButtonElement) : null
+  return found && found.element instanceof HTMLButtonElement ? found.element : null
 }
 
 beforeEach(() => {
@@ -209,13 +208,10 @@ beforeEach(() => {
     getPermissions: () => permissions,
     getMenuList: () => []
   })
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
-  vi.mocked(officialApi.discoverPeriods).mockResolvedValue(DISCOVERY_RESULT as never)
-  vi.mocked(officialApi.getAllOfficialResults).mockResolvedValue(LIST_RESULT as never)
-  vi.mocked(officialApi.getOfficialDraftReference).mockResolvedValue(DRAFT_RESULT as never)
+  mockElMessage()
+  vi.mocked(officialApi.discoverPeriods).mockResolvedValue(DISCOVERY_RESULT)
+  vi.mocked(officialApi.getAllOfficialResults).mockResolvedValue(LIST_RESULT)
+  vi.mocked(officialApi.getOfficialDraftReference).mockResolvedValue(DRAFT_RESULT)
   vi.mocked(officialApi.generateIdempotencyKey).mockReturnValue('key-0001')
 })
 
@@ -252,7 +248,7 @@ describe('权限门与周期发现', () => {
     const { page } = await mountReady()
     expect(page.periodDiscovery.error).toBe('周期发现失败，请稍后重试')
     expect(wrapper!.text()).toContain('周期发现失败，请稍后重试')
-    vi.mocked(officialApi.discoverPeriods).mockResolvedValue(DISCOVERY_RESULT as never)
+    vi.mocked(officialApi.discoverPeriods).mockResolvedValue(DISCOVERY_RESULT)
     page.retryDiscovery()
     await flushPromises()
     expect(page.periodDiscovery.error).toBeNull()
@@ -262,13 +258,12 @@ describe('权限门与周期发现', () => {
   it('周期发现响应解析异常：页面级兜底落 error 态并出现重试（复核修正项）', async () => {
     // T-0035 共享适配器成功处理器内的解析异常（HISTORY 严格校验：serverDefault
     // 不在 items 内）不进入其失败处理器，页面须兜底对齐旧 mixin catch 行为
-    vi.mocked(officialApi.discoverPeriods).mockResolvedValue({
-      code: 0,
-      data: {
-        items: [{ periodType: 'MONTHLY', periodKey: '2026-09' }],
-        serverDefault: { periodType: 'MONTHLY', periodKey: '2099-12' }
-      }
-    } as never)
+    vi.mocked(officialApi.discoverPeriods).mockResolvedValue(
+      createDiscoveryResult([{ periodType: 'MONTHLY', periodKey: '2026-09' }], {
+        periodType: 'MONTHLY',
+        periodKey: '2099-12'
+      })
+    )
     const { page, wrapper: w } = await mountReady()
     expect(page.periodDiscovery.loading).toBe(false)
     expect(page.periodDiscovery.discovered).toBe(true)
@@ -277,7 +272,7 @@ describe('权限门与周期发现', () => {
     expect(w!.text()).toContain('默认考核周期不在当前可读周期中')
     expect(findButton('重试')).not.toBeNull()
     // 兜底后重试成功可恢复
-    vi.mocked(officialApi.discoverPeriods).mockResolvedValue(DISCOVERY_RESULT as never)
+    vi.mocked(officialApi.discoverPeriods).mockResolvedValue(DISCOVERY_RESULT)
     page.retryDiscovery()
     await flushPromises()
     expect(page.periodDiscovery.error).toBeNull()
@@ -306,13 +301,9 @@ describe('权限门与周期发现', () => {
   })
 
   it('无正式结果空态文案（诚实空态而非错误）', async () => {
-    vi.mocked(officialApi.getAllOfficialResults).mockResolvedValue({
-      items: [],
-      total: 0,
-      page: 1,
-      pageSize: 0,
-      hasNext: false
-    } as never)
+    vi.mocked(officialApi.getAllOfficialResults).mockResolvedValue(
+      createOfficialResultsData([], { pageSize: 0 })
+    )
     await mountReady()
     expect(wrapper!.text()).toContain('当前周期没有已生效的正式部门结果')
     expect(wrapper!.text()).toContain('本页只列出当期已经生效的正式结果')
@@ -392,7 +383,7 @@ describe('预览命令与授权生命周期', () => {
   }
 
   it('预览命令体恰为 {commandDraft}，落地点亮执行按钮（路径版本一致性）', async () => {
-    vi.mocked(officialApi.previewCorrection).mockResolvedValue(PREVIEW_RESULT as never)
+    vi.mocked(officialApi.previewCorrection).mockResolvedValue(PREVIEW_RESULT)
     const { page } = await openReadyToPreview()
     expect(page.canPreviewButton).toBe(true)
     await page.previewAction()
@@ -411,7 +402,7 @@ describe('预览命令与授权生命周期', () => {
   })
 
   it('输入齐备前无预览按钮；输入变更即弃预览授权', async () => {
-    vi.mocked(officialApi.previewCorrection).mockResolvedValue(PREVIEW_RESULT as never)
+    vi.mocked(officialApi.previewCorrection).mockResolvedValue(PREVIEW_RESULT)
     const { page } = await openReadyToPreview()
     await page.previewAction()
     await flushPromises()
@@ -424,12 +415,12 @@ describe('预览命令与授权生命周期', () => {
   })
 
   it('在途预览响应遇输入变化：seq 守卫静默弃权（不落地不弹错）', async () => {
-    let resolvePreview: (value: unknown) => void = () => {}
+    let resolvePreview: (value: officialApi.CorrectionPreviewData) => void = () => {}
     vi.mocked(officialApi.previewCorrection).mockImplementation(
       () =>
-        new Promise((resolve) => {
+        new Promise<officialApi.CorrectionPreviewData>((resolve) => {
           resolvePreview = resolve
-        }) as never
+        })
     )
     const { page } = await openReadyToPreview()
     const pending = page.previewAction()
@@ -448,7 +439,7 @@ describe('预览命令与授权生命周期', () => {
       ...PREVIEW_RESULT,
       executable: false,
       reasonCode: 'PERF_PUBLICATION_PAUSED'
-    } as never)
+    })
     const { page } = await openReadyToPreview()
     await page.previewAction()
     await flushPromises()
@@ -462,21 +453,15 @@ describe('预览命令与授权生命周期', () => {
       businessReject('预览已过期', 'PERF_PREVIEW_EXPIRED')
     )
     const { page } = await openReadyToPreview()
-    const listCalls = (officialApi.getAllOfficialResults as ReturnType<typeof vi.fn>).mock.calls
-      .length
-    const draftCalls = (officialApi.getOfficialDraftReference as ReturnType<typeof vi.fn>).mock
-      .calls.length
+    const listCalls = vi.mocked(officialApi.getAllOfficialResults).mock.calls.length
+    const draftCalls = vi.mocked(officialApi.getOfficialDraftReference).mock.calls.length
     await page.previewAction()
     await flushPromises()
     expect(page.unknownCommand).toBeNull()
     expect(page.reviewRequired).toBe(true)
     expect(ElMessage.warning).toHaveBeenCalledWith('预览已过期')
-    expect((officialApi.getAllOfficialResults as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
-      listCalls + 1
-    )
-    expect(
-      (officialApi.getOfficialDraftReference as ReturnType<typeof vi.fn>).mock.calls.length
-    ).toBe(draftCalls + 1)
+    expect(vi.mocked(officialApi.getAllOfficialResults).mock.calls.length).toBe(listCalls + 1)
+    expect(vi.mocked(officialApi.getOfficialDraftReference).mock.calls.length).toBe(draftCalls + 1)
     expect(page.preview).toBeNull()
   })
 
@@ -505,26 +490,24 @@ describe('执行命令、未知结果冻结与重放', () => {
     page.setFormLevelCode('A')
     page.setFormComment('新评语')
     page.setFormReason('更正原因')
-    vi.mocked(officialApi.previewCorrection).mockResolvedValue(PREVIEW_RESULT as never)
+    vi.mocked(officialApi.previewCorrection).mockResolvedValue(PREVIEW_RESULT)
     await page.previewAction()
     await flushPromises()
     return view
   }
 
   it('执行命令：expectedVersion=42、previewAuthority.ref、全新幂等键；成功后刷新并重开', async () => {
-    vi.mocked(officialApi.executeCorrection).mockResolvedValue({} as never)
+    vi.mocked(officialApi.executeCorrection).mockResolvedValue({})
     const { page } = await openReadyToExecute()
     expect(page.canExecuteButton).toBe(true)
     page.openExecuteModalAction()
     expect(page.executeModal.visible).toBe(true)
     page.setExecuteConfirmed(true)
-    const listCalls = (officialApi.getAllOfficialResults as ReturnType<typeof vi.fn>).mock.calls
-      .length
+    const listCalls = vi.mocked(officialApi.getAllOfficialResults).mock.calls.length
     await page.confirmExecuteAction()
     await flushPromises()
     expect(officialApi.executeCorrection).toHaveBeenCalledTimes(1)
-    const [orgId, version, body, key] = (officialApi.executeCorrection as ReturnType<typeof vi.fn>)
-      .mock.calls[0] as [number, number, Record<string, unknown>, string]
+    const [orgId, version, body, key] = vi.mocked(officialApi.executeCorrection).mock.calls[0]
     expect(orgId).toBe(101)
     expect(version).toBe(7)
     expect(body).toEqual({
@@ -539,9 +522,7 @@ describe('执行命令、未知结果冻结与重放', () => {
     expect(page.executeModal.visible).toBe(false)
     expect(page.unknownCommand).toBeNull()
     expect(ElMessage.success).toHaveBeenCalledWith('部门正式结果更正已生效')
-    expect((officialApi.getAllOfficialResults as ReturnType<typeof vi.fn>).mock.calls.length).toBe(
-      listCalls + 1
-    )
+    expect(vi.mocked(officialApi.getAllOfficialResults).mock.calls.length).toBe(listCalls + 1)
     expect(page.preview).toBeNull()
   })
 
@@ -574,12 +555,11 @@ describe('执行命令、未知结果冻结与重放', () => {
     expect(page.selectedPeriod).toEqual(PERIOD)
 
     // 同键重放成功后解除冻结
-    vi.mocked(officialApi.executeCorrection).mockResolvedValueOnce({} as never)
+    vi.mocked(officialApi.executeCorrection).mockResolvedValueOnce({})
     await page.retryUnknownCommand()
     await flushPromises()
     expect(officialApi.executeCorrection).toHaveBeenCalledTimes(2)
-    const [, , , retryKey] = (officialApi.executeCorrection as ReturnType<typeof vi.fn>).mock
-      .calls[1] as [number, number, Record<string, unknown>, string]
+    const [, , , retryKey] = vi.mocked(officialApi.executeCorrection).mock.calls[1]
     expect(retryKey).toBe('key-0001')
     expect(page.unknownCommand).toBeNull()
     expect(page.executeModal.visible).toBe(false)

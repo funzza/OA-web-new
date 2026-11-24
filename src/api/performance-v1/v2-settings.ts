@@ -94,6 +94,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
  * GET /performance/appraisal/v2/settings?periodType=...&periodKey=...
  * 无显式周期时 fail-closed 直接 reject，严禁无周期读取
  * （旧 FIX-FE-V2-CONFIG-UNFREEZE-F1-20260922 语义原样保留）。
+ * @backend-debt(BD-631) V1 设置页跨代桥接 V2 /settings，错误码仍经 HTTP 200 Result.code 下发（BD-002）
  */
 export function getV2Settings(period: V2PeriodIdentity): Promise<V2SettingsPayload> {
   if (!period || !period.periodType || !period.periodKey) {
@@ -117,13 +118,14 @@ export function getV2Settings(period: V2PeriodIdentity): Promise<V2SettingsPaylo
  * PUT /performance/appraisal/v2/settings，自动生成 Idempotency-Key 头；
  * body.effectiveFromPeriod 为用户所选目标周期（严禁回填 GET 的
  * effectiveFromPeriod 源周期，settingsApi.js:60-70 注释口径）。
+ * @backend-debt(BD-631) PerformanceV2SettingsController.java:63 原始 byte[] 载荷接收且错误走 HTTP 200 非 0 code（BD-002）
  */
 export function updateV2Settings(
   body: V2UpdateSettingsPayload,
   idempotencyKey?: string
 ): Promise<V2SettingsPayload> {
   // OaRequestOptions 仅含 showError 等控制开关，不收 headers；
-  // 传自定义 Idempotency-Key 头须走底层 http.request(OaRequestConfig)
+  // 传自定义 Idempotency-Key 头须走底层 `http.request<T>`（OaRequestConfig，
   // （AxiosRequestConfig 扩展，见 src/core/http/types.ts:32），行为与
   // http.put 等价（method:'PUT' + data，信封剥取逻辑同一条链路）。
   return http.request<V2SettingsPayload>({
@@ -155,6 +157,7 @@ export function generateV2IdempotencyKey(): string {
  * 登录态机构/人员目录：按姓名搜索员工候选（页固定 pageSize:20）。
  * GET /staff/base/page，固定合并 state:1/deleteMark:0/valid:0/hasUser:true
  * （directoryApi.js:22-34 合并语义原样保留，看似冗余的固定参数不改）。
+ * @backend-debt(BD-631) 复用公共人员分页宽表接口 /staff/base/page（固定附带冗余 valid:0 参数）
  */
 export function listStaffCandidates(params: {
   staffName?: string
@@ -179,6 +182,7 @@ export function listStaffCandidates(params: {
  * 发现可配置周期（GeneralSettings 以 entryClass=CONFIG 调用；
  * 显式用户切换周期时可附 periodType，schemeApi.js:41-45 查询串构造原样保留）。
  * GET /performance/appraisal/v2/periods/discover
+ * @backend-debt(BD-631) V1 设置页跨代桥接 V2 /periods/discover（BD-002）
  */
 export function discoverPeriods(params?: {
   entryClass?: string

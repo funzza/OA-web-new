@@ -32,13 +32,17 @@ interface MutualEvaluationsRequestParams {
 /**
  * 发现登录考核人在显式周期自己的互评批次
  * 路径：GET /performance/appraisal/v2/mutual/evaluations
+ * 后端定位：PerformanceV2MutualEvaluationController.java:72-87
  * 依据：旧 mutualEvaluationApi.js:34-56（getMutualEvaluations）——返回
  * data.batches；页面据保留 Result 分类拒绝读取并记录 reason code
+ * @backend-debt(BD-001) 互评批次与卡片可空字段受 Jackson2Object null -> "" 污染，消费侧须显式判空串。
+ * @backend-debt(BD-004) 64 位整型批次/部门主键裸返 JSON number。
+ * @backend-debt(BD-677) GET /mutual/evaluations 返回非类型化 Map 且与卡片/批次双层乐观锁（cardVersion vs batchVersion）耦合。
  */
 export function getMutualEvaluations(
   period: PerfV2Period,
   options?: MutualEvaluationsQuery | number
-) {
+): Promise<MutualEvaluationsData> {
   const params: MutualEvaluationsRequestParams = {
     periodType: period && period.periodType,
     periodKey: period && period.periodKey
@@ -62,9 +66,13 @@ export function getMutualEvaluations(
 /**
  * 保存考核人自己的互评卡片草稿（expectedVersion 为该卡片 cardVersion）
  * 路径：PUT /performance/appraisal/v2/mutual/evaluations/{evaluatedOrgId}
+ * 后端定位：PerformanceV2MutualEvaluationController.java:93-108
  * 依据：旧 mutualEvaluationApi.js:72-82（saveMutualCardDraft）——body 为
  * {period,levelCode,comment,expectedVersion} 冻结负载，未知结果重放复用同一
  * Idempotency-Key
+ * @backend-debt(BD-670) 原始字节流幂等写入口，业务拒绝经 HTTP 200 Result.data.reasonCode 下发。
+ * @backend-debt(BD-677) 单卡草稿 expectedVersion 必须取自卡片 cardVersion 而非批次 batchVersion。
+ * @security-debt(SEC-671) 互评评语跨角色流转至终评证据面板，渲染端严禁未净化 HTML 输出。
  */
 export function saveMutualCardDraft(
   evaluatedOrgId: number | string,
@@ -83,7 +91,10 @@ export function saveMutualCardDraft(
  * 原子提交考核人完整自有批次（body 携带 period、batchId、expectedVersion
  * (batchVersion) 与 confirm: true；不存在部分卡片集合或客户端计算均值）
  * 路径：POST /performance/appraisal/v2/mutual/submissions
+ * 后端定位：PerformanceV2MutualEvaluationController.java:114-127
  * 依据：旧 mutualEvaluationApi.js:95-105（submitMutualBatch）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，HTTP 200 返回业务拒绝码。
+ * @backend-debt(BD-677) 整批提交采用 batchVersion 乐观锁，与单卡草稿 cardVersion 分裂。
  */
 export function submitMutualBatch(
   body: MutualSubmitBody,

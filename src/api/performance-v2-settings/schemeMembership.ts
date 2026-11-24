@@ -29,6 +29,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
  * 路径：GET /performance/appraisal/v2/schemes/personal/{schemeId}/members
  * 对照旧 schemeMembershipApi.js:49-59。读操作带 preserveResultError:true +
  * showError:false：页面自行分类拒绝/周期态（denied / retryable）。
+ * @backend-debt(BD-654) PerformanceV2PersonalSchemeController.java:125-145 业务拒绝走 HTTP 200 非 0 code（BD-002）
  */
 export function listPersonalSchemeMembers(
   schemeId: number | string,
@@ -51,6 +52,9 @@ export function listPersonalSchemeMembers(
  * 请求形态缺陷（无目标方案/空 items/null 员工项/重复员工）由后端整单拒绝为
  * 一个失败 Result；业务态均为成功 Result 内的逐人失败。传输层失败的业务结果
  * 未知，必须先安全刷新成员关系再考虑重试。
+ * @backend-debt(BD-650) PerformanceV2PersonalSchemeController.java:152-164 原始 byte[] 接收载荷缺体量上限（BD-002）
+ * @backend-debt(BD-654) 逐人失败态嵌套在 HTTP 200 成功信封内
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function transferPersonalSchemeMembers(
   body: TransferMembersBody,

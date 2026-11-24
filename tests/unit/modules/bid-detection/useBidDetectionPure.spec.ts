@@ -104,7 +104,7 @@ describe('字典值编码解析（LI-109③：旧 Manage.vue:22 / Detail.vue:67 
       { value: '1', label: '房建' },
       { value: '2', label: '市政' }
     ])
-    expect(toDictOptions(undefined as never)).toEqual([])
+    expect(toDictOptions(undefined)).toEqual([])
     expect(toDictOptions([])).toEqual([])
   })
 })

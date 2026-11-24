@@ -21,6 +21,8 @@
  *   transportUnknown 阶段依赖它）。
  */
 
+import { extractOaFailedResult, isOaFailedResult, type OaFailedResult } from '@/types/api'
+
 /** 保留失败 Result 的最小形状（宽松口径：适配器需容忍任意入参） */
 export interface PreservedFailedResultLike {
   code?: unknown
@@ -38,8 +40,9 @@ interface FailureEnvelopeLike {
 /** 传输失败还原为普通 Error 时的兜底文案（与共享层 messageOf 兜底一致） */
 const TRANSPORT_FALLBACK_MESSAGE = '操作失败，请稍后重试'
 
-/** 判定一个值是否是 Result 本体形状（对象 + 顶层数值 code） */
+/** 判定一个值是否是 Result 本体形状（对象 + 顶层数值 code，优先复用 T-0076 isOaFailedResult） */
 function isResultLike(value: unknown): value is PreservedFailedResultLike {
+  if (isOaFailedResult(value)) return true
   return Boolean(
     value && typeof value === 'object' && typeof (value as { code?: unknown }).code === 'number'
   )
@@ -51,6 +54,7 @@ function isResultLike(value: unknown): value is PreservedFailedResultLike {
  * 失败（`.raw` 为 AxiosError / 无响应体 / 非 Result 体）不携带。
  */
 export function carriesResultBody(rejection: unknown): boolean {
+  if (extractOaFailedResult(rejection) !== null) return true
   if (!rejection || typeof rejection !== 'object') return false
   if (!isResultLike(rejection)) return false
   if ('raw' in rejection) {
@@ -64,7 +68,9 @@ export function carriesResultBody(rejection: unknown): boolean {
  * 否则 BusinessError 挂载的原始 Result（`.raw.data` 为对象）；两者皆无返
  * null。供 resultReasons 的 reasonOf/validationDetailsOf 双形态读取。
  */
-export function failedResultRecordOf(value: unknown): PreservedFailedResultLike | null {
+export function failedResultRecordOf(
+  value: unknown
+): PreservedFailedResultLike | OaFailedResult | null {
   if (!value || typeof value !== 'object') return null
   const record = value as PreservedFailedResultLike & FailureEnvelopeLike
   if (record.data && typeof record.data === 'object') return record
@@ -72,6 +78,10 @@ export function failedResultRecordOf(value: unknown): PreservedFailedResultLike 
   if (raw && typeof raw === 'object') {
     const rawRecord = raw as PreservedFailedResultLike
     if (rawRecord.data && typeof rawRecord.data === 'object') return rawRecord
+  }
+  const extracted = extractOaFailedResult(value)
+  if (extracted && extracted.data && typeof extracted.data === 'object') {
+    return extracted
   }
   return null
 }

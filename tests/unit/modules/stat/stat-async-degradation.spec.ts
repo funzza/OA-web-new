@@ -24,6 +24,9 @@ import StatLicenceBackView from '@/modules/stat/views/StatLicenceBackView.vue'
 import StatBidView from '@/modules/stat/views/StatBidView.vue'
 import { useLicenceBackStat } from '@/modules/stat/composables/useLicenceBackStat'
 import { useSealUseStat } from '@/modules/stat/composables/useSealUseStat'
+import type { SealUseTimesItem, SealUseTrendItem } from '@/api/stat'
+import type { PageResult } from '@/types/api'
+import { asDirtyBackendPayload } from '../../../helpers'
 
 vi.mock('@/api/stat', () => ({
   // 证照返还统计
@@ -154,7 +157,7 @@ describe('DEFECT-01 公章使用统计空串 data 归一（Result.success() 序�
       pages: 0
     })
     // 真机契约：无数据时后端序列化出 data: ""（空字符串）
-    vi.mocked(sealStatTrendApi).mockResolvedValue('' as unknown as never[])
+    vi.mocked(sealStatTrendApi).mockResolvedValue(asDirtyBackendPayload<SealUseTrendItem[]>(''))
     vi.mocked(sealStatTimesApi).mockResolvedValue({ list: [], total: 0, pageSize: 10, pages: 0 })
 
     const stat = useSealUseStat('sealUse')
@@ -180,7 +183,9 @@ describe('DEFECT-01 公章使用统计空串 data 归一（Result.success() 序�
       pages: 0
     })
     vi.mocked(sealStatTrendApi).mockResolvedValue([])
-    vi.mocked(sealStatTimesApi).mockResolvedValue('' as unknown as never)
+    vi.mocked(sealStatTimesApi).mockResolvedValue(
+      asDirtyBackendPayload<PageResult<SealUseTimesItem>>('')
+    )
 
     const stat = useSealUseStat('sealUse')
     await stat.getPageInfo()

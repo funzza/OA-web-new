@@ -21,8 +21,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import ElementPlus, { ElMessage } from 'element-plus'
-import { reactive } from 'vue'
+import ElementPlus from 'element-plus'
+import { mockElMessage } from '../../../helpers'
+import { createFakeOfficialResultPage } from './evalTestFixtures'
 import type { OfficialResultPage } from '@/modules/performance-v2-eval/composables/useOfficialResultPage'
 import OfficialResultDrawer from '@/modules/performance-v2-eval/components/officialResult/OfficialResultDrawer.vue'
 import OfficialDrawerContent from '@/modules/performance-v2-eval/components/officialResult/OfficialDrawerContent.vue'
@@ -56,7 +57,19 @@ const ROW = {
         reason: ''
       }
     ],
-    missingSources: [{ evaluatingOrgId: 303, evaluatingOrgName: '', evaluatorName: '', reason: '' }]
+    missingSources: [
+      {
+        evaluatingOrgId: 303,
+        evaluatingOrgName: '',
+        evaluatorStaffId: null,
+        evaluatorName: '',
+        batchState: '',
+        levelCode: '',
+        comment: '',
+        submittedAt: '',
+        reason: ''
+      }
+    ]
   }
 }
 
@@ -67,48 +80,8 @@ const PREVIEW = parsePreviewEnvelope({
 })
 
 /** 手工装配的页面形状对象（子组件仅消费其中的字段与方法） */
-function makeFakePage(overrides: Record<string, unknown> = {}): OfficialResultPage {
-  return reactive({
-    drawerVisible: true,
-    drawerLoading: false,
-    drawerError: null,
-    drawerTitle: '部门正式结果 - 工程一部',
-    openItem: ROW,
-    canCorrect: true,
-    canPreviewButton: false,
-    canExecuteButton: false,
-    previewing: false,
-    executing: false,
-    unknownCommand: null,
-    reviewRequired: false,
-    gradeOptions: [
-      { code: 'A', name: '优秀', category: '', coefficient: '1.2', description: '' },
-      { code: 'B', name: '良好', category: '', coefficient: '1.0', description: '' }
-    ],
-    gradeOptionsError: null,
-    formLevelCode: '',
-    formComment: '',
-    formReason: '',
-    preview: null,
-    officialsError: null,
-    officialsLoading: false,
-    selectedPeriod: { periodType: 'MONTHLY', periodKey: '2026-09' },
-    executeModal: { visible: false, confirmed: false },
-    formatGradeOptionLabel: (opt: { name?: string; code: string }) =>
-      (opt && (opt.name || opt.code)) || '',
-    formatPeriodLabel: () => '2026-09 (月度)',
-    reloadOpenItem: () => Promise.resolve(null),
-    setDrawerVisible: () => {},
-    setExecuteModalVisible: () => {},
-    setExecuteConfirmed: () => {},
-    setFormLevelCode: () => {},
-    setFormComment: () => {},
-    setFormReason: () => {},
-    previewAction: () => undefined,
-    openExecuteModalAction: () => {},
-    confirmExecuteAction: () => undefined,
-    ...overrides
-  }) as unknown as OfficialResultPage
+function makeFakePage(overrides: Partial<OfficialResultPage> = {}): OfficialResultPage {
+  return createFakeOfficialResultPage(ROW, overrides)
 }
 
 let wrapper: VueWrapper | null = null
@@ -129,10 +102,7 @@ function buttonLabelsIn(root: Element): string[] {
 beforeEach(() => {
   vi.clearAllMocks()
   document.body.innerHTML = ''
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
+  mockElMessage()
 })
 
 afterEach(() => {
@@ -307,7 +277,14 @@ describe('确认执行对话框（OR.vue:356-398 保真）', () => {
           path: '/departments/101/final-results/7/correction',
           orgId: 101,
           resultVersionId: 7,
-          body: {},
+          body: {
+            period: { periodType: 'MONTHLY', periodKey: '2026-09' },
+            newLevelCode: 'A',
+            newComment: '新评语',
+            reason: '更正原因',
+            expectedVersion: 42,
+            previewAuthority: { ref: 'auth-ref-1' }
+          },
           key: 'key-0001'
         }
       })

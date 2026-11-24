@@ -56,8 +56,12 @@ interface MyObjectionsRequestParams {
 /**
  * 读取登录员工显式周期的当期个人考核结果
  * 路径：GET /performance/appraisal/v2/results/me
+ * 后端定位：PerformanceV2PersonalResultReadController.java:59-74
  * 依据：旧 personalResultApi.js:59-70（getMyResult）——返回 staffId、period 与
  * currentResult；页面据保留 Result 分类拒绝读取
+ * @backend-debt(BD-001) 空结果/未发布场景下 currentResult 与可空字段易受 Jackson2Object null -> "" 污染。
+ * @backend-debt(BD-007) 同一端点按空态/未发布/已发布返回异构投影结构。
+ * @backend-debt(BD-676) GET /results/me 同时携带不可变内容版本 resultVersion 与并发控制版本 resultRowVersion，且未发布/已发布响应形状漂移。
  */
 export function getMyResult(period: PerfV2Period): Promise<PersonalResultData> {
   return http.get<PersonalResultData>(
@@ -73,7 +77,10 @@ export function getMyResult(period: PerfV2Period): Promise<PersonalResultData> {
 /**
  * 读取登录员工显式周期的评分详情表单视图
  * 路径：GET /performance/appraisal/v2/results/me/form-view
+ * 后端定位：PerformanceV2PersonalResultReadController.java:81-89
  * 依据：旧 personalResultApi.js:72-87（getMyResultFormView）
+ * @backend-debt(BD-001) 表单与评分数组在未发布或空内容时可能经 Jackson2Object 序列化为空串 ""，消费侧须显式数组与对象守卫。
+ * @backend-debt(BD-676) 评分详情视图随发布态动态显隐 evaluators，且返回非类型化 Map。
  */
 export function getMyResultFormView(period: PerfV2Period): Promise<ResultFormViewData> {
   if (
@@ -102,7 +109,10 @@ export function getMyResultFormView(period: PerfV2Period): Promise<ResultFormVie
  * resultVersion 属来源违规、发请求前即在客户端拒绝。本命令无预览；
  * idempotencyKey 标识本次逻辑确认，未知传输结果重放时逐字复用。
  * 路径：POST /performance/appraisal/v2/results/{resultId}/confirmation
+ * 后端定位：PerformanceV2ConfirmationController.java:52-68
  * 依据：旧 personalResultApi.js:129-161（confirmMyResult，backend#79 冻结命令）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，业务拒绝经 HTTP 200 Result.data.reasonCode 返回。
+ * @backend-debt(BD-676) 确认命令冗余要求固定常量 action:"CONFIRM" 且 expectedVersion 强依赖 resultRowVersion 而非 resultVersion。
  */
 export function confirmMyResult(
   resultId: number,
@@ -147,7 +157,11 @@ export function confirmMyResult(
  * 读取登录员工显式周期的异议进度（后端#81 员工投影，仅应答本人主记录，
  * 条目处理版本不在此面消费）
  * 路径：GET /performance/appraisal/v2/objections
+ * 后端定位：PerformanceV2ObjectionController.java:101-119；PerformanceV2ObjectionService.java:183-195；PerformanceV2ObjectionReadProjection.java:71-145
  * 依据：旧 personalResultApi.js:177-202（getMyObjections）
+ * @backend-debt(BD-005) 服务端全量查库后内存 subList 切片，返回私有分页结构。
+ * @backend-debt(BD-674) 复用 GET /objections 多态端点按员工事实投影 objections（与考核人 items / HR objectionProgress 结构分裂，LI-175）。
+ * @security-debt(SEC-670) 同路径按角色返回异构字段集，前端须做好空投影降级。
  */
 export function getMyObjections(
   period: PerfV2Period,
@@ -185,7 +199,11 @@ export function getMyObjections(
  * 当前周期考核人（服务端快照候选），部门部分绝不线上异议。本命令无预览；
  * idempotencyKey 标识本次逻辑异议，未知传输结果重放时逐字复用。
  * 路径：POST /performance/appraisal/v2/results/{resultId}/objections
+ * 后端定位：PerformanceV2ObjectionController.java:76-91；PerformanceV2ObjectionService.java:143-148
  * 依据：旧 personalResultApi.js:227-270（submitMyObjection，backend#81 冻结命令）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，业务拒绝以 HTTP 200 Result.data.reasonCode 返回。
+ * @backend-debt(BD-676) 提交异议强制使用 GET /results/me 行的 resultRowVersion 作为 expectedVersion，并在前端预拦截空原因与非法考核人集合。
+ * @security-debt(SEC-671) 员工异议申诉理由跨角色投递至考核人与 HR 视图，渲染侧严禁裸绑 HTML。
  */
 export function submitMyObjection(
   resultId: number,

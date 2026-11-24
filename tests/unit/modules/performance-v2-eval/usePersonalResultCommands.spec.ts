@@ -14,8 +14,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import * as perfApi from '@/api/performance-v2-eval'
 import { usePersonalResultCommands } from '@/modules/performance-v2-eval/composables/usePersonalResultCommands'
 import type { PersonalResultCommandContext } from '@/modules/performance-v2-eval/composables/personalResultCommandShared'
+import type { PublishedDisplay } from '@/modules/performance-v2-eval/composables/personalResultModel'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
+import { createConfirmationProjection, createPublishedDisplay } from './evalTestFixtures'
 
-const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-10' }
+const PERIOD: perfApi.PerfV2Period = { periodType: 'MONTHLY', periodKey: '2026-10' }
 
 /** 构造保留失败 Result 形状 */
 function failedResult(reasonCode: string): {
@@ -26,26 +29,15 @@ function failedResult(reasonCode: string): {
   return { code: -1, message: 'backend message', data: { reasonCode } }
 }
 
-function publishedRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    resultId: 12,
-    status: 'PUBLISHED_PENDING_CONFIRMATION',
-    published: true,
-    resultVersion: 99,
-    resultRowVersion: 7,
-    actions: { canConfirm: true, canObject: true, deadline: '2026-11-05T18:00:00' },
-    confirmation: { confirmationId: 55, roundNo: 1, status: 'PUBLISHED_PENDING_CONFIRMATION' },
-    ...overrides
-  }
+function publishedRow(overrides: Partial<PublishedDisplay> = {}): PublishedDisplay {
+  return createPublishedDisplay(overrides)
 }
 
 function setup(
   options: {
-    published?: Record<string, unknown> | null
+    published?: PublishedDisplay | null
     selected?: { periodType: string | null; periodKey: string | null }
-    loadResult?: (
-      periodOverride?: { periodType: string; periodKey: string } | null
-    ) => Promise<unknown>
+    loadResult?: (periodOverride?: perfApi.PerfV2Period | null) => Promise<unknown>
   } = {}
 ) {
   const published = options.published === undefined ? publishedRow() : options.published
@@ -53,19 +45,14 @@ function setup(
   const selected = options.selected ? options.selected : { ...PERIOD }
   const loadResult = options.loadResult || vi.fn(() => Promise.resolve())
   const context: PersonalResultCommandContext = {
-    published: () => published as never,
-    confirmation: () => {
-      const row = published as {
-        confirmation?: { confirmationId?: unknown; roundNo?: unknown; status?: unknown } | null
-      }
-      return row && row.confirmation ? (row.confirmation as never) : null
-    },
+    published: () => published,
+    confirmation: () => (published ? published.confirmation : null),
     canOfferConfirm: () => true,
     canOfferObjection: () => true,
     hasValidPeriod: () => Boolean(selected.periodType && selected.periodKey),
     getPeriodParams: () => ({ ...selected }),
     selectedPeriod: () => ({ ...selected }),
-    loadResult: loadResult as never,
+    loadResult,
     resultRefreshFailed: () => false
   }
   const commands = usePersonalResultCommands(context)
@@ -81,16 +68,14 @@ async function clickConfirmThroughDialog(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
   vi.spyOn(perfApi, 'generateIdempotencyKey').mockReturnValue('key-minted-1')
 })
 
 describe('确认命令：坐标与成功路径', () => {
   it('点击确认 → 弹窗 → confirmMyResult(resultId, period, resultRowVersion, key)', async () => {
-    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
+    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     const { commands, loadResult } = setup()
     await clickConfirmThroughDialog(commands)
     expect(ElMessageBox.confirm).toHaveBeenCalledWith(
@@ -106,7 +91,7 @@ describe('确认命令：坐标与成功路径', () => {
   })
 
   it('写成功但刷新失败 → 专用 warning，不误判为写失败', async () => {
-    vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
+    vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     const { commands } = setup({
       loadResult: () => Promise.reject(new Error('刷新失败'))
     })
@@ -116,7 +101,7 @@ describe('确认命令：坐标与成功路径', () => {
   })
 
   it('published 行缺坐标 fail-closed：报中文错、不发请求', async () => {
-    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
+    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     const { commands } = setup({ published: publishedRow({ resultRowVersion: null }) })
     await commands.handleConfirmClick()
     expect(ElMessage.error).toHaveBeenCalledWith('考核结果已变化，请刷新后再确认')
@@ -129,7 +114,7 @@ describe('确认命令：unknown 保留 + 同键重放', () => {
     const confirmSpy = vi
       .spyOn(perfApi, 'confirmMyResult')
       .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValueOnce({} as never)
+      .mockResolvedValueOnce({})
     const { commands, loadResult } = setup()
     await clickConfirmThroughDialog(commands)
     expect(commands.pendingConfirmCommand.value).not.toBeNull()
@@ -146,8 +131,9 @@ describe('确认命令：unknown 保留 + 同键重放', () => {
   })
 
   it('保留命令在途时主提交路径关闭：handleConfirmClick 不动作、错键 submit 被拒', async () => {
-    vi.spyOn(perfApi, 'confirmMyResult').mockRejectedValue(new Error('network down'))
-    const confirmSpy = perfApi.confirmMyResult as ReturnType<typeof vi.fn>
+    const confirmSpy = vi
+      .spyOn(perfApi, 'confirmMyResult')
+      .mockRejectedValue(new Error('network down'))
     const { commands } = setup()
     await clickConfirmThroughDialog(commands)
     expect(commands.pendingConfirmCommand.value).not.toBeNull()
@@ -164,10 +150,9 @@ describe('确认命令：unknown 保留 + 同键重放', () => {
   })
 
   it('PERF_CONCURRENT_UPDATE：保留并刷新一次；唯一一次同键重放后再冲突即作废', async () => {
-    vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
+    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     const first = setup()
     // 第一次提交即并发冲突（非重放状态）→ 保留 + 刷新
-    const confirmSpy = perfApi.confirmMyResult as ReturnType<typeof vi.fn>
     confirmSpy.mockRejectedValueOnce(failedResult('PERF_CONCURRENT_UPDATE'))
     await first.commands.handleConfirmClick()
     expect(first.commands.pendingConfirmCommand.value).not.toBeNull()
@@ -183,8 +168,7 @@ describe('确认命令：unknown 保留 + 同键重放', () => {
   })
 
   it('确定性拒绝（CONFIRM_DEADLINE）清除保留命令并刷新', async () => {
-    vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
-    const confirmSpy = perfApi.confirmMyResult as ReturnType<typeof vi.fn>
+    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     confirmSpy.mockRejectedValueOnce(failedResult('PERF_CONFIRM_DEADLINE'))
     const { commands, loadResult } = setup()
     await commands.handleConfirmClick()
@@ -195,8 +179,9 @@ describe('确认命令：unknown 保留 + 同键重放', () => {
   })
 
   it('重试前周期不一致 → 作废保留命令且不发包；放弃路径同款清理', async () => {
-    vi.spyOn(perfApi, 'confirmMyResult').mockRejectedValue(new Error('network down'))
-    const confirmSpy = perfApi.confirmMyResult as ReturnType<typeof vi.fn>
+    const confirmSpy = vi
+      .spyOn(perfApi, 'confirmMyResult')
+      .mockRejectedValue(new Error('network down'))
     const selected = { ...PERIOD }
     const { commands, loadResult } = setup({ selected })
     await clickConfirmThroughDialog(commands)
@@ -222,11 +207,11 @@ describe('确认命令：unknown 保留 + 同键重放', () => {
   })
 
   it('弹窗期间周期被切换 → 点击作废不发包', async () => {
-    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
+    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     const selected = { ...PERIOD }
     const context: PersonalResultCommandContext = {
-      published: () => publishedRow() as never,
-      confirmation: () => ({ confirmationId: 55, roundNo: 1 }) as never,
+      published: () => publishedRow(),
+      confirmation: () => createConfirmationProjection({ confirmationId: 55, roundNo: 1 }),
       canOfferConfirm: () => true,
       canOfferObjection: () => true,
       hasValidPeriod: () => true,
@@ -257,7 +242,7 @@ describe('异议命令：坐标、保留与重放', () => {
   }
 
   it('缺原因/缺考核人的前端校验顺序与文案', async () => {
-    const submitSpy = vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({} as never)
+    const submitSpy = vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({})
     const { commands } = setup()
     await clickObjection(commands, '   ', [3])
     expect(ElMessage.error).toHaveBeenCalledWith('请填写异议原因后再提交')
@@ -267,7 +252,7 @@ describe('异议命令：坐标、保留与重放', () => {
   })
 
   it('提交成功：body 坐标来自同显示行、原周期刷新、成功文案', async () => {
-    const submitSpy = vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({} as never)
+    const submitSpy = vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({})
     const { commands, loadResult } = setup()
     await clickObjection(commands)
     expect(ElMessageBox.confirm).toHaveBeenCalledWith(
@@ -285,7 +270,7 @@ describe('异议命令：坐标、保留与重放', () => {
     const submitSpy = vi
       .spyOn(perfApi, 'submitMyObjection')
       .mockRejectedValueOnce(new Error('network down'))
-      .mockResolvedValueOnce({} as never)
+      .mockResolvedValueOnce({})
     const { commands } = setup()
     await clickObjection(commands)
     expect(commands.pendingObjectionCommand.value).not.toBeNull()
@@ -315,8 +300,7 @@ describe('异议命令：坐标、保留与重放', () => {
   })
 
   it('PERF_OBJECTION_DEADLINE：清除 + 专用文案 + 原周期刷新', async () => {
-    vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({} as never)
-    const submitSpy = perfApi.submitMyObjection as ReturnType<typeof vi.fn>
+    const submitSpy = vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({})
     submitSpy.mockRejectedValueOnce(failedResult('PERF_OBJECTION_DEADLINE'))
     const { commands, loadResult } = setup()
     await clickObjection(commands)
@@ -328,8 +312,7 @@ describe('异议命令：坐标、保留与重放', () => {
   })
 
   it('PERF_CONCURRENT_UPDATE 同款单次重放语义', async () => {
-    vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({} as never)
-    const submitSpy = perfApi.submitMyObjection as ReturnType<typeof vi.fn>
+    const submitSpy = vi.spyOn(perfApi, 'submitMyObjection').mockResolvedValue({})
     const { commands } = setup()
     submitSpy.mockRejectedValueOnce(failedResult('PERF_CONCURRENT_UPDATE'))
     await clickObjection(commands)
@@ -343,8 +326,9 @@ describe('异议命令：坐标、保留与重放', () => {
   })
 
   it('表单禁用与主路径关闭：保留命令在途时不可打开表单、点击不动作', async () => {
-    vi.spyOn(perfApi, 'submitMyObjection').mockRejectedValue(new Error('network down'))
-    const submitSpy = perfApi.submitMyObjection as ReturnType<typeof vi.fn>
+    const submitSpy = vi
+      .spyOn(perfApi, 'submitMyObjection')
+      .mockRejectedValue(new Error('network down'))
     const { commands } = setup()
     await clickObjection(commands)
     const calls = submitSpy.mock.calls.length

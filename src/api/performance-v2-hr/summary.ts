@@ -14,7 +14,8 @@
  * 本页从不使用 legacy POST /exports 任务管线，也不在 URL 拼 token。
  */
 import { BusinessError, downloadBlob, getHttpHooks, httpClient, saveBlobAsFile } from '@/core/http'
-import type { ApiResult } from '@/types/api'
+import { isOaFailedResult, type ApiResult, type OaFailedResultData } from '@/types/api'
+import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
 
 const V2_BASE_PATH = '/performance/appraisal/v2'
 
@@ -99,7 +100,7 @@ function isPositiveInteger(value: unknown): value is number {
 
 /** 客户端拒绝错误：与旧实现一致携带 code=-1 与 data.reasonCode（旧 :32-37,:129-135） */
 function clientRefusal(message: string, reasonCode: string): Error {
-  const error = new Error(message) as Error & { code: number; data: { reasonCode: string } }
+  const error = new Error(message) as Error & { code: number; data: OaFailedResultData<string> }
   error.code = -1
   error.data = { reasonCode }
   return error
@@ -123,6 +124,9 @@ function refuseNonPositiveSelectorError(name: string): Error {
  */
 function unwrapPreservedResult(error: unknown): unknown {
   if (error instanceof BusinessError) {
+    if (isOaFailedResult(error.raw)) {
+      return error.raw
+    }
     const raw = error.raw as PreservedResultShape | null
     if (raw && typeof raw === 'object' && typeof raw.code === 'number') {
       return raw
@@ -156,18 +160,22 @@ function rejectPreserved(error: unknown): never {
 /**
  * 周期发现：GET /periods/discover（旧 mixin 经 schemeApi.discoverPeriods 调用）。
  * 返回完整信封（performance-shared/periodDiscovery.parsePeriodDiscovery 读 result.data）。
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export async function discoverPeriods(
   params?: SummaryDiscoverPeriodsParams
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<PeriodDiscoveryData>> {
   try {
     // 旧契约（schemeApi.js:39-55）：preserveResultError + showError:false，
     // 发现失败仅由页面错误区展示一次、不弹全局提示。
-    const response = await httpClient.get<ApiResult<unknown>>(V2_BASE_PATH + '/periods/discover', {
-      params,
-      preserveResultError: true,
-      showError: false
-    })
+    const response = await httpClient.get<ApiResult<PeriodDiscoveryData>>(
+      V2_BASE_PATH + '/periods/discover',
+      {
+        params,
+        preserveResultError: true,
+        showError: false
+      }
+    )
     return response.data
   } catch (error) {
     throw unwrapPreservedResult(error)
@@ -177,6 +185,7 @@ export async function discoverPeriods(
 /**
  * 当期汇总列表：GET /summaries（旧 summaryApi.js:69-108）。
  * 周期必填；staffId/orgId 正整数单目标选择器；preserveResultError + 不弹全局提示。
+ * @backend-debt(BD-690) PerformanceV2SummaryController.java:60-84 返回动态投影载荷
  */
 export async function listSummaries(
   period: SummaryPeriodInput,
@@ -214,6 +223,7 @@ export async function listSummaries(
 /**
  * 只读考核表快照：GET /summaries/form-view（旧 summaryApi.js:125-150）。
  * 必须显式周期 + 正整数 staffId，其余在客户端拒绝且绝不发送。
+ * @backend-debt(BD-690) PerformanceV2SummaryController.java:88-98 返回动态表单快照载荷
  */
 export async function fetchSummaryFormView(
   period: SummaryPeriodInput,
@@ -266,6 +276,8 @@ export function fallbackExportFilename(period: SummaryPeriodInput): string {
  * 走公共下载通道（token 经请求头注入，绝不进 URL）。响应分类与旧页一致：
  * OOXML 工作簿 → 公共工具触发另存为；application/json 失败 Result → 以原始
  * Result reject（含平台 code 1/2 全局流程）；其他 Content-Type 一律不落盘。
+ * @backend-debt(BD-685) PerformanceV2SummaryExportController.java:68,90-119 导出单元格文本缺失电子表格公式前缀注入转义
+ * @security-debt(SEC-685) XLSX 导出缺少 [=+-@\t\r] 公式注入转义防护
  */
 export async function exportSummaries(
   period: SummaryPeriodInput,

@@ -13,13 +13,19 @@ import { mount, flushPromises, DOMWrapper, type VueWrapper } from '@vue/test-uti
 import { nextTick } from 'vue'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus from 'element-plus'
 import { configurePermissionAccessor } from '@/core/permission'
 import * as perfApi from '@/api/performance-v2-eval'
 import EvaluatorScoreView from '@/modules/performance-v2-eval/views/EvaluatorScoreView.vue'
 import VFormJsonRenderer from '@/flow/dynamic-form/VFormJsonRenderer.vue'
 import scaffold from '../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
 import type { EvaluatorScorePageApi } from '@/modules/performance-v2-eval/composables/useEvaluatorScore'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
+import {
+  createDiscoveryResult,
+  createScoreAssignmentItem,
+  createScoreAssignmentsData
+} from './evalTestFixtures'
 
 const evaluatorScoreRoute = {
   path: '/performance/evaluator/score',
@@ -28,7 +34,7 @@ const evaluatorScoreRoute = {
   meta: { title: '员工绩效评分' }
 }
 
-const period = { periodType: 'MONTHLY', periodKey: '2026-10' }
+const period: perfApi.PerfV2Period = { periodType: 'MONTHLY', periodKey: '2026-10' }
 const SET_VERSION = '18446744073709551615'
 
 const ALL_PERMS = ['perf:score:read', 'perf:score:save', 'perf:score:reject', 'perf:score:submit']
@@ -38,26 +44,26 @@ function grantPerms(perms: string[]) {
 }
 
 /** 目录行（A=42 张三 DRAFT 待报 / B=43 李四 DRAFT 待报，均自评已提交） */
-function row(staffId: number, name: string, overrides: Record<string, unknown> = {}) {
-  return {
+function row(
+  staffId: number,
+  name: string,
+  overrides: Partial<perfApi.ScoreAssignmentItem> = {}
+): perfApi.ScoreAssignmentItem {
+  return createScoreAssignmentItem({
     staffId,
     staffName: name,
-    employeeFormState: 'SUBMITTED',
-    employeeSubmittedAt: '2026-10-12T09:30:00',
     scoreCopyId: staffId === 42 ? 7 : 8,
-    status: 'DRAFT',
     expectedVersion: staffId === 42 ? 3 : 4,
-    requiredForCurrentSubmission: true,
     ...overrides
-  }
+  })
 }
 
-function dir(items: Record<string, unknown>[]) {
-  return { assignmentSetVersion: SET_VERSION, assignmentSetHash: 'set-hash-1', items }
+function dir(items: perfApi.ScoreAssignmentItem[]): perfApi.ScoreAssignmentsData {
+  return createScoreAssignmentsData(items, { assignmentSetVersion: SET_VERSION })
 }
 
 /** 考核表 envelope（templateSnapshot 携 scaffold，canRejectEmployeeForm 开） */
-function formEnvelope() {
+function formEnvelope(): perfApi.EvaluatorFormEnvelope {
   return {
     form: {
       version: 11,
@@ -80,7 +86,10 @@ function formEnvelope() {
 }
 
 /** 评分副本 envelope；complete=true 时草稿已填满（报送流刷新后保持可报送） */
-function scoreEnvelope(complete = false, overrides: Record<string, unknown> = {}) {
+function scoreEnvelope(
+  complete = false,
+  overrides: Partial<perfApi.ScoreEnvelope> = {}
+): perfApi.ScoreEnvelope {
   return {
     staffId: 42,
     scoreCopy: { status: 'DRAFT' },
@@ -148,24 +157,20 @@ async function mountView(): Promise<{ w: VueWrapper; page: EvaluatorScorePageApi
     attachTo: document.body
   })
   await settle()
-  return { w, page: (w.vm as unknown as { page: EvaluatorScorePageApi }).page }
+  return { w, page: w.vm.page }
 }
 
-type RendererExpose = { getWidgetRef(name: string): { $el?: HTMLElement } | null }
-
-function rendererOf(w: VueWrapper): RendererExpose {
+function rendererOf(w: VueWrapper) {
   const renderer = w.findComponent(VFormJsonRenderer)
   expect(renderer.exists()).toBe(true)
-  return renderer.vm as unknown as RendererExpose
+  return renderer.vm
 }
 
 /** 通过渲染器 widget DOM 编辑一个绑定（同 selfFormView.spec 的编辑口径） */
 async function editBinding(w: VueWrapper, binding: string, value: string) {
   const ctrl = rendererOf(w).getWidgetRef(binding)
   expect(ctrl && ctrl.$el).toBeTruthy()
-  const textarea = (ctrl!.$el as HTMLElement).querySelector(
-    'textarea'
-  ) as HTMLTextAreaElement | null
+  const textarea = ctrl!.$el!.querySelector('textarea')
   expect(textarea).not.toBeNull()
   await new DOMWrapper(textarea!).setValue(value)
   await new DOMWrapper(textarea!).trigger('change')
@@ -179,23 +184,17 @@ beforeEach(() => {
   vi.clearAllMocks()
   document.body.innerHTML = ''
   grantPerms(ALL_PERMS)
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-  vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue({
-    code: 0,
-    data: {
-      items: [{ periodType: 'MONTHLY', periodKey: '2026-10' }],
-      serverDefault: { periodType: 'MONTHLY', periodKey: '2026-10' }
-    }
-  } as never)
-  vi.spyOn(perfApi, 'getScoreAssignments').mockResolvedValue(defaultDir() as never)
-  vi.spyOn(perfApi, 'getEvaluatorForm').mockResolvedValue(formEnvelope() as never)
-  vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope() as never)
-  vi.spyOn(perfApi, 'saveScoreDraft').mockResolvedValue({ version: 6, totalScore: 88 } as never)
-  vi.spyOn(perfApi, 'rejectScore').mockResolvedValue({} as never)
-  vi.spyOn(perfApi, 'submitScores').mockResolvedValue({} as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
+  vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue(
+    createDiscoveryResult([{ periodType: 'MONTHLY', periodKey: '2026-10' }])
+  )
+  vi.spyOn(perfApi, 'getScoreAssignments').mockResolvedValue(defaultDir())
+  vi.spyOn(perfApi, 'getEvaluatorForm').mockResolvedValue(formEnvelope())
+  vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope())
+  vi.spyOn(perfApi, 'saveScoreDraft').mockResolvedValue({ version: 6, totalScore: 88 })
+  vi.spyOn(perfApi, 'rejectScore').mockResolvedValue({})
+  vi.spyOn(perfApi, 'submitScores').mockResolvedValue({})
 })
 
 afterEach(() => {
@@ -241,7 +240,7 @@ describe('详情双读与业务态（旧 loadTarget :1211-1262）', () => {
   })
 
   it('getScore 拒收 PERF_SCORE_NOT_VISIBLE：scoreUnavailable 业务态而非错误', async () => {
-    vi.spyOn(perfApi, 'getScore').mockRejectedValue(failedResult('PERF_SCORE_NOT_VISIBLE') as never)
+    vi.spyOn(perfApi, 'getScore').mockRejectedValue(failedResult('PERF_SCORE_NOT_VISIBLE'))
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -297,8 +296,8 @@ describe('dirty 基线与保存命令（旧 PR#136 / buildScoreSaveCommand）', 
   it('传输层失败（非数字 code）冻结原命令；同键重放成功后解冻', async () => {
     const saveSpy = vi
       .spyOn(perfApi, 'saveScoreDraft')
-      .mockRejectedValueOnce(new Error('网络中断') as never)
-      .mockResolvedValueOnce({ version: 6, totalScore: 87 } as never)
+      .mockRejectedValueOnce(new Error('网络中断'))
+      .mockResolvedValueOnce({ version: 6, totalScore: 87 })
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -309,7 +308,7 @@ describe('dirty 基线与保存命令（旧 PR#136 / buildScoreSaveCommand）', 
     await settle()
     expect(page.unknownCommand).not.toBeNull()
     expect(page.unknownCommand!.action).toBe('save')
-    const frozenKey = saveSpy.mock.calls[0][2] as string
+    const frozenKey = saveSpy.mock.calls[0][2]
     expect(page.unknownCommand!.key).toBe(frozenKey)
     await page.retryUnknownCommand()
     await settle()
@@ -320,9 +319,7 @@ describe('dirty 基线与保存命令（旧 PR#136 / buildScoreSaveCommand）', 
   })
 
   it('stale 拒收置复核冻结并刷新；两路刷新落定后 acknowledgeReview 解除', async () => {
-    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValue(
-      failedResult('PERF_STALE_VERSION') as never
-    )
+    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValue(failedResult('PERF_STALE_VERSION'))
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -340,14 +337,12 @@ describe('dirty 基线与保存命令（旧 PR#136 / buildScoreSaveCommand）', 
   })
 
   it('PERF_PERIOD_CLOSED 拒收置 closedByServer 只读并触发刷新恢复（刷新挂起时标志保持）', async () => {
-    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValue(
-      failedResult('PERF_PERIOD_CLOSED') as never
-    )
+    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValue(failedResult('PERF_PERIOD_CLOSED'))
     // 刷新恢复请求挂起：捕获 reopen 重置前的 closedByServer 瞬态
     // （旧 resetTargetSurface 在重开成功后清 closedByServer，同旧行为）。
     vi.spyOn(perfApi, 'getScoreAssignments')
-      .mockResolvedValueOnce(defaultDir() as never)
-      .mockImplementation(() => new Promise(() => {}))
+      .mockResolvedValueOnce(defaultDir())
+      .mockImplementation(() => new Promise<perfApi.ScoreAssignmentsData>(() => {}))
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -378,7 +373,7 @@ describe('dirty 基线与保存命令（旧 PR#136 / buildScoreSaveCommand）', 
         }
       }
     })
-    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValueOnce(businessErr as never)
+    vi.spyOn(perfApi, 'saveScoreDraft').mockRejectedValueOnce(businessErr)
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -440,7 +435,7 @@ describe('驳回（旧 confirmReject :1489-1516）', () => {
 
 describe('报送总流程（旧 runOverallSubmitFlow :1903-2010）', () => {
   it('单人报送：dirty 当前评分先保存再原子报送，items 取目录身份的 expectedVersion', async () => {
-    vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope(true) as never)
+    vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope(true))
     const { w } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -466,10 +461,10 @@ describe('报送总流程（旧 runOverallSubmitFlow :1903-2010）', () => {
   })
 
   it('漂移停送：刷新后确认名单中有人已离开必报集合，整个流程停止', async () => {
-    vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope(true) as never)
+    vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope(true))
     vi.spyOn(perfApi, 'getScoreAssignments')
-      .mockResolvedValueOnce(dir([row(42, '张三'), row(43, '李四')]) as never)
-      .mockResolvedValue(dir([row(42, '张三')]) as never)
+      .mockResolvedValueOnce(dir([row(42, '张三'), row(43, '李四')]))
+      .mockResolvedValue(dir([row(42, '张三')]))
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -493,11 +488,11 @@ describe('报送总流程（旧 runOverallSubmitFlow :1903-2010）', () => {
 
   it('报送传输层失败冻结命令；弹窗重放按冻结范围同键重试', async () => {
     // 干净且完整的当前草稿：不触发行级阻断，流程直达原子 POST
-    vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope(true) as never)
+    vi.spyOn(perfApi, 'getScore').mockResolvedValue(scoreEnvelope(true))
     const submitSpy = vi
       .spyOn(perfApi, 'submitScores')
-      .mockRejectedValueOnce(new Error('网络中断') as never)
-      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error('网络中断'))
+      .mockResolvedValueOnce({})
     const { w, page } = await mountView()
     await findButton(w, '打开评分')!.trigger('click')
     await settle()
@@ -509,7 +504,7 @@ describe('报送总流程（旧 runOverallSubmitFlow :1903-2010）', () => {
     await settle()
     expect(page.unknownCommand).not.toBeNull()
     expect(page.unknownCommand!.action).toBe('submit')
-    const frozenKey = submitSpy.mock.calls[0][1] as string
+    const frozenKey = submitSpy.mock.calls[0][1]
     await page.retryUnknownCommand()
     await nextTick()
     await findBodyButton('重试报送')!.click()

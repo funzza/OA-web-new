@@ -4,9 +4,13 @@
  * 对照旧 manageSubItem/BillOfMaterials.vue:1-269：材料名称查询/重置、详单/归总切换、排序、分页。
  */
 import { onMounted, reactive, ref, watch } from 'vue'
-import { pageProjectBillMaterialApi, pageProjectBillMaterialGroupApi } from '@/api/project/core'
+import {
+  isAllowedBillMaterialSortBy,
+  pageProjectBillMaterialApi,
+  pageProjectBillMaterialGroupApi
+} from '@/api/project/core'
 import { normalizePageResult } from '../../composables/useProjectCorePure'
-import type { ProjectBillMaterialRow } from '@/api/project/coreTypes'
+import type { ProjectBillMaterialRow, ProjectBillMaterialSortBy } from '@/api/project/coreTypes'
 import type { ProjectNormalizedPage } from '../../types'
 
 const props = withDefaults(defineProps<{ projectId?: string; readonly?: boolean }>(), {
@@ -24,7 +28,7 @@ const tablePage = reactive<ProjectNormalizedPage<ProjectBillMaterialRow>>({
 })
 const loading = ref(false)
 const isGroup = ref(false)
-const sortBy = ref<string | null>(null)
+const sortBy = ref<ProjectBillMaterialSortBy | null>(null)
 const sortDesc = ref(false)
 /** 请求序号：连续切换 projectId 或翻页时丢弃过期响应，防止上一项目数据反向覆盖 */
 let loadSeq = 0
@@ -49,8 +53,8 @@ function getData(): Promise<void> {
     projectId: props.projectId,
     searchMaterialName: searchMaterialName.value,
     sortBy: sortBy.value,
-    sortOrder: sortDesc.value ? 'desc' : 'asc'
-  } as const
+    sortOrder: (sortDesc.value ? 'DESC' : 'ASC') as 'ASC' | 'DESC'
+  }
   const request = isGroup.value
     ? pageProjectBillMaterialGroupApi(query)
     : pageProjectBillMaterialApi(query)
@@ -72,7 +76,7 @@ function toggleMode(): void {
 }
 
 function handleSortChange(event: { prop: string | null; order: string | null }): void {
-  sortBy.value = event.prop
+  sortBy.value = event.order && isAllowedBillMaterialSortBy(event.prop) ? event.prop : null
   sortDesc.value = event.order === 'descending'
   params.pageNo = 1
   void getData()

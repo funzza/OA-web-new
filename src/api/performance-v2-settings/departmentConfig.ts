@@ -41,6 +41,7 @@ function periodParams(period: DepartmentPeriodQuery | null): DepartmentPeriodQue
  * 读取显式周期的部门参与/考评人配置
  * 路径：GET /performance/appraisal/v2/departments/config?periodType&periodKey
  * 对照旧 departmentConfigApi.js:15-24。响应 data 直接是企业部门配置行数组。
+ * @backend-debt(BD-654) PerformanceV2DepartmentConfigController.java:67-82 业务拒绝走 HTTP 200 非 0 code（BD-002）
  */
 export function getDepartmentConfig(
   period: DepartmentPeriodQuery | null
@@ -58,6 +59,8 @@ export function getDepartmentConfig(
  * 保存部门参与配置（启用态/绑定方案/考评人快照）
  * 路径：PUT /performance/appraisal/v2/departments/{orgId}/participation
  * 对照旧 departmentConfigApi.js:27-37。
+ * @backend-debt(BD-650) PerformanceV2DepartmentConfigController.java:85-98 原始 byte[] 载荷接收缺体量上限（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积与嵌套深度上限
  */
 export function saveDepartmentParticipation(
   orgId: number | string,
@@ -79,6 +82,8 @@ export function saveDepartmentParticipation(
  * 保存部门未来考评人集合
  * 路径：PUT /performance/appraisal/v2/departments/{orgId}/evaluators
  * 对照旧 departmentConfigApi.js:40-50。
+ * @backend-debt(BD-650) PerformanceV2DepartmentConfigController.java:102-115 原始 byte[] 载荷接收缺体量上限（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function saveDepartmentEvaluators(
   orgId: number | string,

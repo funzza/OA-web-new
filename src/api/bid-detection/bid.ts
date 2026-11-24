@@ -15,7 +15,7 @@
  */
 
 import { http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 import type { BidDetail, BidManagePageParams, BidPageItem, BidUpdatePayload } from './types'
 
 /**
@@ -23,6 +23,9 @@ import type { BidDetail, BidManagePageParams, BidPageItem, BidUpdatePayload } fr
  * 路径：POST /busi/bid/page
  * 对照旧 Manage.vue:253（bidPage(param)）与 BidController.java:120-124
  * 注：旧 paramData 恒带 finishState: 1，空筛选项以空串提交（接口契约零改动）
+ *
+ * @backend-debt(BD-470) POST 传 Map<String,String> 裸 Integer.valueOf，允许客户端传 entId 覆盖租户，且循环 N+1 查 WfBaseMsg
+ * @security-debt(SEC-471) BidController 全部 8 个端点 0 权限注解，存在跨租户读改删风险
  */
 export function pageBidApi(params: BidManagePageParams): Promise<PageResult<BidPageItem>> {
   return http.post<PageResult<BidPageItem>>('/busi/bid/page', params)
@@ -33,15 +36,21 @@ export function pageBidApi(params: BidManagePageParams): Promise<PageResult<BidP
  * 路径：POST /busi/bid/removeBid
  * 对照旧 Manage.vue:331（removeBid(ids)）与 BidController.java:146-151
  * 注：请求体为裸 id 数组（后端 @RequestBody List<Long>），原样保留
+ *
+ * @backend-debt(BD-471) removeBid 无 entId 租户隔离循环软删，且返回无参 Result.success() 空串
+ * @security-debt(SEC-471) BidController.removeBid 注释掉权限注解，可按 bidIds 跨企批量软删
  */
-export function removeBidApi(bidIds: Array<number | string>): Promise<unknown> {
-  return http.post('/busi/bid/removeBid', bidIds)
+export function removeBidApi(bidIds: Array<number | string>): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/bid/removeBid', bidIds)
 }
 
 /**
  * 投标项目详情
  * 路径：GET /busi/bid/getBid
  * 对照旧 Detail.vue:552 / Edit.vue:553（getBid(bidId)）与 BidController.java:87-93
+ *
+ * @backend-debt(BD-471) getBid 未校 entId 归属且 N+1 拼装附件/证照/公章（findById 未判空）
+ * @security-debt(SEC-471) BidController.getBid 无权限注解且不校 entId，存在水平越权读取商业标书详情
  */
 export function getBidApi(bidId: number | string): Promise<BidDetail> {
   return http.get<BidDetail>('/busi/bid/getBid', { bidId })
@@ -51,7 +60,10 @@ export function getBidApi(bidId: number | string): Promise<BidDetail> {
  * 投标项目修改
  * 路径：POST /busi/bid/updateBid
  * 对照旧 Edit.vue:723（updateBid(params)）与 BidController.java:132-138
+ *
+ * @backend-debt(BD-471) updateBid 先无条件全删再重插附件与资质子表（LI-182②）且返回无参空串
+ * @security-debt(SEC-471) BidController.updateBid 注释掉权限注解且无 entId 归属校验
  */
-export function updateBidApi(payload: BidUpdatePayload): Promise<unknown> {
-  return http.post('/busi/bid/updateBid', payload)
+export function updateBidApi(payload: BidUpdatePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/busi/bid/updateBid', payload)
 }

@@ -68,8 +68,12 @@ export function periodTypeToPeriodMode(periodType: string): 'MONTH' | 'QUARTER' 
  * 列出已持久化的生效（EFFECTIVE）与已失效（INVALIDATED）正式部门结果版本。
  * 列授权集合必须省略 orgId；orgId=0 或负值被拒绝且绝不发送。
  * 路径：GET /performance/appraisal/v2/departments/final-results/history
+ * 后端定位：PerformanceV2DepartmentResultHistoryController.java:49-72；PerformanceV2DepartmentResultHistoryService.java:116-170
  * 依据：旧 departmentHistoryApi.js:82-123（getDepartmentResultHistory）——返回
  * data.items、data.nextCursor、data.hasNext
+ * @backend-debt(BD-005) 采用 HMAC 签名游标分页（无 total），且服务层 PerformanceV2DepartmentResultHistoryService.java:140-161 先全量聚合排序再内存切片。
+ * @backend-debt(BD-012) 同属 V2 域却将周期参数名由 periodType=MONTHLY|QUARTERLY 分裂为 periodMode=MONTH|QUARTER。
+ * @backend-debt(BD-680) 历史端点周期参数名与枚举值与其余 V2 端点分裂，控制器保留静默丢弃的 ignoredStaffId 入参（:66），并采用全量内存排序 + 游标切片。
  */
 export function getDepartmentResultHistory(
   period: PerfV2Period,

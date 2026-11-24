@@ -83,8 +83,11 @@ export interface BidResultStatItem {
   bidId?: number | string
 }
 
-/** 中标分页响应（`res.data.pageInfo` + 顶层 `sumBidPrice` 中标金额合计） */
-export interface BidResultPageResult extends PageResult<BidResultStatItem> {
+/**
+ * 中标分页响应（`res.data.pageInfo` + 顶层 `sumBidPrice` 中标金额合计）
+ * @backend-debt(BD-601) BidResultRptController.java:73-75 异构外包 { pageInfo, sumBidPrice }
+ */
+export interface BidResultPageResult extends Partial<PageResult<BidResultStatItem>> {
   pageInfo: PageResult<BidResultStatItem>
   /** 中标金额合计（工具栏「中标金额合计：N 万元」，初始 0） */
   sumBidPrice?: number | string
@@ -198,6 +201,8 @@ export interface BidPayStatItem {
  * 路径：POST /rpt/bid/statTrend（契约 #30）
  * 对照旧 store/stat:62-66、bid/Index.vue:389-417；this.param 原样提交；
  * 响应 res.data 数组 `{xAxis, yAxisNum, yAxisCost}`
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（BD-001 序列化为 ""）
+ * @security-debt(SEC-601) BidRptController.statTrend/statBid 缺失 @RequiresPermissions
  */
 export function bidStatTrendApi(params: BidStatParams): Promise<BidTrendItem[]> {
   return http.post<BidTrendItem[]>('/rpt/bid/statTrend', params)
@@ -207,6 +212,7 @@ export function bidStatTrendApi(params: BidStatParams): Promise<BidTrendItem[]> 
  * 投标项目占比（labels 按 statType 取 projectCateName/tenderMethodName/provinceName/cityName）
  * 路径：POST /rpt/bid/statBid（契约 #31）
  * 对照旧 store/stat:68-72、bid/Index.vue:418-448；响应 res.data 数组 `{..., num}`
+ * @backend-debt(BD-603) 纯读聚合误用 POST + Map<String,String>
  */
 export function bidStatApi(params: BidStatParams): Promise<BidStatItem[]> {
   return http.post<BidStatItem[]>('/rpt/bid/statBid', params)
@@ -217,6 +223,7 @@ export function bidStatApi(params: BidStatParams): Promise<BidStatItem[]> {
  * 路径：GET /rpt/bid/export（契约 #46）
  * 对照旧 bid/Index.vue:497-512（旧导出前 formatTime 且写回污染 param，g3·bid-3，
  * 新实现不得污染查询态；参数键集按旧 paramData 键序）
+ * @backend-debt(BD-600) BidRptController.java:182-189 流写完再返 Result.success()（LI-170 / BD-043）
  */
 export function exportBidStatApi(
   params: BidStatParams,
@@ -232,6 +239,8 @@ export function exportBidStatApi(
  * 路径：POST /rpt/bidResult/page（契约 #32）
  * 对照旧 store/stat:100-104、bidResult/Index.vue:402-421；响应特殊：
  * res.data.pageInfo 为分页对象 + res.data.sumBidPrice 中标金额合计
+ * @backend-debt(BD-601) BidResultRptController.java:73-75 异构外包 { pageInfo, sumBidPrice }
+ * @security-debt(SEC-601) BidResultRptController.page/statBidResult/statTrend 缺失 @RequiresPermissions
  */
 export function pageBidResultApi(params: BidResultStatParams): Promise<BidResultPageResult> {
   return http.post<BidResultPageResult>('/rpt/bidResult/page', params)
@@ -245,6 +254,7 @@ export type BidResultPageItem = BidResultStatItem
  * 路径：POST /rpt/bidResult/statTrend（契约 #33）
  * 对照旧 store/stat:107-111、bidResult/Index.vue:434-461；labels 取 xAxis || '未知'；
  * 响应 res.data 数组 `{xAxis, yAxisNum, yAxisBidPrice}`
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（BD-001 序列化为 ""）
  */
 export function bidResultStatTrendApi(params: BidResultStatParams): Promise<BidResultTrendItem[]> {
   return http.post<BidResultTrendItem[]>('/rpt/bidResult/statTrend', params)
@@ -255,6 +265,7 @@ export function bidResultStatTrendApi(params: BidResultStatParams): Promise<BidR
  * 路径：POST /rpt/bidResult/statBidResult（契约 #34）
  * 对照旧 store/stat:114-118、bidResult/Index.vue:420-427；
  * 响应 res.data 数组 `{bidOpenManName, num, bidPrice}`
+ * @backend-debt(BD-603) 纯读聚合误用 POST + Map<String,String>
  */
 export function bidResultStatApi(params: BidResultStatParams): Promise<BidResultStatSummaryItem[]> {
   return http.post<BidResultStatSummaryItem[]>('/rpt/bidResult/statBidResult', params)
@@ -264,6 +275,7 @@ export function bidResultStatApi(params: BidResultStatParams): Promise<BidResult
  * 中标项目统计导出
  * 路径：GET /rpt/bidResult/export（契约 #47）
  * 对照旧 bidResult/Index.vue:491-499（旧未格式化日期，Date.toString 形态，g3·bidResult-2）
+ * @backend-debt(BD-600) 流写完再返 Result.success()（LI-170 / BD-043）
  */
 export function exportBidResultApi(
   params: BidResultStatParams,
@@ -278,6 +290,8 @@ export function exportBidResultApi(
  * 保证金支付明细分页
  * 路径：POST /rpt/depositPay/page（契约 #35）
  * 对照旧 store/stat:122-126、depositPay/Index.vue:317-336；param 含固定 statType:1
+ * @backend-debt(BD-603) 纯读明细分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) DepositPayRptController.page/statDepositPay/statTrend 缺失 @RequiresPermissions
  */
 export function pageDepositPayApi(
   params: DepositStatParams
@@ -289,6 +303,7 @@ export function pageDepositPayApi(
  * 保证金支付走势（四维度切换：次数/金额/转款/项目金额）
  * 路径：POST /rpt/depositPay/statTrend（契约 #36）
  * 对照旧 store/stat:129-133、depositPay/Index.vue:338-374；labels 取 xAxis（无未知兜底）
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（BD-001 序列化为 ""）
  */
 export function depositPayStatTrendApi(params: DepositStatParams): Promise<DepositPayTrendItem[]> {
   return http.post<DepositPayTrendItem[]>('/rpt/depositPay/statTrend', params)
@@ -298,6 +313,7 @@ export function depositPayStatTrendApi(params: DepositStatParams): Promise<Depos
  * 保证金类型占比（pieType 切换 times/deposit/transferAmount/bidAmount）
  * 路径：POST /rpt/depositPay/statDepositPay（契约 #37）
  * 对照旧 store/stat:136-140、depositPay/Index.vue:375-407
+ * @backend-debt(BD-603) 纯读聚合误用 POST + Map<String,String>
  */
 export function depositPayStatApi(params: DepositStatParams): Promise<DepositPayStatSummaryItem[]> {
   return http.post<DepositPayStatSummaryItem[]>('/rpt/depositPay/statDepositPay', params)
@@ -307,6 +323,7 @@ export function depositPayStatApi(params: DepositStatParams): Promise<DepositPay
  * 保证金支付统计导出
  * 路径：GET /rpt/depositPay/export（契约 #48）
  * 对照旧 depositPay/Index.vue:436-445（旧未格式化日期）
+ * @backend-debt(BD-600) 流写完再返 Result.success()（LI-170 / BD-043）
  */
 export function exportDepositPayApi(
   params: DepositStatParams,
@@ -321,6 +338,8 @@ export function exportDepositPayApi(
  * 保证金返还明细分页
  * 路径：POST /rpt/depositBack/page（契约 #38）
  * 对照旧 store/stat:145-149、depositBack/Index.vue:315-335
+ * @backend-debt(BD-603) 纯读明细分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) DepositBackRptController.page/statDepositBack/statTrend 缺失 @RequiresPermissions
  */
 export function pageDepositBackApi(
   params: DepositStatParams
@@ -332,6 +351,7 @@ export function pageDepositBackApi(
  * 保证金返还走势（两维度：次数/返还金额；labels 取 xAxis || '未知'）
  * 路径：POST /rpt/depositBack/statTrend（契约 #39）
  * 对照旧 store/stat:152-156、depositBack/Index.vue:336-364
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（BD-001 序列化为 ""）
  */
 export function depositBackStatTrendApi(
   params: DepositStatParams
@@ -343,6 +363,7 @@ export function depositBackStatTrendApi(
  * 保证金类型占比（times/backAmount 两维度）
  * 路径：POST /rpt/depositBack/statDepositBack（契约 #40）
  * 对照旧 store/stat:159-163、depositBack/Index.vue:365-392
+ * @backend-debt(BD-603) 纯读聚合误用 POST + Map<String,String>
  */
 export function depositBackStatApi(
   params: DepositStatParams
@@ -354,6 +375,7 @@ export function depositBackStatApi(
  * 保证金返还统计导出
  * 路径：GET /rpt/depositBack/export（契约 #49）
  * 对照旧 depositBack/Index.vue:421-430（旧未格式化日期）
+ * @backend-debt(BD-600) 流写完再返 Result.success()（LI-170 / BD-043）
  */
 export function exportDepositBackApi(
   params: DepositStatParams,
@@ -368,6 +390,8 @@ export function exportDepositBackApi(
  * 工程款支付明细分页（本页无图表接口、无 statType）
  * 路径：POST /rpt/bidPay/page（契约 #41）
  * 对照旧 store/stat:196-200、bidPay/Index.vue:249-265
+ * @backend-debt(BD-604) 纯读明细分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) BidPayRptController.page 缺失 @RequiresPermissions
  */
 export function pageBidPayApi(params: BidPayStatParams): Promise<PageResult<BidPayStatItem>> {
   return http.post<PageResult<BidPayStatItem>>('/rpt/bidPay/page', params)
@@ -377,6 +401,7 @@ export function pageBidPayApi(params: BidPayStatParams): Promise<PageResult<BidP
  * 工程款支付统计导出
  * 路径：GET /rpt/bidPay/export（契约 #50）
  * 对照旧 bidPay/Index.vue:288-297（旧未格式化日期）
+ * @backend-debt(BD-600) 流写完再返 Result.success()（LI-170 / BD-043）
  */
 export function exportBidPayApi(
   params: BidPayStatParams,

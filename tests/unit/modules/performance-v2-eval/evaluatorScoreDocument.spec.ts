@@ -6,6 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import scaffold from '../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
+import { createScoreAssignmentItem } from './evalTestFixtures'
 import type { VFormDocument } from '@/flow/dynamic-form'
 import {
   buildFormData,
@@ -233,9 +234,9 @@ describe('冻结写体与 expectedVersion 三来源（旧 model:848-914）', () 
 
   it('报送体：assignmentSetVersion 十进制文本原样（绝不转 Number），items 逐项目录身份', () => {
     const body = buildSubmitBody(period, '18446744073709551615', [
-      { staffId: 1, scoreCopyId: 11, expectedVersion: 1 },
-      { staffId: 3, scoreCopyId: 33, expectedVersion: 3 }
-    ] as never)
+      createScoreAssignmentItem({ staffId: 1, scoreCopyId: 11, expectedVersion: 1 }),
+      createScoreAssignmentItem({ staffId: 3, scoreCopyId: 33, expectedVersion: 3 })
+    ])
     expect(body.assignmentSetVersion).toBe('18446744073709551615')
     expect(body.confirm).toBe(true)
     expect(body.items).toEqual([
@@ -285,13 +286,9 @@ describe('本地完整性门与只读判定（旧 model:938-991）', () => {
     expect(isScoreReadOnly({ scoreCopy: { status: 'SUBMITTED' } }, period, true)).toBe(true)
     expect(isScoreReadOnly(null, period, true)).toBe(true)
     expect(isScoreReadOnly({ scoreCopy: { status: 'DRAFT' } }, period, false)).toBe(true)
-    expect(canRejectNow({ assignment: { canRejectEmployeeForm: true } } as never, true)).toBe(true)
-    expect(canRejectNow({ assignment: { canRejectEmployeeForm: false } } as never, true)).toBe(
-      false
-    )
-    expect(canRejectNow({ assignment: { canRejectEmployeeForm: true } } as never, false)).toBe(
-      false
-    )
+    expect(canRejectNow({ assignment: { canRejectEmployeeForm: true } }, true)).toBe(true)
+    expect(canRejectNow({ assignment: { canRejectEmployeeForm: false } }, true)).toBe(false)
+    expect(canRejectNow({ assignment: { canRejectEmployeeForm: true } }, false)).toBe(false)
     expect(canRejectNow(null, true)).toBe(false)
   })
 })

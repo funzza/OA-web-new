@@ -11,12 +11,18 @@
 import { http } from '@/core/http'
 import type { OrgSimpleItem } from './types'
 
-/** 全量机构列表。GET /sm/org/listOrg */
+/**
+ * 全量机构列表。GET /sm/org/listOrg
+ * @backend-debt(BD-631) SysOrgController.java:49-63 缺会话 entId 自动回退且空集返无参 Result.success() 空串 ""（BD-001/BD-007）
+ */
 export function listOrg(): Promise<OrgSimpleItem[]> {
-  return http.get('/sm/org/listOrg')
+  return http.get<OrgSimpleItem[]>('/sm/org/listOrg')
 }
 
-/** 有效机构列表。GET /sm/org/listValidOrg */
+/**
+ * 有效机构列表。GET /sm/org/listValidOrg
+ * @backend-debt(BD-631) SysOrgController.java:69-86 缺会话 entId 兜底且空集返无参 Result.success() 空串 ""（BD-001/BD-007）
+ */
 export function listValidOrg(): Promise<OrgSimpleItem[]> {
-  return http.get('/sm/org/listValidOrg')
+  return http.get<OrgSimpleItem[]>('/sm/org/listValidOrg')
 }

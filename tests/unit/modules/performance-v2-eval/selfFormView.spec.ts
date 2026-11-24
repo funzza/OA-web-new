@@ -16,6 +16,8 @@ import * as perfApi from '@/api/performance-v2-eval'
 import SelfFormView from '@/modules/performance-v2-eval/views/SelfFormView.vue'
 import VFormJsonRenderer from '@/flow/dynamic-form/VFormJsonRenderer.vue'
 import scaffold from '../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
+import { mockElMessage } from '../../../helpers'
+import { createPreservedFailedResult } from './evalTestFixtures'
 
 // 本页单条路由（与 routes.ts:20-25 的注册逐字一致；整桶导入会连带解析兄弟
 // 页面尚未落盘的懒加载视图，故测试内只挂本页路由）
@@ -26,13 +28,8 @@ const selfFormRoute = {
   meta: { title: '工作内容及进度汇报' }
 }
 
-type RendererExpose = {
-  getWidgetRef(name: string): { $el?: HTMLElement } | null
-  formDataModel: Record<string, unknown>
-}
-
-const period = { periodType: 'MONTHLY', periodKey: '2026-10' }
-const pendingEntry = {
+const period: perfApi.PerfV2Period = { periodType: 'MONTHLY', periodKey: '2026-10' }
+const pendingEntry: perfApi.SelfFormEntry = {
   periodType: 'MONTHLY',
   periodKey: '2026-10',
   formId: 3,
@@ -42,7 +39,7 @@ const pendingEntry = {
   readOnlyReason: ''
 }
 
-const draftEnvelope = () => ({
+const draftEnvelope = (): perfApi.SelfFormEnvelope => ({
   form: { version: 7, templateVersion: 3, state: 'DRAFT' },
   templateSnapshot: { document: JSON.stringify(scaffold) },
   selfContent: {
@@ -56,7 +53,10 @@ const draftEnvelope = () => ({
   computedScore: { kpiScore: 61, bonus: 5, deduction: 2, totalScore: 64 }
 })
 
-const entriesPayload = (pending: unknown[], history: unknown[] = []) => ({
+const entriesPayload = (
+  pending: perfApi.SelfFormEntry[],
+  history: perfApi.SelfFormEntry[] = []
+): perfApi.SelfFormEntriesData => ({
   pending,
   history,
   issues: []
@@ -82,16 +82,16 @@ async function mountView(): Promise<{ wrapper: VueWrapper; router: Router }> {
   return { wrapper, router }
 }
 
-function rendererOf(wrapper: VueWrapper): RendererExpose {
+function rendererOf(wrapper: VueWrapper) {
   const renderer = wrapper.findComponent(VFormJsonRenderer)
   expect(renderer.exists()).toBe(true)
-  return renderer.vm as unknown as RendererExpose
+  return renderer.vm
 }
 
 function textareaOf(wrapper: VueWrapper, binding: string): DOMWrapper<HTMLTextAreaElement> | null {
   const ctrl = rendererOf(wrapper).getWidgetRef(binding)
   const el = ctrl && ctrl.$el
-  const textarea = el ? (el.querySelector('textarea') as HTMLTextAreaElement | null) : null
+  const textarea = el ? el.querySelector('textarea') : null
   return textarea ? new DOMWrapper(textarea) : null
 }
 
@@ -111,13 +111,11 @@ function findButton(wrapper: VueWrapper, text: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   allPermissions()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(perfApi, 'listMyFormEntries').mockResolvedValue(entriesPayload([pendingEntry]) as never)
-  vi.spyOn(perfApi, 'getSelfForm').mockResolvedValue(draftEnvelope() as never)
-  vi.spyOn(perfApi, 'saveSelfDraft').mockResolvedValue({ version: 8, totalScore: 66 } as never)
-  vi.spyOn(perfApi, 'submitSelfForm').mockResolvedValue({} as never)
+  mockElMessage()
+  vi.spyOn(perfApi, 'listMyFormEntries').mockResolvedValue(entriesPayload([pendingEntry]))
+  vi.spyOn(perfApi, 'getSelfForm').mockResolvedValue(draftEnvelope())
+  vi.spyOn(perfApi, 'saveSelfDraft').mockResolvedValue({ version: 8, totalScore: 66 })
+  vi.spyOn(perfApi, 'submitSelfForm').mockResolvedValue({})
 })
 
 describe('权限门（旧 created :524-528）', () => {
@@ -179,7 +177,7 @@ describe('加载与渲染管线', () => {
     // 的边界，本移植按旧序保真不修），核对提示因此被掩蔽。
     const envelope = draftEnvelope()
     envelope.computedScore = { kpiScore: 61, bonus: 5, deduction: 2, totalScore: 99 }
-    vi.mocked(perfApi.getSelfForm).mockResolvedValue(envelope as never)
+    vi.mocked(perfApi.getSelfForm).mockResolvedValue(envelope)
     const { wrapper } = await mountView()
     expect(wrapper.text()).not.toContain('当前总分与已保存的总分不一致')
     // 用户编辑 → dirty；总分带实时更新为 61→80 后的 83
@@ -215,7 +213,7 @@ describe('保存草稿（命令体与幂等键）', () => {
   })
 
   it('未知结果（传输层失败）冻结并保留原命令+同键重放', async () => {
-    vi.mocked(perfApi.saveSelfDraft).mockRejectedValue(new Error('network down') as never)
+    vi.mocked(perfApi.saveSelfDraft).mockRejectedValue(new Error('network down'))
     const { wrapper } = await mountView()
     await findButton(wrapper, '保存草稿')!.trigger('click')
     await flushPromises()
@@ -231,11 +229,9 @@ describe('保存草稿（命令体与幂等键）', () => {
   })
 
   it('stale-version 置 reviewRequired + 重读表单，「我已重新核对」解除', async () => {
-    vi.mocked(perfApi.saveSelfDraft).mockRejectedValue({
-      code: -1,
-      message: 'conflict',
-      data: { reasonCode: 'PERF_STALE_VERSION', details: [] }
-    } as never)
+    vi.mocked(perfApi.saveSelfDraft).mockRejectedValue(
+      createPreservedFailedResult('PERF_STALE_VERSION', 'conflict')
+    )
     const { wrapper } = await mountView()
     const readCallsBefore = vi.mocked(perfApi.getSelfForm).mock.calls.length
     await findButton(wrapper, '保存草稿')!.trigger('click')
@@ -267,12 +263,12 @@ describe('提交流（先保存再提交）', () => {
     // 提交成功后任务移入 history：pending 清空、history 追加 SUBMITTED
     vi.mocked(perfApi.listMyFormEntries).mockClear()
     vi.mocked(perfApi.listMyFormEntries).mockResolvedValue(
-      entriesPayload([], [{ ...pendingEntry, state: 'SUBMITTED' }]) as never
+      entriesPayload([], [{ ...pendingEntry, state: 'SUBMITTED' }])
     )
     vi.mocked(perfApi.getSelfForm).mockClear()
     const submittedEnvelope = draftEnvelope()
     submittedEnvelope.form = { version: 8, templateVersion: 3, state: 'SUBMITTED' }
-    vi.mocked(perfApi.getSelfForm).mockResolvedValue(submittedEnvelope as never)
+    vi.mocked(perfApi.getSelfForm).mockResolvedValue(submittedEnvelope)
 
     await findButton(wrapper, '提交填报')!.trigger('click')
     await flushPromises()
@@ -319,7 +315,9 @@ describe('提交流（先保存再提交）', () => {
     const { wrapper } = await mountView()
     await editScore(wrapper, '85')
     // 让提交后的 listMyFormEntries 挂起，单独检验 lockSubmittedSurface -> applyFrozenDocument 的跨 tick 保持性
-    vi.mocked(perfApi.listMyFormEntries).mockImplementation(() => new Promise(() => {}) as never)
+    vi.mocked(perfApi.listMyFormEntries).mockImplementation(
+      () => new Promise<perfApi.SelfFormEntriesData>(() => {})
+    )
 
     await findButton(wrapper, '提交填报')!.trigger('click')
     await flushPromises()
@@ -331,7 +329,11 @@ describe('提交流（先保存再提交）', () => {
 
     const inputValues = wrapper
       .findAll('input, textarea')
-      .map((el) => (el.element as HTMLInputElement | HTMLTextAreaElement).value)
+      .map((el) =>
+        el.element instanceof HTMLInputElement || el.element instanceof HTMLTextAreaElement
+          ? el.element.value
+          : ''
+      )
     expect(inputValues).toContain('85')
     expect(inputValues).toContain('已完成')
   })

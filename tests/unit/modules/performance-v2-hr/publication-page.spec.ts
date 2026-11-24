@@ -10,12 +10,22 @@
  * - 换组/换模式/换选择即弃预览；abnormalReason 条件必填阻断预览。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { usePublicationPage } from '@/modules/performance-v2-hr/composables/usePublicationPage'
+import {
+  usePublicationPage,
+  type UsePublicationPageOptions
+} from '@/modules/performance-v2-hr/composables/usePublicationPage'
+import type {
+  PublicationExecuteData,
+  PublicationGroupCandidatesData,
+  PublicationPreviewData,
+  PublicationReadySetData
+} from '@/api/performance-v2-hr/publication'
+import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
 import type { PublicationReadyItem } from '@/modules/performance-v2-hr/composables/publicationModel'
 import type { ApiResult } from '@/types/api'
 
 /** 周期发现信封：单月度权威 + serverDefault */
-const DISCOVER = {
+const DISCOVER: ApiResult<PeriodDiscoveryData> = {
   code: 0,
   data: {
     items: [{ periodType: 'MONTHLY', periodKey: '2026-10', periodStatus: 'OPEN' }],
@@ -23,7 +33,7 @@ const DISCOVER = {
   }
 }
 
-const CANDIDATES = {
+const CANDIDATES: ApiResult<PublicationGroupCandidatesData> = {
   code: 0,
   data: {
     schemaVersion: 'publisher-publication-group-candidates.v1',
@@ -38,7 +48,7 @@ const READY_ITEMS: PublicationReadyItem[] = [
   { resultId: 102, staffId: 1002, resultRowVersion: 6, publicationMode: 'ABNORMAL' }
 ]
 
-const READY_SET = {
+const READY_SET: ApiResult<PublicationReadySetData> = {
   code: 0,
   data: {
     publisherGroupId: 7,
@@ -52,7 +62,7 @@ const READY_SET = {
   }
 }
 
-const PREVIEW = {
+const PREVIEW: ApiResult<PublicationPreviewData> = {
   code: 0,
   data: {
     executable: true,
@@ -76,7 +86,7 @@ const PREVIEW = {
   }
 }
 
-const EXECUTE = {
+const EXECUTE: ApiResult<PublicationExecuteData> = {
   code: 0,
   data: {
     committed: true,
@@ -93,13 +103,17 @@ function preservedResult(reasonCode: string, message = '后端文案') {
   return { code: -1, message, data: { reasonCode, details: [] } }
 }
 
+type PageApiOverrides = NonNullable<UsePublicationPageOptions['api']>
+
 interface PageHarness {
   api: {
-    discover: ReturnType<typeof vi.fn>
-    getGroupCandidates: ReturnType<typeof vi.fn>
-    getReadySet: ReturnType<typeof vi.fn>
-    preview: ReturnType<typeof vi.fn>
-    execute: ReturnType<typeof vi.fn>
+    discover: ReturnType<typeof vi.fn<NonNullable<PageApiOverrides['discover']>>>
+    getGroupCandidates: ReturnType<
+      typeof vi.fn<NonNullable<PageApiOverrides['getGroupCandidates']>>
+    >
+    getReadySet: ReturnType<typeof vi.fn<NonNullable<PageApiOverrides['getReadySet']>>>
+    preview: ReturnType<typeof vi.fn<NonNullable<PageApiOverrides['preview']>>>
+    execute: ReturnType<typeof vi.fn<NonNullable<PageApiOverrides['execute']>>>
   }
   notify: {
     success: ReturnType<typeof vi.fn>
@@ -110,23 +124,23 @@ interface PageHarness {
   page: ReturnType<typeof usePublicationPage>
 }
 
-type PageApiName = 'discover' | 'getGroupCandidates' | 'getReadySet' | 'preview' | 'execute'
-
-function setupPage(
-  impl: Partial<Record<PageApiName, () => Promise<ApiResult<unknown>>>> = {}
-): PageHarness {
+function setupPage(impl: PageApiOverrides = {}): PageHarness {
   const api = {
-    discover: vi.fn(
-      impl.discover ?? ((): Promise<ApiResult<unknown>> => Promise.resolve(DISCOVER))
+    discover: vi.fn<NonNullable<PageApiOverrides['discover']>>(
+      impl.discover ?? (() => Promise.resolve(DISCOVER))
     ),
-    getGroupCandidates: vi.fn(
-      impl.getGroupCandidates ?? ((): Promise<ApiResult<unknown>> => Promise.resolve(CANDIDATES))
+    getGroupCandidates: vi.fn<NonNullable<PageApiOverrides['getGroupCandidates']>>(
+      impl.getGroupCandidates ?? (() => Promise.resolve(CANDIDATES))
     ),
-    getReadySet: vi.fn(
-      impl.getReadySet ?? ((): Promise<ApiResult<unknown>> => Promise.resolve(READY_SET))
+    getReadySet: vi.fn<NonNullable<PageApiOverrides['getReadySet']>>(
+      impl.getReadySet ?? (() => Promise.resolve(READY_SET))
     ),
-    preview: vi.fn(impl.preview ?? ((): Promise<ApiResult<unknown>> => Promise.resolve(PREVIEW))),
-    execute: vi.fn(impl.execute ?? ((): Promise<ApiResult<unknown>> => Promise.resolve(EXECUTE)))
+    preview: vi.fn<NonNullable<PageApiOverrides['preview']>>(
+      impl.preview ?? (() => Promise.resolve(PREVIEW))
+    ),
+    execute: vi.fn<NonNullable<PageApiOverrides['execute']>>(
+      impl.execute ?? (() => Promise.resolve(EXECUTE))
+    )
   }
   const notify = {
     success: vi.fn(),

@@ -219,7 +219,7 @@ export interface CorrectionPreviewData {
     lockedStaffIds?: unknown[]
     anyLocked?: boolean
   }
-  previewAuthority?: PreviewAuthority | string
+  previewAuthority?: PreviewAuthority | string | null
   safePostStateSummary?: {
     nextDeptResultVersion?: number | null
     streakAfter?: { category?: string; streakCount?: number | null } | null
@@ -310,7 +310,7 @@ export interface WithdrawCommandDraft {
 export interface WithdrawPreviewData {
   executable?: boolean
   reasonCode?: string | null
-  scope?: { evaluatingOrgId?: number | null; evaluatorId?: number | null }
+  scope?: { evaluatingOrgId?: number | null; evaluatorId?: number | null } | null
   sourceVersions?: {
     deptPeriodVersion?: number | null
     batchVersion?: number | null
@@ -318,7 +318,7 @@ export interface WithdrawPreviewData {
   }
   affectedCount?: number
   deptCompletionStateBefore?: string | null
-  previewAuthority?: PreviewAuthority | string
+  previewAuthority?: PreviewAuthority | string | null
   safePostStateSummary?: {
     batchStateAfter?: string
     deptCompletionStateAfter?: string | null

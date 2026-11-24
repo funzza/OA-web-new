@@ -6,6 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import scaffold from '../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
+import { createSelfFormSaveBody } from './evalTestFixtures'
 import { createSelfFormState } from '@/modules/performance-v2-eval/composables/selfFormState'
 import type { SelfFormEntryMeta } from '@/modules/performance-v2-eval/composables/selfFormEntries'
 import { useSelfFormComputed } from '@/modules/performance-v2-eval/composables/useSelfFormComputed'
@@ -218,7 +219,7 @@ describe('保存/提交门与 unknownCommand 兼容（旧 :491-509）', () => {
       key: 'k'
     }
     expect(computeds.canSaveNow.value).toBe(false)
-    state.unknownCommand.value = { action: 'save', body: {} as never, key: 'k' }
+    state.unknownCommand.value = { action: 'save', body: createSelfFormSaveBody(), key: 'k' }
     expect(computeds.canSaveNow.value).toBe(true)
   })
 
@@ -229,7 +230,7 @@ describe('保存/提交门与 unknownCommand 兼容（旧 :491-509）', () => {
     state.form.value = { ...state.form.value!, state: 'SUBMITTED' }
     expect(computeds.canInvokeSubmit.value).toBe(false)
     state.form.value = { ...state.form.value!, state: 'DRAFT' }
-    state.unknownCommand.value = { action: 'save', body: {} as never, key: 'k' }
+    state.unknownCommand.value = { action: 'save', body: createSelfFormSaveBody(), key: 'k' }
     expect(computeds.canInvokeSubmit.value).toBe(false)
   })
 

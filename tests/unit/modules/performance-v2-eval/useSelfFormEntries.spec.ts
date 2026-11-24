@@ -6,6 +6,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
+import { createSelfFormSaveBody } from './evalTestFixtures'
 import { createSelfFormState } from '@/modules/performance-v2-eval/composables/selfFormState'
 import type { SelfFormEntryMeta } from '@/modules/performance-v2-eval/composables/selfFormEntries'
 import { markEntry } from '@/modules/performance-v2-eval/composables/selfFormEntries'
@@ -49,9 +51,8 @@ function wired() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
 })
 
 describe('beforePeriodChange 守卫（旧 :664-689）', () => {
@@ -64,7 +65,7 @@ describe('beforePeriodChange 守卫（旧 :664-689）', () => {
 
   it('未知命令拦截', async () => {
     const { state, entriesApi } = wired()
-    state.unknownCommand.value = { action: 'save', body: {} as never, key: 'k' }
+    state.unknownCommand.value = { action: 'save', body: createSelfFormSaveBody(), key: 'k' }
     expect(entriesApi.beforePeriodChange()).toBe(false)
     expect(ElMessage.warning).toHaveBeenCalledWith('存在结果未知的命令，请先重试原请求')
   })
@@ -85,7 +86,7 @@ describe('beforePeriodChange 守卫（旧 :664-689）', () => {
       '切换任务',
       expect.objectContaining({ confirmButtonText: '丢弃并切换' })
     )
-    vi.mocked(ElMessageBox.confirm).mockRejectedValue('cancel' as never)
+    vi.mocked(ElMessageBox.confirm).mockRejectedValue('cancel')
     await expect(entriesApi.beforePeriodChange()).resolves.toBe(false)
   })
 

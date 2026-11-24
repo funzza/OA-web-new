@@ -13,6 +13,7 @@
  */
 
 import type { PageResult } from '@/types/api'
+import type { ProjectBillMaterialSortBy, ProjectBillMaterialSortOrder } from './coreSubTypes'
 
 /** 项目总台账查询条件（旧 Detail.vue paramData:1201-1208） */
 export interface ProjectAllDataQuery {
@@ -396,14 +397,17 @@ export interface ProjectCostWorkRow {
   totalAmountMachine?: number | string
 }
 
-/** 材料清单分页查询 */
+/**
+ * 材料清单分页查询
+ * @security-debt(SEC-400) sortBy 与 sortOrder 锁定字面量联合白名单，阻断 ${sortOrder} SQL 注入与悬空 ORDER BY 500
+ */
 export interface ProjectBillMaterialQuery {
   pageNo: number
   pageSize: number
   projectId?: number | string
   searchMaterialName?: string
-  sortBy?: string | null
-  sortOrder?: 'asc' | 'desc'
+  sortBy?: ProjectBillMaterialSortBy | null
+  sortOrder?: ProjectBillMaterialSortOrder
 }
 
 /** 材料清单行（后端 dto/BillOfMaterial.java:12-21；旧 manageSubItem/BillOfMaterials.vue 明细/归总列） */

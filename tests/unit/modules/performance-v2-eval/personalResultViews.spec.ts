@@ -19,6 +19,8 @@ import * as perfApi from '@/api/performance-v2-eval'
 import { configurePermissionAccessor } from '@/core/permission'
 import PersonalResultView from '@/modules/performance-v2-eval/views/PersonalResultView.vue'
 import { usePersonalResult } from '@/modules/performance-v2-eval/composables/usePersonalResult'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
+import { createPreservedFailedResult } from './evalTestFixtures'
 
 type PersonalResultPage = ReturnType<typeof usePersonalResult>
 
@@ -40,15 +42,17 @@ let router: Router
 let permissions: string[]
 
 /** 发现项：2026-09（serverDefault）、2026-10 */
-const DISCOVER_DATA = {
+const DISCOVER_DATA: perfApi.PerfV2DiscoveryData = {
   items: [
     { periodType: 'MONTHLY', periodKey: '2026-09', label: '2026-09' },
     { periodType: 'MONTHLY', periodKey: '2026-10' }
   ],
-  serverDefault: { periodType: 'MONTHLY', periodKey: '2026-09' } as unknown
+  serverDefault: { periodType: 'MONTHLY', periodKey: '2026-09' }
 }
 
-function publishedRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function publishedRow(
+  overrides: Partial<perfApi.PersonalResultRow> = {}
+): perfApi.PersonalResultRow {
   return {
     resultId: 12,
     status: 'PUBLISHED_PENDING_CONFIRMATION',
@@ -69,22 +73,20 @@ function publishedRow(overrides: Record<string, unknown> = {}): Record<string, u
 
 function mockApis(
   options: {
-    currentResult?: Record<string, unknown> | null
-    discoverData?: Record<string, unknown>
+    currentResult?: perfApi.PersonalResultRow | null
+    discoverData?: perfApi.PerfV2DiscoveryData
   } = {}
 ) {
   const discoverSpy = vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue({
     code: 0,
     message: 'ok',
-    data: (options.discoverData || DISCOVER_DATA) as never
-  } as never)
+    data: options.discoverData || DISCOVER_DATA
+  })
   const getSpy = vi.spyOn(perfApi, 'getMyResult').mockResolvedValue({
     staffId: 7,
     period: { periodType: 'MONTHLY', periodKey: '2026-09' },
-    currentResult: (options.currentResult === undefined
-      ? publishedRow()
-      : options.currentResult) as never
-  } as never)
+    currentResult: options.currentResult === undefined ? publishedRow() : options.currentResult
+  })
   return { discoverSpy, getSpy }
 }
 
@@ -104,24 +106,26 @@ async function mountView(path = '/performance/my/result'): Promise<VueWrapper> {
 }
 
 /** usePersonalResult 挂载台：暴露 composable 全量返回面供编排断言 */
-const PersonalResultHarness = defineComponent({
-  name: 'PersonalResultHarness',
-  setup(_props, { expose }) {
-    const page = usePersonalResult()
-    expose({ page })
-    return () => h('div')
-  }
-})
-
 async function mountHarness(path = '/performance/my/result'): Promise<PersonalResultPage> {
   router = createRouter({ history: createMemoryHistory(), routes: personalResultTestRoutes })
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(PersonalResultHarness, {
+  let capturedPage: PersonalResultPage | null = null
+  const PersonalResultHarness = defineComponent({
+    name: 'PersonalResultHarness',
+    setup() {
+      capturedPage = usePersonalResult()
+      return () => h('div')
+    }
+  })
+  mount(PersonalResultHarness, {
     global: { plugins: [ElementPlus, createPinia(), router] }
   })
   await flushPromises()
-  return (wrapper.vm as unknown as { page: PersonalResultPage }).page
+  if (!capturedPage) {
+    throw new Error('PersonalResultHarness failed to capture usePersonalResult')
+  }
+  return capturedPage
 }
 
 beforeEach(() => {
@@ -132,10 +136,8 @@ beforeEach(() => {
     getPermissions: () => permissions,
     getMenuList: () => []
   })
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
   vi.spyOn(perfApi, 'generateIdempotencyKey').mockReturnValue('view-key-1')
 })
 
@@ -153,7 +155,7 @@ function mockObjectionsResolved(): void {
         }
       ]
     }
-  } as never)
+  })
 }
 
 /** 评分详情 form-view 成功应答（单用例按需 mock） */
@@ -217,7 +219,7 @@ function mockFormViewResolved(): void {
         }
       }
     ]
-  } as never)
+  })
 }
 
 describe('权限与页面门', () => {
@@ -232,11 +234,9 @@ describe('权限与页面门', () => {
   })
 
   it('周期发现被拒（PERF_FORBIDDEN）→ 页面固定文案「无权限访问个人考核结果周期」', async () => {
-    vi.spyOn(perfApi, 'discoverPeriods').mockRejectedValue({
-      code: -1,
-      message: 'backend',
-      data: { reasonCode: 'PERF_FORBIDDEN' }
-    } as never)
+    vi.spyOn(perfApi, 'discoverPeriods').mockRejectedValue(
+      createPreservedFailedResult('PERF_FORBIDDEN', 'backend')
+    )
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('无权限访问个人考核结果周期')
   })
@@ -322,13 +322,10 @@ describe('HISTORY 发现与三视图', () => {
   })
 
   it('PERF_EMPLOYEE_ASSESSMENT_DISABLED 是业务空态而非错误态', async () => {
-    mockApis()
-    const getSpy = perfApi.getMyResult as ReturnType<typeof vi.fn>
-    getSpy.mockRejectedValueOnce({
-      code: -1,
-      message: 'backend',
-      data: { reasonCode: 'PERF_EMPLOYEE_ASSESSMENT_DISABLED' }
-    } as never)
+    const { getSpy } = mockApis()
+    getSpy.mockRejectedValueOnce(
+      createPreservedFailedResult('PERF_EMPLOYEE_ASSESSMENT_DISABLED', 'backend')
+    )
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('本期员工考核未开启，暂无考核结果')
     expect(wrapper.findAll('.el-alert--error')).toHaveLength(0)
@@ -337,7 +334,7 @@ describe('HISTORY 发现与三视图', () => {
 
 describe('确认链与本人异议进度', () => {
   it('点击确认 → 确认弹窗 → confirmMyResult(resultId, 周期, resultRowVersion, key) → 原周期刷新', async () => {
-    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({} as never)
+    const confirmSpy = vi.spyOn(perfApi, 'confirmMyResult').mockResolvedValue({})
     const { getSpy } = mockApis()
     const wrapper = await mountView()
     await findButton(wrapper, '确认结果')!.trigger('click')
@@ -354,9 +351,7 @@ describe('确认链与本人异议进度', () => {
       'view-key-1'
     )
     // 刷新显式携带命令捕获的原周期（共初始 1 次 + 成功后 1 次）
-    expect(
-      getSpy.mock.calls.filter((call) => (call[0] as { periodKey: string }).periodKey === '2026-09')
-    ).toHaveLength(2)
+    expect(getSpy.mock.calls.filter((call) => call[0].periodKey === '2026-09')).toHaveLength(2)
     expect(ElMessage.success).toHaveBeenCalledWith('考核结果已确认')
   })
 
@@ -402,16 +397,22 @@ describe('评分详情弹窗', () => {
     // P0-1 防回归：验证自评与考核人两处 VFormJsonRenderer 挂载后均已接收 setFormData，真实输入控件内回填 '6.00'
     const inputValues = wrapper
       .findAll('input, textarea')
-      .map((el) => (el.element as HTMLInputElement | HTMLTextAreaElement).value)
+      .map((el) =>
+        el.element instanceof HTMLInputElement || el.element instanceof HTMLTextAreaElement
+          ? el.element.value
+          : ''
+      )
     expect(inputValues.filter((v) => v === '6.00')).toHaveLength(2)
   })
 })
 
 describe('周期切换与在途 veto（挂载台）', () => {
   it('写请求在途切换周期被 veto；放弃后切换成功并重置重载', async () => {
-    mockApis()
+    const { getSpy } = mockApis()
     // 确认请求永不落地 → confirmSubmitting 保持 true；点击 Promise 不等待
-    vi.spyOn(perfApi, 'confirmMyResult').mockReturnValue(new Promise(() => {}) as never)
+    vi.spyOn(perfApi, 'confirmMyResult').mockReturnValue(
+      new Promise<perfApi.PerfV2CommandData>(() => {})
+    )
     const page = await mountHarness()
     expect(page.selectedPeriod.periodKey).toBe('2026-09')
 
@@ -430,7 +431,6 @@ describe('周期切换与在途 veto（挂载台）', () => {
     page.handlePeriodSelectChange('MONTHLY|2026-10')
     await flushPromises()
     expect(page.selectedPeriod.periodKey).toBe('2026-10')
-    const getSpy = perfApi.getMyResult as ReturnType<typeof vi.fn>
     expect(getSpy).toHaveBeenLastCalledWith({ periodType: 'MONTHLY', periodKey: '2026-10' })
     // 重置后弹窗关闭、表单清空
     expect(page.formView.formView.visible).toBe(false)
@@ -442,7 +442,7 @@ describe('周期切换与在途 veto（挂载台）', () => {
       staffId: 7,
       period: { periodType: 'MONTHLY', periodKey: '2026-10' },
       currentResult: null
-    } as never)
+    })
     vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue({
       code: 0,
       message: 'ok',
@@ -450,14 +450,14 @@ describe('周期切换与在途 veto（挂载台）', () => {
         items: DISCOVER_DATA.items,
         serverDefault: null
       }
-    } as never)
+    })
     await mountView('/performance/my/result?periodType=MONTHLY&periodKey=2026-10')
     expect(getSpy).toHaveBeenCalledWith({ periodType: 'MONTHLY', periodKey: '2026-10' })
   })
 })
 
 /** 以指定 currentResult 行重挂视图 */
-async function mountWithRow(row: Record<string, unknown>): Promise<VueWrapper> {
+async function mountWithRow(row: perfApi.PersonalResultRow): Promise<VueWrapper> {
   mockApis({ currentResult: row })
   return mountView()
 }

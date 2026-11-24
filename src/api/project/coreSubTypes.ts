@@ -83,3 +83,23 @@ export interface ProjectBaseSubmitPayload {
   cyberBank?: string
   projectRemark?: string
 }
+
+/**
+ * 工程量材料清单允许排序字段（编译期严格枚举白名单）
+ * @security-debt(SEC-400) 对应 ProjectWorkItemsMapper.xml:98-106,135-143 仅允许三列，非白名单值会拼出悬空 ORDER BY 触发 HTTP 500（LI-187②）
+ */
+export type ProjectBillMaterialSortBy =
+  'quantityMaterial' | 'preTaxUnitPriceMaterial' | 'totalAmountMaterial'
+
+/**
+ * 工程量材料清单允许排序方向（编译期严格枚举白名单）
+ * @security-debt(SEC-400) 防御 ProjectWorkItemsMapper.xml:99-105,136-142 六处 ${sortOrder} SQL 注入
+ */
+export type ProjectBillMaterialSortOrder = 'ASC' | 'DESC'
+
+/** 工程量清单 Excel 上传响应（BillOfCostsExcelController.java:74-79） */
+export interface ProjectCostExcelUploadResult {
+  importedCount?: number
+  totalRowCount?: number
+  skippedRowCount?: number
+}

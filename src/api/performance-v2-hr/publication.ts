@@ -17,7 +17,8 @@
  * 绝不借用 PERF_PROGRESS_READ / PERF_RESULT_QUERY；发布组仅限本人冻结组。
  */
 import { httpClient } from '@/core/http'
-import type { ApiResult } from '@/types/api'
+import type { ApiResult, OaFailedResultData } from '@/types/api'
+import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
 
 /** 基址（旧 publicationApi.js:44 V2_BASE_PATH） */
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -74,10 +75,90 @@ export interface PublicationExecuteBody {
   previewAuthority: { ref: string }
 }
 
+/** GET /publications/group-candidates 响应 data（对齐 PerformanceV2PublicationDiscoveryOwner.java:135-141） */
+export interface PublicationGroupCandidatesData {
+  schemaVersion?: string
+  period?: PublicationPeriodIdentity | null
+  items?: Array<{ publisherGroupId?: number; publisherGroupName?: string }>
+}
+
+/** 就绪/预览受影响条目线结构（对齐 PerformanceV2PublicationAffectedSet.java:48-51） */
+export interface PublicationAffectedItemWire {
+  resultId?: number
+  staffId?: number
+  resultRowVersion?: number
+  publicationMode?: PublicationItemModeValue | string
+}
+
+/** GET /publication-groups/{groupId}/ready-set 响应 data（对齐 PerformanceV2PublicationDiscoveryOwner.java:70-77） */
+export interface PublicationReadySetData {
+  period?: PublicationPeriodIdentity | null
+  publisherGroupId?: number
+  publisherGroupVersion?: number | null
+  publishGroupRootVersion?: number
+  readySetVersion?: number
+  readySetHash?: string
+  items?: PublicationAffectedItemWire[]
+  publicationContractVersion?: string | null
+  publicationEnabled?: boolean | null
+}
+
+/** POST /publications/preview 响应 data（对齐 PerformanceV2PublicationPreviewOwner.java:109-172） */
+export interface PublicationPreviewData {
+  executable?: boolean
+  reasonCode?: string | null
+  publicationContractVersion?: string | null
+  scope?: { groupId?: number | null } | null
+  sourceVersions?: {
+    publishGroupRootVersion?: number | null
+    readySetVersion?: number | null
+    readySetHash?: string | null
+  } | null
+  items?: PublicationAffectedItemWire[]
+  affectedSetHash?: string | null
+  affectedCount?: number | null
+  previewAuthority?: {
+    ref?: string | null
+    action?: string | null
+    enterpriseId?: number | string | null
+    actorUserId?: number | string | null
+    actorStaffId?: number | string | null
+    period?: PublicationPeriodIdentity | null
+    requestHash?: string | null
+    versions?: string | null
+    affectedSetHash?: string | null
+    expiresAt?: string | null
+  } | null
+  safePostStateSummary?: {
+    selectedCount?: number
+    normalCount?: number
+    abnormalCount?: number
+    confirmationTaskCount?: number
+    inSiteOutboxCount?: number
+    statusAfter?: string
+  } | null
+}
+
+/** POST /publications 执行响应 data（对齐 PerformanceV2PublicationExecuteOwner.java:451-474） */
+export interface PublicationExecuteData {
+  committed?: boolean
+  publicationContractVersion?: string | null
+  publicationBatchId?: number | string | null
+  items?: Array<{
+    resultId?: number
+    resultVersion?: number
+    resultRowVersion?: number
+    status?: string
+    publishedByStaffId?: number
+    publishedAt?: string | null
+    confirmDeadline?: string | null
+  }>
+}
+
 /** 同步参数校验失败（旧 publicationApi.js:50-62 的 coded Error 形状） */
 class PublicationRequestError extends Error {
   readonly code: number
-  readonly data: { reasonCode: string; details: unknown[] }
+  readonly data: OaFailedResultData<string>
 
   constructor(reasonCode: string, message: string) {
     super(message)
@@ -121,7 +202,7 @@ export function generatePublicationIdempotencyKey(): string {
 }
 
 /** 统一取回完整 Result 信封（对齐旧 httpCall.request 成功语义） */
-async function requestEnvelope<T = unknown>(config: {
+async function requestEnvelope<T>(config: {
   method: 'GET' | 'POST'
   url: string
   params?: { entryClass?: string; periodType?: string; periodKey?: string }
@@ -147,14 +228,15 @@ async function requestEnvelope<T = unknown>(config: {
  * 发现当前可办理的考核周期（旧页面经 mixin 的 GET /periods/discover）。
  * query 仅在提供 entryClass / periodType 时发送（旧 schemeApi.js:40-45）；
  * 发布人身份 PERF_PUBLICATION_READ 由后端按 token 判定。
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export function discoverPublicationPeriods(
   params?: PublicationDiscoverParams
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<PeriodDiscoveryData>> {
   const query: { entryClass?: string; periodType?: string } = {}
   if (params && params.entryClass) query.entryClass = params.entryClass
   if (params && params.periodType) query.periodType = params.periodType
-  return requestEnvelope({
+  return requestEnvelope<PeriodDiscoveryData>({
     method: 'GET',
     url: V2_BASE_PATH + '/periods/discover',
     params: Object.keys(query).length ? query : undefined
@@ -164,16 +246,17 @@ export function discoverPublicationPeriods(
 /**
  * 列出本人当期发布组候选。
  * GET /publications/group-candidates，query periodType/periodKey（旧 :100-117）。
+ * @backend-debt(BD-689) PerformanceV2PublicationController.java:113-126 返回无类型 Map 投影
  */
 export function getPublicationGroupCandidates(
   period: PublicationPeriodIdentity
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<PublicationGroupCandidatesData>> {
   assertPeriodIdentity(
     period,
     'PERF_PERIOD_REQUIRED',
     '发布候选查询需要显式考核周期 (periodType, periodKey)'
   )
-  return requestEnvelope({
+  return requestEnvelope<PublicationGroupCandidatesData>({
     method: 'GET',
     url: V2_BASE_PATH + '/publications/group-candidates',
     params: { periodType: period.periodType, periodKey: period.periodKey }
@@ -184,11 +267,12 @@ export function getPublicationGroupCandidates(
  * 加载本人冻结组的就绪结果集。
  * GET /publication-groups/{groupId}/ready-set（旧 :132-151）；groupId 仅接受
  * 正整数本人发布组标识，非正整数按 PERF_CROSS_GROUP_PUBLISH 同步拒绝。
+ * @backend-debt(BD-689) PerformanceV2PublicationController.java:87-101 路径前缀与 /publications/* 分裂且含 COMPAT 能力协商字段
  */
 export function getPublicationReadySet(
   period: PublicationPeriodIdentity,
   publisherGroupId: number
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<PublicationReadySetData>> {
   assertPeriodIdentity(
     period,
     'PERF_PERIOD_REQUIRED',
@@ -200,7 +284,7 @@ export function getPublicationReadySet(
       '发布组无效：groupId 只能是正整数的本人发布组标识，不得发送 0、负值或省略'
     )
   }
-  return requestEnvelope({
+  return requestEnvelope<PublicationReadySetData>({
     method: 'GET',
     url: V2_BASE_PATH + '/publication-groups/' + publisherGroupId + '/ready-set',
     params: { periodType: period.periodType, periodKey: period.periodKey }
@@ -210,9 +294,13 @@ export function getPublicationReadySet(
 /**
  * 预览一次原子发布命令。
  * POST /publications/preview（旧 :165-173）：严禁携带 Idempotency-Key。
+ * @backend-debt(BD-686) PerformanceV2PublicationController.java:129-145 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
+ * @backend-debt(BD-689) 返动态 Map 投影，由消费侧校验 publicationContractVersion 与 previewAuthority
  */
-export function previewPublication(body: PublicationPreviewBody): Promise<ApiResult<unknown>> {
-  return requestEnvelope({
+export function previewPublication(
+  body: PublicationPreviewBody
+): Promise<ApiResult<PublicationPreviewData>> {
+  return requestEnvelope<PublicationPreviewData>({
     method: 'POST',
     url: V2_BASE_PATH + '/publications/preview',
     data: body
@@ -224,13 +312,14 @@ export function previewPublication(body: PublicationPreviewBody): Promise<ApiRes
  * POST /publications（旧 :183-193）：请求头携带 Idempotency-Key；
  * 同一逻辑命令重放必须复用同一 key（unknownCommand 冻结重试路径），
  * 未提供时在 api 层生成（幂等键注入收口于本层）。
+ * @backend-debt(BD-686) PerformanceV2PublicationController.java:148-165 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
  */
 export function executePublication(
   body: PublicationExecuteBody,
   idempotencyKey?: string
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<PublicationExecuteData>> {
   const key = idempotencyKey || generatePublicationIdempotencyKey()
-  return requestEnvelope({
+  return requestEnvelope<PublicationExecuteData>({
     method: 'POST',
     url: V2_BASE_PATH + '/publications',
     data: body,

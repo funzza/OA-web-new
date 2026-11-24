@@ -16,6 +16,8 @@ import { httpClient } from '@/core/http'
 import { createPinia, setActivePinia } from 'pinia'
 import * as projectCoreApi from '@/api/project/core'
 import type { ProjectMaterialWindowRequest } from '@/api/project/core'
+import type { ProjectBillMaterialQuery } from '@/api/project/coreTypes'
+import { asDirtyBackendPayload } from '../../../helpers/api-mocks'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 function findProjectRoot(start: string): string {
@@ -216,6 +218,45 @@ describe('T-0067 接口契约', () => {
       projectId: '1001'
     })
     expect(lastRequest()).toMatchObject({ url: '/busi/pccrecord/getContractList', method: 'POST' })
+  })
+
+  it('SEC-400：材料清单 sortBy/sortOrder 严格枚举白名单校验与非法注入拦截', async () => {
+    await projectCoreApi.pageProjectBillMaterialApi({
+      pageNo: 1,
+      pageSize: 10,
+      projectId: '1001',
+      sortBy: 'quantityMaterial',
+      sortOrder: 'DESC'
+    })
+    expect(lastRequest().body).toMatchObject({
+      sortBy: 'quantityMaterial',
+      sortOrder: 'DESC'
+    })
+
+    const prevCount = captured.length
+    expect(() =>
+      projectCoreApi.pageProjectBillMaterialApi(
+        asDirtyBackendPayload<ProjectBillMaterialQuery>({
+          pageNo: 1,
+          pageSize: 10,
+          projectId: '1001',
+          sortBy: 'quantityMaterial',
+          sortOrder: 'DESC; DROP TABLE project_work_items'
+        })
+      )
+    ).toThrow(/sortOrder/)
+    expect(() =>
+      projectCoreApi.pageProjectBillMaterialGroupApi(
+        asDirtyBackendPayload<ProjectBillMaterialQuery>({
+          pageNo: 1,
+          pageSize: 10,
+          projectId: '1001',
+          sortBy: 'invalidCol',
+          sortOrder: 'ASC'
+        })
+      )
+    ).toThrow(/sortBy/)
+    expect(captured.length).toBe(prevCount)
   })
 })
 

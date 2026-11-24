@@ -14,6 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import {
   applyStayRowToForm,
   buildStayRptQuery,
@@ -71,9 +72,8 @@ function mockPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   mockPage()
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
 })
 
 afterEach(() => {
@@ -109,11 +109,7 @@ describe('buildStayRptQuery 查询体（旧④:136-142,432-434）', () => {
 
 describe('decorateStayRptRows 列表装饰（旧④:436-446）', () => {
   it('ordNum=前端序号；inOutStay 严格 1→入宿 / 0→退宿，其余空串', () => {
-    const rows = decorateStayRptRows([
-      { inOutStay: 1 },
-      { inOutStay: 0 },
-      { inOutStay: '1' as unknown as number }
-    ])
+    const rows = decorateStayRptRows([{ inOutStay: 1 }, { inOutStay: 0 }, { inOutStay: '1' }])
     expect(rows.map((row) => row.ordNum)).toEqual([1, 2, 3])
     expect(rows.map((row) => row.inOutStayName)).toEqual(['入宿', '退宿', ''])
   })
@@ -334,7 +330,7 @@ describe('StatAdministrativeView 入退宿台账 mount 冒烟', () => {
     expect(apiMocks.saveStayRptApi).not.toHaveBeenCalled()
 
     // 补齐必填（直接改 reactive form prop）后保存走 save 分支
-    const form = dialog.props('form') as unknown as Record<string, unknown>
+    const form = dialog.props('form')
     form.inOutStay = 1
     form.sex = 0
     form.stayDate = '2026-03-01'
@@ -371,7 +367,7 @@ describe('StatAdministrativeView 入退宿台账 mount 冒烟', () => {
     await flushPromises()
     dialog = wrapper.findComponent(AdministrativeStayDialog)
     expect(dialog.props('title')).toBe('修改员工合同信息')
-    const form = dialog.props('form') as unknown as Record<string, unknown>
+    const form = dialog.props('form')
     expect(form.seqId).toBe(5)
     expect(form.stayPerson).toBe('张三')
 
@@ -397,7 +393,7 @@ describe('StatAdministrativeView 入退宿台账 mount 冒烟', () => {
     await flushPromises()
     const dialog = wrapper.findComponent(AdministrativeStayDialog)
     expect(dialog.props('title')).toBe('修改员工合同信息')
-    const form = dialog.props('form') as unknown as Record<string, unknown>
+    const form = dialog.props('form')
     expect(form.seqId).toBe(5)
     form.sex = 1
     await findButton(wrapper, '确定')?.trigger('click')

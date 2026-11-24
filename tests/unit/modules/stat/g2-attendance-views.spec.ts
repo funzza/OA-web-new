@@ -86,11 +86,11 @@ beforeEach(() => {
         clockReason: '漏打卡',
         applyDate: '2026-11-03 00:00:00'
       }
-    ]) as never
+    ])
   )
-  vi.mocked(attenAllegeStatTrendApi).mockResolvedValue([{ xAxis: '2026-11', yAxis: 2 }] as never)
-  vi.mocked(attenAllegeStatTimesApi).mockResolvedValue([{ orgName: '工程部', times: 2 }] as never)
-  vi.mocked(exportAttenAllegeApi).mockResolvedValue({ filename: 'x.xlsx' } as never)
+  vi.mocked(attenAllegeStatTrendApi).mockResolvedValue([{ xAxis: '2026-11', yAxis: 2 }])
+  vi.mocked(attenAllegeStatTimesApi).mockResolvedValue([{ orgName: '工程部', times: 2 }])
+  vi.mocked(exportAttenAllegeApi).mockResolvedValue({ filename: 'x.xlsx' })
   vi.mocked(pageHolidayApi).mockResolvedValue(
     pageOf([
       {
@@ -103,14 +103,12 @@ beforeEach(() => {
         totalDays: 3,
         applyDate: '2026-10-28 00:00:00'
       }
-    ]) as never
+    ])
   )
   vi.mocked(holidayStatTrendApi).mockResolvedValue([
     { xAxis: '2026-11', yAxisTimes: 1, yAxisTotalDays: 3 }
-  ] as never)
-  vi.mocked(holidayStatApi).mockResolvedValue([
-    { holidayTypeName: '年假', times: 1, totalDays: 3 }
-  ] as never)
+  ])
+  vi.mocked(holidayStatApi).mockResolvedValue([{ holidayTypeName: '年假', times: 1, totalDays: 3 }])
   vi.mocked(pageOvertimeApi).mockResolvedValue(
     pageOf([
       {
@@ -123,12 +121,12 @@ beforeEach(() => {
         workHours: 3.5,
         applyDate: '2026-11-05 00:00:00'
       }
-    ]) as never
+    ])
   )
   vi.mocked(overtimeStatApi).mockResolvedValue(
-    pageOf([{ applyManName: '王五', orgName: '市场部', times: 4, totalHours: 12 }]) as never
+    pageOf([{ applyManName: '王五', orgName: '市场部', times: 4, totalHours: 12 }])
   )
-  vi.mocked(exportOvertimeDetailApi).mockResolvedValue({ filename: 'x.xlsx' } as never)
+  vi.mocked(exportOvertimeDetailApi).mockResolvedValue({ filename: 'x.xlsx' })
   vi.mocked(pageOutApi).mockResolvedValue(
     pageOf([
       {
@@ -140,12 +138,12 @@ beforeEach(() => {
         totalHours: 8,
         applyDate: '2026-11-06 00:00:00'
       }
-    ]) as never
+    ])
   )
   vi.mocked(outStatApi).mockResolvedValue(
-    pageOf([{ applyManName: '赵六', orgName: '工程部', times: 2, sumTotalHours: 16 }]) as never
+    pageOf([{ applyManName: '赵六', orgName: '工程部', times: 2, sumTotalHours: 16 }])
   )
-  vi.mocked(exportOutApi).mockResolvedValue({ filename: 'x.xlsx' } as never)
+  vi.mocked(exportOutApi).mockResolvedValue({ filename: 'x.xlsx' })
   vi.mocked(pageTripApi).mockResolvedValue({
     pageInfo: pageOf([
       {
@@ -161,8 +159,8 @@ beforeEach(() => {
       }
     ]),
     sumTotalDays: 12
-  } as never)
-  vi.mocked(exportTripApi).mockResolvedValue({ filename: 'x.xlsx' } as never)
+  })
+  vi.mocked(exportTripApi).mockResolvedValue({ filename: 'x.xlsx' })
 })
 
 afterEach(() => {
@@ -201,7 +199,7 @@ describe('考勤异常统计（StatAttenAllegeView，旧 attenAllege/Index.vue�
   })
 
   it('空态隐藏分页且 StatFilterCard 启用 inline 布局（W3-09 P1-1/P1-4）', async () => {
-    vi.mocked(pageAttenAllegeApi).mockResolvedValueOnce(pageOf([], 0) as never)
+    vi.mocked(pageAttenAllegeApi).mockResolvedValueOnce(pageOf([], 0))
     const wrapper = mount(StatAttenAllegeView, mountOptions)
     await flushPromises()
     expect(wrapper.find('.stat-filter-form.el-form--inline').exists()).toBe(true)
@@ -339,7 +337,7 @@ describe('外出统计（StatOutView，旧 out/Index.vue）', () => {
     expect(wrapper.find('.el-pagination__sizes').exists()).toBe(false)
     wrapper.unmount()
 
-    vi.mocked(pageOutApi).mockResolvedValueOnce(pageOf([], 0) as never)
+    vi.mocked(pageOutApi).mockResolvedValueOnce(pageOf([], 0))
     const emptyWrapper = mount(StatOutView, mountOptions)
     await flushPromises()
     expect(emptyWrapper.find('.el-pagination').exists()).toBe(false)

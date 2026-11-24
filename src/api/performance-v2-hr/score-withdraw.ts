@@ -22,6 +22,8 @@
 
 import { BusinessError, http } from '@/core/http'
 import type { OaRequestConfig } from '@/core/http'
+import { isOaFailedResult, type OaFailedResultData } from '@/types/api'
+import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
 
 const V2_BASE_PATH = '/performance/appraisal/v2'
 
@@ -163,6 +165,21 @@ export interface ScoreWithdrawExecuteBody {
   previewAuthority: { ref: string }
 }
 
+/** POST /scores/withdraw 执行响应 data 投影（对齐 PerformanceV2ScoreWithdrawalProjection.java:86-100） */
+export interface ScoreWithdrawExecuteData {
+  committed?: boolean
+  scope?: ScoreWithdrawScope | string
+  scopeRoot?: { id?: number; version?: number } | null
+  affectedSetHash?: string | null
+  items?: Array<{
+    staffId?: number
+    scoreCopyId?: number
+    previousVersion?: number
+    status?: string
+  }>
+  formStatus?: string | null
+}
+
 /** 传输结果未知时冻结保留的原命令（含原 body 与原 Idempotency-Key，同键重放） */
 export interface UnknownWithdrawCommand {
   action: 'execute'
@@ -182,7 +199,7 @@ function selectorInvalidError(message?: string): Error {
   const error = new Error(
     message ||
       '撤回选择无效：必须提供恰一正整数的 scoreCopyId、submissionBatchId 或 staffId，不得发送 0、负值或遗漏全部选择器'
-  ) as Error & { code: number; data: { reasonCode: string; details: unknown[] } }
+  ) as Error & { code: number; data: OaFailedResultData<string> }
   error.code = -1
   error.data = { reasonCode: 'PERF_WITHDRAW_SELECTOR_INVALID', details: [] }
   return error
@@ -195,8 +212,11 @@ function selectorInvalidError(message?: string): Error {
  */
 function unwrapRejection(error: unknown): unknown {
   if (error instanceof BusinessError) {
-    const raw = error.raw as { code?: unknown } | null
     const isHttpStatus = error.code >= 100 && error.code < 600
+    if (!isHttpStatus && isOaFailedResult(error.raw)) {
+      return error.raw
+    }
+    const raw = error.raw as { code?: unknown } | null
     if (!isHttpStatus && raw && typeof raw === 'object' && typeof raw.code === 'number') {
       return raw
     }
@@ -234,13 +254,14 @@ export function generateScoreWithdrawIdempotencyKey(): string {
  * 周期发现（本页经共享 usePeriodDiscovery 注入，entryClass=HANDLING）。
  * GET /performance/appraisal/v2/periods/discover
  * 返回 { data } 信封形状：共享 parsePeriodDiscovery 读取 result.data。
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export async function discoverScoreWithdrawPeriods(
   params?: DiscoverScoreWithdrawPeriodsParams
-): Promise<{ data: unknown }> {
+): Promise<{ data: PeriodDiscoveryData }> {
   // 旧契约（schemeApi.js:39-55）：preserveResultError + showError:false，发现失败仅由
   // 页面展示一次、不弹全局提示；经统一出口剥壳，权限/周期类 reasonCode 可被页面谓词分类。
-  const result = await requestPreserving<unknown>({
+  const result = await requestPreserving<PeriodDiscoveryData>({
     method: 'GET',
     url: `${V2_BASE_PATH}/periods/discover`,
     params,
@@ -271,6 +292,7 @@ export interface ScoreWithdrawSelectorCandidate extends ScoreWithdrawLookupSelec
  * 所选周期必须来自周期发现；恰一冻结筛选：ONE_COPY→scoreCopyId、
  * BATCH_BY_EVALUATOR→submissionBatchId、WHOLE_EMPLOYEE→staffId。
  * 遗漏全部筛选、0/负数全量请求与 evaluatorId 批次猜测均在客户端拒绝、绝不发出。
+ * @backend-debt(BD-690) PerformanceV2ScoreWithdrawalController.java:63-78 多态单目标选择器返无类型 Map 投影
  */
 export async function getScoreWithdrawalTarget(
   period: ScoreWithdrawPeriod | null,
@@ -340,6 +362,7 @@ function wrapPreviewBody(
  * 预览一次版本化人事评分撤回。
  * POST /performance/appraisal/v2/scores/withdraw/preview
  * 绝不发送 Idempotency-Key；请求体恰为 { commandDraft }。
+ * @backend-debt(BD-686) PerformanceV2ScoreWithdrawalController.java:80-92 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
  */
 export function previewScoreWithdraw(
   commandDraftOrBody: ScoreWithdrawCommandDraft | ScoreWithdrawPreviewBody
@@ -357,13 +380,14 @@ export function previewScoreWithdraw(
  * 执行一次版本化人事评分撤回。
  * POST /performance/appraisal/v2/scores/withdraw
  * 请求头注入 Idempotency-Key（缺省时本层生成；同键重放由页面保留原键传入）。
+ * @backend-debt(BD-686) PerformanceV2ScoreWithdrawalController.java:94-107 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
  */
 export function executeScoreWithdraw(
   body: ScoreWithdrawExecuteBody,
   idempotencyKey?: string
-): Promise<unknown> {
+): Promise<ScoreWithdrawExecuteData> {
   const key = idempotencyKey || generateScoreWithdrawIdempotencyKey()
-  return requestPreserving<unknown>({
+  return requestPreserving<ScoreWithdrawExecuteData>({
     method: 'POST',
     url: `${V2_BASE_PATH}/scores/withdraw`,
     data: body,

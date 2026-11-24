@@ -69,6 +69,10 @@ export function getTemplatePreset(presetId: number | string): Promise<TemplatePr
  * 路径：POST /performance/appraisal/v2/template-presets
  * 对照旧 templatePresetApi.js:92-102。体恰为 `{name, templateDocument}`：
  * 无周期、无 expectedVersion（后端一事务建根 + 首个 gated 版本 + active 指针）。
+ * @backend-debt(BD-650) PerformanceV2TemplatePresetController.java:105-116 原始 byte[] 接收大型模板文档缺体积上限（BD-002）
+ * @backend-debt(BD-652) VForm JSON Schema 含静态文本与富提示节点，渲染侧禁裸 v-html
+ * @security-debt(SEC-650) 缺失单端点模板 JSON 字节上限与嵌套深度限制
+ * @security-debt(SEC-651) 模板预设文档描述字段需严防跨端存储型 XSS
  */
 export function createTemplatePreset(
   body: TemplatePresetCreateBody,
@@ -90,6 +94,9 @@ export function createTemplatePreset(
  * 路径：PUT /performance/appraisal/v2/template-presets/{presetId}
  * 对照旧 templatePresetApi.js:121-131。体恰为
  * `{expectedVersion, name, templateDocument}`；仅 ENABLED 预设可更新。
+ * @backend-debt(BD-650) PerformanceV2TemplatePresetController.java:120-132 原始 byte[] 接收载荷缺体积上限
+ * @security-debt(SEC-650) 缺失单端点模板 JSON 字节上限
+ * @security-debt(SEC-651) 模板预设文档需防跨端存储型 XSS
  */
 export function updateTemplatePreset(
   presetId: number | string,

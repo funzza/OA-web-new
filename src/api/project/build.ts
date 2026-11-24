@@ -79,15 +79,23 @@ export interface BuildProjectPageResult {
 /**
  * 获取项目登记人列表
  * 对照旧前端 BuildModal.vue:157，GET /project/build/listRegistrant
+ *
+ * @backend-debt(BD-455) BuildProjectController.listRegistrant 缺权限注解且直返 Map<String,String>
+ * @security-debt(SEC-451) BuildProjectController 查询与统计接口缺失权限注解
  */
-export function listBuildRegistrantApi() {
+export function listBuildRegistrantApi(): Promise<BuildRegistrantItem[]> {
   return http.get<BuildRegistrantItem[]>('/project/build/listRegistrant')
 }
 
 /**
  * 分页查询在建项目
  * 对照旧前端 BuildModal.vue:175，POST /project/build/page
+ *
+ * @backend-debt(BD-455) POST /project/build/page 允许客户端传入非空 entId 覆盖会话租户，且逗号拆分 projectCates 与 Map 弱分页
+ * @security-debt(SEC-451) BuildProjectController.pageProject 0 权限注解且可跨租户指定 entId 查询
  */
-export function pageBuildProjectApi(params: BuildProjectQueryParams) {
+export function pageBuildProjectApi(
+  params: BuildProjectQueryParams
+): Promise<BuildProjectPageResult> {
   return http.post<BuildProjectPageResult>('/project/build/page', params)
 }

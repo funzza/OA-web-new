@@ -36,6 +36,7 @@ function periodParams(period: DepartmentPeriodQuery | null): DepartmentPeriodQue
  * 路径：GET /performance/appraisal/v2/mutual-relations?periodType&periodKey
  * 对照旧 mutualRelationApi.js:37-47。响应携带权威参与方集合、完整关系项、
  * 全局完整性与关系根 version（无根首建态 version=0）。
+ * @backend-debt(BD-654) PerformanceV2MutualRelationController.java:49-65 业务拒绝走 HTTP 200 非 0 code（BD-002）
  */
 export function getMutualRelations(
   period: DepartmentPeriodQuery | null
@@ -54,6 +55,8 @@ export function getMutualRelations(
  * 路径：PUT /performance/appraisal/v2/mutual-relations
  * 对照旧 mutualRelationApi.js:64-74。body 必须含 period/relations（完整
  * 有序对集合）/expectedVersion（关系根版本，首建 0）。
+ * @backend-debt(BD-650) PerformanceV2MutualRelationController.java:69-82 原始 byte[] 接收载荷缺体积上限（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function saveMutualRelations(
   body: MutualRelationsSaveBody,

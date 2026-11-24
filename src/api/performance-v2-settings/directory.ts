@@ -21,6 +21,7 @@ import type { OrgDetail, OrgTreeNode, StaffCandidatesData, StaffCandidatesQuery 
  * 读取组织树
  * 路径：GET /sm/org/tree
  * 对照旧 directoryApi.js:9-13（旧实现以空对象 {} 作为 query 发起）。
+ * @backend-debt(BD-653) 耦合旧 OA SysOrgController.java:128-138 单根对象非数组且空集返 ""（BD-001/BD-007）
  */
 export function getOrganizationTree(): Promise<OrgTreeNode | OrgTreeNode[] | null> {
   return http.request<OrgTreeNode | OrgTreeNode[] | null>({
@@ -34,6 +35,7 @@ export function getOrganizationTree(): Promise<OrgTreeNode | OrgTreeNode[] | nul
  * 读取组织详情
  * 路径：GET /sm/org/info?orgId={orgId}
  * 对照旧 directoryApi.js:15-19。
+ * @backend-debt(BD-653) 耦合旧 OA SysOrgController.java:151-154 未纳入 V2 统一权限与租户守卫
  */
 export function getOrganizationDetail(orgId: number | string): Promise<OrgDetail | null> {
   return http.request<OrgDetail | null>({
@@ -50,6 +52,7 @@ export function getOrganizationDetail(orgId: number | string): Promise<OrgDetail
  * state:1、deleteMark:0、valid:0、hasUser:true 四项过滤由本层固定注入
  * （口径与旧代码逐项一致），默认 pageNo=1、pageSize=8、staffName=''。
  * data 为空时以 `{ list: [], total: 0 }` 兜底（旧 directoryApi.js:33）。
+ * @backend-debt(BD-653) 耦合旧 OA StaffHandler.java:72-88 宽表分页接口且固定携带冗余 valid:0 参数
  */
 export function listStaffCandidates(params?: StaffCandidatesQuery): Promise<StaffCandidatesData> {
   const request = {

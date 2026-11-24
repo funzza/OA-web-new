@@ -22,8 +22,13 @@ export interface DiscoverPeriodsQuery {
  * 周期发现：企业范围内周期元数据，返回 data.items + data.serverDefault，
  * 无游标/分页，空结果即显式空态，绝不猜测当前月/季。
  * 路径：GET /performance/appraisal/v2/periods/discover
+ * 后端定位：PerformanceV2CycleController.java:74-103；PerformanceV2DiscoverPayload.java:13-120
  * 依据：旧 schemeApi.js:39-56（discoverPeriods）——无参调用省略 entryClass
  * （后端 COMPAT 联合负载），未知键（如过期游标）不发送。
+ *
+ * @backend-debt(BD-001) 后端 Jackson2Object 全局将 null 转为 ""，本端点仅在 PerformanceV2DiscoverPayload.java:77,114 局部覆写 serverDefault 与 item.version 的 null 序列化器，其余可空元数据仍受空串污染。
+ * @backend-debt(BD-007) 未传 entryClass 时静默退回旧版 COMPAT 联合响应语义，且与前端剥壳口径存在信封回包桥接。
+ * @backend-debt(BD-671) GET /periods/discover 为规避全局 Jackson2Object 空串化在单端点打补丁，并保留 COMPAT 过渡分支。
  *
  * 回包口径：旧适配器成功 resolve 完整 Result；新 core http 成功路径解包
  * Result.data（src/core/http/instance.ts:228），而 T-0035 usePeriodDiscovery

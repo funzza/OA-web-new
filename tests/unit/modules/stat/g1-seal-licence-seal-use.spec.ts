@@ -13,7 +13,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import ElementPlus, { ElMessage } from 'element-plus'
+import ElementPlus from 'element-plus'
+import { mockElMessage } from '../../../helpers'
 import {
   buildSealUseExportParams,
   buildSealUseOrgPieOption,
@@ -115,7 +116,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockFullChain()
   vi.stubGlobal('ResizeObserver', ResizeObserverStub)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
+  mockElMessage()
 })
 
 afterEach(() => {

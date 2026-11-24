@@ -24,6 +24,7 @@
  * 调用方直接消费 data（页面解析函数按解包后形状校验，规则不变）。
  */
 import { http, BusinessError } from '@/core/http'
+import { extractOaFailedResult, type OaFailedResultData } from '@/types/api'
 import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
 
 /** v2 基址（旧 resultQueryApi.js:19） */
@@ -158,7 +159,7 @@ export interface PeriodDiscoverEnvelope {
 /** 客户端拒绝错误（旧 refuse*Error 形状：Error + code=-1 + data.reasonCode） */
 export interface ResultQueryRefusalError extends Error {
   code: number
-  data: { reasonCode: string; details: unknown[] }
+  data: OaFailedResultData<string>
 }
 
 function isPositiveInteger(value: unknown): value is number {
@@ -175,6 +176,10 @@ function refuseResultQueryError(message: string): ResultQueryRefusalError {
 
 /** 剥壳 BusinessError 回旧 preserveResultError 的原始 Result 形状再抛出 */
 function rejectAsPreservedResult(error: unknown): unknown {
+  const failed = extractOaFailedResult(error)
+  if (failed) {
+    return failed
+  }
   if (error instanceof BusinessError) {
     return error.raw ?? error
   }
@@ -206,6 +211,7 @@ interface ResultQueryRequestParams {
  * 失败 Result 保留（preserveResultError + 不弹全局提示），由页面
  * retryDiscovery 做 reason 分类与中文文案映射；成功把已解包 data 装回
  * envelope 形状（usePeriodDiscovery.parsePeriodDiscovery 读 result.data）。
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export async function discoverResultQueryPeriodsApi(
   params?: DiscoverResultQueryPeriodsParams
@@ -229,6 +235,7 @@ export async function discoverResultQueryPeriodsApi(
  * 选择器；0/负数客户端拒绝绝不发送。grade 是精确等级串，trim 后非空才发；
  * sort 仅接受冻结枚举且 DEFAULT 以省略参数表达；筛选与排序全部由后端在
  * 授权全集上完成后分页，本模块绝不缩小到当前页。
+ * @backend-debt(BD-690) PerformanceV2ResultQueryController.java:60-84 返动态投影且部门联动含互评冗余键须消费侧白名单剥离
  */
 export async function listResultQueryResultsApi(
   period: ResultQueryPeriod | null,
@@ -295,6 +302,7 @@ export async function listResultQueryResultsApi(
  * 路径：GET /performance/appraisal/v2/results/{resultId}
  * 仅正整数 resultId 走路径，无周期/actor/员工/机构参数——绝不接受手工
  * 键入的标识绕过列表授权（旧 resultQueryApi.js:155-166）。
+ * @backend-debt(BD-690) PerformanceV2ResultQueryController.java:86-95 返动态投影须消费侧白名单剥离
  */
 export async function getResultQueryDetailApi(resultId: number): Promise<ResultQueryDetailData> {
   if (!isPositiveInteger(resultId)) {

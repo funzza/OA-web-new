@@ -12,7 +12,7 @@
  */
 
 import { downloadAndSaveBlob, http } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 import type { StatDateRangeFields, StatPageFields, StatTrendBase } from './types'
 
 /* ==================== 类型：公章/项目章使用统计 ==================== */
@@ -147,8 +147,9 @@ export interface LicenceBackStatItem {
 /**
  * 证照返还统计分页响应（后端 `rs = {pageInfo, sumFee, sumDays}`；
  * `sumFee/sumDays` 汇总旧展示被注释不迁移，但仍随响应返回，故保留字段声明）
+ * @backend-debt(BD-601) 异构外包信封 { pageInfo, sumFee, sumDays } 且空集触发 sum.isEmpty() NPE（LI-186）
  */
-export interface LicenceBackPageResult extends PageResult<LicenceBackStatItem> {
+export interface LicenceBackPageResult extends Partial<PageResult<LicenceBackStatItem>> {
   pageInfo: PageResult<LicenceBackStatItem>
   /** 总费用汇总 */
   sumFee?: number | string
@@ -256,6 +257,8 @@ export interface StayRptSavePayload {
  * 公章/项目章使用统计明细分页
  * 路径：POST /rpt/sealUse/pageSealUse（契约 #1；两页共用，仅 param.wfCode 区分）
  * 对照旧 store:17-21、projectSealUse/Index.vue:321-323；响应 res.data 为分页对象
+ * @backend-debt(BD-603) 纯读明细分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) SealUseRptController.pageSealUse 缺失 @RequiresPermissions
  */
 export function pageSealUseApi(params: SealUseStatParams): Promise<PageResult<SealUseStatItem>> {
   return http.post<PageResult<SealUseStatItem>>('/rpt/sealUse/pageSealUse', params)
@@ -265,6 +268,8 @@ export function pageSealUseApi(params: SealUseStatParams): Promise<PageResult<Se
  * 用章次数统计（一鱼两吃：statType=1 按部门取 orgName/times，=2 按公章取 sealName/times）
  * 路径：POST /rpt/sealUse/statTimes（契约 #3）
  * 对照旧 store:24-28、projectSealUse/Index.vue:334-348；响应 res.data.list 为占比数据
+ * @backend-debt(BD-603) 同类占比接口在 PageInfo（本端点）与裸 List 间结构分裂
+ * @security-debt(SEC-601) SealUseRptController.statTimes 缺失 @RequiresPermissions
  */
 export function sealStatTimesApi(params: SealUseStatParams): Promise<PageResult<SealUseTimesItem>> {
   return http.post<PageResult<SealUseTimesItem>>('/rpt/sealUse/statTimes', params)
@@ -274,6 +279,8 @@ export function sealStatTimesApi(params: SealUseStatParams): Promise<PageResult<
  * 用章申请走势
  * 路径：POST /rpt/sealUse/statTrend（契约 #2）
  * 对照旧 store:31-35；响应 res.data 数组 `{xAxis, yAxis}`
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（经 BD-001 序列化为 ""，消费侧须 Array.isArray 归一）
+ * @security-debt(SEC-601) SealUseRptController.statTrend 缺失 @RequiresPermissions
  */
 export function sealStatTrendApi(params: SealUseStatParams): Promise<SealUseTrendItem[]> {
   return http.post<SealUseTrendItem[]>('/rpt/sealUse/statTrend', params)
@@ -284,6 +291,7 @@ export function sealStatTrendApi(params: SealUseStatParams): Promise<SealUseTren
  * 路径：GET /rpt/sealUse/export（契约 #10）
  * 对照旧 projectSealUse/Index.vue:377-387、sealUse/Index.vue:383（旧 window.open 直拼
  * ?token=）；LI-118② 改 Blob 鉴权下载，参数集与旧逐键拼接一致（含 wfCode、空值键）
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportSealUseApi(
   params: SealUseStatParams,
@@ -297,6 +305,8 @@ export function exportSealUseApi(
  * 路径：POST /rpt/licenceBack/pageLicenceBack（契约 #4）
  * 对照旧 store:172-176、licenceBack/Index.vue:381-384；注意响应取值路径特殊：
  * `res.data.pageInfo` 为分页对象（sum=res.data 的汇总展示旧被注释，不迁移）
+ * @backend-debt(BD-601) LicenceBackRpt.java:56 空结果集触发 sum.isEmpty() NPE（LI-186）且返异构 { pageInfo, sumFee, sumDays }
+ * @security-debt(SEC-601) LicenceBackRpt.pageLicenceBack 缺失 @RequiresPermissions
  */
 export function pageLicenceBackApi(params: LicenceBackStatParams): Promise<LicenceBackPageResult> {
   return http.post<LicenceBackPageResult>('/rpt/licenceBack/pageLicenceBack', params)
@@ -306,6 +316,7 @@ export function pageLicenceBackApi(params: LicenceBackStatParams): Promise<Licen
  * 证照返还统计导出
  * 路径：GET /rpt/licenceBack/export（契约 #11）
  * 对照旧 licenceBack/Index.vue:452-460；参数含动态 cateId（含「全部」根节点 '0'）
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportLicenceBackApi(
   params: LicenceBackStatParams,
@@ -318,6 +329,8 @@ export function exportLicenceBackApi(
  * 入退宿统计分页（旧页直调 httpCall，本卡收敛进 src/api/，D18 零直调 axios）
  * 路径：POST /stay/rpt/pageStay（契约 #6）
  * 对照旧 administrative/index.vue:432-450；查询体含冗余 remark:'' 原样保留（g1·G-15）
+ * @backend-debt(BD-602) StayRptController.pageStay 允许请求体 entId 覆盖会话租户
+ * @security-debt(SEC-601) StayRptController 全 4 端点缺失 @RequiresPermissions
  */
 export function pageStayRptApi(params: StayRptPageParams): Promise<PageResult<StayRptItem>> {
   return http.post<PageResult<StayRptItem>>('/stay/rpt/pageStay', params)
@@ -327,27 +340,33 @@ export function pageStayRptApi(params: StayRptPageParams): Promise<PageResult<St
  * 入退宿新增（seqId 为空时走此分支）
  * 路径：POST /stay/rpt/save（契约 #7）
  * 对照旧 administrative/index.vue:384-399；stayDate 为毫秒时间戳（旧 util.formatTimeStamp）
+ * @backend-debt(BD-602) StayRptController.java:28 @RequestMapping("/save") 不限 HTTP 动词且返无参 Result.success()（BD-001/BD-007）
+ * @security-debt(SEC-601) StayRptController.saveStayRpt 缺失 @RequiresPermissions
  */
-export function saveStayRptApi(data: StayRptSavePayload): Promise<unknown> {
-  return http.post('/stay/rpt/save', data)
+export function saveStayRptApi(data: StayRptSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/stay/rpt/save', data)
 }
 
 /**
  * 入退宿修改（seqId 非空时走此分支；旧「未点行直接编辑误走新增」行为由视图层保真，g1·G-12）
  * 路径：POST /stay/rpt/update（契约 #8）
  * 对照旧 administrative/index.vue:385-391
+ * @backend-debt(BD-602) StayRptController.java:42-44 仅 entId==null 时补默认租户，返无参 Result.success()（BD-001/BD-007）
+ * @security-debt(SEC-601) StayRptController.updateStaff 缺失 @RequiresPermissions
  */
-export function updateStayRptApi(data: StayRptSavePayload): Promise<unknown> {
-  return http.post('/stay/rpt/update', data)
+export function updateStayRptApi(data: StayRptSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/stay/rpt/update', data)
 }
 
 /**
  * 入退宿删除
  * 路径：GET /stay/rpt/deleteStayRpt，query seqId（契约 #9）
  * 对照旧 administrative/index.vue:463-472
+ * @backend-debt(BD-602) StayRptController.java:73-86 用 GET 软删、不验 entId 且 :76-78 Result.error 漏写 return（BD-006/BD-014）
+ * @security-debt(SEC-601) StayRptController.deleteStayRpt 注释掉 @RequiresPermissions
  */
-export function deleteStayRptApi(seqId: number | string): Promise<unknown> {
-  return http.get('/stay/rpt/deleteStayRpt', { seqId })
+export function deleteStayRptApi(seqId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/stay/rpt/deleteStayRpt', { seqId })
 }
 
 /*

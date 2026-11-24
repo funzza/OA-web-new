@@ -259,7 +259,12 @@ export interface ProjectOutputStat {
   realrojectfunds?: number | string
 }
 
-export type { ProjectBaseSubmitPayload } from './coreSubTypes'
+export type {
+  ProjectBaseSubmitPayload,
+  ProjectBillMaterialSortBy,
+  ProjectBillMaterialSortOrder,
+  ProjectCostExcelUploadResult
+} from './coreSubTypes'
 
 export type {
   ProjectAccountQuery,

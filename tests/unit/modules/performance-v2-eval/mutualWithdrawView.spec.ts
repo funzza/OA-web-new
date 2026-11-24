@@ -18,9 +18,18 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import * as perfApi from '@/api/performance-v2-eval'
+import { BusinessError } from '@/core/http'
 import { configurePermissionAccessor } from '@/core/permission'
 import MutualWithdrawView from '@/modules/performance-v2-eval/views/MutualWithdrawView.vue'
 import type { WithdrawPreviewNormalized } from '@/modules/performance-v2-eval/composables/mutualWithdrawModel'
+import { mockElMessage } from '../../../helpers'
+import {
+  createDiscoveryResult,
+  createPerfV2BusinessError,
+  createWithdrawPreviewData,
+  createWithdrawalTargetRow,
+  createWithdrawalTargetsData
+} from './evalTestFixtures'
 
 const PAGE_PATH = '/performance/department/mutual-withdraw'
 
@@ -32,12 +41,8 @@ function grantPermissions(perms: string[]): void {
 }
 
 /** 新 core 业务失败形态：BusinessError{code,message,raw=保留失败 Result} */
-function resultError(reasonCode: string, message: string): Error {
-  const error = new Error(message) as Error & { code: number; name: string; raw: unknown }
-  error.name = 'BusinessError'
-  error.code = -1
-  error.raw = { code: -1, message, data: { reasonCode, details: [] } }
-  return error
+function resultError(reasonCode: string, message: string): BusinessError {
+  return createPerfV2BusinessError(reasonCode, message)
 }
 
 /**
@@ -46,65 +51,37 @@ function resultError(reasonCode: string, message: string): Error {
  * （src/core/http/instance.ts:205-212）——raw 为 axios 形错误（无数值 code），
  * 解 raw 后被 isUnknownWithdrawResult 判未知并冻结 {body,key}。
  */
-function transportError(message: string): Error {
-  const axiosError = new Error('timeout of 30000ms exceeded') as Error & { code: string }
-  axiosError.code = 'ECONNABORTED'
-  const error = new Error(message) as Error & { code: number; name: string; raw: unknown }
-  error.name = 'BusinessError'
-  error.code = 504
-  error.raw = axiosError
-  return error
+function transportError(message: string): BusinessError {
+  const axiosError = Object.assign(new Error('timeout of 30000ms exceeded'), {
+    code: 'ECONNABORTED'
+  })
+  return new BusinessError(504, message, axiosError)
 }
 
 /** 合法候选行 fixture */
-function targetRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    evaluatingOrgId: 11,
-    evaluatingOrgName: '技术一部',
-    evaluatorId: 22,
-    evaluatorName: '考评人甲',
-    batchId: 33,
-    batchState: 'SUBMITTED',
-    batchVersion: 7,
-    deptPeriod: { id: 5, version: 9 },
-    stageState: 'MUTUAL_OPEN',
-    memberCount: 6,
-    ...overrides
-  }
+function targetRow(
+  overrides: Partial<perfApi.WithdrawalTargetRow> = {}
+): perfApi.WithdrawalTargetRow {
+  return createWithdrawalTargetRow(overrides)
 }
 
 /** GET /mutual/withdrawal-targets 聚合 data 负载（api 层已解包 Result.data） */
-function targetsData(items: Record<string, unknown>[]): Record<string, unknown> {
-  return { items, total: items.length, page: 1, pageSize: items.length, hasNext: false }
+function targetsData(items: perfApi.WithdrawalTargetRow[]): perfApi.WithdrawalTargetsData {
+  return createWithdrawalTargetsData(items, { pageSize: items.length })
 }
 
 /** 预览 data 负载（deptPeriodVersion=9 ≠ batchVersion=7，专验版本来源红线） */
-const previewData: Record<string, unknown> = {
-  executable: true,
-  reasonCode: null,
-  scope: { evaluatingOrgId: 11, evaluatorId: 22 },
-  sourceVersions: { deptPeriodVersion: 9, batchVersion: 7, currentItemVersions: [101] },
-  affectedCount: 2,
-  deptCompletionStateBefore: 'IN_PROGRESS',
-  previewAuthority: { ref: 'pv-1', action: 'MUTUAL_WITHDRAW', expiresAt: '2026-11-30' },
-  safePostStateSummary: {
-    batchStateAfter: 'DRAFT',
-    deptCompletionStateAfter: null,
-    withdrawnItemCount: 3,
-    obligationGenerationAction: 'NONE'
-  }
-}
+const previewData: perfApi.WithdrawPreviewData = createWithdrawPreviewData({
+  sourceVersions: { deptPeriodVersion: 9, batchVersion: 7, currentItemVersions: [101] }
+})
 
-const discoverData = {
-  code: 0,
-  data: {
-    items: [
-      { periodType: 'MONTHLY', periodKey: '2026-09' },
-      { periodType: 'MONTHLY', periodKey: '2026-10' }
-    ],
-    serverDefault: { periodType: 'MONTHLY', periodKey: '2026-09' }
-  }
-}
+const discoverData: perfApi.PerfV2DiscoveryResult = createDiscoveryResult(
+  [
+    { periodType: 'MONTHLY', periodKey: '2026-09' },
+    { periodType: 'MONTHLY', periodKey: '2026-10' }
+  ],
+  { periodType: 'MONTHLY', periodKey: '2026-09' }
+)
 
 /* -------------------------------------------------------- 测试替身（同 emit 面） */
 
@@ -336,16 +313,11 @@ beforeEach(() => {
   vi.restoreAllMocks()
   document.body.innerHTML = ''
   grantPermissions(['perf:mutual:withdraw'])
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
-  vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue(discoverData as never)
-  vi.spyOn(perfApi, 'getAllWithdrawalTargets').mockResolvedValue(
-    targetsData([targetRow()]) as never
-  )
-  vi.spyOn(perfApi, 'previewMutualWithdraw').mockResolvedValue(previewData as never)
-  vi.spyOn(perfApi, 'executeMutualWithdraw').mockResolvedValue({} as never)
+  mockElMessage()
+  vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue(discoverData)
+  vi.spyOn(perfApi, 'getAllWithdrawalTargets').mockResolvedValue(targetsData([targetRow()]))
+  vi.spyOn(perfApi, 'previewMutualWithdraw').mockResolvedValue(previewData)
+  vi.spyOn(perfApi, 'executeMutualWithdraw').mockResolvedValue({})
   vi.spyOn(perfApi, 'generateIdempotencyKey').mockReturnValue('key-fixed')
 })
 
@@ -376,16 +348,13 @@ describe('路由与权限门（旧 MutualWithdraw.vue:24-30,419-428）', () => {
     await mountPage()
     expect(wrapper!.text()).toContain('周期发现超时')
     expect(findButton(wrapper, '重试')).toBeTruthy()
-    vi.mocked(perfApi.discoverPeriods).mockResolvedValueOnce(discoverData as never)
+    vi.mocked(perfApi.discoverPeriods).mockResolvedValueOnce(discoverData)
     await clickButton('重试')
     expect(wrapper!.text()).toContain('当期可撤回批次')
   })
 
   it('无任何可办理周期：显式空态文案且不发候选读取', async () => {
-    vi.mocked(perfApi.discoverPeriods).mockResolvedValue({
-      code: 0,
-      data: { items: [], serverDefault: null }
-    } as never)
+    vi.mocked(perfApi.discoverPeriods).mockResolvedValue(createDiscoveryResult([], null))
     await mountPage()
     expect(wrapper!.text()).toContain('当前没有可撤回互评的考核周期')
     expect(wrapper!.text()).toContain('请使用系统给出的考核周期，页面不会按今天自动选期。')
@@ -407,7 +376,7 @@ describe('候选列表三态（旧 :88-166）', () => {
 
   it('候选加载权限失败：文案覆盖为无权限口径 + 重试按钮', async () => {
     vi.mocked(perfApi.getAllWithdrawalTargets).mockRejectedValue(
-      resultError('PERF_FORBIDDEN', '禁止访问') as never
+      resultError('PERF_FORBIDDEN', '禁止访问')
     )
     await mountPage()
     expect(wrapper!.text()).toContain('无权限访问当前周期互评撤回候选')
@@ -416,7 +385,7 @@ describe('候选列表三态（旧 :88-166）', () => {
   })
 
   it('候选为空：诚实空态文案', async () => {
-    vi.mocked(perfApi.getAllWithdrawalTargets).mockResolvedValue(targetsData([]) as never)
+    vi.mocked(perfApi.getAllWithdrawalTargets).mockResolvedValue(targetsData([]))
     await mountPage()
     expect(wrapper!.text()).toContain('当前周期没有可撤回的已报送互评批次')
     expect(wrapper!.text()).toContain('本页只列出当期已报送且互评阶段仍开启的批次')
@@ -424,7 +393,7 @@ describe('候选列表三态（旧 :88-166）', () => {
 
   it('候选装配畸形行 fail-closed：列表错误文案可重试', async () => {
     vi.mocked(perfApi.getAllWithdrawalTargets).mockResolvedValue(
-      targetsData([{ evaluatingOrgId: 0 }]) as never
+      targetsData([{ evaluatingOrgId: 0 }])
     )
     await mountPage()
     expect(wrapper!.text()).toContain('互评撤回候选缺少有效的评价部门标识')
@@ -474,7 +443,7 @@ describe('抽屉打开与预览绑定（旧 :169-280,538-637）', () => {
       ...previewData,
       executable: false,
       reasonCode: 'PERF_STAGE_CLOSED'
-    } as never)
+    })
     await mountPage()
     await clickButton('撤回')
     await typeReason('复核有误')
@@ -485,12 +454,12 @@ describe('抽屉打开与预览绑定（旧 :169-280,538-637）', () => {
   })
 
   it('预览响应到达前原因漂移：丢弃授权，不渲染预览、结束 loading', async () => {
-    let resolvePreview: ((value: unknown) => void) | undefined
+    let resolvePreview: ((value: perfApi.WithdrawPreviewData) => void) | undefined
     vi.mocked(perfApi.previewMutualWithdraw).mockImplementationOnce(
       () =>
-        new Promise((resolve) => {
+        new Promise<perfApi.WithdrawPreviewData>((resolve) => {
           resolvePreview = resolve
-        }) as never
+        })
     )
     await mountPage()
     await clickButton('撤回')
@@ -518,7 +487,7 @@ describe('抽屉打开与预览绑定（旧 :169-280,538-637）', () => {
 
   it('预览六码过期错误：reviewRequired 横幅 + 刷新重开并清原因', async () => {
     vi.mocked(perfApi.previewMutualWithdraw).mockRejectedValue(
-      resultError('PERF_PREVIEW_EXPIRED', '预览授权已过期') as never
+      resultError('PERF_PREVIEW_EXPIRED', '预览授权已过期')
     )
     await mountPage()
     await clickButton('撤回')
@@ -570,9 +539,9 @@ describe('执行确认弹窗与命令体（旧 :282-322,643-709）', () => {
 
   it('执行成功但目标已消失：resetWithdrawContext 关抽屉', async () => {
     vi.mocked(perfApi.getAllWithdrawalTargets)
-      .mockResolvedValueOnce(targetsData([targetRow()]) as never)
+      .mockResolvedValueOnce(targetsData([targetRow()]))
       .mockResolvedValue(
-        targetsData([targetRow({ evaluatingOrgId: 99, evaluatorId: 88, batchId: 77 })]) as never
+        targetsData([targetRow({ evaluatingOrgId: 99, evaluatorId: 88, batchId: 77 })])
       )
     await prepareReadyToExecute()
     await checkAndConfirm()
@@ -582,8 +551,8 @@ describe('执行确认弹窗与命令体（旧 :282-322,643-709）', () => {
 
   it('未知结果（传输失败）：冻结横幅 + 同 body 同 key 重放', async () => {
     vi.mocked(perfApi.executeMutualWithdraw)
-      .mockRejectedValueOnce(transportError('network interrupted') as never)
-      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(transportError('network interrupted'))
+      .mockResolvedValueOnce({})
     await prepareReadyToExecute()
     await checkAndConfirm()
     // 冻结面（旧 :57 条件：弹窗开着时横幅不重复显示，弹窗切「重试执行」按钮）
@@ -619,7 +588,7 @@ describe('执行确认弹窗与命令体（旧 :282-322,643-709）', () => {
 
   it('六码过期错误（执行期）：reviewRequired、刷新重开清原因、核对后预览门恢复', async () => {
     vi.mocked(perfApi.executeMutualWithdraw).mockRejectedValue(
-      resultError('PERF_STALE_VERSION', '批次已被他人更新') as never
+      resultError('PERF_STALE_VERSION', '批次已被他人更新')
     )
     await prepareReadyToExecute()
     await checkAndConfirm()
@@ -647,10 +616,10 @@ describe('执行确认弹窗与命令体（旧 :282-322,643-709）', () => {
 
   it('刷新失败期间「我已重新核对」禁用（reviewConfirmEnabled fail-closed）', async () => {
     vi.mocked(perfApi.getAllWithdrawalTargets)
-      .mockResolvedValueOnce(targetsData([targetRow()]) as never)
-      .mockRejectedValue(resultError('PERF_INTERNAL_ERROR', '读取失败') as never)
+      .mockResolvedValueOnce(targetsData([targetRow()]))
+      .mockRejectedValue(resultError('PERF_INTERNAL_ERROR', '读取失败'))
     vi.mocked(perfApi.executeMutualWithdraw).mockRejectedValue(
-      resultError('PERF_HARD_LOCKED', '已锁定') as never
+      resultError('PERF_HARD_LOCKED', '已锁定')
     )
     await prepareReadyToExecute()
     await checkAndConfirm()
@@ -662,7 +631,7 @@ describe('执行确认弹窗与命令体（旧 :282-322,643-709）', () => {
 
   it('其余业务失败：仅 $message.error，无冻结横幅', async () => {
     vi.mocked(perfApi.executeMutualWithdraw).mockRejectedValue(
-      resultError('PERF_WITHDRAW_SELECTOR_INVALID', '目标无效') as never
+      resultError('PERF_WITHDRAW_SELECTOR_INVALID', '目标无效')
     )
     await prepareReadyToExecute()
     await checkAndConfirm()

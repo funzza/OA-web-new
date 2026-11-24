@@ -28,14 +28,14 @@
  */
 import { BusinessError, httpClient } from '@/core/http'
 import type { OaRequestConfig } from '@/core/http'
-import type { ApiResult } from '@/types/api'
+import { isOaFailedResult, type ApiResult, type OaFailedResultData } from '@/types/api'
 
 const V2_BASE_PATH = '/performance/appraisal/v2'
 
 /** 客户端主动拒绝的错误（旧 invalidPeriodError/selectorInvalidError/invalidPreviewError 形状：数值 code + data.reasonCode） */
 export class DepartmentReplaceClientError extends Error {
   public readonly code = -1
-  public readonly data: { reasonCode: string; details: unknown[] }
+  public readonly data: OaFailedResultData<string>
 
   constructor(message: string, reasonCode: string) {
     super(message)
@@ -118,6 +118,66 @@ export interface DepartmentReplaceExecuteBody {
   previewAuthority: { ref: string }
 }
 
+/** 预览授权投影（对齐 PerformanceV2DepartmentAssignmentPreviewOwner.java:125-137） */
+export interface DepartmentReplacePreviewAuthorityWire {
+  ref?: string | null
+  action?: string | null
+  enterpriseId?: number | string | null
+  actorUserId?: number | string | null
+  actorStaffId?: number | string | null
+  period?: DepartmentPeriodSelector | null
+  requestHash?: string | null
+  versions?: string | null
+  affectedSetHash?: string | null
+  expiresAt?: string | null
+}
+
+/** POST /departments/{orgId}/evaluators/replace/preview 响应 data 投影（对齐 PerformanceV2DepartmentAssignmentPreviewOwner.java:106-163） */
+export interface DepartmentReplacePreviewData {
+  executable?: boolean
+  reasonCode?: string | null
+  scope?: { orgId?: number; fromEvaluatorId?: number; toEvaluatorId?: number } | null
+  sourceVersions?: {
+    deptPeriodVersion?: number | null
+    assignmentVersion?: number | null
+    batchVersion?: number | null
+    currentItemVersions?: unknown[] | null
+  } | null
+  frozenTargetSet?: { evaluatedOrgIds?: number[]; targetSetHash?: string | null } | null
+  affectedOpenItems?: unknown[] | null
+  affectedSetHash?: string | null
+  affectedCount?: number | null
+  deptCompletionStateBefore?: string | null
+  previewAuthority?: DepartmentReplacePreviewAuthorityWire | string | null
+  safePostStateSummary?: {
+    oldAssignmentStateAfter?: string | null
+    newAssignmentState?: string | null
+    newBatchState?: string | null
+    newItemCount?: number | null
+    deptCompletionStateAfter?: string | null
+    obligationGenerationAction?: string | null
+  } | null
+}
+
+/** POST /departments/{orgId}/evaluators/replace 响应 data 投影（对齐 PerformanceV2DepartmentAssignmentExecuteOwner.java:418-435） */
+export interface DepartmentReplaceExecuteData {
+  committed?: boolean
+  scope?: { orgId?: number; fromEvaluatorId?: number; toEvaluatorId?: number } | null
+  frozenTargetSet?: { evaluatedOrgIds?: number[]; targetSetHash?: string | null } | null
+  affectedOpenItems?: unknown[] | null
+  affectedSetHash?: string | null
+  affectedCount?: number | null
+  deptPeriodVersion?: number | null
+  assignmentVersion?: number | null
+  batchVersion?: number | null
+  oldAssignmentState?: string | null
+  newAssignmentState?: string | null
+  newBatchState?: string | null
+  newItemCount?: number | null
+  deptCompletionStateAfter?: string | null
+  stageState?: string | null
+}
+
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
 }
@@ -149,6 +209,9 @@ export function generateDepartmentReplaceIdempotencyKey(): string {
  */
 function normalizeRejection(error: unknown): unknown {
   if (error instanceof BusinessError) {
+    if (error.code < 100 && isOaFailedResult(error.raw)) {
+      return error.raw
+    }
     const raw = error.raw as { code?: unknown } | null
     if (
       error.code < 100 &&
@@ -177,6 +240,7 @@ async function requestEnvelope<T>(config: OaRequestConfig): Promise<ApiResult<T>
  * 周期发现（旧 departmentReplaceApi.js:81-88 的死导出在本域按同一契约提供，
  * 供 usePeriodDiscovery 注入；entryClass=HANDLING 由共享层从路由推导）。
  * GET /performance/appraisal/v2/periods/discover
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态 Map 周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export async function discoverDepartmentReplacePeriods(
   params?: DepartmentDiscoverPeriodsQuery
@@ -187,7 +251,7 @@ export async function discoverDepartmentReplacePeriods(
     if (params.entryClass) query.entryClass = params.entryClass
     if (params.periodType) query.periodType = params.periodType
   }
-  return requestEnvelope({
+  return requestEnvelope<DepartmentPeriodsDiscoverData>({
     method: 'GET',
     url: `${V2_BASE_PATH}/periods/discover`,
     params: query,
@@ -202,6 +266,7 @@ export async function discoverDepartmentReplacePeriods(
  *
  * 全集必须省略全部选择器；evaluatingOrgId（可选附带 evaluatorId）只能是
  * 正整数收窄选择器；0/负数与单独 evaluatorId 在客户端拒绝。
+ * @backend-debt(BD-687) PerformanceV2DepartmentAssignmentController.java:74-89 返动态 Map 且消费侧须跨页递归聚合全集
  */
 export async function getDepartmentAssignmentTargets(
   period: DepartmentPeriodSelector | null | undefined,
@@ -290,6 +355,7 @@ function assertDepartmentTargetsPage(
  * 跨页聚合全部可替换候选（旧 :187-227，页面实际调用它，语义原样承接）：
  * pageSize=50 从第 1 页递归取全，总数/推进一致性校验失败 fail-closed；
  * 永远省略全部选择器取全集。
+ * @backend-debt(BD-687) 前端递归翻页聚合补偿无全量候选接口约束
  */
 export async function getAllDepartmentAssignmentTargets(
   period: DepartmentPeriodSelector | null | undefined
@@ -324,11 +390,13 @@ export async function getAllDepartmentAssignmentTargets(
  * POST /performance/appraisal/v2/departments/{orgId}/evaluators/replace/preview
  * body 恰 { commandDraft:{period,fromEvaluatorId,toEvaluatorId,reason} }；
  * orgId 为候选行 evaluatingOrgId。
+ * @backend-debt(BD-686) PerformanceV2DepartmentAssignmentController.java:92-107 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
+ * @backend-debt(BD-687) 响应返动态 Map 投影，由消费侧强校验 sourceVersions 与 previewAuthority
  */
 export async function previewDepartmentReplace(
   orgId: number,
   commandDraft: DepartmentReplaceCommandDraft | null | undefined
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<DepartmentReplacePreviewData>> {
   if (!isPositiveInteger(orgId)) {
     throw new DepartmentReplaceClientError(
       '预览需要正整数的 orgId 路径参数（来自候选行）',
@@ -374,7 +442,7 @@ export async function previewDepartmentReplace(
     toEvaluatorId: commandDraft.toEvaluatorId,
     reason: String(commandDraft.reason).trim()
   }
-  return requestEnvelope({
+  return requestEnvelope<DepartmentReplacePreviewData>({
     method: 'POST',
     url: `${V2_BASE_PATH}/departments/${orgId}/evaluators/replace/preview`,
     data: { commandDraft: draft },
@@ -390,12 +458,13 @@ export async function previewDepartmentReplace(
  * 结果未知重放由页面保留原键传入（key 参数）。
  * body 的 expectedVersion/expectedAssignmentVersion/previewAuthority 由
  * 模型层 buildExecuteBody 依预览 sourceVersions 构造，本函数不改动。
+ * @backend-debt(BD-686) PerformanceV2DepartmentAssignmentController.java:109-125 原始 byte[] 接收载荷且失败走 HTTP 200 非 0 code（BD-002）
  */
 export async function executeDepartmentReplace(
   orgId: number,
   body: DepartmentReplaceExecuteBody,
   idempotencyKey?: string
-): Promise<ApiResult<unknown>> {
+): Promise<ApiResult<DepartmentReplaceExecuteData>> {
   if (!isPositiveInteger(orgId)) {
     throw new DepartmentReplaceClientError(
       '执行需要正整数的 orgId 路径参数（来自候选行）',
@@ -406,7 +475,7 @@ export async function executeDepartmentReplace(
     throw new DepartmentReplaceClientError('替换执行需要合法的命令体', 'PERF_CONFIG_CONFLICT')
   }
   const key = idempotencyKey || generateDepartmentReplaceIdempotencyKey()
-  return requestEnvelope({
+  return requestEnvelope<DepartmentReplaceExecuteData>({
     method: 'POST',
     url: `${V2_BASE_PATH}/departments/${orgId}/evaluators/replace`,
     data: body,

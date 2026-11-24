@@ -26,6 +26,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
  * 路径：GET /performance/appraisal/v2/cycles/{periodKey}
  * 对照旧 preflightApi.js:37-46。读操作：页面在该读上记录失败原因码，
  * 走 preserveResultError:true + showError:false。
+ * @backend-debt(BD-654) PerformanceV2CycleController.java:110-125 业务拒绝走 HTTP 200 非 0 code（BD-002）
  */
 export function getCycleDetail(
   periodKey: string,
@@ -50,6 +51,8 @@ export function getCycleDetail(
  * @param periodKey 考核周期键（如 '2026-Q3'）
  * @param expectedVersion getCycleDetail 返回的周期聚合版本
  * @param idempotencyKey 本次逻辑命令的 Idempotency-Key（必传，不回退生成）
+ * @backend-debt(BD-650) PerformanceV2CycleController.java:129-142 原始 byte[] 接收载荷（BD-002）
+ * @backend-debt(BD-654) 预检阻断项以动态投影嵌套返回
  */
 export function runPreflight(
   periodKey: string,

@@ -3,6 +3,8 @@
  * 对照旧 `selfFormEntries.js`（61 行）逐函数断言。
  */
 import { describe, it, expect } from 'vitest'
+import type { SelfFormEntry } from '@/api/performance-v2-eval'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   isEntriesPayload,
   isOpenableEntry,
@@ -52,7 +54,7 @@ describe('isOpenableEntry / taskPeriodOf（旧 :16-26）', () => {
 describe('markEntry（旧 :28-39）', () => {
   it('固定形状投影：缺省字段归一 null/空串并标记 listKind', () => {
     const marked = markEntry(
-      {
+      asDirtyBackendPayload<SelfFormEntry>({
         periodType: 'QUARTERLY',
         periodKey: '2026-Q4',
         formId: null,
@@ -60,7 +62,7 @@ describe('markEntry（旧 :28-39）', () => {
         selfReportDeadlineAt: undefined,
         hardLockAt: undefined,
         readOnlyReason: 123
-      } as never,
+      }),
       'pending'
     )
     expect(marked).toEqual({

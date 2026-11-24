@@ -14,6 +14,11 @@ import ElementPlus from 'element-plus'
 import * as perfApi from '@/api/performance-v2-eval'
 import DepartmentHistoryView from '@/modules/performance-v2-eval/views/DepartmentHistoryView.vue'
 import { useAuthStore } from '@/stores/auth'
+import {
+  createDepartmentHistoryData,
+  createDiscoveryResult,
+  createPreservedFailedResult
+} from './evalTestFixtures'
 
 let router: Router
 let pinia: Pinia
@@ -53,7 +58,9 @@ const viewRoutes: RouteRecordRaw[] = [
 ]
 
 /** 合法历史行（含互评依据与更正来源，供抽屉装配断言） */
-function rawRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function rawRow(
+  overrides: Partial<perfApi.DepartmentHistoryRow> = {}
+): perfApi.DepartmentHistoryRow {
   return {
     period: {
       periodType: 'MONTHLY',
@@ -93,7 +100,7 @@ function rawRow(overrides: Record<string, unknown> = {}): Record<string, unknown
 
 /** 保留失败 Result（旧 httpAdapter reject 形状） */
 function preservedResult(reasonCode: string, message: string) {
-  return { code: -1, message, data: { reasonCode, details: [] } }
+  return createPreservedFailedResult(reasonCode, message)
 }
 
 /** 授予页面级读权限（旧 checkCurrActionAuthed('perf:final:read') 口径） */
@@ -121,19 +128,12 @@ function findButton(wrapper: VueWrapper, text: string) {
 beforeEach(() => {
   vi.clearAllMocks()
   pinia = createPinia()
-  vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue({
-    code: 0,
-    data: {
-      items: [{ periodType: 'MONTHLY', periodKey: '2026-08' }],
-      serverDefault: { periodType: 'MONTHLY', periodKey: '2026-08' }
-    }
-  } as never)
-  vi.spyOn(perfApi, 'getDepartmentResultHistory').mockResolvedValue({
-    items: [rawRow()],
-    pageSize: 20,
-    nextCursor: null,
-    hasNext: false
-  } as never)
+  vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue(
+    createDiscoveryResult([{ periodType: 'MONTHLY', periodKey: '2026-08' }])
+  )
+  vi.spyOn(perfApi, 'getDepartmentResultHistory').mockResolvedValue(
+    createDepartmentHistoryData([rawRow()])
+  )
 })
 
 afterEach(() => {
@@ -188,36 +188,26 @@ describe('主内容与列表装配', () => {
   it('游标分页：加载下一页携带 cursor 并 concat，末页后显示已到末页', async () => {
     grantPermission()
     const historySpy = vi.mocked(perfApi.getDepartmentResultHistory)
-    historySpy.mockResolvedValueOnce({
-      items: [rawRow({ orgId: 1 })],
-      pageSize: 20,
-      nextCursor: 'cursor-2',
-      hasNext: true
-    } as never)
-    historySpy.mockResolvedValueOnce({
-      items: [rawRow({ orgId: 2 })],
-      pageSize: 20,
-      nextCursor: null,
-      hasNext: false
-    } as never)
+    historySpy.mockResolvedValueOnce(
+      createDepartmentHistoryData([rawRow({ orgId: 1 })], {
+        nextCursor: 'cursor-2',
+        hasNext: true
+      })
+    )
+    historySpy.mockResolvedValueOnce(createDepartmentHistoryData([rawRow({ orgId: 2 })]))
     const wrapper = await mountView()
     expect(findButton(wrapper, '加载下一页')).toBeTruthy()
     await findButton(wrapper, '加载下一页')?.trigger('click')
     await flushPromises()
     const continuationCall = historySpy.mock.calls[1]
-    expect((continuationCall[1] as { cursor?: string }).cursor).toBe('cursor-2')
+    expect(continuationCall[1]).toMatchObject({ cursor: 'cursor-2' })
     expect(wrapper.text()).toContain('已加载 2 条')
     expect(wrapper.text()).toContain('已到末页')
   })
 
   it('权威空态：一次成功且 0 条 →「暂无历史绩效数据」', async () => {
     grantPermission()
-    vi.mocked(perfApi.getDepartmentResultHistory).mockResolvedValue({
-      items: [],
-      pageSize: 20,
-      nextCursor: null,
-      hasNext: false
-    } as never)
+    vi.mocked(perfApi.getDepartmentResultHistory).mockResolvedValue(createDepartmentHistoryData([]))
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('暂无历史绩效数据')
     expect(wrapper.text()).toContain('这里显示往期已发布的正式绩效结果')
@@ -227,7 +217,7 @@ describe('主内容与列表装配', () => {
   it('PERF_CURSOR_INVALID：显示游标失效告警与「刷新首页」按钮', async () => {
     grantPermission()
     vi.mocked(perfApi.getDepartmentResultHistory).mockRejectedValue(
-      preservedResult('PERF_CURSOR_INVALID', '历史分页游标已失效') as never
+      preservedResult('PERF_CURSOR_INVALID', '历史分页游标已失效')
     )
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('历史分页游标已失效，请重新从首页加载')
@@ -239,7 +229,7 @@ describe('主内容与列表装配', () => {
   it('权限失败：固定文案「无权限访问当前周期部门正式结果历史」+ 重试按钮', async () => {
     grantPermission()
     vi.mocked(perfApi.getDepartmentResultHistory).mockRejectedValue(
-      preservedResult('PERF_FORBIDDEN', 'forbidden') as never
+      preservedResult('PERF_FORBIDDEN', 'forbidden')
     )
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('无权限访问当前周期部门正式结果历史')
@@ -248,19 +238,13 @@ describe('主内容与列表装配', () => {
 
   it('周期发现失败：显示发现错误与「重试」，重试后重新发现', async () => {
     grantPermission()
-    vi.mocked(perfApi.discoverPeriods).mockRejectedValue(
-      new Error('周期发现请求超时，请稍后重试') as never
-    )
+    vi.mocked(perfApi.discoverPeriods).mockRejectedValue(new Error('周期发现请求超时，请稍后重试'))
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('周期发现请求超时，请稍后重试')
     expect(findButton(wrapper, '重试')).toBeTruthy()
-    vi.mocked(perfApi.discoverPeriods).mockResolvedValue({
-      code: 0,
-      data: {
-        items: [{ periodType: 'MONTHLY', periodKey: '2026-08' }],
-        serverDefault: { periodType: 'MONTHLY', periodKey: '2026-08' }
-      }
-    } as never)
+    vi.mocked(perfApi.discoverPeriods).mockResolvedValue(
+      createDiscoveryResult([{ periodType: 'MONTHLY', periodKey: '2026-08' }])
+    )
     await findButton(wrapper, '重试')?.trigger('click')
     await flushPromises()
     expect(perfApi.discoverPeriods).toHaveBeenCalledTimes(2)
@@ -269,10 +253,7 @@ describe('主内容与列表装配', () => {
 
   it('无可查看周期空态：「当前没有可查看的正式结果历史周期」', async () => {
     grantPermission()
-    vi.mocked(perfApi.discoverPeriods).mockResolvedValue({
-      code: 0,
-      data: { items: [], serverDefault: null }
-    } as never)
+    vi.mocked(perfApi.discoverPeriods).mockResolvedValue(createDiscoveryResult([], null))
     const wrapper = await mountView()
     expect(wrapper.text()).toContain('当前没有可查看的正式结果历史周期')
     expect(wrapper.text()).toContain('页面不会按今天自动选期')
@@ -316,14 +297,11 @@ describe('详情抽屉数据装配（旧 :187-261）', () => {
 
   it('无更正来源：显示「该版本不是更正产生的正式结果」', async () => {
     grantPermission()
-    vi.mocked(perfApi.getDepartmentResultHistory).mockResolvedValue({
-      items: [
+    vi.mocked(perfApi.getDepartmentResultHistory).mockResolvedValue(
+      createDepartmentHistoryData([
         rawRow({ correction: null, mutualEvidence: { submittedCards: [], missingSources: [] } })
-      ],
-      pageSize: 20,
-      nextCursor: null,
-      hasNext: false
-    } as never)
+      ])
+    )
     const wrapper = await mountView()
     await findButton(wrapper, '详情')?.trigger('click')
     await flushPromises()

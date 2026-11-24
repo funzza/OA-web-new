@@ -24,7 +24,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, type Component } from 'vue'
+import { defineComponent, h, type UnwrapNestedRefs } from 'vue'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
@@ -34,7 +34,14 @@ import { BusinessError } from '@/core/http'
 import { configurePermissionAccessor } from '@/core/permission'
 import FinalRatingView from '@/modules/performance-v2-eval/views/FinalRatingView.vue'
 import type { FinalRatingPage } from '@/modules/performance-v2-eval/composables/useFinalRating'
-import type { FinalDraftData, FinalTargetsData } from '@/api/performance-v2-eval'
+import type {
+  FinalDraftData,
+  FinalTargetRow,
+  FinalTargetsData,
+  PerfV2DiscoveryResult
+} from '@/api/performance-v2-eval'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
+import { createDiscoveryResult } from './evalTestFixtures'
 
 /** el-drawer 测试桩：保留 modelValue/title/default 插槽语义，关闭时不渲染 */
 const DrawerStub = defineComponent({
@@ -53,7 +60,7 @@ const DrawerStub = defineComponent({
           ])
         : null
   }
-}) as Component
+})
 
 /** 手工可控的 deferred promise */
 function deferred<T>() {
@@ -66,20 +73,17 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const HANDLING_DISCOVER = {
-  code: 0,
-  data: {
-    items: [
-      { periodType: 'MONTHLY', periodKey: '2026-09', periodStatus: 'OPEN' },
-      { periodType: 'MONTHLY', periodKey: '2026-10', periodStatus: 'OPEN' },
-      { periodType: 'QUARTERLY', periodKey: '2026-Q3', periodStatus: 'OPEN' }
-    ],
-    serverDefault: { periodType: 'MONTHLY', periodKey: '2026-09' }
-  }
-}
+const HANDLING_DISCOVER: PerfV2DiscoveryResult = createDiscoveryResult(
+  [
+    { periodType: 'MONTHLY', periodKey: '2026-09', periodStatus: 'OPEN' },
+    { periodType: 'MONTHLY', periodKey: '2026-10', periodStatus: 'OPEN' },
+    { periodType: 'QUARTERLY', periodKey: '2026-Q3', periodStatus: 'OPEN' }
+  ],
+  { periodType: 'MONTHLY', periodKey: '2026-09' }
+)
 
 /** 合法目标行（写窗口全开、草稿未完整） */
-function makeRow(overrides?: Record<string, unknown>) {
+function makeRow(overrides?: Partial<FinalTargetRow>): FinalTargetRow {
   return {
     orgId: 7,
     orgName: '工程一部',
@@ -106,9 +110,9 @@ function makeRow(overrides?: Record<string, unknown>) {
   }
 }
 
-function targetsData(items: Record<string, unknown>[]): FinalTargetsData {
+function targetsData(items: FinalTargetRow[]): FinalTargetsData {
   return {
-    items: items as FinalTargetsData['items'],
+    items,
     total: items.length,
     page: 1,
     pageSize: 50,
@@ -117,7 +121,7 @@ function targetsData(items: Record<string, unknown>[]): FinalTargetsData {
 }
 
 /** 合法详情 data 载荷（草稿完整 + 两条等级选项 + 互评证据） */
-function makeDraftData(overrides?: Record<string, unknown>): FinalDraftData {
+function makeDraftData(overrides?: Partial<FinalDraftData>): FinalDraftData {
   return {
     deptPeriod: { id: 3, version: 11 },
     draftRoot: { exists: true, status: 'DRAFT', id: 21 },
@@ -148,7 +152,7 @@ function makeDraftData(overrides?: Record<string, unknown>): FinalDraftData {
     },
     stageStatus: 'MUTUAL_CLOSED',
     ...overrides
-  } as FinalDraftData
+  }
 }
 
 let router: Router
@@ -164,7 +168,9 @@ function findBodyButton(text: string): HTMLButtonElement | undefined {
   )
 }
 
-async function mountView(): Promise<{ w: VueWrapper; page: FinalRatingPage }> {
+type ExposedFinalRatingPage = UnwrapNestedRefs<FinalRatingPage>
+
+async function mountView(): Promise<{ w: VueWrapper; page: ExposedFinalRatingPage }> {
   router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -180,7 +186,7 @@ async function mountView(): Promise<{ w: VueWrapper; page: FinalRatingPage }> {
   })
   await flushPromises()
   wrapper = w
-  const page = (w.vm as unknown as { page: FinalRatingPage }).page
+  const page: ExposedFinalRatingPage = w.vm.page
   return { w, page }
 }
 
@@ -191,12 +197,9 @@ function grantPerms(perms: string[]) {
 beforeEach(() => {
   vi.clearAllMocks()
   grantPerms(['perf:final:read', 'perf:final:save', 'perf:final:submit'])
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-  vi.spyOn(periodDiscoveryApi, 'discoverPeriods').mockResolvedValue(HANDLING_DISCOVER as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
+  vi.spyOn(periodDiscoveryApi, 'discoverPeriods').mockResolvedValue(HANDLING_DISCOVER)
   vi.spyOn(finalRatingApi, 'getAllFinalTargets').mockResolvedValue(targetsData([makeRow()]))
   vi.spyOn(finalRatingApi, 'getFinalDraft').mockResolvedValue(makeDraftData())
   vi.spyOn(finalRatingApi, 'saveFinalDraft').mockResolvedValue({})
@@ -232,10 +235,9 @@ describe('T-0039 权限门与周期发现', () => {
   })
 
   it('权威缺失 fail-closed：无回退选择、不发列表请求', async () => {
-    vi.mocked(periodDiscoveryApi.discoverPeriods).mockResolvedValueOnce({
-      code: 0,
-      data: { items: [{ periodType: 'MONTHLY', periodKey: '2026-09' }], serverDefault: null }
-    } as never)
+    vi.mocked(periodDiscoveryApi.discoverPeriods).mockResolvedValueOnce(
+      createDiscoveryResult([{ periodType: 'MONTHLY', periodKey: '2026-09' }], null)
+    )
     const { w } = await mountView()
     expect(finalRatingApi.getAllFinalTargets).not.toHaveBeenCalled()
     expect(w.text()).toContain('请选择已发现的考核周期')
@@ -244,13 +246,12 @@ describe('T-0039 权限门与周期发现', () => {
 
   it('同页类型切换：重新 discover {entryClass:HANDLING, periodType}，列表按新周期重拉', async () => {
     const { page } = await mountView()
-    vi.mocked(periodDiscoveryApi.discoverPeriods).mockResolvedValueOnce({
-      code: 0,
-      data: {
-        items: [{ periodType: 'QUARTERLY', periodKey: '2026-Q3', periodStatus: 'OPEN' }],
-        serverDefault: { periodType: 'QUARTERLY', periodKey: '2026-Q3' }
-      }
-    } as never)
+    vi.mocked(periodDiscoveryApi.discoverPeriods).mockResolvedValueOnce(
+      createDiscoveryResult(
+        [{ periodType: 'QUARTERLY', periodKey: '2026-Q3', periodStatus: 'OPEN' }],
+        { periodType: 'QUARTERLY', periodKey: '2026-Q3' }
+      )
+    )
     await page.onHandlingTypeSwitch('QUARTERLY')
     await flushPromises()
     expect(periodDiscoveryApi.discoverPeriods).toHaveBeenLastCalledWith({
@@ -352,7 +353,7 @@ describe('T-0039 目标列表行状态标签与打开详情', () => {
 })
 
 describe('T-0039 版本链（保存/提交）', () => {
-  async function openWritableDrawer(page: FinalRatingPage, w: VueWrapper) {
+  async function openWritableDrawer(page: ExposedFinalRatingPage, w: VueWrapper) {
     await findButton(w, '评定')!.trigger('click')
     await flushPromises()
     expect(page.state.openDraft).not.toBeNull()
@@ -373,7 +374,7 @@ describe('T-0039 版本链（保存/提交）', () => {
       comment: '良好'
     })
     expect(typeof call[2]).toBe('string')
-    expect((call[2] as string).length).toBeGreaterThan(0)
+    expect(call[2]!.length).toBeGreaterThan(0)
     expect(page.state.isDrawerDirty).toBe(false)
     // 保存成功联动：重拉列表 + 按 orgId 重开详情
     expect(finalRatingApi.getAllFinalTargets).toHaveBeenCalledTimes(2)
@@ -612,15 +613,13 @@ describe('T-0039 dirty 联动与关闭守卫', () => {
 
   it('P1-2 防回归：首次打开详情失败（openDraft=null）时点击抽屉「重试」可按 lastTarget 重新请求详情', async () => {
     const { w, page } = await mountView()
-    vi.mocked(finalRatingApi.getFinalDraft).mockRejectedValueOnce(
-      new Error('首次读取超时') as never
-    )
+    vi.mocked(finalRatingApi.getFinalDraft).mockRejectedValueOnce(new Error('首次读取超时'))
     await findButton(w, '评定')!.trigger('click')
     await flushPromises()
     expect(page.state.openDraft).toBeNull()
     expect(page.state.drawerError).toBe('首次读取超时')
 
-    vi.mocked(finalRatingApi.getFinalDraft).mockResolvedValueOnce(makeDraftData() as never)
+    vi.mocked(finalRatingApi.getFinalDraft).mockResolvedValueOnce(makeDraftData())
     page.reloadOpenDraft()
     await flushPromises()
     expect(page.state.drawerError).toBeNull()

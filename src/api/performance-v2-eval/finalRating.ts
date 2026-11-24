@@ -81,9 +81,12 @@ function assertFinalTargetsPage(
 /**
  * 列出显式周期已物化的 MUTUAL_CLOSED 最终评定目标部门
  * 路径：GET /performance/appraisal/v2/departments/final-targets
+ * 后端定位：PerformanceV2FinalRatingController.java:67-84
  * 依据：旧 finalRatingApi.js:37-67（getFinalTargets）——列工作队列时必须
  * 省略 orgId 才返回全部目标；显式 orgId 仅用于单目标查询；页面据保留 Result
  * 分类拒绝读取并记录 reason code
+ * @backend-debt(BD-005) 采用 { items, total, page, pageSize, hasNext } 私有分页结构，与全局 PageInfo / 历史游标协议分裂。
+ * @backend-debt(BD-678) 最终评定目标队列采用私有分页结构，迫使客户端通过 getAllFinalTargets 串行翻页并做 fail-closed 逐页一致性校验。
  */
 export function getFinalTargets(
   period: PerfV2Period,
@@ -122,9 +125,11 @@ export function getFinalTargets(
  * 每页 envelope 聚合前先校验，畸形或不前进的页 fail closed，绝不合成空队
  * 列或残缺队列。
  * 路径：GET /performance/appraisal/v2/departments/final-targets
+ * 后端定位：PerformanceV2FinalRatingController.java:67-84
  * 依据：旧 finalRatingApi.js:120-160（getAllFinalTargets）。回包口径：新 core
  * 下本模块各读取函数均解包 Result.data，聚合器相应合并 data 负载返回
  * {items,total,page,pageSize,hasNext}，不再拼接旧完整 Result 外壳。
+ * @backend-debt(BD-678) 后端缺少全量工作队列接口，前端被迫串行循环翻页并在每页执行 assertFinalTargetsPage 严格防截断校验。
  */
 export function getAllFinalTargets(period: PerfV2Period): Promise<FinalTargetsData> {
   let allItems: FinalTargetsData['items'] = []
@@ -162,9 +167,12 @@ export function getAllFinalTargets(period: PerfV2Period): Promise<FinalTargetsDa
 /**
  * 读取目标部门的最终评定草稿详情与具名互评证据
  * 路径：GET /performance/appraisal/v2/departments/{orgId}/final-result/draft
+ * 后端定位：PerformanceV2FinalRatingController.java:90-105
  * 依据：旧 finalRatingApi.js:172-185（getFinalDraft）——首次 GET 无副作用，
  * 可能返回 draftRoot.exists=false 且 currentDraft=null；页面据保留 Result
  * 分类抽屉详情加载的拒绝读取
+ * @backend-debt(BD-001) 草稿不存在时 officialResult/currentDraft 内可空字段受 Jackson2Object null -> "" 污染。
+ * @backend-debt(BD-678) 草稿详情端点同时兼任正式结果更正页的 gradeOptions 字典参考源。
  */
 export function getFinalDraft(
   orgId: number | string,
@@ -184,7 +192,10 @@ export function getFinalDraft(
  * 保存不完整或完整的最终评定草稿（expectedVersion 是 draft.deptPeriod.version，
  * 绝不是 draftVersion）
  * 路径：PUT /performance/appraisal/v2/departments/{orgId}/final-result/draft
+ * 后端定位：PerformanceV2FinalRatingController.java:111-126
  * 依据：旧 finalRatingApi.js:198-208（saveFinalDraft）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，业务拒绝以 HTTP 200 Result.data.reasonCode 返回。
+ * @security-debt(SEC-671) 终评评语跨角色展示于正式结果与历史页，渲染端严禁未净化 HTML 输出。
  */
 export function saveFinalDraft(
   orgId: number | string,
@@ -203,7 +214,10 @@ export function saveFinalDraft(
  * 提交正式部门最终评定结果（需要 currentDraft.draftVersion、deptPeriod.version
  * 作为 expectedVersion 与 confirm: true）
  * 路径：POST /performance/appraisal/v2/departments/{orgId}/final-result/submission
+ * 后端定位：PerformanceV2FinalRatingController.java:132-147
  * 依据：旧 finalRatingApi.js:221-231（submitFinalResult）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，HTTP 200 承载业务拒绝码。
+ * @backend-debt(BD-678) 提交需同时传递 deptPeriod.version（expectedVersion）与草稿版本指针 draftVersion 双重版本标识。
  */
 export function submitFinalResult(
   orgId: number | string,

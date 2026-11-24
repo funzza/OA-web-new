@@ -19,7 +19,7 @@
  */
 
 import { http, downloadAndSaveBlob, uploadFiles } from '@/core/http'
-import type { PageResult } from '@/types/api'
+import type { OaEmptyResult, PageResult } from '@/types/api'
 import type { BuildProjectQueryParams } from './build'
 import type {
   ProjectAccountQuery,
@@ -29,8 +29,11 @@ import type {
   ProjectBaseModel,
   ProjectBillMaterialQuery,
   ProjectBillMaterialRow,
+  ProjectBillMaterialSortBy,
+  ProjectBillMaterialSortOrder,
   ProjectContractPageResult,
   ProjectContractQuery,
+  ProjectCostExcelUploadResult,
   ProjectCostWorkQuery,
   ProjectCostWorkRow,
   ProjectDepositQuery,
@@ -52,6 +55,55 @@ import type {
   ProjectSubItemContractRow
 } from './coreTypes'
 
+/**
+ * 工程量材料清单排序字段与方向严格白名单集合
+ * @security-debt(SEC-400) 防御 ProjectWorkItemsMapper.xml:99-105,136-142 的 ${sortOrder} SQL 注入与非白名单 sortBy 悬空 ORDER BY 500（LI-187②）
+ */
+const ALLOWED_BILL_MATERIAL_SORT_BY: ReadonlySet<string> = new Set<ProjectBillMaterialSortBy>([
+  'quantityMaterial',
+  'preTaxUnitPriceMaterial',
+  'totalAmountMaterial'
+])
+const ALLOWED_BILL_MATERIAL_SORT_ORDER: ReadonlySet<string> = new Set<ProjectBillMaterialSortOrder>(
+  ['ASC', 'DESC']
+)
+
+/** 运行时判断排序字段是否属于工程量材料清单白名单三列 */
+export function isAllowedBillMaterialSortBy(value: unknown): value is ProjectBillMaterialSortBy {
+  return typeof value === 'string' && ALLOWED_BILL_MATERIAL_SORT_BY.has(value)
+}
+
+/**
+ * 工程量材料清单排序参数运行时白名单守卫
+ * @security-debt(SEC-400) 在发包前对 sortBy 与 sortOrder 执行严格枚举白名单校验，任何非白名单值直接拒绝，杜绝 SQL 注入载荷出站
+ */
+function sanitizeBillMaterialQuery(params: ProjectBillMaterialQuery): ProjectBillMaterialQuery {
+  const { sortBy, sortOrder, ...rest } = params
+  const sanitized: ProjectBillMaterialQuery = { ...rest }
+
+  if (sortOrder !== undefined) {
+    if (typeof sortOrder !== 'string' || !ALLOWED_BILL_MATERIAL_SORT_ORDER.has(sortOrder)) {
+      throw new Error(`非法排序方向 sortOrder: ${String(sortOrder)}`)
+    }
+    sanitized.sortOrder = sortOrder
+  }
+
+  if (sortBy === undefined || sortBy === null || (sortBy as string) === '') {
+    if (sortBy !== undefined) {
+      sanitized.sortBy = null
+    }
+  } else if (isAllowedBillMaterialSortBy(sortBy)) {
+    sanitized.sortBy = sortBy
+    if (sanitized.sortOrder === undefined) {
+      sanitized.sortOrder = 'ASC'
+    }
+  } else {
+    throw new Error(`非法排序字段 sortBy: ${String(sortBy)}`)
+  }
+
+  return sanitized
+}
+
 /* ------------------------------------------------------------------ */
 /* 一、项目查询/维护（/project/build/*）                                */
 /* ------------------------------------------------------------------ */
@@ -59,32 +111,50 @@ import type {
 /** 分页查询在建项目（直接复用 T-0011 既有函数；build.ts 仅按 T-0067 授权做类型加宽） */
 export { listBuildRegistrantApi, pageBuildProjectApi } from './build'
 
-/** 根据项目 ID 获取项目详情（含子表）：GET /project/build/get */
+/**
+ * 根据项目 ID 获取项目详情（含子表）：GET /project/build/get
+ * @backend-debt(BD-401) 参数为空或非正时返回无参 Result.success() 空串而非错误码
+ */
 export function getProjectApi(projectId: number | string): Promise<ProjectDetailData> {
   return http.get<ProjectDetailData>('/project/build/get', { projectId })
 }
 
-/** 新增项目：POST /project/build/save */
+/**
+ * 新增项目：POST /project/build/save
+ * @backend-debt(BD-401) 64 位雪花主键直接以 JSON number 返回且接口无租户覆盖隔离
+ */
 export function saveProjectApi(payload: ProjectSavePayload): Promise<number | string> {
   return http.post<number | string>('/project/build/save', payload)
 }
 
-/** 修改项目：POST /project/build/update */
-export function updateProjectApi(payload: ProjectSavePayload): Promise<unknown> {
-  return http.post('/project/build/update', payload)
+/**
+ * 修改项目：POST /project/build/update
+ * @backend-debt(BD-401) 修改成功返回无参 Result.success() 空串且子表采用整批重插反模式
+ */
+export function updateProjectApi(payload: ProjectSavePayload): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/project/build/update', payload)
 }
 
-/** 删除单条项目：GET /project/build/remove（旧 store 即 GET） */
-export function removeProjectApi(projectId: number | string): Promise<unknown> {
-  return http.get('/project/build/remove', { projectId })
+/**
+ * 删除单条项目：GET /project/build/remove（旧 store 即 GET）
+ * @backend-debt(BD-401) 误用幂等 GET 执行软删写库且 findById 漏验 entId 归属
+ */
+export function removeProjectApi(projectId: number | string): Promise<OaEmptyResult> {
+  return http.get<OaEmptyResult>('/project/build/remove', { projectId })
 }
 
-/** 批量删除项目：POST /project/build/removeBatch（裸 ID 数组） */
-export function removeBatchProjectApi(projectIds: Array<number | string>): Promise<unknown> {
-  return http.post('/project/build/removeBatch', projectIds)
+/**
+ * 批量删除项目：POST /project/build/removeBatch（裸 ID 数组）
+ * @backend-debt(BD-401) 接收裸 ID 数组且返回无参 Result.success() 空串
+ */
+export function removeBatchProjectApi(projectIds: Array<number | string>): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/project/build/removeBatch', projectIds)
 }
 
-/** 导出项目清单：GET /project/build/outPutProject（Blob 鉴权下载，filter 与 /page 一致） */
+/**
+ * 导出项目清单：GET /project/build/outPutProject（Blob 鉴权下载，filter 与 /page 一致）
+ * @backend-debt(BD-401) 响应流写出后末尾仍返回 Result.success() 且允许客户端传 entId 覆盖租户
+ */
 export function exportProjectApi(
   params: BuildProjectQueryParams
 ): Promise<{ blob: Blob; filename: string }> {
@@ -98,26 +168,38 @@ export interface ProjectOutputStatQuery {
   endTime?: string
 }
 
-/** 产值/计量/累计支付汇总：GET /project/build/getOutputStat */
+/**
+ * 产值/计量/累计支付汇总：GET /project/build/getOutputStat
+ * @backend-debt(BD-402) 无权限与租户校验，直返弱 Map 且含历史拼写键 realrojectfunds
+ */
 export function getProjectOutputStatApi(
   params: ProjectOutputStatQuery
 ): Promise<ProjectOutputStat> {
   return http.get<ProjectOutputStat>('/project/build/getOutputStat', params)
 }
 
-/** 法务冻结数据：GET /project/build/getFrozenData */
+/**
+ * 法务冻结数据：GET /project/build/getFrozenData
+ * @backend-debt(BD-402) 缺权限注解与 entId 租户校验
+ */
 export function getProjectFrozenDataApi(projectId: number | string): Promise<ProjectFrozenData> {
   return http.get<ProjectFrozenData>('/project/build/getFrozenData', { projectId })
 }
 
-/** 项目总台账：POST /project/build/getProjectAllData */
+/**
+ * 项目总台账：POST /project/build/getProjectAllData
+ * @backend-debt(BD-402) 误用 POST 接收弱 Map 且缺权限与租户校验
+ */
 export function getProjectAllDataApi(
   params: ProjectAllDataQuery
 ): Promise<PageResult<ProjectAllDataRow>> {
   return http.post<PageResult<ProjectAllDataRow>>('/project/build/getProjectAllData', params)
 }
 
-/** 各类资金/成本弹窗明细：POST /project/build/getWindowData */
+/**
+ * 各类资金/成本弹窗明细：POST /project/build/getWindowData
+ * @backend-debt(BD-402) 误用 POST 传弱 Map 直返散装 Map 且无租户隔离
+ */
 export function getProjectWindowDataApi(params: {
   projectId: number | string
   contractBigCategory: number | string
@@ -128,6 +210,7 @@ export function getProjectWindowDataApi(params: {
 /**
  * 主材应耗实耗对比弹窗：POST /project/build/getMaterialWindow
  * LI-111③：UI 输入 typeName，后端实际过滤 metericalType，此处完成映射。
+ * @backend-debt(BD-402) 后端查询参数错拼为 metericalType 且无权限与租户校验
  */
 export interface ProjectMaterialWindowRequest {
   projectId?: number | string
@@ -155,7 +238,10 @@ export function getProjectMaterialWindowApi(
   )
 }
 
-/** 项目修改记录列表：GET /project/build/listProjectRec */
+/**
+ * 项目修改记录列表：GET /project/build/listProjectRec
+ * @backend-debt(BD-402) 循环内逐行查 smUserService 形成 N+1 且缺权限与 entId 校验
+ */
 export function listProjectRecApi(projectId: number | string): Promise<ProjectRecItem[]> {
   return http.get<ProjectRecItem[]>('/project/build/listProjectRec', { projectId })
 }
@@ -165,6 +251,7 @@ export function listProjectRecApi(projectId: number | string): Promise<ProjectRe
  * 后端 controller/BuildProjectController.java:267-269 实返 BaseProjectDto
  * （dto/BaseProjectDto.java:11 extends StmProjectBase，:12-17 追加 rowNum 等 5 个名称字段），
  * 而非 ProjectFormInfoDto，故返回类型收敛为 ProjectBaseModel。
+ * @backend-debt(BD-401) 只读快照误用 POST 且通过 URL query 传递 seqId，缺权限与 entId 校验
  */
 export function getProjectRecApi(seqId: number | string): Promise<ProjectBaseModel> {
   return http.request<ProjectBaseModel>({
@@ -174,7 +261,10 @@ export function getProjectRecApi(seqId: number | string): Promise<ProjectBaseMod
   })
 }
 
-/** 项目关联流程：GET /project/build/listBidProc */
+/**
+ * 项目关联流程：GET /project/build/listBidProc
+ * @backend-debt(BD-402) 路径沿用 listBidProc 命名错位且无权限与租户校验
+ */
 export function listProjectProcApi(projectId: number | string): Promise<ProjectProcItem[]> {
   return http.get<ProjectProcItem[]>('/project/build/listBidProc', { projectId })
 }
@@ -183,7 +273,10 @@ export function listProjectProcApi(projectId: number | string): Promise<ProjectP
 /* 二、财务/台账（finance、contract、invoice、goosPur）                  */
 /* ------------------------------------------------------------------ */
 
-/** 项目保证金分页：POST /project/finance/pageDeposit */
+/**
+ * 项目保证金分页：POST /project/finance/pageDeposit
+ * @backend-debt(BD-405) 详情页跨控制器直调财务分页且 POST 接收弱 Map
+ */
 export function pageProjectDepositApi(
   params: ProjectDepositQuery
 ): Promise<PageResult<ProjectDepositRow>> {
@@ -195,7 +288,10 @@ export function exportProjectDepositApi(): Promise<{ blob: Blob; filename: strin
   return downloadAndSaveBlob('/project/finance/outPutDeposit', undefined, '项目保证金.xls')
 }
 
-/** 项目资金台账分页：POST /project/finance/pageAccount */
+/**
+ * 项目资金台账分页：POST /project/finance/pageAccount
+ * @backend-debt(BD-405) 详情页跨控制器直调资金台账分页且 POST 接收弱 Map
+ */
 export function pageProjectAccountApi(
   params: ProjectAccountQuery
 ): Promise<PageResult<ProjectAccountRow>> {
@@ -212,6 +308,7 @@ export function exportProjectAccountApi(): Promise<{ blob: Blob; filename: strin
  * 后端 service/impl/StmProjectContractServiceImpl.java:218-224 实返
  * { pageInfo: PageInfo<ContractVo>, sunContractData: List<SumContractData> }（sunContractData 为后端原样拼写），
  * 消费方经 normalizePageResult(unknown) 自动解包 pageInfo，零涟漪。
+ * @backend-debt(BD-405) 汇总键拼写为 sunContractData 且响应包装异构
  */
 export function pageProjectContractApi(
   params: ProjectContractQuery
@@ -226,14 +323,20 @@ export function exportProjectContractApi(
   return downloadAndSaveBlob('/project/conbook/exportConbook', { projectId }, '合同台账.xls')
 }
 
-/** 财务发票台账分页：POST /project/invoice/getInvoice */
+/**
+ * 财务发票台账分页：POST /project/invoice/getInvoice
+ * @backend-debt(BD-405) 仅返 PageInfo 缺失顶部汇总字段且 POST 接收弱 Map
+ */
 export function pageProjectInvoiceApi(
   params: ProjectInvoiceQuery
 ): Promise<PageResult<ProjectInvoiceRow>> {
   return http.post<PageResult<ProjectInvoiceRow>>('/project/invoice/getInvoice', params)
 }
 
-/** 物资结算单台账分页：POST /project/goosPur/pageGoodsPur */
+/**
+ * 物资结算单台账分页：POST /project/goosPur/pageGoodsPur
+ * @backend-debt(BD-405) 路径保留历史错拼 goosPur 且 POST 接收弱 Map
+ */
 export function pageProjectGoodsPurApi(
   params: ProjectGoodsPurQuery
 ): Promise<PageResult<ProjectGoodsPurRow>> {
@@ -244,63 +347,102 @@ export function pageProjectGoodsPurApi(
 /* 三、项目基本信息（/project/detail/*）                                */
 /* ------------------------------------------------------------------ */
 
-/** 项目基本信息：GET /project/detail/get/formInfo */
+/**
+ * 项目基本信息：GET /project/detail/get/formInfo
+ * @backend-debt(BD-403) ProjectDetailController.getProjectFormInfo 无判空链式调用区域/字典方法易 NPE，硬编码字典键 projectProperty
+ * @security-debt(SEC-402) ProjectDetailController 全部 17 个端点 0 权限注解且无 entId 归属校验
+ */
 export function getProjectFormInfoApi(projectId: number | string): Promise<ProjectFormInfo> {
   return http.get<ProjectFormInfo>('/project/detail/get/formInfo', { projectId })
 }
 
-/** 更新项目基本信息：POST /project/detail/update/formInfo */
-export function updateProjectFormInfoApi(payload: ProjectFormInfo): Promise<unknown> {
-  return http.post('/project/detail/update/formInfo', payload)
+/**
+ * 更新项目基本信息：POST /project/detail/update/formInfo
+ * @backend-debt(BD-403) 返回无参 Result.success() 空串且按 projectId 跨租户更新
+ * @security-debt(SEC-402) ProjectDetailController.updateProjectFormInfo 无权限注解与租户归属校验
+ */
+export function updateProjectFormInfoApi(payload: ProjectFormInfo): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/project/detail/update/formInfo', payload)
 }
 
 /* ------------------------------------------------------------------ */
 /* 四、成本工作表与材料清单（/billOfCostExcel/*）                        */
 /* ------------------------------------------------------------------ */
 
-/** 上传成本/工作量 Excel：POST /billOfCostExcel/excel/upload（multipart） */
+/**
+ * 上传成本/工作量 Excel：POST /billOfCostExcel/excel/upload（multipart）
+ * @backend-debt(BD-404) 无权限注解与租户隔离，全量读入字节数组解析 Excel
+ * @security-debt(SEC-400) BillOfCostsExcelController 全控制器 0 权限注解与租户校验
+ */
 export function uploadProjectCostExcelApi(
   file: File,
   projectId: number | string,
   onProgress?: (percent: number) => void
-): Promise<{ importedCount?: number; totalRowCount?: number; skippedRowCount?: number }> {
-  return uploadFiles('/billOfCostExcel/excel/upload', file, { projectId }, onProgress)
+): Promise<ProjectCostExcelUploadResult> {
+  return uploadFiles<ProjectCostExcelUploadResult>(
+    '/billOfCostExcel/excel/upload',
+    file,
+    { projectId },
+    onProgress
+  )
 }
 
-/** 成本/工作量清单分页：POST /billOfCostExcel/pageList */
+/**
+ * 成本/工作量清单分页：POST /billOfCostExcel/pageList
+ * @backend-debt(BD-404) 误用 POST 传弱 Map 裸 Integer.valueOf 且无租户隔离
+ * @security-debt(SEC-400) BillOfCostsExcelController.pageList 0 权限注解
+ */
 export function pageProjectCostWorkApi(
   params: ProjectCostWorkQuery
 ): Promise<PageResult<ProjectCostWorkRow>> {
   return http.post<PageResult<ProjectCostWorkRow>>('/billOfCostExcel/pageList', params)
 }
 
-/** 新增/更新成本行：POST /billOfCostExcel/addRow */
-export function saveProjectCostRowApi(row: ProjectCostWorkRow): Promise<unknown> {
-  return http.post('/billOfCostExcel/addRow', row)
+/**
+ * 新增/更新成本行：POST /billOfCostExcel/addRow
+ * @backend-debt(BD-404) 单端点按 seqId 混用新增/更新且直绑持久化实体，返回无参空串
+ * @security-debt(SEC-400) BillOfCostsExcelController.addRow 0 权限注解与租户隔离
+ */
+export function saveProjectCostRowApi(row: ProjectCostWorkRow): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/billOfCostExcel/addRow', row)
 }
 
-/** 删除成本行（裸 rowId 请求体）：POST /billOfCostExcel/deleteRow */
-export function deleteProjectCostRowApi(rowId: number | string): Promise<unknown> {
-  return http.post('/billOfCostExcel/deleteRow', rowId)
+/**
+ * 删除成本行（裸 rowId 请求体）：POST /billOfCostExcel/deleteRow
+ * @backend-debt(BD-404) 接收裸 Long 请求体按 seqId 软删无 entId 校验，返回无参空串
+ * @security-debt(SEC-400) BillOfCostsExcelController.deleteRow 0 权限注解
+ */
+export function deleteProjectCostRowApi(rowId: number | string): Promise<OaEmptyResult> {
+  return http.post<OaEmptyResult>('/billOfCostExcel/deleteRow', rowId)
 }
 
-/** 材料清单（明细）分页：POST /billOfCostExcel/billOfMaterialPageList */
+/**
+ * 材料清单（明细）分页：POST /billOfCostExcel/billOfMaterialPageList
+ * @backend-debt(BD-400) ProjectWorkItemsMapper.selectBillOfMaterials 存在 3 处 ${sortOrder} 拼接与非白名单 sortBy 悬空 ORDER BY 500（LI-187②）
+ * @security-debt(SEC-400) 经 sanitizeBillMaterialQuery 编译期与运行时严格白名单校验阻断 ORDER BY SQL 注入
+ */
 export function pageProjectBillMaterialApi(
   params: ProjectBillMaterialQuery
 ): Promise<PageResult<ProjectBillMaterialRow>> {
+  const safeParams = sanitizeBillMaterialQuery(params)
   return http.post<PageResult<ProjectBillMaterialRow>>(
     '/billOfCostExcel/billOfMaterialPageList',
-    params
+    safeParams
   )
 }
 
-/** 材料清单（归总）分页：POST /billOfCostExcel/billOfMaterialGroup */
+/**
+ * 材料清单（归总）分页：POST /billOfCostExcel/billOfMaterialGroup
+ * @backend-debt(BD-400) 后端 Javadoc 已标 @deprecated（GROUP BY 不完整 + 3 处 ${sortOrder} SQL 注入）但端点未下线
+ * @security-debt(SEC-400) 经 sanitizeBillMaterialQuery 编译期与运行时严格白名单校验阻断 ORDER BY SQL 注入
+ */
 export function pageProjectBillMaterialGroupApi(
   params: ProjectBillMaterialQuery
 ): Promise<PageResult<ProjectBillMaterialRow>> {
+  const safeParams = sanitizeBillMaterialQuery(params)
   return http.post<PageResult<ProjectBillMaterialRow>>(
     '/billOfCostExcel/billOfMaterialGroup',
-    params
+    safeParams
   )
 }
 
@@ -308,7 +450,10 @@ export function pageProjectBillMaterialGroupApi(
 /* 五、子页签合同列表（/busi/pccrecord）                                 */
 /* ------------------------------------------------------------------ */
 
-/** 子页签合同列表：POST /busi/pccrecord/getContractList */
+/**
+ * 子页签合同列表：POST /busi/pccrecord/getContractList
+ * @backend-debt(BD-405) 误用 POST 传 Map 裸 Integer.valueOf 且无权限与租户隔离
+ */
 export function pageProjectSubItemContractApi(
   params: ProjectSubItemContractQuery
 ): Promise<PageResult<ProjectSubItemContractRow>> {

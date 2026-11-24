@@ -217,6 +217,9 @@ function closeDrawerDirectly() {
   page.state.lastTarget = null
   page.state.drawerVisible = false
 }
+
+// 显式暴露页面响应式 API（与兄弟页 EvaluatorScoreView.vue 一致，供单测强类型读取 wrapper.vm.page）
+defineExpose({ page })
 </script>
 
 <style scoped lang="scss">

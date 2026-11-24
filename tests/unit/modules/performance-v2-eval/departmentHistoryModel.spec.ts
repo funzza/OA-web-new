@@ -113,7 +113,9 @@ describe('parseHistoryEnvelope：响应严格校验四连抛', () => {
       '历史结果缺少组织标识'
     )
     expect(() =>
-      parseHistoryEnvelope(envelopeOf([null as unknown as Record<string, unknown>]))
+      parseHistoryEnvelope({
+        data: { items: [null], pageSize: 20, nextCursor: null, hasNext: false }
+      })
     ).toThrow('历史结果缺少组织标识')
   })
 

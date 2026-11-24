@@ -11,6 +11,8 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import type { FinalDraftData, FinalTargetsData } from '@/api/performance-v2-eval'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   parseFinalTargetsEnvelope,
   invalidFinalResponse,
@@ -43,7 +45,6 @@ import {
   reasonOf
 } from '@/modules/performance-shared'
 import { BusinessError } from '@/core/http'
-import type { FinalTargetsData } from '@/api/performance-v2-eval'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-09' }
 
@@ -177,7 +178,9 @@ describe('finalRatingModel parseFinalTargetsEnvelope（目标列表解析）', (
       '目标部门草稿版本标识无效'
     ]
   ])('fail-closed 校验：%# 抛「%s」', (data, message) => {
-    expect(() => parseFinalTargetsEnvelope(data as never)).toThrow(message)
+    expect(() => parseFinalTargetsEnvelope(asDirtyBackendPayload<FinalTargetsData>(data))).toThrow(
+      message
+    )
   })
 
   it('解析错误形状：name=FinalRatingResponseError、code=PERF_INTERNAL_ERROR', () => {
@@ -310,7 +313,9 @@ describe('finalRatingDraftModel parseFinalDraftEnvelope（详情解析）', () =
     [makeDraftData({ gradeOptions: [{ code: '' }] }), '评定等级选项无效'],
     [makeDraftData({ gradeOptions: [{ name: '无 code' }] }), '评定等级选项无效']
   ])('fail-closed 校验：%# 抛「%s」', (data, message) => {
-    expect(() => parseFinalDraftEnvelope(data as never, targetRow)).toThrow(message)
+    expect(() =>
+      parseFinalDraftEnvelope(asDirtyBackendPayload<FinalDraftData>(data), targetRow)
+    ).toThrow(message)
   })
 })
 

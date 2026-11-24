@@ -6,7 +6,7 @@
  *   空值语义，此处省略 pageNum 键 → undefined）时保持原页码不变、传入合法 pageNum 时更新。
  *   后端 Jackson2Object 把 pageNum `null→""` 的字符串空串场景由 `normalizeBidStatPageNo`
  *   纯函数边界用例覆盖（见 g3-bid-finance-pure.spec.ts），此处不向 `pageNum?: number`
- *   塞非法字符串（避免 as / as unknown as / any）。
+ *   塞非法字符串（保持严格类型断言零强转）。
  * - g4：`usePerformanceOfContract` 的 showDetail/showAttach 切换记录重开前先清空
  *   detailList/attaches，失败不残留上一条。
  *

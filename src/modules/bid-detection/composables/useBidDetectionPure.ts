@@ -45,7 +45,7 @@ export interface DictValueLike {
 
 /** 将字典值列表转换为下拉选项（旧 Manage.vue:22 / Detail.vue:57,67 / Edit.vue:57,67） */
 export function toDictOptions(
-  items: ReadonlyArray<DictValueLike | null | undefined>
+  items: ReadonlyArray<DictValueLike | null | undefined> | null | undefined
 ): DictOption[] {
   return (items || [])
     .filter((item): item is DictValueLike => Boolean(item))

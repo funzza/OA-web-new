@@ -176,6 +176,8 @@ export interface PerformanceAttachItem {
  * 流程回退统计分页（孪生页 rollback）
  * 路径：GET /rpt/proc/pageProcBack，query = param 全字段（契约 #51）
  * 对照旧 store/stat:227-231、processRollback/Index.vue:391,453
+ * @backend-debt(BD-605) ProcRptController.java:51-53 仅 params.entId 为空时补会话租户（禁止前端透传 entId）
+ * @security-debt(SEC-600) ProcRptController.pageProcBack 缺失 @RequiresPermissions 且存在 entId 租户覆盖风险
  */
 export function pageProcBackApi(params: ProcStatParams): Promise<PageResult<ProcStatItem>> {
   return http.get<PageResult<ProcStatItem>>('/rpt/proc/pageProcBack', params)
@@ -185,6 +187,8 @@ export function pageProcBackApi(params: ProcStatParams): Promise<PageResult<Proc
  * 流程超时统计分页（孪生页 timeout，与 pageProcBack 仅端点不同）
  * 路径：GET /rpt/proc/pageProcOvertime（契约 #52）
  * 对照旧 store/stat:232-236、processTimeout/Index.vue:392,454
+ * @backend-debt(BD-605) ProcRptController.java:92-94 仅 params.entId 为空时补会话租户
+ * @security-debt(SEC-600) ProcRptController.pageProcOvertime 缺失 @RequiresPermissions 且存在 entId 租户覆盖风险
  */
 export function pageProcOvertimeApi(params: ProcStatParams): Promise<PageResult<ProcStatItem>> {
   return http.get<PageResult<ProcStatItem>>('/rpt/proc/pageProcOvertime', params)
@@ -196,6 +200,7 @@ export function pageProcOvertimeApi(params: ProcStatParams): Promise<PageResult<
  * 对照旧 processRollback/Index.vue:412-442、processTimeout/Index.vue:419；
  * 旧拼接固定键序 fromFlag&beginDate&endDate&wfCateId&wfId&createTimeType&isH&wfTitle&token，
  * 不含 importance/pageNo/pageSize——本函数以 fromFlag 首键构造参数对象保持键序一致
+ * @backend-debt(BD-605) 统计导出耦合至流程引擎端点且通过 fromFlag=5/6 旁路行级过滤（关联 BD-043）
  */
 export function exportProcStatApi(
   fromFlag: '5' | '6',
@@ -213,6 +218,8 @@ export function exportProcStatApi(
  * 证照费用汇总（人数/证照数/种类/累计费用四统计位）
  * 路径：POST /rpt/constructorLicenceCost/countCost（契约 #56）
  * 对照旧 constructorLicenceCost/index.vue:350-356；与 pageCost 并发同参双发
+ * @backend-debt(BD-606) 依赖客户端硬编码 entId='1' 与反转布尔编码 0=是/1=否（BD-012）
+ * @security-debt(SEC-601) ConstructorLicenceCostRptController 全 3 端点缺失 @RequiresPermissions
  */
 export function constructorLicenceCostCountApi(
   params: ConstructorLicenceCostParams
@@ -224,6 +231,8 @@ export function constructorLicenceCostCountApi(
  * 证照费用明细分页
  * 路径：POST /rpt/constructorLicenceCost/pageCost（契约 #57）
  * 对照旧 constructorLicenceCost/index.vue:358-374
+ * @backend-debt(BD-606) 纯读明细误用 POST + Map 且裸返公民身份证号 idCard
+ * @security-debt(SEC-601) ConstructorLicenceCostRptController.pageCost 缺失 @RequiresPermissions
  */
 export function constructorLicenceCostPageApi(
   params: ConstructorLicenceCostParams
@@ -239,6 +248,8 @@ export function constructorLicenceCostPageApi(
  * 路径：GET /rpt/constructorLicenceCost/downCost（契约 #58）
  * 对照旧 constructorLicenceCost/index.vue:385-392（旧 ?token= 在 query 首位）；
  * 参数为 param 的 URLSearchParams 串（本页日期控件旧未注册恒空串，g4·G-03）
+ * @backend-debt(BD-600) 证照费用导出零鉴权且裸导出明文身份证号 idCard（关联 BD-043）
+ * @security-debt(SEC-601) ConstructorLicenceCostRptController.downCost 缺失 @RequiresPermissions
  */
 export function exportConstructorLicenceCostApi(
   params: ConstructorLicenceCostParams,
@@ -253,6 +264,8 @@ export function exportConstructorLicenceCostApi(
  * 履约出场费用主分页
  * 路径：POST /rpt/performanceOfContract/pageInfo（契约 #59）
  * 对照旧 PerformanceOfContract/Index.vue:277-284；cause 为动态键，未选过则整个键不存在
+ * @backend-debt(BD-606) 纯读分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) PerformanceOfContractRptController 全 3 端点缺失 @RequiresPermissions
  */
 export function performanceOfContractPageApi(
   params: PerformanceOfContractParams
@@ -267,6 +280,8 @@ export function performanceOfContractPageApi(
  * 履约出场费用明细弹窗
  * 路径：POST /rpt/performanceOfContract/detailPageInfo，body 仅 `{wfInstId}` 一键（契约 #60）
  * 对照旧 PerformanceOfContract/Index.vue:305-317；响应 res.data 直接为数组
+ * @backend-debt(BD-606) 挂名 detailPageInfo 实返裸数组而非 PageInfo，且按 wfInstId 未验租户归属
+ * @security-debt(SEC-601) PerformanceOfContractRptController.detailPageInfo 缺失 @RequiresPermissions
  */
 export function performanceOfContractDetailApi(params: {
   wfInstId: number | string
@@ -279,6 +294,8 @@ export function performanceOfContractDetailApi(params: {
  * 路径：GET /rpt/performanceOfContract/getAttaches，query `{wfInstId}`（契约 #61）
  * 对照旧 PerformanceOfContract/Index.vue:319-326；响应 res.data 直接为数组；
  * 预览/下载复用 @/core 既有文件能力（旧 util.previewFile/downLoadFile）
+ * @backend-debt(BD-606) 按 wfInstId 读取附件列表未校验租户及流程参与归属
+ * @security-debt(SEC-601) PerformanceOfContractRptController.getAttaches 缺失 @RequiresPermissions
  */
 export function performanceOfContractAttachesApi(params: {
   wfInstId: number | string

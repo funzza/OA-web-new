@@ -9,18 +9,26 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import * as perfApi from '@/api/performance-v2-eval'
 import { useDepartmentHistory } from '@/modules/performance-v2-eval/composables/useDepartmentHistory'
+import { asDirtyBackendPayload } from '../../../helpers'
+import {
+  createDepartmentHistoryData,
+  createDiscoveryResult,
+  createPreservedFailedResult
+} from './evalTestFixtures'
 
 const ROUTE = { path: '/performance/department/history' }
 
 /** 发现项：含合法 MONTHLY/QUARTERLY 与一个混入的异常类型（fail-closed 用） */
-const ITEMS = [
+const ITEMS: perfApi.PerfV2DiscoveredPeriod[] = [
   { periodType: 'MONTHLY', periodKey: '2026-08' },
   { periodType: 'QUARTERLY', periodKey: '2026-Q3' },
   { periodType: 'WEEKLY', periodKey: '2026-W40' }
 ]
 
 /** 合法历史行（已按服务端字段面） */
-function rawRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function rawRow(
+  overrides: Partial<perfApi.DepartmentHistoryRow> = {}
+): perfApi.DepartmentHistoryRow {
   return {
     period: { periodType: 'MONTHLY', periodKey: '2026-08' },
     orgId: 12,
@@ -35,15 +43,17 @@ function rawRow(overrides: Record<string, unknown> = {}): Record<string, unknown
 
 /** 构造保留失败 Result（旧 httpAdapter reject 形状：顶层 code/message + data.reasonCode） */
 function preservedResult(reasonCode: string, message: string) {
-  return { code: -1, message, data: { reasonCode, details: [] } }
+  return createPreservedFailedResult(reasonCode, message)
 }
 
 /** 组装被测 composable；discover/history 两个接口均已在桶上 spy */
-function setup(discoverImpl: (params?: { entryClass?: string }) => Promise<unknown>) {
-  const discoverSpy = vi.spyOn(perfApi, 'discoverPeriods').mockImplementation(discoverImpl as never)
+function setup(
+  discoverImpl: (params?: perfApi.DiscoverPeriodsQuery) => Promise<perfApi.PerfV2DiscoveryResult>
+) {
+  const discoverSpy = vi.spyOn(perfApi, 'discoverPeriods').mockImplementation(discoverImpl)
   const historySpy = vi
     .spyOn(perfApi, 'getDepartmentResultHistory')
-    .mockResolvedValue({ items: [], pageSize: 20, nextCursor: null, hasNext: false } as never)
+    .mockResolvedValue(createDepartmentHistoryData())
   const c = useDepartmentHistory({ route: ROUTE })
   return { c, discoverSpy, historySpy }
 }
@@ -51,19 +61,19 @@ function setup(discoverImpl: (params?: { entryClass?: string }) => Promise<unkno
 /** 发现成功并选中 serverDefault 初始周期（默认 2026-08 月度） */
 async function setupDiscovered(
   historyImpl?: (
-    period: { periodType: string; periodKey: string },
-    options?: unknown
-  ) => Promise<unknown>,
-  serverDefault: { periodType: string; periodKey: string } | null = {
+    period: perfApi.PerfV2Period,
+    options?: perfApi.DepartmentHistoryQuery | number
+  ) => Promise<perfApi.DepartmentHistoryData>,
+  serverDefault: perfApi.PerfV2DiscoveredPeriod | null = {
     periodType: 'MONTHLY',
     periodKey: '2026-08'
   }
 ) {
   const { c, discoverSpy, historySpy } = setup(() =>
-    Promise.resolve({ code: 0, data: { items: ITEMS, serverDefault } })
+    Promise.resolve(createDiscoveryResult(ITEMS, serverDefault))
   )
   if (historyImpl) {
-    historySpy.mockImplementation(historyImpl as never)
+    historySpy.mockImplementation(historyImpl)
   }
   await c.loadDiscoveredPeriods()
   return { c, discoverSpy, historySpy }
@@ -76,17 +86,9 @@ async function setupDiscovered(
  */
 async function setupDiscoveredOk() {
   const { c, discoverSpy, historySpy } = setup(() =>
-    Promise.resolve({
-      code: 0,
-      data: { items: ITEMS, serverDefault: { periodType: 'MONTHLY', periodKey: '2026-08' } }
-    })
+    Promise.resolve(createDiscoveryResult(ITEMS, { periodType: 'MONTHLY', periodKey: '2026-08' }))
   )
-  historySpy.mockResolvedValueOnce({
-    items: [],
-    pageSize: 20,
-    nextCursor: null,
-    hasNext: false
-  } as never)
+  historySpy.mockResolvedValueOnce(createDepartmentHistoryData())
   await c.loadDiscoveredPeriods()
   return { c, discoverSpy, historySpy }
 }
@@ -175,7 +177,7 @@ describe('权威空态（一次成功且 0 条）', () => {
 
   it('传输失败绝不落入权威空态（error 非空）', async () => {
     const { c, historySpy } = await setupDiscoveredOk()
-    historySpy.mockRejectedValueOnce({ code: -1, message: '网络中断', data: null } as never)
+    historySpy.mockRejectedValueOnce({ code: -1, message: '网络中断', data: null })
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({ message: '网络中断' })
     expect(c.historyLoading.value).toBe(false)
     expect(c.historyError.value).toBe('网络中断')
@@ -186,7 +188,7 @@ describe('权威空态（一次成功且 0 条）', () => {
   it('解析失败落通用错误态而非空态（message 为解析文案）', async () => {
     // 解包后 data 为字符串 → 「响应无效」四连抛的第一条
     const { c, historySpy } = await setupDiscoveredOk()
-    historySpy.mockResolvedValueOnce('bad' as never)
+    historySpy.mockResolvedValueOnce(asDirtyBackendPayload<perfApi.DepartmentHistoryData>('bad'))
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({
       message: '部门正式结果历史响应无效，请稍后重试'
     })
@@ -208,7 +210,7 @@ describe('游标分页与续页守卫', () => {
           hasNext: true
         })
       }
-      expect((options as { cursor?: string }).cursor).toBe('cursor-2')
+      expect(options).toMatchObject({ cursor: 'cursor-2' })
       return Promise.resolve({
         items: [rawRow({ orgId: 2 })],
         pageSize: 20,
@@ -254,23 +256,18 @@ describe('游标分页与续页守卫', () => {
           hasNext: true
         })
       }
-      expect((options as { cursor?: string }).cursor).toBe('cursor-2')
+      expect(options).toMatchObject({ cursor: 'cursor-2' })
       return Promise.reject({ code: -1, message: '续页失败', data: null })
     })
     await expect(c.loadHistoryNextPage()).rejects.toMatchObject({ message: '续页失败' })
     expect(c.historyError.value).toBe('续页失败')
     expect(c.historyCanLoadNext.value).toBe(false)
     // 游标已丢弃：修好后从首页重拉（不带 cursor）
-    historySpy.mockResolvedValue({
-      items: [rawRow()],
-      pageSize: 20,
-      nextCursor: null,
-      hasNext: false
-    } as never)
+    historySpy.mockResolvedValue(createDepartmentHistoryData([rawRow()]))
     historySpy.mockClear()
     await c.loadHistoryFirstPage()
     const lastCall = historySpy.mock.calls[0]
-    expect((lastCall[1] as { cursor?: string }).cursor).toBeUndefined()
+    expect(typeof lastCall[1] === 'object' ? lastCall[1]?.cursor : undefined).toBeUndefined()
   })
 })
 
@@ -278,7 +275,7 @@ describe('错误分类处置', () => {
   it('PERF_PERIOD_SELECTOR_INVALID → 选择失效态 + 丢弃游标，不重发同周期', async () => {
     const { c, historySpy } = await setupDiscoveredOk()
     historySpy.mockRejectedValueOnce(
-      preservedResult('PERF_PERIOD_SELECTOR_INVALID', '考核周期选择无效') as never
+      preservedResult('PERF_PERIOD_SELECTOR_INVALID', '考核周期选择无效')
     )
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({ message: '考核周期选择无效' })
     expect(c.historyPeriodSelectorInvalid.value).toBe(true)
@@ -293,9 +290,7 @@ describe('错误分类处置', () => {
 
   it('PERF_CURSOR_INVALID → 游标失效态 + 丢弃游标，须刷新首页', async () => {
     const { c, historySpy } = await setupDiscoveredOk()
-    historySpy.mockRejectedValueOnce(
-      preservedResult('PERF_CURSOR_INVALID', '历史分页游标已失效') as never
-    )
+    historySpy.mockRejectedValueOnce(preservedResult('PERF_CURSOR_INVALID', '历史分页游标已失效'))
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({ message: '历史分页游标已失效' })
     expect(c.historyNeedsFirstPage.value).toBe(true)
     expect(c.historyPeriodSelectorInvalid.value).toBe(false)
@@ -310,7 +305,7 @@ describe('错误分类处置', () => {
       code: -1,
       message: 'forbidden',
       raw: preservedResult('PERF_FORBIDDEN', '无权限')
-    } as never)
+    })
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({ message: 'forbidden' })
     expect(c.historyError.value).toBe('无权限访问当前周期部门正式结果历史')
     expect(c.historyItems.value).toEqual([])
@@ -320,18 +315,14 @@ describe('错误分类处置', () => {
 
   it('PERF_DATA_SCOPE_DENIED 同样落固定权限文案', async () => {
     const { c, historySpy } = await setupDiscoveredOk()
-    historySpy.mockRejectedValueOnce(
-      preservedResult('PERF_DATA_SCOPE_DENIED', '数据范围拒绝') as never
-    )
+    historySpy.mockRejectedValueOnce(preservedResult('PERF_DATA_SCOPE_DENIED', '数据范围拒绝'))
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({ message: '数据范围拒绝' })
     expect(c.historyError.value).toBe('无权限访问当前周期部门正式结果历史')
   })
 
   it('其余 reason → messageOf 通用文案', async () => {
     const { c, historySpy } = await setupDiscoveredOk()
-    historySpy.mockRejectedValueOnce(
-      preservedResult('PERF_INTERNAL_ERROR', '服务内部错误') as never
-    )
+    historySpy.mockRejectedValueOnce(preservedResult('PERF_INTERNAL_ERROR', '服务内部错误'))
     await expect(c.loadHistoryFirstPage()).rejects.toMatchObject({ message: '服务内部错误' })
     expect(c.historyError.value).toBe('服务内部错误')
     expect(c.historyErrorVisible.value).toBe(true)
@@ -340,7 +331,7 @@ describe('错误分类处置', () => {
 
 describe('竞态防护 historySeq', () => {
   it('周期切换后旧周期在途响应被丢弃（seq 与 periodType/periodKey 双匹配）', async () => {
-    const deferreds: Array<(value: unknown) => void> = []
+    const deferreds: Array<(value: perfApi.DepartmentHistoryData) => void> = []
     const { c } = await setupDiscovered(() => {
       return new Promise((resolve) => {
         deferreds.push(resolve)

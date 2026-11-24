@@ -98,9 +98,12 @@ function assertOfficialResultsPage(
 /**
  * 列出显式周期全部生效（EFFECTIVE）正式部门结果
  * 路径：GET /performance/appraisal/v2/departments/final-results
+ * 后端定位：PerformanceV2DepartmentCorrectionController.java:78-98
  * 依据：旧 officialResultApi.js:76-107（getOfficialResults）——列正式集合必须
  * 省略 orgId；orgId=0 或负值在发请求前即拒绝；页面据保留 Result 分类拒绝读取
  * 并记录 reason code
+ * @backend-debt(BD-005) 采用 { items, total, page, pageSize, hasNext } 私有分页结构。
+ * @backend-debt(BD-678) 正式结果列表依赖省略 orgId 表示全集（orgId<=0 为非法），客户端需前置拦截并通过 getAllOfficialResults 串行聚合全页。
  */
 export function getOfficialResults(
   period: PerfV2Period,
@@ -138,9 +141,11 @@ export function getOfficialResults(
 /**
  * 跨页取回显式周期全部生效正式结果。恒省略 orgId；畸形或不前进的页 fail closed。
  * 路径：GET /performance/appraisal/v2/departments/final-results
+ * 后端定位：PerformanceV2DepartmentCorrectionController.java:78-98
  * 依据：旧 officialResultApi.js:137-177（getAllOfficialResults）。回包口径：
  * 新 core 下本模块各读取函数均解包 Result.data，聚合器相应合并 data 负载
  * 返回 {items,total,page,pageSize,hasNext}，不再拼接旧完整 Result 外壳。
+ * @backend-debt(BD-678) 正式结果列表无全量读取端点，客户端串行翻页并严格断言页连续性。
  */
 export function getAllOfficialResults(period: PerfV2Period): Promise<OfficialResultsData> {
   let allItems: OfficialResultsData['items'] = []
@@ -179,7 +184,9 @@ export function getAllOfficialResults(period: PerfV2Period): Promise<OfficialRes
  * 打开正式列表条目后的只读草稿 GET：仅作服务端 gradeOptions 参考，绝不保存
  * 或提交首轮草稿
  * 路径：GET /performance/appraisal/v2/departments/{orgId}/final-result/draft
+ * 后端定位：PerformanceV2FinalRatingController.java:90-105
  * 依据：旧 officialResultApi.js:187-200（getOfficialDraftReference）
+ * @backend-debt(BD-678) 正式结果更正页缺乏独立等级字典端点，只能借道读取最终评定草稿端点提取 gradeOptions。
  */
 export function getOfficialDraftReference(
   orgId: number | string,
@@ -199,7 +206,10 @@ export function getOfficialDraftReference(
  * 预览一次版本化正式结果更正（A 类预览：body 恰为 {commandDraft}，绝不发送
  * Idempotency-Key；服务端仅写入预览授权安全事实）
  * 路径：POST /performance/appraisal/v2/departments/{orgId}/final-results/{resultVersionId}/correction/preview
+ * 后端定位：PerformanceV2DepartmentCorrectionController.java:111-129；PerformanceV2FinalEvaluatorPreviewWriteEntry.java:23-67
  * 依据：旧 officialResultApi.js:220-228（previewCorrection）
+ * @backend-debt(BD-006) 预览以原始 byte[] 接收 { commandDraft } 包装体并禁用 Idempotency-Key。
+ * @backend-debt(BD-679) 更正预览端点有写库副作用（落盘 perf_v2_preview_authority 凭据）且与 HR 预览拆分为双轨 PreviewWriteEntry。
  */
 export function previewCorrection(
   orgId: number | string,
@@ -222,7 +232,11 @@ export function previewCorrection(
  * 执行一次版本化正式结果更正（expectedVersion = 预览 deptPeriodVersion，
  * previewAuthority = {ref}，全新 Idempotency-Key）
  * 路径：POST /performance/appraisal/v2/departments/{orgId}/final-results/{resultVersionId}/correction
+ * 后端定位：PerformanceV2DepartmentCorrectionController.java:131-149
  * 依据：旧 officialResultApi.js:240-250（executeCorrection）
+ * @backend-debt(BD-670) 原始字节流幂等写入口，HTTP 200 承载业务拒绝码。
+ * @backend-debt(BD-679) 更正执行强绑定两阶段预览签发的 previewAuthority.ref 与预览派生的 deptPeriodVersion。
+ * @security-debt(SEC-671) 更正评语与更正原因跨角色记录于历史版本，渲染侧仅允许纯文本输出。
  */
 export function executeCorrection(
   orgId: number | string,

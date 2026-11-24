@@ -11,6 +11,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import { asDirtyBackendPayload, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 import * as perfApi from '@/api/performance-v2-eval'
 import type { MutualEvaluationsData, PerfV2DiscoveryResult } from '@/api/performance-v2-eval'
 import DeptV2MutualView from '@/modules/performance-v2-eval/views/DeptV2MutualView.vue'
@@ -163,11 +164,8 @@ beforeEach(() => {
   submitSpy = vi.spyOn(perfApi, 'submitMutualBatch').mockResolvedValue({})
   vi.spyOn(perfApi, 'generateIdempotencyKey').mockImplementation(() => 'key-' + ++keySeq)
 
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
 })
 
 describe('T-0039 部门互评：权限 fail-closed 与主状态链', () => {
@@ -454,10 +452,12 @@ describe('T-0039 部门互评：读取失败分类与重试', () => {
 
   it('响应结构校验失败：错误落 UI、loading 复位、重试恢复（不永久挂起）', async () => {
     // 成功回包但 batches 结构非法：解析 throw 必须进入失败路径展示并复位 loading
-    evalSpy.mockResolvedValueOnce({
-      period: { periodType: 'MONTHLY', periodKey: '2026-09' },
-      batches: 'not-an-array'
-    } as unknown as MutualEvaluationsData)
+    evalSpy.mockResolvedValueOnce(
+      asDirtyBackendPayload<MutualEvaluationsData>({
+        period: { periodType: 'MONTHLY', periodKey: '2026-09' },
+        batches: 'not-an-array'
+      })
+    )
     wrapper = await mountView()
     expect(wrapper.text()).toContain('互评批次列表无效，请稍后重试')
     expect(wrapper.text()).not.toContain('加载互评任务...')

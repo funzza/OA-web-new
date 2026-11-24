@@ -18,7 +18,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus, { ElMessageBox } from 'element-plus'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios'
@@ -28,6 +28,9 @@ import { fileURLToPath } from 'node:url'
 import { httpClient } from '@/core/http'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
+import type { PageInfo } from '@/types/api'
+import { createMockPageResult } from '../../../helpers/api-mocks'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers/element-plus'
 import { bidDetectionRoutes } from '@/modules/bid-detection/routes'
 import { exportLabDetailApi } from '@/api/bid-detection'
 import BidManageView from '@/modules/bid-detection/views/BidManageView.vue'
@@ -79,8 +82,8 @@ const captured: CapturedRequest[] = []
 type RouteHandler = (config: InternalAxiosRequestConfig) => unknown
 
 /** PageHelper 形态分页响应 */
-function page<T>(list: T[], overrides: Record<string, unknown> = {}) {
-  return { list, total: list.length, pageNum: 1, pageNo: 1, pageSize: 10, pages: 1, ...overrides }
+function page<T>(list: T[], overrides?: Partial<Omit<PageInfo<T>, 'list'>>): PageInfo<T> {
+  return createMockPageResult(list, { pages: 1, ...overrides })
 }
 
 function ok<T>(data: T) {
@@ -333,10 +336,8 @@ beforeEach(() => {
   useAuthStore().authMenuList = [
     { menuId: 1, menuName: '检测业务管理', menuUrl: '/detectionServiceManagement/index', state: 1 }
   ]
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
+  mockElMessage()
+  mockElMessageBoxConfirm()
   installAdapter()
 })
 

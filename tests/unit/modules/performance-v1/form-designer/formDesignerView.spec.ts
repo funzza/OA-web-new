@@ -128,7 +128,9 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
     const byFormIdSpy = vi
       .spyOn(formBuilderApi, 'getFormJsonByFormId')
       .mockResolvedValue(scaffold as PerformanceFormJson)
-    const saveSpy = vi.spyOn(formBuilderApi, 'saveForm').mockResolvedValue(undefined)
+    const saveSpy = vi
+      .spyOn(formBuilderApi, 'saveForm')
+      .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
     vi.spyOn(window.history, 'back').mockImplementation(() => {})
 
     const { wrapper, router } = await mountWithRouter(
@@ -212,7 +214,9 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
       if (orgId === '7') return slowList101.promise
       return Promise.resolve([])
     })
-    const saveSpy = vi.spyOn(formBuilderApi, 'saveForm').mockResolvedValue(undefined)
+    const saveSpy = vi
+      .spyOn(formBuilderApi, 'saveForm')
+      .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
     vi.spyOn(window.history, 'back').mockImplementation(() => {})
 
     const { wrapper, router } = await mountWithRouter(
@@ -297,7 +301,7 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
   it('跨路径离开守卫：跳转 /performance/FormRender?staffId=999 不重复拉取且滞留请求返回不报错', async () => {
     const pendingForm = createDeferred<FormBuilderFormResult>()
     const pendingList = createDeferred<PerformanceFormJson[]>()
-    const pendingSave = createDeferred<void>()
+    const pendingSave = createDeferred<{ code: number; msg?: string; data: '' }>()
 
     const getFormSpy = vi.spyOn(formBuilderApi, 'getForm').mockReturnValue(pendingForm.promise)
     const listSpy = vi
@@ -331,7 +335,7 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
     // 离开后旧滞留请求异常/正常返回均应静默丢弃、不弹错、不触发 history.back() 或后续请求
     pendingForm.reject(new Error('stale request failed'))
     pendingList.reject(new Error('stale list failed'))
-    pendingSave.resolve(undefined)
+    pendingSave.resolve({ code: 0, msg: 'ok', data: '' })
     await flushPromises()
 
     expect(ElMessage.error).not.toHaveBeenCalled()

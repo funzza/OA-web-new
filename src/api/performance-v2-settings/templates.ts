@@ -74,6 +74,10 @@ export function getTemplate(
  * 路径：POST /performance/appraisal/v2/templates
  * 对照旧 templateApi.js:130-140。请求体=一份完整文档 + 冻结元数据，
  * **不携带 expectedVersion**（纯创建）。
+ * @backend-debt(BD-650) PerformanceV2TemplateController.java:108-119 原始 byte[] 接收大型模板 JSON 缺体积上限（BD-002）
+ * @backend-debt(BD-652) VForm JSON Schema 静态文本与提示节点须严防存储型 XSS
+ * @security-debt(SEC-650) 缺失单端点模板 JSON 字节体积与嵌套深度上限
+ * @security-debt(SEC-651) 模板描述文本需严防跨端存储型 XSS
  */
 export function createTemplate(
   body: TemplateCreateBody,
@@ -96,6 +100,9 @@ export function createTemplate(
  * 对照旧 templateApi.js:158-168。提交对象 patch 限于冻结五字段
  * （name/contentType/evaluationType/templateDocument/declaredKpiTotal），
  * expectedVersion 取详情的权威 rootVersion；不自动启用。
+ * @backend-debt(BD-650) PerformanceV2TemplateController.java:122-134 原始 byte[] 接收载荷缺体积上限
+ * @security-debt(SEC-650) 缺失单端点模板 JSON 字节上限
+ * @security-debt(SEC-651) 模板文档描述文本需严防跨端存储型 XSS
  */
 export function updateTemplate(
   templateId: number | string,
@@ -161,6 +168,8 @@ export function disableTemplate(
  * 对照旧 templateApi.js:231-241。DELETE 携请求体，且体仅
  * `{expectedVersion, reason}`——**不带** effectiveFromPeriod
  * （后端 delete DTO 拒收未知字段，旧 Templates.vue:1283-1290 注释）。
+ * @backend-debt(BD-651) PerformanceV2TemplateController.java:167-177 DELETE 强制要求 JSON 请求体（BD-006）
+ * @security-debt(SEC-650) 原始 byte[] 接收载荷缺体量上限
  */
 export function deleteTemplate(
   templateId: number | string,
@@ -201,6 +210,8 @@ export function previewTemplatePush(
  * 对照旧 templateApi.js:294-304。请求体恰四字段
  * `{periodType, periodKey, confirm:true, reason}`；后端幂等：同键重放已提交
  * 答案，成功后的新键再推发现一切已在目标版本则不写任何数据。
+ * @backend-debt(BD-650) PerformanceV2TemplatePushController.java:76-88 原始 byte[] 接收载荷（BD-002）
+ * @backend-debt(BD-652) 模板推送透传动态表单快照，消费侧须坚持安全渲染
  */
 export function pushTemplate(
   templateId: number | string,

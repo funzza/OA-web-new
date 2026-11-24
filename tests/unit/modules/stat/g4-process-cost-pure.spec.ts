@@ -15,6 +15,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { ref } from 'vue'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   createProcCostRowKey,
   normalizeProcCostPageNo,
@@ -104,7 +105,7 @@ describe('组内共享件 processRollbackReportShared', () => {
     const model = toProcCostDatePickerModel(target)
     expect(model.value).toBe('2026-01-01')
 
-    ;(model as unknown as { value: unknown }).value = null
+    model.value = asDirtyBackendPayload<string>(null)
     expect(target.value).toBe('')
 
     model.value = '2026-11-11'
@@ -114,7 +115,7 @@ describe('组内共享件 processRollbackReportShared', () => {
     model.value = date
     expect(target.value).toBe(date)
 
-    ;(model as unknown as { value: unknown }).value = 20261111
+    model.value = asDirtyBackendPayload<string>(20261111)
     expect(target.value).toBe('')
   })
 })

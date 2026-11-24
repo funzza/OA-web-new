@@ -24,29 +24,17 @@ import {
   scoreIssueDetails,
   selectedSubmissionItems
 } from '@/modules/performance-v2-eval/composables/evaluatorScoreOverview'
+import { asDirtyBackendPayload } from '../../../helpers'
+import { createScoreAssignmentItem, createScoreAssignmentsData } from './evalTestFixtures'
 
 /** 合法目录载荷（assignmentSetVersion 为无符号 64 位十进制文本） */
 function assignmentsData(items: ScoreAssignmentItem[]): ScoreAssignmentsData {
-  return {
-    assignmentSetVersion: '18446744073709551615',
-    assignmentSetHash: 'set-hash-1',
-    items: items
-  }
+  return createScoreAssignmentsData(items)
 }
 
 /** 基础行：已提交自评 + DRAFT 待报 */
-function baseItem(overrides: Record<string, unknown>): ScoreAssignmentItem {
-  return {
-    staffId: 42,
-    staffName: '张三',
-    employeeFormState: 'SUBMITTED',
-    employeeSubmittedAt: '2026-10-12T09:30:00',
-    scoreCopyId: 7,
-    status: 'DRAFT',
-    expectedVersion: 3,
-    requiredForCurrentSubmission: true,
-    ...overrides
-  }
+function baseItem(overrides: Partial<ScoreAssignmentItem> = {}): ScoreAssignmentItem {
+  return createScoreAssignmentItem(overrides)
 }
 
 describe('parseAssignmentsEnvelope：fail-closed 解析（旧 model:230-273）', () => {
@@ -73,7 +61,8 @@ describe('parseAssignmentsEnvelope：fail-closed 解析（旧 model:230-273）',
   })
 
   it('版本非十进制文本 / 哈希缺失 / 列表缺失 / 行字段形状不符 均抛错', () => {
-    const bad = (data: unknown) => () => parseAssignmentsEnvelope({ data: data as never })
+    const bad = (data: unknown) => () =>
+      parseAssignmentsEnvelope({ data: asDirtyBackendPayload<ScoreAssignmentsData>(data) })
     expect(bad(assignmentsData([baseItem({})]))).not.toThrow()
     expect(bad({ ...assignmentsData([]), assignmentSetVersion: 123 })).toThrow(
       '评分任务集合版本无效，请刷新后重试'
@@ -85,10 +74,16 @@ describe('parseAssignmentsEnvelope：fail-closed 解析（旧 model:230-273）',
     expect(bad({ assignmentSetVersion: '1', assignmentSetHash: 'h' })).toThrow(
       '评分任务列表无效，请刷新后重试'
     )
-    expect(bad(assignmentsData([baseItem({ expectedVersion: '3' })]))).toThrow(
-      '评分任务列表项无效，请刷新后重试'
-    )
-    expect(bad(assignmentsData([baseItem({ requiredForCurrentSubmission: 1 })]))).toThrow()
+    expect(
+      bad(assignmentsData([baseItem({ expectedVersion: asDirtyBackendPayload<number>('3') })]))
+    ).toThrow('评分任务列表项无效，请刷新后重试')
+    expect(
+      bad(
+        assignmentsData([
+          baseItem({ requiredForCurrentSubmission: asDirtyBackendPayload<boolean>(1) })
+        ])
+      )
+    ).toThrow()
   })
 
   it('isAssignmentSetVersionToken 冻结口径：仅非空纯十进制字符串', () => {
@@ -103,34 +98,24 @@ describe('parseAssignmentsEnvelope：fail-closed 解析（旧 model:230-273）',
 
 describe('assignmentStageKey 互斥优先级（旧 model:398-409）', () => {
   it('等待自评优先于一切副本状态', () => {
-    expect(assignmentStageKey(baseItem({ employeeFormState: 'NOT_STARTED' }) as never)).toBe(
-      'waitingSelf'
-    )
+    expect(assignmentStageKey(baseItem({ employeeFormState: 'NOT_STARTED' }))).toBe('waitingSelf')
   })
   it('自评可见 + required + 非 SUBMITTED → pendingSubmit', () => {
-    expect(assignmentStageKey(baseItem({ status: 'DRAFT' }) as never)).toBe('pendingSubmit')
-    expect(assignmentStageKey(baseItem({ status: 'WITHDRAWN' }) as never)).toBe('pendingSubmit')
+    expect(assignmentStageKey(baseItem({ status: 'DRAFT' }))).toBe('pendingSubmit')
+    expect(assignmentStageKey(baseItem({ status: 'WITHDRAWN' }))).toBe('pendingSubmit')
   })
   it('已报送 / 尚未评分 / 草稿撤回 / 未知 各归其位', () => {
     expect(
-      assignmentStageKey(
-        baseItem({ status: 'SUBMITTED', requiredForCurrentSubmission: false }) as never
-      )
+      assignmentStageKey(baseItem({ status: 'SUBMITTED', requiredForCurrentSubmission: false }))
     ).toBe('submitted')
     expect(
-      assignmentStageKey(
-        baseItem({ status: 'NOT_STARTED', requiredForCurrentSubmission: false }) as never
-      )
+      assignmentStageKey(baseItem({ status: 'NOT_STARTED', requiredForCurrentSubmission: false }))
     ).toBe('notScored')
     expect(
-      assignmentStageKey(
-        baseItem({ status: 'DRAFT', requiredForCurrentSubmission: false }) as never
-      )
+      assignmentStageKey(baseItem({ status: 'DRAFT', requiredForCurrentSubmission: false }))
     ).toBe('draftOrWithdrawn')
     expect(
-      assignmentStageKey(
-        baseItem({ status: 'INVALIDATED', requiredForCurrentSubmission: false }) as never
-      )
+      assignmentStageKey(baseItem({ status: 'INVALIDATED', requiredForCurrentSubmission: false }))
     ).toBe('unknown')
   })
 })
@@ -174,85 +159,89 @@ describe('assignmentOverview 去重与两段完成语义（旧 model:425-494）'
 
 describe('列表只读投影（旧 model:283-394）：缺值 —、形状不可用「状态暂无法确认」', () => {
   it('员工自评状态列三分支', () => {
-    expect(employeeSelfReportLabel(baseItem({}) as never)).toEqual({
+    expect(employeeSelfReportLabel(baseItem())).toEqual({
       label: '已提交自评',
       tagType: 'success',
       submittedAt: '2026-10-12T09:30:00'
     })
-    expect(employeeSelfReportLabel(baseItem({ employeeFormState: 'DRAFT' }) as never).label).toBe(
+    expect(employeeSelfReportLabel(baseItem({ employeeFormState: 'DRAFT' })).label).toBe(
       '待员工提交自评'
     )
-    expect(employeeSelfReportLabel(baseItem({ employeeFormState: 'WEIRD' }) as never).label).toBe(
+    expect(employeeSelfReportLabel(baseItem({ employeeFormState: 'WEIRD' })).label).toBe(
       '状态暂无法确认'
     )
   })
 
   it('员工自评分/我的评分：null→—，合法数字原样，坏形状 fail-closed', () => {
-    expect(employeeSelfScoreView({ employeeSelfScoreTotal: null } as never)).toEqual({
+    expect(employeeSelfScoreView(baseItem({ employeeSelfScoreTotal: null }))).toEqual({
       text: '—',
       kind: 'unavailable'
     })
-    expect(employeeSelfScoreView({ employeeSelfScoreTotal: 66 } as never)).toEqual({
+    expect(employeeSelfScoreView(baseItem({ employeeSelfScoreTotal: 66 }))).toEqual({
       text: '66',
       kind: 'value'
     })
-    expect(employeeSelfScoreView({ employeeSelfScoreTotal: '66' } as never)).toEqual({
+    expect(employeeSelfScoreView(baseItem({ employeeSelfScoreTotal: '66' }))).toEqual({
       text: '状态暂无法确认',
       kind: 'unknown'
     })
-    expect(employeeSelfScoreView({ employeeSelfScoreTotal: -1 } as never)).toEqual({
+    expect(employeeSelfScoreView(baseItem({ employeeSelfScoreTotal: -1 }))).toEqual({
       text: '状态暂无法确认',
       kind: 'unknown'
     })
     expect(
-      myScoreStageLabel({ status: 'NOT_STARTED', employeeFormState: 'SUBMITTED' } as never).label
+      myScoreStageLabel(baseItem({ status: 'NOT_STARTED', employeeFormState: 'SUBMITTED' })).label
     ).toBe('可开始评分')
     expect(
-      myScoreStageLabel({ status: 'WITHDRAWN', employeeFormState: 'SUBMITTED' } as never).label
+      myScoreStageLabel(baseItem({ status: 'WITHDRAWN', employeeFormState: 'SUBMITTED' })).label
     ).toBe('已撤回，待重新评分')
   })
 
   it('个人系数仅 FINAL 按存储文本两位四舍五入，绝不本地推导', () => {
     expect(
-      personalCoefficientView({
-        personalResultState: 'FINAL',
-        personalCoefficient: '1.235'
-      } as never)
+      personalCoefficientView(
+        baseItem({
+          personalResultState: 'FINAL',
+          personalCoefficient: '1.235'
+        })
+      )
     ).toEqual({
       text: '1.24',
       kind: 'final'
     })
     expect(
-      personalCoefficientView({ personalResultState: 'FINAL', personalCoefficient: '1.2' } as never)
+      personalCoefficientView(
+        baseItem({ personalResultState: 'FINAL', personalCoefficient: '1.2' })
+      )
     ).toEqual({
       text: '1.20',
       kind: 'final'
     })
     expect(
-      personalCoefficientView({ personalResultState: 'FINAL', personalCoefficient: 1.2 } as never)
+      personalCoefficientView(baseItem({ personalResultState: 'FINAL', personalCoefficient: 1.2 }))
     ).toEqual({
       text: '状态暂无法确认',
       kind: 'unknown'
     })
-    expect(personalCoefficientView({ personalResultState: 'PENDING' } as never)).toEqual({
+    expect(personalCoefficientView(baseItem({ personalResultState: 'PENDING' }))).toEqual({
       text: '—',
       kind: 'pending'
     })
-    expect(personalCoefficientView({ personalResultState: 'OTHER' } as never)).toEqual({
+    expect(personalCoefficientView(baseItem({ personalResultState: 'OTHER' }))).toEqual({
       text: '状态暂无法确认',
       kind: 'unknown'
     })
   })
 
   it('等级列：PENDING 待测算、FINAL 附「最终结果」角标、坏形状 fail-closed', () => {
-    expect(personalGradeView({ personalResultState: 'PENDING' } as never)).toEqual({
+    expect(personalGradeView(baseItem({ personalResultState: 'PENDING' }))).toEqual({
       text: '待测算',
       kind: 'pending',
       tagType: 'info',
       finalMarker: ''
     })
     expect(
-      personalGradeView({ personalResultState: 'FINAL', personalGrade: 'A' } as never)
+      personalGradeView(baseItem({ personalResultState: 'FINAL', personalGrade: 'A' }))
     ).toEqual({
       text: 'A',
       kind: 'final',
@@ -260,28 +249,25 @@ describe('列表只读投影（旧 model:283-394）：缺值 —、形状不可�
       finalMarker: '最终结果'
     })
     expect(
-      personalGradeView({ personalResultState: 'FINAL', personalGrade: '' } as never).text
+      personalGradeView(baseItem({ personalResultState: 'FINAL', personalGrade: '' })).text
     ).toBe('状态暂无法确认')
   })
 
   it('报送状态列与我的评分状态列的混合语义（旧 model:385-394）', () => {
     expect(
-      reportStatusLabel(
-        baseItem({ status: 'SUBMITTED', requiredForCurrentSubmission: false }) as never
-      ).label
+      reportStatusLabel(baseItem({ status: 'SUBMITTED', requiredForCurrentSubmission: false }))
+        .label
     ).toBe('已报送')
-    expect(reportStatusLabel(baseItem({}) as never).label).toBe('待统一报送')
+    expect(reportStatusLabel(baseItem()).label).toBe('待统一报送')
     expect(
-      reportStatusLabel(
-        baseItem({ status: 'NOT_STARTED', requiredForCurrentSubmission: false }) as never
-      ).label
+      reportStatusLabel(baseItem({ status: 'NOT_STARTED', requiredForCurrentSubmission: false }))
+        .label
     ).toBe('尚未评分')
     expect(
-      reportStatusLabel(
-        baseItem({ status: 'INVALIDATED', requiredForCurrentSubmission: false }) as never
-      ).label
+      reportStatusLabel(baseItem({ status: 'INVALIDATED', requiredForCurrentSubmission: false }))
+        .label
     ).toBe('已失效')
-    expect(reportStatusLabel(baseItem({ employeeFormState: 'NOT_STARTED' }) as never).label).toBe(
+    expect(reportStatusLabel(baseItem({ employeeFormState: 'NOT_STARTED' })).label).toBe(
       '等待员工自评'
     )
   })
@@ -306,7 +292,7 @@ describe('必报集合与漂移决算（旧 model:571-616）', () => {
   })
 
   it('selectedSubmissionItems 决算：目录身份原样、顺序不变、非法 id 不扩集', () => {
-    const items = selectedSubmissionItems(parsed, [3, 1, 999, 'x' as never])
+    const items = selectedSubmissionItems(parsed, [3, 1, 999, asDirtyBackendPayload<number>('x')])
     expect(items.map((item) => item.staffId)).toEqual([1, 3])
     expect(items[1]).toMatchObject({ staffId: 3, scoreCopyId: 33, expectedVersion: 3 })
     expect(selectedSubmissionItems(parsed, [])).toEqual([])
@@ -369,7 +355,7 @@ describe('scoreIssueDetails：结构化拒收解析（旧 model:544-568）', () 
     })
     expect(parsed.items[0].employeeSelfScoreTotal).toBeNull()
     expect(parsed.items[0].myScoreTotal).toBeNull()
-    expect(employeeSelfScoreView({ employeeSelfScoreTotal: '' } as never)).toEqual({
+    expect(employeeSelfScoreView(baseItem({ employeeSelfScoreTotal: '' }))).toEqual({
       text: '—',
       kind: 'unavailable'
     })

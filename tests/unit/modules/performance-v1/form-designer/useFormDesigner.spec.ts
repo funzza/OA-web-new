@@ -237,7 +237,9 @@ describe('同部门考核表列表与下拉条目', () => {
 
 describe('保存（onSaveForm 等价）', () => {
   it('payload 含五键，formId 空串被清理；成功提示 + history.back()', async () => {
-    const saveSpy = vi.spyOn(formBuilderApi, 'saveForm').mockResolvedValue(undefined)
+    const saveSpy = vi
+      .spyOn(formBuilderApi, 'saveForm')
+      .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
     const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {})
     const designer = createDesigner()
     designer.templateType.value = '2'
@@ -256,7 +258,9 @@ describe('保存（onSaveForm 等价）', () => {
   })
 
   it('templateType 缺省时被清理、formId 有值保留', async () => {
-    const saveSpy = vi.spyOn(formBuilderApi, 'saveForm').mockResolvedValue(undefined)
+    const saveSpy = vi
+      .spyOn(formBuilderApi, 'saveForm')
+      .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
     vi.spyOn(window.history, 'back').mockImplementation(() => {})
     const designer = createDesigner()
     designer.formId.value = '66'

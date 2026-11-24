@@ -143,7 +143,11 @@ describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', 
       expect(ctx.beforePeriodChange()).toBe(false)
 
       // 重试：原样 body+key 再次提交并成功解冻
-      executeMock.mockResolvedValueOnce({ code: 0, message: 'success', data: null })
+      executeMock.mockResolvedValueOnce({
+        code: 0,
+        message: 'success',
+        data: { committed: true, affectedCount: 1 }
+      })
       await ctx.retryUnknownCommand()
       expect(executeMock).toHaveBeenCalledTimes(2)
       expect(executeMock.mock.calls[1][0]).toBe(11)

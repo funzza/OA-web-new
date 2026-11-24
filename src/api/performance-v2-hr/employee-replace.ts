@@ -30,6 +30,7 @@
  */
 
 import { BusinessError, http } from '@/core/http'
+import { isOaFailedResult, type OaFailedResultData } from '@/types/api'
 
 /** V2 基址（与旧 V2_BASE_PATH 一致） */
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -79,7 +80,83 @@ export interface ReplaceExecuteBody {
 /** 带稳定域 reason 的客户端拒绝错误（旧 invalidStaffIdError/invalidPeriodError 形状） */
 export interface CodedApiError extends Error {
   code: number
-  data: { reasonCode: string; details: unknown[] }
+  data: OaFailedResultData<string>
+}
+
+/** 员工考评人快照单行（对齐 PerformanceV2EmployeeAssignmentReadOwner.java:166-176） */
+export interface EmployeeEvaluatorSnapshotItemWire {
+  evaluatorId?: number
+  evaluatorName?: string | null
+  assignmentNo?: number
+  weight?: number | null
+  scoreCopyId?: number
+  status?: string | null
+  operable?: boolean
+}
+
+/** GET /employee-configs/{staffId}/evaluators 响应 data 投影（对齐 PerformanceV2EmployeeAssignmentReadOwner.java:157-176） */
+export interface EmployeeEvaluatorsSnapshotData {
+  staffId?: number
+  period?: ReplacePeriodIdentity | null
+  form?: {
+    id?: number | string | null
+    version?: number | string | null
+    state?: string | null
+  } | null
+  evaluators?: EmployeeEvaluatorSnapshotItemWire[]
+}
+
+/** POST /employee-configs/{staffId}/evaluators/replace/preview 响应 data 投影（对齐 PerformanceV2EmployeeAssignmentPreviewOwner.java:97-129） */
+export interface EmployeeReplacePreviewData {
+  executable?: boolean
+  reasonCode?: string | null
+  scope?: { staffId?: number; fromEvaluatorId?: number; toEvaluatorId?: number } | null
+  sourceVersions?: {
+    formVersion?: number | null
+    assignmentVersion?: number | null
+    currentScoreVersions?: unknown[] | null
+  } | null
+  affectedOpenItems?: unknown[] | null
+  affectedSetHash?: string | null
+  affectedCount?: number | null
+  inheritWeight?: number | null
+  previewAuthority?: {
+    ref?: string | null
+    action?: string | null
+    enterpriseId?: number | string | null
+    actorUserId?: number | string | null
+    period?: ReplacePeriodIdentity | null
+    requestHash?: string | null
+    versions?: string | null
+    affectedSetHash?: string | null
+    expiresAt?: string | null
+  } | null
+  safePostStateSummary?: {
+    oldAssignmentStateAfter?: string | null
+    newAssignmentState?: string | null
+    newScoreCopyState?: string | null
+    formStateAfter?: string | null
+    invalidatedScoreVersionCount?: number | null
+    invalidatedResultCount?: number | null
+    obligationGenerationAction?: string | null
+  } | null
+}
+
+/** POST /employee-configs/{staffId}/evaluators/replace 响应 data 投影（对齐 PerformanceV2EmployeeAssignmentExecuteOwner.java:474-488） */
+export interface EmployeeReplaceExecuteData {
+  committed?: boolean
+  scope?: { staffId?: number; fromEvaluatorId?: number; toEvaluatorId?: number } | null
+  inheritWeight?: number | null
+  affectedOpenItems?: unknown[] | null
+  affectedSetHash?: string | null
+  affectedCount?: number | null
+  formVersion?: number | null
+  assignmentVersion?: number | null
+  newScoreCopyId?: number | null
+  oldAssignmentState?: string | null
+  newAssignmentState?: string | null
+  newScoreCopyState?: string | null
+  formStateAfter?: string | null
 }
 
 /** 生成 UUID v4 幂等键（旧 idempotencyKey.js：一条逻辑命令一键，未知结果重放同键） */
@@ -124,6 +201,17 @@ function isPeriodIdentity(value: unknown): value is ReplacePeriodIdentity {
 /** 把新层 BusinessError 还原为旧 preserveResultError 的 reject 语义 */
 function toLegacyRejection(error: unknown): never {
   if (error instanceof BusinessError) {
+    if (isOaFailedResult(error.raw)) {
+      const preserved = new Error(
+        typeof error.raw.message === 'string' && error.raw.message
+          ? error.raw.message
+          : error.message
+      ) as CodedApiError
+      preserved.code = error.raw.code
+      preserved.data =
+        error.raw.data && typeof error.raw.data === 'object' ? error.raw.data : { details: [] }
+      throw preserved
+    }
     const raw = error.raw as { code?: unknown; message?: unknown; data?: unknown } | null
     if (raw && typeof raw === 'object' && typeof raw.code === 'number') {
       // HTTP 200 业务失败 Result：还原 {code,message,data} 可读形状
@@ -131,7 +219,7 @@ function toLegacyRejection(error: unknown): never {
         typeof raw.message === 'string' && raw.message ? raw.message : error.message
       ) as CodedApiError
       preserved.code = raw.code
-      preserved.data = raw.data as { reasonCode: string; details: unknown[] }
+      preserved.data = raw.data as OaFailedResultData<string>
       throw preserved
     }
     // 传输层失败（无 Result）：普通 Error（无数值 code）→ isUnknownResultError=true，
@@ -156,6 +244,7 @@ async function resolveEnvelope<T>(run: () => Promise<T>): Promise<ResultEnvelope
  * 周期发现（本页 entryClass=HANDLING，经共享 usePeriodDiscovery 注入调用）
  * 路径：GET /performance/appraisal/v2/periods/discover
  * 失败 Result 保留给共享 mixin/页面 retryDiscovery 分类，页面只展示一次。
+ * @backend-debt(BD-690) PerformanceV2CycleController.java:74-96 动态周期发现载荷且错误走 HTTP 200 Result.code（BD-002）
  */
 export function discoverEmployeeReplacePeriods(
   params?: DiscoverPeriodsParams
@@ -181,11 +270,12 @@ export function discoverEmployeeReplacePeriods(
  * 查询一名员工当期考评人快照（exact-selector B-class 读）
  * 路径：GET /performance/appraisal/v2/employee-configs/{staffId}/evaluators
  * query：periodType,periodKey；staffId 路径参数正整数（严禁 0/负数/遗漏）。
+ * @backend-debt(BD-687) PerformanceV2EmployeeAssignmentController.java:76-94 返回动态 Map 投影
  */
 export function getEmployeeEvaluators(
   period: ReplacePeriodIdentity,
   staffId: number
-): Promise<ResultEnvelope<unknown>> {
+): Promise<ResultEnvelope<EmployeeEvaluatorsSnapshotData>> {
   if (!isPeriodIdentity(period)) {
     throw codedApiError(
       '员工快照查询需要显式考核周期 (periodType, periodKey)',
@@ -199,7 +289,7 @@ export function getEmployeeEvaluators(
     )
   }
   return resolveEnvelope(() =>
-    http.request<unknown>({
+    http.request<EmployeeEvaluatorsSnapshotData>({
       method: 'GET',
       url: V2_BASE_PATH + '/employee-configs/' + staffId + '/evaluators',
       params: { periodType: period.periodType, periodKey: period.periodKey },
@@ -213,11 +303,12 @@ export function getEmployeeEvaluators(
  * 替换预览（A-class，无 Idempotency-Key）
  * 路径：POST /performance/appraisal/v2/employee-configs/{staffId}/evaluators/replace/preview
  * body 恰 {commandDraft:{period,fromEvaluatorId,toEvaluatorId,reason}}；reason 非空。
+ * @backend-debt(BD-686) PerformanceV2EmployeeAssignmentController.java:96-111 原始 byte[] 载荷接收且失败走 HTTP 200 非 0 code（BD-002）
  */
 export function previewEmployeeReplace(
   staffId: number,
   commandDraft: ReplaceCommandDraft
-): Promise<ResultEnvelope<unknown>> {
+): Promise<ResultEnvelope<EmployeeReplacePreviewData>> {
   if (!isPositiveInteger(staffId)) {
     throw codedApiError('预览需要正整数的 staffId 路径参数', 'PERF_WITHDRAW_SELECTOR_INVALID')
   }
@@ -252,7 +343,7 @@ export function previewEmployeeReplace(
     reason: String(commandDraft.reason).trim()
   }
   return resolveEnvelope(() =>
-    http.request<unknown>({
+    http.request<EmployeeReplacePreviewData>({
       method: 'POST',
       url: V2_BASE_PATH + '/employee-configs/' + staffId + '/evaluators/replace/preview',
       data: { commandDraft: draft },
@@ -268,12 +359,13 @@ export function previewEmployeeReplace(
  * 请求头 Idempotency-Key：优先复用调用方保留的原键（未知结果同键重放），
  * 缺省时本层生成新键。严禁把 assignmentVersion 当 expectedVersion 发送
  * （由 composables/employeeReplaceModel.ts 的 buildExecuteBody 保证）。
+ * @backend-debt(BD-686) PerformanceV2EmployeeAssignmentController.java:113-129 原始 byte[] 载荷接收且失败走 HTTP 200 非 0 code（BD-002）
  */
 export function executeEmployeeReplace(
   staffId: number,
   body: ReplaceExecuteBody,
   idempotencyKey?: string
-): Promise<ResultEnvelope<unknown>> {
+): Promise<ResultEnvelope<EmployeeReplaceExecuteData>> {
   if (!isPositiveInteger(staffId)) {
     throw codedApiError('执行需要正整数的 staffId 路径参数', 'PERF_WITHDRAW_SELECTOR_INVALID')
   }
@@ -282,7 +374,7 @@ export function executeEmployeeReplace(
   }
   const key = idempotencyKey || generateEmployeeReplaceIdempotencyKey()
   return resolveEnvelope(() =>
-    http.request<unknown>({
+    http.request<EmployeeReplaceExecuteData>({
       method: 'POST',
       url: V2_BASE_PATH + '/employee-configs/' + staffId + '/evaluators/replace',
       data: body,

@@ -1,5 +1,5 @@
 /**
- * 部门最终评定 —— 请求失败归一化适配（T-0039）
+ * 部门最终评定 —— 请求失败归一化适配（T-0039 / T-0079 接入统一失败守卫）
  *
  * 新 core（preserveResultError）的 rejection 是
  * BusinessError{code:number, message, raw}（src/core/http/types.ts:35-45；
@@ -14,7 +14,17 @@
  * - api 层本地守卫错误（自带数值 code 与 .data）：无 raw 键，原样透传；
  * - 传输/HTTP 失败：raw 为 axios 错误等非数值 code 对象 → 旧谓词判未知 →
  *   冻结 {action, orgId, body, key} 同键重放（旧 FinalRating.vue:786-794）。
+ *
+ * @backend-debt(BD-002) 后端 HTTP 200 承载业务拒绝码，经 T-0076 extractOaFailedResult 统一识别已知业务失败信封与传输层未知故障。
+ * @backend-debt(BD-670) 绩效 V2 考评域统一经 preserveResultError 保留原始失败 Result 供 reasonCode 分类。
  */
+
+import {
+  extractOaFailedResult,
+  extractOaFailureReason,
+  isOaFailedResult,
+  type OaFailedResult
+} from '@/types/api'
 
 /** 解出保留失败 Result：BusinessError 无条件解 raw，其余原样透传（全模块 7 子域统一复用） */
 export function preservedResultOf(error: unknown): unknown {
@@ -26,25 +36,24 @@ export function preservedResultOf(error: unknown): unknown {
 }
 
 /**
- * 模块内统一的未知结果判定（旧 resultReasons.js:191-198，经解 raw 适配）：
- * - 业务失败（preserveResultError 分支）：raw 为数值 code Result 且与外层 code 一致 → false
- * - 本地守卫错误（自带数值 code 与 .data）：无 raw，数值 code → false
- * - 传输/HTTP 失败（raw 非数值 code 对象，或 HTTP 状态码与 raw.code 不一致）→ true
+ * 模块内统一的未知结果判定（旧 resultReasons.js:191-198，接入 T-0076 OaFailedResult 守卫）：
+ * - 业务失败（preserveResultError 分支）：raw 为合法非 0 数值 code OaFailedResult 且与外层 code 一致 → false
+ * - 本地守卫错误（自带数值 code 与 .data）：无 raw，合法 OaFailedResult → false
+ * - 传输/HTTP 失败（raw 非合法失败 Result，或外层 HTTP 状态码与 raw.code 不一致）→ true
  */
 export function isUnknownEvalResult(error: unknown): boolean {
-  const result = preservedResultOf(error)
-  if (
-    result &&
-    typeof result === 'object' &&
-    typeof (result as { code?: unknown }).code === 'number'
-  ) {
-    const wrapper = error as { code?: unknown } | null
-    if (wrapper && wrapper !== result && typeof wrapper.code === 'number') {
-      return wrapper.code !== (result as { code: number }).code
-    }
-    return false
+  const failed: OaFailedResult | null = extractOaFailedResult(error)
+  if (!failed) {
+    return true
   }
-  return true
+  if (error && typeof error === 'object' && error !== failed && 'code' in error) {
+    const wrapperCode = (error as { code?: unknown }).code
+    if (typeof wrapperCode === 'number') {
+      return wrapperCode !== failed.code
+    }
+  }
+  return false
 }
 
 export const isUnknownFinalResult = isUnknownEvalResult
+export { extractOaFailedResult, extractOaFailureReason, isOaFailedResult }

@@ -25,6 +25,7 @@
  * 按 `.raw` 形状判别「Result 本体 vs 原始传输错误」，不按 code 量级。
  * 判别与还原的单一来源在 `resultEnvelope.ts`。
  */
+import { extractOaFailedResult, extractOaFailureReason } from '@/types/api'
 import { carriesResultBody, failedResultRecordOf } from './resultEnvelope'
 
 /** 保留失败 Result 的形状（宽松口径：谓词需容忍任意入参） */
@@ -111,15 +112,17 @@ const REASON_SETS: Record<string, string[]> = {
 
 /**
  * 读取保留失败 Result 的稳定域 reason，缺省返回 null。
- * 双形态（T-0043）：完整信封/裸 Result 读自身 `.data`，BusinessError 读
- * `.raw.data`（原始 Result 挂 `.raw`，src/core/http/types.ts:35-45）。
+ * 双形态（T-0043 + T-0076）：优先通过统一守卫 extractOaFailureReason 读取，
+ * 并兼容历史缺少顶层 code 的单测夹具。
  */
 export function reasonOf(result: unknown): string | null {
+  const extracted = extractOaFailureReason(result)
+  if (extracted) return extracted
   const record = failedResultRecordOf(result)
   if (!record) return null
   const data = record.data as { reasonCode?: unknown } | null | undefined
   if (!data || typeof data !== 'object') return null
-  return (data.reasonCode as string) || null
+  return typeof data.reasonCode === 'string' && data.reasonCode !== '' ? data.reasonCode : null
 }
 
 function hasReasonIn(setName: string, result: unknown): boolean {
@@ -310,10 +313,19 @@ export function isResultWorkflowDisabledError(result: unknown): boolean {
 
 /**
  * 读取失败 Result 携带的批量校验 details，缺省返回 []。
- * 双形态（T-0043）：完整信封/裸 Result 读自身 `.data.details`，BusinessError
- * 读 `.raw.data.details`。
+ * 双形态（T-0043 + T-0076）：优先走统一守卫 extractOaFailedResult，
+ * 并兼容历史缺少顶层 code 的单测夹具。
  */
 export function validationDetailsOf(result: unknown): unknown[] {
+  const failed = extractOaFailedResult(result)
+  if (
+    failed &&
+    failed.data &&
+    typeof failed.data === 'object' &&
+    Array.isArray(failed.data.details)
+  ) {
+    return failed.data.details
+  }
   const record = failedResultRecordOf(result)
   if (!record) return []
   const data = record.data as { details?: unknown } | null | undefined

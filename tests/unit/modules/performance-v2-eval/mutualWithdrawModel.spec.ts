@@ -27,7 +27,13 @@ import {
   previewRequestMatchesPage
 } from '@/modules/performance-v2-eval/composables/mutualWithdrawGuards'
 import type { WithdrawPreviewNormalized } from '@/modules/performance-v2-eval/composables/mutualWithdrawModel'
-import type { WithdrawalTargetRow } from '@/api/performance-v2-eval'
+import type {
+  WithdrawPreviewData,
+  WithdrawalTargetRow,
+  WithdrawalTargetsData
+} from '@/api/performance-v2-eval'
+import { asDirtyBackendPayload } from '../../../helpers'
+import { createWithdrawPreviewData } from './evalTestFixtures'
 
 const PERIOD = { periodType: 'MONTHLY', periodKey: '2026-09' }
 
@@ -49,28 +55,15 @@ function targetRow(overrides: Partial<WithdrawalTargetRow> = {}): WithdrawalTarg
 }
 
 /** 预览 data fixture（deptPeriodVersion≠batchVersion，专验版本来源红线） */
-function previewData(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    executable: true,
-    reasonCode: null,
-    scope: { evaluatingOrgId: 11, evaluatorId: 22 },
-    sourceVersions: { deptPeriodVersion: 9, batchVersion: 7, currentItemVersions: [101, 102] },
-    affectedCount: 2,
-    deptCompletionStateBefore: 'IN_PROGRESS',
-    previewAuthority: { ref: 'pv-1', action: 'MUTUAL_WITHDRAW', expiresAt: '2026-11-30' },
-    safePostStateSummary: {
-      batchStateAfter: 'DRAFT',
-      deptCompletionStateAfter: null,
-      withdrawnItemCount: 3,
-      obligationGenerationAction: 'NONE'
-    },
-    ...overrides
-  }
+function previewData(overrides: Partial<WithdrawPreviewData> = {}): WithdrawPreviewData {
+  return createWithdrawPreviewData(overrides)
 }
 
 /** 规范化预览对象（经 parsePreviewData，供 buildExecuteBody/canExecuteNow 消费） */
-function normalizedPreview(overrides: Record<string, unknown> = {}): WithdrawPreviewNormalized {
-  return parsePreviewData(previewData(overrides) as never)
+function normalizedPreview(
+  overrides: Partial<WithdrawPreviewData> = {}
+): WithdrawPreviewNormalized {
+  return parsePreviewData(previewData(overrides))
 }
 
 /** 新 core 业务失败形态：BusinessError{code,message,raw=保留失败 Result} */
@@ -137,14 +130,24 @@ describe('parseWithdrawalTargetsData 候选装配（旧 :64-136）', () => {
     ],
     [
       // 载荷故意携带畸形 version=null（Partial<WithdrawalTargetRow> 不含 null），
-      // 断言 fail-closed 报「缺少有效的部门周期版本」，故经 never 断言注入
-      { items: [targetRow({ deptPeriod: { id: 5, version: null } } as never)] },
+      // 断言 fail-closed 报「缺少有效的部门周期版本」，经受控脏载荷工厂注入
+      {
+        items: [
+          targetRow(
+            asDirtyBackendPayload<Partial<WithdrawalTargetRow>>({
+              deptPeriod: { id: 5, version: null }
+            })
+          )
+        ]
+      },
       '互评撤回候选缺少有效的部门周期版本'
     ],
     [{ items: [targetRow({ stageState: undefined })] }, '互评撤回候选缺少有效的阶段状态'],
     [{ items: [targetRow({ memberCount: -1 })] }, '互评撤回候选缺少有效的成员数量']
   ])('畸形入参 fail-closed：%s → %s', (data, message) => {
-    expect(() => parseWithdrawalTargetsData(data as never)).toThrow(message as string)
+    expect(() =>
+      parseWithdrawalTargetsData(asDirtyBackendPayload<WithdrawalTargetsData>(data))
+    ).toThrow(message as string)
   })
 
   it('memberCount=0 合法（非负整数）', () => {
@@ -157,7 +160,7 @@ describe('parseWithdrawalTargetsData 候选装配（旧 :64-136）', () => {
 
 describe('parsePreviewData 预览解析（旧 :155-220）', () => {
   it('完整投影规范化：executable 严格 === true、缺省值兜底', () => {
-    const parsed = parsePreviewData(previewData() as never)
+    const parsed = parsePreviewData(previewData())
     expect(parsed.executable).toBe(true)
     expect(parsed.reasonCode).toBeNull()
     expect(parsed.scope).toEqual({ evaluatingOrgId: 11, evaluatorId: 22 })
@@ -182,7 +185,7 @@ describe('parsePreviewData 预览解析（旧 :155-220）', () => {
   })
 
   it('全缺省 data 兜底为安全空投影', () => {
-    const parsed = parsePreviewData({} as never)
+    const parsed = parsePreviewData({})
     expect(parsed.executable).toBe(false)
     expect(parsed.scope).toEqual({ evaluatingOrgId: null, evaluatorId: null })
     expect(parsed.sourceVersions).toEqual({
@@ -201,7 +204,7 @@ describe('parsePreviewData 预览解析（旧 :155-220）', () => {
   })
 
   it('previewAuthority 字符串形态等价承接', () => {
-    const parsed = parsePreviewData(previewData({ previewAuthority: 'pv-str' }) as never)
+    const parsed = parsePreviewData(previewData({ previewAuthority: 'pv-str' }))
     expect(parsed.previewAuthority).toEqual({ ref: 'pv-str', action: '', expiresAt: null })
   })
 
@@ -446,7 +449,7 @@ describe('preservedResultOf 失败归一化（新 core BusinessError → 保留 
   it('BusinessError 形（raw=数值 code Result）返回 raw', () => {
     const error = resultError('PERF_STALE_VERSION', '过期')
     const result = preservedResultOf(error) as { data: { reasonCode: string } }
-    expect(result).toBe((error as unknown as { raw: unknown }).raw)
+    expect(result).toBe(error.raw)
     expect(result.data.reasonCode).toBe('PERF_STALE_VERSION')
   })
 
@@ -546,7 +549,7 @@ describe('findWithdrawalTarget 与 formatDeptCompletionState', () => {
     expect(findWithdrawalTarget(rows, 99, 88)?.batchId).toBe(77)
     expect(findWithdrawalTarget(rows, 99, 22)).toBeNull()
     expect(findWithdrawalTarget(null, 99, 88)).toBeNull()
-    expect(findWithdrawalTarget(rows, undefined as unknown as number, 88)).toBeNull()
+    expect(findWithdrawalTarget(rows, asDirtyBackendPayload<number>(undefined), 88)).toBeNull()
   })
 
   it("formatDeptCompletionState：null→'-'、标量 String、对象 JSON", () => {

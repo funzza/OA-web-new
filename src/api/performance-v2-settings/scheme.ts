@@ -50,6 +50,7 @@ const V2_BASE_PATH = '/performance/appraisal/v2'
  * @param params 仅识别 entryClass（HANDLING | HISTORY | CONFIG）与
  *   periodType（MONTHLY | QUARTERLY）；两者皆缺省时不携带 query（后端
  *   COMPAT union payload），未知键绝不发送
+ * @backend-debt(BD-654) PerformanceV2CycleController.java:74-96 须保留 httpClient 完整 ApiResult 信封供共享层消费（BD-002/BD-003）
  */
 export function discoverPeriods(
   params?: DiscoverPeriodsQuery
@@ -106,6 +107,8 @@ export function getPersonalScheme(
  * 创建个人方案（新建 DRAFT 根）
  * 路径：POST /performance/appraisal/v2/schemes/personal
  * 对照旧 schemeApi.js:136-146。
+ * @backend-debt(BD-650) PerformanceV2PersonalSchemeController.java:168-179 原始 byte[] 接收载荷缺体积上限（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function createPersonalScheme(
   body: PersonalSchemeCreateBody,
@@ -189,6 +192,8 @@ export function disablePersonalScheme(
  * 逻辑删除个人方案草稿（DELETE 携带请求体：effectiveFromPeriod/reason/expectedVersion）
  * 路径：DELETE /performance/appraisal/v2/schemes/personal/{schemeId}
  * 对照旧 schemeApi.js:232-242。仅无关联且无快照的草稿可删除。
+ * @backend-debt(BD-651) PerformanceV2PersonalSchemeController.java:232-242 DELETE 强制要求 JSON 请求体（BD-006）
+ * @security-debt(SEC-650) 原始 byte[] 接收载荷缺体量上限
  */
 export function deletePersonalScheme(
   schemeId: number | string,
@@ -241,6 +246,8 @@ export function getDepartmentScheme(
  * 创建部门方案（新建 DRAFT 根；额外携带正整数连续月 threshold）
  * 路径：POST /performance/appraisal/v2/schemes/department
  * 对照旧 schemeApi.js:316-326。
+ * @backend-debt(BD-650) PerformanceV2DepartmentSchemeController.java:107-118 原始 byte[] 接收载荷缺体积上限（BD-002）
+ * @security-debt(SEC-650) 缺失单端点 JSON 请求体字节体积上限
  */
 export function createDepartmentScheme(
   body: DepartmentSchemeCreateBody,
@@ -324,6 +331,8 @@ export function disableDepartmentScheme(
  * 逻辑删除部门方案草稿（DELETE 携带请求体）
  * 路径：DELETE /performance/appraisal/v2/schemes/department/{schemeId}
  * 对照旧 schemeApi.js:412-422。仅无关联且无快照的草稿可删除。
+ * @backend-debt(BD-651) PerformanceV2DepartmentSchemeController.java:171-181 DELETE 强制要求 JSON 请求体（BD-006）
+ * @security-debt(SEC-650) 原始 byte[] 接收载荷缺体量上限
  */
 export function deleteDepartmentScheme(
   schemeId: number | string,

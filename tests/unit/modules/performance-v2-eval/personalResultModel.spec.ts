@@ -6,6 +6,7 @@
  * 唯一来源 resultRowVersion）、操作显隐与封锁说明、异议候选与进度解析。
  */
 import { describe, expect, it } from 'vitest'
+import { asDirtyBackendPayload } from '../../../helpers'
 import {
   classifyResultView,
   parseOwnObjectionsData,
@@ -319,7 +320,9 @@ describe('操作显隐与封锁说明（旧 model:409-434、556-559）', () => {
     expect(canOfferPersonalResultConfirm(row, false)).toBe(false)
     expect(canOfferPersonalResultObjection(row, true)).toBe(false)
     // 非严格 true 的权限一律拒绝
-    expect(canOfferPersonalResultConfirm(row, undefined as unknown as boolean)).toBe(false)
+    expect(canOfferPersonalResultConfirm(row, asDirtyBackendPayload<boolean>(undefined))).toBe(
+      false
+    )
   })
 
   it('双后端动作均不可用 → 按 closedReason 映射；未知 → 兜底', () => {

@@ -9,6 +9,8 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as perfApi from '@/api/performance-v2-eval'
+import type { HandleObjectionData } from '@/api/performance-v2-eval'
+import { asDirtyBackendPayload, mockElMessage } from '../../../helpers'
 import {
   createObjectionWriteMachine,
   type ObjectionWritePageState
@@ -80,9 +82,7 @@ function setup(selected = PERIOD) {
 const HANDLE_ARGS = [3, 77, 11, PERIOD, 'MAINTAIN', '结论说明', null, 4] as const
 
 beforeEach(() => {
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
+  mockElMessage()
   vi.spyOn(perfApi, 'generateIdempotencyKey').mockReturnValue('KEY-1')
 })
 
@@ -286,7 +286,9 @@ describe('submitItemWrite：确定性失败分类', () => {
     const { page, refresh, machine } = setup()
     // api 成功 resolve 但载荷畸形 → parseHandleResponseEnvelope 抛
     // code='PERF_INTERNAL_ERROR'（字符串）→ 旧 VUE:773-817 的 catch 链判定未知
-    vi.spyOn(perfApi, 'handleMyObjectionItem').mockResolvedValue(null as never)
+    vi.spyOn(perfApi, 'handleMyObjectionItem').mockResolvedValue(
+      asDirtyBackendPayload<HandleObjectionData>(null)
+    )
     const result = await machine.submitItemWrite(...HANDLE_ARGS)
     expect(result).toBe(false)
     expect(page.writeSubmitting).toBe(false)

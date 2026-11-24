@@ -252,8 +252,11 @@ export interface TripStatItem {
   wfTitle?: string
 }
 
-/** 出差分页响应（后端 `rs = {pageInfo, sumTotalDays}` 累计天数） */
-export interface TripPageResult extends PageResult<TripStatItem> {
+/**
+ * 出差分页响应（后端 `rs = {pageInfo, sumTotalDays}` 累计天数）
+ * @backend-debt(BD-601) TripRptController.java:64-66 异构外包 { pageInfo, sumTotalDays }
+ */
+export interface TripPageResult extends Partial<PageResult<TripStatItem>> {
   pageInfo: PageResult<TripStatItem>
   /** 出差累计天数（表格上方工具栏「出差累计天数：N 天」） */
   sumTotalDays?: number | string
@@ -265,6 +268,8 @@ export interface TripPageResult extends PageResult<TripStatItem> {
  * 考勤异常明细分页
  * 路径：POST /rpt/attenAllege/page（契约 #12）
  * 对照旧 store:40-44、attenAllege/Index.vue:299-302；空串字段原样上送
+ * @backend-debt(BD-603) 纯读统计分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) AttenAllegeRptController.page/statTimes/statTrend 缺失 @RequiresPermissions
  */
 export function pageAttenAllegeApi(
   params: AttenAllegeStatParams
@@ -276,6 +281,7 @@ export function pageAttenAllegeApi(
  * 考勤异常走势
  * 路径：POST /rpt/attenAllege/statTrend（契约 #13）
  * 对照旧 store:54-58；响应 res.data 数组 `{xAxis, yAxis}`
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（BD-001 序列化为 ""）
  */
 export function attenAllegeStatTrendApi(
   params: AttenAllegeStatParams
@@ -287,6 +293,7 @@ export function attenAllegeStatTrendApi(
  * 考勤异常部门占比
  * 路径：POST /rpt/attenAllege/statTimes（契约 #14）
  * 对照旧 store:47-51；注意与公章页不同：res.data 直接为数组 `{orgName, times}`
+ * @backend-debt(BD-603) 占比返回裸 List 与公章页 PageInfo 结构分裂
  */
 export function attenAllegeStatTimesApi(
   params: AttenAllegeStatParams
@@ -298,6 +305,7 @@ export function attenAllegeStatTimesApi(
  * 考勤异常导出
  * 路径：GET /rpt/attenAllege/export（契约 #23）
  * 对照旧 attenAllege/Index.vue:346-355（旧遍历原始 this.param 拼 URL，g2·⑰）
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportAttenAllegeApi(
   params: AttenAllegeStatParams,
@@ -312,6 +320,8 @@ export function exportAttenAllegeApi(
  * 休假明细分页
  * 路径：POST /rpt/holiday/page（契约 #15）
  * 对照旧 store:77-81、holiday/Index.vue:310-313；param 含固定 statType:1（g2·④）
+ * @backend-debt(BD-603) 纯读明细分页误用 POST + Map<String,String>
+ * @security-debt(SEC-601) HolidayRptController.page/statHoliday/statTrend 缺失 @RequiresPermissions
  */
 export function pageHolidayApi(params: HolidayStatParams): Promise<PageResult<HolidayStatItem>> {
   return http.post<PageResult<HolidayStatItem>>('/rpt/holiday/page', params)
@@ -321,6 +331,7 @@ export function pageHolidayApi(params: HolidayStatParams): Promise<PageResult<Ho
  * 休假走势（双序列：次数/天数）
  * 路径：POST /rpt/holiday/statTrend（契约 #16）
  * 对照旧 store:84-88；响应 res.data 数组 `{xAxis, yAxisTimes, yAxisTotalDays}`
+ * @backend-debt(BD-603) 空趋势返无参 Result.success()（BD-001 序列化为 ""）
  */
 export function holidayStatTrendApi(params: HolidayStatParams): Promise<HolidayTrendItem[]> {
   return http.post<HolidayTrendItem[]>('/rpt/holiday/statTrend', params)
@@ -330,6 +341,7 @@ export function holidayStatTrendApi(params: HolidayStatParams): Promise<HolidayT
  * 休假类别统计（喂「休假类别统计」表）
  * 路径：POST /rpt/holiday/statHoliday（契约 #17）
  * 对照旧 store:91-95；响应 res.data 数组 `{holidayTypeName, times, totalDays}`
+ * @backend-debt(BD-603) 纯读聚合误用 POST + Map<String,String>
  */
 export function holidayStatApi(params: HolidayStatParams): Promise<HolidayTypeStatItem[]> {
   return http.post<HolidayTypeStatItem[]>('/rpt/holiday/statHoliday', params)
@@ -339,6 +351,7 @@ export function holidayStatApi(params: HolidayStatParams): Promise<HolidayTypeSt
  * 休假导出
  * 路径：GET /rpt/holiday/export（契约 #24）
  * 对照旧 holiday/Index.vue:360-370
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportHolidayApi(
   params: HolidayStatParams,
@@ -353,6 +366,8 @@ export function exportHolidayApi(
  * 加班明细分页（参数走 query string）
  * 路径：GET /rpt/overtime/pageDetail（契约 #18）
  * 对照旧 store:203-207、workOvertime/Index.vue:299-302；undefined 值字段不上送
+ * @backend-debt(BD-604) 加班/外出读接口走 GET 与同类 POST 报表协议分裂
+ * @security-debt(SEC-601) OvertimeRptController.pageDetail/pageStat 缺失 @RequiresPermissions
  */
 export function pageOvertimeApi(params: OvertimeStatParams): Promise<PageResult<OvertimeStatItem>> {
   return http.get<PageResult<OvertimeStatItem>>('/rpt/overtime/pageDetail', params)
@@ -362,6 +377,7 @@ export function pageOvertimeApi(params: OvertimeStatParams): Promise<PageResult<
  * 加班统计（statType 无关，后端一次返回全量）
  * 路径：GET /rpt/overtime/pageStat（契约 #19）
  * 对照旧 store:209-213、workOvertime/Index.vue:303-311；响应取 res.data.list
+ * @backend-debt(BD-604) 汇总统计伪装 PageInfo 返回且字段 totalHours 与外出页 sumTotalHours 分裂
  */
 export function overtimeStatApi(
   params: OvertimeStatParams
@@ -373,6 +389,7 @@ export function overtimeStatApi(
  * 加班明细导出（type==0 分支）
  * 路径：GET /rpt/overtime/exportDetail（契约 #25）
  * 对照旧 workOvertime/Index.vue:338-352
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportOvertimeDetailApi(
   params: OvertimeStatParams,
@@ -385,6 +402,7 @@ export function exportOvertimeDetailApi(
  * 加班统计导出（type==1 分支；旧无独立权限码，g2·⑩）
  * 路径：GET /rpt/overtime/exportStat（契约 #26）
  * 对照旧 workOvertime/Index.vue:338-352
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportOvertimeStatApi(
   params: OvertimeStatParams,
@@ -399,6 +417,8 @@ export function exportOvertimeStatApi(
  * 外出明细分页
  * 路径：GET /rpt/busiOut/page（契约 #20）
  * 对照旧 store:215-219、out/Index.vue:271-273
+ * @backend-debt(BD-604) 读端点与同类 POST 报表协议分裂
+ * @security-debt(SEC-601) BusiOutRptController.page 缺失 @RequiresPermissions
  */
 export function pageOutApi(params: OutStatParams): Promise<PageResult<OutStatItem>> {
   return http.get<PageResult<OutStatItem>>('/rpt/busiOut/page', params)
@@ -408,6 +428,7 @@ export function pageOutApi(params: OutStatParams): Promise<PageResult<OutStatIte
  * 外出统计（注意字段名 sumTotalHours 与加班页 totalHours 不同）
  * 路径：GET /rpt/busiOut/stat（契约 #21）
  * 对照旧 store:220-224、out/Index.vue:274-278；响应取 res.data.list
+ * @backend-debt(BD-604) 汇总统计伪装 PageInfo 返回且字段 sumTotalHours 与加班页 totalHours 不一致
  */
 export function outStatApi(params: OutStatParams): Promise<PageResult<OutStatSummaryItem>> {
   return http.get<PageResult<OutStatSummaryItem>>('/rpt/busiOut/stat', params)
@@ -417,6 +438,7 @@ export function outStatApi(params: OutStatParams): Promise<PageResult<OutStatSum
  * 外出导出
  * 路径：GET /rpt/busiOut/export（契约 #27）
  * 对照旧 out/Index.vue:302-312
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportOutApi(
   params: OutStatParams,
@@ -432,6 +454,8 @@ export function exportOutApi(
  * 路径：POST /rpt/trip/page（契约 #22）
  * 对照旧 store:188-192、trip/Index.vue:258-276；响应结构特殊：
  * res.data.pageInfo 为分页对象 + res.data.sumTotalDays 累计天数
+ * @backend-debt(BD-601) TripRptController.java:64-66 异构外包 { pageInfo, sumTotalDays }
+ * @security-debt(SEC-601) TripRptController.page 缺失 @RequiresPermissions
  */
 export function pageTripApi(params: TripStatParams): Promise<TripPageResult> {
   return http.post<TripPageResult>('/rpt/trip/page', params)
@@ -444,6 +468,7 @@ export type TripPageItem = TripStatItem
  * 出差导出
  * 路径：GET /rpt/trip/export（契约 #28）
  * 对照旧 trip/Index.vue:299-309
+ * @backend-debt(BD-600) 流式写出 Excel 后仍返 Result.success()（LI-170 / BD-043）
  */
 export function exportTripApi(
   params: TripStatParams,

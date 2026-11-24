@@ -344,9 +344,12 @@ describe('本地完整性与流程门（旧 :277-332）', () => {
   it('无文档不完整；scoreKeys 为空时加分减分齐备即完整', () => {
     expect(isSelfFormComplete(filled, null)).toBe(false)
     expect(
-      isSelfFormComplete({ self_bonus_score: 1, self_deduction_score: 1 }, {
-        widgetList: []
-      } as unknown as VFormDocument)
+      isSelfFormComplete(
+        { self_bonus_score: 1, self_deduction_score: 1 },
+        {
+          widgetList: []
+        }
+      )
     ).toBe(true)
   })
 

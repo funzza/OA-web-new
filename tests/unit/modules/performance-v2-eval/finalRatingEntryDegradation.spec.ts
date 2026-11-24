@@ -21,13 +21,14 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, type Component } from 'vue'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
-import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
+import ElementPlus from 'element-plus'
 import * as finalRatingApi from '@/api/performance-v2-eval/finalRating'
 import * as periodDiscoveryApi from '@/api/performance-v2-eval/periodDiscovery'
+import type { FinalTargetsData, PerfV2DiscoveryResult } from '@/api/performance-v2-eval'
 import { BusinessError } from '@/core/http'
 import { configurePermissionAccessor } from '@/core/permission'
 import FinalRatingView from '@/modules/performance-v2-eval/views/FinalRatingView.vue'
-import type { FinalRatingPage } from '@/modules/performance-v2-eval/composables/useFinalRating'
+import { mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 
 /** el-drawer 测试桩：保留 modelValue/title/default 插槽语义 */
 const DrawerStub = defineComponent({
@@ -82,7 +83,7 @@ function dataScopeRejection(): BusinessError {
   )
 }
 
-const HANDLING_DISCOVER = {
+const HANDLING_DISCOVER: PerfV2DiscoveryResult = {
   code: 0,
   data: {
     items: [
@@ -93,7 +94,7 @@ const HANDLING_DISCOVER = {
   }
 }
 
-const EMPTY_TARGETS = {
+const EMPTY_TARGETS: FinalTargetsData = {
   items: [],
   total: 0,
   page: 1,
@@ -104,7 +105,7 @@ const EMPTY_TARGETS = {
 let router: Router
 let wrapper: VueWrapper | null = null
 
-async function mountView(): Promise<{ w: VueWrapper; page: FinalRatingPage }> {
+async function mountView() {
   router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -119,7 +120,7 @@ async function mountView(): Promise<{ w: VueWrapper; page: FinalRatingPage }> {
     attachTo: document.body
   })
   wrapper = w
-  const page = (w.vm as unknown as { page: FinalRatingPage }).page
+  const page = w.vm.page
   return { w, page }
 }
 
@@ -129,13 +130,10 @@ beforeEach(() => {
     getPermissions: () => ['perf:final:read', 'perf:final:save', 'perf:final:submit'],
     getMenuList: () => []
   })
-  vi.spyOn(ElMessage, 'success').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'error').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessage, 'info').mockImplementation(() => ({}) as never)
-  vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue('confirm' as never)
-  vi.spyOn(periodDiscoveryApi, 'discoverPeriods').mockResolvedValue(HANDLING_DISCOVER as never)
-  vi.spyOn(finalRatingApi, 'getAllFinalTargets').mockResolvedValue(EMPTY_TARGETS as never)
+  mockElMessage()
+  mockElMessageBoxConfirm('confirm')
+  vi.spyOn(periodDiscoveryApi, 'discoverPeriods').mockResolvedValue(HANDLING_DISCOVER)
+  vi.spyOn(finalRatingApi, 'getAllFinalTargets').mockResolvedValue(EMPTY_TARGETS)
   vi.spyOn(finalRatingApi, 'getFinalDraft').mockResolvedValue({})
   vi.spyOn(finalRatingApi, 'saveFinalDraft').mockResolvedValue({})
   vi.spyOn(finalRatingApi, 'submitFinalResult').mockResolvedValue({})
