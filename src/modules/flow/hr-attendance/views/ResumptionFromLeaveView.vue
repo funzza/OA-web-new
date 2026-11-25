@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
  * 销假流程视图组件
- * 对照旧前端：ResumptionFromLeave.vue（878 行；旧前端基准 commit 76d34685）
  * 依据：T-0047 §2.2 Subagent C、D15（单份定义驱动 6 状态多态）、D18
- * 字段显隐对照：销假类别下拉恒禁用（旧 :73）；关联流程编辑态下拉、非编辑态“查看”按钮（旧 :84-87）。
+ * 字段显隐对照：销假类别下拉恒禁用；关联流程编辑态下拉、非编辑态“查看”按钮。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -152,13 +151,13 @@ defineExpose({ form, hourOptions, switchType })
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
       >
-        <!-- 销假类别：旧代码下拉恒禁用（旧 :73），编辑态渲染禁用下拉，只读态渲染文本 -->
+        <!-- 销假类别：旧代码下拉恒禁用，编辑态渲染禁用下拉，只读态渲染文本 -->
         <template #field-type>
           <el-select
             :model-value="form.type === null ? '' : String(form.type)"
             placeholder="请选择..."
             disabled
-            style="width: 100%"
+            class="oa-w-full"
           >
             <el-option
               v-for="item in holidayTypeOptions"
@@ -172,14 +171,14 @@ defineExpose({ form, hourOptions, switchType })
           <span>{{ form.typeName || '—' }}</span>
         </template>
 
-        <!-- 关联休假流程：编辑态下拉（旧 :85-87），无记录时补充明确业务空态引导 -->
+        <!-- 关联休假流程：编辑态下拉，无记录时补充明确业务空态引导 -->
         <template #field-relevanceFlow>
           <el-select
             v-model="form.relevanceFlow"
             placeholder="请选择..."
             no-data-text="暂无可关联的已审批休假流程"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
           >
             <el-option
               v-for="item in relevanceFlowOptions"
@@ -194,7 +193,7 @@ defineExpose({ form, hourOptions, switchType })
           <el-button type="success" size="small" @click="showOriginalFlow">查看</el-button>
         </template>
 
-        <!-- 销假开始时间：日期选择器 + 时刻下拉（旧 :97-103） -->
+        <!-- 销假开始时间：日期选择器 + 时刻下拉 -->
         <template #field-beginTime>
           <div class="time-picker-group">
             <el-date-picker
@@ -220,7 +219,7 @@ defineExpose({ form, hourOptions, switchType })
           }}</span>
         </template>
 
-        <!-- 销假结束时间：日期选择器 + 时刻下拉（旧 :110-116） -->
+        <!-- 销假结束时间：日期选择器 + 时刻下拉 -->
         <template #field-endTime>
           <div class="time-picker-group">
             <el-date-picker

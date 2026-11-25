@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程信息管理主视图（/flow/flowInfo）
- * 对照旧前端：src/views/flow/form/fm_config/fm_info/Index.vue:1-421
  */
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -34,7 +33,7 @@ const loading = ref(false)
 const flowInfoList = ref<FlowInfoItem[]>([])
 const total = ref(0)
 
-/** 流程类型下拉（对照旧 Index.vue:199-201） */
+/** 流程类型下拉 */
 const cateList = ref<FlowCateItem[]>([])
 
 /** 查询参数（默认值对照旧 Index.vue:98-106） */
@@ -107,12 +106,12 @@ function isChecked(id?: number | string): boolean {
   return selectedRows.value.some((item) => item.wfId === id)
 }
 
-/** 添加入口：从流程信息模板库中添加（对照旧 Index.vue:242-244） */
+/** 添加入口：从流程信息模板库中添加 */
 function onAddFromLib(): void {
   modSelectorVisible.value = true
 }
 
-/** 编辑（对照旧 Index.vue:247-250） */
+/** 编辑 */
 function onEdit(row: FlowInfoItem): void {
   editingFlowInfo.value = row
   flowInfoEditVisible.value = true
@@ -144,7 +143,7 @@ async function onDelete(row: FlowInfoItem): Promise<void> {
   }
 }
 
-/** 单行启用 / 停用（对照旧 Index.vue:371-387） */
+/** 单行启用 / 停用 */
 async function onToggleEnable(row: FlowInfoItem): Promise<void> {
   const isEnabled = Number(row.state) === 1
   const message = isEnabled

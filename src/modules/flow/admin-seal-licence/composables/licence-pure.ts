@@ -1,11 +1,9 @@
 /**
  * 证照三流程纯函数辅文件（任务卡 T-0049）
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - UseLicenceApply.vue:448-460（ok computed 流程标题拼接）
- * - UseLicenceApply.vue:534-549（vaildBegin/vaildEnd 拿证/还证时间互校验）
- * - UseLicenceApply.vue:730-757（initformInfo 保存/提交载荷构造）
- * - LicenceBackApply.vue:305-319（defWfTitle）、550-577（initformInfo）
- * - LicenceTransferApply.vue:503-505（defWfTitle）、725-753（onAddOk 去重注入）、796-824（initformInfo）
+ * - UseLicenceApply.vue（流程标题拼接、拿证/还证时间互校验、保存/提交载荷构造）
+ * - LicenceBackApply.vue（defWfTitle、保存/提交载荷构造）
+ * - LicenceTransferApply.vue（defWfTitle、onAddOk 去重注入、保存/提交载荷构造）
  * 说明：本文件仅承载可单测的纯计算，Vue 响应式编排见同目录三个 use*Form composable
  */
 
@@ -122,7 +120,7 @@ function toTimeStampValue(value: unknown): number | '' {
 }
 
 /* ------------------------------------------------------------------ */
-/* 一、流程标题默认值拼接                                              */
+/* 一、流程标题默认值拼接 */
 /* ------------------------------------------------------------------ */
 
 /** 证照使用申请默认流程标题（旧 UseLicenceApply.vue:448-460 ok computed） */
@@ -171,7 +169,7 @@ export function buildLicenceTransferWfTitle(applyManName?: string): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、日期互校验与表单日期值转换                                      */
+/* 二、日期互校验与表单日期值转换 */
 /* ------------------------------------------------------------------ */
 
 /** 拿证/还证时间互校验结果（旧 vaildBegin/vaildEnd） */
@@ -183,7 +181,7 @@ export interface UseBackTimeCheckResult {
 }
 
 /**
- * 拿证时间不能大于还证时间（旧 UseLicenceApply.vue:534-549）
+ * 拿证时间不能大于还证时间
  * changedField 为本次发生变化的字段：改 useTime 时清 useTime，改 backTime 时清 backTime
  */
 export function checkUseBackTimeOrder(
@@ -276,7 +274,7 @@ export function withLendRowDefaults(row: LicenceLendRow): LicenceLendRow {
 }
 
 /* ------------------------------------------------------------------ */
-/* 四、提交前校验（对齐旧 onSubmit 的校验顺序与文案）                   */
+/* 四、提交前校验（对齐旧 onSubmit 的校验顺序与文案） */
 /* ------------------------------------------------------------------ */
 
 /** 证照使用申请提交校验（旧 UseLicenceApply.vue:759-779 onSubmit） */
@@ -329,11 +327,11 @@ export function validateLicenceTransferForSubmit(
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、保存/提交载荷构造（逐字对齐旧 initformInfo）                     */
+/* 五、保存/提交载荷构造（逐字对齐旧 initformInfo） */
 /* ------------------------------------------------------------------ */
 
 /**
- * 证照使用申请保存/提交载荷（旧 UseLicenceApply.vue:730-757）
+ * 证照使用申请保存/提交载荷
  * licenceUse 为表单平铺值（删 applyMan/applyDate，useTime/backTime 转时间戳），
  * wfBaseMsg 取 wfInstId/wfId/wfTitle/importance/nextStaffId
  */
@@ -366,7 +364,7 @@ export function buildLicenceUsePayload(
 }
 
 /**
- * 证照归还申请保存/提交载荷（旧 LicenceBackApply.vue:550-577）
+ * 证照归还申请保存/提交载荷
  * 旧 initformInfo 将整个表单值平铺为请求体，再内嵌 wfBaseMsg/licenceBack/licences；
  * wfBaseMsg 不含 wfInstId（旧代码如此，接口契约零改动）
  */
@@ -404,7 +402,7 @@ export function buildLicenceBackPayload(
 }
 
 /**
- * 证照转出、借调、注销申请保存/提交载荷（旧 LicenceTransferApply.vue:796-824）
+ * 证照转出、借调、注销申请保存/提交载荷
  * licenceTransferExtend 为表单平铺值（删 applyMan/applyDate，注入 wfCode）
  */
 export function buildLicenceTransferPayload(

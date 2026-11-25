@@ -4,7 +4,7 @@
  * 对照旧前端 FinancialInvitationApply.vue:198-291：
  * showNewAttach==1 时渲染 4 个分区（attachType 1 资金申请单 / 2 合作方签字扫描件 /
  * 3 合作方签字照片 / 4 小视频），==0 时渲染单一“附件上传”（attachType 5）；
- * 上传成功后回补 attachType 与 fileType（旧 :786-789）；预览/下载/按索引删除
+ * 上传成功后回补 attachType 与 fileType；预览/下载/按索引删除
  * （旧 :751-759 直接 splice 无二次确认）由 OaAttachmentUpload 统一承载。
  */
 import { computed } from 'vue'

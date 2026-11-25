@@ -80,12 +80,11 @@
 /**
  * 在建项目选择对话框（外经证开具/注销、工程款支付、工程项目请款、
  * 月底资金计划、项目合同担保、项目进度登记等表单共用）
- * 对照旧前端 BuildModal.vue（232 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - :157 GET project/build/listRegistrant 取登记人下拉
- * - :175 POST project/build/page（registrant/keyword/pageNo/pageSize/flag，pageSize 恒 5）
- * - :173 params.flag 场景标识：1 工程项目合同用章申报审批备案 / 2 工程款支付 /
- *   3 外地经营 / 4 工程请款（旧注释 :99-102，请求恒带，接口契约零改动）
- * - :30 单选勾选列 projectId；:208-211 行点击即选中；:213-223 确定回抛选中行
+ * - GET project/build/listRegistrant 取登记人下拉
+ * - POST project/build/page（registrant/keyword/pageNo/pageSize/flag，pageSize 恒 5）
+ * - params.flag 场景标识：1 工程项目合同用章申报审批备案 / 2 工程款支付 /
+ *   3 外地经营 / 4 工程请款（请求恒带，接口契约零改动）
+ * - 单选勾选列 projectId；行点击即选中；确定回抛选中行
  */
 
 import { ref, watch } from 'vue'

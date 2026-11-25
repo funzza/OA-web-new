@@ -1,12 +1,11 @@
 <script setup lang="ts">
 /**
  * 流程模板应用新增/编辑弹窗（/flow/apply）
- * 对照旧前端：src/views/flow/manage/apply/ProcAppEdit.vue:1-703
- * - 路由方式：默认 default / 机构 org / 规则组 ruleGroup（旧 :156-160 routingModeOptions）
- * - 流程模板选择弹窗（旧 :678-694 onModInputSelect/onModRowClick，复用 pageProcModApi 分页）
- * - 机构选择（旧 :655-668 onOrgInputSelect/doNodeClickHandler，默认模式 orgId=0）
+ * - 路由方式：默认 default / 机构 org / 规则组 ruleGroup
+ * - 流程模板选择弹窗（复用 pageProcModApi 分页）
+ * - 机构选择（默认模式 orgId=0）
  * - 规则组模式内嵌表单拆至 ProcAppRuleGroupSection.vue（D18 行数门禁），
- *   本组件负责校验与“先建/改规则组再存应用”的编排（旧 :302-464, 349-560）
+ *   本组件负责校验与“先建/改规则组再存应用”的编排
  * LI-080 修复③：流程模板选择器状态 state:1 以组件局部查询状态传入，严禁改模块级常量。
  */
 import { reactive, ref, watch } from 'vue'
@@ -47,14 +46,14 @@ const emit = defineEmits<{
   (e: 'saved'): void
 }>()
 
-/** 路由方式选项（旧 ProcAppEdit.vue:156-160） */
+/** 路由方式选项 */
 const routingModeOptions = [
   { value: 'default', label: '默认' },
   { value: 'org', label: '机构' },
   { value: 'ruleGroup', label: '规则组' }
 ]
 
-/** 是否启用选项（旧 ProcAppEdit.vue:148-154） */
+/** 是否启用选项 */
 const stateOptions = [
   { value: 1, label: '启用' },
   { value: 0, label: '停用' }
@@ -85,7 +84,7 @@ const saveLoading = ref(false)
 /** 编辑模式：应用已绑定的规则组 ID（传给规则组子表单加载详情） */
 const editingGroupId = ref<number | string | null>(null)
 
-// 流程模板选择弹窗子状态机（旧 :678-694 onModInputSelect/onModRowClick）
+// 流程模板选择弹窗子状态机
 const {
   visible: modPickerVisible,
   query: modQuery,
@@ -133,7 +132,7 @@ function openDialog() {
   if (!app) {
     return
   }
-  // 回显编辑数据（旧 :606-652 loadFormFieldData）
+  // 回显编辑数据
   form.seqId = app.seqId
   form.appId = app.appId ?? app.seqId
   form.wfId = app.wfId ?? props.wfId ?? ''
@@ -176,7 +175,7 @@ async function handleSubmit() {
     ElMessage.warning(error)
     return
   }
-  // 新建规则组必须至少关联一名员工或一个部门条件（旧 :443-446）
+  // 新建规则组必须至少关联一名员工或一个部门条件
   if (
     form.routingMode === 'ruleGroup' &&
     section &&
@@ -190,7 +189,7 @@ async function handleSubmit() {
   saveLoading.value = true
   try {
     if (form.routingMode === 'ruleGroup' && section) {
-      // 先建/改规则组并关联员工，再把规则组信息写入保存体（旧 :349-560）
+      // 先建/改规则组并关联员工，再把规则组信息写入保存体
       const resolved = await section.resolve()
       form.flowGroupId = resolved.groupId
       form.flowGroupName = resolved.groupName

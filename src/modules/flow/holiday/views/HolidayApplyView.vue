@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 请假申请流程视图组件
- * 对照旧前端：HolidayApply.vue（1519 行）
  * 依据：T-0010、LI-059、LI-060、D11、D15、D18
  * 单份定义驱动 6 状态多态，桌面端与手机 H5 自适应
  */
@@ -74,7 +73,7 @@ const holidayFields = computed<FlowFieldSchema[]>(() => {
     { key: 'endTime', label: '请假结束时间', required: true, slotName: 'field-endTime' }
   ]
 
-  // 岗位类别：仅在 isFormEdit 为 true 时渲染 (复刻 HolidayApply.vue:105)
+  // 岗位类别：仅在 isFormEdit 为 true 时渲染
   if (isFormEdit.value) {
     fields.push({
       key: 'isExpatriate',
@@ -188,7 +187,7 @@ defineExpose({ form, attachs, switchType, actionController })
             v-model="form.holidayType"
             placeholder="请选择请假类型.."
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @change="handleHolidayTypeChange"
           >
             <el-option
@@ -266,7 +265,7 @@ defineExpose({ form, attachs, switchType, actionController })
             v-model="form.isExpatriate"
             placeholder="请选择岗位类别.."
             clearable
-            style="width: 100%"
+            class="oa-w-full"
           >
             <el-option label="本部人员(双休)" :value="1" />
             <el-option label="外派人员(单休/大小周)" :value="0" />

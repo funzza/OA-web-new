@@ -1,11 +1,6 @@
 /**
  * 外出申请流程表单状态与流程动作编排
- * 对照旧前端：OutApply.vue（基准 76d34685，990 行，含 #137 冬令时下午作息）：
- * 字段与默认值 :196-295；联动 watch :353-456；defWfTitle :349-351；详情回填 getDetail :500-539；
- * 载荷 getUploadData :573-592；工时计算 calculateWorkHours :898-951（改调共享层
- * calculateWorkHoursInRange，冬令时口径）；补办时限 getSecondWorkDayOfMonth :613-629；提交前置
- * 校验 onSubmit :647-655。死代码不迁移：console.log、countdown 轮询锁（:953-963，LI-059，
- * 以 isInitializing 守卫替代）。落实：LI-059、≤400 行。
+ * 落实 LI-059（isInitializing 守卫替代轮询锁）。
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'
@@ -27,139 +22,32 @@ import type { UploadedFileItem } from '@/api/file'
 import {
   assignDefinedKeys,
   buildHourOptions0800To1800,
-  calculateWorkHoursInRange,
   formatDateStr,
-  formatDateToHHmm,
-  getPreviousWorkday,
-  getSecondWorkDayOfMonth
+  formatDateToHHmm
 } from './useAttendanceFlowShared'
 import { buildOutApplyProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 import { createDefaultOutForm, type OutApplyFormData } from '../types'
+import {
+  buildOutWfTitle,
+  calculateOutTotalHours,
+  checkOutSupplementTimeLimit,
+  formatOutDate,
+  parseOutDate,
+  validateOutEndDateChange,
+  validateOutEndHourChange,
+  validateOutForm
+} from './outApplyPure'
+
 export type { OutApplyFormData }
-
-/**
- * 旧 util.format 归一化解析：兼容毫秒时间戳 / Date / 'yyyy-MM-dd' / ISO 字符串
- * 对照旧前端 util.js:117-141（replace(/-/g,'/').replace(/T|Z/g,' ')）
- * 入参放宽为 unknown：详情响应字段经索引签名取用，类型不可知
- */
-export function parseOutDate(value: unknown): Date | null {
-  if (value == null || value === '') return null
-  if (value instanceof Date) return new Date(value)
-  if (typeof value === 'number') return new Date(value)
-  const dt = new Date(String(value).replace(/-/g, '/').replace(/T|Z/g, ' ').trim())
-  return isNaN(dt.getTime()) ? null : dt
-}
-
-/**
- * 日期显示格式化（旧 util.format）：withTime=false → yyyy-MM-dd；true → yyyy-MM-dd hh:mm
- */
-export function formatOutDate(value: unknown, withTime = false): string {
-  const dt = parseOutDate(value)
-  if (!dt) return ''
-  const date = formatDateStr(dt)
-  return withTime ? `${date} ${formatDateToHHmm(dt)}` : date
-}
-
-/** defWfTitle 生成（旧 :349-351）：applyManName + '_' + outReason + '_外出申请' */
-export function buildOutWfTitle(applyManName?: string, outReason?: string): string {
-  return `${applyManName || ''}_${outReason || ''}_外出申请`
-}
-
-/** 结束日期联动校验（旧 watch form.endDate.value :406-438） */
-export function validateOutEndDateChange(
-  range: { beginDate?: string | null; beginHour?: string | null },
-  endDate: string | null | undefined,
-  now: Date = new Date(),
-  holidays: string[] = [],
-  workDays: string[] = []
-): string | null {
-  if (!endDate) return null
-  if (!range.beginDate || !range.beginHour) return '请先选择外出开始时间'
-  const b = parseOutDate(range.beginDate)
-  const e = parseOutDate(endDate)
-  if (b && e && b.getTime() > e.getTime()) return '外出结束日期需晚于外出开始日期'
-  // 不允许后补超过一个工作日（旧 :425-434，以上一个工作日为界）
-  const previousWorkday = getPreviousWorkday(now, holidays, workDays)
-  previousWorkday.setHours(0, 0, 0, 0)
-  if (e && e.getTime() < previousWorkday.getTime()) {
-    return '不允许后补外出流程，请确认外出结束时间！(已超过一个工作日)'
-  }
-  return null
-}
-
-/** 结束时刻联动校验（旧 watch form.endHour.value :376-404） */
-export function validateOutEndHourChange(
-  beginDate: string | null | undefined,
-  beginHour: string | null | undefined,
-  endDate: string | null | undefined,
-  endHour: string | null | undefined
-): string | null {
-  if (!endHour) return null
-  if (!beginDate || !beginHour) return '请先选择外出开始时间'
-  if (!endDate) return '请先选择外出结束日期'
-  const b = parseOutDate(beginDate)
-  const e = parseOutDate(endDate)
-  if (b && e && b.getTime() === e.getTime() && String(endHour) < String(beginHour)) {
-    return '结束时间不能小于开始时间'
-  }
-  return null
-}
-
-/**
- * 补办上月考勤时限校验（旧 onSubmit:647-655）
- * 当前月份 > beginDate 月份 && 当前时间 > 本月第 2 个工作日(23:59:59.999) → 拦截
- */
-export function checkOutSupplementTimeLimit(
-  beginDate: string | number | Date | null | undefined,
-  now: Date = new Date(),
-  holidays: string[] = [],
-  workDays: string[] = []
-): string | null {
-  const begin = parseOutDate(beginDate)
-  if (!begin || now.getMonth() <= begin.getMonth()) return null
-  const secondWorkDay = getSecondWorkDayOfMonth(now, holidays, workDays)
-  return now.getTime() > secondWorkDay.getTime() ? '只有本月2个工作日内才能补上月考勤流程！' : null
-}
-
-/** 表单校验结果（收敛旧 validateForm 的返回形态） */
-type ValidateResult = { valid: boolean; message?: string }
-
-/** 提交校验入参（旧 validateForm 规则字段子集） */
-type OutValidateInput = Partial<
-  Pick<OutApplyFormData, 'totalHours' | 'outReason' | 'beginDate' | 'endDate'>
->
-
-/**
- * 提交表单校验（旧 validateForm + doSubmit:554-564）
- * 按旧 form 对象键顺序（Object.values）取首个失败字段：totalHours → outReason → beginDate → endDate
- * 注意：beginDate/endDate 旧提示语沿袭休假表单文案“请选择休假开始/结束时间”，原样复刻
- */
-export function validateOutForm(form: OutValidateInput): ValidateResult {
-  const empty = (v: unknown) => v !== 0 && (v === null || v === undefined || v === '')
-  if (empty(form.totalHours)) return { valid: false, message: '请填写外出总小时数' }
-  if (empty(form.outReason)) return { valid: false, message: '外出事由不能为空' }
-  if (empty(form.beginDate)) return { valid: false, message: '请选择休假开始时间' }
-  if (empty(form.endDate)) return { valid: false, message: '请选择休假结束时间' }
-  return { valid: true }
-}
-
-/**
- * 外出有效工时计算（旧 calculateWorkHours:898-951）
- * 默认冬令时作息（#137：08:30-12:00 / 13:00-17:00），仅工作日、扣午休、半小时粒度
- */
-export function calculateOutTotalHours(
-  range: { beginDate?: string; beginHour?: string; endDate?: string; endHour?: string },
-  holidays: string[] = [],
-  workDays: string[] = []
-): number {
-  const begin = parseOutDate(range.beginDate)
-  const end = parseOutDate(range.endDate)
-  if (!begin || !end) return 0
-  const [bh = 0, bm = 0] = String(range.beginHour).split(':').map(Number)
-  const [eh = 0, em = 0] = String(range.endHour).split(':').map(Number)
-  begin.setHours(bh, bm, 0, 0)
-  end.setHours(eh, em, 0, 0)
-  return calculateWorkHoursInRange({ beginDate: begin, endDate: end, holidays, workDays })
+export {
+  buildOutWfTitle,
+  calculateOutTotalHours,
+  checkOutSupplementTimeLimit,
+  formatOutDate,
+  parseOutDate,
+  validateOutEndDateChange,
+  validateOutEndHourChange,
+  validateOutForm
 }
 
 export function useOutApplyForm() {
@@ -318,13 +206,13 @@ export function useOutApplyForm() {
     assignDefinedKeys(form, detail, ['wfBaseMsg', 'attachs'])
     form.applyDate = formatOutDate(detail.applyDate)
     if (isFormEdit.value) {
-      // 编辑态：回填 Date 并拆出 beginHour/endHour（旧 :518-525）
+      // 编辑态：回填 Date 并拆出 beginHour/endHour
       form.beginDate = formatOutDate(detail.beginDate)
       form.beginHour = detail.beginDate ? formatDateToHHmm(parseOutDate(detail.beginDate)!) : ''
       form.endDate = formatOutDate(detail.endDate)
       form.endHour = detail.endDate ? formatDateToHHmm(parseOutDate(detail.endDate)!) : ''
     } else {
-      // 只读态：格式化为 yyyy-MM-dd hh:mm（旧 :522-533）
+      // 只读态：格式化为 yyyy-MM-dd hh:mm
       form.beginDate = formatOutDate(detail.beginDate, true)
       form.endDate = formatOutDate(detail.endDate, true)
     }

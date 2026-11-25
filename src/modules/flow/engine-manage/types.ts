@@ -1,8 +1,5 @@
 /**
  * 流程引擎配置管理模块类型定义
- * 对照旧前端：
- * - src/views/flow/manage/tache/Index.vue（环节配置）
- * - src/views/flow/manage/mod/Index.vue（流程模板与流程图绘制页签）
  * - src/views/flow/manage/apply/*（流程应用与环节调度规则）
  * - src/views/flow/manage/ruleGroup/*（规则组与虚拟部门人员）
  * - src/views/flow/base/draw/WfDraw.vue 与 show/WfModShow.vue（设计器/查看器）
@@ -78,7 +75,7 @@ export const TACHE_RULE_TYPE_OPTIONS: readonly TacheRuleTypeOption[] = [
 export const DEFAULT_TACHE_RULE_TYPE = 5
 
 /**
- * 路由方式展示标签口径（对齐旧 ruleGroup/constants.js:82-92 getRoutingModeLabel）：
+ * 路由方式展示标签口径：
  * 无机构 → 默认；虚拟机构或已绑规则组 → 规则组；其余 → 机构。
  * 注意：routingMode 是派生展示值而非存储枚举，严禁在表单中提供下拉编辑。
  */

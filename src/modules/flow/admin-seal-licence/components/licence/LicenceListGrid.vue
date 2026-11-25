@@ -7,7 +7,7 @@
     class="licence-list-grid"
     @update:model-value="onVisibleChange"
   >
-    <!-- 待归还证照多选表格（旧 LicenceListGrid.vue:67-161） -->
+    <!-- 待归还证照多选表格 -->
     <el-table
       v-loading="loading"
       :data="item"

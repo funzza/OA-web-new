@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 项目保函开具申请 - 保函开具要素分区
- * 对照旧前端 LetterOfGuaranteeApply.vue:174-353（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 字段：保函开具金额(元) / 保函金额-中标价比例(%) / 保函类型 / 保函出具主体 /
  *       保函受益人 / 保函受益人地址 / 有效期类型 / 开具时长或有效期截止日期（二选一）
  */
@@ -51,7 +50,7 @@ const fields = computed<FlowFieldSchema[]>(() => [
     options: VALIDITY_TYPE_OPTIONS,
     slotName: 'field-validityType'
   },
-  // 旧 :309-327：有效期类型为按时长时展示开具时长
+  // 有效期类型为按时长时展示开具时长
   ...(props.form.validityType === 'duration'
     ? [
         {
@@ -61,7 +60,7 @@ const fields = computed<FlowFieldSchema[]>(() => [
         }
       ]
     : []),
-  // 旧 :328-352：有效期类型为按截止日期时展示有效期结束日期
+  // 有效期类型为按截止日期时展示有效期结束日期
   ...(props.form.validityType === 'end_date'
     ? [
         {
@@ -88,13 +87,13 @@ const fields = computed<FlowFieldSchema[]>(() => [
       @update:model-value="(val) => emit('update-form', val)"
       @change="(key, value) => emit('field-change', key, value)"
     >
-      <!-- 保函类型：旧静态下拉（:669-675） -->
+      <!-- 保函类型：静态下拉 -->
       <template #field-guaranteeType>
         <el-select
           :model-value="form.guaranteeType"
           placeholder="请选择保函类型"
           clearable
-          style="width: 100%"
+          class="oa-w-full"
           @update:model-value="(val) => emit('field-change', 'guaranteeType', val)"
         >
           <el-option
@@ -106,13 +105,13 @@ const fields = computed<FlowFieldSchema[]>(() => [
         </el-select>
       </template>
 
-      <!-- 有效期类型：按时长 / 按截止日期（旧 :815-819，切换时清空另一字段） -->
+      <!-- 有效期类型：按时长 / 按截止日期（切换时清空另一字段） -->
       <template #field-validityType>
         <el-select
           :model-value="form.validityType"
           placeholder="请选择有效期类型"
           clearable
-          style="width: 100%"
+          class="oa-w-full"
           @update:model-value="(val) => emit('field-change', 'validityType', val)"
         >
           <el-option
@@ -124,14 +123,14 @@ const fields = computed<FlowFieldSchema[]>(() => [
         </el-select>
       </template>
 
-      <!-- 有效期截止日期：编辑态 el-date-picker（旧 :339-350），只读态格式化文本 -->
+      <!-- 有效期截止日期：编辑态日期选择器，只读态格式化文本 -->
       <template #field-validityEndDate>
         <el-date-picker
           :model-value="form.validityEndDate"
           type="date"
           value-format="YYYY-MM-DD"
           placeholder="请选择有效期结束日期"
-          style="width: 100%"
+          class="oa-w-full"
           @update:model-value="(val) => emit('field-change', 'validityEndDate', val)"
         />
       </template>
@@ -141,3 +140,9 @@ const fields = computed<FlowFieldSchema[]>(() => [
     </FlowFieldGrid>
   </FlowSection>
 </template>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

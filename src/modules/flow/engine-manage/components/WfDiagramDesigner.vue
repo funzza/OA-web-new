@@ -56,7 +56,7 @@ const paletteItems = [
   { stepType: WfStepType.END, label: '结束' }
 ]
 
-/** 标题：有模板名用【模板名】流程绘制，否则用默认文案（对齐旧 WfDraw.vue:101-111） */
+/** 标题：有模板名用【模板名】流程绘制，否则用默认文案 */
 const caption = computed(() => {
   const modName = props.processMod?.modName
   return modName && String(modName).trim() ? `【${modName}】流程绘制` : '流程模板绘制'
@@ -94,7 +94,7 @@ const renderedLinks = computed(() =>
     )
 )
 
-/** 加载：监听 processMod 变化并在挂载后初始化（对齐旧 WfDraw.vue:94-119） */
+/** 加载：监听 processMod 变化并在挂载后初始化 */
 watch(
   () => props.processMod,
   () => {
@@ -121,7 +121,7 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-/** 保存：拓扑校验通过后序列化五字段载荷（对齐旧 WfDraw.vue:297-347） */
+/** 保存：拓扑校验通过后序列化五字段载荷 */
 async function handleSave() {
   const ok = await diagram.saveDiagram(props.processMod?.modId)
   if (ok) {
@@ -129,7 +129,7 @@ async function handleSave() {
   }
 }
 
-/** 加载：监听 processMod 变化并在挂载后初始化（对齐旧 WfDraw.vue:94-119） */
+/** 加载：监听 processMod 变化并在挂载后初始化 */
 </script>
 
 <template>

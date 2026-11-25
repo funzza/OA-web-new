@@ -84,7 +84,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => {
     { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 },
     { key: 'infoTitle', label: '标题', required: true, span: 2, placeholder: '请输入标题' }
   ]
-  // 新闻类型与推广平台仅公司新闻渲染（旧 :91）
+  // 新闻类型与推广平台仅公司新闻渲染
   if (isNewsRoute.value) {
     fields.push(
       { key: 'newsType', label: '新闻类型', slotName: 'field-newsType' },
@@ -92,7 +92,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => {
     )
   }
   fields.push({ key: 'remark', label: '备注说明', placeholder: '请输入备注说明' })
-  // 选择模板行：无流程实例且存在模板时渲染（旧 :166）
+  // 选择模板行：无流程实例且存在模板时渲染
   if (showModRow.value) {
     fields.push({ key: 'infoModId', label: '选择模板', slotName: 'field-infoModId' })
   }
@@ -168,7 +168,7 @@ defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, chan
           <span>{{ defWfTitle }}</span>
         </template>
         <template #field-newsType>
-          <el-select v-model="form.newsType" placeholder="请选择" clearable style="width: 100%">
+          <el-select v-model="form.newsType" placeholder="请选择" clearable class="oa-w-full">
             <el-option
               v-for="(item, index) in dictNewsTypeList"
               :key="index"
@@ -181,12 +181,7 @@ defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, chan
           <span>{{ form.newsTypeName || '—' }}</span>
         </template>
         <template #field-promPlatform>
-          <el-select
-            v-model="selPlatformValues"
-            multiple
-            placeholder="请选择..."
-            style="width: 100%"
-          >
+          <el-select v-model="selPlatformValues" multiple placeholder="请选择..." class="oa-w-full">
             <el-option
               v-for="opt in platformOptions"
               :key="opt.value"
@@ -202,7 +197,7 @@ defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, chan
           <el-select
             :model-value="infoModId"
             placeholder="请选择..."
-            style="width: 100%"
+            class="oa-w-full"
             @change="changeMod"
           >
             <el-option

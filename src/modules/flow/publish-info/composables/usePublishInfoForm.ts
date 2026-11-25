@@ -75,7 +75,7 @@ export function usePublishInfoForm(title: string) {
   const switchType = ref(1)
   const opinion = ref('')
 
-  // 初值键集合与旧 form 严格一一对应（NewsContent.vue:372-453）
+  // 初值键集合与旧 form 严格一一对应
   const form = reactive<PublishInfoFormModel>(createInitialPublishInfoForm())
 
   const dictNewsTypeList = ref<DictValueItem[]>([])
@@ -133,7 +133,7 @@ export function usePublishInfoForm(title: string) {
 
   /**
    * 编辑态多选绑定值
-   * 旧 v-select 的 set 为空实现（NewsContent.vue:598-599），用户改选被静默丢弃；
+   * 旧 v-select 的 set 为空实现，用户改选被静默丢弃；
    * 新实现放开编辑（载荷字段与口径不变），已登记核对表遗留观察项
    */
   const selPlatformValues = computed<string[]>({
@@ -190,7 +190,7 @@ export function usePublishInfoForm(title: string) {
       const newsTypeRes = await getSmDictValByKeyCodeApi('newsType').catch(() => [])
       dictNewsTypeList.value = newsTypeRes || []
       if (!route.query.wfInstId && dictNewsTypeList.value.length > 0) {
-        // 新建时新闻类型默认选择第一项（旧 :641-645）
+        // 新建时新闻类型默认选择第一项
         const firstVal = dictNewsTypeList.value[0].keyValue
         form.newsType = firstVal !== '' && firstVal != null ? String(firstVal) : ''
       }
@@ -198,7 +198,7 @@ export function usePublishInfoForm(title: string) {
       const platformRes = await getSmDictValByKeyCodeApi('promPlatform').catch(() => [])
       dictPlatformList.value = platformRes || []
       if (!route.query.wfInstId) {
-        // 新建时推广平台默认选择全部平台（旧 :650-653）
+        // 新建时推广平台默认选择全部平台
         initSelPlatforms.value = (platformRes || []).map((item) => ({
           keyValue: item.keyValue !== '' && item.keyValue != null ? String(item.keyValue) : '',
           valueName: item.valueName
@@ -207,7 +207,7 @@ export function usePublishInfoForm(title: string) {
     }
 
     if (route.query.taskId) {
-      // 记录任务 ID（旧 :656-658）
+      // 记录任务 ID
       taskId.value = route.query.taskId as string
     }
 
@@ -239,7 +239,7 @@ export function usePublishInfoForm(title: string) {
     const info = res.info || {}
     const wfBaseMsg = res.wfBaseMsg || {}
 
-    // 先回填 wfBaseMsg 再回填 info，仅写入 form 已存在的键（旧 :835-844）
+    // 先回填 wfBaseMsg 再回填 info，仅写入 form 已存在的键
     assignPublishInfoBackfill(form, wfBaseMsg, info)
 
     const orgs: PublishInfoOrgItem[] = res.orgs || []
@@ -261,7 +261,7 @@ export function usePublishInfoForm(title: string) {
     const tree = await getOrgTreeApi().catch(() => [])
     orgTreeData.value = tree
 
-    // 新建时默认选中所有部门（旧 :737-739）
+    // 新建时默认选中所有部门
     if (!route.query.wfInstId) {
       const allOrgs = flattenOrgTree(tree)
       form.orgs = allOrgs

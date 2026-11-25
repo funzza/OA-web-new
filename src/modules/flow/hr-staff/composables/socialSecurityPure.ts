@@ -1,7 +1,7 @@
 /**
  * 社保增、减员申请纯函数
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 C
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - SocialSecurityTransfer.vue:283-413（表单字段与默认值）
  * - SocialSecurityTransfer.vue:485-488（defWfTitle 计算）
  * - SocialSecurityTransfer.vue:760-827（提交组装 formInfoInit）
@@ -10,8 +10,8 @@
  * 公共小工具（必填判定/枚举归一/已知键合并）见 regularSocialPure.ts
  *
  * 社保种类明细表等价实现：
- * 旧代码社保种类为 checkbox-group 多选（旧 SocialSecurityTransfer.vue:135），无明细行、
- * 无增删能力，提交时由 selected 直接驱动 6 个 0/1 字段（旧 :789-821）；为满足任务卡
+ * 旧代码社保种类为 checkbox-group 多选，无明细行、
+ * 无增删能力，提交时由 selected 直接驱动 6 个 0/1 字段；为满足任务卡
  * §2.2「社保增减员明细表动态增删」要求，此处把「勾选哪些险种」等价落为可增删明细行，
  * 提交与详情回填契约零变化：
  * - 提交：明细行 → collectSelectedInsuranceKeys 汇总 selected → 6 个 0/1 字段；

@@ -53,7 +53,7 @@ const loading = ref(false)
 const nodes = ref<ModFlowNode[]>([])
 const links = ref<ModFlowLink[]>([])
 
-/** 标题（对齐旧 WfModShow.vue:73-81） */
+/** 标题 */
 const displayCaption = computed(() => {
   const wfName = String(props.wfName ?? '').trim()
   if (wfName) return `【${wfName}】模板流程图`
@@ -153,7 +153,7 @@ function linkTextPoint(link: ModFlowLink) {
       <h3 class="preview-caption">{{ displayCaption }}</h3>
     </div>
 
-    <!-- 图例（对齐旧 WfModShow.vue:8-15） -->
+    <!-- 图例 -->
     <div class="preview-legend">
       <span class="legend-item">
         <i class="legend-swatch legend-passed" />

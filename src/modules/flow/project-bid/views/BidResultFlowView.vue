@@ -1,11 +1,7 @@
 <script setup lang="ts">
 /**
  * 公司中标结果反馈流程视图（/flow/result，skipMenuAuth）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/bid_manage/BidResult.vue:62-394（表单单份定义驱动多态）
- * - :412-417（万元提示弹窗）、:419-426（项目选单/选人/回退/选处理人弹窗）
- * 附件六分类（旧 :224-393 attachType 1-6）；LI-018：不引入 xlsx 死依赖，
- * 仅保留附件 accept 文案口径（旧 :261,990-991）。
+ * 附件六分类（attachType 1-6）；LI-018：不引入 xlsx 死依赖，仅保留附件 accept 文案口径。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -19,8 +15,14 @@ import BidProjectSelectModal from '../components/shared/BidProjectSelectModal.vu
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
 import BidSelectTrigger from '../components/bail-guarantee/BidSelectTrigger.vue'
 import { formatDateText } from '../utils/projectBidPure'
-import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
-import type { AttachGroupItem } from '../components/bid-detection/CategorizedAttachGroups.vue'
+import {
+  BID_RESULT_ATTACH_GROUPS,
+  BID_RESULT_BASE_FIELDS,
+  BID_RESULT_BID_FIELDS,
+  BID_RESULT_DEPOSIT_FIELDS,
+  BID_RESULT_NOTICE_FIELDS,
+  BID_RESULT_SECTIONS
+} from '../utils/bidFlowSchemas'
 import { useBidResultFlowForm } from '../composables/useBidResultFlowForm'
 import { computeBidResultProgress, formatDisplayWfTitle } from '../composables/bidBailProgress'
 
@@ -56,87 +58,12 @@ const {
   handlePrint
 } = useBidResultFlowForm()
 
-/** 附件分类配置（旧 BidResult.vue:224-393 六个上传框，含 accept 文案口径） */
-const attachGroups: AttachGroupItem[] = [
-  { attachType: 1, title: '中标公告', uploadTip: '支持图片、pdf、doc、xls 等格式' },
-  { attachType: 6, title: '投标参与单位' },
-  { attachType: 2, title: '招标文件' },
-  { attachType: 3, title: '投标文件' },
-  { attachType: 4, title: '清单文件' },
-  { attachType: 5, title: '资格预审文件' }
-]
-
-/** 右侧填写导航分节 */
-const sections: FlowSectionItem[] = [
-  {
-    id: 'section-base',
-    number: '01',
-    title: '流程基础信息',
-    subtitle: '流程标题、申请人与申请日期'
-  },
-  { id: 'section-bid', number: '02', title: '中标项目信息', subtitle: '中标项目、价格与下浮率' },
-  {
-    id: 'section-deposit',
-    number: '03',
-    title: '开标与保证金信息',
-    subtitle: '开标人员、保证金返还信息'
-  },
-  {
-    id: 'section-attach',
-    number: '04',
-    title: '公告链接与附件',
-    subtitle: '中标公告链接与各类附件上传'
-  }
-]
-
-const baseFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'wfTitle', label: '流程标题', readonly: true, span: 2, slotName: 'field-wfTitle' },
-  { key: 'applyManName', label: '申请人', readonly: true },
-  { key: 'applyDate', label: '申请日期', readonly: true }
-])
-
-const bidFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'projectName', label: '项目名称', required: true, span: 2, slotName: 'field-projectName' },
-  { key: 'projectCode', label: '项目编号', readonly: true },
-  {
-    key: 'isBided',
-    label: '是否为本公司中标',
-    required: true,
-    slotName: 'field-isBided',
-    displayKey: 'isBidedName'
-  },
-  { key: 'bidedOrg', label: '中标单位', required: true },
-  { key: 'bidPrice', label: '中标价格（万元）', type: 'number', required: true, unit: '万元' },
-  { key: 'controlPrice', label: '控制价（万元）', type: 'number', readonly: true, unit: '万元' },
-  { key: 'LowerRate', label: '中标下浮率', type: 'number', readonly: true },
-  {
-    key: 'companyBidPrice',
-    label: '本公司投标报价（万元）',
-    type: 'number',
-    required: true,
-    unit: '万元'
-  },
-  { key: 'companyLowerRate', label: '本公司下浮率', type: 'number', readonly: true }
-])
-
-const depositFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'bidOpenManName', label: '开标人员', slotName: 'field-bidOpenManName' },
-  { key: 'finalOpenDate', label: '最终开标时间', required: true, slotName: 'field-finalOpenDate' },
-  {
-    key: 'depositType',
-    label: '保证金类型',
-    required: true,
-    slotName: 'field-depositType',
-    displayKey: 'depositTypeName'
-  },
-  { key: 'backAmount', label: '返还金额（万元）', type: 'number', required: true, unit: '万元' },
-  { key: 'backDate', label: '返还日期', required: true, slotName: 'field-backDate' },
-  { key: 'remark', label: '备注', type: 'textarea', rows: 2, maxlength: 256 }
-])
-
-const noticeFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'noticeUrl', label: '中标公告链接', required: true, span: 2, slotName: 'field-noticeUrl' }
-])
+const attachGroups = BID_RESULT_ATTACH_GROUPS
+const sections = BID_RESULT_SECTIONS
+const baseFields = BID_RESULT_BASE_FIELDS
+const bidFields = BID_RESULT_BID_FIELDS
+const depositFields = BID_RESULT_DEPOSIT_FIELDS
+const noticeFields = BID_RESULT_NOTICE_FIELDS
 
 const progress = computed(() =>
   computeBidResultProgress({
@@ -224,12 +151,12 @@ defineExpose({ form, wfBaseMsg, attachs, projectName, handleIsBidedChange })
         <template #field-projectName-readonly>
           <span>{{ projectName || '—' }}</span>
         </template>
-        <!-- 是否为本公司中标：选中“是”回填本单位名称（旧 ownBidChange） -->
+        <!-- 是否为本公司中标：选中“是”回填本单位名称 -->
         <template #field-isBided>
           <el-select
             :model-value="form.isBided"
             placeholder="请选择..."
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="handleIsBidedChange"
           >
             <el-option label="是" value="1" />
@@ -266,18 +193,18 @@ defineExpose({ form, wfBaseMsg, attachs, projectName, handleIsBidedChange })
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="请选择最终开标时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
         <template #field-finalOpenDate-readonly>
           <span>{{ formatDateText(form.finalOpenDate) || '—' }}</span>
         </template>
-        <!-- 保证金类型：旧 :179-183 字典下拉（init 时加载 depositType 字典） -->
+        <!-- 保证金类型：字典下拉（init 时加载 depositType 字典） -->
         <template #field-depositType>
           <el-select
             :model-value="form.depositType"
             placeholder="请选择..."
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="(val) => (form.depositType = val === null ? '' : String(val))"
           >
             <el-option label="请选择" value="" />
@@ -295,7 +222,7 @@ defineExpose({ form, wfBaseMsg, attachs, projectName, handleIsBidedChange })
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="请选择返还日期"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
         <template #field-backDate-readonly>
@@ -387,6 +314,10 @@ defineExpose({ form, wfBaseMsg, attachs, projectName, handleIsBidedChange })
   flex-direction: column;
   gap: 18px;
   margin-top: 18px;
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 
 .bid-result-instructions {

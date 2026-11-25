@@ -1,8 +1,5 @@
 /**
  * 流程中心查询条件与分页数据本地缓存封装
- * 对照旧前端：
- * - src/common/js/business/flowUtil.js:1-38
- * - src/views/flow/Index.vue:278-284, 331-349, 491-504
  */
 
 import { swStorage, type SwLocalStorage } from '@/core/storage'

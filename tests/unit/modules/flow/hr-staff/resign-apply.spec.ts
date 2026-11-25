@@ -1,8 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import ResignApplyView from '@/modules/flow/hr-staff/views/ResignApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
@@ -492,8 +496,13 @@ describe('离职申请视图（ResignApplyView.vue）', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    setupPlatformTestSpies()
     for (const key of Object.keys(routeQuery)) delete routeQuery[key]
     setupApiMocks()
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
   })
 
   it('保存态徽标与按钮显隐：新建 / 办理 / 归档三态', async () => {

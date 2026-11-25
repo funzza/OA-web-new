@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 项目合同担保申请流程视图组件
- * 对照旧前端 ProjectContractApply.vue（1114 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 单份字段定义驱动 6 状态多态（D15）；担保方式/类型取静态字典，日期统一时间戳提交
  */
 import { computed } from 'vue'
@@ -121,7 +120,13 @@ const guaranteeFields = computed<FlowFieldSchema[]>(() => [
 
 const outAccountFields = computed<FlowFieldSchema[]>(() => [
   { key: 'outName', label: '转出账号名称', required: true, maxlength: 30 },
-  { key: 'outAccount', label: '转出账号', required: true, maxlength: 30 },
+  {
+    key: 'outAccount',
+    label: '转出账号',
+    required: true,
+    maxlength: 30,
+    sensitiveType: 'bankCard'
+  },
   { key: 'transferDate', label: '转款日期', slotName: 'field-transferDate' },
   { key: 'outBank', label: '转出开户行', required: true, maxlength: 30 },
   { key: 'outMoney', label: '转款金额（万元）', type: 'number', required: true }
@@ -129,7 +134,13 @@ const outAccountFields = computed<FlowFieldSchema[]>(() => [
 
 const inAccountFields = computed<FlowFieldSchema[]>(() => [
   { key: 'inName', label: '转入账户名称', required: true, maxlength: 30 },
-  { key: 'inAccount', label: '转入账号', required: true, maxlength: 30 },
+  {
+    key: 'inAccount',
+    label: '转入账号',
+    required: true,
+    maxlength: 30,
+    sensitiveType: 'bankCard'
+  },
   { key: 'inBank', label: '转入开户行', required: true, maxlength: 30 }
 ])
 
@@ -219,7 +230,7 @@ defineExpose({ form })
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择开标日期"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-successfulDate-readonly>
@@ -242,13 +253,13 @@ defineExpose({ form })
           :is-form-edit="isFormEdit"
           @change="handleFieldChange"
         >
-          <!-- 担保方式：编辑态字典下拉，只读态字典回显（旧 guaranteeWayName 从未赋值） -->
+          <!-- 担保方式：编辑态字典下拉，只读态字典回显 -->
           <template #field-guaranteeWay>
             <el-select
               v-model="form.guaranteeWay"
               placeholder="请选择担保方式"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="(item, idx) in guaranteeWayList"
@@ -266,7 +277,7 @@ defineExpose({ form })
               v-model="form.guaranteeType"
               placeholder="请选择担保类型"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="(item, idx) in guaranteeTypeList"
@@ -285,7 +296,7 @@ defineExpose({ form })
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择交款日期"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-paymentDate-readonly>
@@ -314,7 +325,7 @@ defineExpose({ form })
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择转账日期"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-transferDate-readonly>
@@ -358,7 +369,7 @@ defineExpose({ form })
       @confirm="handleProjectConfirm"
     />
 
-    <!-- 万元单位金额五位数提示弹窗（旧 :342-356 共 5 处，按字段各自提示一次） -->
+    <!-- 万元单位金额五位数提示弹窗（共 5 处，按字段各自提示一次） -->
     <WanAmountTipDialog
       :visible="wanAmountVisible"
       unit="万元"
@@ -367,3 +378,9 @@ defineExpose({ form })
     />
   </div>
 </template>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

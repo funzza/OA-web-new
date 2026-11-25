@@ -1,6 +1,6 @@
 /**
  * 外地经营证明开具/注销申请表单（共享工厂 + 开具入口）
- * 对照旧前端 ForeignBusiCert.vue 与 ForeignBusiCancel.vue
+ * 与 ForeignBusiCancel.vue
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'

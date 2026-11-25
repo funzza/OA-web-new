@@ -1,6 +1,6 @@
 /**
  * 车辆类流程表单纯函数（用车申请 + 车辆调配申请，任务卡 T-0050 分片 A）
- * 复刻旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 复刻旧前端：
  * - UseCarApply.vue:340-368（日期联动 watch）、:554-589（initformInfo 载荷）、:603-629（onSubmit 校验链）
  * - CarSpotting.vue:815-852（initformInfo 载荷）、:920-983（checkForm 提交校验）
  * 载荷组装与校验收敛为纯函数供 composable 调用与单测覆盖（AGENTS.md §6 逻辑与视图分离）；
@@ -25,7 +25,7 @@ import {
 } from '../utils/adminGeneralPure'
 
 /* ------------------------------------------------------------------ */
-/* 一、用车申请（旧 UseCarApply.vue）                                    */
+/* 一、用车申请（旧 UseCarApply.vue） */
 /* ------------------------------------------------------------------ */
 
 /** 创建用车申请初始表单模型 */
@@ -95,7 +95,7 @@ export function createInitialCarSpottingForm(
 }
 
 /**
- * 出发时间与（实际）返回时间联动校验（旧 UseCarApply.vue:341-350）
+ * 出发时间与（实际）返回时间联动校验
  * 注意：旧代码比较对象为 endTime（实际返回时间）而文案写“预计返回时间”，
  * 属旧代码文案错位，此处保真复刻，另行登记 legacy-issues 候选。
  */
@@ -105,14 +105,14 @@ export function checkUseCarBeginTimeLink(beginTime: unknown, endTime: unknown): 
   return null
 }
 
-/** 实际返回时间与出发时间联动校验（旧 UseCarApply.vue:351-359） */
+/** 实际返回时间与出发时间联动校验 */
 export function checkUseCarEndTimeLink(beginTime: unknown, endTime: unknown): string | null {
   if (isEmptyValue(beginTime) || isEmptyValue(endTime)) return null
   if (toTimestampMs(beginTime) > toTimestampMs(endTime)) return '返回时间不能早于开始时间'
   return null
 }
 
-/** 预计返回时间与出发时间联动校验（旧 UseCarApply.vue:360-368） */
+/** 预计返回时间与出发时间联动校验 */
 export function checkUseCarExpectBackTimeLink(
   beginTime: unknown,
   expectBackTime: unknown
@@ -199,7 +199,7 @@ export function buildUseCarPayload(
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、车辆调配申请（旧 CarSpotting.vue）                                 */
+/* 二、车辆调配申请（旧 CarSpotting.vue） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -236,7 +236,7 @@ export function validateCarSpottingForm(form: CarSpottingFormModel): string | nu
  * 车辆调配申请保存/提交载荷（旧 CarSpotting.vue:815-852 initformInfo，接口契约零改动）
  * carSpottingExtend = 模型全部键（删 applyDate）+ wfCode='carSpotting'，三个日期转毫秒时间戳；
  * wfBaseMsg.wfTitle 取生成式 defWfTitle（旧 :506-508，取申请人姓名而非当前用户）；
- * attaches 为载荷顶层键（旧 :849）。
+ * attaches 为载荷顶层键。
  */
 export function buildCarSpottingPayload(
   form: CarSpottingFormModel,

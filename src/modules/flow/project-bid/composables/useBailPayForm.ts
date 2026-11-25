@@ -1,6 +1,5 @@
 /**
  * 保证金支付申请表单状态与流程动作编排
- * 对照旧前端 BailPayApply.vue（907 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -38,7 +37,7 @@ import {
 } from '../utils/bailGuaranteePure'
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
-/** 保证金支付申请表单模型（旧 BailPayApply.vue:287-438 data.form 扁平化） */
+/** 保证金支付申请表单模型 */
 export type BailPayFormModel = {
   wfInstId: string | number
   wfId: string | number

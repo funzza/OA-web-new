@@ -1,7 +1,7 @@
 /**
  * 员工入职 / 员工合同签署共用纯函数：合同行模型、字段校验链、用印清单与载荷组装
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 B
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 初始合同行：StaffEntryApply.vue:635-651、StaffContractSignApply.vue:372-388
  * - 增删合同行：StaffEntryApply.vue:926-938、StaffContractSignApply.vue:754-762,781-783
  * - 表单字段校验（validateForm + validateFieldVal）：StaffEntryApply.vue:478-632,1237-1249、
@@ -204,7 +204,7 @@ export function buildContractFileSealList(
 /**
  * 合同行提交载荷
  * 复刻旧 initformInfo：逐行取值后挂 staffContractAttachList 与 fileSealList，
- * startDate/endDate 再经 toTimeStamp 转毫秒时间戳（旧 :1353-1378 / :624-649）
+ * startDate/endDate 再经 toTimeStamp 转毫秒时间戳
  * 注意：StaffContractItem 与 StaffContractSignItem 结构零差异，两个表单共用本函数
  */
 export function buildContractRowsPayload(

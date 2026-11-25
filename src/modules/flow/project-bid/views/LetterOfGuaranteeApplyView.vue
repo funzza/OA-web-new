@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 项目保函开具申请流程视图组件
- * 对照旧前端 LetterOfGuaranteeApply.vue（1382 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 单份字段定义驱动 6 状态多态（D15），桌面端与手机 H5 自适应
  * 布局分区：流程基础信息 / 项目信息 / 保函开具要素 / 保函费用 / 开具要求与备注 / 附件区域
  */
@@ -164,7 +163,7 @@ defineExpose({ form, attachs })
         <OaAttachmentUpload v-model="attachs" :readonly="!isFormEdit" />
       </FlowSection>
 
-      <!-- 侧栏填表说明（旧 :607-615） -->
+      <!-- 侧栏填表说明 -->
       <template #instructions>
         <div class="guarantee-instructions">
           <ol>
@@ -174,7 +173,7 @@ defineExpose({ form, attachs })
       </template>
     </FlowShell>
 
-    <!-- 在建项目选择弹窗（旧 LetterOfGuaranteeApply.vue:643 import BuildModal，模板标签名 project-modal，flag=2） -->
+    <!-- 在建项目选择弹窗 -->
     <BuildProjectSelectModal
       v-model:visible="showProjectModal"
       :flag="2"
@@ -182,7 +181,7 @@ defineExpose({ form, attachs })
       @cancel="showProjectModal = false"
     />
 
-    <!-- 金额五位数提示弹窗（旧 :630-632，保函金额单位为元，阈值 1 亿元） -->
+    <!-- 金额五位数提示弹窗 -->
     <WanAmountTipDialog
       :visible="wanPrompt.visible.value"
       unit="元"

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程类型模板管理主视图（/flow/flowCateMod）
- * 对照旧前端：src/views/flow/form/fm_config/fm_cate_mod/Index.vue:1-266
  */
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -69,7 +68,7 @@ function onAdd(): void {
   cateEditVisible.value = true
 }
 
-/** 编辑（对照旧 Index.vue:249-252） */
+/** 编辑 */
 function onEdit(row: FlowCateModItem): void {
   editingCateMod.value = row
   cateEditVisible.value = true
@@ -100,7 +99,7 @@ async function onDelete(row: FlowCateModItem): Promise<void> {
   }
 }
 
-/** 单行启用 / 停用（对照旧 Index.vue:229-246） */
+/** 单行启用 / 停用 */
 async function onToggleEnable(row: FlowCateModItem): Promise<void> {
   const isEnabled = Number(row.state) === 1
   const message = isEnabled

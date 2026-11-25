@@ -1,12 +1,8 @@
 /**
- * 建造师费用审批 · 表单编排组合式函数（T-0052 分片 D）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/ConstructorExpense.vue
- *  - 六状态量与动作栏显隐：:338-355（computed，收敛至 useFinExpenseBase）
- *  - 流程标题计算：:356-358（defWfTitle）
- *  - 详情回填：:584-619（getDetail）
- *  - 保存/提交载荷：:621-651（initformInfo）
- *  - 提交前校验：:716-742（checkForm，顺序与文案不可变）
- *  - 保存 / 提交流转：:653-715（onSave / onSubmit / doSubmit）
+ * 建造师费用审批 · 表单编排组合式函数
+ * - 六状态量与动作栏显隐收敛至 useFinExpenseBase
+ * - 维护流程标题计算（defWfTitle）、详情回填、保存/提交载荷组装与六条提交前校验（顺序与文案不可变）
+ * - 支持保存与提交流转调度
  *
  * 与旧代码的差异说明：
  *  1. 旧 initformInfo 依赖 validateForm（字段无 rules 时恒过），故保存不做额外校验，
@@ -34,11 +30,11 @@ import {
 } from '../utils/finExpensePure'
 import { useFinExpenseBase } from './useFinExpenseBase'
 
-/** 流程编码（旧代码 :630 固定写死） */
+/** 流程编码 */
 const WF_CODE = 'constructorExpense'
 
 export function useConstructorExpenseForm() {
-  // 12 个基类字段 + 建造师费用专属字段，全部赋初值（旧 data.form :221-300）
+  // 12 个基类字段 + 建造师费用专属字段，全部赋初值
   const form = reactive<ConstructorExpenseFormModel>({
     wfInstId: '',
     wfId: '',
@@ -67,7 +63,7 @@ export function useConstructorExpenseForm() {
   // 流程公共六状态、动作栏、详情回填与保存/提交接线
   const base = useFinExpenseBase(form)
 
-  /** 流程标题（旧 computed.defWfTitle :356-358） */
+  /** 流程标题 */
   const defWfTitle = computed(() => `${form.applyManName}_建造师费用审批申请表`)
 
   // 新建/编辑态随申请人同步表单标题；查看/审批/归档态保留后端 wfBaseMsg.wfTitle
@@ -82,7 +78,7 @@ export function useConstructorExpenseForm() {
   )
 
   /**
-   * 提交前校验（旧 checkForm :716-742，顺序与文案不可变）
+   * 提交前校验
    * 旧代码失败时 return undefined（假值），此处统一返回布尔值
    */
   function checkForm(): boolean {
@@ -113,7 +109,7 @@ export function useConstructorExpenseForm() {
     return true
   }
 
-  /** 详情回填（旧 getDetail :584-619） */
+  /** 详情回填 */
   async function loadDetail(wfInstId: number | string): Promise<void> {
     const res = await getConstructorExpenseApi(wfInstId)
     base.assignDetail(form, res, 'constructorExpenseExtend')
@@ -121,7 +117,7 @@ export function useConstructorExpenseForm() {
     // 详情态 applyDate / hiringDate 为毫秒时间戳，统一格式化为 YYYY-MM-DD
     form.applyDate = formatDateDisplay(form.applyDate)
     form.hiringDate = formatDateDisplay(form.hiringDate)
-    // projectId 非空时回填项目名（旧 :607-613）
+    // projectId 非空时回填项目名
     if (form.projectId !== '' && form.projectId !== null && form.projectId !== undefined) {
       try {
         const projInfo = await getProjectFormInfoApi(form.projectId)
@@ -132,7 +128,7 @@ export function useConstructorExpenseForm() {
     }
   }
 
-  /** 初始化（旧 init :376-392） */
+  /** 初始化 */
   async function init(): Promise<void> {
     base.resetFormState()
     attaches.value = []
@@ -151,7 +147,7 @@ export function useConstructorExpenseForm() {
     await base.loadTaskLog()
   }
 
-  /** 组装保存/提交载荷（旧 initformInfo :621-651） */
+  /** 组装保存/提交载荷 */
   function buildPayload(nextStaffId?: number | string | null): ConstructorExpenseSavePayload {
     if (nextStaffId !== undefined && nextStaffId !== null) {
       form.nextStaffId = nextStaffId
@@ -169,14 +165,14 @@ export function useConstructorExpenseForm() {
     }
   }
 
-  /** 保存（旧 onSave :653-673；旧代码仅跑字段级 validateForm，本表单无 rules 故不额外拦截） */
+  /** 保存 */
   const handleSave = () =>
     base.handleSave({
       buildPayload,
       saveApi: saveConstructorExpenseApi
     })
 
-  /** 提交（旧 onSubmit :676-715：checkForm → 检查选人 → doSubmit） */
+  /** 提交 */
   const handleSubmit = () =>
     base.handleSubmit({
       validate: checkForm,

@@ -1,6 +1,6 @@
 /**
  * 办公用品领取流程表单状态与流程动作编排（任务卡 T-0050）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - OfficeToolApply.vue:219-259（表单模型）、:307-310（wfTitle 生成）、:366-388（init）
  * - :408-431（详情回填）、:433-475（物资选择弹窗）、:463-469（明细删除）
  * - :519-537（载荷组装）、:539-624（提交校验与保存/提交）
@@ -139,7 +139,7 @@ export function useOfficeToolForm() {
       form.applyMan = (u?.userId as string) || ''
       form.applyManName = u?.userName || ''
       form.orgName = u?.orgName || ''
-      // wfTitle 只读：旧 computed ok() :307-310 每次渲染覆盖，新实现 init 时设定即可
+      // wfTitle 只读：旧 computed ok() 每次渲染覆盖，新实现 init 时设定即可
       form.wfTitle = buildOfficeToolWfTitle(u?.userName || '')
     }
   }

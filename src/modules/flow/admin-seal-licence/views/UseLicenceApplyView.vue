@@ -99,7 +99,7 @@
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择用证时间"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-useTime-readonly>
@@ -111,7 +111,7 @@
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择预计还证时间"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-backTime-readonly>
@@ -269,5 +269,9 @@ defineExpose({ form, licences, delId })
 <style scoped lang="scss">
 .use-licence-apply-view {
   width: 100%;
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 </style>

@@ -1,14 +1,12 @@
 <script setup lang="ts">
 /**
  * 开标人员选择对话框（中标结果反馈表单）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - components/Business/BusiStaff/BusiStaff.vue:152-176（POST /staff/base/pageBidOpenMan）
- * - :158 params.isHeadOrg = this.branch == 1 ? null : 1（branch 来自路由 query，默认 '' 即总部口径 1）
- * - :5-54 弹窗结构：员工姓名搜索、单选勾选列、分页（pageSize 恒 5）、确定回抛选中行
- * - BidResult.vue:1017-1030（onStaffOk 回填 bidOpenMan / bidOpenManName）
+ * 接口：POST /staff/base/pageBidOpenMan（pageSize 恒为 5）
+ * 口径：branch == 1 时 isHeadOrg 传 null（全部），否则传 1（总部口径）
  */
 import { ref, watch } from 'vue'
 import { pageBidOpenManApi, type BidOpenManItem } from '@/api/system/auditBid'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -37,7 +35,7 @@ const pageSize = ref(5)
 const selectedId = ref<string | number>('')
 const selectedStaff = ref<BidOpenManItem | null>(null)
 
-/** 旧 BusiStaff.vue:158 isHeadOrg：branch == 1 传 null（全部），否则传 1 */
+/** isHeadOrg 判定：branch == 1 传 null（全部），否则传 1 */
 function resolveIsHeadOrg(): number | null {
   return Number(props.branch) === 1 ? null : 1
 }
@@ -142,7 +140,11 @@ watch(
       </el-table-column>
       <el-table-column prop="staffName" label="员工姓名" min-width="100" />
       <el-table-column prop="orgName" label="部门" min-width="120" />
-      <el-table-column prop="mobile" label="手机号" min-width="120" />
+      <el-table-column prop="mobile" label="手机号" min-width="140">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.mobile" type="phone" />
+        </template>
+      </el-table-column>
     </el-table>
 
     <div class="pagination-bar">

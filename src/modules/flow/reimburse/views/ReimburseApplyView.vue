@@ -214,7 +214,7 @@ import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Plus } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { buildOnlinePreviewUrl } from '@/api/file'
+import { openProtectedFilePreview } from '@/core/platform'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
@@ -312,14 +312,14 @@ function handleUploadInvoiceFile(file: File) {
   })
 }
 
-function handlePreviewFile(fileId: number | string) {
-  const url = buildOnlinePreviewUrl({
+async function handlePreviewFile(fileId: number | string) {
+  await openProtectedFilePreview({
     fileId,
+    mode: 'preview',
     token: authStore.token,
     staffId: authStore.userInfo?.staffId,
     entId: authStore.userInfo?.entId
   })
-  if (typeof window !== 'undefined') window.open(url, '_blank')
 }
 
 const handleShowTripFlow = (wfInstId: string | number | null | undefined) => {
@@ -342,86 +342,4 @@ watch(
 defineExpose({ form, reimbursementItems, attaches, taskLogList, init })
 </script>
 
-<style scoped lang="scss">
-.reimburse-apply-view {
-  width: 100%;
-}
-
-.manual-alert-banner {
-  padding: 10px 14px;
-  background-color: var(--icon-amber-bg);
-  border: 1px solid var(--icon-amber-text);
-  border-radius: var(--radius-card);
-  color: var(--icon-amber-text);
-  font-weight: bold;
-  font-size: var(--font-size-small);
-  margin-bottom: 12px;
-}
-
-.task-log-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
-  background-color: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  margin-top: 14px;
-
-  .task-log-title {
-    font-size: var(--font-size-base);
-    font-weight: bold;
-    color: var(--blue);
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 6px;
-  }
-
-  .task-log-item {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    font-size: var(--font-size-small);
-    color: var(--text);
-    padding: 6px 0;
-    border-bottom: 1px dashed var(--line);
-
-    .w-full {
-      width: 100%;
-    }
-  }
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
-}
-
-:deep(.print-area) {
-  display: none !important;
-}
-
-@media print {
-  @page {
-    size: A4 landscape;
-    margin: 10mm;
-  }
-
-  :deep(.print-none),
-  :deep(.form-instructions) {
-    display: none !important;
-  }
-
-  :deep(.print-area) {
-    display: block !important;
-    visibility: visible !important;
-  }
-
-  :deep(.print-detail-wrap) {
-    padding: 8px 0;
-    display: flex !important;
-    flex-direction: column;
-    gap: 6px;
-  }
-}
-</style>
+<style scoped lang="scss" src="./reimburse-apply-view.scss"></style>

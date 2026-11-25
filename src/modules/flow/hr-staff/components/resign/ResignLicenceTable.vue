@@ -15,7 +15,7 @@
             value-format="YYYY-MM-DD"
             clearable
             size="small"
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="(val) => emit('expiration-change', $index, val || '')"
           />
           <span v-else>{{ row.expiration || '—' }}</span>
@@ -54,3 +54,9 @@ const emit = defineEmits<{
   (e: 'expiration-change', index: number, value: string): void
 }>()
 </script>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

@@ -1,15 +1,15 @@
 /**
  * 费用报销审批填写进度（:section-status）与动态分态提示（:save-hint）纯函数
- * 校验口径严格对齐 reimbursePure.ts validateReimburseForSubmit 与旧前端 ReimburseApply.vue:1439-1504
+ * 校验口径严格对齐 reimbursePure.ts validateReimburseForSubmit
  */
 
 import type {
   FlowFieldSchema,
   FlowSectionItem,
-  FlowSectionStatus,
   FlowSectionStatusMap,
   FlowState
 } from '@/flow/types'
+import { hasFlowFieldValue, optionalStatus, requiredStatus } from '@/flow/utils/flowProgress'
 import type { ReimburseFormModel, ReimbursementItemModel } from '../types'
 import { validateAmountForSubmit } from './reimbursePure'
 
@@ -72,12 +72,7 @@ export interface ReimburseProgressResult {
 }
 
 /** 非空判定（防御后端 Jackson2Object null -> ""，保留数值 0 与字符串 '0'） */
-export function hasNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  return true
-}
+export const hasNonEmptyValue = hasFlowFieldValue
 
 /** 单条报销明细是否满足提交完整性与发票金额覆盖规则 */
 export function isReimburseItemComplete(item: ReimbursementItemModel): boolean {
@@ -158,19 +153,15 @@ export function computeReimburseProgress(params: ReimburseProgressParams): Reimb
     missingLabels.push('报销明细必填项或发票覆盖')
   }
 
-  const paymentStatus: FlowSectionStatus =
-    !state.isFormEdit || paymentMissing.length === 0 ? 'done' : 'todo'
-  const itemsStatus: FlowSectionStatus = !state.isFormEdit || allItemsComplete ? 'done' : 'todo'
-
   const sectionStatus: FlowSectionStatusMap = {
     'section-base': 'done',
-    'section-payment': paymentStatus,
-    'section-items': itemsStatus,
-    'section-attaches': attachCount > 0 ? 'done' : 'optional'
+    'section-payment': requiredStatus(state.isFormEdit, paymentMissing.length),
+    'section-items': requiredStatus(state.isFormEdit, allItemsComplete ? 0 : 1),
+    'section-attaches': optionalStatus(attachCount > 0)
   }
 
   if (state.isFormEdit) {
-    sectionStatus['section-invoices'] = invoiceCount > 0 ? 'done' : 'optional'
+    sectionStatus['section-invoices'] = optionalStatus(invoiceCount > 0)
   }
   if (taskLogCount > 0) {
     sectionStatus['section-logs'] = 'done'

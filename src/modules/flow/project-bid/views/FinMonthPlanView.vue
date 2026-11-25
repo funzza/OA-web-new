@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 自营项目月底资金使用计划申请流程视图组件
- * 对照旧前端 FinMonthPlan.vue（826 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 单份字段定义驱动 6 状态多态（D15）；申请月度为 yyyy-MM 月份选择
  */
 import { computed } from 'vue'
@@ -172,14 +171,14 @@ defineExpose({ form })
           <template #field-wfTitle-readonly>
             <span>{{ formatDisplayWfTitle(form.wfTitle || defaultWfTitle) }}</span>
           </template>
-          <!-- 申请月度：编辑态月份选择器，只读态纯文本（旧 vue-datepicker-local） -->
+          <!-- 申请月度：编辑态月份选择器，只读态纯文本 -->
           <template #field-applyMonth>
             <el-date-picker
               v-model="form.applyMonth"
               type="month"
               value-format="YYYY-MM"
               placeholder="请选择申请月度"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-applyMonth-readonly>
@@ -266,7 +265,7 @@ defineExpose({ form })
       @confirm="handleProjectConfirm"
     />
 
-    <!-- 万元单位金额五位数提示弹窗（旧 :187-204 共 6 处，按字段各自提示一次） -->
+    <!-- 万元单位金额五位数提示弹窗（共 6 处，按字段各自提示一次） -->
     <WanAmountTipDialog
       :visible="wanAmountVisible"
       unit="万元"
@@ -275,3 +274,9 @@ defineExpose({ form })
     />
   </div>
 </template>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

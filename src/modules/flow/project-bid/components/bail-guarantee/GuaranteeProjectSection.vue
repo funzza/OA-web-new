@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 项目保函开具申请 - 项目信息分区
- * 对照旧前端 LetterOfGuaranteeApply.vue:81-172（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 字段：项目名称（选单回填）/ 项目地点 / 中标时间 / 中标价(万元) / 合同工期 / 中标人
  */
 import { computed } from 'vue'

@@ -12,7 +12,7 @@
         <el-select
           v-model="reasonValue"
           placeholder="请选择未归还原因"
-          style="width: 100%"
+          class="oa-w-full"
           @change="onReasonChange"
         >
           <el-option
@@ -37,7 +37,7 @@
 
 <script setup lang="ts">
 /**
- * 证照归还「未归还原因」编辑弹窗（旧 LicenceBackApply.vue:126-151）
+ * 证照归还「未归还原因」编辑弹窗
  * 未归还原因下拉取字典 notBackReason（getDictValuesApi），备注多行文本；
  * onEditOk 回写 remark/notBackReason/notBackReasonName（名称映射由父级 composable 完成）
  */

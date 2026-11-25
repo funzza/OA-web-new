@@ -2,10 +2,8 @@
  * 行政印章与证照类流程表单模块路由（任务卡 T-0049）
  * 本卡 9 条路由统一在此导出，由 src/app/router.ts 在 AppShell 子路由下展开注册。
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/router/flow/index.js:490-496,389-396,720-727,497-504,549-556,505-512,
- *   541-548,696-703,581-589（9 条路由的 path/name/meta.label）
- * 白名单（旧 Constant.js:44-51 + interceptor/index.js:40-42 大小写不敏感 includes 匹配，
- * 新仓按 D15 以 meta.skipMenuAuth 落地）：
+ * - src/router/flow/index.js（9 条路由的 path/name/meta.label）
+ * 白名单（旧 Constant.js + interceptor 大小写不敏感 includes 匹配，新仓按 D15 以 meta.skipMenuAuth 落地）：
  * - 命中：/flow/uselicenceapply、/flow/licencebackapply、/flow/usecachetapply、
  *   /flow/projectsealuse、/flow/contractcachetapply、/flow/projectCachetApply
  * - 未命中（不标 skipMenuAuth）：/flow/LicenceTransferApply、
@@ -31,7 +29,7 @@ export const flowAdminSealLicenceRoutes: RouteRecordRaw[] = [
     meta: { title: '证照归还申请', skipMenuAuth: true }
   },
   {
-    // 3. 证照转出、借调、注销申请（旧 flow/index.js:720-727）
+    // 3. 证照转出、借调、注销申请
     path: '/flow/LicenceTransferApply',
     name: 'LicenceTransferApply',
     component: () => import('@/modules/flow/admin-seal-licence/views/LicenceTransferApplyView.vue'),
@@ -66,7 +64,7 @@ export const flowAdminSealLicenceRoutes: RouteRecordRaw[] = [
     meta: { title: '实验室项目合同用章申报审批备案', skipMenuAuth: true }
   },
   {
-    // 8. 检测业务报告出具审批（旧 flow/index.js:696-703）
+    // 8. 检测业务报告出具审批
     path: '/flow/ProjectCachetSubjectReport',
     name: 'ProjectCachetSubjectReport',
     component: () =>

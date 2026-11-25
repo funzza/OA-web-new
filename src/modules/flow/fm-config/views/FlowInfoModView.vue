@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程信息模板管理主视图（/flow/flowInfoMod）
- * 对照旧前端：src/views/flow/form/fm_config/fm_info_mod/Index.vue:1-293
  */
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -24,7 +23,7 @@ const loading = ref(false)
 const flowModList = ref<FlowInfoModItem[]>([])
 const total = ref(0)
 
-/** 流程类型模板下拉（对照旧 Index.vue:188-190） */
+/** 流程类型模板下拉 */
 const cateModList = ref<FlowCateModItem[]>([])
 
 /** 查询参数（默认值对照旧 Index.vue:92-100） */
@@ -83,7 +82,7 @@ function onAdd(): void {
   flowModEditVisible.value = true
 }
 
-/** 编辑（对照旧 Index.vue:276-279） */
+/** 编辑 */
 function onEdit(row: FlowInfoModItem): void {
   editingFlowMod.value = row
   flowModEditVisible.value = true
@@ -114,7 +113,7 @@ async function onDelete(row: FlowInfoModItem): Promise<void> {
   }
 }
 
-/** 单行启用 / 停用（对照旧 Index.vue:256-273） */
+/** 单行启用 / 停用 */
 async function onToggleEnable(row: FlowInfoModItem): Promise<void> {
   const isEnabled = Number(row.state) === 1
   const message = isEnabled

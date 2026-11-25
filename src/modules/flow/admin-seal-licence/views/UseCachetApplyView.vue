@@ -14,11 +14,15 @@ import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import OaCheckCardGroup from '@/components/form/OaCheckCardGroup.vue'
 import type { CheckCardOption } from '@/components/form/sealShape'
-import type { FlowFieldSchema } from '@/flow/types'
 import type { SealUseFormData } from '../types'
 import BuildProjectSelectDialog from '../components/seal-common/BuildProjectSelectDialog.vue'
 import PickerTriggerInput from '../components/seal-common/PickerTriggerInput.vue'
 import { useUseCachetForm } from '../composables/useUseCachetForm'
+import {
+  buildUseCachetApplyFields,
+  buildUseCachetBaseFields,
+  buildUseCachetSealFields
+} from '../composables/useCachetFields'
 import { formatDisplayWfTitle } from '../composables/formProgress'
 
 const route = useRoute()
@@ -52,62 +56,9 @@ const {
   handlePrint
 } = useUseCachetForm()
 
-const baseFields = computed<FlowFieldSchema[]>(() => [
-  {
-    key: 'wfTitle',
-    label: '流程标题',
-    type: 'textarea',
-    span: 2,
-    readonly: true,
-    rows: 1,
-    placeholder: formatDisplayWfTitle(defaultWfTitle.value)
-  },
-  { key: 'isHide', label: '隐私程度', slotName: 'field-isHide' }
-])
-
-// 申请信息区：关联项目两行仅在项目类分支或已回填项目编号时渲染（旧 :80、:92）
-const applyFields = computed<FlowFieldSchema[]>(() => {
-  const fields: FlowFieldSchema[] = [
-    { key: 'applyManName', label: '申请人', readonly: true },
-    { key: 'orgName', label: '申请部门', readonly: true },
-    { key: 'applyDate', label: '申请日期', readonly: true }
-  ]
-  if (showProjectArea.value) {
-    fields.push(
-      {
-        key: 'projectName',
-        label: '关联项目名称',
-        span: 2,
-        slotName: 'field-projectName',
-        placeholder: '点击选择项目'
-      },
-      { key: 'projectCode', label: '关联项目编号', span: 2, readonly: true }
-    )
-  }
-  return fields
-})
-
-const sealFields = computed<FlowFieldSchema[]>(() => [
-  {
-    key: 'sealDescs',
-    label: '公章名称',
-    span: 2,
-    required: true,
-    hint: '支持多选，选中后实时汇总于下方',
-    slotName: 'field-sealDescs'
-  },
-  {
-    key: 'useDesc',
-    label: '用途说明',
-    type: 'textarea',
-    span: 2,
-    required: true,
-    rows: 3,
-    maxlength: 500,
-    placeholder: '请输入用途说明..'
-  },
-  { key: 'practiceSeal', label: '执业印鉴名称', maxlength: 30 }
-])
+const baseFields = computed(() => buildUseCachetBaseFields(defaultWfTitle.value))
+const applyFields = computed(() => buildUseCachetApplyFields(showProjectArea.value))
+const sealFields = computed(() => buildUseCachetSealFields())
 
 /** 印章卡片组选项（映射字典 sealDesc 的 keyValue / valueName，防御 Jackson null -> ""） */
 const sealCardOptions = computed<CheckCardOption[]>(() => {

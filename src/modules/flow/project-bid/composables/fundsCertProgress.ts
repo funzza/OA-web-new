@@ -4,7 +4,14 @@
  * 严守 D17：展示层函数仅用于模板只读回显，绝不修改提交给后端的 wfTitle / defaultWfTitle 拼接协议
  */
 
-import type { FlowSectionStatus, FlowSectionStatusMap, FlowState } from '@/flow/types'
+import type { FlowSectionStatusMap, FlowState } from '@/flow/types'
+import {
+  formatDisplayWfTitle,
+  hasFlowFieldValue,
+  missingOf,
+  optionalStatus,
+  requiredStatus
+} from '@/flow/utils/flowProgress'
 import type { ProjectPayFormModel } from './useProjectPayForm'
 import type { ProjectFundsFormModel } from './useProjectFundsForm'
 import type { FinMonthPlanFormModel } from './useFinMonthPlanForm'
@@ -13,6 +20,9 @@ import type { ForeignOperFormModel } from './useForeignBusiCertForm'
 import type { AccountBusiFormModel } from './useAccountBusiForm'
 import type { ProjectProgressFormModel } from './useProjectProgressForm'
 
+export { formatDisplayWfTitle }
+export const hasNonEmptyValue = hasFlowFieldValue
+
 /** 表单分节进度与动态提示输出 */
 export interface FundsCertProgressState {
   sectionStatus: FlowSectionStatusMap
@@ -20,26 +30,6 @@ export interface FundsCertProgressState {
 }
 
 export type FlowProgressMode = Pick<FlowState, 'isFormEdit' | 'isOprate' | 'isH'>
-
-/** 必填字段非空判定（防御后端 Jackson null -> "" 陷阱：0 / '0' 视为有值，纯空格与空数组视为空） */
-export function hasNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (Array.isArray(value)) return value.length > 0
-  if (value instanceof Date) return !Number.isNaN(value.getTime())
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  return true
-}
-
-/**
- * 界面展示层清理新建空段导致的前导/尾部下划线与连续双下划线（__）
- * 注意：仅用于只读展示层，严禁改动提交给后端的 form.wfTitle 拼接协议（D17）
- */
-export function formatDisplayWfTitle(raw: string | null | undefined): string {
-  if (!raw) return '—'
-  const cleaned = raw.replace(/_{2,}/g, '_').replace(/^[\s_]+|[\s_]+$/g, '')
-  return cleaned || '—'
-}
 
 /** 分态动态底部提示文案（编辑态缺失必填项 / 审批办理态 / 已归档或只读查阅态） */
 export function resolveFundsCertSaveHint(state: FlowProgressMode, missingLabels: string[]): string {
@@ -54,18 +44,6 @@ export function resolveFundsCertSaveHint(state: FlowProgressMode, missingLabels:
       ? `${missingLabels.slice(0, 3).join('、')} 等`
       : missingLabels.join('、')
   return `还差 ${missingLabels.length} 项必填：${preview}`
-}
-
-function requiredStatus(isFormEdit: boolean, missingCount: number): FlowSectionStatus {
-  return !isFormEdit || missingCount === 0 ? 'done' : 'todo'
-}
-
-function optionalStatus(hasContent: boolean): FlowSectionStatus {
-  return hasContent ? 'done' : 'optional'
-}
-
-function missingOf(items: Array<[string, unknown]>): string[] {
-  return items.filter(([, val]) => !hasNonEmptyValue(val)).map(([label]) => label)
 }
 
 /* ---------------- 1. 工程款支付申请（ProjectPayApplyView） ---------------- */

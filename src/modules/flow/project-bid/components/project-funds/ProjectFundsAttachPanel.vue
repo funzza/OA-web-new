@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
  * 工程项目请款申请·项目附件分类面板
- * 对照旧前端 ProjectFundsApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - 附件类型字典与"新增"弹窗：:222-242（模板）、:686-705（onAddAtta/onAddAttaOk）
- * - 分组上传（按 attachType 归属）：:229-241、:725-741（onImport 回写 attachType/fileType）
- * - 详情回填后按 attachType 反选类型分组：:776-789
+ * - 附件类型字典与「新增类型」弹窗用于动态扩展分类列表
+ * - 按 attachType 归属分组上传并回写 attachType / fileType
+ * - 详情回填后按 attachType 自动反选类型分组
  * 上传/预览/下载统一走通用 OaAttachmentUpload（D18：页面不直调上传接口）
  */
 import { ref } from 'vue'

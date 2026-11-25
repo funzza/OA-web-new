@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 出差申请流程视图组件
- * 对照旧前端：WorkTravelApply.vue（基准 76d34685，1381 行）
  * 依据：T-0047 §2.2 Subagent B、LI-059、D15、D18
  * 单份定义驱动 6 状态编辑/只读多态；同行人员选人复用 OaStaffPickerDialog 多选模式
  */
@@ -57,7 +56,7 @@ const togetherDisplay = computed(() =>
 )
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
-  // 流程标题旧模板始终只读并展示 defWfTitle（旧 :42）
+  // 流程标题旧模板始终只读并展示 defWfTitle
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2, slotName: 'field-wfTitle' }
 ])
 
@@ -176,7 +175,7 @@ defineExpose({ form, switchType, confirmTogether })
             v-model="form.vehicle"
             placeholder="请选择交通工具.."
             clearable
-            style="width: 100%"
+            class="oa-w-full"
           >
             <el-option
               v-for="opt in vehicleOptions"
@@ -197,7 +196,7 @@ defineExpose({ form, switchType, confirmTogether })
           </el-input>
         </template>
 
-        <!-- 出差时间：日期与时刻分离（旧 :223-248） -->
+        <!-- 出差时间：日期与时刻分离 -->
         <template #field-travelTime>
           <div class="time-picker-group">
             <el-date-picker
@@ -239,7 +238,7 @@ defineExpose({ form, switchType, confirmTogether })
           }}</span>
         </template>
 
-        <!-- 出差事由（旧 :289） -->
+        <!-- 出差事由 -->
         <template #field-tripReason>
           <el-input
             v-model="form.tripReason"
@@ -250,7 +249,7 @@ defineExpose({ form, switchType, confirmTogether })
           />
         </template>
 
-        <!-- 同行人员：编辑态选人面板 + 已选可删除；非编辑态展示姓名（旧 :88-198） -->
+        <!-- 同行人员：编辑态选人面板 + 已选可删除；非编辑态展示姓名 -->
         <template #field-together>
           <div class="together-box">
             <el-tag

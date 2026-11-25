@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * 南昌县分公司合同用章申报审批备案流程视图
- * 对照旧前端：sell_manage/ProjectContractCachetApply.vue（883 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：sell_manage/ProjectContractCachetApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 依据：T-0049、D15、D18；路由 query.typeContract（1 工程项目合同 / 2 购销合同）
- * 控制大标题、标签文案与「合同类目」区显隐（旧 :31-32,53-54,73-82,86-87,96-97,112-113,130-131）
+ * 控制大标题、标签文案与「合同类目」区显隐
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -99,7 +99,7 @@ const contractFields = computed<FlowFieldSchema[]>(() => [
   { key: 'declarationDate', label: typeLabels.value.declarationDate, type: 'date' }
 ])
 
-/** 转出账户信息（旧 :144-185） */
+/** 转出账户信息 */
 const outAccountFields: FlowFieldSchema[] = [
   {
     key: 'outName',
@@ -114,7 +114,8 @@ const outAccountFields: FlowFieldSchema[] = [
     label: '转出账号',
     required: true,
     maxlength: 30,
-    placeholder: '请输入转出账号'
+    placeholder: '请输入转出账号',
+    sensitiveType: 'bankCard'
   },
   { key: 'transferDate', label: '转款日期', type: 'date' },
   {
@@ -127,7 +128,7 @@ const outAccountFields: FlowFieldSchema[] = [
   { key: 'outMoney', label: '转款金额（万元）', type: 'number', required: true }
 ]
 
-/** 转入账户信息（旧 :191-215） */
+/** 转入账户信息 */
 const inAccountFields: FlowFieldSchema[] = [
   {
     key: 'inName',
@@ -142,7 +143,8 @@ const inAccountFields: FlowFieldSchema[] = [
     label: '转入账号',
     required: true,
     maxlength: 30,
-    placeholder: '请输入转入账号'
+    placeholder: '请输入转入账号',
+    sensitiveType: 'bankCard'
   },
   {
     key: 'inBank',
@@ -219,7 +221,7 @@ defineExpose({
             :model-value="form.contractType"
             placeholder="请选择合同类目"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="handleContractTypeChange"
           >
             <el-option

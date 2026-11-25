@@ -1,8 +1,7 @@
 /**
  * 加班申请表单状态与流程动作编排
- * 对照旧前端：WorkOvertime.vue（652 行，基准 76d34685）
- * 落实决策：LI-059（isInitializing 守卫替代旧 watch 直接联动）、D15、单文件 ≤ 400 行
- * 旧缺陷保留：保存不执行字段校验（旧 :455-464 校验整段被注释，LI-CAND-2）
+ * 落实决策：LI-059（isInitializing 守卫替代无守卫 watch）、D15
+ * 契约保留：保存不执行字段校验（LI-CAND-2）
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'
@@ -20,184 +19,31 @@ import type { FlowSectionItem } from '@/flow/types'
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
-import { assignDefinedKeys, formatDateStr, toMs } from './useAttendanceFlowShared'
+import { assignDefinedKeys, formatDateStr } from './useAttendanceFlowShared'
 import { buildWorkOvertimeProgress, resolveAttendanceSaveHint } from './attendanceProgress'
+import {
+  buildOvertimeDefaultWfTitle,
+  buildOvertimeSaveSubmitPayload,
+  calcOvertimeWorkHours,
+  deriveIsHolidayName,
+  formatOvertimeTimeDisplay,
+  resolveOvertimeTimeChange,
+  toOvertimeDateObject,
+  validateOvertimeFormFields,
+  type OvertimeTimeChangeResult,
+  type OvertimeValidateResult,
+  type WorkOvertimeFormData
+} from './workOvertimePure'
 
-/** 加班申请表单数据模型（旧 data :161-229） */
-export type WorkOvertimeFormData = {
-  wfTitle: string
-  importance: string | number
-  applyMan: string | number
-  applyManName: string
-  applyDate: string
-  orgName: string
-  /** 是否法定假日加班：是 '1' / 否 '0'，默认 '0'（旧 :186-192） */
-  isHoliday: string | number
-  /** 是否法定假日加班只读展示名（旧 :384-386 由 isHoliday 派生） */
-  isHolidayName: string
-  /** 加班开始时间：编辑态为 Date 对象，只读态为 yyyy-MM-dd hh:mm 字符串 */
-  beginTime: string | number | Date
-  /** 加班结束时间：编辑态为 Date 对象，只读态为 yyyy-MM-dd hh:mm 字符串 */
-  endTime: string | number | Date
-  workHours: string | number
-  workReason: string
-  wfInstId: string | number | null
-  wfId: string | number | null
-  nextStaffId: string | number | null
-}
-
-/** 表单校验结果 */
-export interface OvertimeValidateResult {
-  valid: boolean
-  message?: string
-}
-
-/** 起止时间联动结果（旧 watch :298-331 的纯函数化） */
-export interface OvertimeTimeChangeResult {
-  /** 警告消息（旧 :304 / :320） */
-  message?: string
-  /** 需要清空的字段（旧 :305-306 / :321-322） */
-  clearFields: Array<'beginTime' | 'endTime' | 'workHours'>
-  /** 重算后的加班时长（仅新建态无 wfInstId 时给出，旧 :308-311 / :324-327） */
-  workHours?: string
-}
-
-/** 统一转为 Date 对象（兼容毫秒时间戳、日期字符串与 Date，旧代码直接 new Date(value)） */
-function toDateObject(value: string | number | Date): Date {
-  if (value instanceof Date) return new Date(value.getTime())
-  if (typeof value === 'number') return new Date(value)
-  return new Date(value.replace(/-/g, '/'))
-}
-
-/** 旧 validator.js:474-476 的 isEmpty 语义：0 视为非空 */
-function isEmptyValue(value: unknown): boolean {
-  return value !== 0 && (value === null || value === undefined || value === '')
-}
-
-/**
- * 默认流程标题（旧 computed defWfTitle :294-296）
- * applyManName + '_' + workReason + '_加班申请'
- */
-export function buildOvertimeDefaultWfTitle(applyManName: string, workReason: string): string {
-  return `${applyManName}_${workReason}_加班申请`
-}
-
-/** 是否法定假日加班展示名派生（旧 :384-386：isHoliday == 1 → '是'，否则 '否'） */
-export function deriveIsHolidayName(isHoliday: string | number | null | undefined): string {
-  if (isEmptyValue(isHoliday)) return ''
-  return String(isHoliday) === '1' ? '是' : '否'
-}
-
-/**
- * 加班时长自动计算（旧 :309-311 / :325-327）
- * (endTime - beginTime) / 3600000 保留 2 位小数
- * D17.1 防错显：任一端为空或非法日期时直接返回 ''，杜绝界面出现 'NaN'
- */
-export function calcOvertimeWorkHours(
-  beginTime: string | number | Date | null | undefined,
-  endTime: string | number | Date | null | undefined
-): string {
-  const from = toMs(beginTime)
-  const to = toMs(endTime)
-  if (from === null || to === null || !Number.isFinite(from) || !Number.isFinite(to)) {
-    return ''
-  }
-  const hours = (to - from) / 3600000
-  return Number.isFinite(hours) ? hours.toFixed(2) : ''
-}
-
-/**
- * 起止时间变化联动（旧 watch :298-331）
- * - 仅在对端时间已选时生效（旧 :300 / :316 的外层守卫）
- * - 开始大于结束 → "开始时间不能大于结束时间！"并清空开始时间与加班时长
- * - 结束小于开始 → "结束时间不能小于开始时间！"并清空结束时间与加班时长
- * - 加班时长仅新建态（无 wfInstId）自动重算（旧 :308 / :324），任一端为空/非法返回 '' 杜绝 'NaN'
- */
-export function resolveOvertimeTimeChange(params: {
-  changed: 'beginTime' | 'endTime'
-  beginTime: string | number | Date | null | undefined
-  endTime: string | number | Date | null | undefined
-  hasWfInstId: boolean
-}): OvertimeTimeChangeResult {
-  const { changed, beginTime, endTime, hasWfInstId } = params
-  // 旧 :300 / :316：对端时间未选时不作任何处理
-  if (changed === 'beginTime' && isEmptyValue(endTime)) return { clearFields: [] }
-  if (changed === 'endTime' && isEmptyValue(beginTime)) return { clearFields: [] }
-
-  const from = toMs(beginTime)
-  const to = toMs(endTime)
-  if (from === null || to === null) {
-    return !hasWfInstId ? { clearFields: [], workHours: '' } : { clearFields: [] }
-  }
-  if (from > to) {
-    return changed === 'beginTime'
-      ? { message: '开始时间不能大于结束时间！', clearFields: ['beginTime', 'workHours'] }
-      : { message: '结束时间不能小于开始时间！', clearFields: ['endTime', 'workHours'] }
-  }
-  // 旧 :308 / :324：仅新建态自动计算加班时长
-  if (!hasWfInstId) {
-    return { clearFields: [], workHours: calcOvertimeWorkHours(beginTime, endTime) }
-  }
-  return { clearFields: [] }
-}
-
-/**
- * 字段必填校验（旧 doSubmit :405-414 / onSubmit :476-484 的 validateForm）
- * 按旧 data 定义顺序：workHours(:179) → isHoliday(:186) → workReason(:196) → beginTime(:203) → endTime(:210)
- */
-export function validateOvertimeFormFields(form: WorkOvertimeFormData): OvertimeValidateResult {
-  if (isEmptyValue(form.workHours)) return { valid: false, message: '请填写加班总小时数' }
-  if (isEmptyValue(form.isHoliday)) return { valid: false, message: '请选择是否法定假日加班' }
-  if (isEmptyValue(form.workReason)) return { valid: false, message: '加班事由不能为空' }
-  if (isEmptyValue(form.beginTime)) return { valid: false, message: '请选择休假开始时间' }
-  if (isEmptyValue(form.endTime)) return { valid: false, message: '请选择休假结束时间' }
-  return { valid: true }
-}
-
-/**
- * 保存/提交载荷（旧 getUploadData :423-454，无附件）
- * wfTitle 一律取自动生成的 defWfTitle（旧 :435）
- */
-export function buildOvertimeSaveSubmitPayload(params: {
-  form: WorkOvertimeFormData
-  defaultWfTitle: string
-  nextStaffId?: string | number | null
-}): OvertimeSaveSubmitPayload {
-  const { form, defaultWfTitle } = params
-  return {
-    overtime: {
-      wfInstId: form.wfInstId ?? undefined,
-      beginTime: toMs(form.beginTime),
-      endTime: toMs(form.endTime),
-      workHours: form.workHours,
-      isHoliday: form.isHoliday,
-      workReason: form.workReason || '',
-      applyDate: toMs(form.applyDate),
-      applyMan: form.applyMan
-    },
-    wfBaseMsg: {
-      wfInstId: form.wfInstId ?? undefined,
-      wfId: form.wfId ?? undefined,
-      wfTitle: defaultWfTitle,
-      importance: form.importance ?? '1',
-      nextStaffId: params.nextStaffId ?? form.nextStaffId ?? null
-    }
-  }
-}
-
-/**
- * 加班起止时间只读展示（旧 :391 / :398 的 util.format(value, 'yyyy-MM-dd hh:mm')）
- * 兼容 Date / 毫秒时间戳 / 日期字符串；无法解析时回退原值（旧代码遇毫秒数会抛错）
- */
-export function formatOvertimeTimeDisplay(
-  value: string | number | Date | null | undefined
-): string {
-  const ms = toMs(value)
-  if (ms === null || isNaN(ms)) return isEmptyValue(value) ? '—' : String(value)
-  const date = new Date(ms)
-  const hh = String(date.getHours()).padStart(2, '0')
-  const mm = String(date.getMinutes()).padStart(2, '0')
-  return `${formatDateStr(date)} ${hh}:${mm}`
+export type { OvertimeTimeChangeResult, OvertimeValidateResult, WorkOvertimeFormData }
+export {
+  buildOvertimeDefaultWfTitle,
+  buildOvertimeSaveSubmitPayload,
+  calcOvertimeWorkHours,
+  deriveIsHolidayName,
+  formatOvertimeTimeDisplay,
+  resolveOvertimeTimeChange,
+  validateOvertimeFormFields
 }
 
 /** 加班申请表单 composable */
@@ -353,12 +199,12 @@ export function useWorkOvertimeForm() {
     // 旧 :387-400：编辑态回填 Date 对象（日期时间选择器），只读态格式化为 yyyy-MM-dd hh:mm
     if (form.beginTime) {
       form.beginTime = isFormEdit.value
-        ? toDateObject(form.beginTime)
+        ? toOvertimeDateObject(form.beginTime)
         : formatOvertimeTimeDisplay(form.beginTime)
     }
     if (form.endTime) {
       form.endTime = isFormEdit.value
-        ? toDateObject(form.endTime)
+        ? toOvertimeDateObject(form.endTime)
         : formatOvertimeTimeDisplay(form.endTime)
     }
     // 旧 :401：申请日期格式化为 yyyy-MM-dd

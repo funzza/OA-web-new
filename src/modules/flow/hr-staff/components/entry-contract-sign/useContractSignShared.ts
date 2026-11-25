@@ -1,25 +1,14 @@
 /**
  * 员工入职 / 员工合同签署共用的合同行与附件用印交互状态
- * 任务卡：docs/tasks/T-0048.md §2.2 分片 B
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - 增删合同行：StaffEntryApply.vue:926-938、StaffContractSignApply.vue:754-762,781-783
- * - 用印开关与选章：StaffEntryApply.vue:1005-1047、StaffContractSignApply.vue:764-770,785-802,744-752
- * - 附件上传/删除/预览/下载：StaffEntryApply.vue:1053-1084、StaffContractSignApply.vue:805-836
- * - 线上签章启用状态：StaffEntryApply.vue:1032-1037、StaffContractSignApply.vue:734-738
- * - 已签章附件（onlineSealAttachInfos）：StaffEntryApply.vue:884、StaffContractSignApply.vue:574
  *
- * 只放两个表单完全一致的行为；表单专属编排放在各自 composable。
+ * 收口两个表单完全一致的行为：增删合同行、用印开关与选章、附件上传/删除/预览/下载、
+ * 线上签章启用状态与已签章附件（onlineSealAttachInfos）；表单专属编排放在各自 composable。
  */
 
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import {
-  uploadAttachmentApi,
-  buildOnlinePreviewUrl,
-  buildNotLoginFilePreviewHashUrl,
-  getFileNameApi,
-  type UploadedFileItem
-} from '@/api/file'
+import { uploadAttachmentApi, type UploadedFileItem } from '@/api/file'
+import { openProtectedFilePreview } from '@/core/platform'
 import { getEsignEnableStatusApi } from '@/api/flow/hr-staff'
 import { useAuthStore } from '@/stores/auth'
 import type { HrStaffContractAttach, HrStaffContractRow } from '../../types'
@@ -102,7 +91,7 @@ export function useContractSignShared() {
   /**
    * 上传合同/协议附件
    * 复刻旧 StaffEntryApply.vue:1066-1084 / StaffContractSignApply.vue:818-836：
-   * 上传成功即 push 且 disableSignStatus 置 false（旧 :1074/:826）
+   * 上传成功即 push 且 disableSignStatus 置 false
    * 差异：旧代码上传失败无提示（Promise 裸奔），此处补错误提示
    */
   async function uploadContractAttach(rowIndex: number, files: File[]) {
@@ -118,34 +107,26 @@ export function useContractSignShared() {
     }
   }
 
-  /** 旧 util.js:519 previewFile → 新框架 buildOnlinePreviewUrl（对齐 OaAttachmentUpload） */
-  function previewFile(fileId: number | string) {
-    const url = buildOnlinePreviewUrl({
+  /** 经平台受保护文件通道打开在线预览（token 仅为过渡兼容保留，平台层按 SEC-006 忽略） */
+  async function previewFile(fileId: number | string) {
+    await openProtectedFilePreview({
       fileId,
+      mode: 'preview',
       token: authStore?.token ?? null,
       staffId: authStore?.userInfo?.staffId ?? null,
       entId: authStore?.userInfo?.entId ?? null
     })
-    if (typeof window !== 'undefined') {
-      window.open(url, '_blank')
-    }
   }
 
-  /** 旧 util.js:468-485 downLoadFile → 新框架 getFileNameApi + buildNotLoginFilePreviewHashUrl */
+  /** 经平台受保护文件通道跳转免登下载页（平台层统一回源文件名） */
   async function downloadFile(fileId: number | string) {
-    let fileName = ''
-    try {
-      fileName = await getFileNameApi(fileId)
-    } catch {
-      // 接口容错回退现有文件名
-    }
-    const url = buildNotLoginFilePreviewHashUrl(fileId, fileName)
-    if (typeof window !== 'undefined') {
-      window.open(url, '_blank')
-    }
+    await openProtectedFilePreview({
+      fileId,
+      mode: 'download'
+    })
   }
 
-  /** 旧 StaffEntryApply.vue:1032-1037 / StaffContractSignApply.vue:734-738 */
+  /** 拉取线上签章启用状态 */
   async function loadSignEnableStatus() {
     try {
       settingEnableStatus.value = await getEsignEnableStatusApi()

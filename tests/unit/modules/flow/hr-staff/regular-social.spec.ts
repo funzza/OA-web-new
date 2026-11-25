@@ -1,8 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import { mockElMessageBoxConfirm } from '../../../../helpers/element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import RegularWorkerApplyView from '@/modules/flow/hr-staff/views/RegularWorkerApplyView.vue'
 import SocialSecurityTransferView from '@/modules/flow/hr-staff/views/SocialSecurityTransferView.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -143,6 +147,7 @@ function findButton(wrapper: ReturnType<typeof mount>, text: string) {
 beforeEach(() => {
   setActivePinia(createPinia())
   vi.clearAllMocks()
+  setupPlatformTestSpies()
   for (const key of Object.keys(routeQuery)) delete routeQuery[key]
 
   // 流程公共动作依赖的接口
@@ -176,6 +181,10 @@ beforeEach(() => {
   ])
   vi.spyOn(hrStaffApi, 'saveSocialSecurityTransferApi').mockResolvedValue(20)
   vi.spyOn(hrStaffApi, 'submitSocialSecurityTransferApi').mockResolvedValue(20)
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 /* ------------------------------------------------------------------ */
@@ -288,9 +297,10 @@ describe('人事分片 C 纯函数 (regularWorkerPure / socialSecurityPure / reg
       expect(validateRelatedCompany('C001').valid).toBe(true)
     })
 
-    it('isEmptyFieldValue 与旧 validator 一致（0 与 "0" 非空）', () => {
+    it('isEmptyFieldValue 与旧 validator 一致（0、"0" 与纯空格串非空，严格不 trim）', () => {
       expect(isEmptyFieldValue(0)).toBe(false)
       expect(isEmptyFieldValue('0')).toBe(false)
+      expect(isEmptyFieldValue('   ')).toBe(false)
       expect(isEmptyFieldValue('')).toBe(true)
       expect(isEmptyFieldValue(null)).toBe(true)
       expect(isEmptyFieldValue(undefined)).toBe(true)

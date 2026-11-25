@@ -502,6 +502,13 @@
   }
 }
 
+@media (hover: none), (pointer: coarse) {
+  .tile-arrow {
+    opacity: 0.78;
+    transform: none;
+  }
+}
+
 .hall-mark {
   background: var(--mark-highlight-bg);
   color: inherit;

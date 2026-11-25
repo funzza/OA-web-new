@@ -1,8 +1,5 @@
 <template>
-  <!--
-    外经证开具/注销「项目信息」字段区（开具与注销共用，旧两文件表单区逐行同构）
-    对照旧前端 ForeignBusiCert.vue:45-105 / ForeignBusiCancel.vue:45-105
-  -->
+  <!-- 外经证开具/注销「项目信息」字段区（开具与注销共用） -->
   <FlowFieldGrid
     :model-value="props.form"
     :fields="fields"
@@ -71,7 +68,13 @@ const fields = computed<FlowFieldSchema[]>(() => [
   { key: 'contractor', label: '项目承包人', required: true, readonly: true },
   { key: 'bidDate', label: '中标日期', required: true, readonly: true, slotName: 'field-bidDate' },
   { key: 'bidPrice', label: '中标价格（万元）', required: true, readonly: true },
-  { key: 'contractorPhone', label: '联系电话', required: true, readonly: true },
+  {
+    key: 'contractorPhone',
+    label: '联系电话',
+    required: true,
+    readonly: true,
+    sensitiveType: 'phone'
+  },
   {
     key: 'applyPrice',
     label: '本次需要开外经证的申报总额（元）',

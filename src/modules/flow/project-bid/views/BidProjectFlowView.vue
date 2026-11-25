@@ -1,11 +1,8 @@
 <script setup lang="ts">
 /**
  * 公司投标项目立项流程视图（/flow/bidproject，skipMenuAuth）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/bid_manage/BidProject.vue:30-341（表单单份定义驱动多态）
- * - :357-363（万元提示弹窗）、:365-369（回退/选人弹窗）
  * 业务分区：FlowSection + FlowFieldGrid；定制控件（省市区联动、项目类别、日期、链接、
- * 资质四级联动行、分类附件）走插槽；附件按 attachType 1/2/3 分类（旧 :173-235）。
+ * 资质四级联动行、分类附件）走插槽；附件按 attachType 1/2/3 分类。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -17,8 +14,13 @@ import BidUrlLink from '../components/bid-detection/BidUrlLink.vue'
 import CategorizedAttachGroups from '../components/bid-detection/CategorizedAttachGroups.vue'
 import WanAmountTipDialog from '../components/shared/WanAmountTipDialog.vue'
 import { formatDateText } from '../utils/projectBidPure'
-import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
-import type { AttachGroupItem } from '../components/bid-detection/CategorizedAttachGroups.vue'
+import {
+  BID_PROJECT_ATTACH_GROUPS,
+  BID_PROJECT_BASE_FIELDS,
+  BID_PROJECT_INFO_FIELDS,
+  BID_PROJECT_OUTFEE_FIELDS,
+  buildBidProjectSections
+} from '../utils/bidFlowSchemas'
 import { useBidProjectFlowForm } from '../composables/useBidProjectFlowForm'
 import { computeBidProjectProgress, formatDisplayWfTitle } from '../composables/bidBailProgress'
 
@@ -59,98 +61,12 @@ const {
   handlePrint
 } = useBidProjectFlowForm()
 
-/** 附件分类配置（旧 BidProject.vue:173-235 三个上传框） */
-const attachGroups: AttachGroupItem[] = [
-  { attachType: 1, title: '招标公告截图' },
-  { attachType: 2, title: '招标文件' },
-  { attachType: 3, title: '清单文件' }
-]
-
-/** 右侧填写导航分节（费用与合作方仅总公司 branch==2 展示，旧 :283-340） */
-const sections = computed<FlowSectionItem[]>(() => {
-  const list: FlowSectionItem[] = [
-    {
-      id: 'section-base',
-      number: '01',
-      title: '流程基础信息',
-      subtitle: '流程标题、项目编号与登记人'
-    },
-    {
-      id: 'section-project',
-      number: '02',
-      title: '项目基本信息',
-      subtitle: '项目概况、招标信息与开标时间'
-    },
-    {
-      id: 'section-aptitude',
-      number: '03',
-      title: '资质信息',
-      subtitle: '投标资质条件（最多 4 条）'
-    },
-    {
-      id: 'section-attach',
-      number: '04',
-      title: '附件区域',
-      subtitle: '招标公告截图、招标文件与清单文件'
-    }
-  ]
-  if (Number(branch.value) === 2) {
-    list.push({
-      id: 'section-outfee',
-      number: '05',
-      title: '费用与合作方信息',
-      subtitle: '费用支出明细与合作方信息'
-    })
-  }
-  return list
-})
-
-/** 是否总公司（branch==2 才展示费用与合作方分区，旧 :283-340） */
+const attachGroups = BID_PROJECT_ATTACH_GROUPS
+const sections = computed(() => buildBidProjectSections(branch.value))
 const isHeadOffice = computed(() => Number(branch.value) === 2)
-
-const baseFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'wfTitle', label: '流程标题', readonly: true, span: 2, slotName: 'field-wfTitle' },
-  { key: 'projectCode', label: '项目编号', readonly: true },
-  { key: 'applyManName', label: '登记人', readonly: true },
-  { key: 'province', label: '项目所在省份', required: true, slotName: 'field-province' },
-  { key: 'city', label: '项目所在城市', required: true, slotName: 'field-city' }
-])
-
-const projectFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'projectName', label: '项目名称', required: true, span: 2 },
-  { key: 'projectCate', label: '项目类别', required: true, slotName: 'field-projectCate' },
-  { key: 'projectCost', label: '项目造价（万元）', type: 'number', required: true, unit: '万元' },
-  { key: 'tenderMethod', label: '招标方式', required: true, slotName: 'field-tenderMethod' },
-  { key: 'tenderee', label: '招标人', required: true },
-  { key: 'bidOpenDate', label: '开标时间', required: true, slotName: 'field-bidOpenDate' },
-  { key: 'otherRequest', label: '其他要求', type: 'textarea', span: 2, rows: 3 },
-  { key: 'projectOverview', label: '项目概况', type: 'textarea', span: 2, required: true, rows: 5 },
-  {
-    key: 'biddingUrl',
-    label: '招标公告链接',
-    required: true,
-    span: 2,
-    slotName: 'field-biddingUrl'
-  }
-])
-
-const outfeeFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'ohterFee', label: '其他费用', required: true, maxlength: 30 },
-  { key: 'costIncome', label: '费用收入（万元）', type: 'number', required: true, unit: '万元' },
-  {
-    key: 'partnerType',
-    label: '合作方类型',
-    type: 'select',
-    required: true,
-    options: [
-      { label: '个人', value: '1' },
-      { label: '单位', value: '2' }
-    ]
-  },
-  { key: 'partnerUnit', label: '合作方名称', required: true },
-  { key: 'partnerRela', label: '合作方联系人', required: true, maxlength: 128 },
-  { key: 'partnerDesc', label: '合作方说明', type: 'textarea', span: 2, required: true, rows: 3 }
-])
+const baseFields = BID_PROJECT_BASE_FIELDS
+const projectFields = BID_PROJECT_INFO_FIELDS
+const outfeeFields = BID_PROJECT_OUTFEE_FIELDS
 
 const progress = computed(() =>
   computeBidProjectProgress({
@@ -218,7 +134,7 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
             :model-value="form.province"
             placeholder="请选择..."
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="handleProvinceChange"
           >
             <el-option
@@ -237,7 +153,7 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
             :model-value="form.city"
             placeholder="请选择..."
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="(val) => (form.city = val === null ? '' : String(val))"
           >
             <el-option
@@ -273,7 +189,7 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
               :model-value="form.projectCate"
               placeholder="请选择..."
               clearable
-              style="width: 100%"
+              class="oa-w-full"
               @update:model-value="handleProjectCateChange"
             >
               <el-option
@@ -305,7 +221,7 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
             :model-value="form.tenderMethod"
             placeholder="请选择..."
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="(val) => (form.tenderMethod = val === null ? '' : String(val))"
           >
             <el-option
@@ -325,7 +241,7 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="请选择开标时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
         <template #field-bidOpenDate-readonly>
@@ -407,6 +323,10 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
   align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 
 .project-cate-other {

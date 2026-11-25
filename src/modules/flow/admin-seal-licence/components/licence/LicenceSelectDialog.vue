@@ -6,7 +6,7 @@
     class="licence-select-dialog"
     @update:model-value="onVisibleChange"
   >
-    <!-- 三页签：证照信息库 / 流程信息 / 证照类型（旧 UseLicenceApply.vue:176-186） -->
+    <!-- 三页签：证照信息库 / 流程信息 / 证照类型 -->
     <el-tabs v-model="tabIndex" class="licence-tabs">
       <el-tab-pane label="证照信息库">
         <LicenceInfoGrid

@@ -85,7 +85,7 @@ const applyFields = computed<FlowFieldSchema[]>(() => [
   }
 ])
 
-// 项目与合同信息：项目名称两行仅 isProject==1 时渲染（旧 :79-89）
+// 项目与合同信息：项目名称两行仅 isProject==1 时渲染
 const contractFields = computed<FlowFieldSchema[]>(() => {
   const fields: FlowFieldSchema[] = []
   if (String(form.isProject) === '1') {

@@ -1,7 +1,5 @@
 /**
  * 流程中心顶层大厅模块类型定义
- * 对照旧前端：
- * - src/views/flow/Index.vue:195-224, 286-328
  */
 
 import type { FlowCenterQueryParams } from '@/api/flow/center'
@@ -34,7 +32,7 @@ export const DATE_TYPE_OPTIONS: readonly FlowDateTypeOption[] = [
   { text: '指定日期范围', value: 6 }
 ] as const
 
-/** 默认流程中心列表查询参数（对照 Index.vue:196-209） */
+/** 默认流程中心列表查询参数 */
 export const DEFAULT_FLOW_QUERY_PARAM: Readonly<FlowCenterQueryParams> = {
   importance: '',
   beginDate: '',
@@ -49,7 +47,7 @@ export const DEFAULT_FLOW_QUERY_PARAM: Readonly<FlowCenterQueryParams> = {
   thisYear: true
 }
 
-/** 催办任务参数模型（对照 Index.vue:320-324） */
+/** 催办任务参数模型 */
 export interface FlowUrgeTaskModel {
   isSendSms: number | string
   content: string

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * 检测业务报告出具审批流程视图
- * 对照旧前端：admin_office/ProjectCachetSubjectReport.vue（971 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * 依据：T-0049、D15、D18；项目名称支持「下拉选择 / 手动输入」双模式（旧 :79-93,944-957）
+ * 对照旧前端：admin_office/ProjectCachetSubjectReport.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 依据：T-0049、D15、D18；项目名称支持「下拉选择 / 手动输入」双模式
  * 旧模板仅「流程表单/流程图」两个页签按钮、打印按钮注释态，按框架统一三页签与无打印承接
  */
 import { computed } from 'vue'

@@ -7,22 +7,9 @@
  */
 
 import type { FlowState } from '@/flow/types'
+import { formatDisplayWfTitle, hasFlowFieldValue } from '@/flow/utils/flowProgress'
 
-/** 判定必填字段是否已填（数字 0 与合法 Date 均视为有值，"" / 纯空格 / null / undefined 视为空） */
-export function hasNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (value instanceof Date) return !Number.isNaN(value.getTime())
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  return true
-}
-
-/** 界面展示层清理新建空段导致的连续双下划线（不触及后端提交 wfTitle 协议） */
-export function formatDisplayWfTitle(raw: string | null | undefined): string {
-  if (!raw) return '—'
-  const cleaned = raw.replace(/_{2,}/g, '_').replace(/^_+|_+$/g, '')
-  return cleaned || '—'
-}
+export { formatDisplayWfTitle, hasFlowFieldValue as hasNonEmptyValue }
 
 /** 分态动态底部提示文案（编辑态缺失必填项 / 审批办理态 / 已归档或只读查阅态） */
 export function resolveSealLicenceSaveHint(

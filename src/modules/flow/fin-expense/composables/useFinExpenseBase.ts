@@ -67,9 +67,9 @@ export interface FinExpenseSubmitOptions<TPayload> {
 
 /**
  * 纯函数：把详情响应回填到表单
- * 仅覆盖表单已声明的键（对齐旧代码 `for...of Object.entries` + `hasOwnProperty` 语义）。
+ * 仅覆盖表单已声明的键。
  * @param form 表单响应式对象
- * @param res 详情响应（http 层已剥掉 code/data 外层，即旧代码的 res.data）
+ * @param res 详情响应
  * @param entityKey 业务实体键名；缺省时按扁平 DTO 处理
  */
 export function assignFinExpenseDetail<
@@ -96,7 +96,7 @@ export function assignFinExpenseDetail<
 /** 组装 wfBaseMsg 的可选配置 */
 export interface BuildWfBaseMsgOptions {
   /**
-   * 需从 wfBaseMsg 中剔除的键，用于对齐旧代码各表单的差异：
+   * 需从 wfBaseMsg 中剔除的键，用于对齐旧代码各表单的差异
    * - 内转资金申请：旧代码只发 { wfId, wfTitle, importance, nextStaffId }；
    * - 费用审批单 / 履约出场：旧代码不发 isHide；
    * - 其余 5 个表单：发全 6 项。
@@ -173,7 +173,7 @@ export function useFinExpenseBase<TForm extends FinExpenseFormBase>(
     form.entId = authStore.userInfo?.entId || ''
   }
 
-  /** 组装 wfBaseMsg（旧 initformInfo 中的六项，可按旧代码差异剔除） */
+  /** 组装 wfBaseMsg */
   function buildWfBaseMsg(wfTitle?: string, opts?: BuildWfBaseMsgOptions): WfBaseMsgPayload {
     const base: WfBaseMsgPayload = {
       wfInstId: form.wfInstId,

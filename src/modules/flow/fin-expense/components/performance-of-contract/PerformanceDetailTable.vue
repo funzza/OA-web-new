@@ -1,8 +1,8 @@
 <template>
   <div class="performance-detail-table">
-    <!-- 旧 :119 空数据文案取 data.emptyText「没有数据」 -->
+    <!-- 空数据文案与原表保持一致：「没有数据」 -->
     <el-table :data="items" :empty-text="'没有数据'" stripe border size="small" class="items-table">
-      <!-- 出场人姓名：仅申请编辑态可输入（旧 :121-124 `v-if='isFormEdit'`） -->
+      <!-- 出场人姓名：仅申请编辑态可输入 -->
       <el-table-column prop="name" label="出场人姓名" min-width="110">
         <template #default="{ row }">
           <el-input v-if="basicEditable" v-model="row.name" />
@@ -10,7 +10,7 @@
         </template>
       </el-table-column>
 
-      <!-- 费用标准（旧 :126-129 `v-if='editable && isOprate'`） -->
+      <!-- 费用标准 -->
       <el-table-column prop="standard" label="费用标准" width="110">
         <template #default="{ row, $index }">
           <el-input
@@ -78,7 +78,7 @@
         </template>
       </el-table-column>
 
-      <!-- 小计：七项费用累加，任何状态下均只读（旧 :166-169 只读输入框 / :168 只读文本） -->
+      <!-- 小计：七项费用累加，任何状态下均只读 -->
       <el-table-column prop="subtotal" label="小计" width="95" align="right">
         <template #default="{ row }">
           <el-input
@@ -91,7 +91,7 @@
         </template>
       </el-table-column>
 
-      <!-- 备注（旧 :171-174，旧代码误用 type='number'，新实现按文本输入） -->
+      <!-- 备注（旧代码误用 type='number'，新实现按文本输入） -->
       <el-table-column prop="remark" label="备注" min-width="140">
         <template #default="{ row }">
           <el-input v-if="feeEditable" v-model="row.remark" />
@@ -99,7 +99,7 @@
         </template>
       </el-table-column>
 
-      <!-- 操作：仅申请编辑态可删除（旧 :176-178 `v-if='isFormEdit'`） -->
+      <!-- 操作：仅申请编辑态可删除 -->
       <el-table-column v-if="basicEditable" label="操作" width="70" align="center">
         <template #default="{ $index }">
           <el-button link type="danger" size="small" @click="$emit('remove-item', $index)">
@@ -114,10 +114,9 @@
 <script setup lang="ts">
 /**
  * 履约出场审批 · 出场人员及费用明细表（T-0052 分片 C / W3-04 P1-6 升级）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/PerformanceOfContract.vue
- *  - 列定义 fields :372-385（12 列）
- *  - 单元格可编辑态：姓名与增删 `v-if='isFormEdit'`（:121-124、:113、:177）；
- *    七项费用 / 小计 / 备注 `v-if='editable && isOprate'`（:126-174）
+ * - 列定义 fields（12 列）
+ * - 单元格可编辑态：姓名与增删 `v-if='isFormEdit'`；
+ * 七项费用 / 小计 / 备注 `v-if='editable && isOprate'`
  *  - W3-04 P1-6：移除与 FlowSection 重复的蓝色小标题，将「添加」按钮迁至父视图 FlowSection #extra
  */
 

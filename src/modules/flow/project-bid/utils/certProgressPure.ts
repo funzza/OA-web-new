@@ -1,11 +1,7 @@
 /**
- * 外经证开具/注销、项目开销续户、项目进度登记四表单共享纯函数（任务卡 T-0051 · 分片 D）
+ * 外经证开具/注销、项目开销续户、项目进度登记四表单共享纯函数
  * 全部为无副作用纯函数，供 4 个 composable 复用并便于单测。
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - ForeignBusiCert.vue / ForeignBusiCancel.vue
- * - AccountBusi.vue
- * - ProjectProgressRegistration.vue
- * 契约保真：载荷键名、wfCode、附件键名（attaches / attachList / 无附件）与旧代码逐字一致。
+ * 契约保真：载荷键名、wfCode、附件键名（attaches / attachList / 无附件）与既有接口协议逐字一致。
  */
 
 import { isPositiveNumber, isRequiredFilled } from './projectBidPure'
@@ -99,7 +95,7 @@ export function toBidDateMillis(value: unknown): number | string {
 }
 
 /**
- * 旧 AccountBusi.vue:479-500 ok computed 的 wfTitle 构造（纯函数化）
+ * 的 wfTitle 构造（纯函数化）
  * 选中类型名依次以 '_'、'、' 拼接，无选中时退化为 '_'，最终 + '申请'
  */
 export function buildAccountBusiWfTitle(
@@ -124,7 +120,7 @@ export function buildAccountBusiWfTitle(
 }
 
 /**
- * wfBaseMsg 详情回填（旧 getBusiCert:388-392 / getDetail:622-626 公共模式）
+ * wfBaseMsg 详情回填
  * 仅回填表单已声明的 4 键，未声明的响应字段直接丢弃
  */
 export function applyWfBaseMsgValues(
@@ -149,7 +145,7 @@ function pickFormValues<T extends object>(form: object, keys: readonly string[])
   return result
 }
 
-/** 构造 wfBaseMsg 四键载荷（旧 getUploadData:438-440 与 initformInfo:756-762 同构） */
+/** 构造 wfBaseMsg 四键载荷 */
 function buildWfBaseMsg(
   form: object,
   wfTitle: string,
@@ -169,7 +165,7 @@ function buildWfBaseMsg(
 }
 
 /**
- * 外经证开具/注销保存提交载荷（旧 ForeignBusiCert.vue:430-455 getUploadData）
+ * 外经证开具/注销保存提交载荷
  * 扁平化顶层字段 + wfBaseMsg（wfTitle 恒用 defWfTitle）+ furtherOper 子实体（bidDate 转毫秒）
  */
 export function buildForeignOperPayload(params: {
@@ -197,7 +193,7 @@ export function buildForeignOperPayload(params: {
 }
 
 /**
- * 开销续户保存提交载荷（旧 AccountBusi.vue:733-770 initformInfo）
+ * 开销续户保存提交载荷
  * accoutType/openType 多选数组转 '1,2' 字符串；删除 applyManName/applyDate/两个 List 键；
  * 业务体键名 accoutBusi，附件键名 attaches（与旧逐字一致）
  */
@@ -237,7 +233,7 @@ export function buildAccountBusiPayload(params: {
 }
 
 /**
- * 项目进度登记保存提交载荷（旧 ProjectProgressRegistration.vue:563-589 initformInfo）
+ * 项目进度登记保存提交载荷
  * 业务体键名 stmProjectProgressExtend，附件键名 attachList，wfCode 固定
  */
 export function buildProjectProgressPayload(params: {
@@ -270,7 +266,7 @@ function isArrayFilled(value: unknown): boolean {
 }
 
 /**
- * 外经证开具/注销提交校验（旧 ForeignBusiCert.vue:457-470 onSubmit + data.form rules）
+ * 外经证开具/注销提交校验
  */
 export function validateForeignOperForm(form: object): CertProgressValidateResult {
   if (!isRequiredFilled(Reflect.get(form, 'bidDate'))) {
@@ -303,7 +299,7 @@ export function validateForeignOperForm(form: object): CertProgressValidateResul
 }
 
 /**
- * 开销续户提交校验（旧 AccountBusi.vue:772-831 onSubmit）
+ * 开销续户提交校验
  */
 export function validateAccountBusiForm(form: object): CertProgressValidateResult {
   if (!isRequiredFilled(Reflect.get(form, 'wfTitle'))) {
@@ -350,7 +346,7 @@ export function validateAccountBusiForm(form: object): CertProgressValidateResul
 }
 
 /**
- * 项目进度登记提交校验（旧 ProjectProgressRegistration.vue:593-603 onSubmit + data.form rules）
+ * 项目进度登记提交校验
  */
 export function validateProjectProgressForm(form: object): CertProgressValidateResult {
   if (!isRequiredFilled(Reflect.get(form, 'completeProducation'))) {

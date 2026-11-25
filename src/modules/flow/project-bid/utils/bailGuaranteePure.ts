@@ -1,8 +1,6 @@
 /**
- * 保证金支/返与项目保函 3 表单共享纯函数（任务卡 T-0051 · Subagent B 独占）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - BailPayApply.vue / BailBackApply.vue / LetterOfGuaranteeApply.vue
- * 全部为无副作用纯函数，供 3 个 composable 复用并便于单测；接口契约（字段名/层级）逐字沿用旧前端。
+ * 保证金支/返与项目保函 3 表单共享纯函数
+ * 全部为无副作用纯函数，供 3 个 composable 复用并便于单测；接口契约（字段名/层级）原样保持。
  */
 
 import type {
@@ -35,8 +33,8 @@ function failed(message: string): BailGuaranteeValidationResult {
 }
 
 /**
- * 保证金支付申请校验规则（旧 BailPayApply.vue:287-456，顺序即旧 data.form 插入顺序）
- * 注意：inName/inAccount/inBank 的 required 在旧代码中被注释（:389-405），保持非必填
+ * 保证金支付申请校验规则
+ * 注意：inName/inAccount/inBank 的 required 在旧代码中被注释，保持非必填
  */
 export const BAIL_PAY_RULES: BailGuaranteeFieldRule[] = [
   { key: 'wfTitle', required: true, message: '标题不能为空' },
@@ -57,7 +55,7 @@ export const BAIL_PAY_RULES: BailGuaranteeFieldRule[] = [
   { key: 'depositDesc', required: true, message: '请描述各方保证金的配比关系及利息情况' }
 ]
 
-/** 保证金返还申请校验规则（旧 BailBackApply.vue:164-247，顺序即旧 data.form 插入顺序） */
+/** 保证金返还申请校验规则 */
 export const BAIL_BACK_RULES: BailGuaranteeFieldRule[] = [
   { key: 'wfTitle', required: true, message: '标题不能为空' },
   { key: 'depositType', required: true, message: '请选择保证金类型' },
@@ -65,7 +63,7 @@ export const BAIL_BACK_RULES: BailGuaranteeFieldRule[] = [
   { key: 'backDate', required: true, message: '请选择返还日期' }
 ]
 
-/** 旧 LetterOfGuaranteeApply.vue:669-675 保函类型下拉选项 */
+/** 保函类型下拉选项 */
 export const GUARANTEE_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '履约保函', label: '履约保函' },
   { value: '农民工保函', label: '农民工保函' },
@@ -74,13 +72,13 @@ export const GUARANTEE_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '其他保函', label: '其他保函' }
 ]
 
-/** 旧 LetterOfGuaranteeApply.vue:815-819 有效期类型下拉选项 */
+/** 有效期类型下拉选项 */
 export const VALIDITY_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'duration', label: '按时长' },
   { value: 'end_date', label: '按截止日期' }
 ]
 
-/** 旧 LetterOfGuaranteeApply.vue checkProjectIdAndWarn 守卫字段清单 */
+/** 守卫字段清单 */
 export const GUARANTEE_PROJECT_GUARD_KEYS: readonly string[] = [
   'winningBidder',
   'guaranteeAmountYuan',
@@ -102,10 +100,10 @@ export const GUARANTEE_PROJECT_GUARD_KEYS: readonly string[] = [
   'remark'
 ]
 
-/** 旧 LetterOfGuaranteeApply.vue:838 保函金额提示阈值：单位为元，达 1 亿元（100000000）提示一次 */
+/** 保函金额提示阈值：单位为元，达 1 亿元（100000000）提示一次 */
 export const GUARANTEE_AMOUNT_PROMPT_THRESHOLD = 100000000
 
-/** 旧 LetterOfGuaranteeApply.vue:608-615 填表说明六条 */
+/** 填表说明六条 */
 export const GUARANTEE_INSTRUCTIONS: readonly string[] = [
   '保函金额/中标价：自动换算，保函金额/中标价，显示为百分比。',
   '保函押金比例：自动换算，保函押金/保函开具金额，显示为百分比。',
@@ -134,7 +132,7 @@ export function validateByRules(
   return PASSED
 }
 
-/** 保证金支付申请提交前校验（旧 BailPayApply.vue:725-761） */
+/** 保证金支付申请提交前校验 */
 export function validateBailPayForm(form: object, branch: unknown): BailGuaranteeValidationResult {
   if (!isRequiredFilled(Reflect.get(form, 'bidName'))) {
     return failed('请选择项目！')
@@ -143,7 +141,7 @@ export function validateBailPayForm(form: object, branch: unknown): BailGuarante
   return validateByRules(BAIL_PAY_RULES, form, skipDepositDesc ? ['depositDesc'] : [])
 }
 
-/** 保证金返还申请提交前校验（旧 BailBackApply.vue:460-491） */
+/** 保证金返还申请提交前校验 */
 export function validateBailBackForm(form: object): BailGuaranteeValidationResult {
   if (!isRequiredFilled(Reflect.get(form, 'bidName'))) {
     return failed('请选择项目！')
@@ -151,7 +149,7 @@ export function validateBailBackForm(form: object): BailGuaranteeValidationResul
   return validateByRules(BAIL_BACK_RULES, form)
 }
 
-/** 项目保函开具申请提交前校验（旧 LetterOfGuaranteeApply.vue:1163-1174） */
+/** 项目保函开具申请提交前校验 */
 export function validateGuaranteeForm(form: object): BailGuaranteeValidationResult {
   if (!isRequiredFilled(Reflect.get(form, 'projectName'))) {
     return failed('请选择项目！')
@@ -159,7 +157,7 @@ export function validateGuaranteeForm(form: object): BailGuaranteeValidationResu
   return PASSED
 }
 
-/** 旧 util.js:172-175 formatTimeStamp 语义 */
+/** 日期值转毫秒时间戳，空值返回空串 */
 export function toLegacyTimestampOrEmpty(value: unknown): number | string {
   return toLegacyTimestamp(value)
 }
@@ -186,7 +184,6 @@ function legacyParseFloat(value: unknown): number {
   return parseFloat(String(value))
 }
 
-/** 旧 LetterOfGuaranteeApply.vue:1005-1010 computeRatio */
 export function computeRatioPercent(numerator: unknown, denominator: unknown): number | null {
   const num = legacyParseFloat(numerator)
   const den = legacyParseFloat(denominator)
@@ -196,7 +193,6 @@ export function computeRatioPercent(numerator: unknown, denominator: unknown): n
   return Number((num / den / 100).toFixed(6))
 }
 
-/** 旧 LetterOfGuaranteeApply.vue:937-941 calculateTotalCost */
 export function computeTotalCostYuan(
   handlingFeeYuan: unknown,
   additionalFeesYuan: unknown
@@ -206,13 +202,13 @@ export function computeTotalCostYuan(
   return (Number.isNaN(fee1) ? 0 : fee1) + (Number.isNaN(fee2) ? 0 : fee2)
 }
 
-/** 旧 LetterOfGuaranteeApply.vue:954-966 validateAndSetPositiveInteger 的正数判定 */
+/** 保函金额与时长正数合法性判定 */
 export function isPositiveAmount(value: unknown): boolean {
   const num = legacyParseFloat(value)
   return !Number.isNaN(num) && num > 0
 }
 
-/** 旧 LetterOfGuaranteeApply.vue:837-844 watch：保函开具金额达 1 亿元提示一次 */
+/** 保函开具金额达 1 亿元提示一次 */
 export function shouldPromptYiAmount(value: unknown): boolean {
   if (value === null || value === undefined || value === '') return false
   const num = Number(value)
@@ -236,11 +232,12 @@ export interface GuaranteeFieldEffect {
   warning?: string
 }
 
+/** 判空（不 trim，严格对齐既有校验口径） */
 function isBlankValue(value: unknown): boolean {
   return value === null || value === undefined || value === ''
 }
 
-/** 字段变更联动纯函数（旧 LetterOfGuaranteeApply.vue 各字段 @input/@change 处理器） */
+/** 字段变更联动纯函数 */
 export function resolveGuaranteeFieldEffects(key: string, form: object): GuaranteeFieldEffect {
   const patch: GuaranteeFieldPatch = {}
   let warning: string | undefined
@@ -308,7 +305,7 @@ export function isOldViewMode(transferAmountType: unknown): boolean {
   return transferAmountType === '' || transferAmountType === 0 || transferAmountType === '0'
 }
 
-/** 旧 BailPayApply.vue:702-723 initformInfo：保证金支付申请保存/提交载荷 */
+/** 保证金支付申请保存/提交载荷 */
 export function buildBailPayPayload(
   form: object,
   attachs: ProjectBidAttachItem[],
@@ -329,7 +326,7 @@ export function buildBailPayPayload(
   return formInfo
 }
 
-/** 旧 BailBackApply.vue:439-458 initformInfo：保证金返还申请保存/提交载荷 */
+/** 保证金返还申请保存/提交载荷 */
 export function buildBailBackPayload(form: object, wfTitle: string): ProjectBidFlowPayload {
   const formInfo = { ...form } as ProjectBidFlowPayload
   formInfo.wfBaseMsg = {
@@ -344,7 +341,7 @@ export function buildBailBackPayload(form: object, wfTitle: string): ProjectBidF
   return formInfo
 }
 
-/** 旧 LetterOfGuaranteeApply.vue:1126-1161 initformInfo：项目保函开具申请保存/提交载荷 */
+/** 项目保函开具申请保存/提交载荷 */
 export function buildGuaranteePayload(
   form: object,
   attachs: ProjectBidAttachItem[],

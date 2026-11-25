@@ -2,7 +2,7 @@ import type { RouteRecordRaw } from 'vue-router'
 
 /**
  * 工程与投标审批模块路由配置（14 张流程表单，任务卡 T-0051）
- * 严格对齐旧前端 src/router/flow/index.js 路径与路名：
+ * 严格对齐旧前端 src/router/flow/index.js 路径与路名
  * - 全部 14 张流程表单统一配置 meta.skipMenuAuth = true，确保待办/已办/新建跳入不触发 403
  * - D17.1 返工修复：旧 router/flow/index.js:406 与 :414 将 projectFundsApply 与 foreignBusiCert
  *   均声明为 name: 'flowProjectFundsApply'，vue-router@4 同名路由后者会覆盖前者导致

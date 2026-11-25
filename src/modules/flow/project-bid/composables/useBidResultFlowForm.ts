@@ -1,6 +1,5 @@
 /**
  * 中标结果反馈表单状态与流程动作编排（/flow/result）
- * 对照旧前端 BidResult.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：LI-018（不引入 xlsx 死依赖，仅保留附件 accept 文案口径）、D15 六状态
  */
 
@@ -38,70 +37,13 @@ import {
   backfillBidResultDetail,
   buildBidResultPayload,
   calcCompanyLowerRate,
+  createBidResultForm,
   hasAttachType,
-  validateLegacyForm
+  validateLegacyForm,
+  type BidResultFormModel
 } from '../utils/bidDetectionPure'
 
-/** 中标结果反馈表单模型（字段与旧 data.form 逐字对齐） */
-export type BidResultFormModel = {
-  isBided: string
-  isBidedName: string
-  finishState: number | null
-  projectCode: string
-  bidOpenManName: string
-  LowerRate: string
-  companyLowerRate: string
-  bidOpenMan: string
-  depositType: string
-  depositTypeName: string
-  backAmount: string
-  backDate: string | Date
-  remark: string
-  finalOpenDate: string | Date
-  bidId: string
-  wfInstId: string
-  applyMan: string | number
-  applyManName: string
-  applyDate: string
-  bidedOrg: string
-  bidPrice: string
-  controlPrice: string | number
-  companyBidPrice: string
-  noticeUrl: string
-  joinOrg: string
-  attachs: UploadedFileItem[]
-}
-
-function createDefaultForm(): BidResultFormModel {
-  return {
-    isBided: '',
-    isBidedName: '',
-    finishState: null,
-    projectCode: '',
-    bidOpenManName: '',
-    LowerRate: '',
-    companyLowerRate: '',
-    bidOpenMan: '',
-    depositType: '',
-    depositTypeName: '',
-    backAmount: '',
-    backDate: '',
-    remark: '',
-    finalOpenDate: '',
-    bidId: '',
-    wfInstId: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    bidedOrg: '',
-    bidPrice: '',
-    controlPrice: '',
-    companyBidPrice: '',
-    noticeUrl: '',
-    joinOrg: '',
-    attachs: []
-  }
-}
+export type { BidResultFormModel }
 
 export function useBidResultFlowForm() {
   const route = useRoute()
@@ -118,7 +60,7 @@ export function useBidResultFlowForm() {
   const branch = ref<string | number>('')
 
   const wanAmount = useWanAmountPrompt()
-  const form = reactive<BidResultFormModel>(createDefaultForm())
+  const form = reactive<BidResultFormModel>(createBidResultForm())
   const wfBaseMsg = reactive<ProjectBidFormWfBaseMsg>({
     importance: '1',
     wfTitle: '',
@@ -184,7 +126,7 @@ export function useBidResultFlowForm() {
   }
 
   async function initForm() {
-    Object.assign(form, createDefaultForm())
+    Object.assign(form, createBidResultForm())
     Object.assign(wfBaseMsg, { importance: '1', wfTitle: '', wfId: '', nextStaffId: '' })
     attachs.value = []
     projectName.value = ''
@@ -220,7 +162,7 @@ export function useBidResultFlowForm() {
     form.bidOpenManName = staff.staffName ?? ''
   }
 
-  /** 是否为本公司中标切换（旧 ownBidChange :848-856：选中“是”回填本单位名称并同步 isBidedName） */
+  /** 是否为本公司中标切换（选中“是”回填本单位名称并同步 isBidedName） */
   function handleIsBidedChange(value: string | number | null) {
     const val = value === null ? '' : String(value)
     form.isBided = val
@@ -339,7 +281,7 @@ export function useBidResultFlowForm() {
     }
   )
 
-  // 本公司投标报价与控制价实时联动计算本公司下浮率（旧 compCompanyLate :815-821）
+  // 本公司投标报价与控制价实时联动计算本公司下浮率
   watch(
     () => [form.companyBidPrice, form.controlPrice] as const,
     ([compPrice, ctrlPrice]) => {

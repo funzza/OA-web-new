@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { compileStyle } from 'vue/compiler-sfc'
 import { h } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowNavRail from '@/flow/components/FlowNavRail.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import * as flowInstApi from '@/api/flow/inst'
 import * as orgApi from '@/api/sys/org'
 import * as staffApi from '@/api/staff'
@@ -284,5 +288,50 @@ describe('三页签流程表单外壳 (FlowShell.vue)', () => {
     expect(navRail.find('.form-index-note').exists()).toBe(true)
 
     expect(wrapper.find('.section-status').text()).toBe('待填 2 项')
+  })
+
+  it('打印样式通过 :deep(.oa-sensitive-toggle) 穿透 scoped 样式命中子组件显隐按钮', () => {
+    const wrapper = mount(FlowShell, {
+      props: {
+        title: '涉敏流程打印验证'
+      },
+      slots: {
+        default: () => h(OaSensitiveText, { value: '13800138000', type: 'phone' })
+      }
+    })
+
+    const existingScopeAttr = Object.keys(wrapper.attributes()).find((attr) =>
+      attr.startsWith('data-v-')
+    )
+    const scopeId = existingScopeAttr ?? 'data-v-flow-shell-print'
+    if (!existingScopeAttr) {
+      wrapper.element.setAttribute(scopeId, '')
+    }
+
+    const scssPath = resolve(process.cwd(), 'src/flow/components/flow-shell.scss')
+    const compiled = compileStyle({
+      source: readFileSync(scssPath, 'utf8'),
+      filename: scssPath,
+      id: scopeId,
+      scoped: true,
+      preprocessLang: 'scss'
+    })
+    expect(compiled.errors).toEqual([])
+
+    const printBlockMatch = compiled.code.match(/@media\s+print\s*\{([\s\S]*?\})\s*\}/)
+    expect(printBlockMatch).toBeTruthy()
+    const printCss = printBlockMatch![1]
+    expect(printCss).toContain(`[${scopeId}] .oa-sensitive-toggle`)
+    expect(printCss).toContain('display: none !important')
+    expect(printCss).not.toContain(`.oa-sensitive-toggle[${scopeId}]`)
+
+    const selectorMatch = printCss.match(/([^\n{}]*\.oa-sensitive-toggle)\s*\{/)
+    expect(selectorMatch).toBeTruthy()
+    const compiledSelector = selectorMatch![1].trim()
+
+    const toggleBtn = wrapper.find('.oa-sensitive-toggle')
+    expect(toggleBtn.exists()).toBe(true)
+    expect(toggleBtn.element.matches(compiledSelector)).toBe(true)
+    expect(toggleBtn.element.matches(`.oa-sensitive-toggle[${scopeId}]`)).toBe(false)
   })
 })

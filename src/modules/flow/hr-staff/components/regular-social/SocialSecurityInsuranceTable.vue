@@ -65,7 +65,7 @@ function labelOf(key: string): string {
             :model-value="row.key"
             placeholder="请选择险种"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="(val) => onRowKeyChange(row as HrStaffInsuranceRow, val)"
           >
             <el-option

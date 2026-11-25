@@ -57,7 +57,10 @@
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label required">身份证号</label>
-              <el-input v-model="form.idCard" :readonly="!flowState.isFormEdit || autoFill" />
+              <el-input v-if="flowState.isFormEdit" v-model="form.idCard" :readonly="autoFill" />
+              <div v-else class="ro-val">
+                <OaSensitiveText :value="form.idCard" type="idCard" />
+              </div>
             </div>
           </el-col>
           <el-col :xs="24" :sm="12">
@@ -116,7 +119,10 @@
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label">银行账号</label>
-              <el-input v-model="form.bankAccount" :readonly="!flowState.isFormEdit" />
+              <el-input v-if="flowState.isFormEdit" v-model="form.bankAccount" />
+              <div v-else class="ro-val">
+                <OaSensitiveText :value="form.bankAccount" type="bankCard" />
+              </div>
             </div>
           </el-col>
         </el-row>
@@ -171,6 +177,7 @@ import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import ConstructorLicenceRecordsTable from '../components/constructor-licence-expense/ConstructorLicenceRecordsTable.vue'
@@ -248,34 +255,17 @@ defineExpose({ form, licenceRecords, autoFill, flowState, attaches, init })
 </script>
 
 <style scoped lang="scss">
+@use '../styles/fin-expense-form.scss';
+
 .constructor-licence-expense-view {
   width: 100%;
 }
 
-.form-row {
-  margin-bottom: 8px;
-}
-
 .field-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   margin-bottom: 12px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '*';
-      color: var(--red);
-      margin-right: 4px;
-    }
-  }
 }
 
-/* 费用总计：对齐旧模板 style="font-size: large; color: red"（改设计令牌） */
+/* 费用总计高亮展示 */
 .total-amount-input :deep(.el-input__wrapper) {
   background-color: var(--red-light-9);
 }
@@ -288,12 +278,6 @@ defineExpose({ form, licenceRecords, autoFill, flowState, attaches, init })
 
 .licence-attaches {
   margin-top: 4px;
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
 }
 
 @media print {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { reactive } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -10,6 +10,10 @@ import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import type { OrgTreeNode } from '@/api/sys/org'
 import { createEmptyPageInfoMock, createMockPageResult } from '../../../../helpers'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import * as publishInfoApi from '@/api/flow/publish-info'
 import * as infoApi from '@/api/info'
 import * as orgApi from '@/api/sys/org'
@@ -437,5 +441,40 @@ describe('红头文件流程视图 (RedHeadFileFlowView.vue)', () => {
     const confirmedOrgs = emitted![0][0] as Array<{ orgId: string | number; orgName: string }>
     const orgIds = confirmedOrgs.map((o) => String(o.orgId))
     expect(new Set(orgIds).size).toBe(orgIds.length)
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
+  })
+
+  it('T-0085（SEC-007）：模板下载收口至 openProtectedFilePreview(mode=download) 且不再拼接 token', async () => {
+    const spies = setupPlatformTestSpies()
+    const authStore = useAuthStore()
+    authStore.token = 'secret-token-should-not-leak'
+    authStore.userInfo = {
+      userId: 101,
+      userName: '张三',
+      loginCode: 'zhangsan',
+      userType: 3
+    } as UserInfo
+
+    const wrapper = mount(RedHeadFileFlowView, {
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+
+    const downloadBtn = wrapper
+      .findAll('.template-item button')
+      .find((b) => b.text().trim() === '下载')
+    expect(downloadBtn).toBeTruthy()
+    await downloadBtn!.trigger('click')
+    await flushPromises()
+
+    expect(spies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(spies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 't1',
+      fileName: '红头模板.docx',
+      mode: 'download'
+    })
   })
 })

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程应用主视图（/flow/apply）
- * 对照旧前端：src/views/flow/manage/apply/Index.vue:1-159
  * - 左侧流程列表（旧 FlowGrid.vue：流程名称查询 + 流程分类筛选 + 点击选中流程）
  * - 右侧三页签：流程模板配置 / 调度规则配置 / 规则组配置
  *   （tabIndex 0/1/2 ↔ configType 1/2/3，对齐旧 Index.vue:94-108 watch 联动）
@@ -38,7 +37,7 @@ const flowLoading = ref(false)
 const selectedFlow = ref<WfInfoItem | null>(null)
 
 /**
- * 加载流程列表（旧 FlowGrid.vue:228-247 loadData）
+ * 加载流程列表
  * 旧版走 /wf/page 分页；共享基座仅提供 /wf/list（后端支持 wfName/wfCateId/state/deleteMark
  * 同款过滤、全量返回），与已合入的 flow-center 一致。
  */
@@ -58,7 +57,7 @@ async function loadFlowData() {
   }
 }
 
-/** 加载流程分类下拉（旧 FlowGrid.vue:214-216 getCateLists） */
+/** 加载流程分类下拉 */
 async function loadCateOptions() {
   try {
     const res = await listFlowCateApi()
@@ -72,12 +71,12 @@ async function loadCateOptions() {
 loadFlowData()
 loadCateOptions()
 
-/** 查询（旧 FlowGrid.vue:252-256 searchData） */
+/** 查询 */
 function handleFlowSearch() {
   loadFlowData()
 }
 
-/** 重置（旧 FlowGrid.vue:257-261 reloadData） */
+/** 重置 */
 function handleFlowReset() {
   flowQuery.wfName = ''
   flowQuery.wfCateId = null
@@ -90,7 +89,7 @@ type ApplyTabName = '0' | '1' | '2'
 
 /** 页签索引（旧 Index.vue:89 tabIndex；统一字符串与 el-tab-pane name 严格对齐） */
 const tabIndex = ref<ApplyTabName>('0')
-/** 配置类型：1 模板关联 / 2 调度规则 / 3 规则组（旧 Index.vue:87 configType） */
+/** 配置类型：1 模板关联 / 2 调度规则 / 3 规则组 */
 const configType = ref(1)
 /** 当前选中的流程模板应用（调度规则与规则组页签数据源，旧 Index.vue:91 selectedProcApp） */
 const selectedProcApp = ref<ProcAppItem | null>(null)
@@ -119,7 +118,7 @@ function handleConfigSchedu(row: ProcAppItem) {
   configType.value = 2
 }
 
-/** 规则组配置（旧 Index.vue:150-156 doConfigRuleGroup） */
+/** 规则组配置 */
 function handleConfigRuleGroup(row: ProcAppItem) {
   selectedProcApp.value = row
   tabIndex.value = '2'

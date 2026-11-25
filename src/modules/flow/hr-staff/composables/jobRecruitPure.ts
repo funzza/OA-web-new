@@ -2,7 +2,7 @@
  * 求职申请与招聘申请共用纯函数与静态配置（T-0048 分片 A）
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 A（求职申请 + 招聘申请）
  *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 求职申请 JobApply.vue：319-483（form 定义）、549-551（defWfTitle）、
  *   663-694（详情回填联动）、699-738（提交载荷组装）
  * - 招聘申请 RecruitApply.vue：356-533（form 定义）、602-604（defWfTitle）、
@@ -25,7 +25,7 @@ import { HR_STAFF_MAX_EDUCATION_NAME_MAP, toTimeStamp } from '../types'
 import type { HrStaffFormMeta } from './useHrStaffFlowBase'
 
 /* ------------------------------------------------------------------ */
-/* 一、下拉选项常量（旧代码内联在模板或 data 中，原样搬移为可单测常量）        */
+/* 一、下拉选项常量（旧代码内联在模板或 data 中，原样搬移为可单测常量） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -53,20 +53,20 @@ export const JOB_APPLY_IS_PROJECT_OPTIONS: Array<{ label: string; value: string 
   { label: '否', value: '0' }
 ]
 
-/** 招聘申请-性别要求选项（旧 RecruitApply.vue:337-341） */
+/** 招聘申请-性别要求选项 */
 export const RECRUIT_REQUIRE_SEX_OPTIONS: Array<{ label: string; value: number }> = [
   { label: '不限', value: 0 },
   { label: '男', value: 1 },
   { label: '女', value: 2 }
 ]
 
-/** 招聘申请-年龄要求选项（旧 RecruitApply.vue:352-355） */
+/** 招聘申请-年龄要求选项 */
 export const RECRUIT_REQUIRE_AGE_OPTIONS: Array<{ label: string; value: number }> = [
   { label: '无要求', value: 0 },
   { label: '有要求', value: 1 }
 ]
 
-/** 招聘申请-学历要求选项（旧 RecruitApply.vue:342-347） */
+/** 招聘申请-学历要求选项 */
 export const RECRUIT_REQUIRE_EDUCATION_OPTIONS: Array<{ label: string; value: number }> = [
   { label: '不限', value: 0 },
   { label: '大专及以上', value: 1 },
@@ -80,7 +80,7 @@ export const RECRUIT_JOB_CATEGORY_OPTIONS: Array<{ label: string; value: number 
   { label: '实习生', value: 1 }
 ]
 
-/** 招聘申请-用表说明（旧 RecruitApply.vue:244-256） */
+/** 招聘申请-用表说明 */
 export const RECRUIT_APPLY_INSTRUCTIONS: string[] = [
   '基层岗位（专员级）招聘周期：1个月；',
   '中层岗位（部门正副职）、中级专业性人才招聘周期：1-2个月；',
@@ -114,8 +114,8 @@ export const RECRUIT_APPLY_SECTIONS: FlowSectionItem[] = [
 ]
 
 /* ------------------------------------------------------------------ */
-/* 二、旧代码宽松相等口径的复刻                                          */
-/* 旧模板/方法大量使用 `== 0`、`!= ''` 等宽松比较，迁移时按同一口径复刻，     */
+/* 二、旧代码宽松相等口径的复刻 */
+/* 旧模板/方法大量使用 `== 0`、`!= ''` 等宽松比较，迁移时按同一口径复刻， */
 /* 避免“顺手修正”导致接口参数或展示文案发生变化（接口契约零改动）。            */
 /* ------------------------------------------------------------------ */
 
@@ -130,7 +130,7 @@ export function isBlankLike(value: unknown): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/* 三、只读展示名称映射                                                  */
+/* 三、只读展示名称映射 */
 /* ------------------------------------------------------------------ */
 
 /** 性别名称（旧 JobApply.vue:663 `sex == 1 ? '男' : '女'`） */
@@ -190,7 +190,7 @@ export function resolveIsProjectFlag(projectId: unknown): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* 四、默认流程标题（defWfTitle）                                        */
+/* 四、默认流程标题（defWfTitle） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -224,7 +224,7 @@ export function buildRecruitApplyDefaultWfTitle(parts: {
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、详情回填合并（只覆盖表单已有键）                                    */
+/* 五、详情回填合并（只覆盖表单已有键） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -343,7 +343,7 @@ export function buildRecruitSavePayload(params: {
 }
 
 /* ------------------------------------------------------------------ */
-/* 七、保存/提交前必填校验                                               */
+/* 七、保存/提交前必填校验 */
 /* 旧代码走 validateForm + rules:'required'（validator.js:88-95、478-507）， */
 /* 口径为 null / undefined / '' 视为未填，取首个未填字段的 ruleTexts 提示。     */
 /* ------------------------------------------------------------------ */

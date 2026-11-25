@@ -1,6 +1,6 @@
 /**
  * 采购申请流程表单状态与流程动作编排（任务卡 T-0050）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - PurchaseApply.vue:263-327（表单模型）、:377-403（wfTitle 生成与 totalMoney 汇总）
  * - :446-462（init）、:483-505（详情回填）、:507-567（明细新增/修改/删除）
  * - :568-582（项目选择）、:661-678（载荷组装）、:680-734（提交校验与保存/提交）
@@ -119,7 +119,7 @@ export function usePurchaseApplyForm() {
     editRow.value !== null ? (osList.value[editRow.value] ?? null) : null
   )
 
-  /** 重算流程标题（旧 computed ok() :377-386 生成式，优先取申请人姓名防止审批人覆盖） */
+  /** 重算流程标题（复刻旧 computed ok() 生成式，优先取申请人姓名防止审批人覆盖） */
   function recalcWfTitle() {
     form.wfTitle = buildPurchaseTitle({
       userName: form.applyManName || authStore.userInfo?.userName || '',
@@ -129,7 +129,7 @@ export function usePurchaseApplyForm() {
     })
   }
 
-  // isProject 联动（复刻旧 computed ok() :377-386 副作用）：
+  // isProject 联动（复刻旧 computed ok() 副作用）：
   // 变为非 '1' 时清空 projectId/projectName 并重算 wfTitle；变为 '1' 不动作
   watch(
     () => form.isProject,

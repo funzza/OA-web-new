@@ -1,6 +1,5 @@
 /**
  * 自营项目月底资金使用计划申请表单状态与流程动作编排
- * 对照旧前端 FinMonthPlan.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -31,7 +30,7 @@ import {
 import { mergeDeclaredValues, toLegacyTimestamp } from '../utils/projectBidPure'
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
-/** 自营项目月底资金使用计划申请表模型（旧 FinMonthPlan.vue:246-370 data.form 扁平化） */
+/** 自营项目月底资金使用计划申请表模型 */
 export type FinMonthPlanFormModel = {
   wfInstId: string | number
   wfId: string | number

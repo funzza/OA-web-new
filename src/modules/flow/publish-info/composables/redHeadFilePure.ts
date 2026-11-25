@@ -1,12 +1,6 @@
 /**
  * 红头文件流程纯函数与计算逻辑
  * 对照旧前端（只读基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/publish_info/RedHeadFile.vue:553-561（defWfTitle）
- * - RedHeadFile.vue:376-382（infoTitle required 校验）
- * - RedHeadFile.vue:711-730（getWord 机关代字映射）
- * - RedHeadFile.vue:749-800,285-296（loadData / getAllOrgs 部门展平）
- * - RedHeadFile.vue:860-912（getNew 详情回填）
- * - RedHeadFile.vue:913-959（getUploadData 组装保存/提交载荷）
  * 落实：D15 六状态、D18 单文件 ≤400 行、接口契约零改动、LI-034 只读纯 HTML
  */
 
@@ -59,7 +53,7 @@ export function createInitialRedHeadForm(): PublishInfoFormModel {
 
 /**
  * 详情回填允许写入的 form 键集合
- * 对照旧 form 已定义键（RedHeadFile.vue:356-446）：旧以 `this.form[n] !== undefined`
+ * 对照旧 form 已定义键：旧以 `this.form[n] !== undefined`
  * 判断是否回填，此处显式列举等價键集合；不含 promPlatform / remark（旧 form 无此二键，
  * promPlatform 走 initSelPlatforms 解析、remark 不存储），亦不含显式处理的
  * applyMan/applyManName/fileInfos/orgs/showSelOrgs/receives。

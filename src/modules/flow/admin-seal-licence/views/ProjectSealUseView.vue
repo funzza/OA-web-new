@@ -59,7 +59,7 @@ const baseFields = computed<FlowFieldSchema[]>(() => [
   }
 ])
 
-// 申请信息区：是否与项目关联为下拉，项目两行仅 isProject==1 时渲染（旧 :91、:103）
+// 申请信息区：是否与项目关联为下拉，项目两行仅 isProject==1 时渲染
 const applyFields = computed<FlowFieldSchema[]>(() => {
   const fields: FlowFieldSchema[] = [
     { key: 'applyManName', label: '申请人', readonly: true },

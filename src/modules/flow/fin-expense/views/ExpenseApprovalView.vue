@@ -144,8 +144,7 @@
                 value-format="YYYY-MM"
                 :disabled="!flowState.isFormEdit"
                 :placeholder="flowState.isFormEdit ? '请选择付款所属月份' : ''"
-                style="width: 100%"
-                class="full-width"
+                class="oa-w-full full-width"
               />
             </div>
           </el-col>
@@ -172,11 +171,10 @@
           <el-col :xs="24" :sm="12">
             <div class="field-group">
               <label class="field-label required">收款单位账号</label>
-              <el-input
-                v-model="form.outAccount"
-                :readonly="!flowState.isFormEdit"
-                maxlength="30"
-              />
+              <el-input v-if="flowState.isFormEdit" v-model="form.outAccount" maxlength="30" />
+              <div v-else class="ro-val">
+                <OaSensitiveText :value="form.outAccount" type="bankCard" />
+              </div>
             </div>
           </el-col>
           <el-col :xs="24" :sm="12">
@@ -252,6 +250,7 @@ import { Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import FinExpenseBidProjectSelectDialog from '../components/shared/FinExpenseBidProjectSelectDialog.vue'
@@ -311,7 +310,7 @@ const progress = computed(() =>
   })
 )
 
-// 填表说明（旧 ExpenseApproval.vue:203-210 原样迁移）
+// 填表说明
 const instructions = [
   '社保——>各个公司；',
   '水电——>上传缴费通知单;',
@@ -335,6 +334,8 @@ defineExpose({ form })
 </script>
 
 <style scoped lang="scss">
+@use '../styles/fin-expense-form.scss';
+
 .expense-approval-view {
   width: 100%;
 }
@@ -347,78 +348,12 @@ defineExpose({ form })
   margin-bottom: 4px;
 }
 
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '* ';
-      color: var(--red);
-    }
-  }
-}
-
 .checkbox-field {
   margin-bottom: 12px;
 }
 
-.full-width,
-:deep(.el-date-editor.el-input) {
-  width: 100%;
-}
-
-.project-select-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  .project-select-input {
-    flex: 1;
-    min-width: 0;
-
-    &.is-clickable :deep(.el-input__wrapper),
-    &.is-clickable :deep(.el-input__inner) {
-      cursor: pointer;
-    }
-  }
-
-  .project-search-icon {
-    color: var(--muted);
-  }
-}
-
-.ro-val {
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: var(--radius-input);
-  background: var(--surface-2);
-  font-size: var(--font-size-small);
-  line-height: 1.5;
-  color: var(--readonly-text);
-  word-break: break-word;
-
-  &.is-empty {
-    color: var(--muted);
-  }
-}
-
 .expense-attaches {
   margin-top: 4px;
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
 }
 
 @media print {

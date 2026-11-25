@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * 用车申请流程视图组件
- * 对照旧前端：UseCarApply.vue（754 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：UseCarApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 依据：T-0050 分片 A、src/flow/ 流程表单公共框架（单份字段定义驱动编辑/只读多态）
- * 说明：importance 旧单选被注释（旧 :45-55）不展示；实际返回时间（endTime）旧代码无必填规则；
- * 车牌号只读态无车时展示“不限”（旧 :89-92）。
+ * 说明：importance 旧单选被注释不展示；实际返回时间（endTime）旧代码无必填规则；
+ * 车牌号只读态无车时展示“不限”。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -44,14 +44,14 @@ const {
 /** 展示层流程标题（收敛新建空段双下划线，提交载荷仍保留原 form.wfTitle） */
 const displayWfTitle = computed(() => formatWfTitleDisplay(form.wfTitle))
 
-/** 流程基础信息（旧 UseCarApply.vue:36-69） */
+/** 流程基础信息 */
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', type: 'text', span: 2, readonly: true },
   { key: 'applyManName', label: '申请人', readonly: true },
   { key: 'applyDate', label: '申请日期', readonly: true }
 ])
 
-/** 用车信息（旧 UseCarApply.vue:70-162） */
+/** 用车信息 */
 const carFields = computed<FlowFieldSchema[]>(() => [
   { key: 'useType', label: '申请用途', required: true, slotName: 'field-useType' },
   { key: 'carId', label: '车牌号', slotName: 'field-carId' },
@@ -148,7 +148,7 @@ defineExpose({ form, useTypeList, carList, actionController })
             v-model="form.useType"
             placeholder="请选择申请用途"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @change="handleUseTypeChange"
           >
             <el-option
@@ -165,7 +165,7 @@ defineExpose({ form, useTypeList, carList, actionController })
 
         <!-- 车牌号：编辑态可用车辆下拉，只读态回显车牌（无车展示“不限”） -->
         <template #field-carId>
-          <el-select v-model="form.carId" placeholder="请选择车牌号" clearable style="width: 100%">
+          <el-select v-model="form.carId" placeholder="请选择车牌号" clearable class="oa-w-full">
             <el-option
               v-for="item in carList"
               :key="item.carId"
@@ -185,7 +185,7 @@ defineExpose({ form, useTypeList, carList, actionController })
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="请选择出发时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
 
@@ -196,7 +196,7 @@ defineExpose({ form, useTypeList, carList, actionController })
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="预计返回时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
 
@@ -207,7 +207,7 @@ defineExpose({ form, useTypeList, carList, actionController })
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="请选择实际返回时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
       </FlowFieldGrid>
@@ -247,5 +247,9 @@ defineExpose({ form, useTypeList, carList, actionController })
       margin-bottom: 4px;
     }
   }
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 </style>

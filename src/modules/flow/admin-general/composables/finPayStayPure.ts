@@ -1,6 +1,6 @@
 /**
  * 行政请款与后勤住宿类流程表单纯函数（任务卡 T-0050 · 分片 C）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - src/views/flow/form/admin_office/FinancialInvitationApply.vue:823-869（载荷组装与提交校验）
  * - src/views/flow/form/admin_office/FinancialInvitationApply.vue:706-710,786-789（附件 fileType/attachType 补全）
  * - src/views/flow/form/admin_office/StateOutApply.vue:518-542（载荷组装）

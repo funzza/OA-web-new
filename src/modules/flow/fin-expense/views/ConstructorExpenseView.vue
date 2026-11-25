@@ -69,8 +69,7 @@
                 type="date"
                 value-format="YYYY-MM-DD"
                 placeholder=""
-                style="width: 100%"
-                class="full-width"
+                class="oa-w-full full-width"
               />
               <el-input v-else :model-value="form.hiringDate" readonly />
             </div>
@@ -84,7 +83,10 @@
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label required">银行账号</label>
-              <el-input v-model="form.account" :readonly="!flowState.isFormEdit" />
+              <el-input v-if="flowState.isFormEdit" v-model="form.account" />
+              <div v-else class="ro-val">
+                <OaSensitiveText :value="form.account" type="bankCard" />
+              </div>
             </div>
           </el-col>
         </el-row>
@@ -138,6 +140,7 @@ import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import {
@@ -201,46 +204,18 @@ defineExpose({ form })
 </script>
 
 <style scoped lang="scss">
+@use '../styles/fin-expense-form.scss';
+
 .constructor-expense-view {
   width: 100%;
 }
 
-.form-row {
-  margin-bottom: 8px;
-}
-
 .field-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   margin-bottom: 12px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '*';
-      color: var(--red);
-      margin-right: 4px;
-    }
-  }
-}
-
-.full-width,
-:deep(.el-date-editor.el-input) {
-  width: 100%;
 }
 
 .constructor-attaches {
   margin-top: 4px;
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
 }
 
 @media print {

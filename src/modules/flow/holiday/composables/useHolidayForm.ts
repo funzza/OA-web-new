@@ -1,7 +1,6 @@
 /**
  * 请假申请表单状态与流程动作编排
- * 对照旧前端：HolidayApply.vue:337-400,534-615,1067-1166,1279-1435
- * 落实决策：LI-059（isInitializing 守卫替代缺陷轮询锁）、单文件 ≤ 400 行
+ * 落实决策：LI-059（isInitializing 守卫替代缺陷轮询锁）
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'
@@ -14,13 +13,6 @@ import {
   submitHolidayApi,
   getThisYearFestivalsApi,
   getThisYearWeekendWorkDaysApi,
-  getAnnualVacationResidueApi,
-  getAwardVacationResidueApi,
-  getWorkVacationResidueApi,
-  getExpatriateVacationResidueApi,
-  getMonthlyVacationResidueApi,
-  getStaffInfoDetailApi,
-  getOrgInfoApi,
   getDictValuesApi,
   type UploadedFileItem
 } from '@/api'
@@ -34,7 +26,6 @@ import {
   createDefaultHolidayForm,
   formatHolidayDateStr,
   type HolidayFormData,
-  type VacationResidues,
   type HolidayTypeOption
 } from '../types'
 import {
@@ -55,6 +46,7 @@ import {
   validateEndHourChange,
   validateHolidayForm
 } from './useHolidayCalc'
+import { useHolidayResidues } from './useHolidayResidues'
 
 export function useHolidayForm() {
   const route = useRoute()
@@ -70,15 +62,8 @@ export function useHolidayForm() {
   const workDays = ref<string[]>([])
   const clockTimeOptions = buildClockTimeOptions()
 
-  const residues = reactive<VacationResidues>({
-    annual: 0,
-    award: 0,
-    work: 0,
-    expatriate: 0,
-    monthly: 0
-  })
-  const haveAnnualVacation = ref<number | string>(1)
-  const orgType = ref<number | string | null>(null)
+  const { residues, haveAnnualVacation, orgType, resetResidues, loadResiduesAndOrg } =
+    useHolidayResidues()
 
   const form = reactive<HolidayFormData>(
     createDefaultHolidayForm(
@@ -242,55 +227,11 @@ export function useHolidayForm() {
     () => recalculateDays()
   )
 
-  async function loadResiduesAndOrg(
-    currentOrgId?: string | number,
-    currentStaffId?: string | number
-  ) {
-    const oId = currentOrgId || form.orgId
-    const sId = currentStaffId || authStore.userInfo?.staffId
-    if (oId) {
-      getOrgInfoApi(oId)
-        .then((r) => {
-          orgType.value = (r as { type?: number | string })?.type ?? null
-        })
-        .catch(() => {})
-    }
-    if (sId) {
-      getStaffInfoDetailApi({ staffId: sId })
-        .then((r) => {
-          haveAnnualVacation.value = r?.haveAnnualVacation ?? 1
-        })
-        .catch(() => {})
-    }
-
-    try {
-      const q = { wfInstId: form.wfInstId }
-      const [ann, awd, wrk, exp, mon] = await Promise.all([
-        getAnnualVacationResidueApi(q).catch(() => 0),
-        getAwardVacationResidueApi(q).catch(() => 0),
-        getWorkVacationResidueApi(q).catch(() => 0),
-        getExpatriateVacationResidueApi(q).catch(() => 0),
-        getMonthlyVacationResidueApi(q).catch(() => 0)
-      ])
-      Object.assign(residues, {
-        annual: Number(ann) || 0,
-        award: Number(awd) || 0,
-        work: Number(wrk) || 0,
-        expatriate: Number(exp) || 0,
-        monthly: Number(mon) || 0
-      })
-    } catch {
-      // 余额拉取失败保持默认 0
-    }
-  }
-
   function resetFormState() {
     switchType.value = 1
     opinion.value = ''
     attachs.value = []
-    haveAnnualVacation.value = 1
-    orgType.value = null
-    Object.assign(residues, { annual: 0, award: 0, work: 0, expatriate: 0, monthly: 0 })
+    resetResidues()
     Object.assign(
       form,
       createDefaultHolidayForm(
@@ -328,7 +269,11 @@ export function useHolidayForm() {
         })
 
         if (isFormEdit.value) {
-          await loadResiduesAndOrg(authStore.userInfo?.orgId, authStore.userInfo?.staffId)
+          await loadResiduesAndOrg({
+            wfInstId: form.wfInstId,
+            orgId: authStore.userInfo?.orgId || form.orgId,
+            staffId: authStore.userInfo?.staffId
+          })
         }
       } else {
         const u = authStore.userInfo
@@ -341,7 +286,11 @@ export function useHolidayForm() {
         form.wfTitle = ''
         form.wfId = (route.query.wfId as string) || null
 
-        await loadResiduesAndOrg(u?.orgId, u?.staffId)
+        await loadResiduesAndOrg({
+          wfInstId: form.wfInstId,
+          orgId: u?.orgId || form.orgId,
+          staffId: u?.staffId
+        })
       }
     } finally {
       isInitializing.value = false

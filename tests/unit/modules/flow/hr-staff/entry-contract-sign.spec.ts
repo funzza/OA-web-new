@@ -3,6 +3,10 @@ import type { ComponentPublicInstance } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import StaffEntryApplyView from '@/modules/flow/hr-staff/views/StaffEntryApplyView.vue'
 import StaffContractSignApplyView from '@/modules/flow/hr-staff/views/StaffContractSignApplyView.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
@@ -44,8 +48,7 @@ vi.mock('vue-router', () => ({
 }))
 
 afterEach(() => {
-  // 清理全局桩（window.open 等），避免跨用例残留
-  vi.unstubAllGlobals()
+  resetPlatformAdaptersForTest()
 })
 
 /** 构造一份通过全部必填校验的员工入职表单 */
@@ -406,7 +409,7 @@ describe('员工入职流程视图组件 (StaffEntryApplyView.vue)', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
-    vi.stubGlobal('open', vi.fn())
+    setupPlatformTestSpies()
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()
@@ -773,7 +776,7 @@ describe('员工合同签署流程视图组件 (StaffContractSignApplyView.vue)'
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
-    vi.stubGlobal('open', vi.fn())
+    setupPlatformTestSpies()
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
     const authStore = useAuthStore()

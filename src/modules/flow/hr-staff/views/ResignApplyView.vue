@@ -27,7 +27,7 @@
     @cancel="handleCancel"
     @print="handlePrint"
   >
-    <!-- 旧第 4 个页签「交接表」入口（旧 :13），新框架以表单区内区块呈现 -->
+    <!-- 旧第 4 个页签「交接表」入口，新框架以表单区内区块呈现 -->
     <template #action-extra>
       <el-button size="small" class="btn-handover-summary" @click="showHandoverSummary">
         交接汇总
@@ -82,7 +82,7 @@
             value-format="YYYY-MM-DD"
             clearable
             placeholder="入职日期"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
 
@@ -93,7 +93,7 @@
             value-format="YYYY-MM-DD"
             clearable
             placeholder="预计离职日期"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
 
@@ -110,7 +110,11 @@
 
         <template #field-haveCertificate>
           <div class="certificate-cell">
-            <el-select v-model="form.haveCertificate" placeholder="请选择" style="width: 150px">
+            <el-select
+              v-model="form.haveCertificate"
+              placeholder="请选择"
+              class="certificate-select"
+            >
               <el-option label="请选择" value="" />
               <el-option label="是" value="1" />
               <el-option label="否" value="0" />
@@ -136,7 +140,7 @@
       </div>
     </FlowSection>
 
-    <!-- 区块：在公司注册的证照信息（旧 :178-195） -->
+    <!-- 区块：在公司注册的证照信息 -->
     <FlowSection
       v-if="licences.length > 0"
       id="section-licences"
@@ -153,7 +157,7 @@
       />
     </FlowSection>
 
-    <!-- 区块：《离职申请表》附件（旧 :157-175） -->
+    <!-- 区块：《离职申请表》附件 -->
     <FlowSection
       id="section-attach"
       :number="sectionNumberOf('section-attach')"
@@ -207,63 +211,24 @@
   />
 
   <!-- 6 个审批环节交接弹窗 -->
-  <CertExchangeDialog
-    v-model:visible="certExchangeVisible"
-    :title="HANDOVER_TACHE_MAP.CertExchange.dialogTitle"
-    :form="exchangeForms.certExchangeForm"
-    @change="(key, value) => onExchangeFieldChange('certExchangeForm', key, value)"
-    @confirm="confirmHandover('certExchangeForm')"
-    @cancel="certExchangeVisible = false"
-  />
-  <CertFeeExchangeDialog
-    v-model:visible="certFeeExchangeVisible"
-    :title="HANDOVER_TACHE_MAP.CertFeeExchange.dialogTitle"
-    :form="exchangeForms.certFeeExchangeForm"
-    :cert-form="exchangeForms.certExchangeForm"
-    @change="(key, value) => onExchangeFieldChange('certFeeExchangeForm', key, value)"
-    @confirm="confirmHandover('certFeeExchangeForm')"
-    @cancel="certFeeExchangeVisible = false"
-  />
-  <DeptExchangeDialog
-    v-model:visible="deptExchangeVisible"
-    :title="HANDOVER_TACHE_MAP.DeptExchange.dialogTitle"
-    :form="exchangeForms.deptExchangeForm"
-    @change="(key, value) => onExchangeFieldChange('deptExchangeForm', key, value)"
-    @confirm="confirmHandover('deptExchangeForm')"
-    @cancel="deptExchangeVisible = false"
-  />
-  <AdminExchangeDialog
-    v-model:visible="adminExchangeVisible"
-    :title="HANDOVER_TACHE_MAP.AdminExchange.dialogTitle"
-    :form="exchangeForms.adminExchangeForm"
-    @change="(key, value) => onExchangeFieldChange('adminExchangeForm', key, value)"
-    @confirm="confirmHandover('adminExchangeForm')"
-    @cancel="adminExchangeVisible = false"
-  />
-  <FinanceExchangeDialog
-    v-model:visible="financeExchangeVisible"
-    :title="HANDOVER_TACHE_MAP.FinanceExchange.dialogTitle"
-    :form="exchangeForms.financeExchangeForm"
-    @change="(key, value) => onExchangeFieldChange('financeExchangeForm', key, value)"
-    @confirm="confirmHandover('financeExchangeForm')"
-    @cancel="financeExchangeVisible = false"
-  />
-  <HrExchangeDialog
-    v-model:visible="hrExchangeVisible"
-    :title="HANDOVER_TACHE_MAP.HRExchange.dialogTitle"
-    :form="exchangeForms.hrExchangeForm"
-    @change="(key, value) => onExchangeFieldChange('hrExchangeForm', key, value)"
-    @confirm="confirmHandover('hrExchangeForm')"
-    @cancel="hrExchangeVisible = false"
+  <ResignHandoverDialogs
+    v-model:cert-visible="certExchangeVisible"
+    v-model:cert-fee-visible="certFeeExchangeVisible"
+    v-model:dept-visible="deptExchangeVisible"
+    v-model:admin-visible="adminExchangeVisible"
+    v-model:finance-visible="financeExchangeVisible"
+    v-model:hr-visible="hrExchangeVisible"
+    :exchange-forms="exchangeForms"
+    @change="onExchangeFieldChange"
+    @confirm="confirmHandover"
   />
 </template>
 
 <script setup lang="ts">
 /**
  * 离职申请流程视图（/flow/resignApply）
- * 对照旧前端 ResignApply.vue（1700 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * 拆分：视图仅做布局与接线；状态 / 联动 / 校验 / 载荷在 useResignApplyForm 与 resignPure；
- * 6 个交接弹窗、证照表格、证照选择、附件上传、交接汇总各自独立子组件（单文件 ≤ 400 行）
+ * 视图仅做布局与接线；状态/联动/校验/载荷在 useResignApplyForm 与 resignPure，
+ * 6 个审批环节交接弹窗由 ResignHandoverDialogs 聚合承载。
  */
 
 import { computed } from 'vue'
@@ -271,18 +236,13 @@ import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import ProjectSelectDialog from '../components/ProjectSelectDialog.vue'
-import CertExchangeDialog from '../components/resign/CertExchangeDialog.vue'
-import CertFeeExchangeDialog from '../components/resign/CertFeeExchangeDialog.vue'
-import DeptExchangeDialog from '../components/resign/DeptExchangeDialog.vue'
-import AdminExchangeDialog from '../components/resign/AdminExchangeDialog.vue'
-import FinanceExchangeDialog from '../components/resign/FinanceExchangeDialog.vue'
-import HrExchangeDialog from '../components/resign/HrExchangeDialog.vue'
+import ResignHandoverDialogs from '../components/resign/ResignHandoverDialogs.vue'
 import ResignLicenceTable from '../components/resign/ResignLicenceTable.vue'
 import ResignLicenceSelectDialog from '../components/resign/ResignLicenceSelectDialog.vue'
 import ResignAttachUpload from '../components/resign/ResignAttachUpload.vue'
 import HandoverSummarySection from '../components/resign/HandoverSummarySection.vue'
 import { buildResignBaseFields, formatDisplayWfTitle } from '../composables/hrStaffProgress'
-import { HANDOVER_TACHE_MAP, isOtherDimissionType } from '../composables/resignPure'
+import { isOtherDimissionType } from '../composables/resignPure'
 import { useResignApplyForm } from '../composables/useResignApplyForm'
 import { HR_STAFF_DIMISSION_TYPE_OPTIONS } from '../types'
 
@@ -388,6 +348,11 @@ defineExpose({
   gap: 10px;
 }
 
+.certificate-select {
+  width: 150px;
+  max-width: 100%;
+}
+
 .other-type-row {
   margin-top: 14px;
 
@@ -409,5 +374,9 @@ defineExpose({
   font-size: var(--font-size-small);
   color: var(--muted);
   line-height: 1.8;
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 </style>

@@ -37,7 +37,7 @@ import {
 } from './sealCommon'
 import { hasNonEmptyValue, resolveSealLicenceSaveHint } from './formProgress'
 
-/** 用表说明 5 条固定文案（旧 ContractCachetApply.vue:164-172） */
+/** 用表说明 5 条固定文案 */
 export const CONTRACT_CACHET_INSTRUCTIONS: readonly string[] = [
   '此表作为公司项目需要以公司或公司项目经理部名义对外签约用章的审批备案专用表格；',
   '由项目承包人本人签字确认并附上完整定稿合同，按实际流程的紧后步骤报给项目派驻人或分公司或公司工程部；',
@@ -84,7 +84,7 @@ export function useContractCachetForm() {
     onNavigateBack: () => router.back()
   })
 
-  /* ---------------- 标题与范本后缀（旧 :387-394） ---------------- */
+  /* ---------------- 标题与范本后缀 ---------------- */
 
   const remarkTitle = computed(() => buildContractCachetRemarkTitle(route.query.branch))
 
@@ -179,7 +179,7 @@ export function useContractCachetForm() {
     return resolveSealLicenceSaveHint(flowState.value, missingLabels)
   })
 
-  /* ---------------- 初始化与详情回填（旧 :448-515） ---------------- */
+  /* ---------------- 初始化与详情回填 ---------------- */
 
   async function initForm() {
     const instId = route.query.wfInstId
@@ -221,7 +221,7 @@ export function useContractCachetForm() {
     form.projectPrice = (project.contractPrice as string | number) ?? ''
   }
 
-  /* ---------------- 保存 / 提交（旧 :589-682） ---------------- */
+  /* ---------------- 保存 / 提交 ---------------- */
 
   /** 旧 ok 计算在渲染期即回写 wfTitle，此处提交 / 校验前统一重算 */
   function syncWfTitle() {

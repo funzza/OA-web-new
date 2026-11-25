@@ -1,9 +1,8 @@
 /**
  * 红头文件流程表单主编排组合式函数
  * 对照旧前端（只读基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/publish_info/RedHeadFile.vue（1326 行）
  * 单份定义驱动 6 状态多态；承接发文字号生成、模板加载、机关代字、发布范围选择与保存/提交/调度。
- * 不复刻死代码：pageMod 选择模板（:687,694-701）与 doSaveTpl/onTplOk 存为模板（:731-748）。
+ * 不复刻死代码：pageMod 选择模板与 doSaveTpl/onTplOk 存为模板。
  */
 
 import { ref, reactive, computed, onMounted, watch } from 'vue'
@@ -20,7 +19,8 @@ import {
   submitPublishInfoApi,
   generateFullWordApi
 } from '@/api/flow/publish-info'
-import { buildFileUrlById } from '@/api/file-url'
+import { openProtectedFilePreview } from '@/core/platform'
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import type { UploadedFileItem } from '@/api/file'
 import type { StaffItem } from '@/api/staff'
 import {
@@ -113,10 +113,7 @@ export function useRedHeadFileForm() {
 
   /** 新建默认日期 YYYY-MM-DD */
   function today(): string {
-    const now = new Date()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    return `${now.getFullYear()}-${month}-${day}`
+    return formatDateYmd(new Date())
   }
 
   /** 加载机构树；新建态默认全选发布范围（旧 loadData :749-800 / doDefaultSelectAllOrg :784-800） */
@@ -166,7 +163,7 @@ export function useRedHeadFileForm() {
     try {
       const res = await getPublishInfoApi(String(wfInstId))
       const info = res?.info || {}
-      // 先 wfBaseMsg 后 info，仅回填已存在键（旧 :869-878）
+      // 先 wfBaseMsg 后 info，仅回填已存在键
       mergeBackfillKeys(form, res?.wfBaseMsg)
       mergeBackfillKeys(form, info)
 
@@ -271,12 +268,13 @@ export function useRedHeadFileForm() {
     form.receives?.splice(index, 1)
   }
 
-  /** 模板文件下载（旧 onDownload :1189-1191 util.downLoadFile） */
-  function downloadTemplateFile(item: UploadedFileItem) {
-    const url = buildFileUrlById(item.fileId, authStore.token ?? null)
-    if (typeof window !== 'undefined' && url) {
-      window.open(url, '_blank')
-    }
+  /** 模板文件下载（收口至平台受保护文件通道，闭环 SEC-007） */
+  async function downloadTemplateFile(item: UploadedFileItem) {
+    await openProtectedFilePreview({
+      fileId: item.fileId,
+      fileName: item.fileName,
+      mode: 'download'
+    })
   }
 
   /** 生成发文字号（旧 generateFullWord :1258-1265；后端无数据体，空值保护不更新 fullWord） */
@@ -310,7 +308,7 @@ export function useRedHeadFileForm() {
 
   /** 办理态发布（旧 onFinishProc :1109-1155） */
   const handleFinishProc = async () => {
-    // 申请人重办分支：不校验意见，先提交后调度（旧 :1115-1121）
+    // 申请人重办分支：不校验意见，先提交后调度
     if (isReOperation.value) {
       actionController.submitting.value = true
       try {
@@ -318,7 +316,7 @@ export function useRedHeadFileForm() {
         await finishTaskApi({
           taskId: String(route.query.taskId ?? ''),
           note: opinion.value,
-          // 旧此分支不走选人，oprateParam.nextStaffId 恒为 undefined（RedHeadFile.vue:1115-1121）
+          // 旧此分支不走选人，oprateParam.nextStaffId 恒为 undefined
           nextStaffId: form.nextStaffId || undefined
         })
         ElMessage.success('提交成功！')
@@ -331,7 +329,7 @@ export function useRedHeadFileForm() {
       return
     }
 
-    // 常规审批分支（旧 :1137-1151）
+    // 常规审批分支
     await actionController.finishProcess({
       taskId: route.query.taskId as string,
       wfId: form.wfId,

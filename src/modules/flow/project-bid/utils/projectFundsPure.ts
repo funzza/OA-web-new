@@ -1,20 +1,15 @@
 /**
- * 工程项目资金与合同担保 4 表单纯函数（任务卡 T-0051 · Subagent C 分片）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/common/js/utils/validator.js:40（is_phone 正则）、:84-86（is_positive）、
- *   :88-95（required）、:478-507（validateForm 按字段声明顺序取首个未通过字段）
- * - src/common/js/utils/util.js:117-141（format 展示侧）、:172-175（formatTimeStamp 提交侧）
- * - ProjectPayApply.vue:739-756、ProjectFundsApply.vue:840-864、FinMonthPlan.vue:640-658、
- *   ProjectContractApply.vue:923-946（initformInfo 保存/提交载荷构造）
+ * 工程项目资金与合同担保 4 表单纯函数
+ * 涵盖手机号校验、按字段声明顺序取首个未通过字段的表单校验、月度展示格式化及 4 表单规则表。
  * 全部为无副作用纯函数，供 4 个 composable 复用并便于单测。
  */
 
 import { formatDateText, isPositiveNumber, isRequiredFilled } from './projectBidPure'
 
-/** 旧 validator.js:40 is_phone 手机号正则（原样保留） */
+/** 手机号校验正则（原样保留） */
 const LEGACY_PHONE_REG = /^((\+?[0-9]{1,4})|(\(\+86\)))?(13|14|15|16|17|18|19)\d{9}$/
 
-/** 旧 validator.js:68-71 is_phone 语义 */
+/** 手机号格式校验（is_phone 口径） */
 export function isLegacyPhone(value: unknown): boolean {
   const text = value === null || value === undefined ? '' : String(value)
   return LEGACY_PHONE_REG.test(text)
@@ -37,7 +32,7 @@ export interface ProjectBidFieldRule {
 /**
  * 旧 validateForm 提交侧校验语义：
  * 按字段声明顺序（旧 data.form 插入顺序）返回首个未通过字段的提示文案；
- * 空值只触发 required，非空值才触发 is_positive / is_phone（旧 validator.js:233-249）。
+ * 空值只触发 required，非空值才触发 is_positive / is_phone。
  */
 export function validateProjectBidForm(
   rules: ProjectBidFieldRule[],
@@ -75,7 +70,7 @@ export function formatMonthText(value: unknown): string {
 
 /**
  * 自营项目月底资金计划默认流程标题
- * 旧 FinMonthPlan.vue:452：userName + '_' + projectName + '自营项目月度资金计划使用申请表'
+ * 自营项目月度资金计划使用申请表'
  * （后缀前无下划线，与其余表单不同，原样保留）
  */
 export function buildFinMonthWfTitle(applyManName: unknown, projectName: unknown): string {
@@ -90,7 +85,7 @@ export function buildFinMonthWfTitle(applyManName: unknown, projectName: unknown
  * wfTitle 旧代码由 ok computed 每次渲染自动生成、恒非空，不参与提交校验，故均不列入。
  */
 
-/** 工程款支付申请（旧 ProjectPayApply.vue:361-458） */
+/** 工程款支付申请 */
 export const PROJECT_PAY_RULES: ProjectBidFieldRule[] = [
   { key: 'oldPrice', required: true, positive: true, message: '原合同价格必须为有效数字' },
   { key: 'newPrice', required: true, positive: true, message: '现变更后总价必须为有效数字' },
@@ -107,7 +102,7 @@ export const PROJECT_PAY_RULES: ProjectBidFieldRule[] = [
   { key: 'bankAccount', required: true, message: '银行账号不能为空' }
 ]
 
-/** 工程项目请款申请（旧 ProjectFundsApply.vue:356-521） */
+/** 工程项目请款申请 */
 export const PROJECT_FUNDS_RULES: ProjectBidFieldRule[] = [
   { key: 'applyManName', required: true, message: '申请人不能为空' },
   { key: 'fundManName', required: true, message: '请款人不能为空' },
@@ -140,7 +135,7 @@ export const PROJECT_FUNDS_RULES: ProjectBidFieldRule[] = [
   { key: 'useDesc', required: true, message: '本次款项用途说明不能为空' }
 ]
 
-/** 自营项目月底资金使用计划申请表（旧 FinMonthPlan.vue:262-369） */
+/** 自营项目月底资金使用计划申请表 */
 export const FIN_MONTH_RULES: ProjectBidFieldRule[] = [
   { key: 'applyMonth', required: true, message: '申请月度不能为空' },
   { key: 'projectName', required: true, message: '项目不能为空' },
@@ -176,7 +171,7 @@ export const FIN_MONTH_RULES: ProjectBidFieldRule[] = [
   }
 ]
 
-/** 项目合同担保申请（旧 ProjectContractApply.vue:440-638） */
+/** 项目合同担保申请 */
 export const PROJECT_CONTRACT_RULES: ProjectBidFieldRule[] = [
   { key: 'projectName', required: true, message: '项目不能为空' },
   { key: 'projectAddress', required: true, message: '项目所在地不能为空' },

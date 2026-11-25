@@ -2,7 +2,6 @@
 /**
  * 红头文件流程表单组件
  * 对照旧前端（只读基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/publish_info/RedHeadFile.vue（1326 行）
  * 由 useRedHeadFileForm 编排，FlowShell 驱动三页签 + 动作栏；
  * 落实 LI-034：红头文件发布规范只读态纯 HTML + Quill 兼容 CSS，不复刻旧 :readonly 失效 bug。
  */
@@ -190,7 +189,7 @@ defineExpose({
             v-model="form.wordId"
             placeholder="请选择机关代字"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @change="handleWordChange"
           >
             <el-option

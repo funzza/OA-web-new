@@ -1,12 +1,7 @@
 /**
  * 离职申请表单状态、联动与流程动作编排
- * 对照旧前端 ResignApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - 新建 / 详情初始化：:1022-1051、:1089-1131
- * - 交接入口与证书费用预填：:1395-1442
- * - 6 个交接保存与完整性校验：:1567-1655
- * - 交接汇总回填：:1661-1693
- * - 保存 / 提交：:1191-1348
- * 状态机、wfBaseMsg 组装与审批动作编排统一走 useHrStaffFlowBase（共享地基，只读复用）。
+ * 状态机、wfBaseMsg 组装与审批动作编排统一走 useHrStaffFlowBase；
+ * 6 个审批环节交接弹窗与交接汇总抽离至 useResignHandover。
  */
 
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -16,35 +11,22 @@ import {
   getResignApplyInfoApi,
   saveResignApplyApi,
   submitResignApplyApi,
-  getCertExchangeApi,
-  saveCertExchangeApi,
-  saveCertFeeExchangeApi,
-  saveDeptExchangeApi,
-  saveAdminExchangeApi,
-  saveFinanceExchangeApi,
-  saveHrExchangeApi,
-  getHandoverResApi,
   getProjectFormInfoForHrStaffApi,
   type ResignApplyDetailResponse
 } from '@/api/flow/hr-staff'
 import type { UploadedFileItem } from '@/api/file'
 import { computeResignApplyProgress, normalizeImportanceValue } from './hrStaffProgress'
 import { useHrStaffFlowBase, extractSavedWfInstId } from './useHrStaffFlowBase'
+import { useResignHandover } from './useResignHandover'
 import {
-  applyHandoverSummary,
   buildResignDefWfTitle,
   buildResignSavePayload,
   checkResignBeforeSave,
   checkResignBeforeSubmit,
-  createResignExchangeForms,
   createResignForm,
-  getHandoverTacheMeta,
   isHandoverTacheCode,
   mapHaveCertificateName,
   mergeSelectedLicences,
-  validateHandoverRes,
-  type ResignExchangeFormKey,
-  type ResignExchangeForms,
   type ResignFormModel
 } from './resignPure'
 import {
@@ -56,7 +38,7 @@ import {
   type HrStaffProjectItem
 } from '../types'
 
-/** 把详情响应的单附件规整为单对象（旧代码直接赋 fileInfo，可能为数组，见汇报） */
+/** 把详情响应的单附件规整为单对象（兼容后端偶发返回数组形态） */
 type ResignFileInfo = ResignApplyDetailResponse['fileInfo']
 
 function normalizeAttach(fileInfo: ResignFileInfo): UploadedFileItem | null {
@@ -67,21 +49,19 @@ function normalizeAttach(fileInfo: ResignFileInfo): UploadedFileItem | null {
 
 export function useResignApplyForm() {
   const form = reactive<ResignFormModel>(createResignForm())
-  const exchangeForms = reactive<ResignExchangeForms>(createResignExchangeForms())
   const licences = ref<HrStaffLicenceRow[]>([])
   const attach = ref<UploadedFileItem | null>(null)
-
-  const certExchangeVisible = ref(false)
-  const certFeeExchangeVisible = ref(false)
-  const deptExchangeVisible = ref(false)
-  const adminExchangeVisible = ref(false)
-  const financeExchangeVisible = ref(false)
-  const hrExchangeVisible = ref(false)
   const licenceSelectVisible = ref(false)
   const projectSelectVisible = ref(false)
-  const handoverSummaryVisible = ref(false)
 
   const base = useHrStaffFlowBase(form)
+  const handover = useResignHandover({
+    form,
+    opinion: base.opinion,
+    tacheCode: base.tacheCode,
+    handleFinishProc: base.handleFinishProc
+  })
+
   const isFormEdit = computed(() => base.flowState.value.isFormEdit)
   const isHandOver = computed(() => isHandoverTacheCode(base.tacheCode.value))
   const showCertificateRow = computed(
@@ -100,7 +80,7 @@ export function useResignApplyForm() {
       pushSection('section-licences', '在公司注册的证照信息', '发起人在公司注册的证照清单')
     }
     pushSection('section-attach', '离职申请表', '请上传《离职申请表》附件')
-    if (handoverSummaryVisible.value) {
+    if (handover.handoverSummaryVisible.value) {
       pushSection('section-handover', '交接汇总', '各部门交接结果（只读）')
     }
     return list
@@ -112,14 +92,14 @@ export function useResignApplyForm() {
       showCertificateRow: showCertificateRow.value,
       licences: licences.value,
       attach: attach.value,
-      handoverSummaryVisible: handoverSummaryVisible.value,
+      handoverSummaryVisible: handover.handoverSummaryVisible.value,
       state: base.flowState.value
     })
   )
   const sectionStatus = computed(() => progressState.value.sectionStatus)
   const saveHint = computed(() => progressState.value.saveHint)
 
-  // 旧 ok 计算属性的副作用：haveCertificate === '0' 时清空证照（旧 :932-938）
+  // haveCertificate === '0' 时清空证照清单
   watch(
     () => form.haveCertificate,
     (val) => {
@@ -144,7 +124,6 @@ export function useResignApplyForm() {
       ...item,
       expiration: formatDateText(item.expiration)
     }))
-    // 旧 ok 计算属性副作用：haveCertificate === '0' 时证照不入表（旧 :932-938）
     if (form.haveCertificate === '0') licences.value = []
     form.applyDate = formatDateText(form.applyDate)
     form.hireDate = formatDateText(form.hireDate)
@@ -162,13 +141,11 @@ export function useResignApplyForm() {
 
   function resetFormState() {
     Object.assign(form, createResignForm())
-    Object.assign(exchangeForms, createResignExchangeForms())
+    handover.resetHandoverState()
     licences.value = []
     attach.value = null
-    closeHandoverDialogs()
     licenceSelectVisible.value = false
     projectSelectVisible.value = false
-    handoverSummaryVisible.value = false
     base.resetBaseState()
   }
 
@@ -185,7 +162,7 @@ export function useResignApplyForm() {
       return
     }
     base.fillCreateDefaults()
-    // 共享基座 fillCreateDefaults 未回填所在岗位（旧 :1038），本地补齐供 defWfTitle 使用
+    // 共享基座 fillCreateDefaults 未回填所在岗位，本地补齐供 defWfTitle 使用
     form.stationName = base.currentStationName.value
   }
 
@@ -203,113 +180,8 @@ export function useResignApplyForm() {
 
   onMounted(init)
 
-  function closeHandoverDialogs() {
-    certExchangeVisible.value = false
-    certFeeExchangeVisible.value = false
-    deptExchangeVisible.value = false
-    adminExchangeVisible.value = false
-    financeExchangeVisible.value = false
-    hrExchangeVisible.value = false
-  }
-
-  function openHandoverDialog(formKey: ResignExchangeFormKey) {
-    certExchangeVisible.value = formKey === 'certExchangeForm'
-    certFeeExchangeVisible.value = formKey === 'certFeeExchangeForm'
-    deptExchangeVisible.value = formKey === 'deptExchangeForm'
-    adminExchangeVisible.value = formKey === 'adminExchangeForm'
-    financeExchangeVisible.value = formKey === 'financeExchangeForm'
-    hrExchangeVisible.value = formKey === 'hrExchangeForm'
-  }
-
-  // 交接入口（旧 onHandOver :1395-1431）
-  function onHandOver() {
-    if (!base.opinion.value.trim()) {
-      ElMessage.warning('请填写您的审批意见或建议')
-      return
-    }
-    const meta = getHandoverTacheMeta(base.tacheCode.value)
-    if (!meta) return
-    if (meta.formKey === 'certFeeExchangeForm') {
-      void prefillCertExchange()
-      return
-    }
-    openHandoverDialog(meta.formKey)
-  }
-
-  // 证书费用环节先拉取三类证书交接情况预填（旧 certFeeExchangeModalShow :1433-1442）
-  async function prefillCertExchange() {
-    certFeeExchangeVisible.value = true
-    try {
-      const res = await getCertExchangeApi(form.handoverId)
-      exchangeForms.certExchangeForm.professionalCertificatesEntry =
-        res.professionalCertificatesEntry ?? ''
-      exchangeForms.certExchangeForm.jobTitleCertificatesEntry = res.jobTitleCertificatesEntry ?? ''
-      exchangeForms.certExchangeForm.functionalDepartmentCertificatesEntry =
-        res.functionalDepartmentCertificatesEntry ?? ''
-    } catch {
-      // 预填失败时保留原值，交由用户手动填写
-    }
-  }
-
-  function callHandoverSaveApi(formKey: ResignExchangeFormKey): Promise<unknown> {
-    const handoverId = form.handoverId
-    switch (formKey) {
-      case 'certExchangeForm':
-        return saveCertExchangeApi({ ...exchangeForms.certExchangeForm, handoverId })
-      case 'certFeeExchangeForm':
-        return saveCertFeeExchangeApi({ ...exchangeForms.certFeeExchangeForm, handoverId })
-      case 'deptExchangeForm':
-        return saveDeptExchangeApi({ ...exchangeForms.deptExchangeForm, handoverId })
-      case 'adminExchangeForm':
-        return saveAdminExchangeApi({ ...exchangeForms.adminExchangeForm, handoverId })
-      case 'financeExchangeForm':
-        return saveFinanceExchangeApi({ ...exchangeForms.financeExchangeForm, handoverId })
-      case 'hrExchangeForm':
-        return saveHrExchangeApi({ ...exchangeForms.hrExchangeForm, handoverId })
-    }
-  }
-
-  // 交接保存：组装表单 + handoverId → 完整性校验 → 保存 → 调度提交（旧 :1567-1646）
-  async function confirmHandover(formKey: ResignExchangeFormKey) {
-    const payload = {
-      ...exchangeForms[formKey],
-      handoverId: form.handoverId
-    }
-    if (!validateHandoverRes(payload)) {
-      ElMessage.warning('请完整填写交接相关信息')
-      return
-    }
-    closeHandoverDialogs()
-    try {
-      await callHandoverSaveApi(formKey)
-    } catch {
-      // 保存失败不进入调度提交
-      return
-    }
-    await base.handleFinishProc()
-  }
-
-  function onExchangeFieldChange(formKey: ResignExchangeFormKey, key: string, value: string) {
-    const target = exchangeForms[formKey]
-    if (key in target) {
-      Reflect.set(target, key, value)
-    }
-  }
-
-  // 交接汇总（旧 onHandoverResShow :1661-1693；旧为第 4 页签，新框架改为表单区内区块）
-  async function showHandoverSummary() {
-    handoverSummaryVisible.value = true
-    try {
-      const res = await getHandoverResApi(form.handoverId)
-      applyHandoverSummary(exchangeForms, res)
-    } catch {
-      // 汇总拉取失败时保持空值展示
-    }
-  }
-
   const addLicence = () => (licenceSelectVisible.value = true)
 
-  // 证照选择确定（旧 onModRowClick + onEditOk :1510-1542）
   function onLicenceSelectConfirm(selected: HrStaffLicenceRow[]) {
     licenceSelectVisible.value = false
     const rows =
@@ -358,7 +230,6 @@ export function useResignApplyForm() {
         const result = await saveResignApplyApi(
           buildResignSavePayload({ form, licences: licences.value, attach: attach.value })
         )
-        // 旧 ResignApply.vue:1344 直接取 res.data 作为 wfInstId（响应体即 ID 本身）
         base.applySavedWfInstId(extractSavedWfInstId(result))
       }
     })
@@ -388,10 +259,9 @@ export function useResignApplyForm() {
       }
     })
 
-  // 旧模板 :22-23 的两个「提交」按钮（调度 / 交接）合并为框架统一提交按钮
   function handleFinishProcOrHandover() {
     if (isHandOver.value) {
-      onHandOver()
+      handover.onHandOver()
       return
     }
     void base.handleFinishProc()
@@ -402,22 +272,22 @@ export function useResignApplyForm() {
     defWfTitle,
     attach,
     licences,
-    exchangeForms,
+    exchangeForms: handover.exchangeForms,
     sections,
     sectionStatus,
     saveHint,
     isFormEdit,
     isHandOver,
     showCertificateRow,
-    handoverSummaryVisible,
+    handoverSummaryVisible: handover.handoverSummaryVisible,
     licenceSelectVisible,
     projectSelectVisible,
-    certExchangeVisible,
-    certFeeExchangeVisible,
-    deptExchangeVisible,
-    adminExchangeVisible,
-    financeExchangeVisible,
-    hrExchangeVisible,
+    certExchangeVisible: handover.certExchangeVisible,
+    certFeeExchangeVisible: handover.certFeeExchangeVisible,
+    deptExchangeVisible: handover.deptExchangeVisible,
+    adminExchangeVisible: handover.adminExchangeVisible,
+    financeExchangeVisible: handover.financeExchangeVisible,
+    hrExchangeVisible: handover.hrExchangeVisible,
     route: base.route,
     opinion: base.opinion,
     switchType: base.switchType,
@@ -433,10 +303,10 @@ export function useResignApplyForm() {
     handleRecall: base.handleRecall,
     handleCancel: base.handleCancel,
     handlePrint: base.handlePrint,
-    onHandOver,
-    confirmHandover,
-    onExchangeFieldChange,
-    showHandoverSummary,
+    onHandOver: handover.onHandOver,
+    confirmHandover: handover.confirmHandover,
+    onExchangeFieldChange: handover.onExchangeFieldChange,
+    showHandoverSummary: handover.showHandoverSummary,
     addLicence,
     onLicenceSelectConfirm,
     onDeleteLicence,

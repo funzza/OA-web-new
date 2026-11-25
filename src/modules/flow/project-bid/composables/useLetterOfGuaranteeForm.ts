@@ -1,6 +1,5 @@
 /**
  * 项目保函开具申请表单状态与流程动作编排
- * 对照旧前端 LetterOfGuaranteeApply.vue（1382 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -39,7 +38,7 @@ import {
 } from '../utils/bailGuaranteePure'
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
-/** 项目保函开具申请表单模型（旧 LetterOfGuaranteeApply.vue:676-813 data.form 扁平化） */
+/** 项目保函开具申请表单模型 */
 export type LetterOfGuaranteeFormModel = {
   wfInstId: string | number
   wfId: string | number

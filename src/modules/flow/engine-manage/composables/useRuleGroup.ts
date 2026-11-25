@@ -1,16 +1,10 @@
 /**
  * 流程规则组与虚拟部门人员配置 composable
- * 对照旧前端：
- * - src/views/flow/manage/ruleGroup/Index.vue（筛选与选中联动）
- * - src/views/flow/manage/ruleGroup/RuleGroupGrid.vue（规则组分页/增删停启）
- * - src/views/flow/manage/ruleGroup/RuleGroupStaffGrid.vue（员工分页/移除/批量移除）
- * - src/views/flow/manage/apply/RuleGroupConfigPanel.vue（/flow/apply 内嵌两分支）
- * 虚拟部门管理页签为独立模式（/flow/manage/ruleGroup）独有，其状态与编排由
- * FlowRuleGroupView.vue 承载（D18 单文件 400 行门禁拆分），校验纯函数仍收敛在本文件。
+ * 虚拟部门管理页签状态由 FlowRuleGroupView.vue 承载（D18 单文件 400 行门禁拆分），校验纯函数抽离至 ruleGroupPure.ts 并在此重导出。
  * 接口契约：src/api/flow/engineManage.ts 的 /flowGroup/* 系列（路径与字段零改动）
  */
 import { reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import {
   addFlowGroupApi,
   deleteFlowGroupApi,
@@ -26,76 +20,23 @@ import {
   type FlowGroupSavePayload,
   type FlowGroupStaffItem
 } from '@/api/flow/engineManage'
-import type { FlowGroupFormModel, VirtualOrgFormModel } from '../types'
+import type { FlowGroupFormModel } from '../types'
 import { normalizeEngineNumber } from './engineManagePure'
+import {
+  confirmRuleGroupAction as confirmAction,
+  validateFlowGroupForm,
+  validateVirtualOrgForm,
+  type RuleGroupHooks,
+  type RuleGroupOption,
+  type RuleGroupSource
+} from './ruleGroupPure'
 
-/** 下拉选项（空值统一 null，LI-080：严禁绑定字符串 'null'） */
-export interface RuleGroupOption {
-  value: number | string | null
-  label: string
-}
-
-/** 工作台外部数据源（组件 props 只读引用） */
-export interface RuleGroupSource {
-  embedded?: boolean
-  wfId?: number | string | null
-  targetOrgId?: number | string | null
-  flowGroupId?: number | string | null
-}
-
-/** 工作台选中规则组回调 */
-export interface RuleGroupHooks {
-  onGroupSelected?: (group: FlowGroupItem | null) => void
-}
-
-/** 确认框统一配置（旧 msg.confirm '提示' + warning） */
-const CONFIRM_OPTIONS = {
-  type: 'warning',
-  confirmButtonText: '确定',
-  cancelButtonText: '取消'
-} as const
-
-/**
- * 规则组编辑表单校验（旧 constants.js:36-43 RULE_GROUP_FORM_FIELDS 规则提炼）
- * @returns 校验信息，空字符串表示通过
- */
-export function validateFlowGroupForm(form: FlowGroupFormModel): string {
-  const groupName = String(form.groupName ?? '').trim()
-  if (!groupName) return '请输入规则组名称'
-  if (groupName.length > 50) return '名称不超过50字'
-  if (String(form.groupDesc ?? '').length > 255) return '说明不超过255字'
-  if (form.wfId === undefined || form.wfId === null || form.wfId === '') {
-    return '请选择流程类型'
-  }
-  if (form.targetOrgId === undefined || form.targetOrgId === null || form.targetOrgId === '') {
-    return '请选择虚拟部门'
-  }
-  return ''
-}
-
-/**
- * 虚拟部门编辑表单校验（旧 constants.js:46-54 VIRTUAL_ORG_FORM_FIELDS 规则提炼）
- * 由 FlowRuleGroupView 虚拟部门页签复用
- * @returns 校验信息，空字符串表示通过
- */
-export function validateVirtualOrgForm(form: VirtualOrgFormModel): string {
-  const fullName = String(form.fullName ?? '').trim()
-  if (!fullName) return '请输入部门名称'
-  if (fullName.length > 50) return '名称不超过50字'
-  const orgCode = String(form.orgCode ?? '').trim()
-  if (!orgCode) return '请输入部门编码'
-  if (orgCode.length > 20) return '编码不超过20字'
-  return ''
-}
-
-/** 统一确认框：确认返回 true，取消/关闭返回 false */
-async function confirmAction(message: string): Promise<boolean> {
-  try {
-    await ElMessageBox.confirm(message, '提示', CONFIRM_OPTIONS)
-    return true
-  } catch {
-    return false
-  }
+export {
+  validateFlowGroupForm,
+  validateVirtualOrgForm,
+  type RuleGroupHooks,
+  type RuleGroupOption,
+  type RuleGroupSource
 }
 
 /**

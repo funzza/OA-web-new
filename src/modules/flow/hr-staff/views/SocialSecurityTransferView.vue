@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
  * 社保增、减员申请流程视图组件
- * 对照旧前端：SocialSecurityTransfer.vue（909 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：SocialSecurityTransfer.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 C
  * 单份定义驱动 6 状态多态，桌面端与手机 H5 自适应
  *
  * 社保种类明细表等价实现说明：
- * 旧代码社保种类为 checkbox-group 多选（旧 SocialSecurityTransfer.vue:135），无明细行、
- * 无增删能力，提交时由 selected 直接驱动 6 个 0/1 标志位（旧 :789-821）；本明细表为任务卡
+ * 旧代码社保种类为 checkbox-group 多选，无明细行、
+ * 无增删能力，提交时由 selected 直接驱动 6 个 0/1 标志位；本明细表为任务卡
  * §2.2 要求的等价实现（任务卡描述该页「含社保增减员明细表动态增删」），每行一个险种选择、
  * 支持行动态增删，提交载荷与详情回填语义与旧代码逐字一致：
  * - 提交：明细行 → collectSelectedInsuranceKeys 汇总 selected → 6 个 0/1 字段（白名单不变，

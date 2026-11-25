@@ -50,7 +50,7 @@
 /**
  * 办公用品领用明细表格（任务卡 T-0050 / W3-02 P1-3）
  * 对照旧前端：OfficeToolApply.vue:77-95（表格区）、:209-218（列定义）
- * 领用数量/备注说明仅编辑态可编（旧 :82-89），删除仅编辑态（旧 :90-92）
+ * 领用数量/备注说明仅编辑态可编，删除仅编辑态
  */
 import type { OfficeToolGoodsItem } from '@/api/flow/admin-general'
 

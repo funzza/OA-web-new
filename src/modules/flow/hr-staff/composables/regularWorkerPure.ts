@@ -1,7 +1,7 @@
 /**
  * 员工转正申请纯函数
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 C
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - RegularWorkerApply.vue:284-390（表单字段与默认值）
  * - RegularWorkerApply.vue:466-468（defWfTitle 计算）
  * - RegularWorkerApply.vue:714-748（提交组装 initformInfo）

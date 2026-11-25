@@ -73,11 +73,10 @@
           <el-col :xs="24" :sm="12">
             <div class="field-group">
               <label class="field-label required">账号</label>
-              <el-input
-                v-model="form.outAccount"
-                :readonly="!flowState.isFormEdit"
-                maxlength="30"
-              />
+              <el-input v-if="flowState.isFormEdit" v-model="form.outAccount" maxlength="30" />
+              <div v-else class="ro-val">
+                <OaSensitiveText :value="form.outAccount" type="bankCard" />
+              </div>
             </div>
           </el-col>
           <el-col :xs="24" :sm="12">
@@ -123,7 +122,10 @@
           <el-col :xs="24" :sm="12">
             <div class="field-group">
               <label class="field-label required">账号</label>
-              <el-input v-model="form.inAccount" :readonly="!flowState.isFormEdit" maxlength="30" />
+              <el-input v-if="flowState.isFormEdit" v-model="form.inAccount" maxlength="30" />
+              <div v-else class="ro-val">
+                <OaSensitiveText :value="form.inAccount" type="bankCard" />
+              </div>
             </div>
           </el-col>
           <el-col :xs="24" :sm="12">
@@ -199,6 +201,7 @@ import { computed, onMounted, watch } from 'vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import FinExpenseBaseInfoSection from '../components/shared/FinExpenseBaseInfoSection.vue'
 import FinExpenseTaskLogSection from '../components/shared/FinExpenseTaskLogSection.vue'
 import {
@@ -270,6 +273,8 @@ defineExpose({ form })
 </script>
 
 <style scoped lang="scss">
+@use '../styles/fin-expense-form.scss';
+
 .inter-transfer-apply-view {
   width: 100%;
 }
@@ -278,31 +283,8 @@ defineExpose({ form })
   margin-bottom: 4px;
 }
 
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '* ';
-      color: var(--red);
-    }
-  }
-}
-
 .transfer-attaches {
   margin-top: 4px;
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
 }
 
 @media print {

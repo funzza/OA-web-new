@@ -1,11 +1,6 @@
 /**
  * 出差申请流程表单状态与流程动作编排
- * 对照旧前端：WorkTravelApply.vue（基准 76d34685，1381 行）：
- * 字段与默认值 :379-511；联动 watch :512-616；defWfTitle :661-674；详情回填
- * getWorkApply :722-813；载荷 getUploadData :814-859；天数折算 calculateWorkDays :1196-1230
- * （改调共享层 calculateTravelTotalDays）。死代码不迁移：calculateWorkHours（:1234-1287）、
- * getPreviousWorkday/isWorkDay（:1155-1180，仅服务已注释校验 :592-595）、console.log（:832-835）、
- * countdown 轮询锁（:1289-1299，LI-059，以 isInitializing 守卫替代）。落实：LI-059、≤400 行。
+ * 落实 LI-059（isInitializing 守卫替代轮询锁）。
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'
@@ -35,125 +30,27 @@ import {
 } from './useAttendanceFlowShared'
 import { buildWorkTravelProgress, resolveAttendanceSaveHint } from './attendanceProgress'
 import { createDefaultTravelForm, type WorkTravelFormData } from '../types'
+import {
+  buildTogetherIdString,
+  buildTravelWfTitle,
+  combineTravelDateAndHour,
+  formatTravelDate,
+  parseTravelDate,
+  validateTravelEndDateChange,
+  validateTravelEndHourChange,
+  validateTravelForm
+} from './workTravelPure'
+
 export type { WorkTravelFormData }
-
-/**
- * 旧 util.format 归一化解析：兼容毫秒时间戳 / Date / 'yyyy-MM-dd' / ISO 字符串
- * 对照旧前端 util.js:117-141（replace(/-/g,'/').replace(/T|Z/g,' ')）
- * 入参放宽为 unknown：详情响应字段经索引签名取用，类型不可知
- */
-export function parseTravelDate(value: unknown): Date | null {
-  if (value == null || value === '') return null
-  if (value instanceof Date) return new Date(value)
-  if (typeof value === 'number') return new Date(value)
-  const dt = new Date(String(value).replace(/-/g, '/').replace(/T|Z/g, ' ').trim())
-  return isNaN(dt.getTime()) ? null : dt
-}
-
-/**
- * 日期显示格式化（旧 util.format）：withTime=false → yyyy-MM-dd；true → yyyy-MM-dd hh:mm
- */
-export function formatTravelDate(value: unknown, withTime = false): string {
-  const dt = parseTravelDate(value)
-  if (!dt) return ''
-  const date = formatDateStr(dt)
-  return withTime ? `${date} ${formatDateToHHmm(dt)}` : date
-}
-
-/** 日期 + 时刻合成为毫秒时间戳（旧 getUploadData:842-852） */
-export function combineTravelDateAndHour(
-  dateValue: string | number | null | undefined,
-  hourValue: string | null | undefined
-): number | null {
-  const dt = parseTravelDate(dateValue)
-  if (!dt) return null
-  if (hourValue) {
-    const [hours = 0, minutes = 0] = String(hourValue).split(':').map(Number)
-    dt.setHours(hours, minutes, 0, 0)
-  }
-  return dt.getTime()
-}
-
-/**
- * defWfTitle 生成（旧 :661-674）
- * 有同行人员：applyManName + '_' + tripReason + '_出差申请_同行人员:' + 各 staffName 以 ';' 连接 + '_天数：' + totalDays
- * 否则：applyManName + '_' + tripReason + '_出差申请_天数：' + totalDays
- */
-export function buildTravelWfTitle(params: {
-  applyManName?: string
-  tripReason?: string
-  togetherNames?: string[]
-  totalDays?: string | number | null
-}): string {
-  const man = params.applyManName || ''
-  const reason = params.tripReason || ''
-  const days = params.totalDays == null ? '' : String(params.totalDays)
-  const names = params.togetherNames || []
-  // 旧代码逐项追加 staffName + ';'（含末尾分号），原样复刻
-  if (names.length > 0) {
-    const together = names.map((name) => `${name};`).join('')
-    return `${man}_${reason}_出差申请_同行人员:${together}_天数：${days}`
-  }
-  return `${man}_${reason}_出差申请_天数：${days}`
-}
-
-/** 同行人员 staffId 串（旧 getUploadData:816-819，含末尾分号） */
-export function buildTogetherIdString(togethers: Array<{ staffId?: number | string }>): string {
-  return togethers.map((item) => `${item.staffId};`).join('')
-}
-
-/** 表单校验结果（收敛旧 validateForm 的返回形态） */
-type ValidateResult = { valid: boolean; message?: string }
-
-/** 提交校验入参（旧 validateForm 规则字段子集） */
-type TravelValidateInput = Partial<
-  Pick<WorkTravelFormData, 'dest' | 'vehicle' | 'beginDate' | 'endDate' | 'tripReason'>
->
-
-/**
- * 提交表单校验（旧 validateForm + onSubmit:862-889）
- * 按旧 form 对象键顺序（Object.values）取首个失败字段：dest → vehicle → beginDate → endDate → tripReason
- */
-export function validateTravelForm(form: TravelValidateInput): ValidateResult {
-  const empty = (v: unknown) => v !== 0 && (v === null || v === undefined || v === '')
-  if (empty(form.dest)) return { valid: false, message: '目的地不能为空' }
-  if (empty(form.vehicle)) return { valid: false, message: '请选择交通工具' }
-  if (empty(form.beginDate)) return { valid: false, message: '请选择出差开始日期' }
-  if (empty(form.endDate)) return { valid: false, message: '请选择出差结束日期' }
-  if (empty(form.tripReason)) return { valid: false, message: '出差理由不能为空' }
-  return { valid: true }
-}
-
-/** 结束日期联动校验（旧 watch form.endDate.value :568-597） */
-export function validateTravelEndDateChange(
-  beginDate: string | null | undefined,
-  beginHour: string | null | undefined,
-  endDate: string | null | undefined
-): string | null {
-  if (!endDate) return null
-  if (!beginDate || !beginHour) return '请先选择出差开始时间'
-  const b = parseTravelDate(beginDate)
-  const e = parseTravelDate(endDate)
-  if (b && e && b.getTime() > e.getTime()) return '出差结束日期需晚于出差开始日期'
-  return null
-}
-
-/** 结束时刻联动校验（旧 watch form.endHour.value :535-566） */
-export function validateTravelEndHourChange(
-  beginDate: string | null | undefined,
-  beginHour: string | null | undefined,
-  endDate: string | null | undefined,
-  endHour: string | null | undefined
-): string | null {
-  if (!endHour) return null
-  if (!beginDate || !beginHour) return '请先选择出差开始时间'
-  if (!endDate) return '请先选择出差结束日期'
-  const b = parseTravelDate(beginDate)
-  const e = parseTravelDate(endDate)
-  if (b && e && b.getTime() === e.getTime() && String(endHour) < String(beginHour)) {
-    return '结束时间不能小于开始时间'
-  }
-  return null
+export {
+  buildTogetherIdString,
+  buildTravelWfTitle,
+  combineTravelDateAndHour,
+  formatTravelDate,
+  parseTravelDate,
+  validateTravelEndDateChange,
+  validateTravelEndHourChange,
+  validateTravelForm
 }
 
 export function useWorkTravelForm() {
@@ -320,13 +217,13 @@ export function useWorkTravelForm() {
     // 旧 :738-742：业务实体扁平字段逐键覆盖到已定义的 form 键
     assignDefinedKeys(form, detail, ['wfBaseMsg', 'attachs', 'togethers'])
     if (isFormEdit.value) {
-      // 编辑态：从 beginDate/endDate 拆出时刻，日期格式化为 yyyy-MM-dd（旧 :744-752）
+      // 编辑态：从 beginDate/endDate 拆出时刻，日期格式化为 yyyy-MM-dd
       form.beginHour = detail.beginDate ? formatDateToHHmm(parseTravelDate(detail.beginDate)!) : ''
       form.endHour = detail.endDate ? formatDateToHHmm(parseTravelDate(detail.endDate)!) : ''
       form.beginDate = formatTravelDate(detail.beginDate)
       form.endDate = formatTravelDate(detail.endDate)
     } else {
-      // 只读态：格式化为 yyyy-MM-dd hh:mm（旧 :753-756）
+      // 只读态：格式化为 yyyy-MM-dd hh:mm
       form.beginDate = formatTravelDate(detail.beginDate, true)
       form.endDate = formatTravelDate(detail.endDate, true)
     }
@@ -371,7 +268,7 @@ export function useWorkTravelForm() {
       dest: form.dest,
       vehicle: form.vehicle,
       vehicleName: form.vehicleName,
-      // 出差：日期与时刻合成为毫秒时间戳（旧 :842-852）
+      // 出差：日期与时刻合成为毫秒时间戳
       beginDate: combineTravelDateAndHour(form.beginDate, form.beginHour),
       endDate: combineTravelDateAndHour(form.endDate, form.endHour),
       beginHour: form.beginHour,

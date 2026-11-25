@@ -1,10 +1,8 @@
 <script setup lang="ts">
 /**
  * 检测采购申请流程视图（/flow/detectionPurchase）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/views/flow/form/detection/detectionPurchase.vue:29-129（表单单份定义驱动多态）
- * - :109-116（合计只读行）、:120-128（采购明细表格）、:131-157（新增/修改弹窗）
- * - :90-108（附件区域，旧 onImport 不打 attachType，单列表直传）
+ * - 表单采用单份定义驱动多态，含合计只读行、采购明细表格与新增/修改弹窗
+ * - 附件区域：旧 onImport 不打 attachType，单列表直传
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'

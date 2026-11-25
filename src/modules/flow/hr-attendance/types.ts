@@ -1,7 +1,6 @@
 /**
  * 人事考勤假勤类流程共享业务类型定义
  * 任务卡 T-0047 §2.2（共享层由主 Agent 建立，分片 Subagent 只读复用）
- * 对照旧前端：src/views/flow/form/human_resource/ 下 6 个流程表单（基准 76d34685）
  */
 
 import type { UploadedFileItem } from '@/api/file'

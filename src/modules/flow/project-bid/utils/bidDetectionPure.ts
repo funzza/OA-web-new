@@ -1,6 +1,7 @@
 /**
- * 投标与检测采购 3 表单纯函数、校验引擎与载荷构造（任务卡 T-0051 · Subagent A）
- * 对照旧前端 BidProject.vue / BidResult.vue / detectionPurchase.vue
+ * 投标立项表单纯函数与载荷构造
+ * 底层校验引擎位于 bidLegacyValidatorPure.ts，中标结果与检测采购纯函数位于 bidResultDetectionPure.ts，
+ * 均由本模块单向导入并统一重导出，确保外部导入 100% 兼容且零循环依赖。
  */
 
 import type {
@@ -8,84 +9,20 @@ import type {
   BidOutfeeDto,
   BidProjectFlowDetail,
   BidProjectSavePayload,
-  BidResultFlowDetail,
-  DetectionOsItemDto,
   ProjectBidAttachItem,
-  ProjectBidFlowPayload,
   ProjectBidWfBaseMsg
 } from '@/api/flow/project-bid'
 import type { QualInfoItem } from '@/api/car-qual'
 import { assignFormValues, toLegacyTimestamp } from './projectBidPure'
+import { toIdStr, type FieldRuleSpec } from './bidLegacyValidatorPure'
 
-const LEGACY_URL_REG = /http(s)?:\/\/([\w-]+\.)+[\w-]+(\/[\w- ./?%&=]*)?/
-const LEGACY_POSITIVE_REG = /^([1-9]\d*(\.\d*[1-9])?)|(0\.\d*[1-9])$/
-const LEGACY_RULE_PARAM_REG = /^(.+?)\((.+)\)$/
-
-export interface FieldRuleSpec {
-  key: string
-  rules: string
-  ruleTexts: string
-}
-
-export interface LegacyValidationResult {
-  valid: boolean
-  message: string
-}
-
-function toIdStr(value: unknown): string {
-  return value === null || value === undefined || value === '' ? '' : String(value)
-}
-
-function legacyIsPositive(value: unknown): boolean {
-  if (value === null || value === undefined || value === '') return false
-  return LEGACY_POSITIVE_REG.test(String(value)) || value == 0
-}
-
-/** 旧 validator.js:357-412 validateField 复刻 */
-export function validateLegacyField(
-  value: unknown,
-  rules: string,
-  ruleTexts: string
-): string | null {
-  if (!rules) return null
-  const ruleList = rules.split('|')
-  const textList = ruleTexts.split('|')
-  for (let i = 0; i < ruleList.length; i += 1) {
-    const matched = LEGACY_RULE_PARAM_REG.exec(ruleList[i])
-    const name = matched ? matched[1] : ruleList[i]
-    const param = matched ? matched[2] : null
-    let passed = true
-    if (name === 'required') {
-      passed = value !== null && value !== undefined && value !== ''
-    } else if (name === 'is_positive') {
-      passed = legacyIsPositive(value)
-    } else if (name === 'is_url') {
-      passed = LEGACY_URL_REG.test(String(value ?? ''))
-    } else if (name === 'max_length') {
-      passed =
-        param !== null &&
-        /^[0-9]+$/.test(param) &&
-        String(value ?? '').length <= parseInt(param, 10)
-    }
-    if (!passed) return textList[i] ?? '信息有误，请检查。'
-  }
-  return null
-}
-
-/** 旧 validator.js:478-507 validateForm 复刻 */
-export function validateLegacyForm(
-  specs: FieldRuleSpec[],
-  values: object,
-  skipKeys: string[] = []
-): LegacyValidationResult {
-  const skip = new Set(skipKeys)
-  for (const spec of specs) {
-    if (!spec.rules || skip.has(spec.key)) continue
-    const message = validateLegacyField(Reflect.get(values, spec.key), spec.rules, spec.ruleTexts)
-    if (message) return { valid: false, message }
-  }
-  return { valid: true, message: '' }
-}
+export {
+  validateLegacyField,
+  validateLegacyForm,
+  type FieldRuleSpec,
+  type LegacyValidationResult
+} from './bidLegacyValidatorPure'
+export * from './bidResultDetectionPure'
 
 export type BidAptitudeField =
   'aptitudeCate' | 'aptitudeProfession' | 'aptitudeLevel' | 'aptitudeLevel1'
@@ -325,113 +262,4 @@ export function backfillBidProjectDetail(
     otherProjectCate: split ? split.otherName : '',
     projectCateCode: split ? split.code : toIdStr(rawCate)
   }
-}
-
-export const BID_RESULT_FIELD_RULES: FieldRuleSpec[] = [
-  rule('isBided', 'required', '请选择是否为本公司中标'),
-  rule('projectCode', 'required', '项目编号不能为空'),
-  rule('depositType', 'required', '请选择保证金类型'),
-  rule('backAmount', 'required|is_positive', '返还金额必须为有效数字|返还金额必须为有效数字'),
-  rule('backDate', 'required', '请选择返还日期'),
-  rule('finalOpenDate', 'required', '最终开标时间不能为空'),
-  rule('bidedOrg', 'required', '中标单位不能为空'),
-  rule('bidPrice', 'required|is_positive', '中标价格必须为有效数字|中标价格必须为有效数字'),
-  rule('controlPrice', 'required|is_positive', '控制价必须为有效数字|控制价必须为有效数字'),
-  rule(
-    'companyBidPrice',
-    'required|is_positive',
-    '本公司投标报价必须为有效数字|控制价必须为有效数字'
-  ),
-  rule('noticeUrl', 'required|is_url', '链接地址不能为空|链接地址格式：http://www.simpleway.com.cn')
-]
-
-export const BID_RESULT_WF_TITLE_SUFFIX = '中标结果反馈及保证金返还'
-
-export function calcCompanyLowerRate(companyBidPrice: unknown, controlPrice: unknown): string {
-  const result = ((Number(companyBidPrice) * 100) / Number(controlPrice)) * 100
-  return (result / 10000).toFixed(4)
-}
-
-export function buildBidResultPayload(
-  form: object,
-  wfBaseMsg: ProjectBidWfBaseMsg,
-  defWfTitle: string,
-  companyLowerRate: string,
-  attachs: ProjectBidAttachItem[]
-): ProjectBidFlowPayload {
-  const params = { ...form } as ProjectBidFlowPayload
-  params.attachs = (attachs || []).map((it) => ({ ...it }))
-  Reflect.set(params, 'finalOpenDate', toLegacyTimestamp(Reflect.get(form, 'finalOpenDate')))
-  params.backDate = toLegacyTimestamp(Reflect.get(form, 'backDate'))
-  params.companyLowerRate = companyLowerRate
-  params.wfBaseMsg = { ...wfBaseMsg, wfTitle: defWfTitle }
-  return params
-}
-
-export function backfillBidResultDetail(
-  res: BidResultFlowDetail,
-  form: object,
-  wfBaseMsg: object,
-  projectNameRef: { value: string }
-): void {
-  if (res.wfBaseMsg) assignFormValues(wfBaseMsg, res.wfBaseMsg)
-  const rest = { ...res }
-  delete rest.attachs
-  delete rest.wfBaseMsg
-  assignFormValues(form, rest)
-  if (res.lowerRate !== undefined && res.lowerRate !== null && res.lowerRate !== '') {
-    if (!Reflect.get(form, 'LowerRate')) Reflect.set(form, 'LowerRate', String(res.lowerRate))
-  }
-  const isBidedStr = toIdStr(Reflect.get(form, 'isBided'))
-  Reflect.set(form, 'isBided', isBidedStr)
-  Reflect.set(form, 'isBidedName', Number(isBidedStr) === 1 ? '是' : '否')
-  Reflect.set(form, 'depositType', toIdStr(Reflect.get(form, 'depositType')))
-  Reflect.set(form, 'applyMan', res.createManId ?? res.applyMan ?? '')
-  Reflect.set(form, 'applyManName', res.createManName ?? res.applyManName ?? '')
-  projectNameRef.value = String(res.bidName ?? '')
-}
-
-export const DETECTION_FIELD_RULES: FieldRuleSpec[] = [rule('wfTitle', 'required', '标题不能为空')]
-
-export const DETECTION_ITEM_FIELD_RULES: FieldRuleSpec[] = [
-  rule('purchaseName', 'required|max_length(30)', '物品名称不能为空|名称超出范围'),
-  rule('price', 'max_length(30)', '规格文字超出范围'),
-  rule('num', 'required|is_positive', '数量必须为有效数字|数量必须为有效数字'),
-  rule('account', 'required|is_positive', '金额必须为有效数字|金额必须为有效数字')
-]
-
-export function calcDetectionTotalMoney(
-  osList: Array<{ account?: unknown }> | undefined | null
-): string {
-  let total = 0
-  for (const item of osList || []) {
-    const val = Number(item.account)
-    if (Number.isFinite(val)) total += val
-  }
-  return total.toFixed(2)
-}
-
-export function validateDetectionPurchaseItem(values: object): LegacyValidationResult {
-  return validateLegacyForm(DETECTION_ITEM_FIELD_RULES, values)
-}
-
-export function buildDetectionWfTitle(userName: unknown, reason: unknown): string {
-  return `${String(userName ?? '')}_检测采购申请_采购原因:_${String(reason ?? '')}`
-}
-
-export function buildDetectionPurchasePayload(
-  form: object,
-  osList: DetectionOsItemDto[],
-  totalMoney: string
-): ProjectBidFlowPayload {
-  const formInfo = { ...form } as ProjectBidFlowPayload
-  delete formInfo.applyDate
-  formInfo.wfBaseMsg = {
-    wfId: formInfo.wfId,
-    wfTitle: formInfo.wfTitle,
-    nextStaffId: formInfo.nextStaffId
-  }
-  formInfo.osList = osList
-  formInfo.totalMoney = totalMoney
-  return formInfo
 }

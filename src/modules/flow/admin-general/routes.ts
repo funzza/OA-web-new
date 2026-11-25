@@ -3,7 +3,7 @@
  * 共 6 条流程表单路由（用车申请、车辆调配申请、办公用品领取、采购申请、
  * 请款单申请、入退宿申请），统一在此导出，由 src/app/router.ts 在 AppShell
  * 子路由下展开注册。
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - src/router/flow/form/admin_office 相关路由文件（路径/名称/标题逐条对齐任务卡 §3 表）
  * 免授权白名单：/flow/usecarapply、/flow/officetoolapply 命中旧 Constant.js ignoreAuthPage
  * （新仓 src/core/permission/whitelist.ts 的 /flow/useCarApply、/flow/officeToolApply，

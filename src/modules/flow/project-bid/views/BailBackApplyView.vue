@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
  * 保证金返还申请流程视图组件
- * 对照旧前端 BailBackApply.vue（636 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 单份字段定义驱动 6 状态多态（D15），桌面端与手机 H5 自适应
- * 布局分区：流程基础信息 / 保证金返还信息（旧表单无附件区域，行为原样承接）
+ * 布局分区：流程基础信息 / 保证金返还信息（本表单无附件区域）
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -135,7 +134,7 @@ defineExpose({ form })
           :is-form-edit="isFormEdit"
           @update:model-value="mergeFormUpdate"
         >
-          <!-- 项目名称：编辑态点击弹出投标项目选单（旧 doSelectProject/onProjectOk） -->
+          <!-- 项目名称：编辑态点击弹出投标项目选单 -->
           <template #field-bidName>
             <BidSelectTrigger
               :model-value="form.bidName"
@@ -148,13 +147,13 @@ defineExpose({ form })
             <span>{{ form.bidName || '—' }}</span>
           </template>
 
-          <!-- 保证金类型：字典下拉（旧 depositTypeList） -->
+          <!-- 保证金类型：字典下拉 -->
           <template #field-depositType>
             <el-select
               v-model="form.depositType"
               placeholder="请选择保证金类型"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="item in depositTypeList"
@@ -165,13 +164,13 @@ defineExpose({ form })
             </el-select>
           </template>
 
-          <!-- 返还日期：编辑态 Date 绑定（旧 vue-datepicker-local），只读态格式化文本 -->
+          <!-- 返还日期：编辑态 Date 绑定，只读态格式化文本 -->
           <template #field-backDate>
             <el-date-picker
               v-model="form.backDate"
               type="date"
               placeholder="请选择返还日期"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-backDate-readonly>
@@ -188,7 +187,7 @@ defineExpose({ form })
       @cancel="showProjectModal = false"
     />
 
-    <!-- 万元单位金额五位数提示弹窗（旧 :127-129，仅 backAmount 一处） -->
+    <!-- 万元单位金额五位数提示弹窗（仅 backAmount 一处） -->
     <WanAmountTipDialog
       :visible="wanPrompt.visible.value"
       unit="万元"
@@ -197,3 +196,9 @@ defineExpose({ form })
     />
   </div>
 </template>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

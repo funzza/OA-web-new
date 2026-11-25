@@ -1,15 +1,15 @@
 /**
  * 万元金额五位数提示弹窗状态机（任务卡 T-0051）
- * 对照旧前端各表单 watch + hasShowX 标志位模式（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - BidProject.vue:651-666（projectCost / deposit）
- * - BailPayApply.vue:459-482（deposit / bidAmount / transferAmount）
- * - BailBackApply.vue:262-269（backAmount）
- * - LetterOfGuaranteeApply.vue:837-844（guaranteeAmountYuan >= 100000000 提示一次）
- * - ProjectPayApply.vue:476-540（8 个金额字段）
- * - ProjectFundsApply.vue:537-588（6 个金额字段）
- * - FinMonthPlan.vue:386-438（6 个金额字段）
- * - ProjectContractApply.vue:655-696（5 个金额字段）
- * - AccountBusi.vue:365-372（bidPrice）
+ * 对照旧前端各表单 watch + hasShowX 标志位模式
+ * - BidProject.vue（projectCost / deposit）
+ * - BailPayApply.vue（deposit / bidAmount / transferAmount）
+ * - BailBackApply.vue（backAmount）
+ * - LetterOfGuaranteeApply.vue（guaranteeAmountYuan >= 100000000 提示一次）
+ * - ProjectPayApply.vue（8 个金额字段）
+ * - ProjectFundsApply.vue（6 个金额字段）
+ * - FinMonthPlan.vue（6 个金额字段）
+ * - ProjectContractApply.vue（5 个金额字段）
+ * - AccountBusi.vue（bidPrice）
  *
  * 旧语义：每个字段在同一单据生命周期内，当处于编辑态（isFormEdit）且数值达阈值（默认 >=10000）时，
  * 仅弹出一次「金额单位为万元，您确定输入金额正确吗？」提示。
@@ -26,7 +26,7 @@ export function useWanAmountPrompt() {
    * 检查某字段当前值是否触发五位数提示；触发则置 visible=true 并记入已提示集合
    * @param fieldKey 字段名（如 'deposit'、'bidAmount'）
    * @param value 当前输入值
-   * @param isFormEdit 是否处于可编辑态（旧代码 watch 条件 this.isFormEdit）
+   * @param isFormEdit 是否处于可编辑态
    */
   function checkAmount(fieldKey: string, value: unknown, isFormEdit = true): boolean {
     if (!isFormEdit) return false

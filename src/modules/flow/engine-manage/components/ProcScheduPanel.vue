@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 环节调度规则面板（/flow/apply 调度规则配置页签）
- * 对照旧前端：src/views/flow/manage/apply/ProcScheduGrid.vue:1-276 与 ProcScheduEdit.vue:1-549
  * 列表列：环节名称 tacheName / 处理方式 / 启用状态 / 操作；
  * 编辑弹窗：流程环节（listWfTacheApi，必选）、处理方式 radio（默认 5 由申请人处理）、
  * 按 getTacheRuleAttach(ruleType) 显隐 岗位 / 机构 / 处理人、是否启用（默认 1）。
@@ -118,7 +117,7 @@ function openDialog() {
   Object.assign(form, createRuleForm())
   const editing = currentRule.value
   if (editing) {
-    // 回填编辑数据（旧 ProcScheduEdit.vue:470-488 loadFormFieldData）
+    // 回填编辑数据
     form.ruleId = editing.ruleId
     form.seqId = editing.seqId
     form.appId = editing.appId ?? props.selectedProcApp?.seqId
@@ -136,7 +135,7 @@ function openDialog() {
 }
 
 /**
- * 弹窗打开即加载环节与岗位下拉（旧 ProcScheduEdit.vue:311-347 loadData）
+ * 弹窗打开即加载环节与岗位下拉
  * LI-080 修复①：选中缺省直接早退、不加锁；加载中置组件内 dialogLoading，finally 必释放，
  * 因此“打开 → 关闭 → 再打开”不会被旧模块级 context.lock 永久卡死。
  */
@@ -166,7 +165,7 @@ function handleEdit(row: TacheRuleItem) {
   dialogVisible.value = true
 }
 
-/** 保存成功回调：重载列表并关闭弹窗（旧 ProcScheduGrid.vue:264-267） */
+/** 保存成功回调：重载列表并关闭弹窗 */
 function handleSaved() {
   emit('saved')
   dialogVisible.value = false

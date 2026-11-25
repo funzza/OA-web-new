@@ -2,7 +2,6 @@
 /**
  * 流程中心五合一列表页（Wave 3：P1-3 & P2-4 视觉与契约精修）
  * 承接：/flow/index(1) | /flow/dealed(2) | /flow/waitdeal(3) | /flow/search(4) | /flow/control(5)
- * 对照旧前端：src/views/flow/Index.vue:1-224, 277-729
  */
 
 import { computed, onMounted } from 'vue'

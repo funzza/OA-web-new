@@ -4,7 +4,7 @@
  * 对照旧 NewsContent.vue：
  * - 已选部门展示 :122-134（orgs.length>0 && !isFormEdit 时只读展示 showSelOrgs）
  * - 已选人员展示 :138-153（【staffName】列表，编辑态支持单项删除）
- * - 选人入口：旧内联 SelectUser 组件（:136），新实现改为 OaStaffPickerDialog 弹窗多选
+ * - 选人入口：旧内联 SelectUser 组件，新实现改为 OaStaffPickerDialog 弹窗多选
  * 发布范围部门/人员选择能力由任务卡 §2.2 要求补齐（旧选部门入口为死代码）
  */
 import { ref } from 'vue'

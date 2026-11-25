@@ -65,7 +65,7 @@ export function useProjectSealUseForm() {
     onNavigateBack: () => router.back()
   })
 
-  /* ---------------- 标题与项目关联联动（旧 :347-359） ---------------- */
+  /* ---------------- 标题与项目关联联动 ---------------- */
 
   const defaultWfTitle = computed(() =>
     buildProjectSealUseWfTitle({
@@ -122,7 +122,7 @@ export function useProjectSealUseForm() {
     return resolveSealLicenceSaveHint(flowState.value, missingLabels)
   })
 
-  /* ---------------- 初始化与详情回填（旧 :415-478） ---------------- */
+  /* ---------------- 初始化与详情回填 ---------------- */
 
   async function initForm() {
     const instId = route.query.wfInstId
@@ -148,7 +148,7 @@ export function useProjectSealUseForm() {
     }
   }
 
-  /* ---------------- 项目选单（旧 :479-493） ---------------- */
+  /* ---------------- 项目选单 ---------------- */
 
   function openProjectModal() {
     if (!isFormEdit.value || String(form.isProject) !== '1') return
@@ -163,7 +163,7 @@ export function useProjectSealUseForm() {
     form.projectCode = (project.projectCode as string) || ''
   }
 
-  /* ---------------- 保存 / 提交（旧 :552-658） ---------------- */
+  /* ---------------- 保存 / 提交 ---------------- */
 
   /** 旧 ok 计算在渲染期即回写 wfTitle，此处提交 / 校验前统一重算 */
   function syncWfTitle() {

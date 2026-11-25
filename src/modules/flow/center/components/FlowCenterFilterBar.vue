@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程中心五合一列表顶部筛选过滤栏组件
- * 对照旧前端：src/views/flow/Index.vue:6-85
  * Wave 3：收敛杂色按钮层级、展开高级筛选时隐藏顶栏重复查询按钮、补齐 Jackson 空串守卫
  */
 

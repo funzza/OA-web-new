@@ -22,11 +22,11 @@
 /**
  * 万元/元金额五位数提示弹窗（14 表单中 10 个表单共用）
  * 对照旧前端各表单 b-modal（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - BailPayApply.vue:236-244（万元，:ok-only 无关闭）
- * - LetterOfGuaranteeApply.vue:631（单位为元）
- * - BidProject.vue:359-362、BailBackApply.vue:128、ProjectPayApply.vue:229-257、
- *   ProjectFundsApply.vue:262-282、FinMonthPlan.vue:188-203、
- *   ProjectContractApply.vue:343-355、AccountBusi.vue:243
+ * - BailPayApply.vue（万元，:ok-only 无关闭）
+ * - LetterOfGuaranteeApply.vue（单位为元）
+ * - BidProject.vue、BailBackApply.vue、ProjectPayApply.vue、
+ *   ProjectFundsApply.vue、FinMonthPlan.vue、
+ *   ProjectContractApply.vue、AccountBusi.vue
  * 旧文案：金额单位为<红字>单位</红字>，您确定输入金额正确吗？
  */
 

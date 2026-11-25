@@ -1,11 +1,9 @@
 <script setup lang="ts">
 /**
  * 投标立项资质信息条件编辑器（四级联动）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - BidProject.vue:241-281（条件行：资质大类/专业/等级/二级等级 + 删除条件 + 增加条件）
- * - BidProject.vue:979-996（addFilter 上限 4 条、delFilter 首行不可删）
- * - BidProject.vue:263-268（第四列显示条件 aptitudeLevel1Name != '' && qualLevel2 != ''）
- * 四级联动数据（/sys/aptitude/listByUp）由父级 composable 加载，本组件只负责展示与事件上报。
+ * - 条件行包含资质大类/专业/等级/二级等级、删除条件与增加条件（上限 4 条，首行不可删）
+ * - 第四列显示条件：aptitudeLevel1Name != '' && qualLevel2 != ''
+ * - 四级联动数据（/sys/aptitude/listByUp）由父级 composable 加载，本组件只负责展示与事件上报。
  */
 import type { QualInfoItem } from '@/api/car-qual'
 import type { BidAptitudeRow } from '../../utils/bidDetectionPure'
@@ -29,7 +27,7 @@ const emit = defineEmits<{
   (e: 'remove', index: number): void
 }>()
 
-/** 旧 BidProject.vue:263 第四列显示条件（宽松 != 语义：undefined 视为非空） */
+/** 第四列显示条件（宽松 != 语义：undefined 视为非空） */
 function isLevel1Visible(row: BidAptitudeRow): boolean {
   return row.aptitudeLevel1Name !== '' && row.qualLevel2 !== ''
 }

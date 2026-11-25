@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 实验室项目合同用章申报审批流程视图
- * 对照旧前端：admin_office/ProjectCachetApply.vue（879 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：admin_office/ProjectCachetApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 依据：T-0049、D15（6 状态量原样承接）、D18（单文件 ≤400 行、样式走令牌）
  * 旧模板仅「流程表单/流程图」两个页签按钮、打印按钮注释态，按框架统一三页签与无打印承接
  */
@@ -177,7 +177,7 @@ defineExpose({ form, switchType })
           <el-select
             :model-value="form.contractType"
             placeholder="请选择合同类别"
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="(val) => (form.contractType = val as string | number)"
           >
             <el-option

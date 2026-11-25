@@ -1,12 +1,10 @@
 /**
- * 投标、检测与工程项目资金/保函/外经证类流程表单公共业务类型（任务卡 T-0051）
+ * 投标、检测与工程项目资金/保函/外经证类流程表单公共业务类型
  * 本文件为模块内 14 条流程表单的共享类型；接口契约类型见 src/api/flow/project-bid/types.ts。
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - 各表单 data.form 的 wfBaseMsg/公共字段段（如 BailPayApply.vue:287-456）
- * - 各表单 computed isFormEdit/isRecall/isOprate/isCancel/isH/isAdmin（六状态，D15）
+ * 统一配合 useFlowState 六状态量（isFormEdit/isRecall/isOprate/isCancel/isH/isAdmin，D15）使用。
  */
 
-/** 路由查询参数（新建/审批/归档态判定，旧代码 this.$route.query） */
+/** 路由查询参数 */
 export interface ProjectBidRouteQuery {
   wfInstId?: string | number | null
   wfId?: string | number | null
@@ -19,7 +17,7 @@ export interface ProjectBidRouteQuery {
   branch?: string | number | null
 }
 
-/** 14 条流程表单的公共字段基座（旧代码每个表单 data.form 均含的同名字段） */
+/** 14 条流程表单的公共字段基座 */
 export interface ProjectBidFlowFormBase {
   wfInstId?: string | number | null
   wfId?: string | number | null

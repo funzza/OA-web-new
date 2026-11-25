@@ -1,24 +1,18 @@
 /**
- * 建造师证照费用审批 · 表单编排组合式函数（T-0052 分片 D）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/ConstructorLicenceExpense.vue
- *  - 六状态量与动作栏显隐：:474-491（computed，收敛至 useFinExpenseBase）
- *  - 流程标题计算：:492-494（defWfTitle）
- *  - dateEnd 周期推导：:496-528（getDateEnd，渲染时回写 item.dateEnd）
- *  - 详情回填：:784-817（getDetail）
- *  - 按 licenceId / idCard 自动带出：:563-586（init）、:819-845、:846-871
- *  - 保存/提交载荷：:879-918（initformInfo）
- *  - 提交前校验：:991-1023（checkForm，顺序与文案不可变）
+ * 建造师证照费用审批 · 表单编排组合式函数
+ * - 六状态量与动作栏显隐收敛至 useFinExpenseBase
+ * - 维护流程标题计算（defWfTitle）、dateEnd 周期推导（渲染时回写 item.dateEnd）与详情回填
+ * - 支持按 licenceId / idCard 自动带出持有人信息与计费明细
+ * - 维护保存/提交载荷组装与提交前校验（checkForm，顺序与文案不可变）
  *
- * 与旧代码的差异说明：
- *  1. 旧 init 直接把 wfId / tacheCode 写进 route.query（:569-571、:580-582），新前端同样
- *     以 Object.assign 写入 route.query（hash 模式下为普通对象，赋值不触发导航），
- *     以保证 useFlowState 的 isFormEdit 判定与旧行为一致；硬编码值原样保留。
+ * 历史口径差异说明：
+ *  1. 自动带出场景通过 queryOverride 派生 wfId / tacheCode 以保证 useFlowState 编辑态判定一致，硬编码值原样保留。
  *  2. 旧 getDateEnd 在渲染时回写 item.dateEnd，导致载荷里的 dateEnd 实际是推导值；
  *     本实现不修改行数据，改为展示与组装载荷时统一推导（推导不出回退后端返回值）。
  *  3. 旧自动带出未格式化 dateStart（后端为毫秒时间戳，直接绑定日期控件会显示异常），
  *     此处统一 formatDateDisplay 为 YYYY-MM-DD，与详情态一致。
  *  4. 旧 totalAmount 累加用 `+=`（浮点误差），此处改用 addAmount 保持两位小数精度。
- *  5. 旧 getDetail :784-817 未格式化 form.applyDate，只读输入框直显毫秒时间戳
+ * 5. 旧 getDetail 未格式化 form.applyDate，只读输入框直显毫秒时间戳
  *     （同目录其余 7 个表单均格式化）；按 D17.1 纯前端最小修复接纳 formatDateDisplay。
  */
 
@@ -47,21 +41,20 @@ import {
 } from '../utils/finExpensePure'
 import { useFinExpenseBase } from './useFinExpenseBase'
 
-/** 流程编码（旧代码 :888 固定写死） */
+/** 流程编码 */
 const WF_CODE = 'constructorLicenceCost'
 
 /**
- * 自动带出场景的流程模板 ID（旧代码 :569、:580 硬编码「时间紧张先写死」）
+ * 自动带出场景的流程模板 ID
  * 疑似问题：硬编码流程 ID，已登记待主 Agent 上报 Owner
  */
 const AUTO_FILL_WF_ID = '995253183455232'
 
-/** 自动带出场景视为发起环节（旧代码直接改 route.query.tacheCode） */
+/** 自动带出场景视为发起环节 */
 const AUTO_FILL_TACHE_CODE = 'wfApply'
 
 /**
  * 单行规范化：补两个仅用于展示的百分比字段，并把 dateStart 统一为 YYYY-MM-DD
- * （旧 getDetail :804-811 与 getLicenceCostDetailByLicenceId :837-842 合并）
  */
 function normalizeRecord(item: LicenceRecordRow): ConstructorLicenceRecordItem {
   return {
@@ -91,7 +84,7 @@ function normalizeRecord(item: LicenceRecordRow): ConstructorLicenceRecordItem {
 }
 
 export function useConstructorLicenceExpenseForm() {
-  // 12 个基类字段 + 证照费用专属字段，全部赋初值（旧 data.form :297-431）
+  // 12 个基类字段 + 证照费用专属字段，全部赋初值
   const form = reactive<ConstructorLicenceExpenseFormModel>({
     wfInstId: '',
     wfId: '',
@@ -116,10 +109,10 @@ export function useConstructorLicenceExpenseForm() {
     projectName: ''
   })
 
-  /** 证照计费明细行（旧 licenceRecords :432） */
+  /** 证照计费明细行 */
   const licenceRecords = ref<ConstructorLicenceRecordItem[]>([])
   const attaches = ref<UploadedFileItem[]>([])
-  /** 是否处于按证照/身份证自动带出态（旧 autoFill :434，控制持有人字段只读） */
+  /** 是否处于按证照/身份证自动带出态（控制持有人字段只读） */
   const autoFill = ref(false)
 
   // 流程公共六状态、动作栏、详情回填与保存/提交接线
@@ -130,7 +123,7 @@ export function useConstructorLicenceExpenseForm() {
     )
   })
 
-  /** 流程标题（旧 computed.defWfTitle :492-494；旧代码标题即写「建造师费用审批申请表」，原样保持） */
+  /** 流程标题（旧代码标题即写「建造师费用审批申请表」，原样保持） */
   const defWfTitle = computed(
     () =>
       `${form.applyManName}_建造师费用审批申请表_${form.constructorOrg}_${form.ownerName}_${form.totalAmount}元`
@@ -154,7 +147,7 @@ export function useConstructorLicenceExpenseForm() {
     return (records || []).map((item) => normalizeRecord(item))
   }
 
-  /** 合计金额累加（旧 :835-842、:861-868：先置 0 再逐行累加 realAmount） */
+  /** 合计金额累加 */
   function recalcTotalAmount(): void {
     let total = 0
     licenceRecords.value.forEach((item) => {
@@ -163,7 +156,7 @@ export function useConstructorLicenceExpenseForm() {
     form.totalAmount = total
   }
 
-  /** 把 ownerInfoDto 的已声明键回填表单（旧 :829-833、:855-859） */
+  /** 把 ownerInfoDto 的已声明键回填表单 */
   function applyOwnerInfo(owner: ConstructorLicenceCostEntity | undefined): void {
     if (!owner) return
     for (const [key, value] of Object.entries(owner)) {
@@ -171,11 +164,11 @@ export function useConstructorLicenceExpenseForm() {
     }
   }
 
-  /** 详情回填（旧 getDetail :784-817；注意旧代码 totalAmount 累加被注释掉，合计取实体值） */
+  /** 详情回填（注意旧代码 totalAmount 累加被注释掉，合计取实体值） */
   async function loadDetail(wfInstId: number | string): Promise<void> {
     const res = await getConstructorLicenceExpenseApi(wfInstId)
     base.assignDetail(form, res, 'constructorLicenceCostExtend')
-    // 旧 getDetail :784-817 只格式化明细行 dateStart，未格式化 applyDate，
+    // 只格式化明细行 dateStart，未格式化 applyDate
     // 只读输入框会直显毫秒时间戳（同目录其余 7 个表单均格式化 applyDate）；
     // 按 D17.1「消除错显的纯前端最小修复」接纳，不改变业务规则。
     form.applyDate = formatDateDisplay(form.applyDate)
@@ -183,7 +176,7 @@ export function useConstructorLicenceExpenseForm() {
     attaches.value = Array.isArray(res?.attaches) ? res.attaches : []
   }
 
-  /** 按 licenceId / idCard 自动带出（旧 :819-871） */
+  /** 按 licenceId / idCard 自动带出 */
   function applyCostFlow(res: ConstructorLicenceCostFlowResponse | null): void {
     applyOwnerInfo(res?.ownerInfoDto)
     licenceRecords.value = normalizeRecords(res?.records)
@@ -192,8 +185,8 @@ export function useConstructorLicenceExpenseForm() {
   }
 
   /**
-   * 提交前校验（旧 checkForm :991-1023，顺序与文案不可变）
-   * 说明：旧代码还有一段被注释掉的银行账号 Luhn 校验（:1009-1012），未启用
+   * 提交前校验
+   * 说明：旧代码还有一段被注释掉的银行账号 Luhn 校验，未启用
    */
   function checkForm(): boolean {
     const emptyIndex = licenceRecords.value.findIndex((item) => isRequiredEmpty(item.dateStart))
@@ -212,7 +205,7 @@ export function useConstructorLicenceExpenseForm() {
     return true
   }
 
-  /** 初始化（旧 init :547-592，含 licenceId / idCard 自动带出分支） */
+  /** 初始化 */
   async function init(): Promise<void> {
     base.resetFormState()
     licenceRecords.value = []
@@ -231,7 +224,7 @@ export function useConstructorLicenceExpenseForm() {
     } else {
       base.initNewForm()
 
-      // 从证照计费页面跳转过来（旧代码注释：时间紧张先直接写死）
+      // 从证照计费页面跳转过来
       const licenceId = query.licenceId
       if (licenceId) {
         form.wfId = AUTO_FILL_WF_ID
@@ -263,7 +256,7 @@ export function useConstructorLicenceExpenseForm() {
 
   /**
    * 解析明细行计费结束时间：payMode 与 dateStart 均非空时按周期推导，
-   * 推导不出时回退后端返回值（旧 getDateEnd :496-528 渲染时回写 item.dateEnd 的等价实现）
+   * 推导不出时回退后端返回值（等价于原渲染时回写 item.dateEnd）
    */
   function resolveDateEnd(item: ConstructorLicenceRecordItem): number | string {
     return computeLicenceDateEnd(item.payMode, item.dateStart) ?? item.dateEnd
@@ -275,7 +268,7 @@ export function useConstructorLicenceExpenseForm() {
   }
 
   /**
-   * 组装提交用明细行（旧 initformInfo :890-899）
+   * 组装提交用明细行
    * 逐个取值而非整体展开，确保两个仅用于展示的百分比字段被剔除；
    * dateStart / dateEnd 统一经 formatDateToTimeStamp 转毫秒时间戳。
    */
@@ -304,7 +297,7 @@ export function useConstructorLicenceExpenseForm() {
       return row
     })
   }
-  /** 组装保存/提交载荷（旧 initformInfo :879-918） */
+  /** 组装保存/提交载荷 */
   function buildPayload(
     nextStaffId?: number | string | null
   ): ConstructorLicenceExpenseSavePayload {
@@ -321,14 +314,14 @@ export function useConstructorLicenceExpenseForm() {
     }
   }
 
-  /** 保存（旧 onSave :920-940） */
+  /** 保存 */
   const handleSave = () =>
     base.handleSave({
       buildPayload,
       saveApi: saveConstructorLicenceExpenseApi
     })
 
-  /** 提交（旧 onSubmit :943-974：checkForm → 检查选人 → doSubmit） */
+  /** 提交 */
   const handleSubmit = () =>
     base.handleSubmit({
       validate: checkForm,

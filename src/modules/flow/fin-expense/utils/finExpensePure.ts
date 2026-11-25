@@ -1,13 +1,12 @@
 /**
- * 财务费用与专项审批流程表单 · 公共纯函数（T-0052）
- * 对照旧前端 src/common/js/utils/util.js 与 validator.js 的对应实现，
- * 以及各表单中的计算/校验逻辑。逻辑与视图分离，便于单测（AGENTS.md §6）。
- *
- * 注意：以下函数**逐行复刻**旧算法（含旧代码的宽松/怪异行为），
- * 以确保接口与业务行为零改动；疑似问题只在 docs/checklists 登记，不擅改。
+ * 财务费用与专项审批流程表单 · 公共纯函数
+ * 逻辑与视图分离，便于单测；涉及既有业务计算与校验口径原样保留，确保接口与业务行为零改动。
  */
 
-/** 两位小数精度加法（对照新仓 reimbursePure.addAmount） */
+import { formatDateSafe, formatDateYmd } from '@/core/utils/dateFormat'
+import { isEmptyScalar } from '@/core/utils/valueGuards'
+
+/** 两位小数精度加法 */
 export function addAmount(a: number | string, b: number | string): number {
   const p = 100
   return (Math.round((Number(a) || 0) * p) + Math.round((Number(b) || 0) * p)) / p
@@ -21,7 +20,6 @@ export function subtractAmount(a: number | string, b: number | string): number {
 
 /**
  * 旧式浮点加法：返回 `.toFixed(2)` 字符串
- * 对照旧前端 util.js:744-750（utils.floatAdd）
  * 履约出场明细 subtotal / totalCost 依赖该字符串语义，故原样保留。
  */
 export function floatAdd(arg1: number | string, arg2: number | string): string {
@@ -41,59 +39,41 @@ export function floatAdd(arg1: number | string, arg2: number | string): string {
   return ((Number(arg1) * m + Number(arg2) * m) / m).toFixed(2)
 }
 
-/** 判断值是否为空（旧 validator 的 required 语义：null/undefined/空白串均为空） */
+/** 判断值是否为空（null/undefined/空白串/空数组均为空，数字 0 为非空） */
 export function isRequiredEmpty(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  if (typeof value === 'string') return value.trim() === ''
   if (Array.isArray(value)) return value.length === 0
-  return false
+  return isEmptyScalar(value)
 }
 
-/** 判断是否为有效数字（旧 validator 的 money 规则口径） */
+/** 判断是否为有效数字 */
 export function isValidNumber(value: unknown): boolean {
   if (value === null || value === undefined || value === '') return false
   return Number.isFinite(Number(value))
 }
 
-/** 当前日期，格式 YYYY-MM-DD（对照旧前端 util.js:544-556 getNowDate） */
+/** 当前日期，格式 YYYY-MM-DD */
 export function getNowDate(): string {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = date.getMonth() + 1
-  const day = date.getDate()
-  return `${year}-${month < 10 ? `0${month}` : month}-${day < 10 ? `0${day}` : day}`
+  return formatDateYmd(new Date())
 }
 
 /**
  * 日期显示格式化：毫秒时间戳或日期字符串 → YYYY-MM-DD
- * 对照旧前端 util.js:117-141（util.format(timeSpan, 'yyyy-MM-dd')）
  */
 export function formatDateDisplay(dateValue: number | string | null | undefined): string {
   if (dateValue === null || dateValue === undefined || dateValue === '') return ''
-  const d = new Date(typeof dateValue === 'number' ? dateValue : String(dateValue))
-  if (Number.isNaN(d.getTime())) return String(dateValue)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  return formatDateSafe(dateValue, 'YYYY-MM-DD') || String(dateValue)
 }
 
 /**
  * 月份显示格式化：毫秒时间戳或日期字符串 → YYYY-MM
- * 对照旧前端 util.format(payMonth, 'yyyy-MM')
  */
 export function formatMonthDisplay(dateValue: number | string | null | undefined): string {
   if (dateValue === null || dateValue === undefined || dateValue === '') return ''
-  const d = new Date(typeof dateValue === 'number' ? dateValue : String(dateValue))
-  if (Number.isNaN(d.getTime())) return String(dateValue)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  return `${y}-${m}`
+  return formatDateSafe(dateValue, 'YYYY-MM') || String(dateValue)
 }
 
 /**
  * 日期转毫秒时间戳；空值返回空串
- * 对照旧前端 util.js:172-175（util.formatTimeStamp）
  */
 export function formatDateToTimeStamp(
   dateValue: number | string | null | undefined
@@ -105,14 +85,13 @@ export function formatDateToTimeStamp(
 
 /**
  * 小数转百分比展示：`Number(n * 100).toFixed(1) + '%'`
- * 对照旧前端 ConstructorLicenceExpense.vue:873-877（toPercent）
  */
 export function toPercent(value: number | string | null | undefined): string {
   const percent = (Number(value) * 100).toFixed(1)
   return `${percent}%`
 }
 
-/** 证照计费周期对应的天数（对照旧 ConstructorLicenceExpense.vue:504-519） */
+/** 证照计费周期对应的天数 */
 export function licencePayModeDays(payMode: number | string | null | undefined): number {
   const oneDay = 1000 * 60 * 60 * 24
   switch (Number(payMode)) {
@@ -138,8 +117,7 @@ function parseDateValue(dateValue: number | string | null | undefined): number {
 
 /**
  * 由计费周期与起始时间推导计费结束时间（毫秒时间戳）
- * 对照旧前端 ConstructorLicenceExpense.vue:496-528（getDateEnd）
- * 起始时间为空或未选周期时返回 undefined（旧代码同样不返回）。
+ * 起始时间为空或未选周期时返回 undefined。
  */
 export function computeLicenceDateEnd(
   payMode: number | string | null | undefined,
@@ -153,7 +131,6 @@ export function computeLicenceDateEnd(
 
 /**
  * 计算两个日期之间的整天数（向下取整）
- * 对照旧前端 HotelExpense.vue:744-751 与 :437-444（days 计算）
  */
 export function computeStayDays(
   checkInDate: number | string | null | undefined,
@@ -167,8 +144,7 @@ export function computeStayDays(
 }
 
 /**
- * 银行账号校验：19 位 Luhn 校验
- * 对照旧前端 util.js:702-741（bankAccountVerification），**逐行复刻**。
+ * 银行账号校验：19 位 Luhn 校验（对照旧前端 bankAccountVerification，逐行复刻）。
  *
  * 旧代码机制说明（已登记核对表问题专节，未擅改）：
  * 旧实现在 forEach 回调里写 `return false`，而 forEach 忽略回调返回值，
@@ -217,13 +193,13 @@ export function verifyBankAccount(bankAccount: string): boolean {
   return true
 }
 
-/** 车辆类型值 → 名称（对照旧 PrivateCarUse.vue:800-801） */
+/** 车辆类型值 → 名称 */
 export function mapCarTypeName(carType: number | string | null | undefined): string {
   const map: Record<string, string> = { '0': '油车', '1': '纯电车', '2': '油电混动车' }
   return map[String(carType)] || ''
 }
 
-/** 是否有公共交通值 → 名称（对照旧 PrivateCarUse.vue:798） */
+/** 是否有公共交通值 → 名称 */
 export function mapPublicTransportName(value: number | string | null | undefined): string {
   return Number(value) === 0 ? '无' : '有'
 }

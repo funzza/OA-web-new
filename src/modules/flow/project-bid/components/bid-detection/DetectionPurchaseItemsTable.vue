@@ -1,11 +1,9 @@
 <script setup lang="ts">
 /**
  * 检测采购物品明细表与新增/修改弹窗
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - detectionPurchase.vue:90-128（表格：序号/拟采购物品/单价/数量/总额/操作 + 添加按钮）
- * - :131-157（新增检测采购物品弹窗：purchaseName/price/num/account 四项）
- * - :463-497（onEditOk：校验 → 修改行原位更新 / 新增 push）
- * - :502-524（onAdd 重置、onEdit 回填、onDelete 确认后删除）
+ * - 明细表格包含序号、拟采购物品、单价、数量、总额、操作列与添加按钮
+ * - 新增/修改弹窗维护 purchaseName / price / num / account 四项，校验后修改行原位更新或新增追加
+ * - 支持新增重置、编辑回填与删除确认
  */
 import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'

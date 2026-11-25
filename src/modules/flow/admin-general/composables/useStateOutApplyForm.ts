@@ -80,7 +80,7 @@ export function useStateOutApplyForm() {
     }
   }
 
-  // 流程标题随申请人重算（复刻旧 computed ok() :339-342，仅编辑态被访问）
+  // 流程标题随申请人重算（复刻旧 computed ok()，仅编辑态被访问）
   watch(
     () => form.applyManName,
     () => {

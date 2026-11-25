@@ -1,9 +1,5 @@
 /**
  * 流程模板管理业务逻辑 composable 与表单校验纯函数
- * 对照旧前端：
- * - src/views/flow/manage/mod/Index.vue:195-300（查询、批量、删除、启停交互）
- * - src/views/flow/manage/mod/ProcModEdit.vue:34-71, 195-234（表单定义、校验与提交）
- * - src/common/js/utils/util.js:594-627（checkBatchOption 批量选择校验）
  * 接口契约（已核实，任务卡字面有误处以此为准）：
  * - 分页参数 modName（后端 ProcessModController 读取 modName，非 procModName）；
  * - 单行删除/启停参数 modId；批量请求体为 ID 数组；
@@ -183,7 +179,7 @@ export function useProcModManage() {
     loadModList()
   }
 
-  /** 批量删除/启用/停用（对齐旧 Index.vue:248-300 batchOption） */
+  /** 批量删除/启用/停用 */
   async function handleBatchOption(type: EngineBatchType) {
     const check = checkEngineBatchOption({
       lists: selectedRows.value,
@@ -224,7 +220,7 @@ export function useProcModManage() {
     loadModList()
   }
 
-  /** 单行删除（对齐旧 Index.vue:236-244） */
+  /** 单行删除 */
   async function handleDelete(row: ProcModItem) {
     try {
       await ElMessageBox.confirm(`您确认删除【${row.modName}】模板吗？`, '提示', {
@@ -241,7 +237,7 @@ export function useProcModManage() {
     loadModList()
   }
 
-  /** 单行启用/停用（对齐旧 Index.vue:340-356） */
+  /** 单行启用/停用 */
   async function handleToggleEnable(row: ProcModItem) {
     const isEnabled = Number(row.state) === 1
     const actionText = isEnabled ? '停用' : '启用'

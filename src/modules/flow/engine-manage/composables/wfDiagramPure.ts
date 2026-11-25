@@ -1,9 +1,7 @@
 /**
  * 流程图模型纯函数：GraphLinksModel 解析/序列化与拓扑校验
  * 依据（接口契约 100% 兼容，严禁改动字段名与取值语义）：
- * - 旧 static/js/workflow/flow-desinger.js:6-18（WfConstants 步骤类型）
- *   与 :106-343（checkData 拓扑校验规则）、:415-421（GUID 生成格式）
- * - 旧 src/views/flow/base/draw/WfDraw.vue:152-195, 319-336（加载整理与保存五字段载荷）
+ * - 前端流程图设计器契约：WfConstants 步骤类型、checkData 拓扑校验规则、GUID 生成格式与加载/保存五字段载荷
  * - 后端 ProcessModController.java:368-382（infoDetail 返回结构示例）
  *   与 FmProcessModServiceImpl.java:76-117（modSave 按 stepType  int 解析）
  * - 后端 workflow-engine Activity 常量（javap 实测）：

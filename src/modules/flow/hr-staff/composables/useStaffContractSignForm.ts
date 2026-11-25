@@ -1,7 +1,7 @@
 /**
  * 员工合同签署表单状态与流程动作编排
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 B
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 表单字段：StaffContractSignApply.vue:303-356（data.form 逐字段）
  * - 选签署对象回填：:772-779；初始即有一行合同：:372-388
  * - 详情回填：:566-608（wfBaseMsg + staffContractSignApply + staffContractDtoList）

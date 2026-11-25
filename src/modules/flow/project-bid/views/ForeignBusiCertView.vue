@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 外地经营证明开具申请流程视图组件
- * 对照旧前端：ForeignBusiCert.vue（664 行）
  * 路由：/flow/foreignBusiCert（meta.skipMenuAuth=true，标题「外地经营证明审批申请」）
  */
 

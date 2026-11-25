@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 新建流程模板页（/flow/newmod）
- * 对照旧前端：src/views/flow/new/NewMod.vue:1-146
  * Wave 2：与新建流程大厅共用升级后网格并保持 isMod / wfModId 契约兼容
  */
 

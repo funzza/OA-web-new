@@ -1,12 +1,11 @@
 /**
  * 用车申请表单状态与流程动作编排
- * 对照旧前端：UseCarApply.vue（754 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * 关键复刻点：
- * - 新建态默认值（旧 :451-457）：wfId/wfInstId 取路由、applyDate=当天、申请人取当前用户
- * - 详情合并（旧 :484-530）：wfBaseMsg + carUse 逐键 hasOwnProperty 守卫合并，日期格式化
- * - wfTitle 生成式覆盖（旧 :370-375 computed ok() 渲染即覆盖）：useReason 变化与详情回填后均覆盖
- * - 日期联动 watch（旧 :340-368，含旧文案错位保真复刻）
- * - 保存不校验（旧 :631-640 校验被注释）；提交走 validateForm 文案链（旧 :603-629）
+ * 关键业务规则：
+ * - 新建态默认值：wfId/wfInstId 取路由、applyDate=当天、申请人取当前用户
+ * - 详情合并：wfBaseMsg + carUse 逐键 hasOwnProperty 守卫合并，日期格式化
+ * - wfTitle 生成式覆盖（复刻旧 computed ok() 渲染即覆盖）：useReason 变化与详情回填后均覆盖
+ * - 日期联动 watch（含旧文案错位保真复刻）
+ * - 保存不校验（旧版保存校验被注释）；提交走 validateForm 文案链
  * 依据：T-0050 分片 A、AGENTS.md §6（逻辑与视图分离、单文件 ≤ 400 行）
  */
 
@@ -115,7 +114,7 @@ export function useUseCarForm() {
   )
 
   /**
-   * 流程标题生成式覆盖（旧 UseCarApply.vue:371-375）
+   * 流程标题生成式覆盖
    * 优先取详情回填或新建态已赋值的申请人姓名，避免审批人查看时覆盖申请人姓名。
    */
   function refreshWfTitle() {
@@ -233,7 +232,7 @@ export function useUseCarForm() {
         // 详情拉取失败保持默认值（旧代码 .catch 仅关闭 loading）
       }
     } else {
-      // 新建态默认（旧 UseCarApply.vue:451-457）
+      // 新建态默认
       form.wfId = (route.query.wfId as string) || null
       form.applyDate = buildNowDate()
       form.applyManName = user?.userName || ''

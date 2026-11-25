@@ -37,17 +37,17 @@ function onSelectChange(value: unknown) {
   <div class="relevance-flow-block">
     <label class="block-label">员工入职记录：</label>
     <div class="block-body">
-      <!-- 已关联标题：只读跳转（旧 69-78） -->
-      <a
+      <!-- 已关联标题：只读跳转（使用语义按钮替代伪协议锚点以兼容严格 CSP） -->
+      <button
         v-if="props.jobApplyWfInstIdName && !props.isHRProcessTache"
-        href="javascript:;"
+        type="button"
         class="flow-link"
         @click="emit('show-flow')"
       >
         {{ props.jobApplyWfInstIdName }}
-      </a>
+      </button>
 
-      <!-- HRProcess 环节：改选关联流程 + 确认绑定（旧 80-96） -->
+      <!-- HRProcess 环节：改选关联流程 + 确认绑定 -->
       <template v-if="props.isHRProcessTache">
         <el-select
           :model-value="props.relationJobApplyWfInstId"
@@ -99,6 +99,11 @@ function onSelectChange(value: unknown) {
   }
 
   .flow-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
     font-size: var(--font-size-base);
     color: var(--blue);
     font-weight: 600;

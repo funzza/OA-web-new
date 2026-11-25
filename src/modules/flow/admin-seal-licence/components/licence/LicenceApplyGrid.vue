@@ -7,7 +7,7 @@
     class="licence-apply-grid"
     @update:model-value="onVisibleChange"
   >
-    <!-- 证照申请单选表格（旧 LicenceApplyGrid.vue:83-199） -->
+    <!-- 证照申请单选表格 -->
     <el-table
       v-loading="loading"
       :data="item"

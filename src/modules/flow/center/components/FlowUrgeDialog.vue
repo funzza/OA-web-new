@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程催办弹窗组件
- * 对照旧前端：src/views/flow/Index.vue:167-178
  */
 
 import { reactive, watch } from 'vue'

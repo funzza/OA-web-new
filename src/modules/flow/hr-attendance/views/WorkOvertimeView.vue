@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
  * 加班申请流程视图组件
- * 对照旧前端：WorkOvertime.vue（652 行，基准 76d34685）
  * 依据：T-0047 §2.2、LI-059、D15、D18
  * 单份定义驱动 6 状态多态，桌面端与手机 H5 自适应由框架负责
- * 旧缺陷保留：保存不执行字段校验（旧 :455-464 校验整段被注释，LI-CAND-2）
+ * 旧缺陷保留：保存不执行字段校验（原保存校验整段被注释，LI-CAND-2）
  */
 
 import { computed } from 'vue'
@@ -38,7 +37,7 @@ const {
   handlePrint
 } = useWorkOvertimeForm()
 
-/** 是否法定假日加班选项（旧 :70-73） */
+/** 是否法定假日加班选项 */
 const holidayOptions = [
   { label: '是', value: '1' },
   { label: '否', value: '0' }
@@ -176,9 +175,9 @@ defineExpose({ form, actionController, switchType })
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
       >
-        <!-- 是否法定假日加班可编辑态：旧 :70-74 b-form-select（是 1 / 否 0） -->
+        <!-- 是否法定假日加班可编辑态（是 1 / 否 0） -->
         <template #field-isHoliday>
-          <el-select v-model="form.isHoliday" placeholder="" style="width: 100%">
+          <el-select v-model="form.isHoliday" placeholder="" class="oa-w-full">
             <el-option
               v-for="item in holidayOptions"
               :key="item.value"
@@ -188,29 +187,29 @@ defineExpose({ form, actionController, switchType })
           </el-select>
         </template>
 
-        <!-- 加班开始时间可编辑态：旧 :83 vue-datepicker-local，编辑态回填 Date 对象 -->
+        <!-- 加班开始时间可编辑态：编辑态回填 Date 对象 -->
         <template #field-beginTime>
           <el-date-picker
             v-model="form.beginTime"
             type="datetime"
             value-format="YYYY-MM-DD HH:mm:ss"
             placeholder="请选择加班开始时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
-        <!-- 加班开始时间只读态：旧 :82 文本展示，回填为 yyyy-MM-dd hh:mm 字符串 -->
+        <!-- 加班开始时间只读态：回填为 yyyy-MM-dd hh:mm 字符串 -->
         <template #field-beginTime-readonly>
           <span>{{ formatOvertimeTimeDisplay(form.beginTime) }}</span>
         </template>
 
-        <!-- 加班结束时间可编辑态：旧 :91 vue-datepicker-local，编辑态回填 Date 对象 -->
+        <!-- 加班结束时间可编辑态：编辑态回填 Date 对象 -->
         <template #field-endTime>
           <el-date-picker
             v-model="form.endTime"
             type="datetime"
             value-format="YYYY-MM-DD HH:mm:ss"
             placeholder="请选择加班结束时间"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
         <!-- 加班结束时间只读态：旧 :90 文本展示，回填为 yyyy-MM-dd hh:mm 字符串 -->
@@ -239,3 +238,9 @@ defineExpose({ form, actionController, switchType })
     </FlowSection>
   </FlowShell>
 </template>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

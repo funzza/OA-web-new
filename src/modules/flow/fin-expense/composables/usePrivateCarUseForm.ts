@@ -1,10 +1,9 @@
 /**
  * 私车公用费用审批 · 表单编排组合式函数（T-0052 分片 C）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/PrivateCarUse.vue
- *  - 六状态量与动作栏：computed :524-548 / 模板按钮 :15-22
- *  - 详情回填 getDetail：:774-817
- *  - 载荷组装 initformInfo：:819-852
- *  - 保存 / 提交 / 调度：onSave :854 / onSubmit :878 / onFinishProc :701
+ * - 六状态量与动作栏：computed / 模板按钮
+ * - 详情回填 getDetail
+ * - 载荷组装 initformInfo
+ * - 保存 / 提交 / 调度：onSave / onSubmit / onFinishProc
  *
  * 职责边界：只负责表单状态、详情回填、载荷组装与动作编排；
  * 流程公共能力（状态机、动作栏、wfBaseMsg、审批日志）复用
@@ -34,16 +33,16 @@ import {
 } from '../utils/finExpensePure'
 import { useFinExpenseBase } from './useFinExpenseBase'
 
-/** 业务实体键名（旧代码 res.data.privateCarUseExtend） */
+/** 业务实体键名 */
 const ENTITY_KEY = 'privateCarUseExtend'
 
-/** 流程编码（旧 initformInfo :829 固定写死） */
+/** 流程编码（固定写死） */
 const WF_CODE = 'privateCarUse'
 
 /**
- * 必填校验清单（旧 checkForm :919-961，提示文案原样保留）
- * 旧 onSave :854-875 只跑未声明 rules 的 validateForm（恒为 true），
- * 不调 checkForm；业务校验只发生在 onSubmit :888。
+ * 必填校验清单（提示文案原样保留）
+ * 保存仅跑未声明 rules 的 validateForm（恒为 true），不调 checkForm；
+ * 业务校验只发生在提交前（onSubmit）。
  * 故本表单「保存不拦、提交前拦」，与其余 7 个表单口径一致。
  */
 const REQUIRED_CHECKS: Array<{ key: keyof PrivateCarUseFormModel; message: string }> = [
@@ -74,7 +73,7 @@ export function validatePrivateCarUseForm(
   return { valid: true, message: '' }
 }
 
-/** 新建态表单初值（旧 data.form :345-480 的 value 字段） */
+/** 新建态表单初值 */
 function createInitialForm(): PrivateCarUseFormModel {
   return {
     wfInstId: '',
@@ -114,13 +113,13 @@ export function usePrivateCarUseForm() {
 
   const base = useFinExpenseBase(form, { entityKey: ENTITY_KEY })
 
-  /** 流程标题（旧 computed.defWfTitle :545-547） */
+  /** 流程标题 */
   const defWfTitle = computed(() => `${form.applyManName}_私车公用费用审批申请表`)
 
-  /** 车辆类型下拉选项（旧 data.carTypeOptions :484-489，去掉空占位项） */
+  /** 车辆类型下拉选项 */
   const carTypeOptions = PRIVATE_CAR_TYPE_OPTIONS
 
-  /** 是否有公共交通单选项（旧模板 :156-159） */
+  /** 是否有公共交通单选项 */
   const publicTransportOptions = [
     { text: '无', value: 0 },
     { text: '有', value: 1 }
@@ -128,7 +127,7 @@ export function usePrivateCarUseForm() {
 
   /**
    * 详情回填 + 派生只读展示字段
-   * 对照旧 getDetail :774-817
+   * 对照旧 getDetail
    */
   async function init(): Promise<void> {
     base.resetFormState()
@@ -141,13 +140,13 @@ export function usePrivateCarUseForm() {
         base.assignDetail(form, res, ENTITY_KEY)
         attaches.value = Array.isArray(res.attaches) ? res.attaches : []
 
-        // 日期展示格式化（旧 :794-795）
+        // 日期展示格式化
         form.applyDate = formatDateDisplay(form.applyDate)
         form.useDate = formatDateDisplay(form.useDate)
-        // 只读态展示字段派生（旧 :798-801）
+        // 只读态展示字段派生
         form.havePublicTransportName = mapPublicTransportName(form.havePublicTransport)
         form.carTypeName = mapCarTypeName(form.carType)
-        // 项目名回填（旧 :804-811）
+        // 项目名回填
         if (!isRequiredEmpty(form.projectId)) {
           try {
             const project = await getProjectFormInfoApi(form.projectId)
@@ -166,7 +165,7 @@ export function usePrivateCarUseForm() {
   }
 
   /**
-   * 组装保存/提交载荷（旧 initformInfo :819-852）
+   * 组装保存/提交载荷
    * 注意 isProject 反直觉口径：未选项目 → 1（是），已选项目 → 0，
    * 与字段名直觉相反，属旧代码原样逻辑，已登记核对表问题专节。
    */
@@ -180,7 +179,7 @@ export function usePrivateCarUseForm() {
       useDate: formatDateToTimeStamp(form.useDate),
       isProject: isRequiredEmpty(form.projectId) ? 1 : 0
     }
-    // 旧代码 delete formInfo.applyDate（:828）
+    // 旧代码 delete formInfo.applyDate
     delete privateCarUseExtend.applyDate
 
     return {
@@ -191,8 +190,8 @@ export function usePrivateCarUseForm() {
   }
 
   /**
-   * 保存（旧 onSave :854-875）
-   * 旧代码 onSave 仅跑未声明 rules 的 validateForm（恒为 true），
+   * 保存
+   * 旧代码 onSave 仅跑未声明 rules 的 validateForm（恒为 true）
    * 不调 checkForm，故保存不做业务校验；校验仅在提交前执行（见 handleSubmit）。
    */
   const handleSave = () =>
@@ -201,7 +200,7 @@ export function usePrivateCarUseForm() {
       saveApi: savePrivateCarUseApi
     })
 
-  /** 提交（旧 onSubmit :878-918 → doSubmit :909-918） */
+  /** 提交 */
   const handleSubmit = () =>
     base.handleSubmit({
       validate: () => {
@@ -216,14 +215,14 @@ export function usePrivateCarUseForm() {
       submitApi: submitPrivateCarUseApi
     })
 
-  /** 选择关联项目（旧 onProjectOk :763-768） */
+  /** 选择关联项目 */
   function handleSelectProject(project: BuildProjectItem) {
     form.projectId = project.projectId
     form.projectName = project.projectName
     showProjectModal.value = false
   }
 
-  /** 清空关联项目（旧 clearProject :769-772） */
+  /** 清空关联项目 */
   function clearProject() {
     form.projectId = ''
     form.projectName = ''

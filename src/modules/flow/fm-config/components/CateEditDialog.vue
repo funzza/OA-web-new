@@ -1,9 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程类型 / 流程类型模板复用编辑弹窗
- * 对照旧前端：
- * - src/views/flow/form/fm_config/fm_cate/Edit.vue:1-239（mode = cate）
- * - src/views/flow/form/fm_config/fm_cate_mod/Edit.vue:1-236（mode = cateMod）
  * 修复 LI-079①：凭主键 wfCateId（cate 模式）判定修改分支，替代旧 cateModId 误判
  */
 import { computed, reactive, ref, watch } from 'vue'

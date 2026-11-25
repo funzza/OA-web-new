@@ -150,7 +150,9 @@ defineEmits<{
   justify-content: space-between;
   gap: 18px;
   padding: 12px var(--page-pad);
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-right: calc(var(--page-pad) + var(--oa-safe-area-right));
+  padding-bottom: calc(12px + var(--oa-safe-area-bottom));
+  padding-left: calc(var(--page-pad) + var(--oa-safe-area-left));
   transition: left var(--motion-slow) var(--ease-out);
 }
 
@@ -220,7 +222,9 @@ defineEmits<{
 @media (max-width: 760px) {
   .form-actionbar {
     padding: 12px 16px;
-    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    padding-right: calc(16px + var(--oa-safe-area-right));
+    padding-bottom: calc(12px + var(--oa-safe-area-bottom));
+    padding-left: calc(16px + var(--oa-safe-area-left));
     min-height: 70px;
   }
 

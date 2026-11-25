@@ -1,6 +1,5 @@
 /**
  * 销假流程表单状态与流程动作编排
- * 对照旧前端：ResumptionFromLeave.vue（878 行；旧前端基准 commit 76d34685）
  * 依据：T-0047 §2.2 Subagent C；落实 LI-059（isInitializing 守卫替代旧轮询锁）、
  *       D15（useFlowState 6 状态多态）、D18（单文件 ≤ 400 行，校验/载荷抽纯函数）
  * 差异说明：任务卡 §2.2 所述销假“实际天数重算”在旧基准源码中不存在——totalDays
@@ -101,7 +100,7 @@ export function buildResumptionRelevanceFlowOptions(
 /**
  * 表单字段校验（旧 onSubmit:758-766 / onSave:848-856 调 validateForm）
  * 旧 validateForm 取 form 键序中首个 rules 非空且（state=false 或 required 且空）的字段，
- * 提示文案取 ruleTexts；此处按旧 form 键序复刻必填校验顺序与文案（validator.js:486-507）。
+ * 提示文案取 ruleTexts；此处按旧 form 键序复刻必填校验顺序与文案。
  */
 export function validateResumptionForm(form: ResumptionFormData): {
   valid: boolean
@@ -324,7 +323,7 @@ export function useResumptionFromLeaveForm() {
         form.applyMan = user?.userId ?? ''
         form.applyManName = user?.userName || ''
         form.orgName = user?.orgName || ''
-        // 旧 util.getNowDate()（util.js:544-556）返回 yyyy-MM-dd
+        // 新建态申请日期默认当天（yyyy-MM-dd）
         form.applyDate = formatDateStr(new Date())
       }
     } finally {

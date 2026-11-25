@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 环节新增/编辑弹窗（/flow/tache）
- * 对照旧前端：src/views/flow/manage/tache/TacheEdit.vue:1-243
  * 字段与校验：环节名称必填（maxlength 30）、环节编码/环节描述/监听器/监听器描述选填，
  * 启用状态默认 1、环节类型默认 2（旧 formData 默认值原样承接）；
  * 保存入参对齐后端 TfmTache 实体字段（无 memo/seqId）。
@@ -53,7 +52,7 @@ function createTacheForm(): TacheEditFormModel {
 
 const form = reactive<TacheEditFormModel>(createTacheForm())
 
-/** 启用状态选项（旧 TacheEdit.vue:99-105 stateOptions） */
+/** 启用状态选项 */
 const stateOptions = [
   { value: 1, label: '启用' },
   { value: 0, label: '停用' }

@@ -2,9 +2,6 @@
 /**
  * 流程模板应用弹窗——规则组模式内嵌表单（/flow/apply）
  * 从 ProcAppEditDialog.vue 拆出（D18 单文件 400 行门禁），对照旧前端：
- * - src/views/flow/manage/apply/ProcAppEdit.vue:36-47, 289-300, 432-560
- * - src/views/flow/manage/ruleGroup/RuleGroupInlineForm.vue:1-172（规则组名称/说明/虚拟部门）
- * - src/views/flow/manage/ruleGroup/RuleGroupStaffEdit.vue:319-383（员工添加与按条件批量添加）
  * 交互：groupName/targetOrgId 虚拟部门选择 + 员工添加（多选员工 / 按机构+岗位条件）；
  * 保存由父级触发，本组件通过 defineExpose 暴露就绪判断与规则组解析结果。
  */
@@ -47,7 +44,7 @@ const {
 // 挂载即加载虚拟部门与岗位下拉（旧 ProcAppEdit.vue loadFormFieldData 后的下拉加载）
 loadOptions()
 
-// 传入已有规则组 ID（编辑模式）时加载详情回填（旧 :628-643 getRuleGroup）
+// 传入已有规则组 ID（编辑模式）时加载详情回填
 watch(
   () => props.groupId,
   (val) => {
@@ -61,13 +58,13 @@ watch(
 const orgPickerVisible = ref(false)
 const staffPickerVisible = ref(false)
 
-/** 按条件添加：选择处理机构（旧 RuleGroupStaffEdit.vue:350-354 doNodeClickHandler） */
+/** 按条件添加：选择处理机构 */
 function onOrgConfirm(node: OrgTreeNode) {
   conditionOrg.orgId = node.orgId
   conditionOrg.orgName = node.fullName || node.shortName || ''
 }
 
-/** 多选员工确认：本地暂存，保存规则组时统一关联（旧 RuleGroupStaffEdit.vue:339-345） */
+/** 多选员工确认：本地暂存，保存规则组时统一关联 */
 function onStaffConfirm(selection: StaffItem | StaffItem[]) {
   const list = Array.isArray(selection) ? selection : [selection]
   for (const item of list) {

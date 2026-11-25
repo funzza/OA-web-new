@@ -7,7 +7,7 @@
     class="licence-project-select-dialog"
     @update:model-value="onVisibleChange"
   >
-    <!-- 查询区（旧 ProjectModal.vue:6-25） -->
+    <!-- 查询区 -->
     <div class="filter-header-bar">
       <div class="filter-item keyword-filter">
         <span class="filter-label">项目名称/编号：</span>

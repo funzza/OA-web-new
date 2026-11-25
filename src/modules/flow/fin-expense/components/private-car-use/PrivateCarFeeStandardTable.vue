@@ -48,7 +48,6 @@
 <script setup lang="ts">
 /**
  * 私车公用费用审批 · 报销标准说明表（T-0052 分片 C）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/PrivateCarUse.vue:211-261
  * 纯静态展示，无接口与状态；颜色一律使用设计令牌（D18）。
  */
 defineOptions({ name: 'PrivateCarFeeStandardTable' })

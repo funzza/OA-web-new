@@ -52,9 +52,9 @@
           <template #field-wfTitle-readonly>
             <span>{{ displayWfTitle }}</span>
           </template>
-          <!-- 是否与项目关联：编辑态下拉，只读态回显“是/否”（旧 :65-76） -->
+          <!-- 是否与项目关联：编辑态下拉，只读态回显“是/否” -->
           <template #field-isProject>
-            <el-select v-model="form.isProject" placeholder="请选择" style="width: 100%">
+            <el-select v-model="form.isProject" placeholder="请选择" class="oa-w-full">
               <el-option
                 v-for="opt in yesNoOptions"
                 :key="String(opt.value)"
@@ -92,7 +92,7 @@
         </FlowFieldGrid>
       </FlowSection>
 
-      <!-- 区块 02: 附件区域（旧 :98-118） -->
+      <!-- 区块 02: 附件区域 -->
       <FlowSection
         id="section-attach"
         number="02"
@@ -133,7 +133,7 @@
       </FlowSection>
     </FlowShell>
 
-    <!-- 采购明细新增/修改弹窗（旧 :151-177） -->
+    <!-- 采购明细新增/修改弹窗 -->
     <PurchaseItemEditDialog
       v-model:visible="itemDialogVisible"
       :row="editingRow"
@@ -209,7 +209,7 @@ const {
   handlePrint
 } = usePurchaseApplyForm()
 
-/** 是否选项（旧 PurchaseApply.vue:70-73） */
+/** 是否选项 */
 const yesNoOptions = YES_NO_OPTIONS
 
 /** 是否与项目关联只读回显（旧 getDetail :499） */

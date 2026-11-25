@@ -1,13 +1,13 @@
 /**
  * 流程中心五合一列表状态与交互逻辑 composable
- * 对照旧前端：src/views/flow/Index.vue
  */
 
 import { ref, reactive, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { usePermission } from '@/core/permission'
+import { isPageJumpOk } from '@/core/utils/dateFormat'
 import {
   pageReqProcApi,
   pageProcActApi,
@@ -15,9 +15,6 @@ import {
   pageDealedTaskApi,
   listFlowCateApi,
   listWfInfoApi,
-  finishTaskBatchApi,
-  exportProcApi,
-  urgeTaskApi,
   type FlowCateItem,
   type FlowInfoSimpleItem
 } from '@/api'
@@ -32,12 +29,10 @@ import {
 import {
   resolveFlowCenterType,
   buildFlowDetailPath,
-  buildBatchFinishPayload,
-  resolveExportFromFlag,
-  validateDateRange,
-  isFlowArchived
+  validateDateRange
 } from '../utils/flowCenterPure'
 import { useFlowCenterCache } from './useFlowCenterCache'
+import { useFlowCenterActions } from './useFlowCenterActions'
 
 export function useFlowCenterList() {
   const router = useRouter()
@@ -82,12 +77,9 @@ export function useFlowCenterList() {
     return authStore.userInfo?.userId ?? ''
   })
 
-  const isGoOk = computed<boolean>(() => {
-    const p = Number(toPage.value)
-    return p >= 1 && p <= (flowPage.value.pages || 1)
-  })
+  const isGoOk = computed<boolean>(() => isPageJumpOk(toPage.value, flowPage.value.pages || 1))
 
-  // 监听日期变化进行前后校验（对照 Index.vue:351-364）
+  // 监听日期变化进行前后校验
   watch(
     () => param.beginDate,
     (val) => {
@@ -244,147 +236,29 @@ export function useFlowCenterList() {
     getList()
   }
 
-  function checkedTaskChange(row: FlowTaskItem): void {
-    const id = row.taskId
-    if (id === undefined || id === null) return
-    const index = taskIds.value.indexOf(id)
-    if (index > -1) {
-      taskIds.value.splice(index, 1)
-    } else {
-      taskIds.value.push(id)
-    }
-  }
-
-  function isTaskChecked(taskId?: number | string): boolean {
-    if (taskId === undefined || taskId === null) return false
-    return taskIds.value.includes(taskId)
-  }
-
-  function toggleSelectAllTasks(checked: boolean): void {
-    if (!checked) {
-      taskIds.value = []
-    } else {
-      taskIds.value = (flowPage.value.list || [])
-        .map((r) => r.taskId)
-        .filter((id): id is number | string => id !== undefined && id !== null)
-    }
-  }
-
-  function checkedUrgeChange(row: FlowTaskItem): void {
-    const wfInstId = row.wfInstId
-    if (wfInstId === undefined || wfInstId === null) return
-    const index = wfInstIds.value.indexOf(wfInstId)
-    if (index > -1) {
-      wfInstIds.value.splice(index, 1)
-      const msgIndex = insturgeTaskParam.urgeMsgs.findIndex((m) => m.wfInstId === wfInstId)
-      if (msgIndex > -1) {
-        insturgeTaskParam.urgeMsgs.splice(msgIndex, 1)
-      }
-    } else {
-      wfInstIds.value.push(wfInstId)
-      insturgeTaskParam.urgeMsgs.push({
-        ...row,
-        toUserId: row.userId
-      })
-    }
-  }
-
-  function isUrgeChecked(wfInstId?: number | string): boolean {
-    if (wfInstId === undefined || wfInstId === null) return false
-    return wfInstIds.value.includes(wfInstId)
-  }
-
-  function canUrgeRow(row: FlowTaskItem): boolean {
-    if (currentType.value !== 4 && currentType.value !== 5) return false
-    if (isFlowArchived(row.isH)) return false
-    if (!row.userId) return false
-    return String(row.userId) !== String(loginUserId.value)
-  }
-
-  function onBatchTask(batchType: number): void {
-    if (taskIds.value.length === 0) return
-
-    if (batchType === 1) {
-      ElMessageBox.confirm(`您将【${taskIds.value.length}】条知晓，确认继续吗？`, '提示', {
-        type: 'warning',
-        confirmButtonText: '确定',
-        cancelButtonText: '取消'
-      })
-        .then(async () => {
-          const payload = buildBatchFinishPayload(taskIds.value, '知晓')
-          await finishTaskBatchApi(payload)
-          ElMessage.success('审批成功！')
-          taskIds.value = []
-          param.pageNo = 1
-          await getList()
-        })
-        .catch(() => {})
-    } else {
-      ElMessageBox.prompt(`您将【${taskIds.value.length}】条流程，确认继续吗？`, '提示', {
-        inputType: 'textarea',
-        inputPlaceholder: '请输入您的审批意见',
-        confirmButtonText: '确定',
-        cancelButtonText: '取消'
-      })
-        .then(async (result) => {
-          const note = result && 'value' in result ? result.value : ''
-          const payload = buildBatchFinishPayload(taskIds.value, note ?? '')
-          await finishTaskBatchApi(payload)
-          ElMessage.success('审批成功！')
-          taskIds.value = []
-          param.pageNo = 1
-          await getList()
-        })
-        .catch(() => {})
-    }
-  }
-
-  function openUrgeDialog(): void {
-    if (wfInstIds.value.length === 0) return
-    showUrgeDialog.value = true
-  }
-
-  async function onFinishInsturgeTask(data?: {
-    isSendSms: number
-    content: string
-  }): Promise<void> {
-    if (data) {
-      insturgeTaskParam.isSendSms = data.isSendSms
-      insturgeTaskParam.content = data.content
-    }
-    try {
-      await urgeTaskApi(insturgeTaskParam)
-      // 修复 LI-064：彻底重置状态
-      insturgeTaskParam.urgeMsgs = []
-      insturgeTaskParam.isSendSms = 0
-      insturgeTaskParam.content = ''
-      wfInstIds.value = []
-      param.pageNo = 1
-      showUrgeDialog.value = false
-      await getList()
-      ElMessage.success('催办成功！')
-    } catch {
-      // 异常提示已由 http 拦截器统一处理
-    }
-  }
-
-  async function onOutput(): Promise<void> {
-    if (!hasPermission('process:inst:exportProc')) {
-      ElMessage.error('没有权限，请联系管理员授权')
-      return
-    }
-    const fromFlag = resolveExportFromFlag(currentType.value)
-    await exportProcApi({
-      fromFlag,
-      beginDate: param.beginDate,
-      endDate: param.endDate,
-      wfCateId: param.wfCateId,
-      wfId: param.wfId,
-      createTimeType: param.createTimeType,
-      isH: param.isH,
-      wfTitle: param.wfTitle
-    })
-  }
+  const {
+    checkedTaskChange,
+    isTaskChecked,
+    toggleSelectAllTasks,
+    checkedUrgeChange,
+    isUrgeChecked,
+    canUrgeRow,
+    onBatchTask,
+    openUrgeDialog,
+    onFinishInsturgeTask,
+    onOutput
+  } = useFlowCenterActions({
+    currentType,
+    param,
+    flowPage,
+    taskIds,
+    wfInstIds,
+    insturgeTaskParam,
+    showUrgeDialog,
+    loginUserId,
+    hasPermission,
+    getList
+  })
 
   function rowClicked(row: FlowTaskItem): void {
     const targetPath = buildFlowDetailPath(row)

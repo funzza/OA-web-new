@@ -1,10 +1,7 @@
 /**
  * 流程引擎配置管理共享纯函数
  * 依据：
- * - 旧 src/common/js/utils/util.js:594-627（checkBatchOption 批量选择校验）
  * - 旧 src/views/flow/manage/tache/Index.vue:247-298 与 mod/Index.vue:248-300（批量操作确认与提示文案）
- * - 旧 src/views/flow/manage/ruleGroup/constants.js:57-92（状态枚举与路由方式派生标签）
- * - 旧 src/views/flow/manage/apply/ProcScheduEdit.vue:196-211, 371-463（调度规则表单校验与指派模式清理）
  * - 旧 src/views/flow/manage/tache/Index.vue:48-51 与 mod/Index.vue:43-46（表格启用状态文案）
  */
 
@@ -78,7 +75,7 @@ export function getTacheGridStateLabel(state: unknown): string {
   return Number(state) === 1 ? '已启用' : '未启用'
 }
 
-/** 规则组状态枚举（旧 ruleGroup/constants.js:57-60） */
+/** 规则组状态枚举 */
 export const RULE_GROUP_STATE_ENUM = {
   DISABLED: { value: 0, label: '无效' },
   ENABLED: { value: 1, label: '有效' }
@@ -95,7 +92,7 @@ export function getRuleGroupStateLabel(state: unknown): string {
 }
 
 /**
- * 路由方式派生展示标签（旧 constants.js:82-86 getRoutingModeLabel）
+ * 路由方式派生展示标签
  * 无机构 → 默认；虚拟机构或已绑规则组 → 规则组；其余 → 机构。
  */
 export function resolveRoutingModeLabel(item: {
@@ -146,7 +143,7 @@ export function validateTacheRuleForm(form: TacheRuleFormModel): string {
 }
 
 /**
- * 构建调度规则保存入参（对齐旧 ProcScheduEdit.vue:390-440 onOk）
+ * 构建调度规则保存入参
  * 1. 收集表单值；2. 缺省 wfId/appId 由当前选中流程/模板补齐；
  * 3. 按处理方式清理无关指派字段（LI-080：纯函数化，杜绝模块级锁）；
  * 4. provincePlace 以逗号拼接。
@@ -166,7 +163,7 @@ export function buildTacheRulePayload(
 
   const ruleType = Number(params.ruleType ?? DEFAULT_TACHE_RULE_TYPE)
 
-  // 清理条件数据（对齐旧 :408-417）
+  // 清理条件数据
   if (ruleType === 1) {
     params.staffId = ''
     params.orgId = ''

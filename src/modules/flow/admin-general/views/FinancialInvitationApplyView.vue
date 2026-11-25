@@ -77,7 +77,7 @@ const projectFields = computed<FlowFieldSchema[]>(() => [
 const transferFields = computed<FlowFieldSchema[]>(() => [
   { key: 'orgname', label: '转出账号名称', span: 2 },
   { key: 'outName', label: '账户名称', maxlength: 30 },
-  { key: 'outAccount', label: '账号', maxlength: 30 },
+  { key: 'outAccount', label: '账号', maxlength: 30, sensitiveType: 'bankCard' },
   {
     key: 'outBank',
     label: '转出开户行',
@@ -253,7 +253,7 @@ defineExpose({ form })
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
       >
-        <!-- 合同备案可编辑态：字典多选（旧 :168） -->
+        <!-- 合同备案可编辑态：字典多选 -->
         <template #field-contant>
           <el-checkbox-group v-model="contantModel" class="contant-group">
             <el-checkbox v-for="item in contantList" :key="item.keyValue" :value="item.keyValue">

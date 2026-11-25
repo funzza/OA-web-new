@@ -44,8 +44,14 @@ export const STANDARD_WORK_TIME_POINTS: WorkTimePoints = {
 const HALF_HOUR_MS = 30 * 60 * 1000
 
 /**
+ * 考勤表单必填判空纯函数（严格不 trim，数字 0 视为非空，对齐旧 validator.js:474-476 口径）
+ */
+export function isLegacyEmpty(value: unknown): boolean {
+  return value === null || value === undefined || value === ''
+}
+
+/**
  * 解析 "HH:mm" 为数值小时与分钟
- * 对照旧前端：OutApply.vue:893-896（parseTimeString）
  */
 export function parseHourMinute(timeString: string): { hours: number; minutes: number } {
   const [hours = 0, minutes = 0] = String(timeString).split(':').map(Number)
@@ -54,7 +60,6 @@ export function parseHourMinute(timeString: string): { hours: number; minutes: n
 
 /**
  * 日期格式化为 yyyy-MM-dd（兼容时间戳与 Date）
- * 对照旧前端：OutApply.vue:885-891（formatDate）
  */
 export function formatDateStr(value: string | number | Date | null | undefined): string {
   if (value === null || value === undefined || value === '') return ''
@@ -75,7 +80,6 @@ export function formatDateStr(value: string | number | Date | null | undefined):
 
 /**
  * Date 格式化为 "HH:mm"
- * 对照旧前端：OutApply.vue:970-975（formatDateToHHmm）
  */
 export function formatDateToHHmm(date: Date): string {
   const hours = String(date.getHours()).padStart(2, '0')
@@ -118,7 +122,6 @@ export function withHourSuffix(hour: string | null | undefined): string {
  * 判断指定日期是否为工作日
  * 规则（旧三表同款）：周末补班日（workDays 命中）为工作日；周末且非补班为非工作日；
  * 工作日命中法定节假日（holidays）为非工作日；其余为工作日。
- * 对照旧前端：OutApply.vue:870-883
  */
 export function isWorkDay(date: Date, holidays: string[] = [], workDays: string[] = []): boolean {
   const curDateStr = formatDateStr(date)
@@ -131,7 +134,6 @@ export function isWorkDay(date: Date, holidays: string[] = [], workDays: string[
 
 /**
  * 获取上一个工作日（从 now 起向前找第一个工作日）
- * 对照旧前端：OutApply.vue:858-868（getPreviousWorkday）
  */
 export function getPreviousWorkday(
   now: Date,
@@ -149,7 +151,6 @@ export function getPreviousWorkday(
 
 /**
  * 获取本月第 2 个工作日（当天 23:59:59），作为补办上月考勤的截止时间
- * 对照旧前端：OutApply.vue:613-629（getSecondWorkDayOfMonth）
  */
 export function getSecondWorkDayOfMonth(
   now: Date,
@@ -172,7 +173,7 @@ export function getSecondWorkDayOfMonth(
 
 /**
  * 考勤异常申请时限截止日：申请日期所在月的第 2 个“工作日”（当天 23:59:59）
- * 严格复刻旧前端计数逻辑（AttendanceUnusual.vue:458-478）：
+ * 严格复刻旧前端计数逻辑：
  * 仅统计“非周末且非法定节假日”的自然日；周末补班日与节假日均不计数
  * （旧代码 workDays 在该函数中实际不参与计数，属旧行为，原样保留并在核对表登记）。
  */
@@ -188,7 +189,7 @@ export function getSecondWorkDayOfApplyMonth(
     const tempDayStr = formatDateStr(tempDay)
     const day = tempDay.getDay()
     if (day === 0 || day === 6) {
-      // 周末跳过；旧逻辑中即使命中补班日也不计数（复刻 AttendanceUnusual.vue:463-466）
+      // 周末跳过；旧逻辑中即使命中补班日也不计数
       if (!workDays.includes(tempDayStr)) continue
     } else if (holidays.includes(tempDayStr)) {
       // 法定节假日不计数
@@ -323,7 +324,6 @@ export function calculateTravelTotalDays(input: TravelDaysInput): number {
 
 /**
  * 生成 08:00 ~ 18:00 每 30 分钟时刻选项（21 项，18 点仅 18:00）
- * 对照旧前端：OutApply.vue:541-551（getClockTime）
  */
 export function buildHourOptions0800To1800(): string[] {
   const options: string[] = []
@@ -338,7 +338,6 @@ export function buildHourOptions0800To1800(): string[] {
 
 /**
  * 生成 00:00 ~ 23:30 每 30 分钟时刻选项（48 项）
- * 对照旧前端：WorkTravelApply.vue:1141-1152（getClockTime）
  */
 export function buildHourOptionsFullDay(): string[] {
   const options: string[] = []
@@ -352,7 +351,6 @@ export function buildHourOptionsFullDay(): string[] {
 
 /**
  * 生成 08:00 ~ 17:30 每 30 分钟时刻选项（20 项）
- * 对照旧前端：ResumptionFromLeave.vue:700-716（getClockTime）
  */
 export function buildHourOptions0800To1730(): string[] {
   const options: string[] = []
@@ -367,7 +365,6 @@ export function buildHourOptions0800To1730(): string[] {
 /**
  * 生成提前返岗时刻选项（18 项）
  * 在 08:00 ~ 17:30 基础上去掉 08:00 与 12:30
- * 对照旧前端：ReturnToWorkEarlyApply.vue:758-784（getClockTime）
  */
 export function buildReturnEarlyHourOptions(): string[] {
   const options = buildHourOptions0800To1730()
@@ -377,7 +374,6 @@ export function buildReturnEarlyHourOptions(): string[] {
 
 /**
  * 考勤异常“未打卡类别”选项（上班卡 / 下班卡）
- * 对照旧前端：AttendanceUnusual.vue:162-165（clockTypeList）
  */
 export function buildClockTypeOptions(): Array<{ label: string; value: string }> {
   return [

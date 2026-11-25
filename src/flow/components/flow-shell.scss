@@ -7,7 +7,7 @@
   min-width: 0;
   max-width: 1594px;
   margin: 0 auto;
-  padding-bottom: 94px;
+  padding-bottom: calc(94px + var(--oa-safe-area-bottom));
 }
 
 .form-heading {
@@ -267,5 +267,13 @@
 @media (max-width: 760px) {
   .form-section {
     padding: 20px 16px;
+  }
+}
+
+/* Owner 裁定打印输出完整明文并隐藏显隐按钮；此处为 T-0085 流程域边界内临时隐藏按钮兜底，
+   公共层 OaSensitiveText.vue 打印明文副本与 src/styles/print.scss 全局隐藏由主控另开微卡统一闭环 */
+@media print {
+  :deep(.oa-sensitive-toggle) {
+    display: none !important;
   }
 }

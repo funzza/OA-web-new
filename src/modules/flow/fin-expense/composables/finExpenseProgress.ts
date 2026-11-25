@@ -14,6 +14,13 @@ import type {
   FlowSectionStatusMap,
   FlowState
 } from '@/flow/types'
+import {
+  formatDisplayWfTitle,
+  hasFlowFieldValue,
+  missingOf,
+  optionalStatus,
+  requiredStatus
+} from '@/flow/utils/flowProgress'
 import type {
   BoardExpenseFormModel,
   ConstructorExpenseFormModel,
@@ -26,6 +33,9 @@ import type {
   PrivateCarUseFormModel
 } from '../types'
 import { isRequiredEmpty, isValidNumber, verifyBankAccount } from '../utils/finExpensePure'
+
+export { formatDisplayWfTitle }
+export const hasNonEmptyValue = hasFlowFieldValue
 
 /** 财务费用类视图进度输出 */
 export interface FinExpenseProgressState {
@@ -40,29 +50,6 @@ export interface FinExpenseSectionSeed {
 }
 
 type FlowProgressMode = Pick<FlowState, 'isFormEdit' | 'isOprate' | 'isH'>
-
-/** 必填值非空判定（防御后端 Jackson null -> "" 陷阱：数字 0 / '0' 视为有值，纯空格/空数组视为空） */
-export function hasNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (value instanceof Date) return !Number.isNaN(value.getTime())
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  if (Array.isArray(value)) return value.length > 0
-  return true
-}
-
-/**
- * 界面展示层清理新建空段导致的前导/尾部下划线与连续双下划线（__）
- * 注意：仅用于只读展示层，严禁改动提交给后端的 form.wfTitle / wfBaseMsg.wfTitle 拼接协议（D17）
- */
-export function formatDisplayWfTitle(raw: string | null | undefined): string {
-  if (!raw) return '—'
-  const cleaned = raw
-    .replace(/_{2,}/g, '_')
-    .replace(/^[\s_]+|[\s_]+$/g, '')
-    .replace(/_\s+_/g, '_')
-  return cleaned || '—'
-}
 
 /**
  * 动态组装分节与连续两位序号：仅当存在审批记录时追加 section-logs，
@@ -103,18 +90,6 @@ export function resolveFinExpenseSaveHint(
       ? `${missingLabels.slice(0, 3).join('、')} 等`
       : missingLabels.join('、')
   return `还差 ${missingLabels.length} 项必填：${preview}`
-}
-
-function requiredStatus(isFormEdit: boolean, missingCount: number): FlowSectionStatus {
-  return !isFormEdit || missingCount === 0 ? 'done' : 'todo'
-}
-
-function optionalStatus(hasContent: boolean): FlowSectionStatus {
-  return hasContent ? 'done' : 'optional'
-}
-
-function missingOf(items: Array<[string, unknown]>): string[] {
-  return items.filter(([, val]) => !hasNonEmptyValue(val)).map(([label]) => label)
 }
 
 /* ---------------- 1. 内转资金申请（InterTransferApplyView） ---------------- */

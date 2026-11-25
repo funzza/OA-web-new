@@ -1,6 +1,5 @@
 /**
  * 流程引擎配置（一）模块类型定义与常量
- * 对照旧前端：
  * - src/views/flow/form/fm_config/fm_cate/Index.vue、Edit.vue
  * - src/views/flow/form/fm_config/fm_cate_mod/Index.vue、Edit.vue
  * - src/views/flow/form/fm_config/fm_info/Index.vue、Edit.vue
@@ -63,7 +62,7 @@ export const EDIT_STATE_OPTIONS: ReadonlyArray<{ value: number; text: string }> 
   { value: 0, text: '停用' }
 ]
 
-/** 是否常用选项（对照 fm_info/Edit.vue:111-117） */
+/** 是否常用选项 */
 export const COMMON_OPTIONS: ReadonlyArray<{ value: number; text: string }> = [
   { value: 1, text: '是' },
   { value: 0, text: '否' }
@@ -72,7 +71,7 @@ export const COMMON_OPTIONS: ReadonlyArray<{ value: number; text: string }> = [
 /** 默认分页每页条数（对照旧 Index.vue pageSize: 10） */
 export const DEFAULT_PAGE_SIZE = 10
 
-/** 流程类型默认查询参数（对照 fm_cate/Index.vue:92-99） */
+/** 流程类型默认查询参数 */
 export const DEFAULT_FLOW_CATE_QUERY: FlowCateQueryParams = {
   cateName: '',
   state: null,
@@ -82,7 +81,7 @@ export const DEFAULT_FLOW_CATE_QUERY: FlowCateQueryParams = {
   pageSize: DEFAULT_PAGE_SIZE
 }
 
-/** 流程类型模板默认查询参数（对照 fm_cate_mod/Index.vue:79-86） */
+/** 流程类型模板默认查询参数 */
 export const DEFAULT_FLOW_CATE_MOD_QUERY: FlowCateModQueryParams = {
   cateName: '',
   state: null,
@@ -92,7 +91,7 @@ export const DEFAULT_FLOW_CATE_MOD_QUERY: FlowCateModQueryParams = {
   pageSize: DEFAULT_PAGE_SIZE
 }
 
-/** 流程信息默认查询参数（对照 fm_info/Index.vue:98-106） */
+/** 流程信息默认查询参数 */
 export const DEFAULT_FLOW_INFO_QUERY: FlowInfoQueryParams = {
   wfName: '',
   wfCateId: '',
@@ -103,7 +102,7 @@ export const DEFAULT_FLOW_INFO_QUERY: FlowInfoQueryParams = {
   pageSize: DEFAULT_PAGE_SIZE
 }
 
-/** 流程信息模板默认查询参数（对照 fm_info_mod/Index.vue:92-100） */
+/** 流程信息模板默认查询参数 */
 export const DEFAULT_FLOW_INFO_MOD_QUERY: FlowInfoModQueryParams = {
   wfName: '',
   cateModId: '',

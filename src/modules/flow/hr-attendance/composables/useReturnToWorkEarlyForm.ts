@@ -1,9 +1,7 @@
 /**
  * 【外出/出差】提前返岗表单状态与流程动作编排
- * 对照旧前端：ReturnToWorkEarlyApply.vue（942 行；旧前端基准 commit 76d34685）
- * 依据：T-0047 §2.2 Subagent C；落实 LI-059（isInitializing 守卫替代旧轮询锁）、
- *       D15（useFlowState 6 状态多态）、D18（单文件 ≤ 400 行，校验/载荷抽纯函数）
- * 冬令时作息（#137）口径见共享层 WINTER_WORK_TIME_POINTS（08:30-12:00 / 13:00-17:00）。
+ * 落实 LI-059（isInitializing 守卫替代轮询锁）、D15（useFlowState 6 状态多态）、D18（单文件 ≤ 400 行，校验/载荷抽纯函数）。
+ * 冬令时作息口径见共享层 WINTER_WORK_TIME_POINTS（08:30-12:00 / 13:00-17:00）。
  */
 
 import { reactive, ref, computed, watch, onMounted } from 'vue'
@@ -17,8 +15,7 @@ import {
   getRelevanceFlowByOutApi,
   getRelevanceFlowByTripApi,
   type ReturnToWorkEarlyDetailResponse,
-  type ReturnEarlyRelevanceFlowItem,
-  type ReturnToWorkEarlySaveSubmitPayload
+  type ReturnEarlyRelevanceFlowItem
 } from '@/api/flow/hr-attendance'
 import { getThisYearFestivalsApi, getThisYearWeekendWorkDaysApi } from '@/api/flow/holiday'
 import type { UploadedFileItem } from '@/api/file'
@@ -26,188 +23,31 @@ import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
 import { printWithFallback } from '@/core/lodop'
-import {
-  assignDefinedKeys,
-  calculateWorkHoursInRange,
-  formatDateStr,
-  formatDateToHHmm,
-  getPreviousWorkday,
-  parseHourMinute,
-  toMidnight,
-  toMs
-} from './useAttendanceFlowShared'
+import { assignDefinedKeys, formatDateStr, formatDateToHHmm, toMs } from './useAttendanceFlowShared'
 import {
   createDefaultReturnEarlyForm,
   type ReturnEarlyCheckInput,
   type ReturnToWorkEarlyFormData
 } from '../types'
+import {
+  RETURN_EARLY_FLOW_TYPE_OPTIONS,
+  buildReturnEarlyPayload,
+  buildReturnEarlyWfTitle,
+  checkReturnEarlyDate,
+  checkReturnEarlyHour,
+  pickFlowInstId,
+  toFlowDate,
+  validateReturnEarlyForm
+} from './returnToWorkEarlyPure'
+
 export type { ReturnEarlyCheckInput, ReturnToWorkEarlyFormData }
-
-/** 关联流程类别选项（旧 data:197-200 flowTypeList：0 外出流程 / 1 出差流程） */
-export const RETURN_EARLY_FLOW_TYPE_OPTIONS: Array<{ label: string; value: number }> = [
-  { label: '外出流程', value: 0 },
-  { label: '出差流程', value: 1 }
-]
-
-/** 默认流程标题（旧 defWfTitle:355-357） */
-export function buildReturnEarlyWfTitle(reason: string): string {
-  return `【外出/出差】提前返岗_${reason}`
-}
-
-/** 取关联流程 wfInstId（编辑态为流程对象，详情态已是 ID） */
-function pickFlowInstId(
-  relevanceFlow: ReturnToWorkEarlyFormData['relevanceFlow']
-): string | number | null | undefined {
-  return relevanceFlow !== null && typeof relevanceFlow === 'object'
-    ? relevanceFlow.wfInstId
-    : relevanceFlow
-}
-
-/** 取日期当天零点毫秒（空值或不可解析返回 NaN） */
-function dayStart(value: string | number | Date | null | undefined): number {
-  const ms = toMs(value)
-  return ms === null ? Number.NaN : toMidnight(new Date(ms)).getTime()
-}
-
-/** 日期字符串/时间戳转 Date（空值返回 null） */
-function toFlowDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '') return null
-  const ms = toMs(value as string | number | Date)
-  return ms === null ? null : new Date(ms)
-}
-
-/** 日期 + 时刻合成为 Date（时刻取 HH:mm；任一缺失返回 null） */
-function composeDateTime(date: string | null, hour: string | null): Date | null {
-  if (!date || !hour) return null
-  const ms = toMs(date)
-  if (ms === null) return null
-  const composed = new Date(ms)
-  const { hours, minutes } = parseHourMinute(hour)
-  composed.setHours(hours, minutes, 0, 0)
-  return composed
-}
-
-/**
- * 返岗日期校验（旧 watch 'form.returnToWorkEarlyDate.value':361-394）
- * 旧代码三条校验顺序执行且不清空局部变量，可能连续弹多条提示；此处复刻同一顺序
- * 并收集全部命中文案（可观察行为一致：提示后清空日期）。
- */
-export function checkReturnEarlyDate(input: ReturnEarlyCheckInput): {
-  valid: boolean
-  messages: string[]
-} {
-  const messages: string[] = []
-  const dateMs = dayStart(input.date)
-  // 空日期直接跳过（旧 watch !val 分支）
-  if (Number.isNaN(dateMs)) return { valid: true, messages }
-  const now = input.now ?? new Date()
-
-  // 1. 须在原流程起止范围内（按日比较）
-  if (
-    input.flowBegin &&
-    input.flowEnd &&
-    (dateMs < dayStart(input.flowBegin) || dateMs > dayStart(input.flowEnd))
-  ) {
-    messages.push('提前返岗时间应在原流程起止范围时间内，请检查！')
-  }
-  // 2. 不早于上一个工作日（旧 getPreviousWorkday:830-838）
-  if (dateMs < dayStart(getPreviousWorkday(now, input.holidays ?? [], input.workDays ?? []))) {
-    messages.push('提前返岗需在1个工作日内发起申请，当前已超过时间！')
-  }
-  // 3. 不大于今天
-  if (dateMs > dayStart(now)) {
-    messages.push('所选日期大于今日日期，请检查！')
-  }
-  return { valid: messages.length === 0, messages }
-}
-
-/**
- * 返岗时刻校验与实际工时计算（旧 watch 'form.returnToWorkEarlyHour.value':396-417）
- * 日期+时刻须严格大于原流程 beginDate 且严格小于 endDate；不大于此刻；
- * 通过后按冬令时口径计算实际工时（旧 calculateWorkHours:884-935，共享层等价实现）。
- */
-export function checkReturnEarlyHour(input: ReturnEarlyCheckInput): {
-  valid: boolean
-  messages: string[]
-  actualHours: number
-} {
-  const messages: string[] = []
-  // 未选日期/时刻时旧代码同样落入计算分支并得到 0
-  const composed = composeDateTime(input.date, input.hour ?? null)
-  if (!composed) return { valid: true, messages, actualHours: 0 }
-  const now = input.now ?? new Date()
-
-  if (
-    input.flowBegin &&
-    input.flowEnd &&
-    (composed.getTime() <= input.flowBegin.getTime() ||
-      composed.getTime() >= input.flowEnd.getTime())
-  ) {
-    messages.push('提前返岗时间应在原流程起止范围时间内，请检查！')
-  } else if (composed.getTime() > now.getTime()) {
-    messages.push('所选时间大于此刻时间，请检查！')
-  } else if (input.flowBegin) {
-    return {
-      valid: true,
-      messages,
-      actualHours: calculateWorkHoursInRange({
-        beginDate: input.flowBegin,
-        endDate: composed,
-        holidays: input.holidays ?? [],
-        workDays: input.workDays ?? []
-      })
-    }
-  }
-  return { valid: messages.length === 0, messages, actualHours: 0 }
-}
-
-/**
- * 保存/提交载荷（旧 getUploadData:726-755）
- * 旧代码将整个 form 字典摊平挂到 returnToWorkEarlyExtend（含 isHide/importance 等），
- * 并就地改写 relevanceFlow 为选中项 wfInstId；此处不改写表单状态，仅在载荷中取值。
- * 附件键保留旧拼写 attaches（接口契约零改动，LI-CAND-8）。
- */
-export function buildReturnEarlyPayload(
-  form: ReturnToWorkEarlyFormData,
-  attachs: UploadedFileItem[],
-  nextStaffId?: string | number | null
-): ReturnToWorkEarlySaveSubmitPayload {
-  const composed = composeDateTime(form.returnToWorkEarlyDate, form.returnToWorkEarlyHour)
-  return {
-    wfBaseMsg: {
-      wfInstId: form.wfInstId ?? undefined,
-      wfId: form.wfId ?? undefined,
-      wfTitle: buildReturnEarlyWfTitle(form.reason),
-      importance: form.importance,
-      nextStaffId: nextStaffId ?? form.nextStaffId ?? null
-    },
-    returnToWorkEarlyExtend: {
-      ...form,
-      relevanceFlow: pickFlowInstId(form.relevanceFlow) ?? null,
-      returnToWorkEarlyDate: composed ? composed.getTime() : null,
-      applyDate: toMs(form.applyDate),
-      wfCode: 'returnToWorkEarlyApply'
-    },
-    attaches: attachs
-  }
-}
-
-/**
- * 表单字段校验（旧 onSubmit:640-647 调 validateForm，顺序对照旧 form 键序）
- * 旧 validateForm 取 form 键序中首个 rules 非空且（state=false 或 required 且空）的字段，
- * 提示文案取 ruleTexts（validator.js:486-507）。
- */
-export function validateReturnEarlyForm(form: ReturnToWorkEarlyFormData): {
-  valid: boolean
-  message?: string
-} {
-  const empty = (value: unknown): boolean => value === null || value === undefined || value === ''
-  if (empty(form.relevanceFlow)) return { valid: false, message: '关联流程不能为空' }
-  if (empty(form.returnToWorkEarlyDate)) return { valid: false, message: '返岗日期不得为空' }
-  if (empty(form.returnToWorkEarlyHour)) return { valid: false, message: '返岗时间不得为空' }
-  if (empty(form.reason)) return { valid: false, message: '备注说明不能为空' }
-  if (empty(form.relevanceFlowType)) return { valid: false, message: '关联流程类别不能为空' }
-  return { valid: true }
+export {
+  RETURN_EARLY_FLOW_TYPE_OPTIONS,
+  buildReturnEarlyPayload,
+  buildReturnEarlyWfTitle,
+  checkReturnEarlyDate,
+  checkReturnEarlyHour,
+  validateReturnEarlyForm
 }
 
 export function useReturnToWorkEarlyForm() {

@@ -3,9 +3,6 @@
  * 依据：
  * - docs/tasks/T-0012.md §4.2, §4.3
  * - docs/legacy-issues.md (LI-063, LI-064, LI-065)
- * - src/views/flow/Index.vue:279, 385-387, 448-457, 560-574, 673-711
- * - src/views/flow/new/New.vue:106-116
- * - src/views/flow/new/NewMod.vue:102-112
  */
 
 import type { BatchFinishTaskItem } from '@/api/flow/center'
@@ -113,7 +110,6 @@ export function resolveFlowCenterType(routePath: string, queryType?: unknown): F
 
 /**
  * 构造新建流程或流程模板的发起跳转 URL
- * 对照 New.vue:106-116 与 NewMod.vue:102-112
  */
 export function buildFlowLaunchPath(
   baseUrl: string,
@@ -129,7 +125,6 @@ export function buildFlowLaunchPath(
 
 /**
  * 构造流程详情查看跳转 URL
- * 对照 Index.vue:561-574
  */
 export function buildFlowDetailPath(row: FlowDetailRowLike): string {
   const path = (row.baseUrl || '').trim()
@@ -164,7 +159,6 @@ export function buildBatchFinishPayload(
 
 /**
  * 映射流程中心导出数据对应的 fromFlag
- * 对照 Index.vue:448-457
  * 1: 我的请求 -> 1
  * 2: 已办事项 -> 3
  * 3: 待办事项 -> 2
@@ -179,7 +173,6 @@ export function resolveExportFromFlag(type: number): number {
 
 /**
  * 校验起始与结束日期先后顺序
- * 对照 Index.vue:351-364
  */
 export function validateDateRange(
   beginDate?: string | null,

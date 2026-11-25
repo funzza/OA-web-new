@@ -2,16 +2,25 @@
   <div v-if="isFormEdit" class="invoice-upload-section print-none">
     <div class="compress-tips-bar">
       <span>如果发票图片太大（超过4M），建议先使用在线工具压缩一下：</span>
-      <a href="https://www.bejson.com/ui/compress_img/" target="_blank" rel="noopener noreferrer"
+      <a
+        href="https://www.bejson.com/ui/compress_img/"
+        target="_blank"
+        rel="noopener noreferrer"
+        @click.prevent="handleOpenExternal('https://www.bejson.com/ui/compress_img/')"
         >在线压缩图片1</a
       >
       <a
         href="https://www.iloveimg.com/zh-cn/compress-image"
         target="_blank"
         rel="noopener noreferrer"
+        @click.prevent="handleOpenExternal('https://www.iloveimg.com/zh-cn/compress-image')"
         >在线压缩图片2</a
       >
-      <a href="https://imageresizer.com/zh" target="_blank" rel="noopener noreferrer"
+      <a
+        href="https://imageresizer.com/zh"
+        target="_blank"
+        rel="noopener noreferrer"
+        @click.prevent="handleOpenExternal('https://imageresizer.com/zh')"
         >在线压缩图片3</a
       >
     </div>
@@ -124,7 +133,8 @@
 
 <script setup lang="ts">
 import { UploadFilled, Warning, Check, CircleClose } from '@element-plus/icons-vue'
-import type { UploadFile } from 'element-plus'
+import { ElMessage, type UploadFile } from 'element-plus'
+import { openExternalUrl } from '@/core/platform'
 import type { ReimburseInvoiceItem, InvoiceUploadStats } from '../types'
 
 defineProps<{
@@ -148,6 +158,17 @@ function handleFileSelected(uploadFile: UploadFile) {
 
 function onShowDetail(row: unknown) {
   emit('show-detail', row as ReimburseInvoiceItem)
+}
+
+async function handleOpenExternal(url: string) {
+  try {
+    const opened = await openExternalUrl(url)
+    if (!opened) {
+      ElMessage.warning('无法打开外部链接，请检查浏览器拦截设置或手动访问')
+    }
+  } catch {
+    ElMessage.warning('打开外部链接失败，请稍后重试')
+  }
 }
 </script>
 

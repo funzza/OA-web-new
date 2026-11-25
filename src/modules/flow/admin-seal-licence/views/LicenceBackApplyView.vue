@@ -99,7 +99,7 @@
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择返还日期"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
           <template #field-backDate-readonly>
@@ -231,5 +231,9 @@ const applyFields = computed<FlowFieldSchema[]>(() => [
 <style scoped lang="scss">
 .licence-back-apply-view {
   width: 100%;
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 </style>

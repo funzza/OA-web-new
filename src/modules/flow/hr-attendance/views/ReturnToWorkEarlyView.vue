@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
  * 【外出/出差】提前返岗流程视图组件
- * 对照旧前端：ReturnToWorkEarlyApply.vue（942 行；旧前端基准 commit 76d34685）
  * 依据：T-0047 §2.2 Subagent C、D15（单份定义驱动 6 状态多态）、D18
- * 字段显隐对照：关联流程类别下拉编辑态可用（旧 :74）；关联流程编辑态下拉且列表为空时禁用
- * （旧 :86），非编辑态点击标题跳转（旧 :85、showFlow:680-692）。
+ * 字段显隐口径：关联流程类别下拉编辑态可用；关联流程编辑态下拉且列表为空时禁用，
+ * 非编辑态点击标题跳转原流程。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -63,7 +62,7 @@ const hourOptions = buildReturnEarlyHourOptions()
 const flowTypeOptions = RETURN_EARLY_FLOW_TYPE_OPTIONS
 const isFormEdit = computed(() => flowState.value.isFormEdit)
 const defaultWfTitle = computed(() => buildReturnEarlyWfTitle(form.reason))
-/** 关联流程下拉在列表为空时禁用（旧 :86） */
+/** 关联流程下拉在列表为空时禁用 */
 const relevanceFlowDisabled = computed(() => selectOperateFlowList.value.length <= 0)
 /** 关联流程下拉空态提示占位符 */
 const relevanceFlowPlaceholder = computed(() => {
@@ -208,12 +207,12 @@ defineExpose({ form, hourOptions, selectOperateFlowList, switchType })
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
       >
-        <!-- 关联流程类别：编辑态下拉（旧 :74）；只读态由 FlowFieldGrid 按 options 匹配类别名 -->
+        <!-- 关联流程类别：编辑态下拉；只读态由 FlowFieldGrid 按 options 匹配类别名 -->
         <template #field-relevanceFlowType>
           <el-select
             v-model="form.relevanceFlowType"
             placeholder="请选择..."
-            style="width: 100%"
+            class="oa-w-full"
             @change="handleRelevanceFlowTypeChange"
           >
             <el-option
@@ -225,14 +224,14 @@ defineExpose({ form, hourOptions, selectOperateFlowList, switchType })
           </el-select>
         </template>
 
-        <!-- 关联流程：编辑态下拉（选项为流程对象、展示 wfTitle，旧 :86-88），列表为空时禁用并补充空态引导 -->
+        <!-- 关联流程：编辑态下拉（选项为流程对象、展示 wfTitle），列表为空时禁用并补充空态引导 -->
         <template #field-relevanceFlow>
           <el-select
             :model-value="form.relevanceFlow"
             :placeholder="relevanceFlowPlaceholder"
             no-data-text="请先选择类别或暂无可关联流程"
             :disabled="relevanceFlowDisabled"
-            style="width: 100%"
+            class="oa-w-full"
             @update:model-value="handleRelevanceFlowChange"
           >
             <el-option
@@ -243,14 +242,14 @@ defineExpose({ form, hourOptions, selectOperateFlowList, switchType })
             />
           </el-select>
         </template>
-        <!-- 非编辑态点击标题跳转原流程（旧 :85） -->
+        <!-- 非编辑态点击标题跳转原流程 -->
         <template #field-relevanceFlow-readonly>
           <span class="link-title" @click="showOriginalFlow">{{
             relevanceFlowDisplayTitle || '—'
           }}</span>
         </template>
 
-        <!-- 返岗时间：日期选择器 + 时刻下拉（旧 :98-104） -->
+        <!-- 返岗时间：日期选择器 + 时刻下拉 -->
         <template #field-returnTime>
           <div class="time-picker-group">
             <el-date-picker
@@ -313,7 +312,7 @@ defineExpose({ form, hourOptions, selectOperateFlowList, switchType })
   }
 }
 
-/* 非编辑态关联流程标题可点击跳转（旧 :85 span.blue.link.underline） */
+/* 非编辑态关联流程标题可点击跳转 */
 .link-title {
   color: var(--blue);
   text-decoration: underline;

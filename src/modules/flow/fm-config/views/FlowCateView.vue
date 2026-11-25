@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程类型管理主视图（/flow/flowCate）
- * 对照旧前端：src/views/flow/form/fm_config/fm_cate/Index.vue:1-377
  */
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -129,7 +128,7 @@ async function onDelete(row: FlowCateItem): Promise<void> {
   }
 }
 
-/** 单行启用 / 停用（对照旧 Index.vue:331-349） */
+/** 单行启用 / 停用 */
 async function onToggleEnable(row: FlowCateItem): Promise<void> {
   const isEnabled = Number(row.state) === 1
   const message = isEnabled

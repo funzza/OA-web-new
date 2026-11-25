@@ -133,13 +133,13 @@ const staffFields = computed<FlowFieldSchema[]>(() => [
 ])
 
 const contactFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'mobile', label: '移动电话', required: true },
+  { key: 'mobile', label: '移动电话', required: true, sensitiveType: 'phone' },
   { key: 'email', label: '电子邮箱', required: true },
   { key: 'emergency', label: '紧急联系人', required: true },
-  { key: 'emergencyPhone', label: '紧急联系人电话', required: true },
+  { key: 'emergencyPhone', label: '紧急联系人电话', required: true, sensitiveType: 'phone' },
   { key: 'province', label: '户籍省份', required: true },
   { key: 'county', label: '户籍县市', required: true },
-  { key: 'idCard', label: '身份证号', required: true },
+  { key: 'idCard', label: '身份证号', required: true, sensitiveType: 'idCard' },
   { key: 'address', label: '现居地', required: true }
 ])
 
@@ -235,7 +235,7 @@ defineExpose({
             v-model="form.staffState"
             placeholder="请选择员工状态"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
           >
             <el-option
               v-for="item in stateList"
@@ -284,7 +284,7 @@ defineExpose({
             v-model="form.postId"
             placeholder="请选择职务"
             clearable
-            style="width: 100%"
+            class="oa-w-full"
             @change="postChange"
           >
             <el-option
@@ -299,12 +299,7 @@ defineExpose({
           <span>{{ dutyName || '—' }}</span>
         </template>
         <template #field-stationId>
-          <el-select
-            v-model="form.stationId"
-            placeholder="请选择岗位"
-            clearable
-            style="width: 100%"
-          >
+          <el-select v-model="form.stationId" placeholder="请选择岗位" clearable class="oa-w-full">
             <el-option
               v-for="item in postList"
               :key="item.stationId"

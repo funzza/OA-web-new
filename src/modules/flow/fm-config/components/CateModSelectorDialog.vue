@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 从流程类型模板库中添加流程类型（双表选择弹窗）
- * 对照旧前端：src/views/flow/form/fm_config/fm_cate/CateModSelector.vue:1-269
  * 修复 LI-079③：未勾选任何模板点确定时提示"请至少选择一条模板记录"并拦截提交，
  * 严禁向后端发送空串 cateModIds: ""
  */

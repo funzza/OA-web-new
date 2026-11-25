@@ -1,8 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import type { Component } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import BailPayApplyView from '@/modules/flow/project-bid/views/BailPayApplyView.vue'
 import BailBackApplyView from '@/modules/flow/project-bid/views/BailBackApplyView.vue'
 import LetterOfGuaranteeApplyView from '@/modules/flow/project-bid/views/LetterOfGuaranteeApplyView.vue'
@@ -114,6 +118,10 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
     vi.spyOn(projectBidApi, 'getProjectGuaranteeInfoApi').mockResolvedValue({})
     vi.spyOn(projectBidApi, 'saveProjectGuaranteeApi').mockResolvedValue(9003)
     vi.spyOn(projectBidApi, 'submitProjectGuaranteeApi').mockResolvedValue(9003)
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
   })
 
   /* ------------------------------------------------------------------ */
@@ -382,15 +390,32 @@ describe('保证金支/返与项目保函 3 表单视图（T-0051 Subagent B）'
     })
 
     it('打印按钮可见且触发 printWithFallback 主通道', async () => {
-      const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+      const spies = setupPlatformTestSpies()
       const wrapper = await mountView(BailPayApplyView, APPLICANT)
 
       const printBtn = findButton(wrapper, '打印')
       expect(printBtn).toBeDefined()
       await printBtn!.trigger('click')
       await flushPromises()
-      expect(printSpy).toHaveBeenCalled()
-      printSpy.mockRestore()
+      expect(spies.print.print).toHaveBeenCalledTimes(1)
+    })
+
+    it('归档只读态：转出/转入银行账号通过 OaSensitiveText 默认掩码展示', async () => {
+      routeQuery.wfInstId = '10'
+      routeQuery.isH = '1'
+      vi.spyOn(projectBidApi, 'getDepPayApi').mockResolvedValue({
+        wfBaseMsg: { wfInstId: 10, wfId: 1, wfTitle: '历史标题', importance: '0' },
+        applyMan: 101,
+        outAccount: '6222021200018888888',
+        inAccount: '6228480012345678901'
+      })
+
+      const wrapper = await mountView(BailPayApplyView, APPLICANT)
+      const text = wrapper.text()
+      expect(text).toContain('6222***********8888')
+      expect(text).toContain('6228***********8901')
+      expect(text).not.toContain('6222021200018888888')
+      expect(text).not.toContain('6228480012345678901')
     })
   })
 

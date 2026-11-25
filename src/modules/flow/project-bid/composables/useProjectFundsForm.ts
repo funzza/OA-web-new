@@ -1,6 +1,5 @@
 /**
  * 工程项目请款申请表单状态与流程动作编排
- * 对照旧前端 ProjectFundsApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -33,7 +32,7 @@ import {
 import { PROJECT_FUNDS_RULES, validateProjectBidForm } from '../utils/projectFundsPure'
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
-/** 工程项目请款申请表单模型（旧 ProjectFundsApply.vue:340-523 data.form 扁平化） */
+/** 工程项目请款申请表单模型 */
 export type ProjectFundsFormModel = {
   wfInstId: string | number
   wfId: string | number

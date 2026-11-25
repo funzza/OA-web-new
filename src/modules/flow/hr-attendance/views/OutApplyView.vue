@@ -43,7 +43,7 @@ const {
 const applyDateDisplay = computed(() => formatOutDate(form.applyDate))
 
 const baseFields = computed<FlowFieldSchema[]>(() => [
-  // 流程标题旧模板始终只读并展示 defWfTitle（旧 :41）
+  // 流程标题旧模板始终只读并展示 defWfTitle
   { key: 'wfTitle', label: '流程标题', readonly: true, span: 2, slotName: 'field-wfTitle' }
 ])
 
@@ -148,7 +148,7 @@ defineExpose({ form, switchType })
           <span>{{ applyDateDisplay || '—' }}</span>
         </template>
 
-        <!-- 总共小时：自动计算可手改，编辑态补齐小时单位后缀并附默认计算说明（旧 :112-123） -->
+        <!-- 总共小时：自动计算可手改，编辑态补齐小时单位后缀并附默认计算说明 -->
         <template #field-totalHours>
           <div class="total-hours-box">
             <el-input v-model="form.totalHours" type="number" placeholder="自动计算">
@@ -158,7 +158,7 @@ defineExpose({ form, switchType })
           </div>
         </template>
 
-        <!-- 外出时间：日期与时刻分离（旧 :85-110） -->
+        <!-- 外出时间：日期与时刻分离 -->
         <template #field-outTime>
           <div class="time-picker-group">
             <el-date-picker
@@ -200,7 +200,7 @@ defineExpose({ form, switchType })
           }}</span>
         </template>
 
-        <!-- 外出事由（旧 :129） -->
+        <!-- 外出事由 -->
         <template #field-outReason>
           <el-input
             v-model="form.outReason"

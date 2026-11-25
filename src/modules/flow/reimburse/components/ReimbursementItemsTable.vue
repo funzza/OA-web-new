@@ -5,7 +5,7 @@
       ref="voucherFileInputRef"
       type="file"
       multiple
-      style="display: none"
+      class="voucher-file-input"
       @change="onVoucherFileChange"
     />
 
@@ -331,92 +331,4 @@ async function onVoucherFileChange(e: Event) {
 }
 </script>
 
-<style scoped lang="scss">
-.reimbursement-items-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.items-empty {
-  padding: 20px 0 12px;
-}
-
-.full-width,
-.items-table {
-  width: 100%;
-}
-
-.no-invoice-alert :deep(.el-input__wrapper) {
-  background-color: var(--red-light-9);
-  box-shadow: 0 0 0 1px var(--red) inset;
-}
-
-.text-red {
-  color: var(--red);
-  font-weight: bold;
-}
-
-.trip-link,
-.link-text {
-  color: var(--blue);
-  text-decoration: underline;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--blue-hover);
-  }
-}
-
-.trip-link {
-  font-size: var(--font-size-small);
-}
-
-.link-text {
-  font-size: var(--font-size-mini);
-}
-
-.del-btn {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-
-  &:hover {
-    color: var(--red);
-  }
-}
-
-.voucher-box,
-.invoice-box {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.voucher-item,
-.invoice-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.invoice-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.cursor-pointer {
-  cursor: pointer;
-}
-
-.print-area {
-  display: none;
-}
-
-@media print {
-  .print-area {
-    display: block !important;
-  }
-}
-</style>
+<style scoped lang="scss" src="./reimbursement-items-table.scss"></style>

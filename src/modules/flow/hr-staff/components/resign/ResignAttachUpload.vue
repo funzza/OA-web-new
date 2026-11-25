@@ -48,19 +48,13 @@
 
 <script setup lang="ts">
 /**
- * 《离职申请表》单附件上传
- * 对照旧前端 ResignApply.vue:157-175、1159-1189（上传 / 预览 / 下载 / 删除）；
- * 旧上传后自行拼接 url 字段（:1179），新实现收口至 @/api/file 既有工具
+ * 《离职申请表》单附件上传（上传 / 预览 / 下载 / 删除）
+ * 预览与下载经平台受保护文件通道收口，避免暴露裸 window.open 与 URL 令牌。
  */
 
 import { computed, ref } from 'vue'
-import {
-  uploadAttachmentApi,
-  getFileNameApi,
-  buildOnlinePreviewUrl,
-  buildNotLoginFilePreviewHashUrl,
-  type UploadedFileItem
-} from '@/api/file'
+import { uploadAttachmentApi, getFileNameApi, type UploadedFileItem } from '@/api/file'
+import { openProtectedFilePreview } from '@/core/platform'
 import { useAuthStore } from '@/stores/auth'
 
 const props = withDefaults(
@@ -108,15 +102,16 @@ async function onFileChange(event: Event) {
   }
 }
 
-function onPreview() {
+async function onPreview() {
   if (!current.value) return
-  const url = buildOnlinePreviewUrl({
+  await openProtectedFilePreview({
     fileId: current.value.fileId,
+    fileName: current.value.fileName,
+    mode: 'preview',
     token: authStore?.token ?? null,
     staffId: authStore?.userInfo?.staffId ?? null,
     entId: authStore?.userInfo?.entId ?? null
   })
-  if (typeof window !== 'undefined') window.open(url, '_blank')
 }
 
 async function onDownload() {
@@ -128,8 +123,11 @@ async function onDownload() {
   } catch {
     // 接口容错回退现有文件名
   }
-  const url = buildNotLoginFilePreviewHashUrl(current.value.fileId, fileName)
-  if (typeof window !== 'undefined') window.open(url, '_blank')
+  await openProtectedFilePreview({
+    fileId: current.value.fileId,
+    fileName,
+    mode: 'download'
+  })
 }
 
 function onDelete() {

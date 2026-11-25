@@ -3,9 +3,9 @@
  * 入退宿申请流程视图组件（任务卡 T-0050 · 分片 C）
  * 对照旧前端：StateOutApply.vue（710 行，基准 commit
  * 76d3468578c79a71bf2c14c58f364049fc76109a）
- * 旧 onSubmit/onSave 的 validateForm 均被整体注释（旧 :547-553、:585-592），
+ * 旧 onSubmit/onSave 的 validateForm 均被整体注释，
  * 提交与保存都不跑字段校验，UI 标签不带必填星号；
- * 旧 sealDescList 字典（旧 :399-401）拉取后模板未使用，按死代码不迁移。
+ * 旧 sealDescList 字典拉取后模板未使用，按死代码不迁移。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -76,7 +76,7 @@ const stayFields = computed<FlowFieldSchema[]>(() => [
     options: [...IS_CONTINUE_OPTIONS],
     displayKey: 'isContinueName'
   },
-  { key: 'phone', label: '联系方式' },
+  { key: 'phone', label: '联系方式', sensitiveType: 'phone' },
   { key: 'remark', label: '入退宿说明', type: 'textarea', rows: 3, span: 2 }
 ])
 

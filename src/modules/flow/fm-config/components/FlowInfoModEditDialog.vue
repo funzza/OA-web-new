@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程信息模板新增/编辑弹窗
- * 对照旧前端：src/views/flow/form/fm_config/fm_info_mod/Edit.vue:1-303
  * 修复 LI-079②：cateModId 下拉占位使用空值（旧代码绑 :value="'null'"），
  * 未选择业务流程类型时严格拦截并提示"业务流程类型不能为空"
  */

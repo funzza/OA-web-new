@@ -1,23 +1,13 @@
 /**
  * 人事类流程表单公共基座 Composable
- * 任务卡：docs/tasks/T-0048.md §2.2（主 Agent 统筹建立，4 个分片 Subagent 共用）
  *
- * 把 4 个分片（求职+招聘 / 入职+合同签署 / 转正+社保 / 离职）重复的编排收成一处：
- * 当前用户默认值、流程 6 状态机、审批动作控制器、动作栏按钮显隐、wfBaseMsg 组装与打印。
- * 目的是让每个具体表单的 composable 都能压在 400 有效行内（D18 机器门禁）。
- *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - 6 状态判定：JobApply.vue:524-548、RecruitApply.vue:578-600、StaffEntryApply.vue:776-835、
- *   StaffContractSignApply.vue:411-471、RegularWorkerApply.vue:411-470、
- *   ResignApply.vue:952-977、SocialSecurityTransfer.vue:446-494（各表单口径一致）
- * - 新建态默认值：JobApply.vue:574-578、ResignApply.vue:1032-1038 等
- * - wfBaseMsg 组装：JobApply.vue:725-731、RecruitApply.vue:827-834、
- *   StaffEntryApply.vue:1380-1387、ResignApply.vue:1215-1222
- * - 打印：winprint.doWinPrint → 新框架统一 printWithFallback（D6.5/D14）
+ * 收口人事类流程表单的当前用户默认值、流程 6 状态机、审批动作控制器、动作栏按钮显隐、
+ * wfBaseMsg 组装与打印（printWithFallback，D6.5/D14），保证各表单单文件受控（D18）。
  */
 
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { navigateBack } from '@/core/platform'
 import { useAuthStore } from '@/stores/auth'
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { useFlowActionController } from '@/flow/composables/useFlowActionController'
@@ -86,6 +76,7 @@ export function useHrStaffFlowBase<T extends HrStaffFormMeta>(
   overrides?: () => HrStaffActionOverrides
 ) {
   const route = useRoute()
+  const router = useRouter()
   const authStore = useAuthStore()
 
   /** 三页签当前选中项：1 流程表单 / 2 流程图 / 3 流程日志 */
@@ -108,9 +99,9 @@ export function useHrStaffFlowBase<T extends HrStaffFormMeta>(
   })
 
   const actionController = useFlowActionController({
-    onNavigateBack: () => {
-      if (typeof window !== 'undefined' && window.history) {
-        window.history.go(-1)
+    onNavigateBack: async () => {
+      if (router) {
+        await navigateBack(router, '/flow/waitdeal')
       }
     }
   })
@@ -136,7 +127,8 @@ export function useHrStaffFlowBase<T extends HrStaffFormMeta>(
     }
   })
 
-  /** 新建态默认值填充
+  /**
+   * 新建态默认值填充
    * 对齐旧 init() 的 else 分支：申请时间取当天、申请人/部门取当前登录用户、wfId 取路由参数
    */
   function fillCreateDefaults() {

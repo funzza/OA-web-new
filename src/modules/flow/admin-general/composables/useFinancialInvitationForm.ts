@@ -42,7 +42,7 @@ import {
 /** 申请金额输入框占位提示（旧 :93，中文引号逐字保留） */
 export const DEPOSIT_DISPLAY_PLACEHOLDER = '请注意，现单位已改为“元”！'
 
-/** 转账信息输入框占位提示（旧 :153） */
+/** 转账信息输入框占位提示 */
 export const ZZ_INFO_PLACEHOLDER = '**年**月**日中行****付款**万'
 
 export function useFinancialInvitationForm() {
@@ -86,7 +86,7 @@ export function useFinancialInvitationForm() {
   /** 页面标题（旧 flow_title :592-600，payType==1 为自营项目支付请款单） */
   const flowTitle = computed(() => resolveFinPayFlowTitle(route.query.payType))
 
-  /** 流程标题生成（旧 ok() :572-575，注意"申请金额:  "与"转出账号名称:  "各含两个半角空格） */
+  /** 流程标题生成（复刻旧 ok()，注意"申请金额:  "与"转出账号名称:  "各含两个半角空格） */
   const finPayWfTitle = computed(() =>
     buildFinPayWfTitle({
       userName: form.applyManName,

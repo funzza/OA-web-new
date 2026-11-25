@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 选择用印弹窗（员工入职 / 员工合同签署共用）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 旧 StaffEntryApply.vue:397-408 / StaffContractSignApply.vue:264-275 以 is-embedded 模式
  *   内嵌 signatureManagement/SealSetting.vue，经 @selection-change 回传选中印章；
  * - 旧 SealSetting.vue:152-160,359-367 的 paramData（sealCode/sealName/sealType/ownershipOfSeal/state

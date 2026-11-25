@@ -6,12 +6,14 @@
  */
 
 import type { UploadedFileItem } from '@/api/file'
-import type {
-  FlowFieldSchema,
-  FlowSectionStatus,
-  FlowSectionStatusMap,
-  FlowState
-} from '@/flow/types'
+import type { FlowFieldSchema, FlowSectionStatusMap, FlowState } from '@/flow/types'
+import {
+  formatDisplayWfTitle,
+  hasFlowFieldValue,
+  missingOf,
+  optionalStatus,
+  requiredStatus
+} from '@/flow/utils/flowProgress'
 import { validateContractRows } from '../components/entry-contract-sign/entryContractSignPure'
 import type { HrStaffContractRow, HrStaffLicenceRow } from '../types'
 import type { JobApplyFormData } from './useJobApplyForm'
@@ -37,32 +39,16 @@ export interface HrStaffProgressState {
 
 type FlowProgressMode = Pick<FlowState, 'isFormEdit' | 'isOprate' | 'isH'>
 
-/** 必填字段非空判定（防御后端 Jackson null -> "" 陷阱：数字 0 / '0' 视为有值，纯空格视为空） */
-export function hasNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (value instanceof Date) return !Number.isNaN(value.getTime())
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  return true
-}
+/**
+ * 界面展示层清理新建空段导致的前导/尾部下划线与连续双下划线（__）
+ * 注意：仅用于只读展示层，严禁改动提交给后端的 wfTitle / defWfTitle 拼接协议（D17）
+ */
+export { formatDisplayWfTitle, hasFlowFieldValue as hasNonEmptyValue }
 
 /** 紧急程度枚举值归一（兼容后端数值型 1/2/3 与字符串 '1'/'2'/'3'，空串/null 回落默认值） */
 export function normalizeImportanceValue(value: unknown, fallback = '1'): string {
   if (value === null || value === undefined || value === '') return fallback
   return String(value)
-}
-
-/**
- * 界面展示层清理新建空段导致的前导/尾部下划线与连续双下划线（__）
- * 注意：仅用于只读展示层，严禁改动提交给后端的 wfTitle / defWfTitle 拼接协议（D17）
- */
-export function formatDisplayWfTitle(raw: string | null | undefined): string {
-  if (!raw) return '—'
-  const cleaned = raw
-    .replace(/_{2,}/g, '_')
-    .replace(/^[\s_]+|[\s_]+$/g, '')
-    .replace(/_\s+_/g, '_')
-  return cleaned || '—'
 }
 
 /** 分态动态底部提示文案（编辑态缺失必填项 / 审批办理态 / 已归档或只读查阅态） */
@@ -78,14 +64,6 @@ export function resolveHrStaffSaveHint(state: FlowProgressMode, missingLabels: s
       ? `${missingLabels.slice(0, 3).join('、')} 等`
       : missingLabels.join('、')
   return `还差 ${missingLabels.length} 项必填：${preview}`
-}
-
-function requiredStatus(isFormEdit: boolean, missingCount: number): FlowSectionStatus {
-  return !isFormEdit || missingCount === 0 ? 'done' : 'todo'
-}
-
-function missingOf(items: Array<[string, unknown]>): string[] {
-  return items.filter(([, val]) => !hasNonEmptyValue(val)).map(([label]) => label)
 }
 
 /* ---------------- 1. 求职申请（JobApplyView） ---------------- */
@@ -105,15 +83,15 @@ export function computeJobApplyProgress(params: {
     ['最高学历', form.maxEducatiom]
   ])
   const projectMissing = missingOf([['是否与项目关联', form.isProject]])
-  const hasExp = hasNonEmptyValue(form.company1) || hasNonEmptyValue(form.company2)
+  const hasExp = hasFlowFieldValue(form.company1) || hasFlowFieldValue(form.company2)
   return {
     sectionStatus: {
       'section-base': requiredStatus(state.isFormEdit, baseMissing.length),
       'section-candidate': requiredStatus(state.isFormEdit, candidateMissing.length),
       'section-project': requiredStatus(state.isFormEdit, projectMissing.length),
-      'section-experience': hasExp ? 'done' : 'optional',
-      'section-suggest': hasNonEmptyValue(form.suggest) ? 'done' : 'optional',
-      'section-attach': attachCount > 0 ? 'done' : 'optional'
+      'section-experience': optionalStatus(hasExp),
+      'section-suggest': optionalStatus(hasFlowFieldValue(form.suggest)),
+      'section-attach': optionalStatus(attachCount > 0)
     },
     saveHint: resolveHrStaffSaveHint(state, [
       ...baseMissing,
@@ -146,14 +124,14 @@ export function computeRecruitApplyProgress(params: {
     ['岗位职责', form.jobDuty],
     ['薪资建议', form.salaryRecommendations]
   ])
-  const hasProject = hasNonEmptyValue(form.projectId) || hasNonEmptyValue(form.projectName)
+  const hasProject = hasFlowFieldValue(form.projectId) || hasFlowFieldValue(form.projectName)
   return {
     sectionStatus: {
       'section-base': requiredStatus(state.isFormEdit, baseMissing.length),
       'section-applicant': requiredStatus(state.isFormEdit, applicantMissing.length),
       'section-requirement': requiredStatus(state.isFormEdit, requirementMissing.length),
-      'section-project': hasProject ? 'done' : 'optional',
-      'section-attach': attachCount > 0 ? 'done' : 'optional'
+      'section-project': optionalStatus(hasProject),
+      'section-attach': optionalStatus(attachCount > 0)
     },
     saveHint: resolveHrStaffSaveHint(state, [
       ...baseMissing,
@@ -287,7 +265,7 @@ export function computeResignApplyProgress(params: {
   }
   baseItems.push(['离职原因', form.cause])
   const baseMissing = missingOf(baseItems)
-  const attachMissing = attach && hasNonEmptyValue(attach.fileId) ? [] : ['离职申请表附件']
+  const attachMissing = attach && hasFlowFieldValue(attach.fileId) ? [] : ['离职申请表附件']
 
   const sectionStatus: FlowSectionStatusMap = {
     'section-base': requiredStatus(state.isFormEdit, baseMissing.length),

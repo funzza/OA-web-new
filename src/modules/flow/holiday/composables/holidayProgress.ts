@@ -7,6 +7,7 @@
  */
 
 import type { FlowSectionItem, FlowSectionStatusMap, FlowState } from '@/flow/types'
+import { hasFlowFieldValue } from '@/flow/utils/flowProgress'
 import type { HolidayFormData } from '../types'
 
 /** 请假申请表单分节定义 */
@@ -25,12 +26,7 @@ export const HOLIDAY_FLOW_SECTIONS: FlowSectionItem[] = [
 export const HOLIDAY_ATTACH_REQUIRED_TYPES = new Set(['3', '4', '6', '7', '9', '13'])
 
 /** 判定必填字段是否已填（数字 0 如外派人员 isExpatriate=0 视为有效值；"" / 纯空格 / null / undefined 视为空） */
-export function hasNonEmptyHolidayValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  return true
-}
+export const hasNonEmptyHolidayValue = hasFlowFieldValue
 
 /** 判定当前请假类型是否要求必须提供附件 */
 export function isHolidayAttachRequired(holidayType: HolidayFormData['holidayType']): boolean {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 外地经营证明注销申请流程视图组件
- * 对照旧前端：ForeignBusiCancel.vue（664 行）
  * 路由：/flow/foreignbusicancel（meta.skipMenuAuth=true，标题「外地经营证明注销审批申请」）
  */
 

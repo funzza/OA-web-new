@@ -1,13 +1,12 @@
 /**
  * 车辆调配申请表单状态与流程动作编排
- * 对照旧前端：CarSpotting.vue（991 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * 关键复刻点：
- * - 新建态默认值（旧 :546-553）：wfId 取路由、applyDate=当天、申请人/申请人姓名/所在部门取当前用户
- * - 详情合并（旧 :771-801）：wfBaseMsg + carSpottingExtend 逐键 hasOwnProperty 守卫合并，
+ * 关键业务规则：
+ * - 新建态默认值：wfId 取路由、applyDate=当天、申请人/申请人姓名/所在部门取当前用户
+ * - 详情合并：wfBaseMsg + carSpottingExtend 逐键 hasOwnProperty 守卫合并，
  *   三个日期格式化，originalName/destinationName 由所在地取值映射（旧 formlocation）
- * - wfTitle 展示取生成式 defWfTitle（旧 :506-508，取申请人姓名而非当前用户），不回写模型
- * - 子公司列表（旧 :758-769 text/value 均取 fullName）；项目部弹窗仅回填项目名（旧 :743-755）
- * - 保存不校验（旧表单字段无 rules，validateForm 恒真）；提交跑 checkForm 13 步（旧 :920-983）
+ * - wfTitle 展示取生成式 defWfTitle（取申请人姓名而非当前用户），不回写模型
+ * - 子公司列表（text/value 均取 fullName）；项目部弹窗仅回填项目名
+ * - 保存不校验（表单字段无 rules，validateForm 恒真）；提交跑 checkForm 13 步
  * 依据：T-0050 分片 A、AGENTS.md §6（逻辑与视图分离、单文件 ≤ 400 行）
  */
 
@@ -102,7 +101,7 @@ export function useCarSpottingForm() {
     }))
   )
 
-  // 所在地/目的地联动显隐（旧 CarSpotting.vue:510-521）
+  // 所在地/目的地联动显隐
   const isOriginalCompany = computed(() => String(form.original) === '2')
   const isOriginalProject = computed(() => String(form.original) === '3')
   const isDestinationCompany = computed(() => String(form.destination) === '2')
@@ -200,7 +199,7 @@ export function useCarSpottingForm() {
         // 详情拉取失败保持默认值（旧代码 .catch 仅关闭 loading）
       }
     } else {
-      // 新建态默认（旧 CarSpotting.vue:546-553）
+      // 新建态默认
       form.wfId = (route.query.wfId as string) || null
       form.applyDate = buildNowDate()
       form.applyManName = user?.userName || ''

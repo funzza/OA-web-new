@@ -1,6 +1,6 @@
 <template>
   <div class="licence-info-grid">
-    <!-- 查询区（旧 LicenceInfoGrid.vue:5-37） -->
+    <!-- 查询区 -->
     <div class="query-bar">
       <div class="query-item query-type">
         <span class="query-label">证照类型：</span>

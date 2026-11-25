@@ -1,7 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import JobApplyView from '@/modules/flow/hr-staff/views/JobApplyView.vue'
 import RecruitApplyView from '@/modules/flow/hr-staff/views/RecruitApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -88,6 +92,7 @@ function createRecruitDetail() {
 describe('求职申请与招聘申请（T-0048 分片 A）', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    setupPlatformTestSpies()
     vi.clearAllMocks()
     for (const k of Object.keys(routeQuery)) delete routeQuery[k]
 
@@ -116,6 +121,10 @@ describe('求职申请与招聘申请（T-0048 分片 A）', () => {
       pages: 0
     })
     vi.spyOn(orgApi, 'getOrgTreeApi').mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
   })
 
   /* ---------------------------------------------------------------- */

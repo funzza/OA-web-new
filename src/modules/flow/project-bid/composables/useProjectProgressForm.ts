@@ -1,6 +1,5 @@
 /**
  * 项目进度登记表单 composable
- * 对照旧前端 ProjectProgressRegistration.vue（759 行）
  * 接口：/busi/projectProgress/{info,submit,save}
  */
 

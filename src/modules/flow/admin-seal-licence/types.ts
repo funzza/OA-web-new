@@ -40,7 +40,7 @@ export interface WfTitleParts {
 }
 
 /* ------------------------------------------------------------------ */
-/* 一、证照使用申请（UseLicenceApplyView）                              */
+/* 一、证照使用申请（UseLicenceApplyView） */
 /* ------------------------------------------------------------------ */
 
 /** 证照使用申请表单模型（旧 UseLicenceApply.vue:288-378 form 平铺） */
@@ -66,7 +66,7 @@ export interface LicenceUseFormData {
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、证照归还申请（LicenceBackApplyView）                             */
+/* 二、证照归还申请（LicenceBackApplyView） */
 /* ------------------------------------------------------------------ */
 
 /** 证照归还申请表单模型（旧 LicenceBackApply.vue:194-265 form 平铺） */
@@ -96,7 +96,7 @@ export interface LicenceBackItemEditForm {
 }
 
 /* ------------------------------------------------------------------ */
-/* 三、证照转出、借调、注销申请（LicenceTransferApplyView）              */
+/* 三、证照转出、借调、注销申请（LicenceTransferApplyView） */
 /* ------------------------------------------------------------------ */
 
 /** 证照转出借调注销表单模型（旧 LicenceTransferApply.vue:319-393 form 平铺） */
@@ -161,7 +161,7 @@ export interface SealUseFormData {
   nextStaffId?: string | number | null
 }
 
-/** 公章使用流程的三类 wfId 分支（旧 UseCachetApply.vue:400-411） */
+/** 公章使用流程的三类 wfId 分支 */
 export interface SealUseWfBranches {
   /** 合作项目公章使用申请 wfId */
   cooperativeProjectWfId: number
@@ -172,7 +172,7 @@ export interface SealUseWfBranches {
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、合同用章申报审批备案（ContractCachetApplyView）                  */
+/* 五、合同用章申报审批备案（ContractCachetApplyView） */
 /* ------------------------------------------------------------------ */
 
 /** 合同用章备案表单模型（旧 ContractCachetApply.vue:255-347 form 平铺） */
@@ -198,7 +198,7 @@ export interface PccRecordFormData {
 }
 
 /* ------------------------------------------------------------------ */
-/* 六、实验室项目合同用章申报审批（ProjectCachetApplyView）              */
+/* 六、实验室项目合同用章申报审批（ProjectCachetApplyView） */
 /* ------------------------------------------------------------------ */
 
 /** 实验室项目合同用章表单模型（旧 ProjectCachetApply.vue:307-400 form 平铺） */
@@ -269,7 +269,7 @@ export const LAB_SERVICE_TYPE_TEXT_MAP: Readonly<Record<number, string>> = {
 }
 
 /* ------------------------------------------------------------------ */
-/* 七、检测业务报告出具审批（ProjectCachetSubjectReportView）           */
+/* 七、检测业务报告出具审批（ProjectCachetSubjectReportView） */
 /* ------------------------------------------------------------------ */
 
 /** 检测报告表单模型（旧 ProjectCachetSubjectReport.vue:294-383 form 平铺） */
@@ -307,7 +307,7 @@ export interface SubjectReportSubjectOption {
 }
 
 /* ------------------------------------------------------------------ */
-/* 八、南昌县分公司合同用章申报审批备案（SellProjectCachetView）        */
+/* 八、南昌县分公司合同用章申报审批备案（SellProjectCachetView） */
 /* ------------------------------------------------------------------ */
 
 /** 南昌县合同用章表单模型（旧 ProjectContractCachetApply.vue:326-471 form 平铺） */

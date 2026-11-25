@@ -73,6 +73,8 @@
 </template>
 
 <script setup lang="ts">
+import { formatDateSafe } from '@/core/utils/dateFormat'
+import { isEmptyScalar } from '@/core/utils/valueGuards'
 import type { ReimburseInvoiceItem } from '../types'
 
 defineProps<{
@@ -89,15 +91,9 @@ function onVisibleChange(val: boolean) {
 }
 
 function formatDate(val: string | number | null | undefined): string {
-  if (val === null || val === undefined || val === '') return '-'
-  const trimmed = typeof val === 'string' ? val.trim() : val
-  if (trimmed === '') return '-'
-  const d =
-    typeof trimmed === 'string' && /^-?\d+$/.test(trimmed)
-      ? new Date(Number(trimmed))
-      : new Date(trimmed)
-  if (Number.isNaN(d.getTime())) return String(val)
-  return `${d.getFullYear()}年${String(d.getMonth() + 1).padStart(2, '0')}月${String(d.getDate()).padStart(2, '0')}日`
+  if (isEmptyScalar(val)) return '-'
+  const formatted = formatDateSafe(val, 'YYYY年MM月DD日')
+  return formatted || String(val)
 }
 
 function formatCurrency(val: string | number | null | undefined): string {

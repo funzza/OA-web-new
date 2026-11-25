@@ -1,6 +1,5 @@
 /**
  * 项目开销续户申请表单 composable
- * 对照旧前端 AccountBusi.vue（963 行）
  * 接口：/busi/accoutbusi/{info,save,submit}
  */
 

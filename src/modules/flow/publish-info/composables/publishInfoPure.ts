@@ -50,7 +50,7 @@ export function createInitialPublishInfoForm(): PublishInfoFormModel {
   }
 }
 
-/** 详情回填：对照旧 getNew (:835-844) 先回填 wfBaseMsg 再回填 info 已存在键，零弱类型 */
+/** 详情回填：对照旧 getNew  先回填 wfBaseMsg 再回填 info 已存在键，零弱类型 */
 export function assignPublishInfoBackfill(
   form: PublishInfoFormModel,
   wfBaseMsg?: PublishInfoWfBaseMsg | null,
@@ -91,8 +91,8 @@ export function formatNowDate(): string {
 }
 
 /**
- * 信息标题非空校验（旧 validateForm/validator.js:88-95,474-507）
- * 旧 form.infoTitle 配 rules:"required" 与 ruleTexts:"信息标题不能为空"（NewsContent.vue:392-398）
+ * 信息标题非空校验
+ * 旧 form.infoTitle 配 rules:"required" 与 ruleTexts:"信息标题不能为空"
  */
 export function validatePublishInfoTitle(infoTitle?: string | null): PublishInfoValidationResult {
   if (infoTitle === null || infoTitle === undefined || infoTitle === '') {
@@ -103,7 +103,7 @@ export function validatePublishInfoTitle(infoTitle?: string | null): PublishInfo
 
 /**
  * 递归展平机构树，仅保留 orgType != 1 的部门节点
- * 对照旧 doDefaultSelectAllOrg（NewsContent.vue:750-766）：旧 getAllOrgs（:312-323）
+ * 对照旧 doDefaultSelectAllOrg：旧 getAllOrgs
  * 递归时误调未定义的 getAllMenus，嵌套部门即抛错；新实现按正确递归展平并统一过滤 orgType != 1
  * （与旧弹窗确认路径 deepNodeChecked :801 的过滤口径一致）
  */

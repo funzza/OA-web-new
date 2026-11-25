@@ -4,7 +4,11 @@
       <el-table-column label="序号" type="index" width="60" align="center" />
       <el-table-column prop="ownerName" label="姓名" width="90" />
       <el-table-column prop="gender" label="性别" width="70" />
-      <el-table-column prop="idCard" label="身份证号" width="170" show-overflow-tooltip />
+      <el-table-column label="身份证号" width="185">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.idCard" type="idCard" />
+        </template>
+      </el-table-column>
       <el-table-column prop="professionalName" label="证照类型" width="130" show-overflow-tooltip />
       <el-table-column prop="cateName" label="证照名称" width="130" show-overflow-tooltip />
       <el-table-column prop="licenceNo" label="证书编号" width="160" show-overflow-tooltip />
@@ -55,11 +59,12 @@
 
 <script setup lang="ts">
 /**
- * 证照转出、借调、注销申请证照明细表格（旧 LicenceTransferApply.vue:155-176 + 415-426 fields）
- * 列：姓名/性别/身份证号/证照类型/证照名称/证书编号/是否有未结清费用/结算金额/备注/操作
+ * 证照转出、借调、注销申请证照明细表格
+ * 列：姓名/性别/身份证号（只读脱敏）/证照类型/证照名称/证书编号/是否有未结清费用/结算金额/备注/操作
  * 行内 outstandingExpenses 下拉（是 0/否 1，新增默认 1 由 onAddOk 注入）、amount、note 可编辑
  */
 
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { LicenceSelectRow, LicenceTransferRowExt } from '../../types'
 
 /** 明细行（证照信息行 + 转出编辑扩展字段） */

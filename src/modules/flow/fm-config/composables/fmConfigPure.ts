@@ -5,13 +5,6 @@
  * 依据：
  * - docs/tasks/T-0018.md
  * - docs/legacy-issues.md (LI-079)
- * - src/views/flow/form/fm_config/fm_cate/Edit.vue:44-84, 218
- * - src/views/flow/form/fm_config/fm_info/Edit.vue:26, 47-86
- * - src/views/flow/form/fm_config/fm_info_mod/Edit.vue:42, 88-143
- * - src/views/flow/form/fm_config/fm_cate/CateModSelector.vue:209-229
- * - src/views/flow/form/fm_config/fm_info/FlowModSelector.vue:206-227
- * - src/common/js/utils/util.js:594-627 (checkBatchOption)
- * - src/common/js/utils/validator.js:54, 84-100 (is_positive / required / max_length)
  */
 
 import type {
@@ -121,7 +114,7 @@ export function validateSortValue(value: unknown): FormValidResult {
 }
 
 /**
- * 流程类型 / 流程类型模板表单校验（对照 fm_cate/Edit.vue:57-75 与 fm_cate_mod/Edit.vue:51-69）
+ * 流程类型 / 流程类型模板表单校验
  * cateName 必填；sort 必填且大于等于 0 且不超过 10 位。
  */
 export function validateCateForm(form: FlowCateFormModel): FormValidResult {
@@ -140,7 +133,7 @@ export function validateCateModForm(form: FlowCateModFormModel): FormValidResult
 }
 
 /**
- * 流程信息表单校验（对照 fm_info/Edit.vue:56-81）
+ * 流程信息表单校验
  * wfName 必填；wfCateId 必填且拦截 'null' 字符串（LI-079②）；sort 大于等于 0。
  */
 export function validateFlowInfoForm(form: FlowInfoFormModel): FormValidResult {
@@ -154,7 +147,7 @@ export function validateFlowInfoForm(form: FlowInfoFormModel): FormValidResult {
 }
 
 /**
- * 流程信息模板表单校验（对照 fm_info_mod/Edit.vue:93-138）
+ * 流程信息模板表单校验
  * wfName / wfCode / baseUrl / cateModId 必填（cateModId 拦截 'null'，LI-079②）；sort 大于等于 0。
  */
 export function validateFlowInfoModForm(form: FlowInfoModFormModel): FormValidResult {
@@ -207,7 +200,7 @@ export interface ModIdsBuildResult {
 /** 模板选择器空选提示文案（LI-079③） */
 export const MOD_SELECTOR_EMPTY_MESSAGE = '请至少选择一条模板记录'
 
-/** 按主键字段去重提取 ID 列表（对照 CateModSelector.vue:212-218） */
+/** 按主键字段去重提取 ID 列表 */
 function uniqueIds<T>(rows: T[], idKey: keyof T): Array<T[keyof T]> {
   const ids: Array<T[keyof T]> = []
   rows.forEach((row) => {
@@ -221,7 +214,7 @@ function uniqueIds<T>(rows: T[], idKey: keyof T): Array<T[keyof T]> {
 }
 
 /**
- * 拼接流程类型模板 ID 串（对照 CateModSelector.vue:209-220）
+ * 拼接流程类型模板 ID 串
  * 去重后以逗号拼接；空选拦截并提示，严禁提交空串（LI-079③）。
  */
 export function buildCateModIds<T extends { cateModId?: number | string }>(
@@ -235,7 +228,7 @@ export function buildCateModIds<T extends { cateModId?: number | string }>(
 }
 
 /**
- * 拼接流程信息模板 ID 串（对照 FlowModSelector.vue:206-217）
+ * 拼接流程信息模板 ID 串
  * 去重后以逗号拼接；空选拦截并提示，严禁提交空串（LI-079③）。
  */
 export function buildWfModIds<T extends { wfModId?: number | string }>(

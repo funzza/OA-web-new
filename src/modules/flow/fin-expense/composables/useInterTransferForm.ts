@@ -1,6 +1,5 @@
 /**
  * 内转资金申请表单组合式函数（T-0052 分片 A）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/InterTransferApply.vue
  *  - 六状态量 / 动作栏显隐 / 详情回填 / wfBaseMsg 组装 / 保存提交走公共 base；
  *  - 本文件只负责内转资金申请专属的字段模型、wfTitle 计算、必填校验与载荷组装。
  *
@@ -77,7 +76,7 @@ export function useInterTransferForm() {
   // 详情为扁平 DTO，不传 entityKey
   const base = useFinExpenseBase(form)
 
-  // wfTitle 计算（旧 computed.ok :346）
+  // wfTitle 计算（旧 computed.ok 规则）
   const defWfTitle = computed(
     () => `${form.applyManName}_${form.inOpenAccountName}_金额:${form.inMoney}(元)_内转资金申请`
   )
@@ -139,7 +138,7 @@ export function useInterTransferForm() {
     }
   }
 
-  // 保存不执行业务校验（对齐旧 InterTransferApply.vue:583-597 onSave 直接 initformInfo→save；
+  // 保存不执行业务校验（对齐旧 InterTransferApply.vue onSave 直接 initformInfo→save；
   // 保存按钮 :disabled='!ok' 中 ok 恒 true）。校验仅在提交前执行。
   const handleSave = () =>
     base.handleSave({

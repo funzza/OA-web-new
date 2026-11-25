@@ -2,15 +2,6 @@
  * 人事招聘、入转离与合同社保类流程表单模块路由（任务卡 T-0048）
  * 本卡 7 条流程表单路由统一在此导出，由 src/app/router.ts 展开挂载至 AppShell 子路由下。
  *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - src/router/flow/index.js:591-598（jobapply 求职申请）
- * - src/router/flow/index.js:609-615（resignApply 离职申请）
- * - src/router/flow/index.js:625-631（RegularWorkerApply 员工转正申请）
- * - src/router/flow/index.js:633-639（RecruitApply 招聘申请）
- * - src/router/flow/index.js:729-735（SocialSecurityTransfer 社保增、减员申请）
- * - src/router/flow/index.js:737-743（StaffEntryApply 员工入职流程）
- * - src/router/flow/index.js:745-751（StaffContractSignApply 员工合同签署）
- *
  * 说明：
  * 1. 路由 path 与 name 原样承接旧前端（含 jobapply 全小写、SocialSecurityTransfer 大小写混写），
  *    依赖 router.ts 的 sensitive:false / strict:false 保持大小写兼容（LI-043 / D15）。

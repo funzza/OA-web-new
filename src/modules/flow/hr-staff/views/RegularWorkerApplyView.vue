@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 员工转正申请流程视图组件
- * 对照旧前端：RegularWorkerApply.vue（906 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：RegularWorkerApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 任务卡：docs/tasks/T-0048.md §2.2 分片 C
  * 单份定义驱动 6 状态多态，桌面端与手机 H5 自适应
  */

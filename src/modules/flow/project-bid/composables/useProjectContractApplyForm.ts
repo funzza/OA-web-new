@@ -1,6 +1,5 @@
 /**
  * 项目合同担保申请表单状态与流程动作编排
- * 对照旧前端 ProjectContractApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态承接、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -17,12 +16,10 @@ import {
   saveGuarApi,
   submitGuarApi,
   type BuildProjectSelectItem,
-  type ProjectBidFlowPayload,
-  type ProjectBidWfBaseMsg
+  type ProjectBidFlowPayload
 } from '@/api/flow/project-bid'
 import { getDictValuesApi } from '@/api/sys/dict'
 import type { UploadedFileItem } from '@/api/file'
-import type { FlowSectionItem } from '@/flow/types'
 import type { ProjectBidDictItem } from '../types'
 import { PROJECT_CONTRACT_RULES, validateProjectBidForm } from '../utils/projectFundsPure'
 import {
@@ -30,132 +27,18 @@ import {
   formatDateText,
   joinProvinceCity,
   mergeDeclaredValues,
-  todayDateText,
-  toLegacyTimestamp
+  todayDateText
 } from '../utils/projectBidPure'
+import {
+  buildProjectContractPayload,
+  createProjectContractForm,
+  PROJECT_CONTRACT_SECTIONS,
+  PROJECT_CONTRACT_WAN_KEYS,
+  type ProjectContractFormModel
+} from '../utils/projectContractPure'
 import { useWanAmountPrompt } from './useWanAmountPrompt'
 
-/** 项目合同担保申请表单模型（旧 ProjectContractApply.vue:399-639 data.form 扁平化） */
-export type ProjectContractFormModel = {
-  wfInstId: string | number
-  wfId: string | number
-  wfTitle: string
-  importance: string | number
-  nextStaffId: string | number
-  applyMan: string | number
-  applyManName: string
-  applyDate: string
-  projectName: string
-  projectAddress: string
-  guaranteeWay: string | number
-  guaranteeWayName: string
-  projectId: string | number
-  guaranteeTypeName: string
-  guaranteeType: string | number
-  openDate: string
-  insuranceGuarantee: string
-  tenderBondPaid: string | number
-  tenderSecurityPayer: string
-  successfulBiddert: string
-  successfulDate: string
-  transferDate: string
-  paymentDate: string
-  successfulPrice: string | number
-  bidWinningPeriod: string | number
-  biddingFile: string
-  guaranteeMoney: string | number
-  guaranteePeriod: string
-  guaranteeFee: string
-  guaranteePayer: string
-  pidAmount: string | number
-  inName: string
-  inAccount: string
-  inBank: string
-  outName: string
-  outAccount: string
-  outBank: string
-  outMoney: string | number
-}
-
-const WAN_AMOUNT_KEYS = [
-  'guaranteeMoney',
-  'successfulPrice',
-  'pidAmount',
-  'outMoney',
-  'tenderBondPaid'
-] as const
-
-const SECTIONS: FlowSectionItem[] = [
-  { id: 'section-base', number: '01', title: '流程基础信息', subtitle: '流程标题与申请人信息' },
-  {
-    id: 'section-project',
-    number: '02',
-    title: '项目与中标信息',
-    subtitle: '选择项目并填写开标与中标信息'
-  },
-  {
-    id: 'section-guarantee',
-    number: '03',
-    title: '投保与担保信息',
-    subtitle: '担保方式、金额、期限与费用明细'
-  },
-  {
-    id: 'section-out-account',
-    number: '04',
-    title: '转出账户信息',
-    subtitle: '转出账号与转款信息'
-  },
-  {
-    id: 'section-in-account',
-    number: '05',
-    title: '转入账户信息',
-    subtitle: '转入账号与开户行信息'
-  },
-  { id: 'section-attach', number: '06', title: '附件区域', subtitle: '相关担保材料上传与查看' }
-]
-
-function createForm(): ProjectContractFormModel {
-  return {
-    wfInstId: '',
-    wfId: '',
-    wfTitle: '',
-    importance: '1',
-    nextStaffId: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    projectName: '',
-    projectAddress: '',
-    guaranteeWay: '',
-    guaranteeWayName: '',
-    projectId: '',
-    guaranteeTypeName: '',
-    guaranteeType: '',
-    openDate: '',
-    insuranceGuarantee: '',
-    tenderBondPaid: '',
-    tenderSecurityPayer: '',
-    successfulBiddert: '',
-    successfulDate: '',
-    transferDate: '',
-    paymentDate: '',
-    successfulPrice: '',
-    bidWinningPeriod: '',
-    biddingFile: '',
-    guaranteeMoney: '',
-    guaranteePeriod: '',
-    guaranteeFee: '',
-    guaranteePayer: '',
-    pidAmount: '',
-    inName: '',
-    inAccount: '',
-    inBank: '',
-    outName: '',
-    outAccount: '',
-    outBank: '',
-    outMoney: ''
-  }
-}
+export type { ProjectContractFormModel }
 
 export function useProjectContractApplyForm() {
   const route = useRoute()
@@ -168,7 +51,7 @@ export function useProjectContractApplyForm() {
   const guaranteeWayList = ref<ProjectBidDictItem[]>([])
   const guaranteeTypeList = ref<ProjectBidDictItem[]>([])
   const showProjectModal = ref(false)
-  const form = reactive<ProjectContractFormModel>(createForm())
+  const form = reactive<ProjectContractFormModel>(createProjectContractForm())
   const wanPrompt = useWanAmountPrompt()
 
   const flowState = useFlowState({
@@ -215,10 +98,10 @@ export function useProjectContractApplyForm() {
   })
 
   watch(
-    WAN_AMOUNT_KEYS.map((key) => () => form[key]),
+    PROJECT_CONTRACT_WAN_KEYS.map((key) => () => form[key]),
     (values) => {
       values.forEach((val, idx) =>
-        wanPrompt.checkAmount(WAN_AMOUNT_KEYS[idx], val, isFormEdit.value)
+        wanPrompt.checkAmount(PROJECT_CONTRACT_WAN_KEYS[idx], val, isFormEdit.value)
       )
     }
   )
@@ -238,7 +121,7 @@ export function useProjectContractApplyForm() {
   }
 
   async function initForm() {
-    Object.assign(form, createForm())
+    Object.assign(form, createProjectContractForm())
     attachs.value = []
     opinion.value = ''
     switchType.value = 1
@@ -291,53 +174,7 @@ export function useProjectContractApplyForm() {
 
   function buildPayload(nextStaffId?: string | number | null): ProjectBidFlowPayload {
     const wfTitle = isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value
-    const resolvedNextStaffId = nextStaffId ?? form.nextStaffId ?? ''
-    const wfBaseMsg: ProjectBidWfBaseMsg = {
-      wfId: form.wfId,
-      wfTitle,
-      importance: form.importance,
-      nextStaffId: resolvedNextStaffId
-    }
-    return {
-      wfInstId: form.wfInstId,
-      wfId: form.wfId,
-      wfTitle,
-      importance: form.importance,
-      nextStaffId: resolvedNextStaffId,
-      applyManName: form.applyManName,
-      projectName: form.projectName,
-      projectAddress: form.projectAddress,
-      guaranteeWay: form.guaranteeWay,
-      guaranteeWayName: form.guaranteeWayName,
-      projectId: form.projectId,
-      guaranteeTypeName: form.guaranteeTypeName,
-      guaranteeType: form.guaranteeType,
-      openDate: toLegacyTimestamp(form.openDate),
-      insuranceGuarantee: form.insuranceGuarantee,
-      tenderBondPaid: form.tenderBondPaid,
-      tenderSecurityPayer: form.tenderSecurityPayer,
-      successfulBiddert: form.successfulBiddert,
-      successfulDate: toLegacyTimestamp(form.successfulDate),
-      transferDate: toLegacyTimestamp(form.transferDate),
-      paymentDate: toLegacyTimestamp(form.paymentDate),
-      successfulPrice: form.successfulPrice,
-      bidWinningPeriod: form.bidWinningPeriod,
-      biddingFile: form.biddingFile,
-      guaranteeMoney: form.guaranteeMoney,
-      guaranteePeriod: form.guaranteePeriod,
-      guaranteeFee: form.guaranteeFee,
-      guaranteePayer: form.guaranteePayer,
-      pidAmount: form.pidAmount,
-      inName: form.inName,
-      inAccount: form.inAccount,
-      inBank: form.inBank,
-      outName: form.outName,
-      outAccount: form.outAccount,
-      outBank: form.outBank,
-      outMoney: form.outMoney,
-      attachs: attachs.value,
-      wfBaseMsg
-    }
+    return buildProjectContractPayload(form, attachs.value, wfTitle, nextStaffId)
   }
 
   function checkBeforeSubmit(): boolean {
@@ -408,7 +245,7 @@ export function useProjectContractApplyForm() {
     guaranteeTypeLabel,
     opinion,
     switchType,
-    sections: SECTIONS,
+    sections: PROJECT_CONTRACT_SECTIONS,
     flowState,
     isFormEdit,
     flowActions,

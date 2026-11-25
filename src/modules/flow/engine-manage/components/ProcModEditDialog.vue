@@ -35,7 +35,7 @@ const emit = defineEmits<{
 const form = reactive<ProcModEditForm>(createProcModForm())
 const submitLoading = ref(false)
 
-/** 是否启用选项（对齐旧 ProcModEdit.vue:107-113） */
+/** 是否启用选项 */
 const stateOptions = [
   { value: 1, label: '启用' },
   { value: 0, label: '停用' }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 规则组人员新增弹窗：单个/多选员工与按条件批量添加两种模式
- * 对照旧前端：src/views/flow/manage/ruleGroup/RuleGroupStaffEdit.vue:1-450
  * - addStaff 模式：旧自建员工表格 + OrgTree 筛选，新组件改用 OaStaffPickerDialog 多选
  * - addByOrg 模式：旧 b-tabs（选择部门/部门树），新组件改用 OaOrgSelectDialog + 岗位下拉
  * 接口契约：POST /flowGroup/addStaff {groupId, staffIds}；
@@ -45,7 +44,7 @@ interface BatchAddMessage {
   message: string
 }
 
-/** 构建批量添加结果提示（对齐旧 RuleGroupStaffEdit.vue:399-425） */
+/** 构建批量添加结果提示 */
 function buildBatchAddMessage(result?: Partial<FlowGroupBatchAddResult> | null): BatchAddMessage {
   const addedCount = Number(result?.addedCount ?? 0)
   const skippedCount = Number(result?.skippedCount ?? 0)

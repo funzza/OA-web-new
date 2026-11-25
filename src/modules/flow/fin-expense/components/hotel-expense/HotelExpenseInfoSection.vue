@@ -59,8 +59,7 @@
             value-format="YYYY-MM-DD"
             placeholder=""
             :disabled="!isFormEdit"
-            style="width: 100%"
-            class="full-width"
+            class="oa-w-full full-width"
           />
         </div>
       </el-col>
@@ -73,8 +72,7 @@
             value-format="YYYY-MM-DD"
             placeholder=""
             :disabled="!isFormEdit"
-            style="width: 100%"
-            class="full-width"
+            class="oa-w-full full-width"
           />
         </div>
       </el-col>
@@ -127,10 +125,9 @@
 
 <script setup lang="ts">
 /**
- * 招待费-住宿费月结审批 · 住宿招待信息区（T-0052 分片 B / W3-04 升级）
- * 对照旧前端 HotelExpense.vue:77-165 的关联项目、招待人员、需用房间、
- * 入住/离开时间、入住天数、预计费用、费用归属与招待事由字段。
- * 按 flowState.isFormEdit 单份模板切换编辑/只读（AGENTS.md §6）。
+ * 招待费-住宿费月结审批 · 住宿招待信息区
+ * 包含关联项目、招待人员、需用房间、入住/离开时间、入住天数、预计费用、费用归属与招待事由字段，
+ * 按 flowState.isFormEdit 单份模板切换编辑/只读。
  */
 
 import { computed } from 'vue'

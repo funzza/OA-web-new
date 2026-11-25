@@ -60,7 +60,7 @@
 <script setup lang="ts">
 /**
  * 办公用品物资选择弹窗（任务卡 T-0050）
- * 对照旧前端 GoodsInfoGrid.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端 GoodsInfoGrid.vue：
  * - :54-59 查询参数 { goodsId:'', goodsName:'', pageNo:1, pageSize:10 }（接口契约零改动）
  * - :178-205 分页查询与已勾选回填、:212-228 勾选增删、:231-234 行点击上报
  * - :144-153 明细删除后同步勾选态（delId 监听，新实现由 removedGoodsId 驱动）

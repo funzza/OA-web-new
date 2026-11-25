@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 环节选择弹窗（流程图设计器双击工作节点绑定环节）
- * 对照旧前端：src/views/flow/manage/tache/TacheSelector.vue:1-249
  * 交互：环节名称查询 + 环节表格单选 + 确定/取消；
  * 确认时向父级传出 { tacheId, tacheName }（父级回填节点 tacheId 与 text）。
  * 查询口径：默认 pageTacheApi({ pageNo: 1, pageSize: 8, tacheName: '', state: 1, entId: '', deleteMark: 0 })，

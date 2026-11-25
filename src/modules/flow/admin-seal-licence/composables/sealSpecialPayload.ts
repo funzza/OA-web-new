@@ -1,13 +1,13 @@
 /**
- * 行政印章与证照类流程：Subagent C 三流程载荷构造与提交前校验纯函数
+ * 行政印章与证照类流程：实验室合同用章 / 检测报告 / 南昌县合同用章三流程载荷构造与提交前校验纯函数
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - 实验室项目合同用章：ProjectCachetApply.vue:620-674（getUploadData）、:549-587（doSubmit）、:691（validateForm）
- * - 检测业务报告：ProjectCachetSubjectReport.vue:708-743（getUploadData）、:660-675（doSubmit）、:767（validateForm）
- * - 南昌县合同用章：ProjectContractCachetApply.vue:695-721（initformInfo）、:723-763（onSubmit/doSubmit）
+ * - 实验室项目合同用章：ProjectCachetApply.vue（getUploadData / doSubmit / validateForm）
+ * - 检测业务报告：ProjectCachetSubjectReport.vue（getUploadData / doSubmit / validateForm）
+ * - 南昌县合同用章：ProjectContractCachetApply.vue（initformInfo / onSubmit / doSubmit）
  * 字段校验规则语义对齐旧 common/js/utils/validator.js：
- * - required（:88-95）：仅 ''/null/undefined 视为空，数字 0 视为有值
- * - is_positive（:54,84-86）：空串与 0 通过，其余须匹配 positive 正则
- * - validateForm（:478-507）：按表单声明顺序取第一个失败字段的 ruleTexts 作为提示
+ * - required：严格不 trim，仅 ''/null/undefined 视为空，数字 0 与纯空格串视为有值
+ * - is_positive：空串与 0 通过，其余须匹配 positive 正则
+ * - validateForm：按表单声明顺序取第一个失败字段的 ruleTexts 作为提示
  */
 
 import { formatToTimeStamp } from '../utils/date'
@@ -27,7 +27,7 @@ import type {
 import { restoreLabSubjects, type LabServiceItem } from './sealSpecial'
 
 /* ------------------------------------------------------------------ */
-/* 一、载荷构造                                                        */
+/* 一、载荷构造 */
 /* ------------------------------------------------------------------ */
 
 /** 流程基础信息载荷公共入参 */
@@ -151,15 +151,15 @@ export function buildSellSavePayload(params: {
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、提交前校验（旧 validateForm 规则承接）                           */
+/* 二、提交前校验（旧 validateForm 规则承接） */
 /* ------------------------------------------------------------------ */
 
-/** 旧 validator required 语义（validator.js:88-95,474-476） */
+/** 严格不 trim 判空（对齐旧 validator.js required 语义，0 与纯空格串非空） */
 function isBlankValue(value: unknown): boolean {
   return value === '' || value === null || value === undefined
 }
 
-/** 旧 validator is_positive 语义（validator.js:54,84-86） */
+/** 正数与 0 校验语义 */
 const LEGACY_POSITIVE_REGEX = /^([1-9]\d*(\.\d*[1-9])?)|(0\.\d*[1-9])$/
 
 function isLegacyPositive(value: unknown): boolean {
@@ -174,10 +174,7 @@ function fail(message: string): AdminSealLicenceValidationResult {
   return { valid: false, message }
 }
 
-/**
- * 实验室项目合同用章提交校验
- * 对照旧 :691 validateForm（按表单声明顺序取第一个失败字段）+ :551-559 doSubmit 附件/明细非空前置
- */
+/** 实验室项目合同用章提交校验（按字段顺序校验必填 + 附件/明细非空前置） */
 export function validateLabSubmitForm(
   form: LabCcFormData,
   itemService: LabServiceItem[],
@@ -197,10 +194,7 @@ export function validateLabSubmitForm(
   return { valid: true }
 }
 
-/**
- * 检测业务报告出具审批提交校验
- * 对照旧 :767 validateForm + :664-667 doSubmit 附件非空前置
- */
+/** 检测业务报告出具审批提交校验（必填 + 附件非空前置） */
 export function validateSubjectReportSubmitForm(
   form: SubjectReportFormData,
   attachs: UploadedFileItem[]
@@ -212,10 +206,7 @@ export function validateSubjectReportSubmitForm(
   return { valid: true }
 }
 
-/**
- * 南昌县合同用章提交校验
- * 对照旧 :726 validateForm + :733-736 projectName 非空二次提示
- */
+/** 南昌县合同用章提交校验 */
 export function validateSellSubmitForm(
   form: ProjectCachetFormData
 ): AdminSealLicenceValidationResult {

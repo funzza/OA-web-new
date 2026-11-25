@@ -1,8 +1,5 @@
 <template>
-  <!--
-    开销续户业务信息字段区
-    对照旧前端 AccountBusi.vue:73-196 表单区
-  -->
+  <!-- 开销续户业务信息字段区 -->
   <FlowFieldGrid
     :model-value="props.form"
     :fields="fields"
@@ -102,7 +99,7 @@ const fields = computed<FlowFieldSchema[]>(() => [
   },
   { key: 'openbankAddress', label: '开户银行所在地', type: 'textarea', span: 2, rows: 1 },
   { key: 'contractor', label: '承包责任人', required: true },
-  { key: 'contractorPhone', label: '电话', required: true },
+  { key: 'contractorPhone', label: '电话', required: true, sensitiveType: 'phone' },
   { key: 'openTypeList', label: '开户类型', span: 2, slotName: 'field-openTypeList' },
   { key: 'accountDatumList', label: '所需资料(原件)', span: 2, slotName: 'field-accountDatumList' },
   {

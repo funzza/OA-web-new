@@ -1,10 +1,8 @@
 /**
- * 行政印章与证照类流程：Subagent C 三流程共享纯函数
- * 覆盖实验室项目合同用章、检测业务报告出具审批、南昌县分公司合同用章申报备案
+ * 行政印章与证照类流程：实验室合同用章 / 检测报告 / 南昌县合同用章三流程共享纯函数
  * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - admin_office/ProjectCachetApply.vue:473-475,507,545,523,536-538
- * - admin_office/ProjectCachetSubjectReport.vue:457-470,541-546,581-657
- * - sell_manage/ProjectContractCachetApply.vue:31-32,513-522
+ * - admin_office/ProjectCachetApply.vue、admin_office/ProjectCachetSubjectReport.vue、
+ *   sell_manage/ProjectContractCachetApply.vue
  * 说明：本文件仅放与框架无关的纯函数，便于单测；载荷构造与提交校验见 sealSpecialPayload.ts
  */
 
@@ -110,7 +108,7 @@ export function createInitialSellProjectCachetForm(
 export type LabServiceItem = LabSubjectRow | number | string
 
 /* ------------------------------------------------------------------ */
-/* 一、流程标题与大标题                                                */
+/* 一、流程标题与大标题 */
 /* ------------------------------------------------------------------ */
 
 /** 实验室项目合同用章默认标题（旧 ProjectCachetApply.vue:473-475 defWfTitle） */
@@ -155,7 +153,7 @@ export const SELL_CACHET_FORM_TITLES: Readonly<Record<string, string>> = {
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、合同类别只读文案                                                */
+/* 二、合同类别只读文案 */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -167,7 +165,7 @@ export function formatContractTypeText(value: unknown): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* 三、检测服务项目类别（实验室合同用章 checkbox group）                */
+/* 三、检测服务项目类别（实验室合同用章 checkbox group） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -210,7 +208,7 @@ export function mergeServiceTypeCheck(
 }
 
 /* ------------------------------------------------------------------ */
-/* 四、检测业务报告：项目下拉与服务类别下拉                            */
+/* 四、检测业务报告：项目下拉与服务类别下拉 */
 /* ------------------------------------------------------------------ */
 
 /** 项目下拉项（旧 ProjectCachetSubjectReport.vue:541-546：{ text: projectName, value: projectId }） */
@@ -254,7 +252,7 @@ export function shouldShowWanAmountTip(value: unknown): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/* 六、详情回填通用赋值                                                */
+/* 六、详情回填通用赋值 */
 /* ------------------------------------------------------------------ */
 
 /**

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程规则组主视图（/flow/manage/ruleGroup）
- * 对照旧前端：src/views/flow/manage/ruleGroup/Index.vue:1-95
  * - 规则组页签：流程类型筛选 + 名称搜索 + 规则组表格 + 选中提示 + 员工列表，
  *   由共用组件 RuleGroupWorkspace 承载（/flow/apply 内嵌同款）
  * - 虚拟部门页签：旧 VirtualOrgGrid.vue + VirtualOrgEdit.vue（旧前端孤儿组件，
@@ -181,7 +180,7 @@ onMounted(() => {
     <el-tabs v-model="activeTab" class="rule-group-tabs">
       <!-- 规则组页签：筛选 + 规则组表格 + 员工列表 -->
       <el-tab-pane label="规则组" name="group">
-        <!-- 选中规则组提示（旧 Index.vue:31-38） -->
+        <!-- 选中规则组提示 -->
         <div v-if="selectedGroup && selectedGroup.groupId" class="selected-group-tip">
           选中规则组：【{{ selectedGroup.groupName || '未知' }}】
         </div>

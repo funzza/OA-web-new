@@ -48,7 +48,7 @@
 <script setup lang="ts">
 /**
  * 采购明细新增/修改弹窗（任务卡 T-0050）
- * 对照旧前端 PurchaseApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端 PurchaseApply.vue：
  * - :151-177 弹窗字段（purchaseName/price 文本域，num/account 数字域）
  * - :329-357 校验规则：purchaseName required|max_length(30)、price max_length(30)、
  *   num/account required|is_positive（规则与模板 maxLength=50 不一致，按旧规则 30 实现，已登记）

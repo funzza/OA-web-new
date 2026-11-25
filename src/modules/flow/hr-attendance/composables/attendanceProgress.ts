@@ -7,6 +7,7 @@
  */
 
 import type { FlowSectionStatusMap, FlowState } from '@/flow/types'
+import { hasFlowFieldValue, optionalStatus } from '@/flow/utils/flowProgress'
 import type { OutApplyFormData, ReturnToWorkEarlyFormData, WorkTravelFormData } from '../types'
 import type { AttendanceUnusualFormData } from './useAttendanceUnusualForm'
 import type { WorkOvertimeFormData } from './useWorkOvertimeForm'
@@ -21,13 +22,7 @@ export interface AttendanceProgressResult {
 }
 
 /** 判定必填字段是否已填（数字 0 与合法 Date 视为有值，"" / 纯空格 / null / undefined / NaN 视为空） */
-export function hasNonEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  if (value instanceof Date) return !Number.isNaN(value.getTime())
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value === 'string') return value.trim() !== ''
-  return true
-}
+export const hasNonEmptyValue = hasFlowFieldValue
 
 /** 分态动态底部提示文案（编辑态缺失必填项 / 审批办理态 / 已归档或只读查阅态） */
 export function resolveAttendanceSaveHint(
@@ -109,7 +104,7 @@ export function buildWorkTravelProgress(
     sectionStatus: {
       'section-base': baseStatusOf(form.applyManName, form.applyDate),
       'section-travel': missingLabels.length === 0 ? 'done' : 'todo',
-      'section-attach': attachCount > 0 ? 'done' : 'optional'
+      'section-attach': optionalStatus(attachCount > 0)
     },
     missingLabels,
     pendingCount: missingLabels.length
@@ -146,7 +141,7 @@ export function buildOutApplyProgress(
     sectionStatus: {
       'section-base': baseStatusOf(form.applyManName, form.applyDate),
       'section-out': missingLabels.length === 0 ? 'done' : 'todo',
-      'section-attach': attachCount > 0 ? 'done' : 'optional'
+      'section-attach': optionalStatus(attachCount > 0)
     },
     missingLabels,
     pendingCount: missingLabels.length
@@ -214,7 +209,7 @@ export function buildResumptionProgress(
     sectionStatus: {
       'section-base': baseStatusOf(form.applyManName, form.applyDate),
       'section-resumption': missingLabels.length === 0 ? 'done' : 'todo',
-      'section-attach': attachCount > 0 ? 'done' : 'optional'
+      'section-attach': optionalStatus(attachCount > 0)
     },
     missingLabels,
     pendingCount: missingLabels.length
@@ -250,7 +245,7 @@ export function buildReturnEarlyProgress(
     sectionStatus: {
       'section-base': baseStatusOf(form.applyManName, form.applyDate),
       'section-return': missingLabels.length === 0 ? 'done' : 'todo',
-      'section-attach': attachCount > 0 ? 'done' : 'optional'
+      'section-attach': optionalStatus(attachCount > 0)
     },
     missingLabels,
     pendingCount: missingLabels.length

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 新建流程页（/flow/new）
- * 对照旧前端：src/views/flow/new/New.vue:1-150
  * Wave 2：支持顶栏快捷搜索跳转（query.focusSearch / query.q / query.keyword）自动聚焦大厅搜索框
  */
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 合同/协议动态行 + 附件用印 + 已签章附件区（员工入职 / 员工合同签署共用）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 行结构与增删：StaffEntryApply.vue:261-345,926-938；StaffContractSignApply.vue:113-197,754-762,781-783
  * - 附件行操作（预览/下载/删除/选择用印/无需盖章/需要盖章/已完成线上签章/用印清单）：
  *   StaffEntryApply.vue:304-338；StaffContractSignApply.vue:156-188（多一个「查看签章进度」）
@@ -65,7 +65,7 @@ function isSignedAttach(attach: HrStaffContractAttach): boolean {
   return props.settingEnableStatus && String(attach.positioned) === '1'
 }
 
-/** 附件行内「查看签章进度」显隐（旧 StaffContractSignApply.vue:186） */
+/** 附件行内「查看签章进度」显隐 */
 function canShowRowSignFlow(attach: HrStaffContractAttach): boolean {
   return (
     props.showSignFlowEntry &&
@@ -84,7 +84,13 @@ function canShowRowSignFlow(attach: HrStaffContractAttach): boolean {
       </el-button>
     </div>
 
-    <input ref="fileInputRef" type="file" multiple style="display: none" @change="onFileChange" />
+    <input
+      ref="fileInputRef"
+      type="file"
+      multiple
+      class="hidden-file-input"
+      @change="onFileChange"
+    />
 
     <div v-for="(row, rowIndex) in rows" :key="rowIndex" class="contract-row-card">
       <div class="row-head">
@@ -277,6 +283,10 @@ function canShowRowSignFlow(attach: HrStaffContractAttach): boolean {
 .rows-toolbar {
   display: flex;
   justify-content: flex-end;
+}
+
+.hidden-file-input {
+  display: none;
 }
 
 .contract-row-card {

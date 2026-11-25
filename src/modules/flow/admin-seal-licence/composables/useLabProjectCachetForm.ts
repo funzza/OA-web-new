@@ -1,8 +1,6 @@
 /**
  * 实验室项目合同用章申报审批表单状态与流程动作编排
- * 对照旧前端：admin_office/ProjectCachetApply.vue（879 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * - init :494-513、详情回填 getLabCC :514-548、提交前置 doSubmit :549-587
- * - 载荷 getUploadData :620-674、保存 onSave :675-686、提交 onSubmit :688-714
+ * 对照旧前端：admin_office/ProjectCachetApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：L1（item_service 混合数组保旧）、L7（附件/明细非空校验前置到提交流程早期）
  */
 

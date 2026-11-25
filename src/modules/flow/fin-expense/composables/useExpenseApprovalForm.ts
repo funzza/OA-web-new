@@ -1,6 +1,5 @@
 /**
  * 费用审批单（不用于费用报销）表单组合式函数（T-0052 分片 A）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/ExpenseApproval.vue
  *  - 六状态量 / 动作栏显隐 / 详情回填 / wfBaseMsg 组装 / 保存提交走公共 base；
  *  - 本文件只负责费用审批单专属的字段模型、isProject 联动、付款类型互斥、
  *    wfTitle 双形态、提交前额外校验、字典加载与载荷组装。
@@ -102,7 +101,7 @@ export function validateExpenseApproval(form: ExpenseApprovalFormModel): string 
   return hit ? hit[1] : ''
 }
 
-/** 提交前校验：先跑旧 onSubmit :679-694 的三条额外校验，再跑通用必填 */
+/** 提交前校验：先跑旧 onSubmit 的三条额外校验，再跑通用必填 */
 export function validateExpenseApprovalForSubmit(form: ExpenseApprovalFormModel): string {
   if (Number(form.isProject) === 1 && isRequiredEmpty(form.projectName)) {
     return '请选择项目！'
@@ -126,7 +125,7 @@ export function useExpenseApprovalForm() {
   // 详情业务实体键为 finexpense
   const base = useFinExpenseBase(form, { entityKey: 'finexpense' })
 
-  // wfTitle 计算（旧 computed.ok :440/447，isProject=1/0 两种形态，注意双下划线）
+  // wfTitle 计算（isProject=1/0 两种形态，注意双下划线）
   const defWfTitle = computed(() =>
     Number(form.isProject) === 1
       ? `${form.applyManName}_${form.projectName}_${WF_TITLE_SUFFIX}`
@@ -169,7 +168,7 @@ export function useExpenseApprovalForm() {
   }
 
   /**
-   * 付款类型多选互斥（旧 handleCheckboxChange :845-854）
+   * 付款类型多选互斥
    * 入参类型对齐 Element Plus `el-checkbox-group` 的 `@change` 载荷
    * （`CheckboxValueType[]`，含 boolean），与 shouldRevertPayTypeSelection 的入参一致。
    */
@@ -180,7 +179,7 @@ export function useExpenseApprovalForm() {
     }
   }
 
-  /** 组装保存/提交载荷（旧 initformInfo :649-677） */
+  /** 组装保存/提交载荷 */
   function buildPayload(nextStaffId?: string | number | null): ExpenseApprovalSavePayload {
     if (nextStaffId !== undefined && nextStaffId !== null) {
       form.nextStaffId = nextStaffId
@@ -231,7 +230,7 @@ export function useExpenseApprovalForm() {
         const res = await getExpApprovalApi(String(wfInstId))
         base.assignDetail(form, res, 'finexpense')
         // 后端 stm_exp_approval.is_project 为 Integer（详情返回数字 1/0），
-        // 而 el-select 选项值为字符串 '1'/'0'（旧 b-form-select :71-75 同为字符串，
+        // 而 el-select 选项值为字符串 '1'/'0'（旧 b-form-select 同为字符串
         // 原生 select 按字符串匹配，故旧页显示「是/否」）；Element Plus 按严格相等匹配，
         // 直写数字会匹配不到选项而在详情/只读态显示裸数字，故回填时规范化为字符串。
         form.isProject =
@@ -270,7 +269,7 @@ export function useExpenseApprovalForm() {
     showProjectModal.value = false
   }
 
-  // 保存不执行业务校验（对齐旧 ExpenseApproval.vue:732-743 onSave 直接 initformInfo→save；
+  // 保存不执行业务校验（对齐旧 ExpenseApproval.vue onSave 直接 initformInfo→save；
   // 保存按钮 :disabled='!ok' 中 ok 恒 true）。校验仅在提交前执行。
   // wfInstId 回写由 useFinExpenseBase.handleSave 统一处理（T-0060：后端返回裸 Long）。
   const handleSave = () =>

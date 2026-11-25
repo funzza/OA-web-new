@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 工程项目请款申请流程视图组件
- * 对照旧前端 ProjectFundsApply.vue（1037 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 单份字段定义驱动 6 状态多态（D15）；附件按 attachType 字典分组上传
  */
 import { computed, ref } from 'vue'
@@ -104,9 +103,21 @@ const manFeeFields = computed<FlowFieldSchema[]>(() => [
 
 const accountFields = computed<FlowFieldSchema[]>(() => [
   { key: 'accountName', label: '项目账户名称', required: true, maxlength: 30 },
-  { key: 'relaPhone', label: '联系电话', required: true, maxlength: 11 },
+  {
+    key: 'relaPhone',
+    label: '联系电话',
+    required: true,
+    maxlength: 11,
+    sensitiveType: 'phone'
+  },
   { key: 'bankAddr', label: '开户银行地址', required: true, maxlength: 30 },
-  { key: 'bankAccount', label: '银行账号', required: true, maxlength: 30 },
+  {
+    key: 'bankAccount',
+    label: '银行账号',
+    required: true,
+    maxlength: 30,
+    sensitiveType: 'bankCard'
+  },
   {
     key: 'feePayMethod',
     label: '管理费缴纳方式规定',
@@ -297,7 +308,7 @@ defineExpose({ form, attachs })
       @confirm="handleProjectConfirm"
     />
 
-    <!-- 万元单位金额五位数提示弹窗（旧 :261-283 共 6 处，按字段各自提示一次） -->
+    <!-- 万元单位金额五位数提示弹窗（共 6 处，按字段各自提示一次） -->
     <WanAmountTipDialog
       :visible="wanAmountVisible"
       unit="万元"

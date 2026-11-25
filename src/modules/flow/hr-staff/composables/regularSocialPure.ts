@@ -6,7 +6,7 @@
  * - regularWorkerPure.ts（员工转正申请）
  * - socialSecurityPure.ts（社保增、减员申请）
  *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 旧校验器 frontend/src/common/js/utils/validator.js:88-95、478-507
  *   （required 仅拦 null / '' / undefined，数字 0 与字符串 '0' 视为已填）
  * - 旧 RegularWorkerApply.vue:766、SocialSecurityTransfer.vue:846（res.data 作为 wfInstId）
@@ -18,7 +18,7 @@ export interface FormCheckResult {
   message: string
 }
 
-/** 必填判定：与旧 validator.js:88-95 的 required 语义一致（0 与 '0' 视为已填） */
+/** 必填判定：严格不 trim，对齐旧 validator.js required 语义（0、'0' 与纯空格串视为已填） */
 export function isEmptyFieldValue(value: unknown): boolean {
   return value === null || value === undefined || value === ''
 }

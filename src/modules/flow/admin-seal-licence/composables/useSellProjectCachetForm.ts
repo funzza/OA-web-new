@@ -1,8 +1,6 @@
 /**
  * 南昌县分公司合同用章申报审批备案表单状态与流程动作编排
- * 对照旧前端：sell_manage/ProjectContractCachetApply.vue（883 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * - init :571-594、详情 getDetail :614-640、载荷 initformInfo :695-721
- * - 提交 onSubmit :723-763、保存 onSave :764-776、万元提示 watch :485-501
+ * 对照旧前端：sell_manage/ProjectContractCachetApply.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：L3（typeContract 建模为普通字符串字段、三个日期仅在回填后格式化一次）、
  *       L4（isFormEdit/isRecall 统一以创建人 recMan 接入 useFlowState）
  */
@@ -38,7 +36,7 @@ export function useSellProjectCachetForm() {
   const router = useRouter()
   const authStore = useAuthStore()
 
-  // 合同类型取自路由 query.typeContract：1 工程项目合同 / 2 购销合同（旧 :320,576-578）
+  // 合同类型取自路由 query.typeContract：1 工程项目合同 / 2 购销合同
   // 旧代码用路由值整体替换 form.typeContract 导致详情回填写 .value 抛错（核对表 L3），
   // 新实现建模为普通字符串字段，类型安全承接
   const resolveRouteTypeContract = () => String(route.query.typeContract ?? '')
@@ -91,7 +89,7 @@ export function useSellProjectCachetForm() {
     )
   )
 
-  /** 随合同类型切换的标签文案（旧 :53-54,86-87,96-97,112-113,130-131） */
+  /** 随合同类型切换的标签文案 */
   const typeLabels = computed(() =>
     isProjectContract.value
       ? {
@@ -231,7 +229,7 @@ export function useSellProjectCachetForm() {
     if (form.contractType !== undefined && form.contractType !== null && form.contractType !== '') {
       form.contractType = String(form.contractType)
     }
-    // 合同类目名称直接赋值（旧 :621）
+    // 合同类目名称直接赋值
     form.contractTypeName = extend.contractTypeName ?? ''
     // 旧 :632-634 三个日期格式化写在 entries 循环内导致重复执行（核对表 L3），
     // 新实现仅在回填后按原始返回值各格式化一次
@@ -268,7 +266,7 @@ export function useSellProjectCachetForm() {
     opinion.value = ''
     switchType.value = 1
 
-    // 合同类目字典（旧 :573-575）
+    // 合同类目字典
     try {
       const dictList = await getDictValuesApi('contractCategory')
       contractTypeList.value = Array.isArray(dictList) ? dictList : []

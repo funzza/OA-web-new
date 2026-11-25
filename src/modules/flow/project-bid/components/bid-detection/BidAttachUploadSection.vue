@@ -1,11 +1,10 @@
 <script setup lang="ts">
 /**
  * 投标/中标流程分类附件上传区
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - BidProject.vue:173-235（招标公告截图 attachType=1 / 招标文件 2 / 清单文件 3 三个独立上传框）
- * - BidResult.vue:224-393（中标公告 1 / 招标文件 2 / 投标文件 3 / 清单文件 4 / 资格预审文件 5 / 投标参与单位 6）
- * 复用共享 OaAttachmentUpload（v-model + readonly），在上传成功回写时按 attachType 打标，
- * 使同一 attachs 列表可按类别拆分展示与校验（旧代码 onImport 的 res[0].attachType = idx 语义）。
+ * - 投标立项（BidProject.vue）：招标公告截图 attachType=1 / 招标文件 2 / 清单文件 3 三个独立上传框
+ * - 中标反馈（BidResult.vue）：中标公告 1 / 招标文件 2 / 投标文件 3 / 清单文件 4 / 资格预审文件 5 / 投标参与单位 6
+ * - 复用共享 OaAttachmentUpload（v-model + readonly），在上传成功回写时按 attachType 打标，
+ *   使同一 attachs 列表可按类别拆分展示与校验（旧代码 onImport 的 res[0].attachType = idx 语义）。
  */
 import { computed } from 'vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'

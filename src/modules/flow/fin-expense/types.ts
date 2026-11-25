@@ -48,7 +48,7 @@ export interface FinExpenseProjectItem {
 /* 分片 A：内转资金申请 + 费用审批单                                    */
 /* ------------------------------------------------------------------ */
 
-/** 内转资金申请表单模型（旧 InterTransferApply.vue:210-319） */
+/** 内转资金申请表单模型 */
 export interface InterTransferFormModel extends FinExpenseFormBase {
   /** 汇出开户单位名称 */
   openAccountName: string
@@ -72,7 +72,7 @@ export interface InterTransferFormModel extends FinExpenseFormBase {
   remark: string
 }
 
-/** 费用审批单表单模型（旧 ExpenseApproval.vue:288-413） */
+/** 费用审批单表单模型 */
 export interface ExpenseApprovalFormModel extends FinExpenseFormBase {
   /** 付款类型多选 */
   payTypes: Array<string | number>
@@ -108,7 +108,7 @@ export interface ExpenseApprovalFormModel extends FinExpenseFormBase {
 /* 分片 B：住宿费月结审批 + 酒店签单审批                                */
 /* ------------------------------------------------------------------ */
 
-/** 住宿费月结审批表单模型（旧 HotelExpense.vue:271-377） */
+/** 住宿费月结审批表单模型 */
 export interface HotelExpenseFormModel extends FinExpenseFormBase {
   /** 关联项目 ID */
   projectId: number | string
@@ -134,7 +134,7 @@ export interface HotelExpenseFormModel extends FinExpenseFormBase {
   expense: number | string
 }
 
-/** 酒店签单审批表单模型（旧 BoardExpense.vue:252-346） */
+/** 酒店签单审批表单模型 */
 export interface BoardExpenseFormModel extends FinExpenseFormBase {
   /** 关联项目 ID */
   projectId: number | string
@@ -160,7 +160,7 @@ export interface BoardExpenseFormModel extends FinExpenseFormBase {
 /* 分片 C：私车公用费用审批 + 履约出场审批                              */
 /* ------------------------------------------------------------------ */
 
-/** 私车公用费用审批表单模型（旧 PrivateCarUse.vue:345-480） */
+/** 私车公用费用审批表单模型 */
 export interface PrivateCarUseFormModel extends FinExpenseFormBase {
   /** 车辆类型：0 油车 / 1 纯电车 / 2 油电混动车 */
   carType: number | string
@@ -194,14 +194,14 @@ export interface PrivateCarUseFormModel extends FinExpenseFormBase {
   isProject: number | string
 }
 
-/** 私车公用车辆类型选项（旧 PrivateCarUse.vue:484-489） */
+/** 私车公用车辆类型选项 */
 export const PRIVATE_CAR_TYPE_OPTIONS = [
   { text: '油车', value: '0' },
   { text: '纯电车', value: '1' },
   { text: '油电混动车', value: '2' }
 ] as const
 
-/** 履约出场人员费用明细行（旧 PerformanceOfContract.vue:372-385, 677-689） */
+/** 履约出场人员费用明细行 */
 export interface PerformanceOfContractDetailItem {
   /** 出场人姓名 */
   name?: string
@@ -235,7 +235,7 @@ export interface PerformanceOfContractDetailItem {
   createTime?: number | string
 }
 
-/** 履约出场审批表单模型（旧 PerformanceOfContract.vue:292-363） */
+/** 履约出场审批表单模型 */
 export interface PerformanceOfContractFormModel extends FinExpenseFormBase {
   /** 关联项目 ID */
   projectId: number | string
@@ -253,7 +253,7 @@ export interface PerformanceOfContractFormModel extends FinExpenseFormBase {
 /* 分片 D：建造师费用审批 + 建造师证照费用审批                          */
 /* ------------------------------------------------------------------ */
 
-/** 建造师费用审批表单模型（旧 ConstructorExpense.vue:221-300） */
+/** 建造师费用审批表单模型 */
 export interface ConstructorExpenseFormModel extends FinExpenseFormBase {
   /** 建造师姓名 */
   contractor: string
@@ -317,7 +317,7 @@ export interface ConstructorLicenceRecordItem {
   dateEnd: string
 }
 
-/** 建造师证照费用审批表单模型（旧 ConstructorLicenceExpense.vue:297-431） */
+/** 建造师证照费用审批表单模型 */
 export interface ConstructorLicenceExpenseFormModel extends FinExpenseFormBase {
   /** 持有人姓名 */
   ownerName: string
@@ -339,7 +339,7 @@ export interface ConstructorLicenceExpenseFormModel extends FinExpenseFormBase {
   projectName: string
 }
 
-/** 证照计费明细表列定义（旧 ConstructorLicenceExpense.vue:278-292） */
+/** 证照计费明细表列定义 */
 export const CONSTRUCTOR_LICENCE_FIELDS = [
   { key: 'upCateName', label: '证书类别' },
   { key: 'cateName', label: '证书名称' },
@@ -356,7 +356,7 @@ export const CONSTRUCTOR_LICENCE_FIELDS = [
   { key: 'dateEnd', label: '计费结束时间' }
 ] as const
 
-/** 履约出场人员费用明细表列定义（旧 PerformanceOfContract.vue:372-385） */
+/** 履约出场人员费用明细表列定义 */
 export const PERFORMANCE_OF_CONTRACT_FIELDS = [
   { key: 'name', label: '出场人姓名' },
   { key: 'standard', label: '费用标准' },
@@ -372,7 +372,7 @@ export const PERFORMANCE_OF_CONTRACT_FIELDS = [
   { key: 'operation', label: '操作' }
 ] as const
 
-/** 履约事由选项（旧 PerformanceOfContract.vue:366-370） */
+/** 履约事由选项 */
 export const PERFORMANCE_CAUSE_OPTIONS = [
   { text: '约谈法定代表人', value: 0 },
   { text: '配合项目部履约检查', value: 1 },

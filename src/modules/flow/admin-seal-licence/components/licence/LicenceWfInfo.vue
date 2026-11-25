@@ -1,6 +1,6 @@
 <template>
   <div class="licence-wf-info">
-    <!-- 证照使用流程信息表（旧 LicenceWfInfo.vue:70-123） -->
+    <!-- 证照使用流程信息表 -->
     <el-table :data="licenceWf" border size="small" class="licence-wf-table">
       <el-table-column prop="wfTitle" label="流程标题" min-width="220" show-overflow-tooltip />
       <el-table-column prop="applyManName" label="申请人" width="110" />

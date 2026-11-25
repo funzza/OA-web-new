@@ -209,7 +209,7 @@ defineExpose({ form })
       <OaAttachmentUpload v-model="attaches" :readonly="!isFormEdit" />
     </FlowSection>
 
-    <!-- 用表说明（旧 RecruitApply.vue:244-256） -->
+    <!-- 用表说明 -->
     <template #instructions>
       <div class="recruit-instructions">
         <h4>用表说明：</h4>

@@ -1,9 +1,6 @@
 /**
  * 检测业务报告出具审批表单状态与流程动作编排
- * 对照旧前端：admin_office/ProjectCachetSubjectReport.vue（971 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * - init :507-529、项目列表 getProjectList :535-549、详情 getDetail :552-579
- * - 服务类别联动 bindSubjectList :581-657、提交 doSubmit :660-675、载荷 getUploadData :708-743
- * - 保存 onSave :744-762、提交 onSubmit :764-791、双模式 manualInput/selection :944-957
+ * 对照旧前端：admin_office/ProjectCachetSubjectReport.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：L2（保存成功 toast 保持旧文案「提交成功！」）、L7（附件非空校验前置）
  */
 

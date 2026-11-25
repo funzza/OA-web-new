@@ -57,8 +57,7 @@
                 type="date"
                 value-format="YYYY-MM-DD"
                 placeholder=""
-                style="width: 100%"
-                class="full-width"
+                class="oa-w-full full-width"
               />
               <el-input v-else :model-value="form.useDate || '-'" readonly />
             </div>
@@ -67,7 +66,7 @@
             <div class="field-cell">
               <label class="field-label required">车辆类型</label>
               <el-select v-if="flowState.isFormEdit" v-model="form.carType" class="full-width">
-                <!-- 旧 carTypeOptions :485 首项为空值占位选项，原样保留 -->
+                <!-- 首项为空值占位选项，原样保留 -->
                 <el-option label="请选择车辆类型" value="" />
                 <el-option
                   v-for="opt in carTypeOptions"
@@ -344,78 +343,14 @@ defineExpose({ form, carTypeOptions, publicTransportOptions })
 </script>
 
 <style scoped lang="scss">
+@use '../styles/fin-expense-form.scss';
+
 .private-car-use-view {
   width: 100%;
 }
 
 .form-row {
   margin-bottom: 4px;
-}
-
-.field-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '*';
-      color: var(--red);
-      margin-right: 4px;
-    }
-  }
-}
-
-.full-width,
-:deep(.el-date-editor.el-input) {
-  width: 100%;
-}
-
-.sel-project-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  .clickable-input {
-    flex: 1;
-    min-width: 0;
-
-    :deep(.el-input__wrapper),
-    :deep(.el-input__inner) {
-      cursor: pointer;
-    }
-  }
-
-  .project-search-icon {
-    color: var(--muted);
-  }
-}
-
-.ro-val {
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: var(--radius-input);
-  background: var(--surface-2);
-  font-size: var(--font-size-small);
-  line-height: 1.5;
-  color: var(--readonly-text);
-  word-break: break-word;
-
-  &.is-empty {
-    color: var(--muted);
-  }
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
 }
 
 @media print {

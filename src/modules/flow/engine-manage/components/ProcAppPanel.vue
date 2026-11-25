@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 流程模板应用面板（/flow/apply 流程模板配置页签）
- * 对照旧前端：src/views/flow/manage/apply/ProcAppGrid.vue:1-369
  * 表格列：勾选 / 模板名称 modName / 路由方式 / 机构名称 orgName / 模板描述 appDesc / 启用状态 / 操作；
  * 工具栏：添加、批量删除（idName 'seqId' + /process/app/deleteBatch）；
  * 行操作：调度规则、规则组、编辑、删除、启用/停用。
@@ -74,7 +73,7 @@ const dialogVisible = ref(false)
 const currentApp = ref<ProcAppItem | null>(null)
 
 /**
- * 加载流程应用分页列表（对齐旧 ProcAppGrid.vue:188-202 loadData）
+ * 加载流程应用分页列表
  * 选中缺省直接早退（不加任何锁，LI-080 修复①同口径）。
  */
 async function loadAppData() {
@@ -112,7 +111,7 @@ watch(
   { immediate: true }
 )
 
-/** 分页事件（旧 ProcAppGrid.vue:344-347 changeCurrPage） */
+/** 分页事件 */
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   query.pageNo = params.pageNo
   query.pageSize = params.pageSize
@@ -124,19 +123,19 @@ function handleSelectionChange(rows: unknown[]) {
   selectedRows.value = rows as ProcAppItem[]
 }
 
-/** 打开新增弹窗（旧 :210-213 onAdd） */
+/** 打开新增弹窗 */
 function handleAdd() {
   currentApp.value = null
   dialogVisible.value = true
 }
 
-/** 打开编辑弹窗并回填行数据（旧 :216-219 onUpdate） */
+/** 打开编辑弹窗并回填行数据 */
 function handleEdit(row: ProcAppItem) {
   currentApp.value = row
   dialogVisible.value = true
 }
 
-/** 弹窗保存完成回调：重载当前查询（旧 :339-342 doProcAppSaveAfter） */
+/** 弹窗保存完成回调：重载当前查询 */
 function handleSaved() {
   loadAppData()
 }
@@ -169,7 +168,7 @@ async function handleDelete(app: ProcAppItem) {
   loadAppData()
 }
 
-/** 单行启用/停用（对齐旧 :314-331 onEnable） */
+/** 单行启用/停用 */
 async function handleToggleState(app: ProcAppItem) {
   const isEnabled = Number(app.state) === 1
   const actionText = isEnabled ? '停用' : '启用'

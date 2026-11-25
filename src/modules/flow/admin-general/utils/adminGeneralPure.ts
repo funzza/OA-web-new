@@ -1,22 +1,16 @@
 /**
  * 行政后勤流程表单共享纯函数（任务卡 T-0050）
- * 复刻旧前端工具函数行为（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - util.js:117-141（format）、util.js:172-175（formatTimeStamp）、util.js:544-556（getNowDate）
- * - validator.js:54,84-95,474-476（is_positive / required / isEmpty）
- * - PurchaseApply.vue:396-403（totalMoney 汇总）
- * - CarSpotting.vue:803-813（所在地名称）、FinancialInvitationApply.vue:592-600（请款单标题）
- * - 各表单 wfTitle 生成式（UseCarApply.vue:373、OfficeToolApply.vue:308、
- *   CarSpotting.vue:507、PurchaseApply.vue:377-386、FinancialInvitationApply.vue:573、
- *   StateOutApply.vue:340）
- * 日期助手语义与 T-0025 已合入的 carQualPure.formatDateSafe/toTimestampMs 保持一致
- * （兼容 Date、13 位毫秒、10 位秒、日期字符串；旧 util.format 仅支持字符串）。
- * 本文件为主 Agent 冻结的共享实现，各分片 Subagent 只读。
+ * 收口日期/时间戳、必填与正数校验、金额汇总、所在地名称、请款单标题与各表单 wfTitle 生成式。
+ * 日期展示与标题收敛已接入 @/core/utils/dateFormat 与 @/flow/utils/flowProgress。
  */
 
 import type { FlowState } from '@/flow/types'
+import { formatDisplayWfTitle } from '@/flow/utils/flowProgress'
+import { formatDateYmd } from '@/core/utils/dateFormat'
+import { isEmptyScalar } from '@/core/utils/valueGuards'
 import { FIN_PAY_ATTACH_TYPES } from '../types'
 
-/** 只读/已归档态统一底部操作提示（W3-02 P1-2） */
+/** 只读/已归档态统一底部操作提示 */
 export const READONLY_SAVE_HINT = '当前为只读/已归档查看态，仅支持打印与流转查阅'
 
 /** 审批办理态统一底部操作提示 */
@@ -24,12 +18,11 @@ export const OPERATE_SAVE_HINT = '当前为审批办理态，填写意见后可�
 
 /** 非空文本/键值守卫（防御后端 Jackson2Object null -> ""，保留数字 0） */
 export function hasNonEmptyText(value: unknown): boolean {
-  if (value === null || value === undefined) return false
-  return String(value).trim() !== ''
+  return !isEmptyScalar(value)
 }
 
 /**
- * 行政办公流程动态底部提示文案（W3-02 P1-2）
+ * 行政办公流程动态底部提示文案
  * - 编辑态：有缺填项时按顺序列出缺失必填项，全部就绪后给出可保存/提交提示
  * - 审批办理态（非归档且 isOprate）：提示填写意见后办理或回退
  * - 只读/已归档态：统一提示仅支持打印与流转查阅
@@ -50,50 +43,25 @@ export function buildAdminGeneralSaveHint(
 }
 
 /**
- * 流程标题纯展示归一化（W3-02 P2-4）
- * 仅用于表单只读标题展示槽，严禁回写 form.wfTitle（提交载荷严格保持旧前端拼接协议）：
- * 收敛空段拼接产生的连续双下划线（如“张三__用车申请”→“张三_用车申请”）及首尾悬空下划线。
+ * 流程标题纯展示归一化
+ * 仅用于表单只读标题展示槽，严禁回写 form.wfTitle（提交载荷严格保持既有拼接协议）：
+ * 收敛空段拼接产生的连续双下划线及首尾悬空下划线。
  */
 export function formatWfTitleDisplay(raw: string | null | undefined): string {
-  const text = String(raw ?? '').trim()
-  if (!text) return '—'
-  const normalized = text.replace(/_{2,}/g, '_').replace(/^_+|_+$/g, '')
-  return normalized || '—'
-}
-
-/** 补零 */
-function pad2(value: number): string {
-  return value < 10 ? `0${value}` : String(value)
+  return formatDisplayWfTitle(raw)
 }
 
 /**
- * 日期值安全格式化为 yyyy-MM-dd（复刻旧 util.format 输出口径）
+ * 日期值安全格式化为 YYYY-MM-DD
  * 兼容：'' / null / undefined → ''；Date；13 位毫秒串或数字；10 位秒级；日期字符串
  */
 export function formatDateStr(value: unknown): string {
-  if (value === null || value === undefined || value === '') return ''
-  let date: Date | null = null
-  if (value instanceof Date) {
-    date = value
-  } else if (typeof value === 'number') {
-    date = new Date(value > 1e11 ? value : value * 1000)
-  } else {
-    const text = String(value).trim()
-    if (/^\d{13}$/.test(text)) {
-      date = new Date(Number(text))
-    } else if (/^\d{10}$/.test(text)) {
-      date = new Date(Number(text) * 1000)
-    } else if (text) {
-      date = new Date(text.replace(/-/g, '/').replace(/T|Z/g, ' ').trim())
-    }
-  }
-  if (!date || Number.isNaN(date.getTime())) return ''
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+  return formatDateYmd(value)
 }
 
 /**
- * 日期值转毫秒时间戳（复刻旧 util.formatTimeStamp，util.js:172-175）
- * 空值 → ''；无法解析 → ''（旧实现返回 NaN，JSON 序列化为 null，等价空值语义）
+ * 日期值转毫秒时间戳
+ * 空值或无法解析返回 ''，保持与后端空值契约一致
  */
 export function toTimestampMs(value: unknown): number | string {
   if (value === null || value === undefined || value === '') return ''
@@ -102,18 +70,13 @@ export function toTimestampMs(value: unknown): number | string {
   return Number.isNaN(time) ? '' : time
 }
 
-/** 当前日期 yyyy-MM-dd（复刻旧 util.getNowDate，util.js:544-556） */
+/** 当前日期 YYYY-MM-DD */
 export function buildNowDate(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+  return formatDateYmd(new Date())
 }
 
-/**
- * 是否空值（对齐旧 validator.js:474-476 isEmpty：0 与非空串均非空）
- * 旧 validateForm 对 required 字段即按此判定
- */
+/** 是否空值（严格不 trim，对齐旧 validator.js 判空语义：仅 null/undefined/'' 视为空，0 与纯空格串非空） */
 export function isEmptyValue(value: unknown): boolean {
-  if (value === 0) return false
   return value === null || value === undefined || value === ''
 }
 
@@ -188,15 +151,15 @@ export function resolveFinPayAttachTypeLabel(type: unknown): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* 流程标题生成式（复刻旧各表单 computed 副作用式生成，新实现显式调用）      */
+/* 流程标题生成式（复刻旧各表单 computed 副作用式生成，新实现显式调用） */
 /* ------------------------------------------------------------------ */
 
-/** 用车申请标题（旧 UseCarApply.vue:373） */
+/** 用车申请标题 */
 export function buildUseCarWfTitle(userName: string, useReason: string): string {
   return `${userName}_${useReason}_用车申请`
 }
 
-/** 办公用品领取标题（旧 OfficeToolApply.vue:308） */
+/** 办公用品领取标题 */
 export function buildOfficeToolWfTitle(userName: string): string {
   return `${userName}_办公用品领用登记`
 }
@@ -206,7 +169,7 @@ export function buildCarSpottingWfTitle(applyManName: string): string {
   return `${applyManName}_车辆调配用审批申请表`
 }
 
-/** 入退宿申请标题（旧 StateOutApply.vue:340） */
+/** 入退宿申请标题 */
 export function buildStayWfTitle(userName: string): string {
   return `${userName}_入退宿申请单`
 }
@@ -224,7 +187,7 @@ export function buildPurchaseWfTitle(params: {
   return `${params.userName}_采购申请_采购原因:_${params.reason}`
 }
 
-/** 请款单标题（旧 FinancialInvitationApply.vue:573） */
+/** 请款单标题 */
 export function buildFinPayWfTitle(params: {
   userName: string
   depositDisplay: unknown

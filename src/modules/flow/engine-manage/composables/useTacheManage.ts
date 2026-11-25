@@ -1,12 +1,5 @@
 /**
  * 环节配置（/flow/tache）状态与业务逻辑 composable
- * 对照旧前端：
- * - src/views/flow/manage/tache/Index.vue:93-100（初始查询参数 paramData）
- * - src/views/flow/manage/tache/Index.vue:192-219（查询/重置/分页）
- * - src/views/flow/manage/tache/Index.vue:235-244（单行删除）
- * - src/views/flow/manage/tache/Index.vue:246-298（批量删除/启用/停用）
- * - src/views/flow/manage/tache/Index.vue:336-354（单行启用/停用）
- * - src/store/modules/flow/manage/tache/index.js:14-54（接口动作）
  * 接口契约零改动：路径、请求参数名与旧页面一致；后端 TfmTache 实体无 memo/seqId 字段，
  * 保存入参按实体字段收集（tacheName/tacheCode/tacheDesc/tacheType/listenerList/listenerDesc/state）。
  */
@@ -28,7 +21,7 @@ import { checkEngineBatchOption, ENGINE_BATCH_META, type EngineBatchType } from 
 import { ENGINE_STATE_OPTIONS, type TacheFormModel } from '../types'
 
 /**
- * 环节编辑弹窗表单模型（旧 TacheEdit.vue:43-83 formData）
+ * 环节编辑弹窗表单模型
  * 说明：共享类型 TacheFormModel 含 memo/seqId 占位（后端 TfmTache 实体并无这两字段），
  * 此处仅继承以满足 validateTacheForm 签名，memo 不进入保存入参。
  */
@@ -146,7 +139,7 @@ export function useTacheManage() {
   }
 
   /**
-   * 批量删除/启用/停用（对齐旧 Index.vue:246-298 batchOption）
+   * 批量删除/启用/停用
    * 1 删除 / 2 启用 / 3 停用；删除成功后重置查询，启停后重载当前查询。
    */
   async function handleBatchOption(type: EngineBatchType) {

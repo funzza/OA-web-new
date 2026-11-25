@@ -1,14 +1,17 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import { createMockUserInfo } from '../../../helpers'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../helpers/platformStubs'
 import ReimburseApplyView from '@/modules/flow/reimburse/views/ReimburseApplyView.vue'
 import { useAuthStore } from '@/stores/auth'
 import * as reimburseApi from '@/api/flow/reimburse'
 import * as buildApi from '@/api/project/build'
 import * as instApi from '@/api/flow/inst'
-import * as fileApi from '@/api/file'
 import { http } from '@/core/http'
 
 const routeQuery: Record<string, string> = {}
@@ -85,6 +88,10 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
       wfTitle: '测试流程'
     })
     vi.spyOn(reimburseApi, 'submitReimburseApi').mockResolvedValue({ wfInstId: 123 })
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
   })
 
   it('新建模式正确初始化申请人与申请日期', async () => {
@@ -297,11 +304,18 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     expect(itemsTable.text()).toContain('需人工核验')
   })
 
-  it('文件在线预览契约统一使用 buildOnlinePreviewUrl', async () => {
-    const previewSpy = vi
-      .spyOn(fileApi, 'buildOnlinePreviewUrl')
-      .mockReturnValue('/mock/preview/10086')
-    const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+  it('文件在线预览契约统一经平台适配器 openProtectedFilePreview 发起', async () => {
+    const spies = setupPlatformTestSpies()
+    const authStore = useAuthStore()
+    authStore.token = 'mock-token'
+    authStore.userInfo = createMockUserInfo({
+      userId: '1001',
+      staffId: '20086',
+      userName: '张三',
+      orgId: '2001',
+      orgName: '财务部',
+      entId: '1'
+    })
 
     const wrapper = mount(ReimburseApplyView, {
       global: { plugins: [ElementPlus] }
@@ -312,8 +326,14 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     itemsTable.vm.$emit('preview-file', '10086')
     await flushPromises()
 
-    expect(previewSpy).toHaveBeenCalledWith(expect.objectContaining({ fileId: '10086' }))
-    expect(windowOpenSpy).toHaveBeenCalledWith('/mock/preview/10086', '_blank')
+    expect(spies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(spies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: '10086',
+      mode: 'preview',
+      token: 'mock-token',
+      staffId: '20086',
+      entId: '1'
+    })
   })
 
   it('P0-1 防回归：getReimburseInfoApi 传平铺 { wfInstId } 而非双层 { params: { wfInstId } }', async () => {

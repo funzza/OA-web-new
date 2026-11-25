@@ -387,7 +387,7 @@ describe('W3-04 分片 B：8 张视图 P1-2 / P1-3 / P1-4 / P1-5 / P1-6 / P2-1 /
     expect(form.wfTitle).toBe('张三__金额:(元)_内转资金申请')
   })
 
-  it('P1-4：4 处日期选择器均补齐 width: 100%', async () => {
+  it('P1-4：4 处日期选择器均补齐满宽工具类 oa-w-full', async () => {
     routeQuery.wfId = 'wf-1'
     const targets: Component[] = [
       PrivateCarUseView,
@@ -401,7 +401,7 @@ describe('W3-04 分片 B：8 张视图 P1-2 / P1-3 / P1-4 / P1-5 / P1-6 / P2-1 /
       const editors = wrapper.findAll('.el-date-editor')
       expect(editors.length).toBeGreaterThan(0)
       for (const editor of editors) {
-        expect(editor.attributes('style')).toContain('width: 100%')
+        expect(editor.classes()).toContain('oa-w-full')
       }
       wrapper.unmount()
     }

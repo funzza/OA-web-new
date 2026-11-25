@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 项目进度登记流程视图组件
- * 对照旧前端：ProjectProgressRegistration.vue（759 行）
  * 路由：/flow/ProjectProgressRegistration（meta.skipMenuAuth=true，标题「项目进度登记」）
  */
 

@@ -1,12 +1,11 @@
 /**
  * 履约出场审批 · 表单编排组合式函数（T-0052 分片 C）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/PerformanceOfContract.vue
- *  - 六状态量与动作栏：computed :403-448 / 模板按钮 :15-22
- *  - 明细增删：onAddService :675-691 / onDeleteItem :693-695
- *  - 小计与总计：input(detail) :831-858
- *  - 保存载荷 getUploadData：:737-767
- *  - 更新载荷 getUpdateDate：:770-777
- *  - 调度前先落库：doUpdate :779-789 → onFinishProc :603-632 → doFinishTask :633-640
+ * - 六状态量与动作栏：computed / 模板按钮
+ * - 明细增删：onAddService / onDeleteItem
+ * - 小计与总计：input(detail)
+ * - 保存载荷 getUploadData
+ * - 更新载荷 getUpdateDate
+ * - 调度前先落库：doUpdate → onFinishProc → doFinishTask
  *
  * 职责边界：只负责表单状态、明细行维护、载荷组装与动作编排；
  * 流程公共能力复用 ../composables/useFinExpenseBase，禁止在此直调 axios。
@@ -32,14 +31,14 @@ import { PERFORMANCE_CAUSE_OPTIONS } from '../types'
 import { floatAdd, formatDateDisplay, isRequiredEmpty } from '../utils/finExpensePure'
 import { useFinExpenseBase } from './useFinExpenseBase'
 
-/** 业务实体键名（旧代码 res.data.performanceOfContract） */
+/** 业务实体键名 */
 const ENTITY_KEY = 'performanceOfContract'
 
-/** 流程编码（旧 getUploadData :753 固定写死） */
+/** 流程编码（固定写死） */
 const WF_CODE = 'PerformanceOfContract'
 
 /**
- * 旧代码硬编码的「可编辑费用明细」用户白名单（旧 computed.editable :445-447）
+ * 旧代码硬编码的「可编辑费用明细」用户白名单
  * `editable = currentUserId === 424209072271360`（数字比较）。
  * 属旧代码硬编码用户 ID 白名单，疑似问题已登记核对表，此处原样实现。
  */
@@ -62,7 +61,7 @@ function toApiDetails(rows: PerformanceOfContractDetailItem[]): ApiDetailRow[] {
 
 /**
  * 明细行小计：七项费用经旧 util.floatAdd 逐层累加
- * 对照旧 input(detail) :831-839，保持 `.toFixed(2)` 字符串语义
+ * 对照旧 input(detail)，保持 `.toFixed(2)` 字符串语义
  */
 export function computeDetailSubtotal(detail: PerformanceOfContractDetailItem): string {
   return floatAdd(
@@ -87,7 +86,7 @@ export function computeDetailSubtotal(detail: PerformanceOfContractDetailItem): 
 }
 
 /**
- * 总计费用：逐行累加小计（旧 input(detail) :848-854）
+ * 总计费用：逐行累加小计
  * 无明细行时旧代码保留数字 0，故返回值类型为 string | number
  */
 export function computeTotalCost(items: PerformanceOfContractDetailItem[]): string | number {
@@ -99,7 +98,7 @@ export function computeTotalCost(items: PerformanceOfContractDetailItem[]): stri
 }
 
 /**
- * 新建态表单初值（旧 data.form :292-363 的 value 字段）
+ * 新建态表单初值
  */
 function createInitialForm(): PerformanceOfContractFormModel {
   return {
@@ -123,7 +122,7 @@ function createInitialForm(): PerformanceOfContractFormModel {
   }
 }
 
-/** 新增明细行初值（旧 onAddService :677-689，新增行 subtotal 为数字 0） */
+/** 新增明细行初值（新增行 subtotal 为数字 0） */
 function createDetailItem(): PerformanceOfContractDetailItem {
   return {
     name: '',
@@ -149,31 +148,31 @@ export function usePerformanceOfContractForm() {
   const base = useFinExpenseBase(form, { entityKey: ENTITY_KEY })
   const { actionController, route, opinion } = base
 
-  /** 流程标题（旧 computed.defWfTitle :442-444，旧代码无下划线，原样保留） */
+  /** 流程标题（旧代码无下划线，原样保留） */
   const defWfTitle = computed(() => `${form.applyManName}履约出场审批`)
 
-  /** 履约事由下拉选项（旧 data.causeList :366-370） */
+  /** 履约事由下拉选项 */
   const causeOptions = PERFORMANCE_CAUSE_OPTIONS
 
   /**
-   * 费用明细可编辑白名单（旧 computed.editable :445-447）
+   * 费用明细可编辑白名单
    * 旧代码写死单个用户 ID，此处用字符串比较兼容 number/string 两种 userId 类型
    */
   const editable = computed(() => String(base.authStore.userInfo?.userId) === EDITABLE_USER_ID)
 
   /**
-   * 明细单元格可编辑态（旧模板 :121-178）
+   * 明细单元格可编辑态
    * - 姓名列与增删按钮：`v-if='isFormEdit'`（申请人编辑态）
    * - 七项费用 / 小计 / 备注：`v-if='editable && isOprate'`（白名单用户审批态）
-   * 二者互斥，故申请态下费用列为只读，需由白名单审批人补录（旧代码既定行为）
+   * 二者互斥，故申请态下费用列为只读，需由白名单审批人补录
    */
   const detailBasicEditable = computed(() => base.flowState.value.isFormEdit)
   const detailFeeEditable = computed(() => editable.value && base.flowState.value.isOprate)
 
-  /** 费用总计只读态（旧 :105 `:readonly="!editable || !isFormEdit"`） */
+  /** 费用总计只读态（对齐 `:readonly="!editable || !isFormEdit"`） */
   const totalCostReadonly = computed(() => !editable.value || !base.flowState.value.isFormEdit)
 
-  /** 额外「提交」按钮显隐（旧 :19 `v-if='editable && isOprate'`，与普通审批「提交」互斥） */
+  /** 额外「提交」按钮显隐（`editable && isOprate`，与普通审批「提交」互斥） */
   const canDoUpdate = computed(() => editable.value && base.flowState.value.isOprate)
 
   /** 动作栏按钮显隐：当白名单审批人展示专属 `#extra-actions` 提交按钮时，隐藏壳层默认 `showFinishProc` 防止双「提交」按钮并存 */
@@ -190,14 +189,14 @@ export function usePerformanceOfContractForm() {
     form.totalCost = computeTotalCost(items.value)
   }
 
-  /** 新增明细行（旧 onAddService :675-691） */
+  /** 新增明细行 */
   function addDetailItem(): void {
     items.value.push(createDetailItem())
   }
 
   /**
-   * 删除明细行（旧 onDeleteItem :693-695）
-   * 旧代码仅 splice，不重算 totalCost（totalCost 只在 input(detail) 时更新），
+   * 删除明细行
+   * 旧代码仅 splice，不重算 totalCost（totalCost 只在 input(detail) 时更新）
    * 故删行后总计会保留旧值；该现象作为疑似问题登记，待 Owner 裁定是否修。
    */
   function deleteDetailItem(index: number): void {
@@ -205,7 +204,7 @@ export function usePerformanceOfContractForm() {
   }
 
   /**
-   * 详情回填（旧 getDetail :802-829）
+   * 详情回填
    * wfBaseMsg 与 performanceOfContract 均按表单已声明键回填，明细行整体替换
    */
   async function init(): Promise<void> {
@@ -240,8 +239,8 @@ export function usePerformanceOfContractForm() {
   }
 
   /**
-   * 组装保存/提交载荷（旧 getUploadData :737-767）
-   * 旧代码未把 applyDate 拷入 formInfo，`new Date(this.formInfo.applyDate).getTime()` 为 NaN，
+   * 组装保存/提交载荷
+   * 旧代码未把 applyDate 拷入 formInfo，`new Date(this.formInfo.applyDate).getTime` 为 NaN
    * 经 JSON.stringify 序列化为 `applyDate: null`（后端 updateByPrimaryKeySelective 保留原库精确时间戳），
    * 此处显式置 `null` 严格对齐旧契约，避免将 `'YYYY-MM-DD'` 转为 `08:00:00` 覆盖原库时间。
    */
@@ -266,7 +265,7 @@ export function usePerformanceOfContractForm() {
     }
   }
 
-  /** 调度前落库载荷（旧 getUpdateDate :770-777） */
+  /** 调度前落库载荷 */
   function buildUpdatePayload(): PerformanceOfContractUpdatePayload {
     return {
       wfInstId: form.wfInstId,
@@ -276,8 +275,8 @@ export function usePerformanceOfContractForm() {
   }
 
   /**
-   * 保存（旧 onSave :697-707）
-   * 旧代码无任何业务校验（各字段未声明 rules，validateForm 恒为 true），
+   * 保存
+   * 旧代码无任何业务校验（各字段未声明 rules，validateForm 恒为 true）
    * 故保存/提交均不拦截，红色星号仅作展示提示（与其余 7 个表单口径统一）。
    */
   const handleSave = () =>
@@ -286,7 +285,7 @@ export function usePerformanceOfContractForm() {
       saveApi: savePerformanceOfContractApi
     })
 
-  /** 提交（旧 onSubmit :709-735 → doSubmit :791-799） */
+  /** 提交 */
   const handleSubmit = () =>
     base.handleSubmit({
       buildPayload: (nextStaffId) => buildSavePayload(nextStaffId),
@@ -295,8 +294,8 @@ export function usePerformanceOfContractForm() {
 
   /**
    * 审批调度：
-   * - 非白名单审批人（旧 :20 `v-else-if='isOprate'` → `onFinishProc` :603-632）：仅校验意见并调 `finishTask`；
-   * - 白名单审批人（旧 :19 `v-if='editable && isOprate'` → `doUpdate` :779-789 → `onFinishProc`）：先调 `updatePerformanceOfContractApi` 落库明细与总计，再调 `finishTask`。
+   * - 非白名单审批人：仅校验意见并调 `finishTask`；
+   * - 白名单审批人：先调 `updatePerformanceOfContractApi` 落库明细与总计，再调 `finishTask`。
    */
   const runFinishWithOptionalUpdate = (shouldUpdate: boolean) =>
     actionController.finishProcess({
@@ -321,19 +320,19 @@ export function usePerformanceOfContractForm() {
   const handleFinishProc = () => runFinishWithOptionalUpdate(editable.value)
 
   /**
-   * 额外「提交」按钮（旧 :19 `v-if='editable && isOprate'` → doUpdate :779-789）
+   * 额外「提交」按钮
    * 先调 `POST /performanceOfContract/update` 落库明细与总计，再走 `onFinishProc -> finishTask`。
    */
   const handleDoUpdate = () => runFinishWithOptionalUpdate(true)
 
-  /** 选择关联项目（旧 onProjectOk :664-669） */
+  /** 选择关联项目 */
   function handleSelectProject(project: BuildProjectItem) {
     form.projectId = project.projectId
     form.projectName = project.projectName
     showProjectModal.value = false
   }
 
-  /** 清空关联项目（旧 clearProject :670-673） */
+  /** 清空关联项目 */
   function clearProject() {
     form.projectId = ''
     form.projectName = ''

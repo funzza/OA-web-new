@@ -4,7 +4,7 @@
  * 对照旧 NewsContent.vue:234-236（选择机构 b-modal + v-tree 多选）
  * 旧页面选部门入口按钮整段被注释（:111-121）属死代码；任务卡 §2.2 要求提供
  * 发布范围部门/人员选择，新实现以 el-tree show-checkbox 补齐并登记核对表。
- * 勾选收集口径对齐旧 deepNodeChecked（:794-811）：仅收集 orgType != 1 的部门节点
+ * 勾选收集口径对齐旧 deepNodeChecked：仅收集 orgType != 1 的部门节点
  */
 import { ref } from 'vue'
 import { ElTree } from 'element-plus'
@@ -31,7 +31,7 @@ const treeRef = ref<InstanceType<typeof ElTree>>()
 
 /**
  * 确定：收集全部勾选节点（任意深度），过滤企业级 orgType == 1 并按 orgId 去重
- * 对齐旧 deepNodeChecked（:794-811）收集全部勾选节点的口径；
+ * 对齐旧 deepNodeChecked收集全部勾选节点的口径；
  * 注意：el-tree 勾选父节点会连带返回全部已勾选子节点，此处直接映射不再递归展平，
  * 避免父子节点重复计数（去重为防御性兜底）
  */

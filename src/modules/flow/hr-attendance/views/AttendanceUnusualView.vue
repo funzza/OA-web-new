@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 考勤异常申诉流程视图组件
- * 对照旧前端：AttendanceUnusual.vue（773 行，基准 76d34685）
  * 依据：T-0047 §2.2、LI-059、D15、D18
  * 单份定义驱动 6 状态多态，桌面端与手机 H5 自适应由框架负责
  */
@@ -170,17 +169,17 @@ defineExpose({ form, attachs, actionController, switchType })
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="请选择未打卡日期"
-            style="width: 100%"
+            class="oa-w-full"
           />
         </template>
-        <!-- 未打卡日期只读态：旧 :71 文本展示，回填为 yyyy-MM-dd 字符串 -->
+        <!-- 未打卡日期只读态：回填为 yyyy-MM-dd 字符串 -->
         <template #field-clockDate-readonly>
           <span>{{ formatClockDateDisplay(form.clockDate) }}</span>
         </template>
 
-        <!-- 未打卡类别可编辑态：旧 :84 b-form-select（上班卡 1 / 下班卡 2） -->
+        <!-- 未打卡类别可编辑态（上班卡 1 / 下班卡 2） -->
         <template #field-clockType>
-          <el-select v-model="form.clockType" placeholder="请选择..." clearable style="width: 100%">
+          <el-select v-model="form.clockType" placeholder="请选择..." clearable class="oa-w-full">
             <el-option
               v-for="item in clockTypeOptions"
               :key="item.value"
@@ -215,3 +214,9 @@ defineExpose({ form, attachs, actionController, switchType })
     </FlowSection>
   </FlowShell>
 </template>
+
+<style scoped lang="scss">
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
+}
+</style>

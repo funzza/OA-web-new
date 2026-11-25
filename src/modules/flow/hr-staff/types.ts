@@ -5,7 +5,7 @@
  * 本文件是 4 个分片（求职+招聘 / 入职+合同签署 / 转正+社保 / 离职）共同依赖的地基，
  * 只放与具体表单无关的公共类型、常量与纯函数；各表单专属模型放在各自的 composable 内。
  *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - 员工/岗位/职务选项：StaffEntryApply.vue:941-982
  * - 合同/协议附件用印：StaffEntryApply.vue:1360-1372、StaffContractSignApply.vue:630-643
  * - 证照行：ResignApply.vue:897-905、1240-1246
@@ -13,9 +13,10 @@
  */
 
 import type { UploadedFileItem } from '@/api/file'
+import { formatDateYmd } from '@/core/utils/dateFormat'
 
 /* ------------------------------------------------------------------ */
-/* 一、下拉选项公共类型                                                  */
+/* 一、下拉选项公共类型 */
 /* ------------------------------------------------------------------ */
 
 /** 员工状态下拉项（GET /staff/state/page 返回行） */
@@ -67,7 +68,7 @@ export interface HrStaffPayCompanyOption {
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、合同/协议附件与用印公共类型                                       */
+/* 二、合同/协议附件与用印公共类型 */
 /* ------------------------------------------------------------------ */
 
 /** 附件上的签章项（旧 StaffEntryApply.vue:1366 的 sealList 元素，取 seal.seqId） */
@@ -129,7 +130,7 @@ export const HR_STAFF_CONTRACT_TYPE_OPTIONS: ReadonlyArray<{
  * 员工入职流程「性别」选项
  * 严格对照旧 StaffEntryApply.vue:669-678：男 0 / 女 1 / 保密 2（数值）。
  * 注意：各旧表单的性别取值口径并不统一——本常量仅适用于员工入职流程；
- * 求职申请（旧 JobApply.vue:79-82）为字符串 '0'=女 / '1'=男，且无「保密」，
+ * 求职申请为字符串 '0'=女 / '1'=男，且无「保密」，
  * 已在 jobRecruitPure.ts 中以 JOB_APPLY_SEX_OPTIONS 单独定义。
  * 提交载荷的取值属于接口契约，严禁跨表单"统一"。
  */
@@ -170,7 +171,7 @@ export const HR_STAFF_INSURANCE_OPTIONS: ReadonlyArray<{
   { label: '公积金', value: 'housingProvidentFund' }
 ]
 
-/** 最高学历选项与文案映射（旧 JobApply.vue:665-683） */
+/** 最高学历选项与文案映射 */
 export const HR_STAFF_MAX_EDUCATION_NAME_MAP: Readonly<Record<string, string>> = {
   1: '初中',
   2: '高中/中专',
@@ -187,7 +188,7 @@ export const HR_STAFF_DIMISSION_TYPE_OPTIONS: ReadonlyArray<{ label: string; val
 ]
 
 /* ------------------------------------------------------------------ */
-/* 三、证照与交接公共类型                                                */
+/* 三、证照与交接公共类型 */
 /* ------------------------------------------------------------------ */
 
 /** 离职申请关联的证照行 */
@@ -208,7 +209,7 @@ export interface HrStaffLicenceRow {
 export type HrStaffResignAttach = UploadedFileItem
 
 /* ------------------------------------------------------------------ */
-/* 四、项目选择辅助                                                      */
+/* 四、项目选择辅助 */
 /* ------------------------------------------------------------------ */
 
 /** 项目选择弹窗查询参数（严格对齐旧 src/views/project/show/ProjectList.vue:176-188 的 param） */
@@ -297,13 +298,11 @@ export function clearProjectSelection<T extends HrStaffProjectFields>(form: T): 
 }
 
 /* ------------------------------------------------------------------ */
-/* 五、日期纯函数（复刻旧 src/common/js/utils/util.js）                  */
+/* 五、日期纯函数（复刻旧 src/common/js/utils/util.js） */
 /* ------------------------------------------------------------------ */
 
 /**
- * 日期字符串转毫秒时间戳
- * 复刻旧 util.js:172-175：空值返回 ''，否则返回 new Date(value).getTime()
- * 旧表单提交前对 startDate1/endDate1/officeDate/birthday/hireDate/expiration 等均走此转换
+ * 日期字符串转毫秒时间戳（空值返回 ''，否则返回毫秒时间戳）
  */
 export function toTimeStamp(value: string | number | Date | null | undefined): number | string {
   if (!value) return ''
@@ -311,27 +310,18 @@ export function toTimeStamp(value: string | number | Date | null | undefined): n
   return Number.isFinite(time) ? time : ''
 }
 
-/**
- * 毫秒时间戳或日期串格式化为 YYYY-MM-DD
- * 复刻旧 util.js:117-165 的 format(timeSpan, 'yyyy-MM-dd') 主路径
- */
+/** 毫秒时间戳或日期串格式化为 YYYY-MM-DD */
 export function formatDateText(value: string | number | Date | null | undefined): string {
-  if (value === null || value === undefined || value === '') return ''
-  const date = value instanceof Date ? value : new Date(value as string | number)
-  if (Number.isNaN(date.getTime())) return ''
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return formatDateYmd(value)
 }
 
-/** 当天日期字符串 YYYY-MM-DD（复刻旧 util.js:544-555 的 getNowDate） */
+/** 当天日期字符串 YYYY-MM-DD */
 export function getTodayDateText(): string {
-  return formatDateText(new Date())
+  return formatDateYmd(new Date())
 }
 
 /* ------------------------------------------------------------------ */
-/* 六、流程编码常量（提交时旧代码固定写入 wfCode）                        */
+/* 六、流程编码常量（提交时旧代码固定写入 wfCode） */
 /* ------------------------------------------------------------------ */
 
 /** 各流程表单的 wfCode（旧 getDataAndReg/initformInfo 中固定赋值） */

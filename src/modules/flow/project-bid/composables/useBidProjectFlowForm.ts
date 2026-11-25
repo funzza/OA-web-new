@@ -1,6 +1,5 @@
 /**
  * 投标立项表单状态与流程动作编排（/flow/bidproject）
- * 对照旧前端 BidProject.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 落实：D15 六状态、D18 单文件 ≤400 行、接口契约零改动
  */
 
@@ -44,81 +43,9 @@ import {
   type BidAptitudeField,
   type BidAptitudeRow
 } from '../utils/bidDetectionPure'
+import { createBidProjectForm, type BidProjectFormModel } from '../utils/bidFlowSchemas'
 
-/** 投标立项表单模型（字段与旧 data.form 逐字对齐） */
-export type BidProjectFormModel = {
-  attachs: UploadedFileItem[]
-  bidId: string
-  wfInstId: string
-  isProvince: string
-  projectName: string
-  tenderMethod: string
-  province: string
-  provinceName: string
-  cityName: string
-  tenderMethodName: string
-  city: string
-  projectCate: string
-  projectCateName: string
-  projectCode: string
-  projectCost: string
-  tenderee: string
-  bidOpenDate: string | Date
-  otherRequest: string
-  projectOverview: string
-  biddingUrl: string
-  applyMan: string | number
-  applyManName: string
-  regFee: string
-  notarialFee: string
-  travelFee: string
-  legalFee: string
-  builderFee: string
-  ohterFee: string
-  costIncome: string
-  partnerUnit: string
-  partnerRela: string
-  partnerType: string
-  partnerDesc: string
-}
-
-function createDefaultForm(): BidProjectFormModel {
-  return {
-    attachs: [],
-    bidId: '',
-    wfInstId: '',
-    isProvince: '',
-    projectName: '',
-    tenderMethod: '',
-    province: '',
-    provinceName: '',
-    cityName: '',
-    tenderMethodName: '',
-    city: '',
-    projectCate: '',
-    projectCateName: '',
-    projectCode: '',
-    projectCost: '',
-    tenderee: '',
-    bidOpenDate: '',
-    otherRequest: '',
-    projectOverview: '',
-    biddingUrl: '',
-    applyMan: '',
-    applyManName: '',
-    regFee: '0',
-    notarialFee: '0',
-    travelFee: '0',
-    legalFee: '0',
-    builderFee: '0',
-    ohterFee: '0',
-    costIncome: '0',
-    partnerUnit: '',
-    partnerRela: '',
-    partnerType: '',
-    partnerDesc: ''
-  }
-}
+export type { BidProjectFormModel }
 
 export function useBidProjectFlowForm() {
   const route = useRoute()
@@ -139,7 +66,7 @@ export function useBidProjectFlowForm() {
   const branch = ref<string | number>('')
 
   const wanAmount = useWanAmountPrompt()
-  const form = reactive<BidProjectFormModel>(createDefaultForm())
+  const form = reactive<BidProjectFormModel>(createBidProjectForm())
   const wfBaseMsg = reactive<ProjectBidFormWfBaseMsg>({
     importance: '1',
     wfTitle: '',
@@ -232,7 +159,7 @@ export function useBidProjectFlowForm() {
     isOtherProject.value = match ? isOtherProjectCateName(match.valueName) : false
   }
 
-  /** 省份切换联动城市（旧 getCurCities，切换省份时同步清空旧城市 ID 与名称） */
+  /** 省份切换联动城市（切换省份时同步清空原城市 ID 与名称） */
   function handleProvinceChange(value: string | number | null) {
     form.province = value === null ? '' : String(value)
     form.city = ''
@@ -268,7 +195,7 @@ export function useBidProjectFlowForm() {
   }
 
   async function initForm() {
-    Object.assign(form, createDefaultForm())
+    Object.assign(form, createBidProjectForm())
     Object.assign(wfBaseMsg, { importance: '1', wfTitle: '', wfId: '', nextStaffId: '' })
     attachs.value = []
     info.value = [createBidAptitudeRow(true)]

@@ -1,10 +1,9 @@
 /**
  * 招待费-酒店签单审批表单组合式函数（T-0052 分片 B）
- * 对照旧前端：src/views/flow/form/fin_reimbursement/BoardExpense.vue
- *  - 六状态量 / 动作编排 / 详情回填 / 审批日志：共享层 useFinExpenseBase
- *  - 流程标题：旧 computed.defWfTitle :402-404
- *  - 提交前校验：旧 checkForm() :762-792（顺序与文案不可变）
- *  - 保存/提交载荷：旧 initformInfo() :667-697（接口契约零改动）
+ * - 六状态量 / 动作编排 / 详情回填 / 审批日志：共享层 useFinExpenseBase
+ * - 流程标题：旧 computed.defWfTitle
+ * - 提交前校验：旧 checkForm（顺序与文案不可变）
+ * - 保存/提交载荷：旧 initformInfo()（接口契约零改动）
  */
 
 import { computed, reactive, ref, watch } from 'vue'
@@ -23,7 +22,7 @@ import type { BoardExpenseFormModel } from '../types'
 import { formatDateDisplay, formatDateToTimeStamp, isRequiredEmpty } from '../utils/finExpensePure'
 import { useFinExpenseBase } from './useFinExpenseBase'
 
-/** 酒店签单流程标题后缀（旧 BoardExpense.vue:402-404） */
+/** 酒店签单流程标题后缀 */
 const BOARD_WF_TITLE_SUFFIX = '_酒店签单费用审批申请表'
 
 /** 生成酒店签单流程标题（旧 computed.defWfTitle） */
@@ -32,7 +31,7 @@ export function buildBoardWfTitle(applyManName: string): string {
 }
 
 /**
- * 提交前业务校验（旧 checkForm() :762-792，顺序与文案不可变）
+ * 提交前业务校验（顺序与文案不可变）
  * 旧 onSave 仅执行无规则字段的 validateForm（恒为真），故该校验只用于提交前。
  */
 export function checkBoardExpenseForm(form: BoardExpenseFormModel): {
@@ -50,7 +49,7 @@ export function checkBoardExpenseForm(form: BoardExpenseFormModel): {
 }
 
 /**
- * 组装业务实体载荷（旧 initformInfo() :667-697）
+ * 组装业务实体载荷
  * 扁平表单值 + wfCode，删除 applyDate，用餐时间转毫秒时间戳。
  */
 export function buildBoardExpenseEntity(form: BoardExpenseFormModel): BoardExpenseEntity {
@@ -104,7 +103,7 @@ export function useBoardExpenseForm() {
     { immediate: true }
   )
 
-  /** 详情回填（旧 getDetail() :630-665） */
+  /** 详情回填 */
   async function loadDetail(wfInstId: string): Promise<void> {
     const res = await getBoardExpenseApi(wfInstId)
     base.assignDetail(form, res, 'boardExpenseExtend')
@@ -121,7 +120,7 @@ export function useBoardExpenseForm() {
     }
   }
 
-  /** 初始化：携带 wfInstId 取详情，否则新建（旧 init() :422-438） */
+  /** 初始化：携带 wfInstId 取详情，否则新建 */
   async function init(): Promise<void> {
     base.resetFormState()
     attaches.value = []
@@ -162,14 +161,14 @@ export function useBoardExpenseForm() {
     }
   }
 
-  /** 选择关联项目（旧 onProjectOk :619-624） */
+  /** 选择关联项目 */
   function handleSelectProject(project: BuildProjectItem) {
     form.projectId = project.projectId
     form.projectName = project.projectName
     showProjectModal.value = false
   }
 
-  /** 清空关联项目（旧 clearProject :625-628） */
+  /** 清空关联项目 */
   function clearProject() {
     form.projectId = ''
     form.projectName = ''

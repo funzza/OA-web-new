@@ -1,6 +1,6 @@
 <template>
   <div class="licence-records-wrap">
-    <!-- 屏幕端：证照计费明细表（13 列，顺序与标签对齐旧 fields :278-292） -->
+    <!-- 屏幕端：证照计费明细表 -->
     <el-table
       v-if="records && records.length > 0"
       :data="records"
@@ -91,11 +91,10 @@
 <script setup lang="ts">
 /**
  * 建造师证照费用审批 · 证照计费明细表（T-0052 分片 D）
- * 对照旧前端：ConstructorLicenceExpense.vue:105-153（b-table + 各 slot 模板）
- *  - 13 列定义对齐旧 fields :278-292（顺序与标签不可改）
- *  - 计费周期 / 是否为公司标准 / 是否增项 的展示映射对齐旧 slot :117-142
- *  - 计费结束时间由 composable 的 getDateEndDisplay 推导（旧 getDateEnd :496-528）
- *  - 编辑态仅计费起始时间可改（旧模板同样只有该列挂日期控件），其余列只读
+ * - 13 列定义与展示顺序、标签保持一致（顺序与标签不可改）
+ * - 计费周期 / 是否为公司标准 / 是否增项 的展示映射按业务规则转换
+ * - 计费结束时间由 composable 的 getDateEndDisplay 推导
+ * - 编辑态仅计费起始时间可改，其余列只读
  */
 
 import { LICENCE_PAY_MODE } from '@/api/flow/fin-expense'
@@ -122,7 +121,7 @@ function dateEndTextOf(row: ConstructorLicenceRecordItem): string {
   return props.dateEndText(row)
 }
 
-/** 计费周期展示名（旧模板 :117-122） */
+/** 计费周期展示名 */
 function payModeName(value: number | string): string {
   switch (Number(value)) {
     case LICENCE_PAY_MODE.MONTH:
@@ -138,12 +137,12 @@ function payModeName(value: number | string): string {
   }
 }
 
-/** 是否为公司标准 / 是否增项：0 是 / 1 否（旧模板 :124-127、:134-137） */
+/** 是否为公司标准 / 是否增项：0 是 / 1 否 */
 function yesNoText(value: number | string): string {
   return Number(value) === 0 ? '是' : '否'
 }
 
-/** 百分比列配色：命中项红色、未命中项灰色（旧模板 :129-142 的 style 内联色改设计令牌） */
+/** 百分比列配色：命中项红色、未命中项灰色 */
 function percentClass(value: number | string): string {
   return Number(value) === 0 ? 'percent-active' : 'percent-muted'
 }

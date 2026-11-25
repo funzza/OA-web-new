@@ -3,9 +3,6 @@
  * 规则组管理与规则组人员配置工作台
  * 供 /flow/manage/ruleGroup 独立页面（embedded=false）与 /flow/apply 内嵌规则组面板
  * （embedded=true）共用，对照旧前端：
- * - src/views/flow/manage/ruleGroup/RuleGroupGrid.vue（规则组分页与增删停启）
- * - src/views/flow/manage/ruleGroup/RuleGroupStaffGrid.vue（员工分页/移除/批量移除）
- * - src/views/flow/manage/apply/RuleGroupConfigPanel.vue（内嵌已绑定/未绑定两分支）
  * 虚拟部门管理页签为独立模式独有，由 FlowRuleGroupView.vue 承载（D18 行数门禁拆分）。
  */
 import { computed } from 'vue'
@@ -91,7 +88,7 @@ init()
 
 <template>
   <div class="rule-group-workspace">
-    <!-- 内嵌已绑定规则组提示（旧 RuleGroupConfigPanel.vue:12） -->
+    <!-- 内嵌已绑定规则组提示 -->
     <div v-if="embeddedBound" class="embedded-group-tip">
       规则组：【{{ flowGroupName || '加载中...' }}】
     </div>

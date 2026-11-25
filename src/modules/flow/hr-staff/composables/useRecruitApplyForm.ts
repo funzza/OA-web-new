@@ -1,13 +1,6 @@
 /**
- * 招聘申请表单状态与流程动作编排（T-0048 分片 A）
- * 对照旧前端：src/views/flow/form/human_resource/RecruitApply.vue（1003 行）
- *   - 6 状态与动作栏：:577-601（isH/isFormEdit/isRecall/isOprate/isCancel）、:16-23（按钮显隐）
- *   - 新建态默认值：:628-634
- *   - 详情回填：:922-993（含 requireSex/requireEducation/requireAge/jobCategory 名称映射与项目联动）
- *   - 保存/提交：:844-903（validateForm 拦截 → checkManTask 选人 → save/submit）
- *   - 提交组装：:812-842（recruitExtend + wfBaseMsg + attaches）
- *   - 项目选择：:905-920
- * 依据：AGENTS.md §6（逻辑与视图分离、单文件 ≤ 400 行）、D15、D18
+ * 招聘申请表单状态与流程动作编排
+ * 依据：D15（流程 6 状态量原样承接）、D18（逻辑与视图分离、单文件 ≤ 400 行）
  */
 
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -19,27 +12,26 @@ import {
   submitRecruitApi
 } from '@/api/flow/hr-staff'
 import type { UploadedFileItem } from '@/api/file'
-import type { FlowFieldSchema } from '@/flow/types'
 import {
   applyProjectSelection,
   clearProjectSelection,
   formatDateText,
   type HrStaffProjectItem
 } from '../types'
-import { useHrStaffFlowBase, type HrStaffFormMeta } from './useHrStaffFlowBase'
+import { useHrStaffFlowBase } from './useHrStaffFlowBase'
+import { computeRecruitApplyProgress, normalizeImportanceValue } from './hrStaffProgress'
 import {
-  HR_STAFF_IMPORTANCE_OPTIONS,
-  computeRecruitApplyProgress,
-  normalizeImportanceValue
-} from './hrStaffProgress'
+  RECRUIT_APPLICANT_FIELDS,
+  buildRecruitBaseFields,
+  buildRecruitProjectFields,
+  buildRecruitRequirementFields,
+  createDefaultRecruitForm,
+  type RecruitApplyFormData
+} from './recruitApplyFields'
 import {
   RECRUIT_APPLY_INSTRUCTIONS,
   RECRUIT_APPLY_REQUIRED_RULES,
   RECRUIT_APPLY_SECTIONS,
-  RECRUIT_JOB_CATEGORY_OPTIONS,
-  RECRUIT_REQUIRE_AGE_OPTIONS,
-  RECRUIT_REQUIRE_EDUCATION_OPTIONS,
-  RECRUIT_REQUIRE_SEX_OPTIONS,
   buildRecruitApplyDefaultWfTitle,
   buildRecruitSavePayload,
   extractSavedWfInstId,
@@ -52,83 +44,11 @@ import {
   mergeFormValues
 } from './jobRecruitPure'
 
-/** 招聘申请表单数据（字段严格对照旧 RecruitApply.vue:356-533 的 form 定义） */
-export type RecruitApplyFormData = HrStaffFormMeta & {
-  /** 岗位名称 */
-  postName: string
-  /** 需求人数 */
-  numberNeeded: string
-  /** 期望到岗时间（YYYY-MM-DD，提交时转毫秒时间戳） */
-  expectDate: string
-  /** 性别要求：0 不限 / 1 男 / 2 女 */
-  requireSex: number | string
-  requireSexName: string
-  /** 年龄要求：0 无要求 / 1 有要求 */
-  requireAge: number | string
-  requireAgeName: string
-  /** 年龄下限 */
-  requireAgeMin: string
-  /** 年龄上限 */
-  requireAgeMax: string
-  /** 学历要求：0 不限 / 1 大专及以上 / 2 本科及以上 / 3 硕士及以上 */
-  requireEducation: number | string
-  requireEducationName: string
-  /** 经验要求 */
-  requireExperience: string
-  /** 其他要求 */
-  requireOther: string
-  /** 工作类别：0 合同工 / 1 实习生 */
-  jobCategory: number | string
-  jobCategoryName: string
-  /** 工作地址 */
-  jobAddress: string
-  /** 岗位职责 */
-  jobDuty: string
-  /** 建议薪资 */
-  salaryRecommendations: string
-  projectId: string
-  projectName: string
-}
-
+export type { RecruitApplyFormData }
 export { RECRUIT_APPLY_INSTRUCTIONS }
 
-function createDefaultForm(): RecruitApplyFormData {
-  return {
-    wfTitle: '',
-    importance: '1',
-    isHide: '0',
-    wfId: '',
-    wfInstId: '',
-    nextStaffId: '',
-    applyMan: '',
-    applyManName: '',
-    applyDate: '',
-    orgName: '',
-    postName: '',
-    numberNeeded: '',
-    expectDate: '',
-    requireSex: 0,
-    requireSexName: '',
-    requireAge: 0,
-    requireAgeName: '',
-    requireAgeMin: '',
-    requireAgeMax: '',
-    requireEducation: 0,
-    requireEducationName: '',
-    requireExperience: '',
-    requireOther: '',
-    jobCategory: 0,
-    jobCategoryName: '',
-    jobAddress: '',
-    jobDuty: '',
-    salaryRecommendations: '',
-    projectId: '',
-    projectName: ''
-  }
-}
-
 export function useRecruitApplyForm() {
-  const form = reactive<RecruitApplyFormData>(createDefaultForm())
+  const form = reactive<RecruitApplyFormData>(createDefaultRecruitForm())
 
   const attaches = ref<UploadedFileItem[]>([])
   const projectDialogVisible = ref(false)
@@ -156,7 +76,6 @@ export function useRecruitApplyForm() {
 
   const isFormEdit = computed(() => flowState.value.isFormEdit)
 
-  /** 默认流程标题（旧 RecruitApply.vue:602-604） */
   const defaultWfTitle = computed(() =>
     buildRecruitApplyDefaultWfTitle({
       orgName: form.orgName,
@@ -166,115 +85,12 @@ export function useRecruitApplyForm() {
     })
   )
 
-  const baseFields = computed<FlowFieldSchema[]>(() => [
-    {
-      key: 'wfTitle',
-      label: '流程标题',
-      span: 2,
-      readonly: true,
-      placeholder: defaultWfTitle.value
-    },
-    {
-      key: 'importance',
-      label: '紧急程度',
-      type: 'select',
-      span: 2,
-      options: HR_STAFF_IMPORTANCE_OPTIONS
-    }
-  ])
-
-  const applicantFields = computed<FlowFieldSchema[]>(() => [
-    { key: 'applyManName', label: '申请人', readonly: true },
-    { key: 'orgName', label: '申请部门', readonly: true },
-    { key: 'applyDate', label: '申请日期', readonly: true },
-    { key: 'postName', label: '岗位名称', required: true, placeholder: '请输入岗位名称' },
-    { key: 'numberNeeded', label: '需求人数', required: true, placeholder: '请输入需求人数' },
-    { key: 'expectDate', label: '期望到岗时间', type: 'date', required: true }
-  ])
-
-  const requirementFields = computed<FlowFieldSchema[]>(() => {
-    const fields: FlowFieldSchema[] = [
-      {
-        key: 'requireSex',
-        label: '性别要求',
-        type: 'select',
-        required: true,
-        options: RECRUIT_REQUIRE_SEX_OPTIONS,
-        displayKey: 'requireSexName'
-      },
-      {
-        key: 'requireAge',
-        label: '年龄要求',
-        type: 'select',
-        required: true,
-        options: RECRUIT_REQUIRE_AGE_OPTIONS,
-        displayKey: 'requireAgeName'
-      }
-    ]
-    // 年龄要求为“有要求”时才展示年龄上下限，且仅可编辑态渲染（旧 RecruitApply.vue:131-139 isRequiredAge）
-    if (isFormEdit.value && Number(form.requireAge) === 1) {
-      fields.push({
-        key: 'requireAgeMin',
-        label: '年龄要求区间',
-        span: 2,
-        slotName: 'field-requireAgeRange',
-        placeholder: 'xx岁'
-      })
-    }
-    fields.push(
-      {
-        key: 'requireEducation',
-        label: '学历要求',
-        type: 'select',
-        required: true,
-        options: RECRUIT_REQUIRE_EDUCATION_OPTIONS,
-        displayKey: 'requireEducationName'
-      },
-      { key: 'requireExperience', label: '经验要求', placeholder: '请输入经验要求' },
-      {
-        key: 'requireOther',
-        label: '其他要求',
-        type: 'textarea',
-        span: 2,
-        rows: 2,
-        placeholder: '请输入其他要求'
-      },
-      {
-        key: 'jobCategory',
-        label: '人员类别',
-        type: 'select',
-        required: true,
-        options: RECRUIT_JOB_CATEGORY_OPTIONS,
-        displayKey: 'jobCategoryName'
-      },
-      { key: 'jobAddress', label: '工作地点', required: true, placeholder: '请输入工作地点' },
-      {
-        key: 'jobDuty',
-        label: '岗位职责',
-        type: 'textarea',
-        span: 2,
-        rows: 3,
-        required: true,
-        placeholder: '请输入岗位职责'
-      },
-      {
-        key: 'salaryRecommendations',
-        label: '薪资建议',
-        required: true,
-        placeholder: '包括试用期工资（80%）及转正工资'
-      }
-    )
-    return fields
-  })
-
-  /** 项目关联字段：可编辑态或已关联项目时展示（旧 RecruitApply.vue:76） */
-  const projectFields = computed<FlowFieldSchema[]>(() => {
-    if (!isFormEdit.value && isBlankLike(form.projectId)) return []
-    return [
-      { key: 'projectName', label: '关联项目', span: 2, placeholder: '如与项目相关请选择相应项目' }
-    ]
-  })
-
+  const baseFields = computed(() => buildRecruitBaseFields(defaultWfTitle.value))
+  const applicantFields = computed(() => RECRUIT_APPLICANT_FIELDS)
+  const requirementFields = computed(() =>
+    buildRecruitRequirementFields(isFormEdit.value, form.requireAge)
+  )
+  const projectFields = computed(() => buildRecruitProjectFields(isFormEdit.value, form.projectId))
   const sections = RECRUIT_APPLY_SECTIONS
 
   const progressState = computed(() =>
@@ -288,13 +104,12 @@ export function useRecruitApplyForm() {
   const saveHint = computed(() => progressState.value.saveHint)
 
   function resetFormState() {
-    Object.assign(form, createDefaultForm())
+    Object.assign(form, createDefaultRecruitForm())
     attaches.value = []
     projectDialogVisible.value = false
     resetBaseState()
   }
 
-  /** 详情回填（旧 RecruitApply.vue:922-993） */
   async function loadDetail() {
     const wfInstId = form.wfInstId
     if (!wfInstId || !(Number(wfInstId) > 0)) return
@@ -356,12 +171,10 @@ export function useRecruitApplyForm() {
     projectDialogVisible.value = false
   }
 
-  /** 清空项目关联（旧 RecruitApply.vue:917-920 clearProject） */
   function handleClearProject() {
     clearProjectSelection(form)
   }
 
-  /** 保存/提交前必填校验（旧 RecruitApply.vue:847-853、870-876 的 validateForm 拦截） */
   function validateBeforeSaveOrSubmit(): boolean {
     const message = findRequiredFieldError(form, RECRUIT_APPLY_REQUIRED_RULES)
     if (message) {
@@ -393,7 +206,7 @@ export function useRecruitApplyForm() {
       taskId: routeTaskId.value,
       validate: validateBeforeSaveOrSubmit,
       onSubmit: async (nextStaffId) => {
-        // 旧 selDealManOk（:745-754）先把选中的处理人写回 form.nextStaffId 再提交
+        // 旧 selDealManOk 先把选中的处理人写回 form.nextStaffId 再提交
         if (nextStaffId !== undefined && nextStaffId !== null && nextStaffId !== '') {
           form.nextStaffId = nextStaffId
         }

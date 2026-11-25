@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
  * 分类附件组（投标立项 3 类 / 中标反馈 6 类共用）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - BidProject.vue:173-235（招标公告截图 1 / 招标文件 2 / 清单文件 3）
- * - BidResult.vue:224-393（中标公告 1 / 招标文件 2 / 投标文件 3 / 清单文件 4 / 资格预审文件 5 / 投标参与单位 6）
- * 每组复用 BidAttachUploadSection（按 attachType 打标），删除旧前端逐类重复的上传框模板。
+ * - 投标立项（BidProject.vue）：招标公告截图 attachType=1 / 招标文件 2 / 清单文件 3
+ * - 中标反馈（BidResult.vue）：中标公告 1 / 招标文件 2 / 投标文件 3 / 清单文件 4 / 资格预审文件 5 / 投标参与单位 6
+ * 每组复用 BidAttachUploadSection（按 attachType 打标），统一承载分类上传框列表。
  */
 import { computed } from 'vue'
 import BidAttachUploadSection from './BidAttachUploadSection.vue'

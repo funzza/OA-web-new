@@ -1,8 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentPublicInstance } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../../helpers/platformStubs'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import JobApplyView from '@/modules/flow/hr-staff/views/JobApplyView.vue'
@@ -70,6 +74,7 @@ describe('W3-03 分片 C：人事员工异动类 7 视图 P0/P1/P2 修复与进�
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.restoreAllMocks()
+    setupPlatformTestSpies()
     resetRouteQuery()
     useAuthStore().userInfo = createUser()
 
@@ -147,6 +152,10 @@ describe('W3-03 分片 C：人事员工异动类 7 视图 P0/P1/P2 修复与进�
     })
     vi.spyOn(hrStaffApi, 'getEsignEnableStatusApi').mockResolvedValue(false)
     vi.spyOn(instApi, 'checkManTaskApi').mockResolvedValue(false)
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
   })
 
   describe('P0-1：importance 后端权威枚举契约（1=正常 / 2=重要 / 3=紧急）', () => {

@@ -28,7 +28,7 @@
       @cancel="handleCancel"
       @print="handlePrint"
     >
-      <!-- 额外「提交」按钮：旧 :19 `v-if='editable && isOprate'`，先落库再调度 -->
+      <!-- 额外「提交」按钮：editable && isOprate 时展示，先落库再调度 -->
       <template #action-extra>
         <el-button
           v-if="canDoUpdate"
@@ -83,7 +83,7 @@
           <el-col :xs="24" :sm="12">
             <div class="field-cell">
               <label class="field-label required">履约时间</label>
-              <!-- 旧 :99 为自由文本输入、后端 flow_date 为 String，故保持文本输入 -->
+              <!-- 后端 flow_date 为自由文本 String，保持文本输入 -->
               <el-input
                 v-model="form.flowDate"
                 :readonly="!flowState.isFormEdit"
@@ -323,6 +323,8 @@ defineExpose({ form })
 </script>
 
 <style scoped lang="scss">
+@use '../styles/fin-expense-form.scss';
+
 .performance-of-contract-view {
   width: 100%;
 }
@@ -331,73 +333,8 @@ defineExpose({ form })
   margin-bottom: 4px;
 }
 
-.field-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '*';
-      color: var(--red);
-      margin-right: 4px;
-    }
-  }
-}
-
-.full-width {
-  width: 100%;
-}
-
 .total-cost-input :deep(.el-input__wrapper) {
   background-color: var(--bg);
-}
-
-.sel-project-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  .clickable-input {
-    flex: 1;
-    min-width: 0;
-
-    :deep(.el-input__wrapper),
-    :deep(.el-input__inner) {
-      cursor: pointer;
-    }
-  }
-
-  .project-search-icon {
-    color: var(--muted);
-  }
-}
-
-.ro-val {
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: var(--radius-input);
-  background: var(--surface-2);
-  font-size: var(--font-size-small);
-  line-height: 1.5;
-  color: var(--readonly-text);
-  word-break: break-word;
-
-  &.is-empty {
-    color: var(--muted);
-  }
-}
-
-.instructions-list {
-  margin: 0;
-  padding-left: 20px;
-  line-height: 1.8;
 }
 
 @media print {

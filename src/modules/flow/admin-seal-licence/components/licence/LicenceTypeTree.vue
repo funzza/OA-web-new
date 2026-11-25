@@ -1,6 +1,6 @@
 <template>
   <div class="licence-type-tree">
-    <!-- 搜索框（旧 LicenceTypeTree.vue:5-12） -->
+    <!-- 搜索框 -->
     <div class="tree-search-bar">
       <el-input v-model="searchword" placeholder="证照类型" clearable @keyup.enter="onSearch" />
       <el-button type="primary" @click="onSearch">搜索</el-button>

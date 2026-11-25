@@ -46,13 +46,13 @@ onMounted(() => {
   loadModList()
 })
 
-/** 点击“绘制流程”：带入该行并切换到绘制页签（对齐旧 Index.vue:359-362 onDrawFlow） */
+/** 点击“绘制流程”：带入该行并切换到绘制页签 */
 function handleDrawFlow(row: { modId?: number | string; modName?: string }) {
   drawTarget.value = { modId: row.modId, modName: row.modName }
   activeTab.value = 'draw'
 }
 
-/** 流程绘制保存后回到列表页签（对齐旧 Index.vue:365-368 doProcModFlowSaveAfter） */
+/** 流程绘制保存后回到列表页签 */
 function handleDrawSaved() {
   activeTab.value = 'list'
   drawTarget.value = null

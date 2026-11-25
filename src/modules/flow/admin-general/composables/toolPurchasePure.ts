@@ -1,6 +1,6 @@
 /**
  * 行政物资采购类流程表单纯函数（办公用品领取 + 采购申请，任务卡 T-0050）
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
+ * 对照旧前端：
  * - OfficeToolApply.vue:408-458,463-469,519-537,539-598（详情合并、明细选择合并、删除、载荷、提交校验）
  * - PurchaseApply.vue:483-539,562-567,661-678,680-693（详情合并、明细增改删、载荷、提交校验）
  * - validator.js:88-100,474-476（required / max_length / is_positive / isEmpty 规则语义）
@@ -19,12 +19,13 @@ import type { OfficeToolFormModel, PurchaseFormModel } from '../types'
 import {
   buildPurchaseWfTitle,
   formatDateStr,
+  isEmptyValue,
   isPositiveValue,
   sumAmountFixed2
 } from '../utils/adminGeneralPure'
 
 /* ------------------------------------------------------------------ */
-/* 一、办公用品领取（旧 OfficeToolApply.vue）                            */
+/* 一、办公用品领取（旧 OfficeToolApply.vue） */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -111,7 +112,7 @@ export function buildOfficeToolPayload(
 }
 
 /* ------------------------------------------------------------------ */
-/* 二、采购申请（旧 PurchaseApply.vue）                                  */
+/* 二、采购申请（旧 PurchaseApply.vue） */
 /* ------------------------------------------------------------------ */
 
 /** 采购明细弹窗表单（旧 addForm :329-357） */
@@ -122,13 +123,8 @@ export interface PurchaseItemAddForm {
   account: string | number | null
 }
 
-/** 空值判定（对齐旧 validator.js:474-476 isEmpty，0 与非空串均非空） */
-function isBlankValue(value: unknown): boolean {
-  return value === null || value === undefined || value === ''
-}
-
 /**
- * 采购明细弹窗校验（旧 onEditOk :507-517 + validator.js 规则链复刻）
+ * 采购明细弹窗校验（严格不 trim，复刻旧 validator.js 规则链）
  * 规则与旧 ruleTexts 逐字对应，按字段顺序 × 规则顺序返回首个错误文案，全部通过返回 null：
  * - purchaseName：required → '物品名称不能为空'；max_length(30) → '名称超出范围'
  * - price：max_length(30) → '规格文字超出范围'（选填）
@@ -137,34 +133,34 @@ function isBlankValue(value: unknown): boolean {
  */
 export function validatePurchaseItemAddForm(addForm: PurchaseItemAddForm): string | null {
   const name = addForm.purchaseName
-  if (isBlankValue(name)) return '物品名称不能为空'
+  if (isEmptyValue(name)) return '物品名称不能为空'
   if (String(name).length > 30) return '名称超出范围'
 
   const price = addForm.price
-  if (!isBlankValue(price) && String(price).length > 30) return '规格文字超出范围'
+  if (!isEmptyValue(price) && String(price).length > 30) return '规格文字超出范围'
 
   const num = addForm.num
-  if (isBlankValue(num)) return '数量必须为有效数字'
+  if (isEmptyValue(num)) return '数量必须为有效数字'
   if (!isPositiveValue(num)) return '数量必须为有效数字'
 
   const account = addForm.account
-  if (isBlankValue(account)) return '金额必须为有效数字'
+  if (isEmptyValue(account)) return '金额必须为有效数字'
   if (!isPositiveValue(account)) return '金额必须为有效数字'
 
   return null
 }
 
-/** 采购金额汇总（旧 computed totalMoney :396-403，逐行 Number(account) 累加后 toFixed(2)） */
+/** 采购金额汇总（逐行 Number(account) 累加后 toFixed(2)） */
 export function calcPurchaseTotalMoney(osList: ReadonlyArray<PurchaseItem>): string {
   return sumAmountFixed2(osList, 'account')
 }
 
-/** 是否与项目关联回显（旧 getDetail :499，isProject==1 ? '是' : '否'） */
+/** 是否与项目关联回显（isProject==1 ? '是' : '否'） */
 export function resolveIsProjectName(isProject: unknown): string {
   return String(isProject) === '1' ? '是' : '否'
 }
 
-/** 采购申请流程标题（旧 computed ok() :377-386 生成式，共享 buildPurchaseWfTitle 再导出） */
+/** 采购申请流程标题（复刻旧 computed ok() 生成式，共享 buildPurchaseWfTitle 再导出） */
 export function buildPurchaseTitle(params: {
   userName: string
   isProject: unknown
@@ -210,7 +206,7 @@ export function buildPurchasePayload(
 }
 
 /* ------------------------------------------------------------------ */
-/* 三、详情合并守卫（旧 getDetail 平铺键合并复刻）                        */
+/* 三、详情合并守卫（旧 getDetail 平铺键合并复刻） */
 /* ------------------------------------------------------------------ */
 
 /**

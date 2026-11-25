@@ -68,7 +68,7 @@ export function useUseCachetForm() {
     onNavigateBack: () => router.back()
   })
 
-  /* ---------------- 分支判定与标题（旧 :400-411、:338-360） ---------------- */
+  /* ---------------- 分支判定与标题 ---------------- */
 
   const wfBranch = computed<SealUseWfBranch>(() => resolveSealUseWfBranch(form.wfId))
   const isContractSealWf = computed(() => wfBranch.value === 'contractSeal')
@@ -154,7 +154,7 @@ export function useUseCachetForm() {
     return resolveSealLicenceSaveHint(flowState.value, missingLabels)
   })
 
-  /* ---------------- 初始化与详情回填（旧 :429-497） ---------------- */
+  /* ---------------- 初始化与详情回填 ---------------- */
 
   async function initForm() {
     const instId = route.query.wfInstId
@@ -197,7 +197,7 @@ export function useUseCachetForm() {
     form.projectCode = (project.projectCode as string) || ''
   }
 
-  /* ---------------- 保存 / 提交（旧 :572-692） ---------------- */
+  /* ---------------- 保存 / 提交 ---------------- */
 
   /** 旧 ok 计算在渲染期即回写 wfTitle，此处提交 / 校验前统一按分支重算 */
   function syncWfTitle() {

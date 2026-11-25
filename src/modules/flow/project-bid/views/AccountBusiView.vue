@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 项目开销续户申请流程视图组件
- * 对照旧前端：AccountBusi.vue（963 行）
  * 路由：/flow/accountbusi（meta.skipMenuAuth=true，标题「项目开销续户申请」）
  */
 

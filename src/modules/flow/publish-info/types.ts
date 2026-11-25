@@ -78,7 +78,7 @@ export const PUBLISH_INFO_COMMON_ROUTES: PublishInfoRouteMeta[] = [
   }
 ]
 
-/** 红头文件流程路由元信息（旧 src/router/flow/index.js:300-307） */
+/** 红头文件流程路由元信息 */
 export const RED_HEAD_FILE_ROUTE: PublishInfoRouteMeta = {
   key: 'redheadfile',
   path: 'flow/redheadfile',
@@ -127,13 +127,13 @@ export interface PublishInfoFormModel {
   // 发布范围
   orgs?: PublishInfoOrgItem[]
   receives?: PublishInfoReceiveItem[]
-  /** 已选部门展示串，形如【部门A】【部门B】（NewsContent.vue:850-856） */
+  /** 已选部门展示串，形如【部门A】【部门B】 */
   showSelOrgs?: string
   // 附件（fileInfos 段来源）
   fileInfos?: UploadedFileItem[]
   // 模板选择（infoModId）
   infoModId?: number | string
-  // 红头文件专属字段（RedHeadFile.vue:433-444）
+  // 红头文件专属字段
   wordId?: number | string
   word?: string
   fullWord?: string
@@ -157,7 +157,7 @@ export interface PublishInfoPlatformOption {
   label: string
 }
 
-/** 「存为模板」弹窗模型（NewsContent.vue:357-360 / RedHeadFile.vue:337-340） */
+/** 「存为模板」弹窗模型 */
 export interface PublishInfoModModel {
   modName: string
   modDesc: string

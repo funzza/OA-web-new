@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * 车辆调配申请流程视图组件
- * 对照旧前端：CarSpotting.vue（991 行，基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
+ * 对照旧前端：CarSpotting.vue（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
  * 依据：T-0050 分片 A、src/flow/ 流程表单公共框架（单份字段定义驱动编辑/只读多态）
  * 说明：importance/isHide 旧代码不在 UI 展示，仅随载荷下发；所在地为分公司/项目部时
- * 联动展示子公司下拉/项目选择（旧 :93-155）；无填表说明。
+ * 联动展示子公司下拉/项目选择；无填表说明。
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -56,7 +56,7 @@ const {
 
 const displayWfTitle = computed(() => formatWfTitleDisplay(defWfTitle.value))
 
-/** 流程基础信息（旧 CarSpotting.vue:37-75） */
+/** 流程基础信息 */
 const baseFields = computed<FlowFieldSchema[]>(() => [
   { key: 'wfTitle', label: '流程标题', type: 'text', span: 2, readonly: true },
   { key: 'applyManName', label: '申请人', readonly: true },
@@ -207,7 +207,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               v-model="form.original"
               placeholder="请选择车辆原所在地"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="item in CAR_LOCATION_OPTIONS"
@@ -227,7 +227,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               v-model="form.originalCompany"
               placeholder="请选择车辆原所在分公司"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="item in subCompanyOptions"
@@ -259,7 +259,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               v-model="form.destination"
               placeholder="请选择调配目的地"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="item in CAR_LOCATION_OPTIONS"
@@ -279,7 +279,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               v-model="form.destinationCompany"
               placeholder="请选择调配分公司"
               clearable
-              style="width: 100%"
+              class="oa-w-full"
             >
               <el-option
                 v-for="item in subCompanyOptions"
@@ -312,7 +312,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择交接时间"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
 
@@ -323,7 +323,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择年检时间"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
 
@@ -334,7 +334,7 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
               type="date"
               value-format="YYYY-MM-DD"
               placeholder="请选择保险到期时间"
-              style="width: 100%"
+              class="oa-w-full"
             />
           </template>
         </FlowFieldGrid>
@@ -373,5 +373,9 @@ defineExpose({ form, attaches, defWfTitle, subCompanyOptions, actionController }
   :deep(.el-input__inner) {
     cursor: pointer;
   }
+}
+
+:deep(.oa-w-full.el-date-editor) {
+  --el-date-editor-width: 100%;
 }
 </style>

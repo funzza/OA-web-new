@@ -62,13 +62,15 @@ describe('行政后勤共享纯函数（adminGeneralPure）', () => {
   })
 
   describe('校验助手（复刻旧 validator.js:54,84-95,474-476）', () => {
-    it('isEmptyValue/isRequiredValue：0 与非空串均非空', () => {
+    it('isEmptyValue/isRequiredValue：0、非空串与纯空格串均非空（严格不 trim）', () => {
       expect(isEmptyValue(0)).toBe(false)
       expect(isEmptyValue('0')).toBe(false)
+      expect(isEmptyValue('   ')).toBe(false)
       expect(isEmptyValue('')).toBe(true)
       expect(isEmptyValue(null)).toBe(true)
       expect(isEmptyValue(undefined)).toBe(true)
       expect(isRequiredValue('x')).toBe(true)
+      expect(isRequiredValue('   ')).toBe(true)
       expect(isRequiredValue('')).toBe(false)
       expect(isRequiredValue(null)).toBe(false)
     })

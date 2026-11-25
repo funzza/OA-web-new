@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 环节配置主视图（/flow/tache）
- * 对照旧前端：src/views/flow/manage/tache/Index.vue:1-369
  * 交互口径：查询/重置、添加/编辑弹窗、单行删除与启停、批量删除/启用/停用，
  * 提示文案与接口参数与旧页面保持一致（后端 TfmTache 实体无 memo/seqId）。
  */

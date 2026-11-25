@@ -189,7 +189,9 @@
             class="full-width"
             @select="handleSelectBank"
           />
-          <el-input v-else :model-value="form.accountNumber || '-'" readonly />
+          <div v-else class="readonly-sensitive-value">
+            <OaSensitiveText :value="form.accountNumber" type="bankCard" empty-text="-" />
+          </div>
         </div>
       </el-col>
       <el-col :xs="24" :sm="8">
@@ -228,6 +230,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Search } from '@element-plus/icons-vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { TaxpayerSelectItem, BankAccountItem } from '@/api/flow/reimburse'
 import type { ReimburseFormModel } from '../types'
 import { filterBankAccounts, formatBoolDisplay } from '../utils/reimburseTableHelpers'
@@ -308,121 +311,4 @@ function handleSelectBank(item: BankAccountItem) {
 }
 </script>
 
-<style scoped lang="scss">
-.payment-info-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.form-row {
-  margin-bottom: 4px;
-}
-
-.field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  .field-label {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    font-weight: 500;
-
-    &.required::before {
-      content: '* ';
-      color: var(--red);
-    }
-  }
-}
-
-.full-width {
-  width: 100%;
-}
-
-.font-bold {
-  font-weight: bold;
-}
-
-.sel-project-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.project-picker-input {
-  flex: 1;
-  min-width: 0;
-}
-
-.clickable-input :deep(.el-input__inner) {
-  cursor: pointer;
-}
-
-.readonly-project-value {
-  min-height: 38px;
-  display: flex;
-  align-items: center;
-  padding: 7px 12px;
-  border-radius: var(--radius-input);
-  background: var(--surface-2);
-  font-size: var(--font-size-small);
-  line-height: 1.6;
-  color: var(--readonly-text);
-  word-break: break-word;
-
-  &.is-empty {
-    color: var(--muted);
-  }
-}
-
-.account-error-alert {
-  padding: 8px 12px;
-  background-color: var(--red-light-9);
-  color: var(--red);
-  border: 1px solid var(--red-light-5);
-  border-radius: var(--radius-card);
-  font-weight: bold;
-  font-size: var(--font-size-small);
-}
-
-.print-area {
-  display: none;
-}
-
-.print-summary-grid {
-  display: none;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 8px 0;
-  font-size: var(--font-size-small);
-
-  .print-item {
-    display: flex;
-    min-width: 220px;
-
-    &.w-full {
-      width: 100%;
-    }
-
-    .label {
-      color: var(--muted);
-      min-width: 100px;
-    }
-  }
-}
-
-@media print {
-  .print-area {
-    display: block !important;
-  }
-
-  .print-summary-grid {
-    display: flex !important;
-  }
-}
-
-.highlight-border :deep(.el-input__wrapper) {
-  box-shadow: 0 0 0 1px var(--green) inset;
-}
-</style>
+<style scoped lang="scss" src="./payment-info-section.scss"></style>

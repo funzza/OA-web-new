@@ -202,7 +202,7 @@ const applyFields = computed<FlowFieldSchema[]>(() => [
 const receiverFields = computed<FlowFieldSchema[]>(() => [
   { key: 'receiverEnterprise', label: '接收单位' },
   { key: 'linkMan', label: '联系人' },
-  { key: 'phone', label: '联系电话' },
+  { key: 'phone', label: '联系电话', sensitiveType: 'phone' },
   {
     key: 'remark',
     label: '备注说明',
