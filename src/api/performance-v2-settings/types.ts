@@ -15,7 +15,7 @@
  *
  * 后端响应与请求契约均按显式字段建模；系数一律为十进制字符串，版本号一律为 JSON 整数。
  */
-import type { PeriodIdentity, PeriodDiscoveryData } from '@/modules/performance-shared'
+import type { PeriodIdentity, PeriodDiscoveryData } from '@/types/performance-period'
 
 /** 周期身份：periodType + periodKey 双键唯一确定一个考核周期 */
 export type PeriodRef = PeriodIdentity

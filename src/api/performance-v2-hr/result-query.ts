@@ -24,8 +24,9 @@
  * 调用方直接消费 data（页面解析函数按解包后形状校验，规则不变）。
  */
 import { http, BusinessError } from '@/core/http'
+import { isPositiveInteger } from '@/core/utils/valueGuards'
 import { extractOaFailedResult, type OaFailedResultData } from '@/types/api'
-import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
+import type { PeriodDiscoveryData } from '@/types/performance-period'
 
 /** v2 基址（旧 resultQueryApi.js:19） */
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -160,10 +161,6 @@ export interface PeriodDiscoverEnvelope {
 export interface ResultQueryRefusalError extends Error {
   code: number
   data: OaFailedResultData<string>
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
 }
 
 function refuseResultQueryError(message: string): ResultQueryRefusalError {

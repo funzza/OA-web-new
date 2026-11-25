@@ -6,6 +6,8 @@
  */
 
 :root {
+  color-scheme: light;
+
   /* ================= 品牌与主操作色 ================= */
   --blue: #1668e3;
   --blue-hover: #0f57c8;
@@ -489,45 +491,323 @@
 }
 
 /**
- * ================= 扩展换肤最小覆写契约模板（html[data-theme="..."]） =================
- * 重要约束：
- * 1. 主题属性必须挂载在 <html>（document.documentElement.dataset.theme），严禁挂在 <body>，
- *    否则 element-theme.scss 中声明于 :root:root（特异度 0,2,0）的 --el-* 映射无法继承新值；
- * 2. 通过 useSettingStore().setTheme('<theme>') 切换时，OaChart 与安全水印会自动重绘；
- * 3. 新增深色 / 政务红 / 暖砂等皮肤时，仅需覆写以下约 22 个核心种子令牌即可全站生效，
- *    无需触碰任何业务页面（260+ 视图）：
- *
- * html[data-theme="dark"] {
- *   // 1) 品牌主色种子（4）
- *   --blue: #4d8eff;
- *   --blue-hover: #6aa1ff;
- *   --blue-pale: #172742;
- *   --primary-light-2: #72a7ff;
- *
- *   // 2) 页面与浮层表面（6）
- *   --bg: #0f1726;
- *   --card: #162033;
- *   --bg-overlay: #1c2840;
- *   --surface-2: #1b273d;
- *   --fill-blank: #162033;
- *   --fill: #1f2d45;
- *
- *   // 3) 边框与分割线（3）
- *   --line: #283650;
- *   --line-soft: #212e45;
- *   --line-strong: #374a6b;
- *
- *   // 4) 文本色阶（4）
- *   --text: #e6eefc;
- *   --text-2: #b8c6de;
- *   --muted: #8495b3;
- *   --text-disabled: #556580;
- *
- *   // 5) 遮罩、水印与中性语义（5）
- *   --mask-bg: rgba(15, 23, 38, 0.86);
- *   --dialog-backdrop: rgba(5, 10, 20, 0.62);
- *   --watermark-color: rgba(200, 215, 240, 0.08);
- *   --info: #8a99b2;
- *   --topbar-backdrop: rgba(22, 32, 51, 0.78);
- * }
+ * ================= 第二套企业主题：星夜深色（html[data-theme="dark"]） =================
+ * 约束：
+ * 1. 主题属性挂载于 <html>（document.documentElement.dataset.theme），与 :root:root 特异度映射对齐；
+ * 2. 所有语义浅底、描边、分类色与阴影均采用预计算高对比 hex / rgba，严禁使用 color-mix() 或 @container；
+ * 3. 本块仅覆写已在 :root 声明的令牌，不引入游离变量名；切换时 Element Plus、wangEditor、OaChart 与水印全链路联动。
  */
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* ================= 品牌与主操作色 ================= */
+  --blue: #4d8eff;
+  --blue-hover: #6aa1ff;
+  --blue-pale: #172742;
+  --pale: #172742;
+
+  /* 主操作蓝色阶（暗色模式下 light-3..9 向深蓝底板收敛，dark-2 提亮，避免浅态按钮与标签发白刺眼） */
+  --blue-light-3: #3869bd;
+  --blue-light-5: #2d518f;
+  --blue-light-7: #223a66;
+  --blue-light-8: #1c2f52;
+  --blue-light-9: #172742;
+  --blue-dark-2: #72a7ff;
+
+  --primary-light-2: #72a7ff;
+  --on-primary: #ffffff;
+  --focus-ring: rgba(77, 142, 255, 0.28);
+
+  /* 点睛色与高亮色 */
+  --accent: #22c7bf;
+  --accent-soft: #122e34;
+  --mark-highlight-bg: rgba(34, 199, 191, 0.26);
+
+  /* ================= 表面、背景、填充与分割线 ================= */
+  --bg: #0f1726;
+  --bg-ambient:
+    radial-gradient(1100px 460px at 8% -12%, rgba(77, 142, 255, 0.14), transparent 62%),
+    radial-gradient(900px 420px at 100% -6%, rgba(34, 199, 191, 0.08), transparent 60%), var(--bg);
+  --card: #162033;
+  --bg-overlay: #1c2840;
+  --surface-2: #1b273d;
+  --fill-blank: #162033;
+  --fill: #1f2d45;
+  --fill-light: var(--surface-2);
+  --fill-lighter: #182338;
+  --fill-extra-light: #141e30;
+  --fill-dark: #253552;
+  --fill-darker: #2c3e5e;
+  --mask-bg: rgba(15, 23, 38, 0.86);
+  --mask-bg-extra-light: rgba(15, 23, 38, 0.45);
+  --line: #283650;
+  --line-soft: #212e45;
+  --line-strong: #374a6b;
+  --divider-color: #212e45;
+
+  /* ================= 文本色阶 ================= */
+  --text: #e6eefc;
+  --text-2: #b8c6de;
+  --muted: #8495b3;
+  --text-disabled: #556580;
+
+  /* ================= 语义色：成功 / 警示 / 危险 / 信息 / 印章 / 红头 / 星标 ================= */
+  --green: #2cc89b;
+  --green-light-3: #249b7b;
+  --green-light-5: #1e7361;
+  --green-light-7: #194d46;
+  --green-light-8: #163a39;
+  --green-light-9: #132d2e;
+  --green-dark-2: #52d9b2;
+  --green-soft: #132d2e;
+
+  --warn: #f0a442;
+  --warn-light-3: #b98038;
+  --warn-light-5: #875f31;
+  --warn-light-7: #57402a;
+  --warn-light-8: #3f3126;
+  --warn-light-9: #2e2621;
+  --warn-dark-2: #f6bb6d;
+  --warn-soft: #2e2621;
+  --warn-line: #664928;
+
+  --red: #f0655b;
+  --red-light-3: #b9514d;
+  --red-light-5: #873e41;
+  --red-light-7: #572c35;
+  --red-light-8: #40242f;
+  --red-light-9: #311e29;
+  --red-dark-2: #f68880;
+  --red-soft: #311e29;
+
+  --info: #8a99b2;
+  --info-light-3: #6c7a91;
+  --info-light-5: #525e73;
+  --info-light-7: #3a4557;
+  --info-light-8: #2c3648;
+  --info-light-9: #202b3e;
+  --info-dark-2: #a5b2c7;
+
+  --seal: #ef6358;
+  --seal-soft: #311e29;
+  --seal-line: #6b3137;
+  --seal-muted: #52627c;
+  --redhead: #f26157;
+  --star: #f7b84b;
+
+  --pulse-green-ring: rgba(44, 200, 155, 0.45);
+  --pulse-warn-ring: rgba(240, 164, 66, 0.45);
+  --pulse-ring-clear: rgba(22, 32, 51, 0);
+
+  /* ================= 8 组业务分类色（暗底高可读预计算浅底与描边） ================= */
+  --cat-1: #f0655b;
+  --cat-1-soft: #301f2b;
+  --cat-1-line: #6e353b;
+
+  --cat-2: #22c7bf;
+  --cat-2-soft: #122e35;
+  --cat-2-line: #216368;
+
+  --cat-3: #9c82ff;
+  --cat-3-soft: #242142;
+  --cat-3-line: #4b4182;
+
+  --cat-4: #ec6b9b;
+  --cat-4-soft: #301e33;
+  --cat-4-line: #6e3452;
+
+  --cat-5: #f0a442;
+  --cat-5-soft: #2f2621;
+  --cat-5-line: #6b4c2a;
+
+  --cat-6: #4d8eff;
+  --cat-6-soft: #172742;
+  --cat-6-line: #2d4f8a;
+
+  --cat-7: #35b4e8;
+  --cat-7-soft: #142c3f;
+  --cat-7-line: #255b7a;
+
+  --cat-8: #8d9eb8;
+  --cat-8-soft: #1f2b3f;
+  --cat-8-line: #445570;
+
+  /* ================= 深色层次阴影、水印与横幅 ================= */
+  --shadow-base: 0 1px 2px rgba(2, 6, 15, 0.35), 0 1px 1px rgba(2, 6, 15, 0.24);
+  --shadow-2: 0 2px 6px rgba(2, 6, 15, 0.35), 0 14px 30px -14px rgba(2, 8, 22, 0.65);
+  --shadow-3: 0 28px 64px -20px rgba(2, 6, 18, 0.78), 0 2px 8px rgba(2, 6, 18, 0.42);
+  --shadow-primary: 0 8px 20px -8px rgba(77, 142, 255, 0.55);
+
+  --watermark-color: rgba(200, 215, 240, 0.08);
+
+  --hero-bg: linear-gradient(118deg, #0d2559 0%, #164091 46%, #245ec7 100%);
+  --hero-overlay-gradient: linear-gradient(
+    90deg,
+    rgba(8, 21, 52, 0.94) 0%,
+    rgba(18, 52, 122, 0.62) 48%,
+    rgba(20, 62, 142, 0.14) 100%
+  );
+  --hero-lines-color: rgba(180, 210, 255, 0.14);
+  --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
+
+  /* ================= 侧栏导航（星夜深色侧栏） ================= */
+  --nav: linear-gradient(180deg, var(--card) 0%, var(--bg) 100%);
+  --nav-solid: var(--card);
+  --nav-text: #b8c6de;
+  --nav-strong: #e6eefc;
+  --nav-icon: #8495b3;
+  --nav-brand-sub: #7a8da8;
+  --nav-caption-text: #7a8da8;
+  --nav-brand-border: #212e45;
+  --nav-line: #212e45;
+  --nav-hover-bg: #1e2c45;
+  --nav-active-bg: linear-gradient(90deg, var(--blue-pale) 0%, var(--surface-2) 100%);
+  --nav-active-text: var(--blue);
+  --nav-active-bar: var(--blue);
+  --nav-active-shadow: 0 2px 10px rgba(77, 142, 255, 0.18);
+  --nav-sub-border: #283650;
+  --nav-sub-border-active: var(--blue);
+  --nav-sub-text: #8495b3;
+  --nav-sub-text-hover: var(--blue);
+  --nav-brand-red: #f0655b;
+  --nav-drawer-backdrop: rgba(4, 9, 18, 0.68);
+  --nav-logo-shadow: 0 6px 18px -6px rgba(77, 142, 255, 0.52);
+
+  /* ================= 玻璃顶栏、浮层与分段控件 ================= */
+  --topbar-bg-fallback: var(--card);
+  --topbar-backdrop: rgba(22, 32, 51, 0.78);
+  --topbar-border: rgba(55, 74, 107, 0.65);
+  --topbar-badge-red: #f0655b;
+  --dialog-backdrop: rgba(5, 10, 20, 0.62);
+  --dialog-border: #2c3d5c;
+  --seg-bg: #121b2c;
+  --seg-active: var(--card);
+  --segmented-active-shadow: 0 2px 6px rgba(2, 6, 15, 0.42);
+  --toast-bg: #24334e;
+  --toast-text: #f0f5ff;
+
+  /* ================= 登录页与 BrandBridgeArt 星夜插画 ================= */
+  --login-bg: linear-gradient(135deg, #0a1220 0%, #050911 100%);
+  --login-page-bg: #0c1422;
+  --login-panel-bg: linear-gradient(180deg, #131d30, #0e1625);
+  --login-shadow: 0 32px 72px -28px rgba(2, 6, 18, 0.78);
+
+  --art-sky-1: #0b1833;
+  --art-sky-2: #152b54;
+  --art-sky-3: #28426e;
+  --art-glow: #4d72ad;
+  --art-mtn-1: #162644;
+  --art-mtn-2: #101d36;
+  --art-struct: #081224;
+  --art-cable: rgba(140, 182, 255, 0.34);
+  --art-water-1: #132544;
+  --art-water-2: #091326;
+  --art-road: #07101f;
+  --art-stars-opacity: 1;
+  --art-mask-stop: #162033;
+
+  /* ================= 快捷入口、附件、输入框与只读态 ================= */
+  --badge-hot-bg: #f0655b;
+  --icon-blue-bg: #172742;
+  --icon-green-bg: #132d2e;
+  --icon-green-text: #2cc89b;
+  --icon-indigo-bg: #242142;
+  --icon-indigo-text: #9c82ff;
+  --icon-amber-bg: #2e2621;
+  --icon-amber-text: #f0a442;
+  --empty-icon-bg: #182738;
+  --empty-icon-color: #6b899e;
+  --dot-color: #465b7d;
+
+  --attachment-border: #374a6b;
+  --attachment-bg: #1b273d;
+  --attachment-icon: #7d96ba;
+  --attachment-title: #b8c6de;
+  --attachment-item-icon: #7a9ec9;
+  --attachment-del-color: #d08888;
+  --attachment-del-hover-bg: #311e29;
+
+  --input-readonly-bg: #1b273d;
+  --input-readonly-text: #b8c6de;
+  --input-readonly-border: #283650;
+  --input-border: #30415f;
+  --input-border-hover: #4d8eff;
+  --input-focus-border: #4d8eff;
+  --input-placeholder: #6a7c99;
+
+  /* ================= 表格、树形与流程表单框架 ================= */
+  --table-header-bg: #1b273d;
+  --table-border: #212e45;
+  --table-hover-bg: #1e2c45;
+  --tree-hover-bg: #1e2c45;
+  --tree-selected-bg: #172742;
+  --tree-selected-text: #6aa1ff;
+
+  --status-badge-text: #b8c6de;
+  --status-badge-bg: #1b273d;
+  --status-badge-border: #283650;
+
+  --tabbar-border: #283650;
+  --tabbar-text: #8495b3;
+  --tabbar-active: #4d8eff;
+
+  --section-number: #4d8eff;
+
+  --readonly-text: #e6eefc;
+  --readonly-label: #8495b3;
+  --readonly-focus-outline: #2d4469;
+
+  --form-actionbar-bg-fallback: #162033;
+  --form-actionbar-bg: rgba(22, 32, 51, 0.86);
+  --form-actionbar-border: #283650;
+  --form-actionbar-shadow: 0 -12px 30px -16px rgba(2, 6, 18, 0.65);
+  --action-hint-text: #b8c6de;
+  --action-hint-icon: #8495b3;
+
+  --form-index-title: #e6eefc;
+  --form-index-text: #b8c6de;
+  --form-index-hover-bg: #1b273d;
+  --form-index-active-bg: #172742;
+  --form-index-active-text: #6aa1ff;
+  --form-index-active-sub: #88b5ff;
+  --form-index-note: #8495b3;
+
+  --form-instructions-bg: #18243a;
+  --form-instructions-text: #b8c6de;
+  --form-instructions-icon: #4d8eff;
+  --form-instructions-title: #e6eefc;
+
+  --process-panel-bg: #16243d;
+  --process-panel-border: #273e66;
+  --process-panel-text: #8db5eb;
+  --process-panel-arrow: #4f6c96;
+  --process-empty-text: #6a7c99;
+
+  --field-error-border: #f0655b;
+  --field-error-bg: #311e29;
+  --field-error-text: #f68880;
+
+  --date-range-sep: #6a7c99;
+  --date-endpoint-label: #8495b3;
+  --form-table-border: #2d3e5c;
+
+  /* 绩效小部件、流程图连线与 ECharts 暗底色盘 */
+  --perf-muted-title: #b8c6de;
+  --perf-neutral-text: #8495b3;
+  --perf-empty-icon: #556580;
+  --perf-warning-hint: #f0a442;
+
+  --flow-node-freeed-bg: #1c2840;
+  --flow-node-stroke: #465878;
+  --flow-edge-stroke: #7a8da8;
+  --flow-edge-text: #b8c6de;
+
+  --chart-color-1: #5b9bff;
+  --chart-color-2: #34d399;
+  --chart-color-3: #f5b041;
+  --chart-color-4: #a78bfa;
+  --chart-color-5: #2dd4bf;
+  --chart-color-6: #f87171;
+  --chart-color-7: #f472b6;
+  --chart-color-8: #94a3b8;
+}

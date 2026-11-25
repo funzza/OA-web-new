@@ -42,15 +42,8 @@ export function idempotentOptions(idempotencyKey: string): V2RequestOptions {
   }
 }
 
-/** 正整数判定（旧 objectionHandleApi.js:37-40 等各域同款） */
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-/** 非负整数判定（旧 finalRatingApi.js:69-71） */
-export function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
+/** 正整数 / 非负整数判定（统一复用公共 `@/core/utils/valueGuards`） */
+export { isNonNegativeInteger, isPositiveInteger } from '@/core/utils/valueGuards'
 
 /**
  * 本地前置校验失败错误：对齐旧各 api 文件 invalid*Error 工厂（发请求前抛出，

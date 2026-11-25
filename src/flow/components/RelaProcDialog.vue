@@ -117,7 +117,7 @@ function onConfirm() {
       <el-table
         :data="flowList"
         border
-        style="width: 100%"
+        class="oa-w-full"
         empty-text="没有数据"
         @row-click="onRowClick"
       >

@@ -172,7 +172,7 @@ describe('P1-2：useSubordinateResult 主题切换图表色盘联动', () => {
       '--chart-color-3': 'rgb(131, 132, 133)',
       '--chart-color-4': 'rgb(141, 142, 143)'
     })
-    settingStore.setTheme('moyu')
+    settingStore.setTheme('dark')
     await nextTick()
 
     const nextBarSeries = view.monthlyBarOption.value.series as Array<{

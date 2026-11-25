@@ -72,6 +72,7 @@ declare module 'vue' {
     ElUpload: typeof import('element-plus/es')['ElUpload']
     FeedbackDialog: typeof import('./components/FeedbackDialog/FeedbackDialog.vue')['default']
     OaAttachmentUpload: typeof import('./components/attachment/OaAttachmentUpload.vue')['default']
+    OaBuildProjectSelectDialog: typeof import('./components/project/OaBuildProjectSelectDialog.vue')['default']
     OaChart: typeof import('./components/charts/OaChart.vue')['default']
     OaCheckCardGroup: typeof import('./components/form/OaCheckCardGroup.vue')['default']
     OaDialog: typeof import('./components/dialog/OaDialog.vue')['default']

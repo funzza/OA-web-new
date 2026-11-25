@@ -30,6 +30,8 @@
  */
 
 import { BusinessError, http } from '@/core/http'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+import { isNonblankString, isPeriodIdentity, isPositiveInteger } from '@/core/utils/valueGuards'
 import { isOaFailedResult, type OaFailedResultData } from '@/types/api'
 
 /** V2 基址（与旧 V2_BASE_PATH 一致） */
@@ -159,17 +161,9 @@ export interface EmployeeReplaceExecuteData {
   formStateAfter?: string | null
 }
 
-/** 生成 UUID v4 幂等键（旧 idempotencyKey.js：一条逻辑命令一键，未知结果重放同键） */
+/** 生成 UUID v4 幂等键（委托公共 `@/core/utils/idempotencyKey`：一条逻辑命令一键，未知结果重放同键） */
 export function generateEmployeeReplaceIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  // 旧版浏览器兜底（旧实现原样承接）
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return generateIdempotencyKey()
 }
 
 /** 客户端参数拒绝：数值 code + data.reasonCode（旧 :41-60） */
@@ -178,24 +172,6 @@ function codedApiError(message: string, reasonCode: string): CodedApiError {
   error.code = -1
   error.data = { reasonCode, details: [] }
   return error
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-function isPeriodIdentity(value: unknown): value is ReplacePeriodIdentity {
-  return Boolean(
-    value &&
-    typeof (value as ReplacePeriodIdentity).periodType === 'string' &&
-    (value as ReplacePeriodIdentity).periodType &&
-    typeof (value as ReplacePeriodIdentity).periodKey === 'string' &&
-    (value as ReplacePeriodIdentity).periodKey
-  )
 }
 
 /** 把新层 BusinessError 还原为旧 preserveResultError 的 reject 语义 */

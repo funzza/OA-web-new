@@ -10,6 +10,19 @@
  * `failedResultRecordOf` / `carriesResultBody`。
  */
 
+// 跨层公共值守卫与幂等键重导出（物理实现位于 src/core/utils/，避免 src/api 反向依赖）
+export {
+  isEmptyScalar,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger,
+  trimToEmpty,
+  trimToNull
+} from '@/core/utils/valueGuards'
+export type { PeriodIdentityLike } from '@/core/utils/valueGuards'
+export { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+
 // 旧 performance/shared（V1）
 export * from './performanceStatus'
 export * from './assessmentRule'
@@ -29,6 +42,10 @@ export * from './scorePreview'
 export * from './scoreFormValidation'
 export * from './validation'
 export * from './orgCascaderTree'
+export * from './protocolHelpers'
+export * from './previewAuthority'
+export * from './snapshotDocument'
+export * from './usePreviewExecuteCommand'
 
 // 小部件
 export { default as PerformanceEmptyState } from './components/PerformanceEmptyState.vue'

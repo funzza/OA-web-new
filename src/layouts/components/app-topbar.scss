@@ -161,7 +161,8 @@
   line-height: 1;
 }
 
-.feedback-trigger-btn {
+.feedback-trigger-btn,
+.theme-toggle-btn {
   border-color: var(--line);
   color: var(--muted);
 
@@ -172,7 +173,8 @@
   }
 }
 
-.feedback-icon {
+.feedback-icon,
+.theme-toggle-icon {
   width: 17px;
   height: 17px;
 }
@@ -309,6 +311,7 @@ html[data-shell-titlebar='overlay'] .app-topbar .mobile-menu-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .topbar-breadcrumb,
 html[data-shell-titlebar='overlay'] .app-topbar .topbar-search-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .feedback-trigger-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .theme-toggle-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .message-badge-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .user-trigger {
   -webkit-app-region: no-drag;

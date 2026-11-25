@@ -110,7 +110,7 @@ function onCancel() {
     <div v-loading="loadingActs" class="back-direct-form">
       <div class="form-item">
         <label for="back-to-act"> 回退节点：<span class="required">*</span> </label>
-        <el-select id="back-to-act" v-model="toActInstId" placeholder="请选择" style="width: 100%">
+        <el-select id="back-to-act" v-model="toActInstId" placeholder="请选择" class="oa-w-full">
           <el-option
             v-for="item in actList"
             :key="item.key"

@@ -187,7 +187,7 @@ function updateFieldValue(key: string, value: unknown): void {
           :model-value="getSelectValue(field)"
           :placeholder="field.placeholder || `请选择${field.label}`"
           clearable
-          style="width: 100%"
+          class="oa-w-full"
           @update:model-value="(val: unknown) => updateFieldValue(field.key, val)"
         >
           <el-option
@@ -206,7 +206,7 @@ function updateFieldValue(key: string, value: unknown): void {
           :source="field.dictSource ?? 'sm'"
           :key-code="String(field.dictType || field.keyCode || '')"
           :placeholder="field.placeholder || `请选择${field.label}`"
-          style="width: 100%"
+          class="oa-w-full"
           @update:model-value="(val: unknown) => updateFieldValue(field.key, val)"
         />
 
@@ -218,7 +218,7 @@ function updateFieldValue(key: string, value: unknown): void {
           type="date"
           value-format="YYYY-MM-DD"
           :placeholder="field.placeholder || '选择日期'"
-          style="width: 100%"
+          class="oa-w-full"
           @update:model-value="(val: unknown) => updateFieldValue(field.key, val)"
         />
 

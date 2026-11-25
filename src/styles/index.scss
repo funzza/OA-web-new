@@ -1,5 +1,6 @@
 @use './tokens.scss';
 @use './element-theme.scss';
+@use './wangeditor-theme.scss';
 @use './print.scss';
 
 *,
@@ -40,6 +41,11 @@ a {
 .oa-num {
   font-family: var(--font-family-num);
   font-variant-numeric: tabular-nums;
+}
+
+/* 通用满宽工具类（承接表单控件/表格全宽布局，替代内联 style="width: 100%"） */
+.oa-w-full {
+  width: 100%;
 }
 
 /* ================= 全站统一动效关键帧（仅 transform / opacity） ================= */

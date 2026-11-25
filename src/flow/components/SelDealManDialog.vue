@@ -126,7 +126,7 @@ function onCancel() {
       <div class="filter-bar">
         <div class="filter-item">
           <span class="filter-label">筛选条件</span>
-          <el-select v-model="isOnLine" placeholder="全部" style="width: 120px" @change="onSearch">
+          <el-select v-model="isOnLine" placeholder="全部" class="oa-field-w-xs" @change="onSearch">
             <el-option label="全部" value="" />
             <el-option label="上线" :value="1" />
           </el-select>
@@ -138,7 +138,7 @@ function onCancel() {
             v-model="staffName"
             placeholder="请输入姓名"
             clearable
-            style="width: 160px"
+            class="oa-field-w-sm"
             @keyup.enter="onSearch"
           />
         </div>
@@ -219,6 +219,16 @@ function onCancel() {
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+.oa-field-w-xs {
+  width: 120px;
+  max-width: 100%;
+}
+
+.oa-field-w-sm {
+  width: 160px;
+  max-width: 100%;
 }
 
 .stage-grid {

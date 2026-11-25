@@ -17,8 +17,10 @@
  * 绝不借用 PERF_PROGRESS_READ / PERF_RESULT_QUERY；发布组仅限本人冻结组。
  */
 import { httpClient } from '@/core/http'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+import { isPositiveInteger } from '@/core/utils/valueGuards'
 import type { ApiResult, OaFailedResultData } from '@/types/api'
-import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
+import type { PeriodDiscoveryData } from '@/types/performance-period'
 
 /** 基址（旧 publicationApi.js:44 V2_BASE_PATH） */
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -168,10 +170,6 @@ class PublicationRequestError extends Error {
   }
 }
 
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
 function assertPeriodIdentity(
   period: unknown,
   reasonCode: string,
@@ -189,16 +187,9 @@ function assertPeriodIdentity(
   }
 }
 
-/** 生成 UUID v4 幂等键（旧 src/api/performanceV2/idempotencyKey.js 等价） */
+/** 生成 UUID v4 幂等键（委托公共 `@/core/utils/idempotencyKey`） */
 export function generatePublicationIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return generateIdempotencyKey()
 }
 
 /** 统一取回完整 Result 信封（对齐旧 httpCall.request 成功语义） */

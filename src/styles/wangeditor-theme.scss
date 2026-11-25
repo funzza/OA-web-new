@@ -1,0 +1,44 @@
+/**
+ * wangEditor 5 主题变量全链路映射（T-0084）
+ * 依据：node_modules/@wangeditor/editor/dist/css/style.css 全部 16 项 --w-e-* 自定义属性
+ * 约束：
+ * 1. 使用 :root:root（特异度 0,2,0）压过按需引入 @wangeditor/editor/dist/css/style.css 的 :root, :host（0,1,0）；
+ * 2. 所有右侧 var(--xxx) 均来自 src/styles/tokens.scss 的 :root 语义令牌，严禁硬编码色值，
+ *    切换 html[data-theme="dark"] 时自动重算生效，兼容 Chrome/Edge 新版与 360 极速模式。
+ */
+
+:root:root {
+  /* 编辑区底色、正文、边框、占位符、弱底色、选中态与拖拽手柄 */
+  --w-e-textarea-bg-color: var(--fill-blank);
+  --w-e-textarea-color: var(--text);
+  --w-e-textarea-border-color: var(--line);
+  --w-e-textarea-slight-border-color: var(--line-soft);
+  --w-e-textarea-slight-color: var(--muted);
+  --w-e-textarea-slight-bg-color: var(--surface-2);
+  --w-e-textarea-selected-border-color: var(--blue-light-5);
+  --w-e-textarea-handler-bg-color: var(--blue);
+
+  /* 工具栏前景、底色、激活态、禁用态与分割边框 */
+  --w-e-toolbar-color: var(--text-2);
+  --w-e-toolbar-bg-color: var(--surface-2);
+  --w-e-toolbar-active-color: var(--blue);
+  --w-e-toolbar-active-bg-color: var(--blue-pale);
+  --w-e-toolbar-disabled-color: var(--text-disabled);
+  --w-e-toolbar-border-color: var(--line);
+
+  /* 弹窗按钮底色与边框 */
+  --w-e-modal-button-bg-color: var(--fill);
+  --w-e-modal-button-border-color: var(--line-strong);
+}
+
+/* 弹层阴影与暗底代码块去白色文字投影（全部走设计令牌） */
+.w-e-drop-panel,
+.w-e-select-list,
+.w-e-modal,
+.w-e-bar-item-group .w-e-bar-item-menus-container {
+  box-shadow: var(--shadow-2);
+}
+
+.w-e-text-container [data-slate-editor] pre > code {
+  text-shadow: none;
+}

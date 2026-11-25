@@ -16,7 +16,8 @@
  */
 
 import { http } from '@/core/http'
-import type { PeriodDiscoveryData } from '@/modules/performance-shared'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+import type { PeriodDiscoveryData } from '@/types/performance-period'
 
 /** V2 周期身份（periodType: MONTHLY/QUARTERLY...，periodKey: 2026-10 等） */
 export interface V2PeriodIdentity {
@@ -140,17 +141,10 @@ export function updateV2Settings(
 
 /**
  * UUID v4 幂等键生成（一个逻辑命令一枚，未知结果重放复用同键；
- * 对照旧 performanceV2/idempotencyKey.js:10-20，crypto.randomUUID 不可用时回退随机模板）。
+ * 委托公共 `@/core/utils/idempotencyKey`）。
  */
 export function generateV2IdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID()
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return generateIdempotencyKey()
 }
 
 /**

@@ -17,6 +17,7 @@
  * 为不可用态（fail closed），绝不回退到可配置项、路由周期或本地推算月份。
  * HISTORY/CONFIG/COMPAT 保持各自显式的历史读取与配置选择规则。
  */
+import { isNonblankString, isPeriodIdentity, trimToEmpty } from '@/core/utils/valueGuards'
 import { PERIOD_ENTRY_CLASS } from './periodDiscoveryEntryClass'
 import type {
   DiscoveredPeriod,
@@ -24,6 +25,8 @@ import type {
   PeriodDiscoveryData,
   PeriodIdentity
 } from './periodDiscoveryTypes'
+
+export { isPeriodIdentity } from '@/core/utils/valueGuards'
 
 /**
  * 周期发现与周期读取请求上限。停滞请求绝不能让页面 spinner 无限旋转：
@@ -123,17 +126,6 @@ function invalidDiscoveryResponse(message: string): Error {
   return error
 }
 
-function isPeriodIdentity(value: unknown): value is PeriodIdentity {
-  return Boolean(
-    value &&
-    typeof value === 'object' &&
-    typeof (value as PeriodIdentity).periodType === 'string' &&
-    (value as PeriodIdentity).periodType &&
-    typeof (value as PeriodIdentity).periodKey === 'string' &&
-    (value as PeriodIdentity).periodKey
-  )
-}
-
 export function findDiscoveredPeriod(items: unknown, candidate: unknown): DiscoveredPeriod | null {
   if (!Array.isArray(items) || !isPeriodIdentity(candidate)) return null
   return (
@@ -151,6 +143,20 @@ export function pinnedHandlingPeriod(periodDiscovery: unknown): PeriodIdentity |
   const pin = periodDiscovery && (periodDiscovery as { handlingPeriod?: unknown }).handlingPeriod
   if (!isPeriodIdentity(pin)) return null
   return { periodType: pin.periodType, periodKey: pin.periodKey }
+}
+
+const PERIOD_TYPE_LABELS: Readonly<Record<string, string>> = {
+  MONTHLY: '月度',
+  QUARTERLY: '季度',
+  ANNUAL: '年度'
+}
+
+/** `formatPeriodSuffixLabel` 格式化选项 */
+export interface FormatPeriodSuffixOptions {
+  /** 是否使用全角括号 `（月度）`（默认半角 ` (月度)`） */
+  fullWidthParens?: boolean
+  /** 周期为空或缺失 `periodKey` 时的兜底文案（默认 `''`） */
+  fallback?: string
 }
 
 /**
@@ -172,6 +178,51 @@ export function formatHandlingPeriodLabel(period: unknown): string {
   const label = (period as DiscoveredPeriod).label
   if (typeof label === 'string' && label) return label
   return period.periodKey
+}
+
+/**
+ * 后缀括号式周期展示标签（收敛 11 处模块局部实现，根治空周期 `"undefined"` 错显）：
+ * - 优先使用非空非空白服务端 `label`（防御 Jackson `null -> ""`）；
+ * - 缺失 `periodKey` 返回 `options?.fallback ?? ''`；
+ * - 已知类型（`MONTHLY`/`QUARTERLY`/`ANNUAL`）拼半角 `2026-08 (月度)` 或全角 `2026-08（月度）`；
+ * - 未知 `periodType` 原样回退 `periodKey`。
+ */
+export function formatPeriodSuffixLabel(
+  period: unknown,
+  options?: FormatPeriodSuffixOptions
+): string {
+  const fallback = options?.fallback ?? ''
+  if (period === null || typeof period !== 'object' || Array.isArray(period)) {
+    return fallback
+  }
+  const label: unknown = Reflect.get(period, 'label')
+  if (isNonblankString(label)) {
+    return label
+  }
+  const key = trimToEmpty(Reflect.get(period, 'periodKey'))
+  if (!key) {
+    return fallback
+  }
+  const rawType = trimToEmpty(Reflect.get(period, 'periodType'))
+  const typeLabel = PERIOD_TYPE_LABELS[rawType]
+  if (!typeLabel) {
+    return key
+  }
+  return options?.fullWidthParens ? `${key}（${typeLabel}）` : `${key} (${typeLabel})`
+}
+
+/**
+ * 前缀空格式周期展示标签（收敛设置域 4 处实现，如 `"月度 2026-08"` / `"季度 2026-Q3"` / `"年度 2026"`）：
+ * 周期身份残缺（含 Jackson `""`）时返回 `fallback`（默认 `''`），绝不输出 `"undefined"`。
+ */
+export function formatPeriodPrefixLabel(period: unknown, fallback = ''): string {
+  if (!isPeriodIdentity(period)) {
+    return fallback
+  }
+  const rawType = period.periodType.trim()
+  const key = period.periodKey.trim()
+  const typeLabel = PERIOD_TYPE_LABELS[rawType] ?? rawType
+  return `${typeLabel} ${key}`
 }
 
 /** 配置期的日历短语（不称其为考核）。非法月份与未知形状返回 ''。 */
@@ -364,11 +415,14 @@ export function isPeriodConfigWritable(item: unknown): boolean {
   return record.periodStatus === 'DRAFT' || record.periodStatus === 'PREFLIGHTED'
 }
 
-/** 旧 default 汇总导出对象（旧 :385-402，保形） */
+/** 旧 default 汇总导出对象（旧 :385-402，保形并同步挂载新共享函数） */
 export const periodDiscovery = {
+  isPeriodIdentity,
   findDiscoveredPeriod,
   pinnedHandlingPeriod,
   formatHandlingPeriodLabel,
+  formatPeriodSuffixLabel,
+  formatPeriodPrefixLabel,
   assessmentPeriodForConfig,
   formatConfigServiceHint,
   resolveHandlingPeriod,

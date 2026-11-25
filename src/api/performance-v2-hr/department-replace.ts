@@ -28,6 +28,8 @@
  */
 import { BusinessError, httpClient } from '@/core/http'
 import type { OaRequestConfig } from '@/core/http'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+import { isNonblankString, isPositiveInteger } from '@/core/utils/valueGuards'
 import { isOaFailedResult, type ApiResult, type OaFailedResultData } from '@/types/api'
 
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -178,27 +180,12 @@ export interface DepartmentReplaceExecuteData {
   stageState?: string | null
 }
 
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
 /**
- * 生成 UUID v4 幂等键（旧 idempotencyKey.js:10-21 原样承接）。
+ * 生成 UUID v4 幂等键（委托公共 `@/core/utils/idempotencyKey`）。
  * 一条逻辑命令一把键；结果未知重放复用同一把键（页面层保留）。
  */
 export function generateDepartmentReplaceIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return generateIdempotencyKey()
 }
 
 /**

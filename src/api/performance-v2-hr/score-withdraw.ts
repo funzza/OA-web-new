@@ -22,8 +22,10 @@
 
 import { BusinessError, http } from '@/core/http'
 import type { OaRequestConfig } from '@/core/http'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+import { isPositiveInteger } from '@/core/utils/valueGuards'
 import { isOaFailedResult, type OaFailedResultData } from '@/types/api'
-import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
+import type { PeriodDiscoveryData } from '@/types/performance-period'
 
 const V2_BASE_PATH = '/performance/appraisal/v2'
 
@@ -190,10 +192,6 @@ export interface UnknownWithdrawCommand {
   key: string
 }
 
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
 /** 客户端选择器拒绝（旧 scoreWithdrawApi.js:33-38 的 Result 形状：code -1 + data.reasonCode） */
 function selectorInvalidError(message?: string): Error {
   const error = new Error(
@@ -235,19 +233,11 @@ async function requestPreserving<T>(config: OaRequestConfig): Promise<T> {
 }
 
 /**
- * 生成本页幂等键（UUIDv4，旧 src/api/performanceV2/idempotencyKey.js:10-21 原样承接）。
+ * 生成本页幂等键（委托公共 `@/core/utils/idempotencyKey`）。
  * 一个逻辑撤回命令一个键：执行前生成，传输结果未知时保留同键重放。
  */
 export function generateScoreWithdrawIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID()
-  }
-  // 旧浏览器兜底（旧实现同款）
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (ch) {
-    const r = (Math.random() * 16) | 0
-    const v = ch === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return generateIdempotencyKey()
 }
 
 /**

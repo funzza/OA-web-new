@@ -23,8 +23,10 @@
  * （原始 Result 挂在 .raw），本文件在出口处还原旧形状。
  */
 import { BusinessError, httpClient, type OaRequestConfig } from '@/core/http'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
+import { isPositiveInteger } from '@/core/utils/valueGuards'
 import { isOaFailedResult, type ApiResult, type OaFailedResultData } from '@/types/api'
-import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
+import type { PeriodDiscoveryData } from '@/types/performance-period'
 
 /** 绩效 V2 基址（旧 progressApi.js:40 V2_BASE_PATH） */
 const V2_BASE_PATH = '/performance/appraisal/v2'
@@ -203,12 +205,6 @@ function invalidFilterError(message: string): ProgressClientRefusalError {
 /** 催办参数非法拒绝（旧 progressApi.js:97-103 invalidReminderError） */
 function invalidReminderError(message: string, code: string): ProgressClientRefusalError {
   return refusalError('ReminderDispatchError', message, code)
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isFinite(value) && Math.floor(value) === value && value > 0
-  )
 }
 
 /** 是否六种规范 PENDING_* 事件类型之一（旧 progressApi.js:105-107） */
@@ -448,17 +444,9 @@ export function dispatchReminder(
 }
 
 /**
- * 幂等键生成（移植旧 src/api/performanceV2/idempotencyKey.js:10-21）：
- * crypto.randomUUID 优先，兜底 Math.random UUIDv4。一个逻辑命令一个键，
- * 未知传输结果重放复用同一键。公共层暂无共享实现，先随本 api 文件交付。
+ * 幂等键生成（委托公共 `@/core/utils/idempotencyKey`）。
+ * 一个逻辑命令一个键，未知传输结果重放复用同一键。
  */
 export function generateProgressIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID()
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return generateIdempotencyKey()
 }

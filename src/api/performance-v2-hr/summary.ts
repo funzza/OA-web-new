@@ -14,8 +14,9 @@
  * 本页从不使用 legacy POST /exports 任务管线，也不在 URL 拼 token。
  */
 import { BusinessError, downloadBlob, getHttpHooks, httpClient, saveBlobAsFile } from '@/core/http'
+import { isPositiveInteger } from '@/core/utils/valueGuards'
 import { isOaFailedResult, type ApiResult, type OaFailedResultData } from '@/types/api'
-import type { PeriodDiscoveryData } from '@/modules/performance-shared/periodDiscoveryTypes'
+import type { PeriodDiscoveryData } from '@/types/performance-period'
 
 const V2_BASE_PATH = '/performance/appraisal/v2'
 
@@ -92,10 +93,6 @@ interface PreservedResultShape {
   code?: unknown
   message?: unknown
   data?: { reasonCode?: unknown; details?: unknown; blockers?: unknown } | null
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
 }
 
 /** 客户端拒绝错误：与旧实现一致携带 code=-1 与 data.reasonCode（旧 :32-37,:129-135） */
