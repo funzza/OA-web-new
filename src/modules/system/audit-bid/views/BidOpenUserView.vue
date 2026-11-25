@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * 开标人员管理主视图（T-0017，/system/bidopen）
- * 对照旧前端：src/views/system/bid_open_user/BidOpen.vue:1-429
- * 删除后统一回第 1 页（对齐旧 BidOpen.vue:324-325,377）
+ * 开标人员管理主视图（/system/bidopen）
+ * 删除后统一回第 1 页
  */
 import { onMounted, reactive, ref } from 'vue'
 import { Delete, Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { pageBidOpenManApi, removeBidOpenManApi, type BidOpenManItem } from '@/api/system/auditBid'
 import {
@@ -19,7 +19,7 @@ import {
 import { DEFAULT_BID_OPEN_QUERY, IS_HEAD_ORG_FILTER_OPTIONS } from '../types'
 import BidOpenStaffDialog from '../components/BidOpenStaffDialog.vue'
 
-/** 查询参数（对齐旧 BidOpen.vue:163-166,246-266） */
+/** 查询参数 */
 const query = reactive({ ...DEFAULT_BID_OPEN_QUERY })
 
 const loading = ref(false)
@@ -74,7 +74,7 @@ function handleSaved() {
   void loadData()
 }
 
-/** 单行删除（对齐旧 BidOpen.vue:287-291,372-380；LI-086：一律以主键 seqId 为删除标识） */
+/** 单行删除（LI-086：一律以主键 seqId 为删除标识） */
 async function handleDelete(row: BidOpenManItem) {
   const item = row
   try {
@@ -92,7 +92,7 @@ async function handleDelete(row: BidOpenManItem) {
   void loadData()
 }
 
-/** 批量删除（对齐旧 BidOpen.vue:297-334） */
+/** 批量删除 */
 async function handleBatchDelete() {
   const check = checkBidOpenBatchOption(selectedRows.value)
   if (!check.isOk) {
@@ -184,7 +184,11 @@ onMounted(() => {
         </template>
       </el-table-column>
       <el-table-column prop="orgName" label="部门" min-width="160" show-overflow-tooltip />
-      <el-table-column prop="mobile" label="手机号" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="mobile" label="手机号" min-width="150">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.mobile" type="phone" />
+        </template>
+      </el-table-column>
       <el-table-column label="操作" min-width="100" fixed="right">
         <template #default="{ row }">
           <div class="row-actions">

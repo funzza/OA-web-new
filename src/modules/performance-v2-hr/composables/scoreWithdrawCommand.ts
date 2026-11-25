@@ -24,6 +24,7 @@ import type {
   ScoreWithdrawPreviewBody,
   ScoreWithdrawScope
 } from '@/api/performance-v2-hr/score-withdraw'
+import { codedError } from '@/modules/performance-shared'
 import {
   SCORE_WITHDRAW_SCOPES,
   extractPreviewAuthorityRef,
@@ -34,11 +35,7 @@ import {
   isValidScope,
   trimNonblank
 } from './scoreWithdrawModel'
-import type {
-  ParsedScoreWithdrawPreview,
-  ParsedWithdrawalTarget,
-  ScoreWithdrawModelError
-} from './scoreWithdrawModel'
+import type { ParsedScoreWithdrawPreview, ParsedWithdrawalTarget } from './scoreWithdrawModel'
 
 /** 预览/执行 selector 入参：正整数 id、判别式对象或 null（staffId/evaluatorId 显式拒绝） */
 export type WithdrawSelectorInput =
@@ -51,12 +48,6 @@ export type WithdrawSelectorInput =
       evaluatorId?: number
     }
   | null
-
-function codedError(code: string, message: string): ScoreWithdrawModelError {
-  const error = new Error(message) as ScoreWithdrawModelError
-  error.code = code
-  return error
-}
 
 /** 预览绑定上下文（周期 + 候选 + commandDraft 的冻结快照） */
 export interface PreviewRequestContext {

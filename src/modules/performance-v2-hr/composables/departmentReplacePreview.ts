@@ -6,6 +6,7 @@
  * 影响摘要只从预览事实（affectedCount / affectedOpenItems /
  * frozenTargetSet）推导，绝不数前端表格；技术字段保留在 preview 本体。
  */
+import { isNonNegativeInteger, isPositiveInteger } from '@/modules/performance-shared'
 import type { DepartmentReplacePreview } from './departmentReplaceModel'
 
 /** 预览主展示视图（旧 buildDepartmentReplacePreviewView :561-572） */
@@ -31,14 +32,6 @@ export function displayBusinessName(name: unknown): string {
   if (typeof name !== 'string') return '未知'
   const trimmed = name.trim()
   return trimmed ? trimmed : '未知'
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
 }
 
 interface DepartmentOrgIdCarrier {

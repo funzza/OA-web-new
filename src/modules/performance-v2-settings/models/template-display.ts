@@ -6,16 +6,14 @@
  * （:892-905）、审计人与时间（:906-913）、关联员工三态视图（:954-978）。
  * 供视图与组件共用，避免组件反向依赖 composable 的完整状态面。
  */
+import { formatPeriodSuffixLabel } from '@/modules/performance-shared'
 import { isPresentValue } from './valueGuards'
 
-/** 周期展示文案（旧 :886-891；TemplateDetail.vue:262-267 同形） */
+/** 周期展示文案（委托共享 formatPeriodSuffixLabel） */
 export function formatPeriodLabel(
   period: { periodType?: string | null; periodKey?: string | null } | null | undefined
 ): string {
-  if (!period) return ''
-  if (period.periodType === 'MONTHLY') return period.periodKey + ' (月度)'
-  if (period.periodType === 'QUARTERLY') return period.periodKey + ' (季度)'
-  return period.periodKey || ''
+  return formatPeriodSuffixLabel(period)
 }
 
 /** 模板状态 tag 类型（旧 :892-895） */

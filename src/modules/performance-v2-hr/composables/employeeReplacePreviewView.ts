@@ -11,30 +11,21 @@
  *   缺名行显示 未知，绝不用 id 充当姓名。
  */
 
+import {
+  extractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger
+} from '@/modules/performance-shared'
 import type { EmployeeEvaluatorSnapshot, ReplacePreview } from './employeeReplaceModel'
 
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-export function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-export function isPeriodIdentity(
-  value: unknown
-): value is { periodType: string; periodKey: string } {
-  return Boolean(
-    value &&
-    typeof (value as { periodType?: unknown }).periodType === 'string' &&
-    (value as { periodType: string }).periodType &&
-    typeof (value as { periodKey?: unknown }).periodKey === 'string' &&
-    (value as { periodKey: string }).periodKey
-  )
-}
-
-export function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
+export {
+  extractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger
 }
 
 export function trimNonblank(value: unknown): string {
@@ -42,24 +33,7 @@ export function trimNonblank(value: unknown): string {
   return String(value).trim()
 }
 
-/** 读取预览授权 ref（字符串或 {ref} 两种投影，旧 :123-132） */
-export function extractPreviewAuthorityRef(preview: unknown): string | null {
-  const record = preview as { previewAuthority?: unknown } | null
-  if (!record) return null
-  const auth = record.previewAuthority
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  if (
-    auth &&
-    typeof auth === 'object' &&
-    typeof (auth as { ref?: unknown }).ref === 'string' &&
-    (auth as { ref: string }).ref.trim()
-  ) {
-    return (auth as { ref: string }).ref.trim()
-  }
-  return null
-}
-
-/** reason 非空判定（trim 后非空，旧 :182-184） */
+/** reason 非空判定（trim 后非空） */
 export function isReplaceReasonPresent(reason: unknown): boolean {
   return trimNonblank(reason).length > 0
 }

@@ -200,9 +200,9 @@ describe('W3-10B P1-3 ResultQueryView：空态隐藏分页与翻页契约', () =
     return wrapper
   }
 
-  it('模板分页容器带 v-if="listTotal > 0"，空结果时不渲染分页与「共 0 条」', async () => {
-    const source = readModuleFile('views/ResultQueryView.vue')
-    expect(source).toContain('<div v-if="listTotal > 0" class="pager-bar">')
+  it('模板分页容器带 v-if="total > 0"，空结果时不渲染分页与「共 0 条」', async () => {
+    const source = readModuleFile('components/ResultQueryTable.vue')
+    expect(source).toContain('<div v-if="total > 0" class="pager-bar">')
 
     vi.spyOn(resultQueryApi, 'discoverResultQueryPeriodsApi').mockResolvedValue({
       data: DISCOVER_DATA
@@ -263,9 +263,9 @@ describe('W3-10B P1-3 SummaryView：空态隐藏分页与翻页契约', () => {
     return wrapper
   }
 
-  it('模板分页容器带 v-if="listState.listTotal > 0"，空结果时不渲染分页与「共 0 条」', async () => {
-    const source = readModuleFile('views/SummaryView.vue')
-    expect(source).toContain('<div v-if="listState.listTotal > 0" class="pager-bar">')
+  it('模板分页容器带 v-if="total > 0"，空结果时不渲染分页与「共 0 条」', async () => {
+    const source = readModuleFile('components/SummaryResultTable.vue')
+    expect(source).toContain('<div v-if="total > 0" class="pager-bar">')
 
     vi.spyOn(summaryApi, 'discoverPeriods').mockResolvedValue({
       code: 0,

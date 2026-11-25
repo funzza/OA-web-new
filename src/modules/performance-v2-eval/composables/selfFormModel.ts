@@ -10,14 +10,16 @@
  * form.version 是唯一 expectedVersion 来源；templateVersion 是不可变快照
  * 引用，绝不挪用作 expectedVersion。总分、等级、系数绝不在此计算或提交。
  */
-import {
-  collectBusinessWidgets,
-  isCompleteDocument,
-  normalizeVFormDocument,
-  omitUnboundRuntimeInputs
-} from '@/flow/dynamic-form'
+import { collectBusinessWidgets } from '@/flow/dynamic-form'
 import type { VFormDocument, VFormWidget } from '@/flow/dynamic-form'
-import { isFrozenError, reasonOf } from '@/modules/performance-shared'
+import {
+  KPI_ADJUSTMENT_SCHEMA,
+  displayOrDash as sharedDisplayOrDash,
+  isFrozenError,
+  parseSnapshotDocument as sharedParseSnapshotDocument,
+  prepareSnapshotRuntimeDocument,
+  reasonOf
+} from '@/modules/performance-shared'
 import type {
   PerfFormPrimitive,
   PerfFormValueMap,
@@ -46,8 +48,7 @@ export const SELF_FORM_STATES = {
 export const SELF_FORM_READ_UNAVAILABLE_MESSAGE =
   '本期考核暂不可办理。请刷新重试；若仍失败，请由人资核查本期启用配置。'
 
-/** KPI_ADJUSTMENT_V1 schema 标记（旧 :29） */
-export const KPI_ADJUSTMENT_SCHEMA = 'KPI_ADJUSTMENT_V1'
+export { KPI_ADJUSTMENT_SCHEMA }
 
 const SELF_SCORE_KEY = /^self_kpi_\d+_score$/
 const SELF_COMPLETION_KEY = /^self_kpi_\d+_completion$/
@@ -59,26 +60,9 @@ const SELF_FIXED_EDITABLE: Record<string, boolean> = {
   self_deduction_reason: true
 }
 
-/** 解析不可变快照文档：接受 JSON 字符串或已解析对象；双校验失败返回 null（旧 :66-81） */
+/** 解析不可变快照文档（委托共享 snapshotDocument）：接受 JSON 字符串或已解析对象；双校验失败返回 null */
 export function parseSnapshotDocument(raw: unknown): VFormDocument | null {
-  let documentJson: unknown = raw
-  if (typeof raw === 'string') {
-    try {
-      documentJson = JSON.parse(raw)
-    } catch {
-      return null
-    }
-  }
-  if (!isCompleteDocument(documentJson)) return null
-  const parsed = documentJson as VFormDocument
-  if (
-    !parsed.formConfig ||
-    (parsed.formConfig as { performanceTemplateSchema?: unknown }).performanceTemplateSchema !==
-      KPI_ADJUSTMENT_SCHEMA
-  ) {
-    return null
-  }
-  return parsed
+  return sharedParseSnapshotDocument(raw, KPI_ADJUSTMENT_SCHEMA) as VFormDocument | null
 }
 
 /** options.name 是员工自助可编辑绑定时为 true（旧 :84-88） */
@@ -109,39 +93,14 @@ export function collectSelfScoreKeys(documentJson: VFormDocument | null): string
   return keys
 }
 
-function walkWidgets(node: unknown, visit: (widget: VFormWidget) => void): void {
-  if (!node) return
-  if (Array.isArray(node)) {
-    node.forEach((item) => walkWidgets(item, visit))
-    return
-  }
-  if (typeof node !== 'object') return
-  const record = node as VFormWidget
-  if (record.type && record.options) visit(record)
-  Object.keys(record).forEach((key) => {
-    if (key === 'options') return
-    walkWidgets(record[key as keyof VFormWidget], visit)
-  })
-}
-
 /**
- * 克隆快照文档并禁用全部非自助 widget；权威快照对象绝不被修改（旧 :129-139）。
- * normalizeVFormDocument 已补齐缺失 vendored 元数据并克隆，omitUnboundRuntimeInputs
- * 再剔除未绑定输入，最后逐 widget 按白名单置 options.disabled。
+ * 克隆快照文档并禁用全部非自助 widget；权威快照对象绝不被修改。
  */
 export function prepareRuntimeDocument(
   documentJson: VFormDocument,
   readOnly: boolean
 ): VFormDocument {
-  const clone = omitUnboundRuntimeInputs(normalizeVFormDocument(documentJson))
-  walkWidgets(clone, (widget) => {
-    const name = widget.options && widget.options.name
-    if (!widget.options) widget.options = {}
-    if (readOnly || !isSelfEditableBinding(name)) {
-      widget.options.disabled = true
-    }
-  })
-  return clone
+  return prepareSnapshotRuntimeDocument(documentJson, isSelfEditableBinding, readOnly)
 }
 
 function integerOrEmpty(value: unknown): PerfFormPrimitive {
@@ -156,13 +115,9 @@ function textOrEmpty(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-/** 服务端值缺失（含 Jackson2Object 将 null 序列化出的 ""）时总分行显示的中性标记（旧 :150-152） */
+/** 服务端值缺失（含 Jackson2Object 将 null 序列化出的 ""）时总分行显示的中性标记 */
 function displayOrDash(value: unknown): PerfFormPrimitive {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
-    return value
-  }
-  return String(value)
+  return sharedDisplayOrDash(value, '—')
 }
 
 function toScoreNumberOrNull(value: unknown): number | null {

@@ -68,7 +68,7 @@
         </div>
       </template>
     </div>
-    <div style="margin-top: 12px">
+    <div class="dialog-section-md">
       <el-input
         :model-value="reason"
         type="textarea"
@@ -78,7 +78,7 @@
         @update:model-value="onReasonInput"
       ></el-input>
     </div>
-    <div style="margin-top: 12px">
+    <div class="dialog-section-md">
       <el-checkbox
         :model-value="confirmed"
         :disabled="loading || !!previewError"
@@ -163,6 +163,9 @@ function onConfirmedChange(value: boolean | string | number): void {
 </script>
 
 <style scoped>
+.dialog-section-md {
+  margin-top: 12px;
+}
 .push-target-line {
   margin: 0 0 10px;
   color: var(--el-text-color-regular);

@@ -45,10 +45,9 @@ export interface FileAccessRequestParams {
   accessType?: number // 1: 下载, 0/2: 预览 (默认为 1)
 }
 
-/** 在线预览入参（对齐旧 util.js:535 与 LI-054）；token 为可选忽略过渡字段（后端不读取，T-0087 删参） */
+/** 在线预览入参（对齐旧 util.js:535 与 LI-054；T-0087 已彻底移除废弃 token 过渡字段） */
 export interface OnlinePreviewParams {
   fileId: number | string
-  token?: string | null
   staffId?: number | string | null
   entId?: number | string | null
 }
@@ -124,7 +123,7 @@ export function buildNotLoginFilePreviewHashUrl(
  * @security-debt(SEC-059) 后端 /onlinePreview 在 ShiroConfig 中设为 anon 免登暴露，可遍历雪花 fileId 预览附件
  * @security-note SEC-006 收口实证：OnlinePreviewController.java:160 方法签名为
  * (Long fileId, String url, Model model, Long c, Long b, String clientType)，后端从不读取
- * 查询串 token；入参 OnlinePreviewParams.token 保留为可选忽略过渡字段（T-0087 删参落锁）。
+ * 查询串 token；T-0087 已从 OnlinePreviewParams 彻底移除废弃 token 字段并落锁。
  */
 export function buildOnlinePreviewUrl(params: OnlinePreviewParams): string {
   const base = getApiBaseUrl()

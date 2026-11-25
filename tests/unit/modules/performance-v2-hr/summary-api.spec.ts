@@ -129,10 +129,27 @@ describe('T-0040 fetchSummaryFormView（旧 summaryApi.js:125-150）', () => {
 describe('T-0040 exportSummaries 交付分类（旧 summaryApi.js:177-213 + Summary.vue:736-775）', () => {
   const OOXML = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-  it('OOXML 工作簿：公共工具触发另存为并返回 workbook', async () => {
+  it('OOXML 工作簿：等待异步 saveBlobAsFile 落盘完成后才返回 workbook', async () => {
     const blob = new Blob(['xlsx'], { type: OOXML })
     mockedDownload.mockResolvedValue({ blob, filename: '绩效汇总表_月度_2026-09.xlsx' })
-    await expect(exportSummaries(period)).resolves.toEqual({
+    let resolveSave!: () => void
+    mockedSave.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve
+        })
+    )
+    let settled = false
+    const pending = exportSummaries(period).then((res) => {
+      settled = true
+      return res
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(mockedSave).toHaveBeenCalledWith(blob, '绩效汇总表_月度_2026-09.xlsx')
+    expect(settled).toBe(false)
+    resolveSave()
+    await expect(pending).resolves.toEqual({
       kind: 'workbook',
       filename: '绩效汇总表_月度_2026-09.xlsx'
     })
@@ -141,7 +158,6 @@ describe('T-0040 exportSummaries 交付分类（旧 summaryApi.js:177-213 + Summ
       { periodType: 'MONTHLY', periodKey: '2026-09' },
       '绩效汇总表_月度_2026-09.xlsx'
     )
-    expect(mockedSave).toHaveBeenCalledWith(blob, '绩效汇总表_月度_2026-09.xlsx')
   })
 
   it('失败 JSON 从 Blob 解析：还原为原始 Result reject，绝不落盘', async () => {

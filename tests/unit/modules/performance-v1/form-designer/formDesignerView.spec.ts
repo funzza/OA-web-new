@@ -17,6 +17,13 @@ import scaffold from '../../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaf
 import mixed from '../../../flow/dynamic-form/fixtures/mixed-v1-style.json'
 import FormDesignerView from '@/modules/performance-v1/views/FormDesignerView.vue'
 import { performanceV1Routes } from '@/modules/performance-v1/routes'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../../helpers/platformStubs'
+
+let platformSpies: PlatformTestSpies
 
 interface Deferred<T> {
   promise: Promise<T>
@@ -36,12 +43,14 @@ function createDeferred<T>(): Deferred<T> {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  platformSpies = setupPlatformTestSpies()
   const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
   vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
   vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
 })
 
 afterEach(() => {
+  resetPlatformAdaptersForTest()
   vi.restoreAllMocks()
 })
 
@@ -131,7 +140,6 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
     const saveSpy = vi
       .spyOn(formBuilderApi, 'saveForm')
       .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
-    vi.spyOn(window.history, 'back').mockImplementation(() => {})
 
     const { wrapper, router } = await mountWithRouter(
       '/performance/FormDesigner?staffId=101&createMan=%E5%BC%A0%E4%B8%89&entId=9&orgId=7&curPage=1'
@@ -195,6 +203,10 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
     expect(JSON.parse(payload.jsonContent)).toMatchObject({
       formConfig: { labelWidth: 100 }
     })
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      router,
+      '/performance/EmployeeSetting'
+    )
     wrapper.unmount()
   })
 
@@ -217,7 +229,6 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
     const saveSpy = vi
       .spyOn(formBuilderApi, 'saveForm')
       .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
-    vi.spyOn(window.history, 'back').mockImplementation(() => {})
 
     const { wrapper, router } = await mountWithRouter(
       '/performance/FormDesigner?staffId=101&createMan=%E5%BC%A0%E4%B8%89&entId=9&orgId=7'
@@ -311,7 +322,6 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
       .spyOn(formBuilderApi, 'getTemplateTypeByStaffId')
       .mockResolvedValue({ code: -1 })
     vi.spyOn(formBuilderApi, 'saveForm').mockReturnValue(pendingSave.promise)
-    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {})
     const getJsonSpy = vi
       .spyOn(formBuilderApi, 'getJson')
       .mockResolvedValue(scaffold as PerformanceFormJson)
@@ -332,7 +342,7 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
     expect(getFormSpy).toHaveBeenCalledTimes(1)
     expect(listSpy).toHaveBeenCalledTimes(1)
 
-    // 离开后旧滞留请求异常/正常返回均应静默丢弃、不弹错、不触发 history.back() 或后续请求
+    // 离开后旧滞留请求异常/正常返回均应静默丢弃、不弹错、不触发 navigateBack 或后续请求
     pendingForm.reject(new Error('stale request failed'))
     pendingList.reject(new Error('stale list failed'))
     pendingSave.resolve({ code: 0, msg: 'ok', data: '' })
@@ -340,7 +350,7 @@ describe('FormDesignerView 同路径 query 切换与请求序号守卫', () => {
 
     expect(ElMessage.error).not.toHaveBeenCalled()
     expect(ElMessage.success).not.toHaveBeenCalled()
-    expect(backSpy).not.toHaveBeenCalled()
+    expect(platformSpies.navigation.navigateBack).not.toHaveBeenCalled()
     expect(restoreSpy).not.toHaveBeenCalled()
     wrapper.unmount()
   })

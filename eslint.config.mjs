@@ -52,6 +52,29 @@ export default tseslint.config(
             "VElement[name='flow-field-grid'] > VStartTag > VAttribute[directive=true] > VDirectiveKey[name.name='model'][argument=null]",
           message:
             '严禁对 FlowFieldGrid 使用无参 v-model：reactive form 会被静默丢弃或与 composable 脱节，请改为 :model-value="form" 配合 @change 单键写回（或 @update:model-value 原地 Object.assign 合并）'
+        },
+        // D26 平台解耦模板门禁（T-0087）：追加至既有 vue/no-restricted-syntax 数组，严禁覆盖 FlowFieldGrid 规则
+        {
+          selector:
+            "VElement[name='a'] > VStartTag > VAttribute[directive=false][key.name='download']",
+          message:
+            '严禁在模板中使用原生 <a download>（移动端 WebView 静默失效），请改调 @/core/platform 的 saveBlob / openProtectedFilePreview'
+        },
+        {
+          selector:
+            "VElement[name='a'] > VStartTag > VAttribute[directive=true] > VDirectiveKey[name.name='bind'][argument.name='download']",
+          message:
+            '严禁在模板中使用动态 <a :download>，请改调 @/core/platform 的 saveBlob / openProtectedFilePreview'
+        },
+        {
+          selector:
+            "VExpressionContainer MemberExpression[object.name='window'][property.name=/^(open|close|print|localStorage|sessionStorage|indexedDB|location|history)$/]",
+          message: '严禁在模板表达式中直调 window 宿主 API，请统一收口至 @/core/platform'
+        },
+        {
+          selector:
+            'VExpressionContainer Identifier[name=/^(localStorage|sessionStorage|indexedDB)$/]:not(MemberExpression[computed=false] > Identifier.property)',
+          message: '严禁在模板表达式中直调浏览器存储全局对象，请使用 swStorage / sessionTempStorage'
         }
       ]
     }
@@ -64,7 +87,7 @@ export default tseslint.config(
       reportUnusedDisableDirectives: 'error'
     },
     rules: {
-      // T-0053：将 FlowFieldGrid 门禁规则（核心名与 vue 扩展名并列）纳入禁用清单，
+      // T-0053 / T-0087：将 FlowFieldGrid 与平台解耦门禁规则纳入禁用清单，
       // 防止通过 eslint-disable 注释绕过。残留边界：.vue 模板内的 HTML 注释由
       // vue/comment-directive 处理，本插件读不到，属工具链既有缺口（对所有 vue/* 规则一致）。
       'eslint-comments/no-restricted-disable': [
@@ -72,7 +95,9 @@ export default tseslint.config(
         'no-restricted-imports',
         'max-lines',
         'no-restricted-syntax',
-        'vue/no-restricted-syntax'
+        'vue/no-restricted-syntax',
+        'no-restricted-globals',
+        'no-restricted-properties'
       ],
       'vue/multi-word-component-names': 'off'
     }
@@ -131,6 +156,124 @@ export default tseslint.config(
                 '严禁在页面或组件中直调 @/core/http，所有接口必须在 src/api/ 中定义函数与 TS 类型'
             }
           ]
+        }
+      ]
+    }
+  },
+  // D26 平台解耦门禁（T-0087）：禁止非 src/core/** 业务与接口代码直调浏览器宿主全局 API
+  {
+    files: ['src/**/*.{ts,tsx,js,jsx,vue}'],
+    ignores: ['src/core/**', 'src/types/api/oa-api.ts'],
+    languageOptions: {
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        localStorage: 'readonly',
+        sessionStorage: 'readonly',
+        indexedDB: 'readonly',
+        location: 'readonly',
+        history: 'readonly',
+        open: 'readonly',
+        close: 'readonly',
+        print: 'readonly',
+        URL: 'readonly'
+      }
+    },
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'localStorage',
+          message: '严禁裸调 localStorage，请使用 @/core/platform 的 swStorage'
+        },
+        {
+          name: 'sessionStorage',
+          message: '严禁裸调 sessionStorage，请使用 @/core/platform 的 sessionTempStorage'
+        },
+        { name: 'indexedDB', message: '严禁在业务层直调 indexedDB，须收口至 src/core/platform/' },
+        { name: 'location', message: '严禁裸调 location，请使用 vue-router 或 @/core/platform' },
+        { name: 'history', message: '严禁裸调 history，请使用 vue-router 或 navigateBack()' },
+        {
+          name: 'open',
+          message:
+            '严禁裸调全局 open()，请使用 openProtectedFilePreview / openAppRoute / openExternalUrl'
+        },
+        { name: 'close', message: '严禁裸调全局 close()' },
+        {
+          name: 'print',
+          message: '严禁裸调全局 print()，请使用 @/core/platform 的 printWithFallback'
+        }
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'window',
+          property: 'localStorage',
+          message: '严禁直调 window.localStorage，请使用 swStorage'
+        },
+        {
+          object: 'window',
+          property: 'sessionStorage',
+          message: '严禁直调 window.sessionStorage，请使用 sessionTempStorage'
+        },
+        { object: 'window', property: 'indexedDB', message: '严禁直调 window.indexedDB' },
+        {
+          object: 'window',
+          property: 'open',
+          message:
+            '严禁直调 window.open，请使用 openProtectedFilePreview / openAppRoute / openExternalUrl'
+        },
+        { object: 'window', property: 'close', message: '严禁直调 window.close' },
+        {
+          object: 'window',
+          property: 'print',
+          message: '严禁直调 window.print，请使用 printWithFallback'
+        },
+        {
+          object: 'window',
+          property: 'location',
+          message: '严禁直调 window.location，请使用 @/core/platform'
+        },
+        {
+          object: 'window',
+          property: 'history',
+          message: '严禁直调 window.history，请使用 navigateBack()'
+        },
+        {
+          object: 'globalThis',
+          property: 'open',
+          message: '严禁通过 globalThis.open 绕过平台门禁'
+        },
+        {
+          object: 'globalThis',
+          property: 'localStorage',
+          message: '严禁通过 globalThis.localStorage 绕过平台门禁'
+        },
+        {
+          object: 'globalThis',
+          property: 'sessionStorage',
+          message: '严禁通过 globalThis.sessionStorage 绕过平台门禁'
+        },
+        {
+          object: 'globalThis',
+          property: 'location',
+          message: '严禁通过 globalThis.location 绕过平台门禁'
+        },
+        { object: 'document', property: 'cookie', message: '严禁读写 document.cookie' },
+        {
+          object: 'document',
+          property: 'title',
+          message: '严禁直写 document.title，请调用 setPageTitle(title)'
+        },
+        {
+          object: 'URL',
+          property: 'createObjectURL',
+          message: '严禁裸调 URL.createObjectURL，请使用 saveBlob 或 useProtectedFileObjectUrl'
+        },
+        {
+          object: 'URL',
+          property: 'revokeObjectURL',
+          message: '严禁手管 URL.revokeObjectURL，统一由 src/core/platform 托管'
         }
       ]
     }

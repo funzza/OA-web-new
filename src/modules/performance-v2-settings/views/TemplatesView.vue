@@ -21,7 +21,7 @@
         <span class="period-label">考核周期：</span>
         <el-select
           v-model="selectedPeriodValue"
-          style="width: 200px"
+          class="period-select"
           size="small"
           :disabled="!canRead"
           @change="handlePeriodSelectChange"
@@ -425,6 +425,10 @@ const displayedPeriodLabel = computed(() => {
 <style scoped>
 .templates-page {
   padding: 16px 24px;
+}
+.period-select {
+  width: 200px;
+  max-width: 100%;
 }
 .page-header {
   display: flex;

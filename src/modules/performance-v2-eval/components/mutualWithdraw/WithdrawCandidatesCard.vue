@@ -34,8 +34,8 @@
       >
     </div>
 
-    <!-- 列为服务端投影原样展示，不做客户端兜底命名（旧 :114-164） -->
-    <el-table :data="candidates" size="small" border style="width: 100%">
+    <!-- 列为服务端投影原样展示，不做客户端兜底命名 -->
+    <el-table :data="candidates" size="small" border class="oa-w-full">
       <el-table-column prop="evaluatingOrgName" label="评价部门" min-width="160">
         <template #default="scope">
           <strong>{{ scope.row.evaluatingOrgName }}</strong>

@@ -144,7 +144,6 @@ describe('T-0085 报销模块只读脱敏、平台解耦与项目弹窗共享回
     expect(spies.file.openProtectedFilePreview).toHaveBeenCalledWith({
       fileId: 'file-8899',
       mode: 'preview',
-      token: 'test-token',
       staffId: '3001',
       entId: '1'
     })

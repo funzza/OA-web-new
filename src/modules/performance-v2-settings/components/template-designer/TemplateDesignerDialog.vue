@@ -73,39 +73,31 @@
         <div v-if="staleLoadError" class="stale-hint">
           <el-alert :title="staleLoadError" type="error" :closable="false" show-icon></el-alert>
         </div>
-        <div class="stale-hint" style="margin-top: 8px">
+        <div class="stale-hint stale-abandon-action">
           <el-button size="small" plain @click="$emit('abandonStale')">放弃恢复</el-button>
         </div>
       </el-alert>
 
       <el-form label-width="140px" size="small">
-        <!-- 名称（冻结或 stale 恢复态只读：期间的编辑会被所有者绑定的重放/
-             重新确认静默丢弃，旧 :66-71）。EP 2.14.7 的 el-input 受控面只认
-             modelValue（input.mjs:36）：传 :value 时 nativeInputValue 恒空，
-             show-word-limit 计数恒 0/N、clearable 清空图标永不出现，且并非真
-             受控（父级重渲染会把陈旧值贴回输入框） -->
+        <!-- 名称：冻结或 stale 恢复态只读，防止期间编辑被重放或重新确认静默丢弃；受控面走 :model-value -->
         <el-form-item :label="nameFieldLabel" prop="name">
           <el-input
             :model-value="name"
             :placeholder="nameFieldPlaceholder"
             maxlength="100"
             show-word-limit
-            style="width: 420px"
+            class="editor-field-lg"
             :disabled="nameDisabled"
             @update:model-value="onNameInput"
           ></el-input>
         </el-form-item>
 
-        <!-- 生效周期：仅普通模板。copy 自选目标周期；edit/create 用页面周期只读；
-             恢复态始终显示捕获的所有者周期。预设跨周期，绝无周期字段（旧 :73-95） -->
+        <!-- 生效周期：仅普通模板展示；恢复态始终显示所有者周期的只读值；预设跨周期无周期字段 -->
         <el-form-item v-if="!presetMode" :label="periodFieldLabel">
-          <!-- 恢复态（冻结重放/stale 恢复）绝不渲染可改周期的选择器（旧
-               showCopyTargetSelector :495-497：!presetMode && !getRecoveryOwner()
-               && isCopy），改显所有者周期的只读值 -->
           <el-select
             v-if="isCopy && !recoveryActive"
             :model-value="targetPeriodValue"
-            style="width: 420px"
+            class="editor-field-lg"
             size="small"
             placeholder="请选择目标生效周期"
             @update:model-value="onTargetPeriodInput"
@@ -121,24 +113,21 @@
             v-else
             :model-value="recoveryActive ? recoveryPeriodLabel : periodLabel"
             disabled
-            style="width: 420px"
+            class="editor-field-lg"
           ></el-input>
         </el-form-item>
 
-        <!-- 冻结元数据只读（旧 :97-113）。EP 2.14.7 的 el-input 受控面只认
-             modelValue（input.mjs:36；attrs 回退仅能让初始值显示，nativeInputValue
-             恒空会使 showClear/show-word-limit 等派生面失效），故只读框同样
-             走 :model-value，不用 :value / value= -->
+        <!-- 冻结元数据只读（走 :model-value 保持受控一致） -->
         <template v-if="!presetMode">
           <el-form-item label="内容类型/评价方式">
             <el-input
               :model-value="'SCORE_TABLE（得分表） / SCORE（打分制）'"
               disabled
-              style="width: 420px"
+              class="editor-field-lg"
             ></el-input>
           </el-form-item>
           <el-form-item label="KPI 声明总分">
-            <el-input :model-value="'100'" disabled style="width: 420px"></el-input>
+            <el-input :model-value="'100'" disabled class="editor-field-lg"></el-input>
           </el-form-item>
           <el-form-item label="文档说明">
             <div class="editor-hint">
@@ -365,6 +354,13 @@ function onStructureChange(structure: {
   font-size: var(--font-size-mini);
   line-height: 1.6;
 }
+.stale-abandon-action {
+  margin-top: 8px;
+}
+.editor-field-lg {
+  width: 420px;
+  max-width: 100%;
+}
 .source-entry-bar {
   display: flex;
   align-items: center;
@@ -400,6 +396,7 @@ function onStructureChange(structure: {
 }
 .perf-v2-template-editor-dialog .el-dialog__body {
   max-height: calc(96vh - 150px);
+  max-height: calc(96dvh - 150px);
   overflow-y: auto;
 }
 </style>

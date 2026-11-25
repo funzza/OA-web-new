@@ -300,7 +300,7 @@ export async function exportSummaries(
     if (contentType.toLowerCase().indexOf(OOXML_SHEET_CONTENT_TYPE) === -1) {
       return { kind: 'unreachable' }
     }
-    saveBlobAsFile(download.blob, download.filename)
+    await saveBlobAsFile(download.blob, download.filename)
     return { kind: 'workbook', filename: download.filename }
   } catch (error) {
     if (error instanceof BusinessError) {

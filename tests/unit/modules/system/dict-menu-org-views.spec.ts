@@ -694,6 +694,24 @@ describe('T-0014 视图测试：系统菜单 SystemMenuView（LI-070）', () => 
     expect(ElMessage.error).not.toHaveBeenCalledWith('添加失败！')
     wrapper.unmount()
   })
+
+  it('状态圆点改用语义类名（启用/停用），空串状态不渲染圆点且无内联 style', async () => {
+    vi.spyOn(menuApi, 'listSmMenuApi').mockResolvedValue([
+      { menuId: 1, menuName: '启用菜单', menuCode: 'm1', menuType: 1, state: 1 },
+      { menuId: 2, menuName: '停用菜单', menuCode: 'm2', menuType: 1, state: 0 },
+      { menuId: 3, menuName: '空态菜单', menuCode: 'm3', menuType: 1, state: '' }
+    ])
+    const wrapper = mount(SystemMenuView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    const dots = wrapper.findAll('.menu-node-dot')
+    expect(dots).toHaveLength(2)
+    expect(dots[0].classes()).toContain('menu-node-dot--enabled')
+    expect(dots[1].classes()).toContain('menu-node-dot--disabled')
+    expect(dots[0].attributes('style')).toBeUndefined()
+    expect(dots[1].attributes('style')).toBeUndefined()
+    wrapper.unmount()
+  })
 })
 
 /* ------------------------------ 机构部门 ------------------------------ */

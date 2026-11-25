@@ -21,8 +21,6 @@ export interface ProtectedFilePreviewParams {
   fileName?: string
   mode?: ProtectedFileAccessMode
   reqId?: number | string
-  /** 旧版直链凭据占位入参：仅保留可选兼容供 T-0087 删参落锁，preview 分支完全忽略该值 */
-  token?: string | null
   staffId?: number | string | null
   entId?: number | string | null
   /** 文件名元数据兜底查询失败时是否上抛（默认静默降级为空文件名） */

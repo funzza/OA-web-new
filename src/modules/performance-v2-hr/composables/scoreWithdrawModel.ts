@@ -19,9 +19,16 @@
  * buildExecuteBody 空 if 死块不复刻（核对表九-4/九-5）。
  */
 
-import { reasonOf } from '@/modules/performance-shared/resultReasons'
+import {
+  codedError,
+  extractPreviewAuthorityRef as sharedExtractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger,
+  reasonOf
+} from '@/modules/performance-shared'
 import type {
-  PreviewAuthorityWire,
   ScoreWithdrawPreviewData,
   ScoreWithdrawPreviewItemWire,
   ScoreWithdrawSafePostStateSummaryWire,
@@ -29,6 +36,8 @@ import type {
   ScoreWithdrawSelectorWithVersionsWire,
   WithdrawalTargetDataWire
 } from '@/api/performance-v2-hr/score-withdraw'
+
+export { isNonNegativeInteger, isNonblankString, isPeriodIdentity, isPositiveInteger }
 
 /** 撤回范围枚举（旧 scoreWithdrawModel.js:22-26） */
 export const SCORE_WITHDRAW_SCOPES = {
@@ -89,45 +98,13 @@ export interface ScoreWithdrawModelError extends Error {
   code: string
 }
 
-function codedError(code: string, message: string): ScoreWithdrawModelError {
-  const error = new Error(message) as ScoreWithdrawModelError
-  error.code = code
-  return error
-}
-
 function invalidWithdrawResponse(message: string): ScoreWithdrawModelError {
-  const error = codedError('PERF_INTERNAL_ERROR', message)
-  error.name = 'ScoreWithdrawResponseError'
-  return error
-}
-
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-export function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-export function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
+  return codedError('PERF_INTERNAL_ERROR', message, 'ScoreWithdrawResponseError')
 }
 
 export function trimNonblank(value: unknown): string {
   if (value == null) return ''
   return String(value).trim()
-}
-
-export function isPeriodIdentity(
-  value: unknown
-): value is { periodType: string; periodKey: string } {
-  return (
-    Boolean(value) &&
-    typeof (value as { periodType?: unknown }).periodType === 'string' &&
-    Boolean((value as { periodType: string }).periodType) &&
-    typeof (value as { periodKey?: unknown }).periodKey === 'string' &&
-    Boolean((value as { periodKey: string }).periodKey)
-  )
 }
 
 export function isValidScope(value: unknown): value is ScoreWithdrawScope {
@@ -236,18 +213,11 @@ export function parseWithdrawalTargetEnvelope(data: unknown): ParsedWithdrawalTa
   }
 }
 
-/** 读取预览授权的不透明 ref（字符串或对象两种下发形态，旧 :167-176） */
+/** 读取预览授权的不透明 ref（字符串或对象两种下发形态，委托共享 extractPreviewAuthorityRef） */
 export function extractPreviewAuthorityRef(
   preview: ParsedScoreWithdrawPreview | null
 ): string | null {
-  if (!preview) return null
-  // 旧下发形态允许授权为字符串或对象（行为兼容保留）；断言展开联合以便字面量收窄
-  const auth = preview.previewAuthority as PreviewAuthorityWire | string | null | undefined
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  if (auth && typeof auth === 'object' && typeof auth.ref === 'string' && auth.ref.trim()) {
-    return auth.ref.trim()
-  }
-  return null
+  return sharedExtractPreviewAuthorityRef(preview)
 }
 
 /**

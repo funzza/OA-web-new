@@ -44,8 +44,91 @@ export interface PrintAdapter {
   print: (options?: PrintOptions) => Promise<PrintResult> | PrintResult
 }
 
+export type PrintLifecycleListener = (printing: boolean) => void
+
 interface CLodopWindow extends Window {
   getCLodop?: () => unknown
+}
+
+const printLifecycleListeners = new Set<PrintLifecycleListener>()
+let currentPrintingState = false
+let globalPrintTeardown: (() => void) | null = null
+
+function notifyPrintLifecycle(printing: boolean): void {
+  if (printing === currentPrintingState) return
+  currentPrintingState = printing
+  for (const listener of [...printLifecycleListeners]) {
+    try {
+      listener(printing)
+    } catch {
+      // 隔离单个订阅方异常，确保其余订阅方与打印流程不中断
+    }
+  }
+}
+
+function bindGlobalPrintListeners(): void {
+  if (globalPrintTeardown || typeof window === 'undefined') return
+  const onBeforePrint = () => notifyPrintLifecycle(true)
+  const onAfterPrint = () => notifyPrintLifecycle(false)
+  window.addEventListener('beforeprint', onBeforePrint)
+  window.addEventListener('afterprint', onAfterPrint)
+
+  let mql: MediaQueryList | null = null
+  let onMediaChange: ((event: MediaQueryListEvent) => void) | null = null
+  if (typeof window.matchMedia === 'function') {
+    mql = window.matchMedia('print')
+    if (mql) {
+      onMediaChange = (event: MediaQueryListEvent) => {
+        notifyPrintLifecycle(Boolean(event?.matches ?? mql?.matches))
+      }
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', onMediaChange)
+      } else if (typeof mql.addListener === 'function') {
+        mql.addListener(onMediaChange)
+      }
+    }
+  }
+
+  globalPrintTeardown = () => {
+    window.removeEventListener('beforeprint', onBeforePrint)
+    window.removeEventListener('afterprint', onAfterPrint)
+    if (mql && onMediaChange) {
+      if (typeof mql.removeEventListener === 'function') {
+        mql.removeEventListener('change', onMediaChange)
+      } else if (typeof mql.removeListener === 'function') {
+        mql.removeListener(onMediaChange)
+      }
+    }
+  }
+}
+
+function unbindGlobalPrintListeners(): void {
+  if (globalPrintTeardown) {
+    globalPrintTeardown()
+    globalPrintTeardown = null
+  }
+  currentPrintingState = false
+}
+
+/**
+ * 订阅打印生命周期（true 进入打印态 / false 退出打印态）
+ * 统一桥接 window beforeprint/afterprint、matchMedia('print') 及 browserPrint/printWithFallback 同步广播；
+ * 具备连续同态去重，无订阅时零残留全局监听，最后一名订阅者卸载时彻底解绑。
+ */
+export function subscribePrintLifecycle(listener: PrintLifecycleListener): () => void {
+  if (printLifecycleListeners.size === 0) {
+    bindGlobalPrintListeners()
+  }
+  printLifecycleListeners.add(listener)
+  let disposed = false
+  return () => {
+    if (disposed) return
+    disposed = true
+    printLifecycleListeners.delete(listener)
+    if (printLifecycleListeners.size === 0) {
+      unbindGlobalPrintListeners()
+    }
+  }
 }
 
 export function isMobileDevice(): boolean {
@@ -66,13 +149,18 @@ export function browserPrint(options?: PrintOptions): { ok: boolean; reason?: st
   const triggerBefore = () => {
     if (!beforeFired) {
       beforeFired = true
+      notifyPrintLifecycle(true)
       options?.beforePrint?.()
     }
   }
   const triggerAfter = () => {
     if (!afterFired) {
       afterFired = true
-      options?.afterPrint?.()
+      try {
+        options?.afterPrint?.()
+      } finally {
+        notifyPrintLifecycle(false)
+      }
     }
   }
   window.addEventListener('beforeprint', triggerBefore)
@@ -85,6 +173,7 @@ export function browserPrint(options?: PrintOptions): { ok: boolean; reason?: st
   } catch (err: unknown) {
     return { ok: false, reason: err instanceof Error ? err.message : String(err) }
   } finally {
+    notifyPrintLifecycle(false)
     window.removeEventListener('beforeprint', triggerBefore)
     window.removeEventListener('afterprint', triggerAfter)
   }
@@ -172,11 +261,16 @@ export function isPrintSupported(): boolean {
 export async function printWithFallback(options?: PrintOptions): Promise<PrintResult> {
   const adapter = getPlatformAdapters().print
   if (adapter.isCustomAdapter !== false) {
-    options?.beforePrint?.()
+    notifyPrintLifecycle(true)
     try {
-      return await adapter.print(options)
+      options?.beforePrint?.()
+      try {
+        return await adapter.print(options)
+      } finally {
+        options?.afterPrint?.()
+      }
     } finally {
-      options?.afterPrint?.()
+      notifyPrintLifecycle(false)
     }
   }
   if (options?.preferCLodop && options.onLodop) {
@@ -184,17 +278,32 @@ export async function printWithFallback(options?: PrintOptions): Promise<PrintRe
       enableScriptProbe: options.enableCLodopProbe ?? Boolean(adapter.enableCLodopProbe)
     })
     if (probe.available && probe.lodop) {
+      notifyPrintLifecycle(true)
       try {
         options.onLodop(probe.lodop)
         return { channel: 'clodop', ok: true }
       } catch {
         // C-Lodop 执行异常平滑降级至浏览器打印
+      } finally {
+        notifyPrintLifecycle(false)
       }
     }
   }
-  return adapter.print(options)
+  const canWebPrint = adapter.canPrint
+    ? adapter.canPrint()
+    : typeof window !== 'undefined' && !isMobileDevice()
+  if (!canWebPrint) {
+    return await adapter.print(options)
+  }
+  notifyPrintLifecycle(true)
+  try {
+    return await adapter.print(options)
+  } finally {
+    notifyPrintLifecycle(false)
+  }
 }
 
 export function resetPrintStateForTest(): void {
-  // 打印适配器状态统一由 index.ts activeAdapters 复位，此处保留一致性入口
+  printLifecycleListeners.clear()
+  unbindGlobalPrintListeners()
 }

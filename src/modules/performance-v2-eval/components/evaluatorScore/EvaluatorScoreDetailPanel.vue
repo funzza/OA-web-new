@@ -104,9 +104,9 @@
       >
         <ul class="validation-list">
           <li v-for="(issue, index) in page.liveScoreIssues" :key="index">
-            <a class="issue-link" href="javascript:;" @click="page.openLiveIssue(issue)">{{
-              issue.message
-            }}</a>
+            <button type="button" class="issue-link" @click="page.openLiveIssue(issue)">
+              {{ issue.message }}
+            </button>
           </li>
         </ul>
       </el-alert>
@@ -262,8 +262,16 @@ function setActionSpacerRef(el: Element | ComponentPublicInstance | null): void 
   color: var(--perf-muted-title);
 }
 .issue-link {
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--blue);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+.issue-link:hover {
+  text-decoration: underline;
 }
 /* .app-body { overflow-x: hidden } 是页面滚动容器，sticky 在长表单尾部失效，
    fixed 随视口；left/width 由装配层按页面列 rect 计算，使操作栏避开侧栏。

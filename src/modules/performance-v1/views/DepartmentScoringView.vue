@@ -1,13 +1,10 @@
 <script setup lang="ts">
 /**
- * 部门考核打分（T-0037 department-eval 组，/performance/DepartmentScoring）
- * 对照旧 src/views/performance/departmentEvaluation/Scoring.vue（基准 76d3468）：
- * - 启用守卫仅 enableDepartmentPerformance（旧 :2、166-169、258-277）
- * - 列表态：汇总条幅（旧 :3-18）+ 打分部门表格（旧 :20-75），等级文案空显「待考核」
- * - 打分态：部门标题 + 取消/保存 + 页面本地等级单选（不带系数，旧 :100-103、221-226）
- *   + note textarea（旧 :105-120）+ 考评部门只读参考（旧 :124-160、310-321）
- * - 保存：整行对象原样提交且未选等级无校验（旧 :328-335，旧行为保留，疑似问题表登记）
- * - curScoringOrg 直接引用列表行对象，取消不回滚已编辑值（旧 :319/:323-326）
+ * 部门考核打分（/performance/DepartmentScoring）
+ * - 启用守卫仅 enableDepartmentPerformance
+ * - 列表态：汇总条幅 + 打分部门表格，等级文案空显「待考核」
+ * - 打分态：部门标题 + 取消/保存 + 页面本地等级单选（不带系数）+ note textarea + 考评部门只读参考
+ * - 保存：整行对象原样提交且未选等级无校验；curScoringOrg 直接引用列表行对象，取消不回滚已编辑值
  */
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -43,7 +40,7 @@ const evaluatedOrgList = ref<DepartmentScoreFormRow[]>([])
 const summary = ref<ScoreSummary | null>(null)
 const isScoring = ref(false)
 const evaluationContentList = ref<EvaluationContentItem[]>([])
-// 与旧一致（Scoring.vue:319）：直接引用列表行对象，编辑直接落在行上，取消不回滚
+// 直接引用列表行对象，编辑直接落在行上，取消不回滚
 const curScoringOrg = ref<DepartmentScoreFormRow | null>(null)
 
 /**
@@ -59,21 +56,21 @@ const selectedMarkLevel = computed<number | undefined>({
   }
 })
 
-/** 对照旧 getAllEvaluatedOrgList（:284-308）：加载列表并内联完成汇总装配 */
+/** 加载列表并内联完成汇总装配 */
 async function loadScoreList() {
   try {
     const rows = await getAllEvaluatedOrgList()
     evaluatedOrgList.value = rows.map(normalizeDepartmentScoreRow)
     summary.value = assembleScoreSummary(rows)
   } catch {
-    // 与旧一致：列表加载失败时维持现状
+    // 列表加载失败时维持现状
   }
 }
 
-/** 对照旧 scoring（:310-321）：进入打分态并拉取考评参考（不等待返回） */
+/** 进入打分态并拉取考评参考（不等待返回） */
 function scoring(row: DepartmentScoreFormRow) {
   void getEvaluationContentByOrgId({
-    // 旧 :313 原样透传 orgId（行数据缺失时 JSON 序列化剔除，与旧一致）
+    // 原样透传 orgId（行数据缺失时 JSON 序列化剔除）
     evaluatedOrgId: row.orgId as number | string
   }).then((res) => {
     evaluationContentList.value = res
@@ -82,23 +79,23 @@ function scoring(row: DepartmentScoreFormRow) {
   isScoring.value = true
 }
 
-/** 对照旧 cancelScoring（:323-326）：清当前行回列表态（不回滚行上已编辑值） */
+/** 清当前行回列表态（不回滚行上已编辑值） */
 function cancelScoring() {
   curScoringOrg.value = null
   isScoring.value = false
 }
 
-/** 对照旧 saveMarkData（:328-335）：整行原样提交、无校验 */
+/** 整行原样提交、无校验 */
 async function saveMarkData() {
   const row = curScoringOrg.value
   if (!row) {
-    return // 防御：旧页保存按钮仅在打分态可达
+    return // 防御：保存按钮仅在打分态可达
   }
   try {
-    // 旧 :329：整行对象原样提交（含接口返回的其余字段），未选等级也不拦截
+    // 整行对象原样提交（含接口返回的其余字段），未选等级也不拦截
     await saveDepartmentScore(row)
   } catch {
-    // 与旧一致：保存失败无提示、停留打分态（旧 .then 无 catch）
+    // 保存失败无提示、停留打分态
     return
   }
   ElMessage.success('完成考核打分！')
@@ -108,7 +105,7 @@ async function saveMarkData() {
 }
 
 onMounted(() => {
-  // 与旧 created（Scoring.vue:243-246）一致：设置与打分列表两请求并发
+  // 设置与打分列表两请求并发
   void loadPerformanceSettings()
     .then(() => {
       if (!enabled.value) {
@@ -147,7 +144,7 @@ onMounted(() => {
       </el-card>
 
       <el-card class="block-card">
-        <el-table :data="evaluatedOrgList" stripe border style="width: 100%">
+        <el-table :data="evaluatedOrgList" stripe border class="oa-w-full">
           <el-table-column prop="orgName" label="部门名称" min-width="60" />
           <el-table-column prop="markLevel" label="考核等级" min-width="50">
             <template #default="scope">

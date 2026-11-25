@@ -108,7 +108,6 @@ async function onPreview() {
     fileId: current.value.fileId,
     fileName: current.value.fileName,
     mode: 'preview',
-    token: authStore?.token ?? null,
     staffId: authStore?.userInfo?.staffId ?? null,
     entId: authStore?.userInfo?.entId ?? null
   })

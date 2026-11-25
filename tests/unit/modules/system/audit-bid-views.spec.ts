@@ -629,6 +629,20 @@ describe('T-0017 视图单测：开标人员管理（BidOpenUserView）', () => 
     )
     wrapper.unmount()
   })
+
+  it('手机号列接入 OaSensitiveText 默认脱敏，点击显隐可查看明文', async () => {
+    const wrapper = mount(BidOpenUserView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('138****0001')
+    expect(wrapper.text()).not.toContain('13800000001')
+    const toggleBtn = wrapper.find('.oa-sensitive-toggle')
+    expect(toggleBtn.exists()).toBe(true)
+    await toggleBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('13800000001')
+    wrapper.unmount()
+  })
 })
 
 describe('T-0017 视图单测：新增开标人员弹窗（BidOpenStaffDialog，LI-078）', () => {

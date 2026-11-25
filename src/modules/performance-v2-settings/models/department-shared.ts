@@ -14,9 +14,17 @@
  *   后续若共享层收敛应替换为共享导入，行为不变。
  */
 
+import {
+  normalizeEnabledVersionId,
+  unavailableOptionValue,
+  type EnabledVersionIdentity
+} from '@/modules/performance-shared'
 import { isPresentValue } from './valueGuards'
 
-/** orgId 的字符串键（空/null/undefined 归一为空串；旧 departmentConfigModel.js:10-12） */
+export { normalizeEnabledVersionId, unavailableOptionValue }
+export type { EnabledVersionIdentity }
+
+/** orgId 的字符串键（空/null/undefined 归一为空串） */
 export function keyOf(id: unknown): string {
   return id === null || id === undefined ? '' : String(id)
 }
@@ -28,33 +36,6 @@ export interface EvaluatorPerson {
   orgName: string
   stationName: string
   sortNo: number
-}
-
-const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER || 9007199254740991
-
-/** enabledVersionId 的三类归类结果 */
-export interface EnabledVersionIdentity {
-  kind: 'OK' | 'UNAVAILABLE' | 'INVALID'
-  id: number | null
-}
-
-/** 归类一个 enabledVersionId 字段值（旧 templateSchemeOptions.js:72-83） */
-export function normalizeEnabledVersionId(raw: unknown): EnabledVersionIdentity {
-  if (raw === null) {
-    return { kind: 'UNAVAILABLE', id: null }
-  }
-  if (raw === undefined) {
-    return { kind: 'INVALID', id: null }
-  }
-  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw <= 0 || raw > MAX_SAFE_INTEGER) {
-    return { kind: 'INVALID', id: null }
-  }
-  return { kind: 'OK', id: raw }
-}
-
-/** 一个不可选（enabledVersionId === null）行的唯一哨兵选项值（旧 :51-53） */
-export function unavailableOptionValue(key: unknown): string {
-  return '__UNAVAILABLE_' + String(key) + '__'
 }
 
 interface RawEvaluatorLike {

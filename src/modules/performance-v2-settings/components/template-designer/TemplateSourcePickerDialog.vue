@@ -19,7 +19,7 @@
             placeholder="按名称筛选"
             clearable
             size="small"
-            style="width: 220px"
+            class="source-search-input"
             @update:model-value="onPresetNameInput"
             @keyup.enter="onPresetSearch"
             @clear="onPresetSearch"
@@ -79,7 +79,7 @@
               placeholder="请选择部门"
               clearable
               filterable
-              style="width: 320px"
+              class="source-dept-cascader"
               @update:model-value="onOrgChange"
             ></el-cascader>
             <span v-if="orgTreeLoading" class="source-dept-hint">部门列表加载中…</span>
@@ -262,6 +262,14 @@ function onOrgChange(value: unknown): void {
 </script>
 
 <style scoped>
+.source-search-input {
+  width: 220px;
+  max-width: 100%;
+}
+.source-dept-cascader {
+  width: 320px;
+  max-width: 100%;
+}
 .source-toolbar {
   display: flex;
   align-items: center;

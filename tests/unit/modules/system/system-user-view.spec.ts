@@ -379,9 +379,17 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     tabs.vm.$emit('update:modelValue', 'staff')
     await flushPromises()
 
-    // 验证触发 pageStaffApi 请求
+    // 验证触发 pageStaffApi 请求，移动电话列默认脱敏，点击显隐不触发行选中
     expect(staffApi.pageStaffApi).toHaveBeenCalled()
-    expect(getDialogEl('用户编辑').textContent).toContain('王五')
+    const dialog = getDialogEl('用户编辑')
+    expect(dialog.textContent).toContain('王五')
+    expect(dialog.textContent).toContain('138****0000')
+    expect(dialog.textContent).not.toContain('13800000000')
+    const toggleBtn = dialog.querySelector<HTMLButtonElement>('.oa-sensitive-toggle')
+    expect(toggleBtn).toBeTruthy()
+    await new DOMWrapper(toggleBtn as HTMLButtonElement).trigger('click')
+    await flushPromises()
+    expect(dialog.textContent).toContain('13800000000')
 
     wrapper.unmount()
     container.remove()

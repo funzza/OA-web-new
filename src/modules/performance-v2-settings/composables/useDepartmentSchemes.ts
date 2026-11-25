@@ -27,7 +27,7 @@ import type {
   SchemeQuery,
   SchemeRecord
 } from '@/api/performance-v2-settings'
-import { usePeriodDiscovery } from '@/modules/performance-shared'
+import { formatPeriodSuffixLabel, usePeriodDiscovery } from '@/modules/performance-shared'
 import type {
   UsePeriodDiscoveryOptions,
   UsePeriodDiscoveryReturn
@@ -75,14 +75,11 @@ export interface UseDepartmentSchemesReturn {
   handleCurrentChange: (page: number) => void
 }
 
-/** 周期展示文案（旧 DepartmentSchemes.vue:250-255 等三页同构收口，文案逐字一致） */
+/** 周期展示文案（委托共享 formatPeriodSuffixLabel） */
 export function formatPeriodLabel(
   period: { periodType?: string | null; periodKey?: string | null } | null | undefined
 ): string {
-  if (!period) return ''
-  if (period.periodType === 'MONTHLY') return period.periodKey + ' (月度)'
-  if (period.periodType === 'QUARTERLY') return period.periodKey + ' (季度)'
-  return period.periodKey || ''
+  return formatPeriodSuffixLabel(period)
 }
 
 /** 方案状态 tag 类型（旧 DepartmentSchemes.vue:256-257 同构收口） */

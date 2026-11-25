@@ -10,6 +10,7 @@
  *   hasConfirmDeadline），两者均为诚实终态。
  */
 import type { PublicationPeriodIdentity } from '@/api/performance-v2-hr/publication'
+import { extractPreviewAuthorityRef as sharedExtractPreviewAuthorityRef } from '@/modules/performance-shared'
 import {
   PublicationResponseError,
   capabilityValueOf,
@@ -134,15 +135,9 @@ const PUBLISHED_STATUSES: Record<string, boolean> = {
   PUBLISHED_PENDING_CONFIRMATION: true
 }
 
-/** 读取预览授权 ref（旧 :331-340）：字符串或 {ref} 对象皆可 */
+/** 读取预览授权 ref：字符串或 {ref} 对象皆可（委托共享 extractPreviewAuthorityRef） */
 export function extractPreviewAuthorityRef(preview: PublicationPreview | null): string | null {
-  if (!preview) return null
-  const auth = preview.previewAuthority as { ref?: unknown } | string | null
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  if (auth && typeof auth === 'object' && typeof auth.ref === 'string' && auth.ref.trim()) {
-    return auth.ref.trim()
-  }
-  return null
+  return sharedExtractPreviewAuthorityRef(preview)
 }
 
 /** 解析 POST /publications/preview 信封（旧 :348-397） */

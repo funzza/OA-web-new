@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
@@ -101,6 +101,10 @@ describe('T-0052 分片 A：内转资金申请 + 费用审批单', () => {
     vi.spyOn(finExpenseApi, 'submitInterTransferApi').mockResolvedValue({ wfInstId: 1 })
     vi.spyOn(finExpenseApi, 'saveExpApprovalApi').mockResolvedValue({ wfInstId: 1 })
     vi.spyOn(finExpenseApi, 'submitExpApprovalApi').mockResolvedValue({ wfInstId: 1 })
+  })
+
+  afterEach(() => {
+    ElMessage.closeAll()
   })
 
   /* ---------------- 内转资金申请 · composable 逻辑 ---------------- */

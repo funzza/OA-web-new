@@ -124,6 +124,7 @@
  * 员工整体进度/自评提交情况/考核配置情况（完整|不完整|暂无法确认）/尚欠事项
  * + 考核人评分明细表 + 关联部门考核结果（departmentMutual/finalResult 仅参考）。
  */
+import { displayOrDash as sharedDisplayOrDash } from '@/modules/performance-shared'
 import {
   employeeProgressStatusLabel,
   employeeProgressStatusTagClass,
@@ -193,10 +194,9 @@ function finalStatus(section: FinalResultSection | null): unknown {
   return section ? section.status : null
 }
 
-/** 可空计数展示（旧 displayOrDash :623-626） */
+/** 可空计数展示（委托共享 displayOrDash） */
 function displayOrDash(value: unknown): string {
-  if (value == null || value === '') return '暂无'
-  return String(value)
+  return String(sharedDisplayOrDash(value, '暂无'))
 }
 </script>
 

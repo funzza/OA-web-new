@@ -14,6 +14,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import type { DiscoveredPeriod } from '@/modules/performance-shared'
 import {
+  formatPeriodSuffixLabel,
   isPersonalResultDeniedError,
   isPersonalResultPeriodError,
   pageErrorText,
@@ -341,19 +342,11 @@ export function usePersonalResult() {
     } as DiscoveredPeriod)
   }
 
-  /**
-   * 周期下拉选项标签（旧 formatPeriodLabel，:640-646）。入参为结构化最小面：
-   * 既接受发现项（含服务端 label），也接受选择器周期身份（旧页即以
-   * selectedPeriod 直传，无 label 时按类型拼后缀）。
-   */
+  /** 周期下拉选项标签（委托共享 formatPeriodSuffixLabel，消除空周期 "undefined" 错显） */
   function formatPeriodLabel(
     item: { label?: unknown; periodType?: unknown; periodKey?: unknown } | null | undefined
   ): string {
-    if (!item) return ''
-    if (item.label) return String(item.label)
-    if (item.periodType === 'MONTHLY') return String(item.periodKey) + ' (月度)'
-    if (item.periodType === 'QUARTERLY') return String(item.periodKey) + ' (季度)'
-    return String(item.periodKey)
+    return formatPeriodSuffixLabel(item)
   }
 
   /** 无权限/读被拒视图的返回按钮（旧 $router.go(-1)） */

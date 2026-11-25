@@ -13,6 +13,9 @@
  * 不迁移（全仓库无引用方，核对表六-1~3）。
  */
 import type { FinalTargetsData } from '@/api/performance-v2-eval'
+import { isPositiveInteger } from '@/modules/performance-shared'
+
+export { isPositiveInteger }
 
 /** 部门周期身份投影（expectedVersion 唯一来源载体） */
 export interface FinalDeptPeriodProjection {
@@ -80,17 +83,12 @@ export interface FinalTargetsParsed {
   hasNext: boolean
 }
 
-/** 解析失败错误（旧 invalidFinalResponse：name=FinalRatingResponseError、code=PERF_INTERNAL_ERROR） */
+/** 解析失败错误（name=FinalRatingResponseError、code=PERF_INTERNAL_ERROR） */
 export function invalidFinalResponse(message: string): Error & { code: string } {
   const error = new Error(message) as Error & { code: string }
   error.name = 'FinalRatingResponseError'
   error.code = 'PERF_INTERNAL_ERROR'
   return error
-}
-
-/** 正整数判定（旧 finalRatingModel.js:61-63） */
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && value > 0 && Math.floor(value) === value
 }
 
 /** 可选数值字段归一化（兼容 Jackson2Object 将 null 序列化为 "" 的场景） */

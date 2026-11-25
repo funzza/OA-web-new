@@ -78,7 +78,7 @@
             <el-select
               :model-value="formLevelCode"
               placeholder="请选择评定等级"
-              style="width: 100%"
+              class="oa-w-full"
               :disabled="isTargetReadOnlyForm"
               @update:model-value="onLevelChange"
               @change="emit('input-changed')"

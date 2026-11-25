@@ -1,14 +1,14 @@
 <template>
   <div class="my-performance-report">
-    <!-- 驳回意见提示卡（旧 Report.vue:6-12） -->
+    <!-- 驳回意见提示卡 -->
     <div v-if="refusalNoteVisible" class="refusal-note-card">
       <p class="refusal-title">{{ isFormMenu ? '领导驳回意见：' : '您的驳回意见：' }}</p>
       <p class="refusal-content">{{ refusalNote }}</p>
     </div>
 
-    <!-- 主内容区（旧 Report.vue:15-60） -->
+    <!-- 主内容区 -->
     <div v-if="shouldShowAdditionalContent" class="report-main">
-      <!-- 状态信息栏：仅员工本人模式（旧 :18-31） -->
+      <!-- 状态信息栏：仅员工本人模式 -->
       <ReportStatusBar
         v-if="isFormMenu"
         :performance-cycle="performanceCycle"
@@ -17,7 +17,7 @@
         :status-tag-type="currentStatusTagType"
       />
 
-      <!-- 领导模式评分说明（旧 :33-43） -->
+      <!-- 领导模式评分说明 -->
       <div v-if="!isFormMenu" class="leader-description">
         <el-button type="primary" link @click="toggleDescription">
           {{ showDescription ? '收起' : '查看' }}评分说明
@@ -39,10 +39,10 @@
         :form-json="formJson"
         :form-data="formDataProp"
         :option-data="optionData"
-        @form-change="onFormChange"
+        @form-change="handleFormChange"
       />
 
-      <!-- 员工模式按钮（旧 :47-52） -->
+      <!-- 员工模式按钮 -->
       <template v-if="isFormMenu">
         <el-button
           v-if="employeeFormState != 1"
@@ -56,7 +56,7 @@
         <el-tag v-else type="info">已提交，不可修改</el-tag>
       </template>
 
-      <!-- 领导模式按钮（旧 :54-58） -->
+      <!-- 领导模式按钮 -->
       <template v-else>
         <el-button type="primary" :disabled="leaderActionDisabled" @click="markingAction">
           提交评分
@@ -72,7 +72,7 @@
       </template>
     </div>
 
-    <!-- 四拦截态：展示顺序与旧 v-else-if 链一致（旧 :62-89） -->
+    <!-- 四拦截态：展示顺序严格保持 notConfigured -> disabled -> performanceDisable -> timeOut -->
     <ReportInterceptState
       v-else-if="notConfiguredForm"
       kind="notConfigured"
@@ -91,7 +91,7 @@
       :deadline="reportDeadlineText"
     />
 
-    <!-- 确认弹窗（旧 :91-98） -->
+    <!-- 确认弹窗 -->
     <ReportConfirmDialog
       ref="confirmDialogRef"
       :visible="showModal"
@@ -101,12 +101,11 @@
       :option-data="optionData"
       @update:visible="showModal = $event"
       @open="openConfirmDialog"
-      @close="closeConfirmDialog"
       @submit="saveEmployeeReportAction"
       @save-draft="saveDraft"
     />
 
-    <!-- 驳回意见弹窗（旧 :100-105） -->
+    <!-- 驳回意见弹窗 -->
     <ReportRefusalDialog
       :visible="showRefusal"
       :refusal-note="refusalNote"
@@ -119,17 +118,15 @@
 
 <script setup lang="ts">
 /**
- * 绩效考核表填报（T-0037 report 组核心页）
+ * 绩效考核表填报核心页
  *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）
- * `src/views/performance/myPerformanceManagement/Report.vue`（1302 行）等价迁移：
- * 初始化链/四拦截态/状态量见 useMyReportBootstrap，分数联动见
- * useMyReportFormChange，提交校验纯函数见 myReportValidation。
- * 行为与旧页一致（含导出无、等级制 String/Number 往返、90/95 评分说明门槛等）。
+ * 初始化链/四拦截态/状态量见 useMyReportBootstrap，分数联动见 useMyReportFormChange，
+ * 提交校验纯函数见 myReportValidation（含等级制 String/Number 往返、90/95 评分说明门槛等）。
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { navigateBack } from '@/core/platform'
 import { VFormJsonRenderer } from '@/flow/dynamic-form'
 import {
   CONTENT_TYPE,
@@ -204,6 +201,7 @@ const formRendererRef = ref<MyReportRendererApi | null>(null)
 const confirmDialogRef = ref<InstanceType<typeof ReportConfirmDialog> | null>(null)
 
 const route = useRoute()
+const router = useRouter()
 const ownPath = route.path
 const { seconds: countdownSeconds, startCountdown, stopCountdown } = useCountdownGuard()
 const settingsExtend = usePerformanceSettings()
@@ -280,7 +278,7 @@ watch(
   }
 )
 
-// ---------- formChange 联动（旧 :576-729，逻辑在 useMyReportFormChange） ----------
+// ---------- formChange 联动（逻辑在 useMyReportFormChange） ----------
 const { handleFormChange } = useMyReportFormChange({
   formLock,
   isWorkPlan,
@@ -290,26 +288,17 @@ const { handleFormChange } = useMyReportFormChange({
   getRenderer: () => formRendererRef.value
 })
 
-function onFormChange(fieldName: string, newValue: unknown): void {
-  handleFormChange(fieldName, newValue)
-}
-
-// ---------- 员工保存/提交（旧 :546-548、731-793、935-946） ----------
+// ---------- 员工保存/提交 ----------
 function validateContent(): void {
   showModal.value = true
 }
 
-/** 旧 openFunction :731-736：弹窗打开时复制当前表单为只读展示 */
+/** 弹窗打开时复制当前表单为只读展示 */
 function openConfirmDialog(): void {
   void confirmDialogRef.value?.prepareReadOnlyForm(employeeList.value)
 }
 
-/** 旧 closeFunction :757-760：空实现，保留钩子契约 */
-function closeConfirmDialog(): void {
-  // 与旧一致：不做任何处理
-}
-
-/** 旧 sendEmployeeReport :762-789：提取数据附 employee_form_state 后 POST */
+/** 提取数据附 employee_form_state 后 POST */
 async function sendEmployeeReport(nextState: number, message: string): Promise<void> {
   const renderer = formRendererRef.value
   if (!renderer) return
@@ -374,7 +363,7 @@ function checkFormData(): Promise<boolean> {
   })
 }
 
-// ---------- 领导打分（旧 :1002-1107） ----------
+// ---------- 领导打分 ----------
 function markingAction(): void {
   const renderer = formRendererRef.value
   if (!renderer) return
@@ -390,13 +379,13 @@ function markingAction(): void {
     markingApi({ leadFormData: result.cleanedFormData, staffId: staffId.value })
       .then(() => {
         ElMessage.success({ message: '打分完成!', duration: 1500 })
-        history.back()
+        void navigateBack(router, '/performance/SubordinatePerformanceScore')
       })
       .catch(() => {})
   })
 }
 
-// ---------- 驳回（旧 :549-574） ----------
+// ---------- 驳回 ----------
 function openRefusalDialog(): void {
   showRefusal.value = true
 }
@@ -411,16 +400,15 @@ function doRefusal(): void {
   refusalApi({ staffId: staffId.value, refusalNote: note }).then(() => {
     showRefusal.value = false
     ElMessage.success({ message: '驳回成功，请提醒员工及时重新填写考核表上报', duration: 2000 })
-    history.back()
+    void navigateBack(router, '/performance/SubordinatePerformanceScore')
   })
 }
 
-// ---------- 其他（旧 :1194-1196） ----------
+// ---------- 其他 ----------
 function toggleDescription(): void {
   showDescription.value = !showDescription.value
 }
 
-/** 旧 showWarningMessage :1109-1111 */
 function warningToast(message: string): void {
   ElMessage.warning({ message, duration: 1500 })
 }

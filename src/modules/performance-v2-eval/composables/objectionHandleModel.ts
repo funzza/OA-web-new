@@ -20,6 +20,7 @@ import type {
   ObjectionCorrection,
   ObjectionCorrectionDiff
 } from '@/api/performance-v2-eval'
+import { formatPeriodSuffixLabel, isPositiveInteger } from '@/modules/performance-shared'
 import type { PerfTagType } from './evaluatorScoreModel'
 import { preservedResultOf } from './finalRatingErrors'
 
@@ -155,7 +156,7 @@ function invalidEnvelope(message: string): Error & { code: string } {
 }
 
 function isPositiveIntegerValue(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
+  return isPositiveInteger(value)
 }
 
 function ownOrNull<K extends string>(source: object, field: K): unknown {
@@ -501,14 +502,8 @@ export function normalizeCorrectionInput(input: unknown): ObjectionCorrection {
 }
 
 /**
- * 周期展示标签（页面局部口径，旧 ObjectionHandle.vue:436-442，按旧样保真
- * 不改用共享 formatHandlingPeriodLabel——两种格式并存已登记为疑似旧问题）。
+ * 周期展示标签（委托共享 formatPeriodSuffixLabel，消除空周期 "undefined" 错显）。
  */
 export function formatPeriodLabel(period: unknown): string {
-  const record = period as { label?: unknown; periodType?: unknown; periodKey?: unknown } | null
-  if (!record) return ''
-  if (record.label) return String(record.label)
-  if (record.periodType === 'MONTHLY') return String(record.periodKey) + ' (月度)'
-  if (record.periodType === 'QUARTERLY') return String(record.periodKey) + ' (季度)'
-  return String(record.periodKey)
+  return formatPeriodSuffixLabel(period)
 }

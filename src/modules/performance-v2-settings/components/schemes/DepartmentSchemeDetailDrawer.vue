@@ -46,7 +46,7 @@
           <span>查看版本：</span>
           <el-select
             v-model="viewVersionModel"
-            style="width: 120px"
+            class="version-select"
             size="small"
             @change="loadDetail"
           >
@@ -367,6 +367,10 @@ defineExpose({ viewVersion, loadDetail })
 <style scoped>
 .department-scheme-detail {
   padding: 8px 16px;
+}
+.version-select {
+  width: 120px;
+  max-width: 100%;
 }
 
 .version-selector {

@@ -38,7 +38,7 @@ function levelText(row: DepartmentHistoryItem): string {
 </script>
 
 <template>
-  <el-table :data="items" size="small" border style="width: 100%" :row-key="rowKey">
+  <el-table :data="items" size="small" border class="oa-w-full" :row-key="rowKey">
     <el-table-column prop="orgName" label="目标部门" min-width="160">
       <template #default="{ row }">
         <strong>{{ row.orgName }}</strong>

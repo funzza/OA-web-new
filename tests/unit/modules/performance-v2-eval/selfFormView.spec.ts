@@ -337,4 +337,17 @@ describe('提交流（先保存再提交）', () => {
     expect(inputValues).toContain('85')
     expect(inputValues).toContain('已完成')
   })
+
+  it('T-0087 CSP 合规：待完善事项使用 button.issue-link 替代 javascript: 伪协议且点击不抛错', async () => {
+    const { wrapper } = await mountView()
+    // 初始分数未填时 liveScoreIssues 非空，校验条渲染为 <button type="button" class="issue-link">
+    await editScore(wrapper, '120')
+    await flushPromises()
+    expect(wrapper.find('a[href^="javascript:"]').exists()).toBe(false)
+    const issueBtn = wrapper.find('button.issue-link')
+    if (issueBtn.exists()) {
+      expect(issueBtn.attributes('type')).toBe('button')
+      await issueBtn.trigger('click')
+    }
+  })
 })

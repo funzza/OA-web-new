@@ -19,8 +19,13 @@ import {
   getMyHandlingItems,
   type ObjectionCorrection
 } from '@/api/performance-v2-eval'
-import { isPermissionError, messageOf, usePeriodDiscovery } from '@/modules/performance-shared'
-import { swStorage } from '@/core/storage'
+import {
+  isPermissionError,
+  isPositiveInteger,
+  messageOf,
+  usePeriodDiscovery
+} from '@/modules/performance-shared'
+import { useAuthStore } from '@/stores/auth'
 import { usePermission } from '@/core/permission'
 import {
   canOfferItemHandle,
@@ -72,19 +77,16 @@ interface ObjectionHandlePageState {
   lateDialog: { open: boolean; row: ParsedHandlingItemRow | null }
 }
 
-function isPositiveInt(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
 function isConcretePeriod(period: { periodType: unknown; periodKey: unknown }): boolean {
   return Boolean(period.periodType && period.periodKey)
 }
 
 /**
  * 页面状态编排入口。在组件 setup 内调用；`canHandle` 与考核人编号的读取、
- * 周期发现的首次加载等价旧 created（VUE:408-412）。
+ * 周期发现的首次加载在初始化时完成。
  */
 export function useObjectionHandle() {
+  const authStore = useAuthStore()
   const permission = usePermission()
   const page = reactive<ObjectionHandlePageState>({
     canHandle: false,
@@ -106,24 +108,23 @@ export function useObjectionHandle() {
   })
 
   /**
-   * 冻结的条目命令路径需要登录考核人本人 staffId（旧 VUE:427-435）。缺失或
-   * 非正整数时页面整体只读，不提供任何写入。兼容缓存中存储十进制正整数字符串的形态。
+   * 冻结的条目命令路径需要登录考核人本人 staffId。缺失或非正整数时页面整体只读，
+   * 不提供任何写入。统一从 authStore 读取当前会话用户信息，兼容字符串形态正整数。
    */
   function readUserInfoStaffId(): number | null {
-    const userInfo = swStorage.get<{ staffId?: unknown }>('userInfo')
-    const staffId = userInfo && userInfo.staffId
-    if (isPositiveInt(staffId)) return staffId
+    const staffId: unknown = authStore.userInfo?.staffId
+    if (isPositiveInteger(staffId)) return staffId
     if (typeof staffId === 'string') {
       const trimmed = staffId.trim()
       if (/^[1-9]\d*$/.test(trimmed)) {
         const parsed = Number(trimmed)
-        return isPositiveInt(parsed) ? parsed : null
+        return isPositiveInteger(parsed) ? parsed : null
       }
     }
     return null
   }
 
-  const evaluatorStaffIdValid = computed(() => isPositiveInt(page.evaluatorStaffId))
+  const evaluatorStaffIdValid = computed(() => isPositiveInteger(page.evaluatorStaffId))
   const handleWritesAvailable = computed(() => page.canHandle === true)
 
   const selectedPeriodValue = computed(() => {

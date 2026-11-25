@@ -25,22 +25,20 @@ import type {
   WithdrawPreviewData,
   WithdrawalTargetsData
 } from '@/api/performance-v2-eval'
+import {
+  codedError,
+  extractPreviewAuthorityRef as sharedExtractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger
+} from '@/modules/performance-shared'
 
 /* ---------------------------------------------------------------- 错误工厂 */
 
-/** 响应装配失败错误（旧 :16-21 invalidWithdrawResponse，code 为字符串照旧） */
+/** 响应装配失败错误 */
 function invalidWithdrawResponse(message: string): Error & { code: string } {
-  const error = new Error(message) as Error & { code: string }
-  error.name = 'MutualWithdrawResponseError'
-  error.code = 'PERF_INTERNAL_ERROR'
-  return error
-}
-
-/** 本地校验失败错误（旧 :23-27 codedError，带稳定域原因码） */
-function codedError(code: string, message: string): Error & { code: string } {
-  const error = new Error(message) as Error & { code: string }
-  error.code = code
-  return error
+  return codedError('PERF_INTERNAL_ERROR', message, 'MutualWithdrawResponseError')
 }
 
 /* ---------------------------------------------------------------- 基础判定 */
@@ -51,28 +49,6 @@ export interface WithdrawPeriodLike {
   periodKey?: string | null
 }
 
-/** 周期身份判定（旧 :29-32 isPeriodIdentity） */
-function isPeriodIdentity(value: unknown): value is { periodType: string; periodKey: string } {
-  const record = value as WithdrawPeriodLike | null
-  return Boolean(
-    record &&
-    typeof record.periodType === 'string' &&
-    record.periodType &&
-    typeof record.periodKey === 'string' &&
-    record.periodKey
-  )
-}
-
-/** 正整数判定（旧 :34-36） */
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-/** 非负整数判定（旧 :38-40） */
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
 function nullableNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -81,12 +57,7 @@ function numberOrZero(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
-/** 服务端投影展示字段必须存在且非空白；值原样保留（旧 :42-45） */
-function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-/** trim 非空（旧 :47-50 trimNonblank） */
+/** trim 非空 */
 function trimNonblank(value: unknown): string {
   if (value == null) return ''
   return String(value).trim()
@@ -221,18 +192,11 @@ export interface WithdrawPreviewNormalized {
   }
 }
 
-/** 从预览授权提取执行凭据 ref；对象/字符串两形态（旧 :138-147） */
+/** 从预览授权提取执行凭据 ref；对象/字符串两形态（委托共享 extractPreviewAuthorityRef） */
 export function extractPreviewAuthorityRef(
   preview: { previewAuthority: unknown } | null
 ): string | null {
-  if (!preview) return null
-  const auth = preview.previewAuthority
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  const record = auth as { ref?: unknown } | null
-  if (record && typeof record === 'object' && typeof record.ref === 'string' && record.ref.trim()) {
-    return record.ref.trim()
-  }
-  return null
+  return sharedExtractPreviewAuthorityRef(preview)
 }
 
 /**

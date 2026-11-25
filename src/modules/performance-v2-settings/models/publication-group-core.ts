@@ -12,6 +12,8 @@
  * - 后端保存时校验是权威，客户端校验只是即时反馈。
  */
 
+import { formatPeriodPrefixLabel } from '@/modules/performance-shared'
+
 /** 周期引用（{ periodType, periodKey }） */
 export interface PeriodRef {
   periodType: string
@@ -342,18 +344,10 @@ export function findInvalidConfiguredPublishers<T extends CandidateRow>(
 }
 
 /**
- * 格式化权威 effectiveFromPeriod（旧 :274-279）。这是组配置唯一的周期
- * 口径，不派生单独的"下一周期"值。
+ * 格式化权威 effectiveFromPeriod。这是组配置唯一的周期口径，不派生单独的"下一周期"值。
  */
 export function formatPeriodLabel(period: Partial<PeriodRef> | null | undefined): string {
-  if (!period || !period.periodType || !period.periodKey) return '-'
-  const typeLabel =
-    period.periodType === 'MONTHLY'
-      ? '月度'
-      : period.periodType === 'QUARTERLY'
-        ? '季度'
-        : String(period.periodType)
-  return typeLabel + ' ' + period.periodKey
+  return formatPeriodPrefixLabel(period, '-')
 }
 
 /** 格式化员工的权威组身份（旧 :286-293）。 */

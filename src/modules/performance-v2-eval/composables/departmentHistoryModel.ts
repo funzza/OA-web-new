@@ -14,7 +14,7 @@
  * isHistoryCursorRefreshError / isLegacyEmptyHistory /
  * hasDistinguishableVersionPair / HISTORY_CURSOR_REFRESH_CODES。
  */
-import { reasonOf } from '@/modules/performance-shared'
+import { formatPeriodSuffixLabel, isPositiveInteger, reasonOf } from '@/modules/performance-shared'
 
 /** 历史结果状态枚举（旧 departmentHistoryModel.js:14-17） */
 export const HISTORY_STATUS = {
@@ -101,10 +101,6 @@ export class DepartmentHistoryResponseError extends Error {
 
 function invalidHistoryResponse(message: string): DepartmentHistoryResponseError {
   return new DepartmentHistoryResponseError(message)
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && value > 0 && Math.floor(value) === value
 }
 
 function nullableNumber(value: unknown): number | null {
@@ -365,12 +361,7 @@ export function formatItemPeriod(period: unknown): string {
   return record.periodKey || '-'
 }
 
-/** 发现项周期标签：label 优先，其次月度/季度后缀，最后 periodKey（旧 Vue :359-365） */
+/** 发现项周期标签：label 优先，其次月度/季度后缀，最后 periodKey */
 export function formatPeriodLabel(period: unknown): string {
-  const record = period as { label?: unknown; periodType?: unknown; periodKey?: unknown } | null
-  if (!record) return ''
-  if (record.label) return String(record.label)
-  if (record.periodType === 'MONTHLY') return String(record.periodKey) + ' (月度)'
-  if (record.periodType === 'QUARTERLY') return String(record.periodKey) + ' (季度)'
-  return (record.periodKey ? String(record.periodKey) : '') || ''
+  return formatPeriodSuffixLabel(period)
 }

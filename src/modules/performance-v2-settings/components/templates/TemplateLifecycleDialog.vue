@@ -10,12 +10,12 @@
     @closed="resetForm"
   >
     <p>{{ message }}</p>
-    <div v-if="frozen" style="margin-top: 8px">
+    <div v-if="frozen" class="dialog-section-sm">
       <el-alert type="warning" :closable="false" show-icon title="上次提交结果未知，本次操作已冻结">
         <p class="frozen-hint">重试不会重复提交。如需修改原因，请取消后重新操作。</p>
       </el-alert>
     </div>
-    <div v-if="needReason" style="margin-top: 12px">
+    <div v-if="needReason" class="dialog-section-md">
       <el-input
         v-model="reason"
         type="textarea"
@@ -24,7 +24,7 @@
         :disabled="frozen"
       ></el-input>
     </div>
-    <div v-if="needConfirm" style="margin-top: 12px">
+    <div v-if="needConfirm" class="dialog-section-md">
       <el-checkbox v-model="confirmed" :disabled="frozen">我确认要启用此模板</el-checkbox>
     </div>
     <template #footer>
@@ -83,6 +83,12 @@ function handleConfirmClick(): void {
 </script>
 
 <style scoped>
+.dialog-section-sm {
+  margin-top: 8px;
+}
+.dialog-section-md {
+  margin-top: 12px;
+}
 .frozen-hint {
   color: var(--el-text-color-secondary);
   font-size: var(--font-size-mini);

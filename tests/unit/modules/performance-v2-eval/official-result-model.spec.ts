@@ -552,6 +552,19 @@ describe('findOfficialItem / formatPeriodLabel / formatGradeOptionLabel / derive
     expect(formatGradeOptionLabel(null)).toBe('')
   })
 
+  it('formatPeriodLabel：委托共享 formatPeriodSuffixLabel，空周期绝不输出 "undefined"', () => {
+    expect(formatPeriodLabel({ periodType: 'MONTHLY', periodKey: '2026-09' })).toBe(
+      '2026-09 (月度)'
+    )
+    expect(formatPeriodLabel({ periodType: 'QUARTERLY', periodKey: '2026-Q3' })).toBe(
+      '2026-Q3 (季度)'
+    )
+    expect(formatPeriodLabel({ periodType: 'MONTHLY' })).toBe('')
+    expect(formatPeriodLabel({ periodType: 'MONTHLY', periodKey: '' })).toBe('')
+    expect(formatPeriodLabel({})).toBe('')
+    expect(formatPeriodLabel(null)).toBe('')
+  })
+
   it('derived 黑名单防御：命令体不含推导字段', () => {
     expect(previewBodyHasDerivedField({ commandDraft: { staffId: 1 } })).toBe(true)
     expect(previewBodyHasDerivedField(buildPreviewBody(PERIOD, 'A', 'c', 'r'))).toBe(false)

@@ -460,6 +460,9 @@ describe('结论文案与状态标签（旧 MODEL:80-99,311-327）', () => {
       '2026-Q3 (季度)'
     )
     expect(formatPeriodLabel({ periodType: 'HALF_YEAR', periodKey: '2026-H1' })).toBe('2026-H1')
+    expect(formatPeriodLabel({ periodType: 'MONTHLY' })).toBe('')
+    expect(formatPeriodLabel({ periodType: 'QUARTERLY', periodKey: '' })).toBe('')
+    expect(formatPeriodLabel({})).toBe('')
     expect(formatPeriodLabel(null)).toBe('')
   })
 })

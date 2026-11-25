@@ -1,13 +1,12 @@
 <script setup lang="ts">
 /**
- * 员工考核配置（T-0037 settings 组，/performance/EmployeeConfigDetail）
- * 对照旧前端：src/views/performance/setting/EmployeeConfigDetail.vue:1-518（基准 76d3468）
- * - query staffId + curPage；返回写回 performance_employee_setting_filter（旧 :410-414）
- * - 行缓存回退：sessionStorage performance_employee_config_row_<staffId>（旧 :295-301）
- * - 状态 tag / isCycleDisabled（旧 :233-251）；contentType 联动与保存规则（旧 :265-408）
- * - 启停考核 / 周期切换 / 考核表查看编辑 / 修改考核人（旧 :427-509）
- * 状态与操作抽在 ../composables/useEmployeeConfigDetail.ts（旧 script :142-511）；
- * 等级方案保持只读展示（后端 gradeScale/options 未就绪，旧 :186/:344-345 原样）。
+ * 员工考核配置（/performance/EmployeeConfigDetail）
+ * - query staffId + curPage；返回写回 performance_employee_setting_filter
+ * - 行缓存回退：经 settingStorage（sessionTempStorage）读取 performance_employee_config_row_<staffId>
+ * - 状态 tag / isCycleDisabled；contentType 联动与保存规则
+ * - 启停考核 / 周期切换 / 考核表查看编辑 / 修改考核人
+ * 状态与操作抽在 ../composables/useEmployeeConfigDetail.ts；
+ * 等级方案保持只读展示（后端 gradeScale/options 未就绪）。
  */
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import { useEmployeeConfigDetail } from '../composables/useEmployeeConfigDetail'

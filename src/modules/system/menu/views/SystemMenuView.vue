@@ -1,11 +1,10 @@
 <script setup lang="ts">
 /**
- * 系统菜单管理主视图（T-0014，/system/menu）
- * 对照旧前端：src/views/system/menu/MenuTree.vue:1-301
+ * 系统菜单管理主视图（/system/menu）
  * - 工具栏：添加顶级 / 添加子级 / 编辑 / 删除 / 全部展开 / 全部折叠 / 刷新 + 菜单名称搜索
- * - 虚拟根「系统菜单」：无数据时标题为「系统菜单【尚未配置】」（旧 MenuTree.vue:136-138）
- * - 节点点击仅真实菜单节点（有 menuId）参与选中（旧 MenuTree.vue:219-225）
- * - 状态圆点：有效绿色 / 无效红色，虚拟根不渲染（旧 MenuTree.vue:283-290）
+ * - 虚拟根「系统菜单」：无数据时标题为「系统菜单【尚未配置】」
+ * - 节点点击仅真实菜单节点（有 menuId）参与选中
+ * - 状态圆点：有效绿色 / 无效红色，虚拟根不渲染
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { Delete, Edit, Expand, Fold, Plus, Refresh, Search } from '@element-plus/icons-vue'
@@ -56,7 +55,7 @@ const displayTree = computed<MenuTreeNodeView[]>(() =>
   filterKeyword.value ? filterMenuTree(treeData.value, filterKeyword.value) : treeData.value
 )
 
-/** 加载菜单树（旧 MenuTree.vue:126-144 loadData） */
+/** 加载菜单树 */
 async function loadData() {
   loading.value = true
   try {
@@ -66,7 +65,7 @@ async function loadData() {
     treeData.value = formatMenuTree([])
   } finally {
     loading.value = false
-    // 加载后清空选中（旧 MenuTree.vue:128）
+    // 加载后清空选中
     selectedMenu.value = null
   }
 }
@@ -83,28 +82,28 @@ function handleSearch() {
   filterKeyword.value = searchword.value.trim()
 }
 
-/** 清空关键字即时恢复全量，无需再按回车（旧 MenuTree.vue:212-214 searchNodes 语义） */
+/** 清空关键字即时恢复全量，无需再按回车 */
 watch(searchword, (val) => {
   if (!val.trim()) {
     filterKeyword.value = ''
   }
 })
 
-/** 节点点击：仅真实菜单节点参与选中（旧 MenuTree.vue:219-225） */
+/** 节点点击：仅真实菜单节点参与选中 */
 function handleNodeClick(node: MenuTreeNodeView) {
   selectedMenu.value = isRealMenuNode(node) ? node : null
 }
 
 /**
- * 状态圆点颜色：有效 → 绿色、无效 → 红色、其他值不渲染（旧 MenuTree.vue:283-290）
- * 颜色一律取自设计令牌，零硬编码
- * 铁律四：后端 Jackson null -> ""，空串经 toStateFlag 归一为 null，
+ * 状态圆点语义类：有效 → 绿色、无效 → 红色、其他值不渲染
+ * 颜色一律取自设计令牌，零硬编码；
+ * 后端 Jackson null -> ""，空串经 toStateFlag 归一为 null，
  * 严禁裸 Number("") === 0 把空值误判为「无效」红点
  */
-function nodeStateColor(node: MenuTreeNodeView): string {
+function nodeStateClass(node: MenuTreeNodeView): string {
   const state = toStateFlag(node.state)
-  if (state === 1) return 'var(--green)'
-  if (state === 0) return 'var(--red)'
+  if (state === 1) return 'menu-node-dot--enabled'
+  if (state === 0) return 'menu-node-dot--disabled'
   return ''
 }
 
@@ -127,7 +126,7 @@ function handleAddSub() {
   editorModalShow.value = true
 }
 
-/** 编辑菜单：回填前剥离树结构临时属性（旧 MenuTree.vue:175-184） */
+/** 编辑菜单：回填前剥离树结构临时属性 */
 function handleEdit() {
   if (!selectedMenu.value) return
   addType.value = 'edit'
@@ -137,7 +136,7 @@ function handleEdit() {
   editorModalShow.value = true
 }
 
-/** 删除菜单（旧 MenuTree.vue:160-172） */
+/** 删除菜单 */
 async function handleDelete() {
   const row = selectedMenu.value
   const menuId = row?.menuId
@@ -161,7 +160,7 @@ async function handleDelete() {
   loadData()
 }
 
-/** 保存成功后重新加载并清空选中（旧 MenuTree.vue:239-245） */
+/** 保存成功后重新加载并清空选中 */
 function handleSaved() {
   loadData()
 }
@@ -208,11 +207,7 @@ onMounted(() => {
     >
       <template #default="{ data }">
         <span class="menu-node">
-          <i
-            v-if="nodeStateColor(data)"
-            class="menu-node-dot"
-            :style="{ backgroundColor: nodeStateColor(data) }"
-          />
+          <i v-if="nodeStateClass(data)" class="menu-node-dot" :class="nodeStateClass(data)" />
           <i :class="Number(data.menuType) === 2 ? 'icon-shield' : data.menuIcon" />
           <span class="menu-node-title" :class="{ 'menu-node-hit': data.searched }">
             {{ data.title }}
@@ -274,6 +269,14 @@ onMounted(() => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+
+.menu-node-dot--enabled {
+  background-color: var(--green);
+}
+
+.menu-node-dot--disabled {
+  background-color: var(--red);
 }
 
 .menu-node-title {

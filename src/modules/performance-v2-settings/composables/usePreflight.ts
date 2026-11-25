@@ -29,7 +29,9 @@
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { usePermission } from '@/core/permission'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
 import {
+  formatPeriodPrefixLabel,
   isUnknownResultError,
   messageOf,
   reasonOf,
@@ -87,35 +89,16 @@ function samePeriod(left: PreflightPeriodRef | null, right: PreflightPeriodRef |
   return left.periodType === right.periodType && left.periodKey === right.periodKey
 }
 
-/** 周期标签：月度/季度 + 空格 + periodKey（旧 :394-399，页面级文案）。 */
+/** 周期标签：月度/季度 + 空格 + periodKey（委托共享 formatPeriodPrefixLabel） */
 export function formatPeriodLabel(period: PreflightPeriodRef | null | undefined): string {
-  if (!period || !period.periodType) return ''
-  const typeLabel =
-    period.periodType === 'MONTHLY'
-      ? '月度'
-      : period.periodType === 'QUARTERLY'
-        ? '季度'
-        : period.periodType
-  return typeLabel + ' ' + period.periodKey
-}
-
-/** 生成 UUID v4 幂等键（旧 idempotencyKey.js 原算法；缺省注入用） */
-function defaultGenerateIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID()
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
+  return formatPeriodPrefixLabel(period)
 }
 
 /**
- * 配置完整性检查状态与方法（旧 script 主体 :247-636 的等价改写）。
+ * 配置完整性检查状态与方法。
  */
 export function usePreflight(options: UsePreflightOptions): UsePreflightReturn {
-  const generateKey = options.generateIdempotencyKey || defaultGenerateIdempotencyKey
+  const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
   const confirmFn =
     options.confirm ||
     ((message: string, title: string, confirmOptions?: PreflightConfirmOptions) =>

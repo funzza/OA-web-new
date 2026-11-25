@@ -1,25 +1,16 @@
 /**
- * 公章/项目章使用统计 composable 与纯函数（T-0036 印章证照组）
+ * 公章/项目章使用统计 composable 与纯函数
  *
- * 旧① = views/stat/projectSealUse/Index.vue（391 行）、旧② = views/stat/sealUse/Index.vue
- * （389 行）——两页逐行同构，仅 `wfCode`（'projectSealUse' / 'sealUse'）与两处空行差异
- * （diff 实测），故共用本 composable，由视图经 `wfCode` 区分（核对表 2.3 / 2.6-5）。
+ * 两页同构，仅 `wfCode`（'projectSealUse' / 'sealUse'）区分，由视图经 `wfCode` 注入。
  *
- * 承接旧行为（行号相对旧仓 src/views/stat/，下同）：
- * - paramData 全字段（旧①:152-164）：isProject/dateMod/someYear/startTime/endTime/orgName/
- *   statType/sealDesc/pageNo/pageSize/wfCode；查询链路内 statType 被改为 1（按部门）/2
- *   （按公章）后调 statTimes，导出恒 ''（旧①:334,342,377-387）
- * - 查询链路（旧①:312-354）：initData 清空 → pageSealUse → statTrend → statTimes(1) →
- *   statTimes(2) 串行，任一失败 catch 收 loading；pageNo 回写 res.data.pageNum（旧①:323）
- * - 提交前 startTime/endTime 经 util.formatTime 转 yyyy-MM-dd 字符串，空值为
- *   undefined 被 JSON 丢键（G-04，由 useStatDateRange.formatStatDate 承接）
- * - 起止倒置双 watch（旧①:247-261）：改开始侧清开始提示「开始时间不能晚于结束时间」，
- *   改结束侧清结束提示「结束时间不能早于开始时间」
- * - 图表（旧①:123-136,325-348）：走势柱图 labels=xAxis、序列「公章使用次数(次)」；
- *   部门/公章两张饼图 labels 取 `orgName/sealName || '未知'`、数值取 times（LI-118④
- *   令牌色盘经 OaChart 注入，本文件只做形状装配）
- * - 导出（旧①:377-387）：旧 window.open 直拼 ?token= 全键 query（G-03）；LI-118② 改
- *   Blob 鉴权下载，参数键集与旧逐键一致（含 statType:'' 与空值键）
+ * 业务契约与保真要点：
+ * - paramData：isProject/dateMod/someYear/startTime/endTime/orgName/statType/sealDesc/pageNo/pageSize/wfCode；
+ *   查询链路内 statType 切 1（按部门）/2（按公章）调 statTimes，导出恒 ''
+ * - 查询链路：initData 清空 → pageSealUse → statTrend → statTimes(1) → statTimes(2) 串行
+ * - 提交前 startTime/endTime 转 yyyy-MM-dd 字符串，空值为 undefined 由 JSON 省略
+ * - 起止倒置双 watch：提示并清空当前改动侧
+ * - 图表（LI-118④）：走势柱图序列「公章使用次数(次)」；部门/公章饼图 labels 取 `orgName/sealName || '未知'`
+ * - 导出（LI-118②）：经 Header 鉴权 Blob 下载，参数键集保持一致（含 statType:'' 与空值键）
  */
 
 import { computed, reactive, ref } from 'vue'

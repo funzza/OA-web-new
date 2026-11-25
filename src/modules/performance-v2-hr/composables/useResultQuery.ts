@@ -19,6 +19,7 @@ import { computed, ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import type { CascaderProps } from 'element-plus'
 import { usePermission } from '@/core/permission'
+import { isPositiveInteger } from '@/modules/performance-shared'
 import { usePeriodDiscovery } from '@/modules/performance-shared/usePeriodDiscovery'
 import {
   isResultQueryDeniedError,
@@ -67,12 +68,8 @@ const LIST_ERROR_FALLBACK = '加载考核结果失败，请重试'
 /** 详情失败兜底文案（旧 :758） */
 const DETAIL_ERROR_FALLBACK = '加载结果详情失败，请重试'
 
-/** 周期发现失败兜底文案（旧 :542） */
+/** 周期发现失败兜底文案 */
 const DISCOVERY_ERROR_FALLBACK = '周期发现失败，请稍后重试'
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
 
 /** 员工联想候选行（el-autocomplete 下拉项） */
 export interface ResultQueryStaffSuggestion {

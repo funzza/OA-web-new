@@ -53,6 +53,7 @@ import type {
   OaId
 } from '@/api/performance-v2-settings'
 import {
+  formatPeriodPrefixLabel,
   isPermissionError,
   messageOf,
   reasonOf,
@@ -228,13 +229,11 @@ export function buildBatchPatch(form: BatchConfigForm): BatchPatchResult {
   }
 }
 
-/** 周期展示文案（旧 EmployeeConfigs.vue:497-502：月度/季度 + 空格 + periodKey） */
+/** 周期展示文案（委托共享 formatPeriodPrefixLabel） */
 export function formatPeriodLabel(
   period: { periodType?: string | null; periodKey?: string | null } | null | undefined
 ): string {
-  if (!period) return ''
-  const typeLabel = period.periodType === 'MONTHLY' ? '月度' : '季度'
-  return typeLabel + ' ' + period.periodKey
+  return formatPeriodPrefixLabel(period)
 }
 
 /** 提取并校验单条批量错误行（兼容 EmployeeBatchErrorWire 与异常 details unknown[]） */

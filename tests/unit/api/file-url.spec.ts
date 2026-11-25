@@ -9,10 +9,10 @@ import {
 import { configurePlatformAdapters, resetPlatformAdaptersForTest } from '@/core/platform'
 
 /**
- * 文件 URL 底座纯函数测试（T-0082 平台薄适配层接线）
+ * 文件 URL 底座纯函数测试（T-0082 平台薄适配层接线 / T-0087 删参落锁）
  * 后端对照：
  * - ShiroConfig.java:86 `/dlfile/** = anon` 免鉴权通道（严禁拼接查询串凭据）
- * - FileController.java:210-215 `/dlid/{fileId}/1` 受保护通道（legacy query credential 暂保留）
+ * - FileController.java:210-215 `/dlid/{fileId}/1` 受保护通道（已彻底删参落锁，受保护媒体走 Header Blob ObjectURL）
  */
 describe('文件与图片 URL 工具纯函数 (tests/unit/api/file-url.spec.ts)', () => {
   afterEach(() => {
@@ -39,16 +39,16 @@ describe('文件与图片 URL 工具纯函数 (tests/unit/api/file-url.spec.ts)'
     expect(buildFileUrlById('')).toBe('')
   })
 
-  it('buildFileUrlById: 受保护 /dlid 通道保留 legacy query credential（兼容至 T-0085~87）', () => {
-    const url = buildFileUrlById(12345, 'test-token-value')
-    expect(url).toContain('/dlid/12345/1?token=test-token-value')
+  it('buildFileUrlById: 受保护 /dlid 通道仅输出无凭据规范路径并对 fileId 进行 URI 编码（SEC-009 删参落锁）', () => {
+    expect(buildFileUrlById(12345)).toBe('/oa/dlid/12345/1')
+    expect(buildFileUrlById(12345).toLowerCase()).not.toContain('token')
 
     // 特殊字符自动 URI 编码
-    const encodedUrl = buildFileUrlById('doc-99', 'token with spaces&symbols=1')
-    expect(encodedUrl).toContain(encodeURIComponent('token with spaces&symbols=1'))
+    expect(buildFileUrlById('doc/99?a=1')).toBe(`/oa/dlid/${encodeURIComponent('doc/99?a=1')}/1`)
 
-    // 未传凭据时仅输出路径
-    expect(buildFileUrlById(12345)).toBe('/oa/dlid/12345/1')
+    // 实时感知运行时基址切换
+    configurePlatformAdapters({ runtime: { getApiBaseUrl: () => 'https://dyn.example.com/oa' } })
+    expect(buildFileUrlById(12345)).toBe('https://dyn.example.com/oa/dlid/12345/1')
   })
 
   it('buildFileUrlByPath: 空路径返回空字符串', () => {
@@ -63,21 +63,12 @@ describe('文件与图片 URL 工具纯函数 (tests/unit/api/file-url.spec.ts)'
     expect(buildFileUrlByPath('http://cdn.hf.com/avatar.png')).toBe('http://cdn.hf.com/avatar.png')
   })
 
-  it('buildFileUrlByPath: 相对路径补全 /dlfile 前缀且不再拼接任何查询串凭据（SEC-009 收口）', () => {
+  it('buildFileUrlByPath: 相对路径补全 /dlfile 前缀且零查询串凭据（SEC-009 删参落锁）', () => {
     // ShiroConfig.java:86 `/dlfile/** = anon` 免鉴权，运行时输出零凭据
     expect(buildFileUrlByPath('images/avatar.png')).toBe('/oa/dlfile/images/avatar.png')
+    expect(buildFileUrlByPath('images/avatar.png')).not.toContain('token=')
     expect(buildFileUrlByPath('images/avatar.png?v=1')).toBe('/oa/dlfile/images/avatar.png?v=1')
     expect(buildFileUrlByPath('/already/rooted.png')).toBe('/oa/dlfile/already/rooted.png')
-  })
-
-  it('buildFileUrlByPath: legacy 兼容第二参数传与不传输出完全一致（T-0086 清理 / T-0087 删参）', () => {
-    expect(buildFileUrlByPath('images/avatar.png', 'my-token')).toBe(
-      buildFileUrlByPath('images/avatar.png')
-    )
-    expect(buildFileUrlByPath('images/avatar.png', 'my-token')).not.toContain('token=')
-    expect(buildFileUrlByPath('images/avatar.png?v=1', 'my-token')).toBe(
-      '/oa/dlfile/images/avatar.png?v=1'
-    )
   })
 
   it('内置 SVG 占位使用 currentColor 且无硬编码色值', () => {

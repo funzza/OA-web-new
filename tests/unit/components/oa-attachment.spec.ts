@@ -117,7 +117,6 @@ describe('通用附件上传与列表组件 OaAttachmentUpload 验证 (oa-attach
       fileId: 301,
       fileName: '会议纪要.docx',
       mode: 'preview',
-      token: null,
       staffId: null,
       entId: null
     })

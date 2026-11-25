@@ -24,6 +24,12 @@ import type {
   OfficialResultRow,
   OfficialResultsData
 } from '@/api/performance-v2-eval'
+import { isPeriodIdentity, isPositiveInteger } from '@/core/utils/valueGuards'
+import { formatPeriodSuffixLabel } from '@/modules/performance-shared/periodDiscovery'
+import { extractPreviewAuthorityRef } from '@/modules/performance-shared/previewAuthority'
+import { codedError } from '@/modules/performance-shared/protocolHelpers'
+
+export { codedError, extractPreviewAuthorityRef, isPeriodIdentity, isPositiveInteger }
 
 /** 互评卡片规范化行（旧 parseMutualCard，officialResultModel.js:66-91） */
 export interface MutualEvidenceCard {
@@ -131,33 +137,7 @@ export interface ParsedPreview {
 }
 
 export function invalidOfficialResponse(message: string): Error {
-  const error = new Error(message)
-  error.name = 'OfficialResultResponseError'
-  ;(error as Error & { code: string }).code = 'PERF_INTERNAL_ERROR'
-  return error
-}
-
-export function codedError(code: string, message: string): Error & { code: string } {
-  const error = new Error(message) as Error & { code: string }
-  error.code = code
-  return error
-}
-
-export function isPeriodIdentity(
-  value: unknown
-): value is { periodType: string; periodKey: string } {
-  const record = value as { periodType?: unknown; periodKey?: unknown } | null
-  return Boolean(
-    record &&
-    typeof record.periodType === 'string' &&
-    record.periodType &&
-    typeof record.periodKey === 'string' &&
-    record.periodKey
-  )
-}
-
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && value > 0 && Math.floor(value) === value
+  return codedError('PERF_INTERNAL_ERROR', message, 'OfficialResultResponseError')
 }
 
 function nullableNumber(value: unknown): number | null {
@@ -289,25 +269,8 @@ export function parseGradeOptionsFromDraftEnvelope(envelope: unknown): GradeOpti
   })
 }
 
-/** 抽取预览授权 ref（兼容字符串与对象两形态，旧 officialResultModel.js:179-188） */
-export function extractPreviewAuthorityRef(preview: unknown): string | null {
-  if (!preview) return null
-  const auth = (preview as { previewAuthority?: unknown }).previewAuthority
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  if (
-    auth &&
-    typeof auth === 'object' &&
-    typeof (auth as { ref?: unknown }).ref === 'string' &&
-    ((auth as { ref: string }).ref as string).trim()
-  ) {
-    return (auth as { ref: string }).ref.trim()
-  }
-  return null
-}
-
 /**
- * 解析 POST .../correction/preview 信封，服务端投影原样展示
- * （旧 parsePreviewEnvelope，officialResultModel.js:190-295）。
+ * 解析 POST .../correction/preview 信封，服务端投影原样展示。
  */
 export function parsePreviewEnvelope(envelope: CorrectionPreviewData): ParsedPreview {
   const data = envelope as CorrectionPreviewData | null
@@ -428,14 +391,9 @@ export function findOfficialItem(
   )
 }
 
-/** 页面周期标签（旧 OfficialResult.vue:522-528 formatPeriodLabel） */
+/** 页面周期标签（委托共享 formatPeriodSuffixLabel，消除空周期 "undefined" 错显） */
 export function formatPeriodLabel(period: unknown): string {
-  const record = period as { label?: unknown; periodType?: unknown; periodKey?: unknown } | null
-  if (!record) return ''
-  if (record.label) return String(record.label)
-  if (record.periodType === 'MONTHLY') return record.periodKey + ' (月度)'
-  if (record.periodType === 'QUARTERLY') return record.periodKey + ' (季度)'
-  return String(record.periodKey)
+  return formatPeriodSuffixLabel(period)
 }
 
 /** 等级选项标签：name||code，coefficient 真值时追加系数后缀（旧 OfficialResult.vue:529-537） */

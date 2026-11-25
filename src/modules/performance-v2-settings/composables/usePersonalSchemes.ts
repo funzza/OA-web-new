@@ -30,7 +30,11 @@ import {
 } from '@/api/performance-v2-settings'
 import type { PeriodRef, SchemeQuery, SchemeRecord } from '@/api/performance-v2-settings'
 import { usePermission } from '@/core/permission'
-import { normalizeWriteError, usePeriodDiscovery } from '@/modules/performance-shared'
+import {
+  formatPeriodSuffixLabel,
+  normalizeWriteError,
+  usePeriodDiscovery
+} from '@/modules/performance-shared'
 import type { DiscoveredPeriod, UsePeriodDiscoveryOptions } from '@/modules/performance-shared'
 
 type RouteLike = UsePeriodDiscoveryOptions['route']
@@ -48,17 +52,11 @@ export type { SchemeLifecycleAction }
 
 // ===== 纯展示函数（旧页面 methods 的无状态部分，供视图与单测复用） =====
 
-/**
- * 周期展示文案（旧 PersonalSchemes.vue:310-315）：MONTHLY→"(月度)"、
- * QUARTERLY→"(季度)"，其余原样 periodKey；空值返回空串。
- */
+/** 周期展示文案：MONTHLY→"(月度)"、QUARTERLY→"(季度)"，其余原样 periodKey；空值返回空串 */
 export function formatPeriodLabel(
   period: { periodType?: string | null; periodKey?: string | null } | null | undefined
 ): string {
-  if (!period) return ''
-  if (period.periodType === 'MONTHLY') return period.periodKey + ' (月度)'
-  if (period.periodType === 'QUARTERLY') return period.periodKey + ' (季度)'
-  return period.periodKey || ''
+  return formatPeriodSuffixLabel(period)
 }
 
 /** 状态 → el-tag 类型（旧 :316-319） */

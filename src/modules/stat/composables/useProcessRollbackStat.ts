@@ -1,38 +1,20 @@
 /**
- * 流程回退/超时统计（孪生页）纯函数与 composable（T-0036 流程费用组）
+ * 流程回退/超时统计（孪生页）纯函数与 composable
  *
- * 旧① = views/stat/processRollback/Index.vue（538 行）、旧② = views/stat/processTimeout/
- * Index.vue（539 行）——diff 实测两页仅三处差异：列表 action（pageProcBack/pageProcOvertime，
- * 旧①:391/旧②:392）、导出 fromFlag（'5'/'6'，旧①:418/旧②:419）、data 声明顺序（无行为
- * 差异）。故共用本 composable，由视图经 kind 区分（核对表 5.1/5.2/5.3/5.6）。
+ * 两页仅列表接口（pageProcBack/pageProcOvertime）与导出 fromFlag（'5'/'6'）有差异，
+ * 共用本 composable 并由视图经 kind 区分。
  *
- * 承接旧行为（`文件:行` 相对旧仓 D:/hf-project/oa/frontend/src/views/stat/，下同）：
- * - paramData 全字段（旧①:226-238）：importance 冗余空串原样提交；isH 默认 null，GET
- *   query 中 null 键不出现（axios 跳过，对齐旧 axios 0.17.1 行为，见 api/stat/process-cost.ts）
- * - 创建日期下拉本地常量（旧①:311-319）；createTimeType==6 才显示起止两个 date 控件
- *   （旧①:102-121；日期为 yyyy-MM-dd 字符串，未转时间戳，旧①:446-451 转换代码已注释）
- * - 起止倒置双 watch（旧①:330-348）：改开始侧清开始提示「开始时间不能晚于结束时间」，
- *   改结束侧清结束提示「结束时间不能早于开始时间」；旧清空回写 null，新仓统一 ''（与
- *   骨架/兄弟组口径一致；旧 '' 参与比较致清空结束侧误告警的问题不复制，按 D17 修复）
- * - 初始化链（旧①:395-409）：流程分类（GET /wf/cate/list）→ 流程名称（GET /wf/list
- *   query {state:1}）→ 列表，串行且任一失败不再拉列表（catch 仅收 loading）
- * - 归档按钮组 handleIsH 只改 isH 即重查、不回第 1 页（旧①:497-500）；onSearch 回第
- *   1 页（旧①:507-511）；reloadData 深拷贝 paramData 重查（旧①:502-506）
- * - 流程大类联动 changeWfCate：清 wfId 后按 {state:1,deleteMark:0,wfCateId} 重查流程
- *   名称（'全部' 时 wfCateId 也照传，旧①:513-523，与流程中心页的分支写法不同）
- * - 行点击跳转（旧①:472-496）：baseUrl 已含 '?' 用 '&' 否则 '?' 拼
- *   wfInstId/procInstId/tacheCode/taskId/isH/userId 六键 query
- * - 导出（旧①:412-442）：旧 window.open 直拼固定键序
- *   fromFlag&beginDate&endDate&wfCateId&wfId&createTimeType&isH&wfTitle&token=（不含
- *   importance/pageNo/pageSize）；LI-118② 改 Blob 鉴权下载，URL 无明文 token；
- *   按钮显隐 + onOutput 双重校验权限码 process:inst:exportProc（旧①:356-358,413-417）
- * - 「流程名称」列旧模板误渲染 wfTitle（g4·G-01）：按 T-0012 流程中心同一模板先例
- *   （src/modules/flow/center/views/FlowCenterListView.vue:164-173，已合入）渲染
- *   `wfTitle || wfName` 保真承接，待 Owner 裁定
- * - 旧 `type` computed（$route.query.type || 4，本路由从不携带 type）及其 v-else
- *   关键字查询分支为不可达死代码（g4·G-06），不承接；name:'flow' 重名不承接（g4·G-05）
- * - 旧跳页输入（isGoOk 越界禁用）与 b-pagination 由 OaTable 内置 el-pagination 的
- *   jumper 等价承接（页码始终为 ≥1 整数，不复刻旧字符串比较边界）
+ * 业务契约与保真要点：
+ * - paramData：importance 冗余空串原样提交；isH 默认 null，GET query 中 null 键跳过
+ * - 创建日期下拉本地常量；createTimeType==6 显示起止日期控件（yyyy-MM-dd 字符串）
+ * - 起止倒置双 watch：清空回写 '' 并提示（D17 修复空串误告警）
+ * - 初始化链：流程分类（GET /wf/cate/list）→ 流程名称（GET /wf/list query {state:1}）→ 列表
+ * - 归档按钮组只改 isH 即重查、不回第 1 页；查询回第 1 页；重置恢复默认参数
+ * - 流程大类联动 changeWfCate：清 wfId 后按 {state:1,deleteMark:0,wfCateId} 重查流程名称
+ * - 行点击跳转：按 baseUrl 是否含 '?' 拼接 wfInstId/procInstId/tacheCode/taskId/isH/userId 六键 query
+ * - 导出（LI-118②）：经 Header 鉴权 Blob 下载（不含 importance/pageNo/pageSize），
+ *   按钮显隐 + onOutput 双重校验权限码 process:inst:exportProc
+ * - 「流程名称」列渲染 `wfTitle || wfName` 保真承接
  */
 
 import { computed, reactive, ref } from 'vue'

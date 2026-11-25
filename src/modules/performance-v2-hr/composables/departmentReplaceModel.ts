@@ -10,9 +10,8 @@
  * sourceVersions.assignmentVersion；不得把 assignmentVersion 当
  * expectedVersion、batchVersion 当两者。
  */
-import { reasonOf } from '@/modules/performance-shared'
+import { isPeriodIdentity, reasonOf } from '@/modules/performance-shared'
 import type {
-  DepartmentPeriodSelector,
   DepartmentReplaceCommandDraft,
   DepartmentReplaceExecuteBody
 } from '@/api/performance-v2-hr/department-replace'
@@ -33,7 +32,7 @@ export {
   extractPreviewAuthorityRef
 } from './departmentReplaceEnvelope'
 
-/** 预览请求绑定上下文（旧 buildPreviewRequestContext :360-378） */
+/** 预览请求绑定上下文 */
 export interface DepartmentPreviewRequestContext {
   periodType: string
   periodKey: string
@@ -43,18 +42,7 @@ export interface DepartmentPreviewRequestContext {
   commandDraft: DepartmentReplaceCommandDraft
 }
 
-function isPeriodIdentity(value: unknown): value is DepartmentPeriodSelector {
-  return Boolean(
-    value &&
-    typeof value === 'object' &&
-    typeof (value as DepartmentPeriodSelector).periodType === 'string' &&
-    (value as DepartmentPeriodSelector).periodType &&
-    typeof (value as DepartmentPeriodSelector).periodKey === 'string' &&
-    (value as DepartmentPeriodSelector).periodKey
-  )
-}
-
-/** 替换原因非空校验（旧 :233-235） */
+/** 替换原因非空校验 */
 export function isReplaceReasonPresent(reason: unknown): boolean {
   return trimNonblank(reason).length > 0
 }

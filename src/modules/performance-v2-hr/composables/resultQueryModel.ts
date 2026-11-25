@@ -23,6 +23,13 @@ import type {
   ResultQueryRow,
   ResultQuerySort
 } from '@/api/performance-v2-hr/result-query'
+import {
+  displayOrDash as sharedDisplayOrDash,
+  formatPeriodSuffixLabel,
+  isNonNegativeInteger,
+  isPeriodIdentity,
+  isPositiveInteger
+} from '@/modules/performance-shared'
 
 /** 行视图分类（旧 :14-17） */
 export const ROW_VIEWS = {
@@ -150,25 +157,6 @@ function invalidEnvelope(message: string): ResultQueryResponseError {
   error.name = 'ResultQueryResponseError'
   error.code = 'PERF_INTERNAL_ERROR'
   return error
-}
-
-function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-function isPeriodIdentity(value: unknown): value is { periodType: string; periodKey: string } {
-  return Boolean(
-    value &&
-    typeof value === 'object' &&
-    typeof (value as { periodType?: unknown }).periodType === 'string' &&
-    (value as { periodType: string }).periodType &&
-    typeof (value as { periodKey?: unknown }).periodKey === 'string' &&
-    (value as { periodKey: string }).periodKey
-  )
 }
 
 function copyWithoutMutual(source: unknown): ResultQueryDepartment | null {
@@ -387,19 +375,12 @@ export function publishedAtDisplay(publishedAt: unknown): string {
   return String(publishedAt)
 }
 
-/** 周期下拉/详情的周期标签（旧页面 methods formatPeriodLabel，ResultQuery.vue:493-499） */
+/** 周期下拉/详情的周期标签（委托共享 formatPeriodSuffixLabel，消除空周期 "undefined" 错显） */
 export function formatPeriodLabel(period: unknown): string {
-  const record = period as
-    { label?: unknown; periodType?: unknown; periodKey?: unknown } | null | undefined
-  if (!record) return ''
-  if (record.label) return String(record.label)
-  if (record.periodType === 'MONTHLY') return String(record.periodKey) + ' (月度)'
-  if (record.periodType === 'QUARTERLY') return String(record.periodKey) + ' (季度)'
-  return String(record.periodKey)
+  return formatPeriodSuffixLabel(period)
 }
 
-/** 空值显示暂无（旧页面 methods displayOrDash，ResultQuery.vue:500-503） */
+/** 空值显示暂无（委托共享 displayOrDash） */
 export function displayOrDash(value: unknown): unknown {
-  if (value == null || value === '') return '暂无'
-  return value
+  return sharedDisplayOrDash(value, '暂无')
 }

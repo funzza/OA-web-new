@@ -14,23 +14,22 @@
  * （normalizeVFormDocument / omitUnboundRuntimeInputs）复用 @/flow/dynamic-form
  * 既有交付，本文件不重复移植绑定白名单。
  */
+import type { VFormDocument } from '@/flow/dynamic-form'
 import {
-  isCompleteDocument,
-  normalizeVFormDocument,
-  omitUnboundRuntimeInputs,
-  type VFormDocument,
-  type VFormWidget
-} from '@/flow/dynamic-form'
+  KPI_ADJUSTMENT_SCHEMA,
+  displayOrDash as sharedDisplayOrDash,
+  parseSnapshotDocument as sharedParseSnapshotDocument,
+  prepareSnapshotRuntimeDocument
+} from '@/modules/performance-shared'
 import type { PerfFormPrimitive, PerfFormValueMap } from '@/api/performance-v2-eval'
 import type { MyResultFormView, FormViewEvaluator } from './personalResultFormView'
 
-/** 冻结模板 schema 标记（旧 KPI_ADJUSTMENT_SCHEMA，evaluatorScoreModel.js:36） */
-export const KPI_ADJUSTMENT_SCHEMA = 'KPI_ADJUSTMENT_V1'
+export { KPI_ADJUSTMENT_SCHEMA }
 
 const EVALUATOR_SCORE_KEY = /^evaluator_kpi_\d+_score$/
 const EVALUATOR_REMARK_KEY = /^evaluator_kpi_\d+_remark$/
 
-/** 考核人自有可编辑绑定（旧 EVALUATOR_FIXED_EDITABLE，:89-94） */
+/** 考核人自有可编辑绑定 */
 const EVALUATOR_FIXED_EDITABLE: Record<string, boolean> = {
   evaluator_bonus_score: true,
   evaluator_bonus_reason: true,
@@ -38,13 +37,13 @@ const EVALUATOR_FIXED_EDITABLE: Record<string, boolean> = {
   evaluator_deduction_reason: true
 }
 
-/** 考核人评分 KPI 绑定的成对备注键（旧 remarkKeyOf，:697-700） */
+/** 考核人评分 KPI 绑定的成对备注键 */
 export function remarkKeyOf(scoreKey: string): string | null {
   if (!scoreKey || !EVALUATOR_SCORE_KEY.test(scoreKey)) return null
   return scoreKey.replace(/_score$/, '_remark')
 }
 
-/** True 当 options.name 是考核人自有可编辑绑定（旧 :643-647） */
+/** True 当 options.name 是考核人自有可编辑绑定 */
 export function isEvaluatorEditableBinding(name: unknown): boolean {
   if (!name || typeof name !== 'string') return false
   return (
@@ -54,60 +53,22 @@ export function isEvaluatorEditableBinding(name: unknown): boolean {
   )
 }
 
-/** 递归遍历业务 widget（旧 walkWidgets，:714-726） */
-function walkWidgets(node: unknown, visit: (widget: VFormWidget) => void): void {
-  if (!node) return
-  if (Array.isArray(node)) {
-    node.forEach((item) => walkWidgets(item, visit))
-    return
-  }
-  if (typeof node !== 'object') return
-  const record = node as VFormWidget
-  if (record.type && record.options) visit(record)
-  Object.keys(record).forEach((key) => {
-    if (key === 'options') return
-    walkWidgets(record[key as keyof VFormWidget], visit)
-  })
-}
-
 /**
- * 克隆快照文档并禁用控件（旧 prepareRuntimeDocument，:736-746）：readOnly
- * 为 true 时全部业务输入 disabled；权威快照对象永不改动。
+ * 克隆快照文档并禁用控件：readOnly 为 true 时全部业务输入 disabled；权威快照对象永不改动。
  */
 export function prepareRuntimeDocument(documentJson: unknown, readOnly: boolean): VFormDocument {
-  const clone = omitUnboundRuntimeInputs(normalizeVFormDocument(documentJson))
-  walkWidgets(clone, (widget) => {
-    const name = widget.options && widget.options.name
-    if (!widget.options) widget.options = {}
-    if (readOnly || !isEvaluatorEditableBinding(name)) {
-      widget.options.disabled = true
-    }
-  })
-  return clone
+  return prepareSnapshotRuntimeDocument(
+    documentJson as VFormDocument,
+    isEvaluatorEditableBinding,
+    readOnly
+  )
 }
 
 /**
- * 解析不可变快照文档（旧 parseSnapshotDocument，:625-640）：后端以字符串
- * 返回 JSON，已是对象的直接接受；不完整或非 KPI_ADJUSTMENT_V1 → null。
- * 客户端绝不把文档包进私有 envelope。
+ * 解析不可变快照文档（委托共享 snapshotDocument）：不完整或非 KPI_ADJUSTMENT_V1 → null。
  */
 export function parseSnapshotDocument(raw: unknown): VFormDocument | null {
-  let documentJson: unknown = raw
-  if (typeof raw === 'string') {
-    try {
-      documentJson = JSON.parse(raw)
-    } catch {
-      return null
-    }
-  }
-  if (!isCompleteDocument(documentJson)) return null
-  const formConfig = (documentJson as VFormDocument).formConfig as {
-    performanceTemplateSchema?: unknown
-  } | null
-  if (!formConfig || formConfig.performanceTemplateSchema !== KPI_ADJUSTMENT_SCHEMA) {
-    return null
-  }
-  return documentJson as VFormDocument
+  return sharedParseSnapshotDocument(raw, KPI_ADJUSTMENT_SCHEMA) as VFormDocument | null
 }
 
 function integerOrEmpty(value: unknown): PerfFormPrimitive {
@@ -122,13 +83,9 @@ function textOrEmpty(value: unknown): string {
   return value == null ? '' : String(value)
 }
 
-/** 服务端合计缺失（含 Jackson2Object 将 null 序列化出的 ""）时的中性占位（旧 displayOrDash，:757-759） */
+/** 服务端合计缺失（含 Jackson2Object 将 null 序列化出的 ""）时的中性占位 */
 function displayOrDash(value: unknown): PerfFormPrimitive {
-  if (value === null || value === undefined || value === '') return '—'
-  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
-    return value
-  }
-  return String(value)
+  return sharedDisplayOrDash(value, '—')
 }
 
 function toScoreNumberOrNull(value: unknown): number | null {

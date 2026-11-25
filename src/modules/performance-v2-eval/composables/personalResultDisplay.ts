@@ -7,7 +7,9 @@
  * 格式化（:437-461）。文案与枚举逐字承接，未知值不翻译、不派生。
  */
 
-/** 结果视图三态枚举（旧 RESULT_VIEWS，personalResultModel.js:22-26） */
+import { displayOrDash as sharedDisplayOrDash } from '@/modules/performance-shared'
+
+/** 结果视图三态枚举 */
 export const RESULT_VIEWS = {
   EMPTY: 'EMPTY',
   UNPUBLISHED: 'UNPUBLISHED',
@@ -251,10 +253,9 @@ export function formatResultScore(value: unknown): string {
   return number.toFixed(2)
 }
 
-/** null/空串 → 「暂无」的诚实缺省显示（旧页面 displayOrDash，PersonalResult.vue:647-650） */
+/** null/空串 → 「暂无」的诚实缺省显示（委托共享 displayOrDash） */
 export function displayOrDash(value: unknown): string {
-  if (value == null || value === '') return '暂无'
-  return String(value)
+  return String(sharedDisplayOrDash(value, '暂无'))
 }
 
 /**

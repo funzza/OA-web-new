@@ -83,7 +83,6 @@ describe('Slice B（hr-staff）平台解耦与只读 PII 脱敏单测', () => {
     expect(spies.file.openProtectedFilePreview).toHaveBeenNthCalledWith(1, {
       fileId: 901,
       mode: 'preview',
-      token: 'test-session-token',
       staffId: 1001,
       entId: 88
     })
@@ -117,7 +116,6 @@ describe('Slice B（hr-staff）平台解耦与只读 PII 脱敏单测', () => {
       fileId: 99,
       fileName: '离职申请表.pdf',
       mode: 'preview',
-      token: 'test-session-token',
       staffId: 1001,
       entId: 88
     })

@@ -6,6 +6,10 @@
  * 是 V1 AgGrid 形状、V2 零引用，不得移植；本页汇总列为页面自有 el-table 模板列，
  * 就地定义为下述 SUMMARY_TABLE_COLUMNS（列序/表头文案与旧模板逐列一致）。
  */
+import {
+  displayOrDash as sharedDisplayOrDash,
+  formatPeriodSuffixLabel
+} from '@/modules/performance-shared'
 import { absentDisplay, type SummaryRowDisplay } from './summaryModel'
 
 /** 汇总列 key（与旧模板列序一致：员工/部门/结果状态/加权原始分/个人等级/个人系数/部门最终等级/适用系数/综合参考/计算依据） */
@@ -45,10 +49,9 @@ export const SUMMARY_TABLE_COLUMNS: SummaryColumnDef[] = [
   { key: 'calculationBasis', label: '计算依据', minWidth: 150 }
 ]
 
-/** 缺席事实统一展示「暂无」（旧 :480-483） */
+/** 缺席事实统一展示「暂无」（委托共享 displayOrDash） */
 export function displayOrDash(value: unknown): string {
-  if (value == null || value === '') return '暂无'
-  return String(value)
+  return String(sharedDisplayOrDash(value, '暂无'))
 }
 
 /** 员工单元格：`姓名（staffId）` 拼接（旧 :484-490，与结果查询页只显姓名不同，按源码保留差异） */
@@ -129,18 +132,13 @@ export function evaluatorCommentKey(comment: unknown, index: number): string {
   return 'comment-index-' + index
 }
 
-/** 周期下拉项文案：label 优先，否则 periodKey + (月度|季度)（旧 :473-479） */
+/** 周期下拉项文案：label 优先，否则 periodKey + (月度|季度) */
 export function formatPeriodLabel(period: {
   label?: unknown
   periodType?: string | null
   periodKey?: string | null
 }): string {
-  if (!period) return ''
-  if (typeof period.label === 'string' && period.label) return period.label
-  if (!period.periodKey) return ''
-  if (period.periodType === 'MONTHLY') return period.periodKey + ' (月度)'
-  if (period.periodType === 'QUARTERLY') return period.periodKey + ' (季度)'
-  return period.periodKey
+  return formatPeriodSuffixLabel(period)
 }
 
 /** 列单元格文本（结果状态列由模板以 tag 渲染，不走此处） */

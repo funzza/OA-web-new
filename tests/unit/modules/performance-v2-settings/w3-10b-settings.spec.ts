@@ -51,6 +51,7 @@ import PersonalSchemesView from '@/modules/performance-v2-settings/views/Persona
 import GroupChecksBand from '@/modules/performance-v2-settings/components/publication-groups/GroupChecksBand.vue'
 import TemplateTable from '@/modules/performance-v2-settings/components/templates/TemplateTable.vue'
 import PresetPanel from '@/modules/performance-v2-settings/components/templates/PresetPanel.vue'
+import DepartmentSchemesTable from '@/modules/performance-v2-settings/components/schemes/DepartmentSchemesTable.vue'
 import EvaluatorCandidatePicker from '@/modules/performance-v2-settings/components/departments/EvaluatorCandidatePicker.vue'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -369,11 +370,24 @@ describe('W3-10B P1-2 / P1-3 / P2-1：GroupChecksBand 网格滚动、空态分�
     expect(presetEmpty.find('.el-pagination').exists()).toBe(true)
     presetEmpty.unmount()
 
-    const deptViewSource = fs.readFileSync(
-      path.join(MODULE_ROOT, 'views/DepartmentSchemesView.vue'),
+    const deptTableSource = fs.readFileSync(
+      path.join(MODULE_ROOT, 'components/schemes/DepartmentSchemesTable.vue'),
       'utf-8'
     )
-    expect(deptViewSource).toContain('v-if="pagination.total > 0"')
+    expect(deptTableSource).toContain('v-if="pagination.total > 0"')
+    const deptTable = mount(DepartmentSchemesTable, {
+      props: {
+        schemes: [],
+        loading: false,
+        canWriteSelectedPeriod: true,
+        pagination: { current: 1, pageSize: 20, total: 0 }
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    expect(deptTable.find('.el-pagination').exists()).toBe(false)
+    await deptTable.setProps({ pagination: { current: 1, pageSize: 20, total: 8 } })
+    expect(deptTable.find('.el-pagination').exists()).toBe(true)
+    deptTable.unmount()
 
     apiMocks.listStaffCandidates.mockResolvedValue({
       list: [{ staffId: 1, staffName: '赵六' }],

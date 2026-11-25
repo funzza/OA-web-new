@@ -23,7 +23,7 @@ import { computed, ref, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { usePermission } from '@/core/permission'
-import { usePeriodDiscovery } from '@/modules/performance-shared'
+import { formatPeriodSuffixLabel, usePeriodDiscovery } from '@/modules/performance-shared'
 import { discoverPeriods } from '@/api/performance-v2-settings'
 import type { EvaluatorPerson } from '../models/department-shared'
 import type { LogicalCommand, ParticipationDraft } from '../models/department-config-validate'
@@ -48,10 +48,7 @@ import { createDepartmentRelations, type RelationMatrixExpose } from './useDepar
 // 矩阵面板方法面（模板 ref 类型）转发给视图与测试
 export type { RelationMatrixExpose }
 
-/**
- * 周期展示文案（旧 :519-525 formatPeriodLabel）：label 优先，MONTHLY/
- * QUARTERLY 补类型后缀，其余原样 periodKey。
- */
+/** 周期展示文案：label 优先，MONTHLY/QUARTERLY 补全角括号类型后缀，其余原样 periodKey */
 export function formatPeriodLabel(
   period:
     | {
@@ -62,11 +59,7 @@ export function formatPeriodLabel(
     | null
     | undefined
 ): string {
-  if (!period) return ''
-  if (period.label) return String(period.label)
-  if (period.periodType === 'MONTHLY') return (period.periodKey || '') + '（月度）'
-  if (period.periodType === 'QUARTERLY') return (period.periodKey || '') + '（季度）'
-  return period.periodKey || ''
+  return formatPeriodSuffixLabel(period, { fullWidthParens: true })
 }
 
 export interface UseDepartmentsOptions {

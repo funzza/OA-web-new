@@ -1,18 +1,13 @@
 /**
- * 考核表设计器状态编排 composable（T-0037 designer 组）
+ * 考核表设计器状态编排 composable
  *
- * 加载链路（LI-048 显式三分支）、模板加载（@loadTemplate 等价）、保存
- * （onSaveForm 等价）与收敛结构编辑收口（每次结构变更后重归一，保证
- * 编辑态文档任何时刻可被 normalizeVFormDocument 解析，未编辑字段保真）。
- *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - setting/FormDesigner.vue:34-123（restoreTemplateType / loadForm /
- *   loadFormListByOrgId / onLoadTemplate / onSaveForm）
- * - lib/vform/VFormDesigner.umd.js:72252-72290（确认框与确认后先记状态）
- * - UMD:74410-74435（保存 payload 构造）
+ * 加载链路（LI-048 显式三分支）、模板加载、保存与收敛结构编辑收口
+ * （每次结构变更后重归一，保证编辑态文档任何时刻可被 normalizeVFormDocument 解析，未编辑字段保真）。
  */
 import { computed, getCurrentInstance, onUnmounted, ref, toValue, type MaybeRefOrGetter } from 'vue'
+import { useRouter, type Router } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { navigateBack } from '@/core/platform'
 import {
   getForm,
   getFormListByOrg,
@@ -73,7 +68,8 @@ interface RendererApi {
   setGlobalDisabled(flag: boolean): void
 }
 
-export function useFormDesigner(query: MaybeRefOrGetter<FormDesignerQuery>) {
+export function useFormDesigner(query: MaybeRefOrGetter<FormDesignerQuery>, router?: Router) {
+  const resolvedRouter = router ?? (getCurrentInstance() ? useRouter() : undefined)
   /** 4 个互不干扰的请求序号（loadForm 与 loadFormListByOrgId 并发调用，绝不可互相作废） */
   let formLoadSeq = 0
   let templateTypeSeq = 0
@@ -357,8 +353,7 @@ export function useFormDesigner(query: MaybeRefOrGetter<FormDesignerQuery>) {
 
   /**
    * 保存：payload = {jsonContent(两空格缩进字符串), staffId, createMan, entId,
-   * templateType||'', formId||''}（UMD:74410-74435）→ 清理（FormDesigner.vue:109-117）
-   * → POST saveForm → 成功提示 + history.back()。
+   * templateType||'', formId||''} → 清理 → POST saveForm → 成功提示 + 安全回退。
    */
   function saveFormToServer(): void {
     const currentQuery = toValue(query)
@@ -375,7 +370,9 @@ export function useFormDesigner(query: MaybeRefOrGetter<FormDesignerQuery>) {
       .then(() => {
         if (reqSeq !== saveSeq) return
         ElMessage.success('保存成功')
-        window.history.back()
+        if (resolvedRouter) {
+          void navigateBack(resolvedRouter, '/performance/EmployeeSetting')
+        }
       })
       .catch((err: unknown) => {
         if (reqSeq !== saveSeq) return

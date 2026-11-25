@@ -147,73 +147,15 @@
           <el-button size="small" @click="loadDepartmentOptions">重试</el-button>
         </el-alert>
 
-        <el-table :data="rows" border size="small" empty-text="当前筛选条件下暂无员工考核结果">
-          <el-table-column label="员工" min-width="110">
-            <template #default="scope">{{ staffNameDisplay(scope.row) }}</template>
-          </el-table-column>
-          <el-table-column label="部门" min-width="120">
-            <template #default="scope">{{ displayOrDash(scope.row.orgName) }}</template>
-          </el-table-column>
-          <el-table-column label="KPI分" width="100">
-            <template #default="scope">{{ displayOrDash(scope.row.weightedKpiScore) }}</template>
-          </el-table-column>
-          <el-table-column width="110">
-            <template #header>
-              <el-tooltip
-                effect="dark"
-                placement="top"
-                content="加减分是按每份评分表零分下限折算后，实际计入总分的加减分金额；未生效的超出扣减不在其中。"
-              >
-                <span>加减分</span>
-              </el-tooltip>
-            </template>
-            <template #default="scope">{{
-              displayOrDash(scope.row.weightedAppliedAdjustment)
-            }}</template>
-          </el-table-column>
-          <el-table-column label="总分" width="110">
-            <template #default="scope">{{ displayOrDash(scope.row.weightedRawScore) }}</template>
-          </el-table-column>
-          <el-table-column label="个人系数" width="100">
-            <template #default="scope">{{ absentDisplay(scope.row.personalCoefficient) }}</template>
-          </el-table-column>
-          <el-table-column label="等级" width="90">
-            <template #default="scope">{{ displayOrDash(scope.row.personalGrade) }}</template>
-          </el-table-column>
-          <el-table-column width="140">
-            <template #header>
-              <el-tooltip
-                effect="dark"
-                placement="top"
-                content="待发布的结果尚未对员工展示。部门联动或结果更正生成新版本时，结果回到“已计算待发布”，需要重新发布；重新发布前不显示为已发布。"
-              >
-                <span>状态</span>
-              </el-tooltip>
-            </template>
-            <template #default="scope">
-              <el-tag :type="resultQueryStatusTagType(scope.row.status)" size="small">
-                {{ resultQueryStatusLabel(scope.row.status) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="100">
-            <template #default="scope">
-              <el-button link type="primary" size="small" @click="openDetail(scope.row)"
-                >查看详情</el-button
-              >
-            </template>
-          </el-table-column>
-        </el-table>
-        <div v-if="listTotal > 0" class="pager-bar">
-          <el-pagination
-            layout="total, prev, pager, next"
-            :total="listTotal"
-            :page-size="pageSize"
-            :current-page="currentPage"
-            :disabled="listLoading"
-            @current-change="handlePageChange"
-          />
-        </div>
+        <ResultQueryTable
+          :rows="rows"
+          :total="listTotal"
+          :page-size="pageSize"
+          :current-page="currentPage"
+          :loading="listLoading"
+          @open-detail="openDetail"
+          @page-change="handlePageChange"
+        />
       </div>
     </template>
 
@@ -243,16 +185,10 @@
 import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useResultQuery } from '../composables/useResultQuery'
-import {
-  absentDisplay,
-  displayOrDash,
-  formatPeriodLabel,
-  resultQueryStatusLabel,
-  resultQueryStatusTagType,
-  staffNameDisplay
-} from '../composables/resultQueryModel'
+import { formatPeriodLabel } from '../composables/resultQueryModel'
 import ResultQueryDetailDialog from '../components/ResultQueryDetailDialog.vue'
 import ResultQueryFilterBar from '../components/ResultQueryFilterBar.vue'
+import ResultQueryTable from '../components/ResultQueryTable.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -372,11 +308,5 @@ onMounted(() => {
 
 .options-alert {
   margin-bottom: 12px;
-}
-
-.pager-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
 }
 </style>

@@ -408,6 +408,9 @@ describe('T-0040 result-query model：枚举与展示辅助', () => {
     expect(
       formatPeriodLabel({ periodType: 'MONTHLY', periodKey: '2026-09', label: '自定义' })
     ).toBe('自定义')
+    expect(formatPeriodLabel({ periodType: 'MONTHLY' })).toBe('')
+    expect(formatPeriodLabel({ periodType: 'MONTHLY', periodKey: '' })).toBe('')
+    expect(formatPeriodLabel({})).toBe('')
     expect(formatPeriodLabel(null)).toBe('')
   })
 })

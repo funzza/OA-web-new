@@ -21,6 +21,11 @@ import { useAuthStore } from '@/stores/auth'
 import type { UserInfo } from '@/api/sys/types'
 import VFormJsonRenderer from '@/flow/dynamic-form/VFormJsonRenderer.vue'
 import { performanceSharedSettingsExtend } from '../setting/fixtures'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../../helpers/platformStubs'
 
 vi.setConfig({ testTimeout: 60_000 })
 
@@ -79,6 +84,7 @@ function createScoreFormFixture(markerText: string): PerformanceFormJson {
 let router: Router
 let pinia: Pinia
 let wrapper: VueWrapper | null = null
+let platformSpies: PlatformTestSpies
 
 async function mountReportAt(path: string): Promise<VueWrapper> {
   router = createRouter({ history: createMemoryHistory(), routes: performanceV1Routes })
@@ -108,6 +114,7 @@ function findBtn(text: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  platformSpies = setupPlatformTestSpies()
   document.body.innerHTML = ''
   const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
   vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
@@ -138,6 +145,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  resetPlatformAdaptersForTest()
   vi.useRealTimers()
   wrapper?.unmount()
   wrapper = null
@@ -329,5 +337,85 @@ describe('MyPerformanceReportView 同路径 route.query 切换重置', () => {
     expect(wrapper?.findComponent({ name: 'ReportStatusBar' }).props('statusText')).toBe('草稿')
     expect(wrapper?.text()).toContain('草稿')
     expect(wrapper?.text()).not.toContain('已驳回')
+  })
+
+  it('领导提交评分与驳回成功后统一经 navigateBack 安全回退至 /performance/SubordinatePerformanceScore', async () => {
+    vi.spyOn(perfApi, 'getStaffAssessmentRule').mockResolvedValue({
+      contentType: 1,
+      evaluationType: 0,
+      carryForwardEnabled: 0,
+      performanceCycle: 0,
+      gradeScaleCode: 'DEFAULT_GRADE'
+    })
+    vi.spyOn(perfApi, 'getEmployeeEvaluationData').mockResolvedValue(
+      JSON.stringify({ employee_form_state: 1 })
+    )
+    vi.spyOn(perfApi, 'getJson').mockResolvedValue({
+      formConfig: { modelName: 'formData', rulesName: 'rules', layoutType: 'PC' },
+      widgetList: [
+        {
+          type: 'table',
+          options: { name: 'tbl_leader' },
+          rows: [
+            {
+              cols: [
+                {
+                  type: 'table-cell',
+                  options: { name: '' },
+                  widgetList: [
+                    {
+                      id: 'f_leader_score',
+                      type: 'input',
+                      options: {
+                        name: 'leader_kpi_score_1',
+                        label: '领导评分',
+                        defaultValue: '92'
+                      }
+                    },
+                    {
+                      id: 'f_leader_total',
+                      type: 'input',
+                      options: {
+                        name: 'leader_all_score_total',
+                        label: '领导总分',
+                        defaultValue: '92'
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    })
+    const markingSpy = vi.spyOn(perfApi, 'marking').mockResolvedValue('')
+    const refusalSpy = vi.spyOn(perfApi, 'refusal').mockResolvedValue('')
+
+    await mountReportAt('/performance/MyPerformanceReport?staffId=2&mode=score')
+
+    // 1. 领导提交评分成功 → navigateBack(router, '/performance/SubordinatePerformanceScore')
+    await findBtn('提交评分')?.trigger('click')
+    await flushPromises()
+    expect(markingSpy).toHaveBeenCalledTimes(1)
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      router,
+      '/performance/SubordinatePerformanceScore'
+    )
+
+    // 2. 领导驳回成功 → navigateBack(router, '/performance/SubordinatePerformanceScore')
+    platformSpies.navigation.navigateBack.mockClear()
+    await findBtn('驳回')?.trigger('click')
+    await flushPromises()
+    const refusalDialog = wrapper?.findComponent({ name: 'ReportRefusalDialog' })
+    refusalDialog?.vm.$emit('update:refusal-note', '请补充工作亮点')
+    await flushPromises()
+    refusalDialog?.vm.$emit('confirm')
+    await flushPromises()
+    expect(refusalSpy).toHaveBeenCalledWith({ staffId: '2', refusalNote: '请补充工作亮点' })
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      router,
+      '/performance/SubordinatePerformanceScore'
+    )
   })
 })

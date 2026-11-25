@@ -141,49 +141,17 @@
         </el-empty>
       </div>
 
-      <div v-else class="result-panel">
-        <el-table :data="listState.rows" border size="small" empty-text="当前周期暂无考核结果汇总">
-          <el-table-column type="expand">
-            <template #default="scope">
-              <SummaryExpandPanel
-                :row="scope.row as SummaryRowDisplay"
-                :form-view-loading="formViewState.loading"
-                @open-form-view="openFormView"
-              />
-            </template>
-          </el-table-column>
-          <el-table-column
-            v-for="col in SUMMARY_TABLE_COLUMNS"
-            :key="col.key"
-            :label="col.label"
-            :width="col.width"
-            :min-width="col.minWidth"
-          >
-            <template #default="scope">
-              <el-tag
-                v-if="col.key === 'status'"
-                :type="summaryStatusTagType(scope.row.status)"
-                size="small"
-              >
-                {{ summaryStatusLabel(scope.row.status) }}
-              </el-tag>
-              <template v-else>{{
-                summaryCellText(col.key, scope.row as SummaryRowDisplay)
-              }}</template>
-            </template>
-          </el-table-column>
-        </el-table>
-        <div v-if="listState.listTotal > 0" class="pager-bar">
-          <el-pagination
-            layout="total, prev, pager, next"
-            :total="listState.listTotal"
-            :page-size="listState.pageSize"
-            :current-page="listState.currentPage"
-            :disabled="listState.listLoading"
-            @current-change="handlePageChange"
-          />
-        </div>
-      </div>
+      <SummaryResultTable
+        v-else
+        :rows="listState.rows"
+        :total="listState.listTotal"
+        :page-size="listState.pageSize"
+        :current-page="listState.currentPage"
+        :loading="listState.listLoading"
+        :form-view-loading="formViewState.loading"
+        @open-form-view="openFormView"
+        @page-change="handlePageChange"
+      />
     </template>
 
     <SummaryFormViewDialog
@@ -215,18 +183,9 @@ import { usePermission } from '@/core/permission'
 import { formatHandlingPeriodLabel } from '@/modules/performance-shared/periodDiscovery'
 import { isSummaryDeniedError, pageErrorText } from '@/modules/performance-shared/resultReasons'
 import { usePeriodDiscovery } from '@/modules/performance-shared/usePeriodDiscovery'
-import SummaryExpandPanel from '../components/SummaryExpandPanel.vue'
+import SummaryResultTable from '../components/SummaryResultTable.vue'
 import SummaryFormViewDialog from '../components/SummaryFormViewDialog.vue'
-import {
-  formatPeriodLabel,
-  summaryCellText,
-  SUMMARY_TABLE_COLUMNS
-} from '../composables/summaryDisplay'
-import {
-  summaryStatusLabel,
-  summaryStatusTagType,
-  type SummaryRowDisplay
-} from '../composables/summaryModel'
+import { formatPeriodLabel } from '../composables/summaryDisplay'
 import { SUMMARY_ERROR_TEXTS, useSummaryList } from '../composables/useSummaryList'
 import { useSummaryExport } from '../composables/useSummaryExport'
 import { useSummaryFormView } from '../composables/useSummaryFormView'
@@ -386,15 +345,5 @@ onMounted(() => {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
   font-size: var(--font-size-caption);
-}
-
-.result-panel {
-  background: var(--card);
-}
-
-.pager-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
 }
 </style>

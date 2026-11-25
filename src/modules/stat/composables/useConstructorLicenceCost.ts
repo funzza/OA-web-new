@@ -1,26 +1,17 @@
 /**
- * 建造师证照费用统计纯函数与 composable（T-0036 流程费用组，/stat/ConstructorLicenceCost）
+ * 建造师证照费用统计纯函数与 composable（/stat/ConstructorLicenceCost）
  *
- * 旧③ = views/stat/constructorLicenceCost/index.vue（406 行，接口均为页面 httpCall 直调，
- * 新仓收敛 src/api/stat，D18）。承接旧行为（`文件:行` 相对旧仓 src/views/stat/）：
- * - paramData 全字段（旧③:189-205）：entId 固定字符串 '1'、wfCode 固定
- *   'constructorLicenceCost'，冗余固定值原样提交（契约 #56-#58）
- * - 筛选常量（旧③:26-70）：计费周期 '0'月/'1'年/'2'三年/'3'五年；是否为公司标准 /
- *   是否增项 / 是否已过计费时效均为 '0'是、'1'否（0=是，语义反转原样保留，g4·G-08）
- * - 时间段四件套（旧③:72-99,325-337）：dateMod ''/365/字典；切 365 时 someYear 旧硬编码
- *   2022（g4·G-04），LI-123（T-0044）起统一为当前年；旧 <vue-datepicker-local> 未注册、起止恒空串
- *   （g4·G-03 / LI-024 / LI-118①），新仓换 el-date-picker：未选仍提交 ''，选中后提交
- *   yyyy-MM-dd 字符串；本页旧代码无起止倒置 watch，不新增校验
- * - loadData（旧③:346-375）：countCost 与 pageCost 并发同参双发，loading 由 pageCost 收口
- * - onSearch 不回第 1 页（旧③:377-379）；reloadData 深拷贝 paramData 重查（旧③:380-383）
- * - 列格式化（旧③:132-157,364-372）：payMode/isCompany/addItems 严格等于数字比较
- *   （g4·G-09）；companyStandard/addItemsStandard 经 toPercent；dateStart/dateEnd 经
- *   util.format(x,'yyyy-MM-dd')（旧逻辑在请求回调里改写行数据，新仓改为渲染期纯函数）
- * - 导出（旧③:385-392）：旧 window.open 拼 ?token= + util.obj2String(param) 全键；
- *   LI-118② 改 Blob 鉴权下载，参数键集与查询体一致（含 pageNo/pageSize/空串键），
- *   URL 无明文 token；按钮恒显示、无权限码（g4·G-07 保持旧行为）
- * - 旧 goToCurrPage 调用未定义的 this.getPageInfo()（旧③:320-323，点击即 TypeError，
- *   跳页实际失效）：纯前端缺陷按 D17 不复刻，由 OaTable 内置 el-pagination jumper 承接
+ * 业务契约与保真要点：
+ * - paramData：entId 固定字符串 '1'、wfCode 固定 'constructorLicenceCost'，冗余固定值原样提交
+ * - 筛选常量：计费周期 '0'月/'1'年/'2'三年/'3'五年；是否为公司标准 / 是否增项 /
+ *   是否已过计费时效均为 '0'是、'1'否（0=是，语义反转原样保留）
+ * - 时间段四件套：dateMod ''/365/字典；切 365 时 someYear 默认当前年（LI-123）；
+ *   使用 el-date-picker（LI-024 / LI-118①），未选提交 ''，选中提交 yyyy-MM-dd
+ * - loadData：countCost 与 pageCost 并发同参双发，loading 由 pageCost 收口；查询不回第 1 页，重置回第 1 页
+ * - 列格式化：payMode/isCompany/addItems 严格等于数字比较；companyStandard/addItemsStandard 经 toPercent
+ * - 导出（LI-118②）：统一经 Header 鉴权 Blob 下载，参数键集与查询体一致（含 pageNo/pageSize/空串键），
+ *   URL 严禁携带明文凭据；按钮恒显示、无权限码
+ * - 翻页/跳页：由 OaTable 内置 el-pagination 承接，页码恒正整数（D17）
  */
 
 import { computed, onMounted, reactive, ref } from 'vue'

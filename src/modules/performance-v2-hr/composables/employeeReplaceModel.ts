@@ -18,7 +18,7 @@
  *   严禁把 assignmentVersion 当 expectedVersion 发送。
  */
 
-import { reasonOf } from '@/modules/performance-shared/resultReasons'
+import { codedError, reasonOf } from '@/modules/performance-shared'
 import type {
   ReplaceCommandDraft,
   ReplaceExecuteBody
@@ -99,16 +99,7 @@ export interface CodedModelError extends Error {
 }
 
 function invalidResponse(message: string): CodedModelError {
-  const error = new Error(message) as CodedModelError
-  error.name = 'EmployeeReplaceResponseError'
-  error.code = 'PERF_INTERNAL_ERROR'
-  return error
-}
-
-function codedError(code: string, message: string): CodedModelError {
-  const error = new Error(message) as CodedModelError
-  error.code = code
-  return error
+  return codedError('PERF_INTERNAL_ERROR', message, 'EmployeeReplaceResponseError')
 }
 
 /**

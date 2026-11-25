@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { ESLint } from 'eslint'
 import {
   scanWeakTypes,
   scanInlineDialogs,
@@ -10,6 +11,11 @@ import {
   scanApiUnknown,
   scanTestCasts,
   scanOaApiTamper,
+  scanTokenInUrl,
+  scanJsHrefUri,
+  scanPlatformGlobals,
+  scanRawDownloadAnchor,
+  scanDynamicScriptInjection,
   computeOaApiSha256,
   scanFileContent,
   scanProjectHardening,
@@ -19,7 +25,9 @@ import {
   WEAK_TYPE_SCOPE_PREFIXES,
   API_UNKNOWN_SCOPE_PREFIX,
   TEST_CAST_EXEMPT_PREFIXES,
-  TEST_CAST_EXEMPT_FILES
+  TEST_CAST_EXEMPT_FILES,
+  PLATFORM_BRIDGE_ALLOWLIST,
+  DYNAMIC_SCRIPT_ALLOWLIST
 } from '../../scripts/check-hardening-gates.mjs'
 import type { HardeningViolation } from '../../scripts/check-hardening-gates.mjs'
 
@@ -843,9 +851,374 @@ describe('T-0081 scanProjectHardening：临时工程七规则聚合（含 tests/
   })
 })
 
-describe('T-0071 / T-0081 真仓回归锚点：src/ + tests/ + oa-api.ts 全仓零违规', () => {
+describe('T-0087 规则 8 token-in-url & js-href-uri：URL 凭据与 javascript: 伪协议清零', () => {
+  it('token-in-url 反例：字符串字面量、模板字面量 Head/Middle/Tail 与 .vue 模板均精准命中且行号准确', () => {
+    const tsContent = [
+      'const u1 = "/oa/dlid/1/1?token=abc"',
+      "const u2 = '/oa/onlinePreview?fileId=1&token=xyz'",
+      'const u3 = `/oa/dlid/${id}/1?token=${tok}`',
+      'const u4 = `?token=${tok}`',
+      'const u5 = `${base}&TOKEN=999`'
+    ].join('\n')
+
+    const tsViolations = scanTokenInUrl(tsContent, 'src/modules/demo/url.ts')
+    expectOnlyRule(tsViolations, 'token-in-url', 5)
+    expect(tsViolations.map((item) => item.line)).toEqual([1, 2, 3, 4, 5])
+
+    const vueContent = [
+      '<template>',
+      '  <img src="/oa/dlid/1/1?token=leaked" />',
+      '</template>',
+      '<script setup lang="ts">',
+      'const q = `${base}?a=1&token=${tok}`',
+      '</script>'
+    ].join('\n')
+    const vueViolations = scanTokenInUrl(vueContent, 'src/modules/demo/BadUrl.vue')
+    expectOnlyRule(vueViolations, 'token-in-url', 2)
+    expect(vueViolations.map((item) => item.line).sort((a, b) => a - b)).toEqual([2, 5])
+  })
+
+  it('token-in-url 防吞行与豁免：**/oa/** / <!-- 字符串不吞行；正则字面量与注释零误报（保护 quillCompat / sanitizeHtml）', () => {
+    const withFakeComments = [
+      'const glob = "**/oa/**"',
+      'const html = "<!--"',
+      'const leaked = `/oa/dlid/${id}/1?token=${t}`'
+    ].join('\n')
+    const hits = scanTokenInUrl(withFakeComments, 'src/modules/demo/NoSwallow.ts')
+    expectOnlyRule(hits, 'token-in-url', 1)
+    expect(hits[0].line).toBe(3)
+
+    const safeContent = [
+      '// 历史遗留 /oa/dlid/1/1?token=xxx 已清理',
+      '/* &token=ignored */',
+      'const stripRe = /([?&])token=[^&#]*/gi',
+      "const headerKey = 'token'",
+      "const headers = { token: 'ok' }"
+    ].join('\n')
+    expect(scanTokenInUrl(safeContent, 'src/components/rich-text/quillCompat.ts')).toEqual([])
+
+    const safeVue = [
+      '<template>',
+      '  <!-- <img src="/oa/dlid/1/1?token=commented" /> -->',
+      '  <img :src="blobUrl" />',
+      '</template>'
+    ].join('\n')
+    expect(scanTokenInUrl(safeVue, 'src/modules/demo/Safe.vue')).toEqual([])
+
+    // 真实富文本适配层与净化器零误报
+    const quillSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/rich-text/quillCompat.ts'),
+      'utf-8'
+    )
+    const sanitizeSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/core/utils/sanitizeHtml.ts'),
+      'utf-8'
+    )
+    expect(scanTokenInUrl(quillSrc, 'src/components/rich-text/quillCompat.ts')).toEqual([])
+    expect(scanTokenInUrl(sanitizeSrc, 'src/core/utils/sanitizeHtml.ts')).toEqual([])
+  })
+
+  it('js-href-uri 反例与正例：精准拦截静态/动态 href="javascript:..."，注释与正常链接放行', () => {
+    const badVue = [
+      '<template>',
+      '  <a href="javascript:;" @click="go">链接1</a>',
+      "  <a href='JavaScript:void(0)'>链接2</a>",
+      '  <a',
+      '    class="issue-link"',
+      '    :href="\'javascript:;\'"',
+      '  >链接3</a>',
+      '</template>'
+    ].join('\n')
+
+    const hits = scanJsHrefUri(badVue, 'src/modules/demo/BadHref.vue')
+    expectOnlyRule(hits, 'js-href-uri', 3)
+    expect(hits.map((item) => item.line)).toEqual([2, 3, 6])
+
+    const safeVue = [
+      '<template>',
+      '  <!-- <a href="javascript:;">注释内忽略</a> -->',
+      '  <a href="https://example.com" target="_blank" rel="noopener noreferrer">外链</a>',
+      '  <button type="button" @click="go">安全按钮</button>',
+      '</template>'
+    ].join('\n')
+    expect(scanJsHrefUri(safeVue, 'src/modules/demo/SafeHref.vue')).toEqual([])
+    expect(scanJsHrefUri('<a href="javascript:;">x</a>', 'src/modules/demo/plain.ts')).toEqual([])
+  })
+})
+
+describe('T-0087 规则 9 platform-global / raw-download-anchor / dynamic-script-injection', () => {
+  it('platform-global 反例：window.* / globalThis.* / document.cookie|title / URL.* / createElement("a") / 裸全局全拦截', () => {
+    const content = [
+      'const glob = "**/oa/**"',
+      'const html = "<!--"',
+      'window.open("/a")',
+      'window.close()',
+      'window.print()',
+      'window.localStorage.getItem("k")',
+      'window.sessionStorage.setItem("k", "v")',
+      'window.indexedDB.open("db")',
+      'window.location.reload()',
+      'window.history.back()',
+      'globalThis.open("/b")',
+      'globalThis.localStorage.clear()',
+      'globalThis.sessionStorage.clear()',
+      'globalThis.location.assign("/")',
+      'const c = document.cookie',
+      'document.title = "OA"',
+      'const u = URL.createObjectURL(blob)',
+      'URL.revokeObjectURL(u)',
+      'const a = document.createElement("a")',
+      'localStorage.getItem("x")',
+      'sessionStorage.setItem("y", "1")',
+      'indexedDB.open("z")',
+      'history.back()',
+      'open("/raw")'
+    ].join('\n')
+
+    const hits = scanPlatformGlobals(content, 'src/modules/demo/Coupled.ts')
+    expectOnlyRule(hits, 'platform-global', 22)
+    expect(hits.map((item) => item.line)).toEqual([
+      3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+    ])
+    expect(hits.some((item) => item.match === "document.createElement('a')")).toBe(true)
+  })
+
+  it('platform-global 正例：局部声明、属性名、类型注解、注释、字符串与合法 DOM API 均零误报', () => {
+    const safeContent = [
+      '// window.open("/comment") localStorage.clear()',
+      '/* document.createElement("a") URL.createObjectURL(b) */',
+      "const doc = \"window.open('/x'); sessionStorage.getItem('k')\"",
+      'interface NavModel { location: string; history: string[]; open: () => void }',
+      'function open(id: number) { return id }',
+      'const close = () => true',
+      'const print = (flag: boolean) => flag',
+      'const obj = { open: 1, location: "fz", history: [] }',
+      'export function run(location: string) {',
+      '  const canvas = document.createElement("canvas")',
+      '  return [open(1), close(), print(true), obj.open, location, canvas]',
+      '}'
+    ].join('\n')
+
+    expect(scanPlatformGlobals(safeContent, 'src/modules/demo/Clean.ts')).toEqual([])
+  })
+
+  it('PLATFORM_BRIDGE_ALLOWLIST 锁死精确边界：仅 4 项桥接白名单豁免，非白名单 src/core/** 仍拦截', () => {
+    expect(PLATFORM_BRIDGE_ALLOWLIST).toEqual([
+      'src/core/platform/',
+      'src/core/storage/index.ts',
+      'src/core/http/transfer.ts',
+      'src/core/lodop/index.ts'
+    ])
+
+    const sample = 'window.open("/x"); URL.createObjectURL(b); document.createElement("a")'
+    for (const allowed of [
+      'src/core/platform/navigation.ts',
+      'src/core/platform/file.ts',
+      'src/core/storage/index.ts',
+      'src/core/http/transfer.ts',
+      'src/core/lodop/index.ts'
+    ]) {
+      expect(scanPlatformGlobals(sample, allowed)).toEqual([])
+    }
+
+    for (const blocked of [
+      'src/core/utils/sanitizeHtml.ts',
+      'src/core/feedback/payloadBuilder.ts',
+      'src/core/storage/extra.ts',
+      'src/core/http/instance.ts',
+      'src/core/platform-fake/bridge.ts',
+      'src/modules/demo/Bad.ts'
+    ]) {
+      expectOnlyRule(scanPlatformGlobals(sample, blocked), 'platform-global', 3)
+    }
+  })
+
+  it('raw-download-anchor：精准拦截单行与跨行 <a download> / <a :download> / <a v-bind:download>，注释与普通属性零误报', () => {
+    const badVue = [
+      '<template>',
+      '  <a href="/a.pdf" download>下载1</a>',
+      '  <a',
+      '    :href="url"',
+      "    :title=\"a > b ? 'x' : 'y'\"",
+      '    :download="fileName"',
+      '  >下载2</a>',
+      '  <a',
+      '    href="/b.pdf"',
+      '    v-bind:download="name"',
+      '  >下载3</a>',
+      '</template>'
+    ].join('\n')
+
+    const hits = scanRawDownloadAnchor(badVue, 'src/modules/demo/BadDownload.vue')
+    expectOnlyRule(hits, 'raw-download-anchor', 3)
+    expect(hits.map((item) => item.line)).toEqual([2, 6, 10])
+
+    const safeVue = [
+      '<template>',
+      '  <!-- <a href="/x" download="commented.pdf">忽略</a> -->',
+      '  <a href="https://example.com" title="download" class="download-btn">安全外链</a>',
+      '  <a-button download>非原生锚点</a-button>',
+      '</template>'
+    ].join('\n')
+    expect(scanRawDownloadAnchor(safeVue, 'src/modules/demo/SafeDownload.vue')).toEqual([])
+  })
+
+  it('dynamic-script-injection 与 DYNAMIC_SCRIPT_ALLOWLIST：仅放行 src/core/platform/print.ts，其余含 core/platform/file.ts 均拦截', () => {
+    expect(DYNAMIC_SCRIPT_ALLOWLIST).toEqual(['src/core/platform/print.ts'])
+
+    const badCode = [
+      'const s1 = document.createElement("script")',
+      "const s2 = document.createElement('SCRIPT')",
+      'const s3 = window.document.createElement(`script`)'
+    ].join('\n')
+
+    expect(scanDynamicScriptInjection(badCode, 'src/core/platform/print.ts')).toEqual([])
+    expect(scanDynamicScriptInjection(badCode, 'D:\\repo\\src\\core\\platform\\print.ts')).toEqual(
+      []
+    )
+
+    for (const blocked of [
+      'src/core/platform/file.ts',
+      'src/core/lodop/index.ts',
+      'src/core/utils/helper.ts',
+      'src/modules/demo/Inject.ts'
+    ]) {
+      expectOnlyRule(scanDynamicScriptInjection(badCode, blocked), 'dynamic-script-injection', 3)
+    }
+
+    // 注释、字符串与非 script 标签放行
+    const safeCode = [
+      '// document.createElement("script")',
+      'const text = "document.createElement(\'script\')"',
+      'const div = document.createElement("div")'
+    ].join('\n')
+    expect(scanDynamicScriptInjection(safeCode, 'src/modules/demo/SafeDom.ts')).toEqual([])
+  })
+
+  it('临时工程聚合：scanProjectHardening 同步拦截规则 8～9 五类违规并放行精准白名单', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oa-hardening-t0087-'))
+    try {
+      const badVue = path.join(tempDir, 'src', 'modules', 'demo', 'BadPlatform.vue')
+      const badCore = path.join(tempDir, 'src', 'core', 'utils', 'badUtil.ts')
+      const allowedPrint = path.join(tempDir, 'src', 'core', 'platform', 'print.ts')
+      const allowedStorage = path.join(tempDir, 'src', 'core', 'storage', 'index.ts')
+      const oaApi = path.join(tempDir, 'src', 'types', 'api', 'oa-api.ts')
+
+      for (const file of [badVue, badCore, allowedPrint, allowedStorage, oaApi]) {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+      }
+
+      fs.writeFileSync(
+        badVue,
+        [
+          '<template>',
+          '  <a href="javascript:;" @click="onClick">伪协议</a>',
+          '  <a',
+          '    href="/file"',
+          '    download="a.pdf"',
+          '  >直链下载</a>',
+          '</template>',
+          '<script setup lang="ts">',
+          'const url = `/oa/dlid/1/1?token=${tok}`',
+          'function onClick() {',
+          '  window.open(url)',
+          '}',
+          '</script>'
+        ].join('\n'),
+        'utf-8'
+      )
+      fs.writeFileSync(
+        badCore,
+        'export const inject = () => document.createElement("script")\n',
+        'utf-8'
+      )
+      fs.writeFileSync(
+        allowedPrint,
+        'export const probe = () => { window.print(); return document.createElement("script") }\n',
+        'utf-8'
+      )
+      fs.writeFileSync(
+        allowedStorage,
+        'export const read = () => window.localStorage.getItem("k")\n',
+        'utf-8'
+      )
+      const validOaApiContent = fs.readFileSync(
+        path.join(process.cwd(), OA_API_RELATIVE_PATH),
+        'utf-8'
+      )
+      fs.writeFileSync(oaApi, validOaApiContent, 'utf-8')
+
+      const { violations } = scanProjectHardening(path.join(tempDir, 'src'), tempDir)
+      expect(violations.map((item) => item.rule).sort()).toEqual([
+        'dynamic-script-injection',
+        'js-href-uri',
+        'platform-global',
+        'raw-download-anchor',
+        'token-in-url'
+      ])
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
+
+  it('ESLint D26 平台解耦门禁：拦截业务层裸 window.open / localStorage / <a download> 及禁用注释绕过，放行局部函数与 src/core/**', async () => {
+    const eslint = new ESLint()
+
+    const [vueRes] = await eslint.lintText(
+      [
+        '<template>',
+        '  <a href="/x" download>下载</a>',
+        '  <a href="/y" :download="name">动态下载</a>',
+        '  <button type="button" @click="window.open(\'/z\')">开窗</button>',
+        '  <span>{{ localStorage.getItem("k") }}</span>',
+        '</template>',
+        '<script setup lang="ts">',
+        'const name = "a.pdf"',
+        'function open() { return name }',
+        'window.open("/script-bad")',
+        'localStorage.getItem("script-bad")',
+        'void open()',
+        '</script>'
+      ].join('\n'),
+      { filePath: 'src/modules/demo/__platform-gate-probe__.vue' }
+    )
+
+    const vueRestricted = vueRes.messages.filter((m) => m.ruleId === 'vue/no-restricted-syntax')
+    expect(vueRestricted).toHaveLength(4)
+    expect(vueRes.messages.some((m) => m.ruleId === 'no-restricted-properties')).toBe(true)
+    expect(vueRes.messages.some((m) => m.ruleId === 'no-restricted-globals')).toBe(true)
+
+    // 防绕过：禁止 eslint-disable no-restricted-globals / no-restricted-properties
+    const [disableRes] = await eslint.lintText(
+      [
+        '// eslint-disable-next-line no-restricted-globals',
+        'export const a = 1',
+        '// eslint-disable-next-line no-restricted-properties',
+        'export const b = 2'
+      ].join('\n'),
+      { filePath: 'src/modules/demo/__disable-probe__.ts' }
+    )
+    const disableHits = disableRes.messages.filter(
+      (m) => m.ruleId === 'eslint-comments/no-restricted-disable'
+    )
+    expect(disableHits.length).toBeGreaterThanOrEqual(2)
+
+    // 豁免：src/core/** 不受 ESLint 平台全局规则拦截（改由 check-hardening-gates 白名单守卫）
+    const [coreRes] = await eslint.lintText(
+      'export const openWin = () => window.open("/ok", "_blank")\n',
+      { filePath: 'src/core/platform/__core-probe__.ts' }
+    )
+    expect(
+      coreRes.messages.filter(
+        (m) => m.ruleId === 'no-restricted-globals' || m.ruleId === 'no-restricted-properties'
+      )
+    ).toEqual([])
+  })
+})
+
+describe('T-0071 / T-0081 / T-0087 真仓回归锚点：src/ + tests/ + oa-api.ts 全仓九项门禁零违规', () => {
   it('scanProjectHardening(真实 src) 返回 [] 且扫描文件数 > 1000', () => {
-    // Vitest 以 Worktree 根为 cwd；全仓覆盖 src/（规则 1～5）、tests/（规则 6）与 oa-api.ts（规则 7）
+    // Vitest 以 Worktree 根为 cwd；全仓覆盖 src/（规则 1～5、8～9）、tests/（规则 6）与 oa-api.ts（规则 7）
     const repoRoot = process.cwd()
     const { violations, scannedCount } = scanProjectHardening(path.join(repoRoot, 'src'), repoRoot)
 

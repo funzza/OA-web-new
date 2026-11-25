@@ -206,6 +206,23 @@ describe('部门考评人替换页面编排 (department-replace-page.spec.ts)', 
       expect(ctx.reviewRequired.value).toBe(false)
       expect(messageMock.info).toHaveBeenCalledWith('核对完成，请重新预览后再执行替换')
     })
+
+    it('stale 冲突后候选重拉失败：仅弹一次 warning 与冻结错误态，绝不重复误弹 ElMessage.error', async () => {
+      const ctx = createContext()
+      getAllMock.mockResolvedValueOnce(envelopeOf([ROW]))
+      await arrangeExecutablePreview(ctx)
+
+      executeMock.mockRejectedValueOnce(errorOfReason('PERF_STALE_VERSION'))
+      getAllMock.mockRejectedValueOnce(new Error('刷新候选网络超时'))
+      await ctx.confirmExecuteAction()
+
+      expect(ctx.unknownCommand.value).toBeNull()
+      expect(ctx.reviewRequired.value).toBe(true)
+      expect(ctx.reviewRefreshFailed.value).toBe(true)
+      expect(ctx.candidatesError.value).toContain('刷新候选网络超时')
+      expect(messageMock.warning).toHaveBeenCalledTimes(1)
+      expect(messageMock.error).not.toHaveBeenCalled()
+    })
   })
 
   describe('候选列表加载竞态与错误文案', () => {

@@ -141,9 +141,9 @@ const emit = defineEmits<{
     >
       <ul class="validation-list">
         <li v-for="(issue, index) in liveScoreIssues" :key="index">
-          <a class="issue-link" href="javascript:;" @click="emit('locate-issue', issue)">{{
-            issue.message
-          }}</a>
+          <button type="button" class="issue-link" @click="emit('locate-issue', issue)">
+            {{ issue.message }}
+          </button>
         </li>
       </ul>
     </el-alert>
@@ -235,8 +235,16 @@ const emit = defineEmits<{
 }
 
 .issue-link {
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--blue);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+.issue-link:hover {
+  text-decoration: underline;
 }
 
 .validation-alert {

@@ -7,7 +7,7 @@
         <span class="period-label">考核周期：</span>
         <el-select
           :model-value="selectedPeriodValue"
-          style="width: 200px"
+          class="period-select"
           :disabled="!canRead"
           size="small"
           @change="handlePeriodSelectChange"
@@ -66,7 +66,7 @@
           placeholder="状态筛选"
           clearable
           size="small"
-          style="width: 150px"
+          class="status-select"
           @change="handleFilterChange"
         >
           <el-option label="草稿" value="DRAFT"></el-option>
@@ -79,103 +79,17 @@
         <el-button size="small" @click="loadSchemes">刷新</el-button>
       </div>
 
-      <el-table
-        v-loading="listLoading"
-        :data="schemes"
-        border
-        stripe
-        style="width: 100%"
-        empty-text="暂无方案数据"
-      >
-        <el-table-column prop="name" label="方案名称" min-width="160">
-          <template #default="scope">
-            <el-link type="primary" @click="handleViewDetail(scope.row)">{{
-              scope.row.name
-            }}</el-link>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="90">
-          <template #default="scope">
-            <el-tag :type="getStatusType(scope.row.status)" size="small">{{
-              getStatusLabel(scope.row.status)
-            }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="version" label="版本" width="170">
-          <template #default="scope">
-            <span>v{{ scope.row.version }}</span>
-            <span v-if="scope.row.activeVersion" class="version-info"
-              >(启用: v{{ scope.row.activeVersion }})</span
-            >
-            <span v-if="scope.row.currentDraftVersion" class="version-info"
-              >(草稿: v{{ scope.row.currentDraftVersion }})</span
-            >
-          </template>
-        </el-table-column>
-        <!-- 旧 :95 列头裸英文 rootVersion，属纯前端缺陷，按 D17 中文化为「根版本」 -->
-        <el-table-column prop="rootVersion" label="根版本" width="100"></el-table-column>
-        <el-table-column prop="threshold" label="连续月阈值" width="100">
-          <template #default="scope">{{
-            isPresentValue(scope.row.threshold) ? `${scope.row.threshold} 个月` : '-'
-          }}</template>
-        </el-table-column>
-        <el-table-column prop="associatedCount" label="关联部门" width="90">
-          <template #default="scope">{{ scope.row.associatedCount || 0 }} 个</template>
-        </el-table-column>
-        <el-table-column prop="effectiveFromPeriod" label="生效周期" width="120">
-          <template #default="scope">{{
-            formatPeriodLabel(scope.row.effectiveFromPeriod) || '-'
-          }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="190" fixed="right">
-          <template #default="scope">
-            <el-button link type="primary" size="small" @click="handleViewDetail(scope.row)"
-              >查看</el-button
-            >
-            <el-button
-              v-if="canWriteSelectedPeriod"
-              link
-              type="primary"
-              size="small"
-              @click="handleCopy(scope.row)"
-              >复制</el-button
-            >
-            <el-dropdown
-              v-if="canWriteSelectedPeriod && rowCommands(scope.row).length > 0"
-              trigger="click"
-              @command="(cmd: string | number | object) => handleCommand(String(cmd), scope.row)"
-            >
-              <el-button link type="primary" size="small">
-                更多<el-icon><arrow-down /></el-icon>
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <!-- 旧 :112-125：DRAFT → 编辑/启用/删除；ENABLED → 停用 -->
-                  <el-dropdown-item
-                    v-for="item in rowCommands(scope.row)"
-                    :key="item.command"
-                    :command="item.command"
-                  >
-                    {{ item.label }}
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <el-pagination
-        v-if="pagination.total > 0"
-        class="pagination"
-        :current-page="pagination.current"
-        :page-sizes="[10, 20, 50, 100]"
-        :page-size="pagination.pageSize"
-        layout="total, sizes, prev, pager, next, jumper"
-        :total="pagination.total"
+      <department-schemes-table
+        :schemes="schemes"
+        :loading="listLoading"
+        :can-write-selected-period="canWriteSelectedPeriod"
+        :pagination="pagination"
+        @view-detail="handleViewDetail"
+        @copy="handleCopy"
+        @command="handleCommand"
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
-      ></el-pagination>
+      />
     </div>
 
     <!-- 详情抽屉（旧 :143-156） -->
@@ -238,7 +152,6 @@
  */
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown } from '@element-plus/icons-vue'
 import {
   enableDepartmentScheme,
   disableDepartmentScheme,
@@ -248,8 +161,6 @@ import type { PeriodRef, SchemeRecord } from '@/api/performance-v2-settings'
 import { usePermission } from '@/core/permission'
 import {
   formatPeriodLabel,
-  getStatusType,
-  getStatusLabel,
   toLifecycleRecord,
   useDepartmentSchemes,
   type SchemeRowLike
@@ -259,6 +170,7 @@ import { isPresentValue } from '../models/valueGuards'
 import SchemeLifecycleDialog from '../components/schemes/SchemeLifecycleDialog.vue'
 import DepartmentSchemeDetailDrawer from '../components/schemes/DepartmentSchemeDetailDrawer.vue'
 import DepartmentSchemeEditorDialog from '../components/schemes/DepartmentSchemeEditorDialog.vue'
+import DepartmentSchemesTable from '../components/schemes/DepartmentSchemesTable.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -373,18 +285,7 @@ function handleViewDetail(record: SchemeRowLike): void {
   detailVisible.value = true
 }
 
-/** 行内「更多」下拉命令（旧 :112-125：DRAFT → 编辑/启用/删除；ENABLED → 停用） */
-function rowCommands(record: SchemeRowLike): Array<{ command: string; label: string }> {
-  const status = record.status as string | undefined
-  return [
-    { command: 'edit', label: '编辑', visible: status === 'DRAFT' },
-    { command: 'enable', label: '启用', visible: status === 'DRAFT' },
-    { command: 'delete', label: '删除', visible: status === 'DRAFT' },
-    { command: 'disable', label: '停用', visible: status === 'ENABLED' }
-  ].filter((item) => item.visible)
-}
-
-/** 操作列下拉命令（旧 :294-299） */
+/** 操作列下拉命令 */
 function handleCommand(command: string, record: SchemeRowLike): void {
   if (command === 'edit') return handleEdit(record)
   if (command === 'enable' || command === 'disable' || command === 'delete') {
@@ -456,15 +357,14 @@ function handleLifecycleFromDetail(payload: {
   margin-bottom: 16px;
 }
 
-.version-info {
-  color: var(--muted);
-  font-size: var(--font-size-mini);
-  margin-left: 4px;
+.period-select {
+  width: 200px;
+  max-width: 100%;
 }
 
-.pagination {
-  margin-top: 16px;
-  text-align: right;
+.status-select {
+  width: 150px;
+  max-width: 100%;
 }
 
 .empty-hint {

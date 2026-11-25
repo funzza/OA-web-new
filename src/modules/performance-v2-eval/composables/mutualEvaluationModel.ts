@@ -17,7 +17,7 @@
  */
 
 import type { MutualCardSaveBody, MutualSubmitBody } from '@/api/performance-v2-eval'
-import type { PeriodIdentity } from '@/modules/performance-shared'
+import { isPeriodIdentity, type PeriodIdentity } from '@/modules/performance-shared'
 import type { PerfTagType } from './evaluatorScoreModel'
 import { isUnknownEvalResult, preservedResultOf } from './finalRatingErrors'
 import type {
@@ -89,17 +89,9 @@ export class MutualEvaluationResponseError extends Error {
   }
 }
 
-/** 周期身份判定（宽松入参口径，旧模型 isPeriodIdentity） */
+/** 周期身份判定（委托共享 isPeriodIdentity） */
 function isPeriodIdentityValue(value: unknown): value is PeriodIdentity {
-  const record = value as { periodType?: unknown; periodKey?: unknown } | null
-  return Boolean(
-    record &&
-    typeof record === 'object' &&
-    typeof record.periodType === 'string' &&
-    record.periodType &&
-    typeof record.periodKey === 'string' &&
-    record.periodKey
-  )
+  return isPeriodIdentity(value)
 }
 
 interface MutualGradeOptionInput {

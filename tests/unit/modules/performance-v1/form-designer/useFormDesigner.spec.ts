@@ -8,6 +8,7 @@
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as formBuilderApi from '@/api/performance-v1/form-builder'
 import scaffold from '../../../flow/dynamic-form/fixtures/kpi-adjustment-v1-scaffold.json'
@@ -21,8 +22,14 @@ import {
   type SaveFormPayload,
   type TemplateDropdownItem
 } from '@/modules/performance-v1/composables/form-editor/designerDocument'
+import { performanceV1Routes } from '@/modules/performance-v1/routes'
 import type { FormBuilderFormResult, TemplateTypeResult } from '@/api/performance-v1/types'
 import type { VFormWidgetOptions } from '@/flow/dynamic-form'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../../helpers/platformStubs'
 
 const QUERY: FormDesignerQuery = {
   staffId: '101',
@@ -32,6 +39,9 @@ const QUERY: FormDesignerQuery = {
   curPage: '3'
 }
 
+let testRouter: Router
+let platformSpies: PlatformTestSpies
+
 function builtinItem(templateType: number): TemplateDropdownItem {
   const entry = BUILTIN_FORM_TEMPLATES.find((item) => item.templateType === templateType)
   if (!entry) throw new Error(`内置模板 templateType=${templateType} 不存在`)
@@ -39,12 +49,14 @@ function builtinItem(templateType: number): TemplateDropdownItem {
 }
 
 /** 新建设计器实例并清空结构树选中 */
-function createDesigner(query: FormDesignerQuery = QUERY) {
-  return useFormDesigner(query)
+function createDesigner(query: FormDesignerQuery = QUERY, router: Router = testRouter) {
+  return useFormDesigner(query, router)
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  testRouter = createRouter({ history: createMemoryHistory(), routes: performanceV1Routes })
+  platformSpies = setupPlatformTestSpies()
   const fakeMsgHandle = { close: vi.fn() } as ReturnType<typeof ElMessage.success>
   vi.spyOn(ElMessage, 'success').mockImplementation(() => fakeMsgHandle)
   vi.spyOn(ElMessage, 'error').mockImplementation(() => fakeMsgHandle)
@@ -55,6 +67,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  resetPlatformAdaptersForTest()
   vi.useRealTimers()
 })
 
@@ -236,11 +249,10 @@ describe('同部门考核表列表与下拉条目', () => {
 })
 
 describe('保存（onSaveForm 等价）', () => {
-  it('payload 含五键，formId 空串被清理；成功提示 + history.back()', async () => {
+  it('payload 含五键，formId 空串被清理；成功提示 + navigateBack', async () => {
     const saveSpy = vi
       .spyOn(formBuilderApi, 'saveForm')
       .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
-    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {})
     const designer = createDesigner()
     designer.templateType.value = '2'
     designer.formId.value = ''
@@ -254,14 +266,16 @@ describe('保存（onSaveForm 等价）', () => {
     expect(payload.templateType).toBe('2')
     expect('formId' in payload).toBe(false)
     expect(ElMessage.success).toHaveBeenCalledWith('保存成功')
-    expect(backSpy).toHaveBeenCalled()
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      testRouter,
+      '/performance/EmployeeSetting'
+    )
   })
 
   it('templateType 缺省时被清理、formId 有值保留', async () => {
     const saveSpy = vi
       .spyOn(formBuilderApi, 'saveForm')
       .mockResolvedValue({ code: 0, msg: 'ok', data: '' })
-    vi.spyOn(window.history, 'back').mockImplementation(() => {})
     const designer = createDesigner()
     designer.formId.value = '66'
     designer.saveFormToServer()
@@ -273,12 +287,11 @@ describe('保存（onSaveForm 等价）', () => {
 
   it('保存失败 → error 提示，不回退页面', async () => {
     vi.spyOn(formBuilderApi, 'saveForm').mockRejectedValue(new Error('保存冲突'))
-    const backSpy = vi.spyOn(window.history, 'back').mockImplementation(() => {})
     const designer = createDesigner()
     designer.saveFormToServer()
     await flushPromises()
     expect(ElMessage.error).toHaveBeenCalledWith('保存失败: 保存冲突')
-    expect(backSpy).not.toHaveBeenCalled()
+    expect(platformSpies.navigation.navigateBack).not.toHaveBeenCalled()
   })
 })
 

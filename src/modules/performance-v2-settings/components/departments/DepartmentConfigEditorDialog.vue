@@ -363,15 +363,17 @@ function submit(): void {
 .department-config-editor .el-dialog__body {
   padding-top: 12px;
   max-height: calc(100vh - 170px);
+  max-height: calc(100dvh - 170px);
   overflow-y: auto;
 }
 </style>
 
 <style scoped>
-/* 旧非 scoped 全局样式（旧 :405-408）的等价承接：body 顶部留白 + 视口内滚动 */
+/* 弹窗内容区顶部留白与视口内滚动 */
 .department-config-editor :deep(.el-dialog__body) {
   padding-top: 12px;
   max-height: calc(100vh - 170px);
+  max-height: calc(100dvh - 170px);
   overflow-y: auto;
 }
 .editor-heading {

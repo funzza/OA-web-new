@@ -21,8 +21,14 @@
  * 绝不污染当前状态。
  */
 
-/** JS 安全整数上限（旧 :26 的 Number.MAX_SAFE_INTEGER 兜底写法等价化简） */
-const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER || 9007199254740991
+import {
+  normalizeEnabledVersionId,
+  unavailableOptionValue as sharedUnavailableOptionValue,
+  type NormalizedEnabledVersionId
+} from '@/modules/performance-shared'
+
+export { normalizeEnabledVersionId }
+export type { NormalizedEnabledVersionId }
 
 /** 下拉内"加载更多"伪选项的哨兵值（非数字字符串，绝不与真实 enabledVersionId 冲突） */
 export const LOAD_MORE_TEMPLATES_VALUE = '__LOAD_MORE_TEMPLATES__'
@@ -31,43 +37,15 @@ export const LOAD_MORE_SCHEMES_VALUE = '__LOAD_MORE_SCHEMES__'
 const UNAVAILABLE_VALUE_PATTERN = /^__UNAVAILABLE_.+__$/
 
 /**
- * 一条 UNAVAILABLE 行（enabledVersionId === null）的选择值（旧 :51-53）。
- * 绝不能是 null：null 选项值等于未触碰的 v-model，Element 会把禁用的
- * 仅草稿行当成当前选中而非占位符。每行获得由其列表 key 派生的唯一非数字
- * 哨兵；选择器在 change 时拦截并恢复此前真实选择，哨兵也绝进不了保存/
- * 批量 patch（非数字按 normalizeEnabledVersionId 即 INVALID）。
+ * 一条 UNAVAILABLE 行（enabledVersionId === null）的选择值，委托共享 protocolHelpers。
  */
 export function unavailableOptionValue(key: string | number): string {
-  return '__UNAVAILABLE_' + String(key) + '__'
+  return sharedUnavailableOptionValue(key)
 }
 
-/** 判断一个选择值是否为上述 UNAVAILABLE 行哨兵（旧 :61-63） */
+/** 判断一个选择值是否为上述 UNAVAILABLE 行哨兵 */
 export function isUnavailableOptionValue(value: unknown): boolean {
   return typeof value === 'string' && UNAVAILABLE_VALUE_PATTERN.test(value)
-}
-
-/** enabledVersionId 原始值的分类结果 */
-export interface NormalizedEnabledVersionId {
-  kind: 'OK' | 'UNAVAILABLE' | 'INVALID'
-  id: number | null
-}
-
-/**
- * 分类一个原始 enabledVersionId 值（旧 :72-83）。字段整体缺失（undefined）
- * 与显式 null 语义不同：undefined 与一切非正整数/非数值形态均属 INVALID
- * （整页数据异常），只有显式 null 是"本期尚未启用"。
- */
-export function normalizeEnabledVersionId(raw: unknown): NormalizedEnabledVersionId {
-  if (raw === null) {
-    return { kind: 'UNAVAILABLE', id: null }
-  }
-  if (raw === undefined) {
-    return { kind: 'INVALID', id: null }
-  }
-  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw <= 0 || raw > MAX_SAFE_INTEGER) {
-    return { kind: 'INVALID', id: null }
-  }
-  return { kind: 'OK', id: raw }
 }
 
 /** 一个映射后的选择器选项行 */

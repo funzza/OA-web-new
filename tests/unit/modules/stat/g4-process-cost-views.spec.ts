@@ -42,7 +42,12 @@ import {
   performanceOfContractDetailApi,
   performanceOfContractPageApi
 } from '@/api/stat'
-import { getFileNameApi } from '@/api/file'
+import { useAuthStore } from '@/stores/auth'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../helpers/platformStubs'
 
 const routerPushMock = vi.fn()
 
@@ -65,11 +70,6 @@ vi.mock('@/api/stat', () => ({
   performanceOfContractAttachesApi: vi.fn(),
   getSmDictValByKeyCodeApi: vi.fn()
 }))
-
-vi.mock('@/api/file', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/api/file')>()
-  return { ...actual, getFileNameApi: vi.fn() }
-})
 
 /** 挂载公共参数 */
 function mountOptions() {
@@ -422,10 +422,26 @@ describe('StatConstructorLicenceCostView /stat/ConstructorLicenceCost', () => {
     await flushPromises()
     expect(constructorLicenceCostPageApi).toHaveBeenLastCalledWith(costParam)
   })
+
+  it('身份证号列接入 OaSensitiveText 默认脱敏，点击显隐切换明文', async () => {
+    wrapper = mount(StatConstructorLicenceCostView, mountOptions())
+    await flushPromises()
+
+    const tableText = wrapper.findComponent(ElTable).text()
+    expect(tableText).toContain('110101********0011')
+    expect(tableText).not.toContain('110101199001010011')
+
+    const toggleBtn = wrapper.find('.oa-sensitive-toggle')
+    expect(toggleBtn.exists()).toBe(true)
+    await toggleBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent(ElTable).text()).toContain('110101199001010011')
+  })
 })
 
 describe('StatPerformanceOfContractView /stat/PerformanceOfContract', () => {
   let wrapper: VueWrapper
+  let platformSpies: PlatformTestSpies
 
   const performanceParam = {
     pageNo: 1,
@@ -442,8 +458,16 @@ describe('StatPerformanceOfContractView /stat/PerformanceOfContract', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
+    const authStore = useAuthStore()
+    authStore.userInfo = {
+      userId: 1,
+      userName: '测试员',
+      loginCode: 'tester',
+      staffId: 77,
+      entId: 88
+    }
+    platformSpies = setupPlatformTestSpies()
     configurePermissionAccessor({ getPermissions: () => [], getMenuList: () => [] })
-    vi.spyOn(window, 'open').mockImplementation(() => null)
     vi.mocked(getSmDictValByKeyCodeApi).mockResolvedValue([])
     vi.mocked(performanceOfContractPageApi).mockResolvedValue({
       list: [
@@ -468,11 +492,11 @@ describe('StatPerformanceOfContractView /stat/PerformanceOfContract', () => {
     vi.mocked(performanceOfContractAttachesApi).mockResolvedValue([
       { fileId: 901, fileName: '履约附件.pdf' }
     ])
-    vi.mocked(getFileNameApi).mockResolvedValue('履约附件.pdf')
   })
 
   afterEach(() => {
     wrapper?.unmount()
+    resetPlatformAdaptersForTest()
     vi.restoreAllMocks()
   })
 
@@ -536,27 +560,37 @@ describe('StatPerformanceOfContractView /stat/PerformanceOfContract', () => {
     expect(bodyText).toContain('附件区域：')
     expect(bodyText).toContain('履约附件.pdf')
 
-    // 预览：onlinePreview 新窗口（旧 onPreview → util.previewFile）
+    // 预览：经平台适配器 openProtectedFilePreview（严禁传入 token 属性）
     const previewButton = [...document.body.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('预览')
     )
     previewButton!.click()
     await flushPromises()
-    expect(window.open).toHaveBeenCalledWith(
-      expect.stringContaining('/onlinePreview?fileId=901'),
-      '_blank'
-    )
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 901,
+      mode: 'preview',
+      staffId: 77,
+      entId: 88
+    })
+    const previewCallArg = platformSpies.file.openProtectedFilePreview.mock.calls[0]?.[0]
+    expect(previewCallArg && 'token' in previewCallArg).toBe(false)
 
-    // 下载：先取文件名再开同源免登下载通道（旧 onDownload → util.downLoadFile）
+    // 下载：经平台适配器并携带 failOnMetadataError: true
     const downloadButton = [...document.body.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('下载')
     )
     downloadButton!.click()
     await flushPromises()
-    expect(getFileNameApi).toHaveBeenCalledWith(901)
-    expect(window.open).toHaveBeenCalledWith(
-      expect.stringContaining('fileName=%E5%B1%A5%E7%BA%A6%E9%99%84%E4%BB%B6.pdf'),
-      '_blank'
-    )
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenLastCalledWith({
+      fileId: 901,
+      mode: 'download',
+      failOnMetadataError: true
+    })
+
+    // 元数据查询异常时静默收敛，不抛未捕获异常
+    platformSpies.file.openProtectedFilePreview.mockRejectedValueOnce(new Error('meta error'))
+    downloadButton!.click()
+    await flushPromises()
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(3)
   })
 })

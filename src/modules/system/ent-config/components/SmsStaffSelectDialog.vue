@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
  * 短信配置 · 选择员工弹窗
- * 对照旧前端：src/views/processEntrust/UserGrid.vue:1-192
- * （姓名查询、装饰勾选列、行点击选中；分页统一由内置 OaTable 标准分页器承接，Carbon #207）
+ * 姓名查询、装饰勾选列、行点击选中；分页统一由内置 OaTable 标准分页器承接。
  * 接口：pageSmsStaffApi（GET /staff/base/page，默认参数 hasMobile:1/state:1/hasUser:1/deleteMark:0）
  */
 import { reactive, ref, watch } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { pageSmsStaffApi } from '@/api/system/entConfig'
 import type { StaffItem } from '@/api/staff'
@@ -27,7 +27,7 @@ const total = ref(0)
 
 const query = reactive({ ...DEFAULT_SMS_STAFF_QUERY })
 
-/** 加载员工分页数据（旧 UserGrid.vue:145-166 loadData） */
+/** 加载员工分页数据 */
 async function loadData() {
   loading.value = true
   try {
@@ -46,32 +46,32 @@ async function loadData() {
   }
 }
 
-/** 查询：回到第 1 页（旧 UserGrid.vue:145 loadData） */
+/** 查询：回到第 1 页 */
 function handleSearch() {
   query.pageNo = 1
   loadData()
 }
 
-/** 重置：查询条件与页码归位（旧 UserGrid.vue:168-172 reloadData） */
+/** 重置：查询条件与页码归位 */
 function handleReset() {
   Object.assign(query, DEFAULT_SMS_STAFF_QUERY)
   loadData()
 }
 
-/** 页码/页容量变化：切换每页条数时归第 1 页（Carbon #207） */
+/** 页码/页容量变化：切换每页条数时归第 1 页 */
 function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadData()
 }
 
-/** 行点击选中并关闭（旧 UserGrid.vue:174-177 rowClicked） */
+/** 行点击选中并关闭 */
 function handleRowClick(row: unknown) {
   emit('selected', row as StaffItem)
   emit('update:modelValue', false)
 }
 
-/** 打开弹窗时重置查询并加载（旧 UserGrid.vue:133-135 created；immediate 对齐其余 5 个弹窗写法） */
+/** 打开弹窗时重置查询并加载 */
 watch(
   () => props.modelValue,
   (visible) => {
@@ -117,7 +117,7 @@ watch(
         @row-click="handleRowClick"
         @pagination-change="handlePaginationChange"
       >
-        <!-- 装饰性勾选列：旧 UserGrid.vue:18-24 为不维护选中态的 checkbox，原样保留 -->
+        <!-- 装饰性勾选列：不维护选中态，保持与原界面一致 -->
         <el-table-column label="勾选" width="60" align="center">
           <template #default>
             <el-checkbox disabled />
@@ -125,7 +125,11 @@ watch(
         </el-table-column>
         <el-table-column prop="staffName" label="姓名" min-width="100" />
         <el-table-column prop="orgName" label="机构" min-width="160" />
-        <el-table-column prop="mobile" label="移动电话" min-width="130" />
+        <el-table-column prop="mobile" label="移动电话" min-width="150">
+          <template #default="{ row }">
+            <OaSensitiveText :value="row.mobile" type="phone" />
+          </template>
+        </el-table-column>
       </OaTable>
     </div>
   </OaDialog>

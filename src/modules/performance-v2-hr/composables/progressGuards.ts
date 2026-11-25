@@ -5,9 +5,15 @@
  * 行为与旧 progressModel.js :201-219、:621-639 一致）。供行解析与信封解析
  * 两个文件共用，无循环依赖。
  */
-import type { ProgressPeriodIdentity } from '@/api/performance-v2-hr/progress'
+import {
+  isNonNegativeInteger,
+  isPeriodIdentity,
+  isPositiveInteger
+} from '@/modules/performance-shared'
 
-/** 严格解析失败错误（name 固定，页面据此走 fail-closed 文案，旧 :201-206） */
+export { isNonNegativeInteger, isPeriodIdentity, isPositiveInteger }
+
+/** 严格解析失败错误（name 固定，页面据此走 fail-closed 文案） */
 export function invalidEnvelope(message: string): Error {
   const error = new Error(message)
   error.name = 'ProgressResponseError'
@@ -21,28 +27,6 @@ export function isProgressResponseError(error: unknown): boolean {
     error &&
     typeof error === 'object' &&
     (error as { name?: unknown }).name === 'ProgressResponseError'
-  )
-}
-
-export function isPositiveInteger(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isFinite(value) && Math.floor(value) === value && value > 0
-  )
-}
-
-export function isNonNegativeInteger(value: unknown): value is number {
-  return (
-    typeof value === 'number' && Number.isFinite(value) && Math.floor(value) === value && value >= 0
-  )
-}
-
-export function isPeriodIdentity(value: unknown): value is ProgressPeriodIdentity {
-  return Boolean(
-    value &&
-    typeof (value as ProgressPeriodIdentity).periodType === 'string' &&
-    (value as ProgressPeriodIdentity).periodType &&
-    typeof (value as ProgressPeriodIdentity).periodKey === 'string' &&
-    (value as ProgressPeriodIdentity).periodKey
   )
 }
 

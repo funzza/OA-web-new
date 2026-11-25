@@ -23,7 +23,7 @@ defineProps<{ page: OfficialResultPage }>()
       >
     </div>
 
-    <el-table :data="page.officials" size="small" border style="width: 100%">
+    <el-table :data="page.officials" size="small" border class="oa-w-full">
       <el-table-column prop="orgName" label="目标部门" min-width="160">
         <template #default="scope">
           <strong>{{ scope.row.orgName }}</strong>

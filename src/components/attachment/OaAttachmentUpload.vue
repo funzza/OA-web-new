@@ -73,16 +73,13 @@ async function onFileChange(event: Event) {
 
 async function onPreview(item: UploadedFileItem) {
   emit('preview', item)
-  const token = authStore?.token ?? null
   const staffId = authStore?.userInfo?.staffId ?? null
   const entId = authStore?.userInfo?.entId ?? null
-  // T-0082 收口：经平台受保护文件通道打开在线预览（受限运行环境安全降级）；
-  // token 入参仅为过渡兼容保留，平台层输出在线预览地址时按 SEC-006 收口忽略
+  // T-0082/T-0087 收口：经平台受保护文件通道打开在线预览（受限运行环境安全降级，零 URL 凭据传参）
   await openProtectedFilePreview({
     fileId: item.fileId,
     fileName: item.fileName,
     mode: 'preview',
-    token,
     staffId,
     entId
   })

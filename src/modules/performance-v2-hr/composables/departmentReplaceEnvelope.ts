@@ -9,6 +9,14 @@ import type {
   DepartmentAssignmentTargetsData,
   DepartmentAssignmentTargetItem
 } from '@/api/performance-v2-hr/department-replace'
+import {
+  extractPreviewAuthorityRef as sharedExtractPreviewAuthorityRef,
+  isNonNegativeInteger,
+  isNonblankString,
+  isPositiveInteger
+} from '@/modules/performance-shared'
+
+export { isNonNegativeInteger, isNonblankString, isPositiveInteger }
 
 /** 候选行（B 类冻结面，服务端多余字段丢弃，旧 :126-143） */
 export type DepartmentReplaceTarget = DepartmentAssignmentTargetItem
@@ -120,18 +128,6 @@ export class DepartmentReplaceResponseError extends Error {
   }
 }
 
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-export function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-export function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
 export function trimNonblank(value: unknown): string {
   if (value == null) return ''
   return String(value).trim()
@@ -239,22 +235,11 @@ export function parseDepartmentTargetsEnvelope(envelope: unknown): DepartmentTar
   }
 }
 
-/** 读取预览授权 ref（字符串或 {ref} 二形，旧 :155-164） */
+/** 读取预览授权 ref（字符串或 {ref} 二形，委托共享 extractPreviewAuthorityRef） */
 export function extractPreviewAuthorityRef(
   preview: DepartmentReplacePreview | null
 ): string | null {
-  const auth: unknown = preview ? preview.previewAuthority : null
-  if (!preview || !auth) return null
-  if (typeof auth === 'string' && auth.trim()) return auth.trim()
-  if (
-    auth &&
-    typeof auth === 'object' &&
-    typeof (auth as { ref?: unknown }).ref === 'string' &&
-    (auth as { ref: string }).ref.trim()
-  ) {
-    return (auth as { ref: string }).ref.trim()
-  }
-  return null
+  return sharedExtractPreviewAuthorityRef(preview)
 }
 
 /**

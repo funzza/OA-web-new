@@ -10,7 +10,7 @@
     </el-descriptions>
     <div class="candidate-items mt-15">
       <h6 class="items-title">当前考评人（含权重与可操作性）</h6>
-      <el-table :data="snapshot.evaluators" size="small" border style="width: 100%">
+      <el-table :data="snapshot.evaluators" size="small" border class="oa-w-full">
         <el-table-column prop="evaluatorId" label="evaluatorId" width="120" />
         <el-table-column prop="evaluatorName" label="姓名" min-width="120" />
         <el-table-column prop="assignmentNo" label="assignmentNo" width="110" />

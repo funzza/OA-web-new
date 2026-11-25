@@ -330,7 +330,6 @@ describe('费用报销审批视图组件 (ReimburseApplyView.vue)', () => {
     expect(spies.file.openProtectedFilePreview).toHaveBeenCalledWith({
       fileId: '10086',
       mode: 'preview',
-      token: 'mock-token',
       staffId: '20086',
       entId: '1'
     })

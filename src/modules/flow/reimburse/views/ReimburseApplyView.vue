@@ -316,7 +316,6 @@ async function handlePreviewFile(fileId: number | string) {
   await openProtectedFilePreview({
     fileId,
     mode: 'preview',
-    token: authStore.token,
     staffId: authStore.userInfo?.staffId,
     entId: authStore.userInfo?.entId
   })

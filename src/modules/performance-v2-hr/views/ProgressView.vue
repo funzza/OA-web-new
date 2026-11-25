@@ -197,7 +197,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { usePermission } from '@/core/permission'
 import { discoverProgressPeriods } from '@/api/performance-v2-hr/progress'
 import { usePeriodDiscovery } from '@/modules/performance-shared/usePeriodDiscovery'
-import { formatHandlingPeriodLabel } from '@/modules/performance-shared/periodDiscovery'
+import {
+  formatHandlingPeriodLabel,
+  formatPeriodSuffixLabel
+} from '@/modules/performance-shared/periodDiscovery'
 import { isProgressDeniedError } from '@/modules/performance-shared/resultReasons'
 import type { DiscoveredPeriod } from '@/modules/performance-shared/periodDiscoveryTypes'
 import { useProgressList, type ProgressListController } from '../composables/useProgressList'
@@ -262,13 +265,9 @@ const selectedPeriodValue = computed(() => {
   return period.selectedPeriod.periodType + '|' + period.selectedPeriod.periodKey
 })
 
-/** 下拉项文案（label 优先，月度/季度后缀兜底，旧 formatPeriodLabel :616-622） */
+/** 下拉项文案（label 优先，月度/季度后缀兜底） */
 function formatPeriodLabel(item: DiscoveredPeriod): string {
-  if (!item) return ''
-  if (item.label) return item.label
-  if (item.periodType === 'MONTHLY') return item.periodKey + ' (月度)'
-  if (item.periodType === 'QUARTERLY') return item.periodKey + ' (季度)'
-  return item.periodKey
+  return formatPeriodSuffixLabel(item)
 }
 
 /** 周期下拉切换：按拼接值回发现项应用（旧 :680-685） */

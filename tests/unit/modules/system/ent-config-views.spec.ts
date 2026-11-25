@@ -18,16 +18,21 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { AxiosHeaders } from 'axios'
 import ElementPlus, { ElMessage, ElMessageBox, ElTree } from 'element-plus'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import {
   captureLastApiPayload,
   createOaEmptyResultMock,
+  installObjectUrlMock,
   mockElMessage,
   mockElMessageBoxConfirm
 } from '../../../helpers'
 import * as entConfigApi from '@/api/system/entConfig'
+import * as fileApi from '@/api/file'
 import * as staffApi from '@/api/staff'
+import { httpClient } from '@/core/http/instance'
+import { resetPlatformAdaptersForTest } from '@/core/platform'
 import type { SmEntItem, SmsUserItem } from '@/api/system/entConfig'
 import EntOpenView from '@/modules/system/ent-config/views/EntOpenView.vue'
 import EntMenuConfigView from '@/modules/system/ent-config/views/EntMenuConfigView.vue'
@@ -101,8 +106,9 @@ async function setDialogInput(dialog: HTMLElement, placeholder: string, value: s
   await new DOMWrapper(input).setValue(value)
 }
 
-/** 清理弹窗 Teleport 残留，避免跨用例串扰 */
+/** 清理弹窗 Teleport 残留与受保护媒体缓存，避免跨用例串扰 */
 afterEach(() => {
+  resetPlatformAdaptersForTest()
   document.querySelectorAll('.el-overlay, .el-popper').forEach((node) => node.remove())
 })
 
@@ -751,6 +757,84 @@ describe('T-0016 视图单测：企业编辑弹窗（EntEditDialog，LI-075）',
     const payload = captureLastApiPayload(vi.mocked(entConfigApi.addSmEntApi))
     expect(payload.entId).toBeUndefined()
     wrapper.unmount()
+  })
+
+  it('M5：LOGO 预览改走 useProtectedFileObjectUrl（Header token Blob），支持打开/上传/重开重置', async () => {
+    const requestSpy = vi.spyOn(httpClient, 'request').mockImplementation(async (config) => ({
+      data: new Blob(['img'], { type: 'image/png' }),
+      status: 200,
+      statusText: 'OK',
+      headers: { 'content-type': 'image/png' },
+      config: { ...config, headers: new AxiosHeaders() }
+    }))
+    const objectUrlMock = installObjectUrlMock('blob:ent-logo-')
+    vi.spyOn(fileApi, 'uploadAttachmentApi').mockResolvedValue([
+      { fileId: 888, fileName: 'new-logo.png', filePath: '/logo/new.png' }
+    ])
+
+    try {
+      const wrapper = mount(EntEditDialog, {
+        props: {
+          modelValue: true,
+          entRow: {
+            entId: 5,
+            fullName: '甲公司',
+            shortName: '甲',
+            provinceId: 110000,
+            cityId: 110100,
+            area: 1,
+            logoId: 42,
+            sort: 3,
+            state: 1
+          }
+        },
+        global: { plugins: [ElementPlus] }
+      })
+      await flushPromises()
+
+      // 打开编辑态：按受保护 /dlid/42/1 Blob 通道拉取并展示 ObjectURL，严禁 URL ?token=
+      expect(requestSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'GET',
+          url: '/dlid/42/1',
+          responseType: 'blob'
+        })
+      )
+      const img = getDialogEl('企业编辑').querySelector<HTMLImageElement>('img.logo-preview')
+      expect(img).toBeTruthy()
+      expect(img?.getAttribute('src')).toBe('blob:ent-logo-1')
+      expect(img?.getAttribute('src')).not.toContain('token=')
+
+      // 上传新 LOGO 后响应式切换至新 fileId 对应的受保护 ObjectURL
+      const uploadComp = wrapper.findComponent({ name: 'ElUpload' })
+      const onChange = uploadComp.props('onChange') as (file: { raw?: File }) => Promise<void>
+      await onChange({ raw: new File(['png'], 'new-logo.png', { type: 'image/png' }) })
+      await flushPromises()
+      expect(requestSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'GET',
+          url: '/dlid/888/1',
+          responseType: 'blob'
+        })
+      )
+      expect(
+        getDialogEl('企业编辑')
+          .querySelector<HTMLImageElement>('img.logo-preview')
+          ?.getAttribute('src')
+      ).toBe('blob:ent-logo-2')
+
+      // 关闭并以新增态重开：LOGO 预览立即清空，无残留图片
+      await wrapper.setProps({ modelValue: false, entRow: null })
+      await wrapper.setProps({ modelValue: true })
+      await flushPromises()
+      expect(getDialogEl('企业编辑').querySelector('img.logo-preview')).toBeNull()
+      expect(objectUrlMock.createSpy).toHaveBeenCalledTimes(2)
+
+      wrapper.unmount()
+    } finally {
+      objectUrlMock.restore()
+      requestSpy.mockRestore()
+    }
   })
 })
 
@@ -1803,10 +1887,19 @@ describe('T-0016 视图单测：选择员工弹窗（SmsStaffSelectDialog）', (
         deleteMark: 0
       })
     )
-    const text = getDialogEl('选择员工').textContent ?? ''
+    const dialog = getDialogEl('选择员工')
+    const text = dialog.textContent ?? ''
     expect(text).toContain('张三')
     expect(text).toContain('综合部')
-    expect(text).toContain('13800000000')
+    // 移动电话默认脱敏展示，不泄露明文；点击显隐按钮切换明文且不触发行选关闭弹窗
+    expect(text).toContain('138****0000')
+    expect(text).not.toContain('13800000000')
+    const toggleBtn = dialog.querySelector<HTMLButtonElement>('.oa-sensitive-toggle')
+    expect(toggleBtn).toBeTruthy()
+    await new DOMWrapper(toggleBtn as HTMLButtonElement).trigger('click')
+    await flushPromises()
+    expect(dialog.textContent).toContain('13800000000')
+    expect(wrapper.emitted('selected')).toBeFalsy()
     wrapper.unmount()
   })
 

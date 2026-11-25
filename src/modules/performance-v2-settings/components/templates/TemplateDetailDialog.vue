@@ -68,7 +68,7 @@
       <!-- 历史版本选择（旧 :54-61） -->
       <div class="version-selector">
         <span>查看版本：</span>
-        <el-select v-model="viewVersion" style="width: 120px" size="small" @change="loadDetail">
+        <el-select v-model="viewVersion" class="version-select" size="small" @change="loadDetail">
           <el-option label="当前版本" :value="CURRENT_VERSION_SENTINEL"></el-option>
           <el-option
             v-for="v in availableVersions"
@@ -77,7 +77,7 @@
             :value="v"
           ></el-option>
         </el-select>
-        <el-tag v-if="isHistoricalVersion" type="info" size="small" style="margin-left: 8px">
+        <el-tag v-if="isHistoricalVersion" type="info" size="small" class="historical-tag">
           历史版本（只读）
         </el-tag>
       </div>
@@ -364,6 +364,13 @@ loadDetail()
 <style scoped>
 .template-detail {
   padding: 4px 8px;
+}
+.version-select {
+  width: 120px;
+  max-width: 100%;
+}
+.historical-tag {
+  margin-left: 8px;
 }
 .section-title {
   margin: 20px 0 12px;

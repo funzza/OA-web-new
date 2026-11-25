@@ -20,13 +20,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { usePermission } from '@/core/permission'
-import {
-  discoverPeriods,
-  executeMutualWithdraw,
-  generateIdempotencyKey,
-  previewMutualWithdraw
-} from '@/api/performance-v2-eval'
-import type { WithdrawExecuteBody } from '@/api/performance-v2-eval'
+import { discoverPeriods } from '@/api/performance-v2-eval'
 import {
   formatHandlingPeriodLabel,
   isPermissionError,
@@ -34,24 +28,13 @@ import {
   pageErrorText,
   usePeriodDiscovery
 } from '@/modules/performance-shared'
+import { canExecuteNow, canPreviewNow, type WithdrawalCandidateRow } from './mutualWithdrawModel'
 import {
-  buildExecuteBody,
-  buildPreviewBody,
-  canExecuteNow,
-  canPreviewNow,
-  parsePreviewData
-} from './mutualWithdrawModel'
-import type { WithdrawalCandidateRow, WithdrawPreviewNormalized } from './mutualWithdrawModel'
-import {
-  buildPreviewRequestContext,
   findWithdrawalTarget,
   formatDeptCompletionState,
-  isUnknownWithdrawResult,
-  isWithdrawStaleError,
-  preservedResultOf,
-  previewRequestMatchesPage
+  preservedResultOf
 } from './mutualWithdrawGuards'
-import type { WithdrawPreviewRequestContext, WithdrawUnknownCommand } from './mutualWithdrawGuards'
+import { createMutualWithdrawCommand } from './useMutualWithdrawCommand'
 import { useWithdrawCandidates } from './useWithdrawCandidates'
 
 export function useMutualWithdrawPage() {
@@ -60,24 +43,15 @@ export function useMutualWithdrawPage() {
 
   /* ------------------------------------------------------------ 页面状态 */
 
-  // 旧 :361-383 data 对应（候选族状态在 useWithdrawCandidates；序号为内部计数）
   const canWithdraw = ref(false)
   const openCandidateItem = ref<WithdrawalCandidateRow | null>(null)
   const formReason = ref('')
-  const preview = ref<WithdrawPreviewNormalized | null>(null)
-  const previewRequest = ref<WithdrawPreviewRequestContext | null>(null)
-  const previewSeq = ref(0)
-  const previewing = ref(false)
-  const executing = ref(false)
   const reviewRequired = ref(false)
-  const unknownCommand = ref<WithdrawUnknownCommand | null>(null)
   const drawerVisible = ref(false)
   const executeModal = reactive({ visible: false, confirmed: false })
 
   /* ---------------------------------------------------------- 周期发现装配 */
 
-  // HANDLING 办理页：entryClass 由冻结表按路由解析；本页不调用
-  // restorePeriodFromRoute（路由 query 绝不成为办理周期来源）
   const period = usePeriodDiscovery({
     discover: discoverPeriods,
     route,
@@ -86,7 +60,30 @@ export function useMutualWithdrawPage() {
     unknownCommand: () => Boolean(unknownCommand.value)
   })
 
-  // 旧 :461-505 候选族（防乱序加载 + 权限文案覆盖）拆分装配
+  const command = createMutualWithdrawCommand({
+    selectedPeriod: period.selectedPeriod,
+    openCandidateItem,
+    formReason,
+    canPreviewButton: () => canPreviewButton.value,
+    canExecuteButton: () => canExecuteButton.value,
+    executeModal,
+    onStaleError: (error, evaluatingOrgId, evaluatorId) =>
+      handleStaleWithdraw(error, evaluatingOrgId, evaluatorId),
+    onExecuteSuccess: (evaluatingOrgId, evaluatorId) =>
+      refreshCandidatesAndReopen(evaluatingOrgId, evaluatorId).catch(() => undefined)
+  })
+  const {
+    preview,
+    previewRequest,
+    previewing,
+    executing,
+    unknownCommand,
+    discardPreviewAuthority,
+    abandonPreviewRequest,
+    previewAction,
+    confirmExecuteAction
+  } = command
+
   const candidatesCtx = useWithdrawCandidates({
     selectedPeriod: period.selectedPeriod,
     hasValidPeriod: period.hasValidPeriod
@@ -121,36 +118,15 @@ export function useMutualWithdrawPage() {
   )
 
   const reviewRefreshInFlight = computed(() => candidatesCtx.candidatesLoading.value)
-
   const reviewRefreshFailed = computed(() => Boolean(candidatesCtx.candidatesError.value))
-
   const reviewConfirmEnabled = computed(
     () => reviewRequired.value && !reviewRefreshInFlight.value && !reviewRefreshFailed.value
   )
 
   const formatPeriodLabel = formatHandlingPeriodLabel
 
-  /* ----------------------------------------------------- 预览授权生命周期 */
+  /* ----------------------------------------------------- 候选与抽屉生命周期 */
 
-  // 旧 :506-509 discardPreviewAuthority
-  function discardPreviewAuthority(): void {
-    preview.value = null
-    previewRequest.value = null
-  }
-
-  // 旧 :510-514 abandonPreviewRequest：序号自增即弃授权
-  function abandonPreviewRequest(): void {
-    previewSeq.value += 1
-    previewing.value = false
-    discardPreviewAuthority()
-  }
-
-  // 旧 :515-517 isActivePreviewSeq
-  function isActivePreviewSeq(seq: number): boolean {
-    return seq === previewSeq.value
-  }
-
-  // 旧 :518-529 resetWithdrawContext：候选上下文全量重置
   function resetWithdrawContext(): void {
     candidatesCtx.invalidateCandidatesRequests()
     openCandidateItem.value = null
@@ -162,17 +138,6 @@ export function useMutualWithdrawPage() {
     reviewRequired.value = false
   }
 
-  // 旧 :530-537 isPreviewRequestCurrent
-  function isPreviewRequestCurrent(requestContext: WithdrawPreviewRequestContext | null): boolean {
-    return previewRequestMatchesPage(
-      requestContext,
-      period.selectedPeriod,
-      openCandidateItem.value,
-      formReason.value
-    )
-  }
-
-  // 旧 :538-551 openCandidate：目标标识齐全才开抽屉，否则静默返回
   function openCandidate(item: unknown): Promise<unknown> {
     const row = item as WithdrawalCandidateRow | null
     if (!row || row.evaluatingOrgId == null || row.evaluatorId == null || row.batchId == null) {
@@ -185,8 +150,6 @@ export function useMutualWithdrawPage() {
     return Promise.resolve(row)
   }
 
-  // 旧 :552-570 refreshCandidatesAndReopen：同目标仍在列表则重开抽屉清原因，
-  // 否则 resetWithdrawContext 关抽屉
   function refreshCandidatesAndReopen(
     evaluatingOrgId: number,
     evaluatorId: number
@@ -209,8 +172,6 @@ export function useMutualWithdrawPage() {
     })
   }
 
-  // 旧 :571-582 handleStaleWithdraw：清冻结、关弹窗、弃预览、置重核对态、
-  // warning 后刷新候选并按 org+evaluator 重开
   function handleStaleWithdraw(
     error: unknown,
     evaluatingOrgId: number,
@@ -222,166 +183,17 @@ export function useMutualWithdrawPage() {
     abandonPreviewRequest()
     reviewRequired.value = true
     ElMessage.warning(messageOf(error, '互评批次或预览已更新，请刷新后重新预览'))
-    // 失败已分类入状态（横幅/文案），吞掉刷新链的继续传播仅为消除页面层
-    // 未处理 rejection（旧页面由 Vue 事件路径丢弃返回值，用户可见行为一致）
     return refreshCandidatesAndReopen(evaluatingOrgId, evaluatorId).catch(() => undefined)
   }
 
-  // 旧 :583-585 onReasonInputChanged：原因任意输入即弃预览授权
   function onReasonInputChanged(): void {
     abandonPreviewRequest()
   }
 
-  /* ------------------------------------------------------------ 预览动作 */
-
-  // 旧 :586-637 previewAction：预览绑定 seq + 页面重建比对防旧响应授权新命令
-  function previewAction(): Promise<unknown> | undefined {
-    const item = openCandidateItem.value
-    if (!item || !canPreviewButton.value) return undefined
-    if (unknownCommand.value) return undefined
-
-    let body: ReturnType<typeof buildPreviewBody>
-    try {
-      body = buildPreviewBody(
-        period.selectedPeriod,
-        item.evaluatingOrgId,
-        item.evaluatorId,
-        formReason.value
-      )
-    } catch (error) {
-      ElMessage.error(messageOf(error))
-      return undefined
-    }
-
-    const requestContext = buildPreviewRequestContext(
-      period.selectedPeriod,
-      item,
-      body.commandDraft
-    )
-    if (!requestContext) return undefined
-    previewSeq.value += 1
-    const seq = previewSeq.value
-    preview.value = null
-    previewRequest.value = requestContext
-    previewing.value = true
-    return previewMutualWithdraw(body)
-      .then((data) => {
-        if (!isActivePreviewSeq(seq)) {
-          return null
-        }
-        if (!isPreviewRequestCurrent(requestContext)) {
-          previewing.value = false
-          discardPreviewAuthority()
-          return null
-        }
-        const parsed = parsePreviewData(data)
-        preview.value = parsed
-        previewRequest.value = requestContext
-        previewing.value = false
-        if (!parsed.executable) {
-          ElMessage.warning('预览不可执行，不能提交互评撤回')
-        }
-        return parsed
-      })
-      .catch((error: unknown) => {
-        if (!isActivePreviewSeq(seq)) {
-          return null
-        }
-        previewing.value = false
-        discardPreviewAuthority()
-        if (isWithdrawStaleError(preservedResultOf(error))) {
-          return handleStaleWithdraw(
-            error,
-            requestContext.evaluatingOrgId,
-            requestContext.evaluatorId
-          )
-        }
-        ElMessage.error(messageOf(error))
-        return undefined
-      })
-  }
-
-  /* ------------------------------------------------------------ 执行动作 */
-
-  // 旧 :638-642 openExecuteModalAction：重置 confirmed 后开弹窗
   function openExecuteModalAction(): void {
     if (!canExecuteButton.value) return
     executeModal.confirmed = false
     executeModal.visible = true
-  }
-
-  // 旧 :643-709 confirmExecuteAction：新命令生成新幂等键；unknown 重放保留的
-  // 同 body 同 key；成功链关弹窗清冻结弃预览并刷新重开
-  function confirmExecuteAction(): Promise<unknown> | undefined {
-    const item = openCandidateItem.value
-    const cmd = unknownCommand.value
-    let body: WithdrawExecuteBody
-    let key: string
-    let evaluatingOrgId: number
-    let evaluatorId: number
-
-    if (cmd && cmd.action !== 'execute') return undefined
-
-    if (cmd && cmd.action === 'execute') {
-      body = cmd.body
-      key = cmd.key
-      evaluatingOrgId = cmd.evaluatingOrgId
-      evaluatorId = cmd.evaluatorId
-    } else {
-      if (!item || !canExecuteButton.value) return undefined
-      try {
-        body = buildExecuteBody(
-          period.selectedPeriod,
-          item.evaluatingOrgId,
-          item.evaluatorId,
-          formReason.value,
-          preview.value
-        )
-      } catch (error) {
-        ElMessage.error(messageOf(error))
-        return undefined
-      }
-      key = generateIdempotencyKey()
-      evaluatingOrgId = item.evaluatingOrgId
-      evaluatorId = item.evaluatorId
-    }
-
-    if (evaluatingOrgId == null || evaluatorId == null) return undefined
-
-    executing.value = true
-    return executeMutualWithdraw(body, key)
-      .then(() => {
-        executing.value = false
-        unknownCommand.value = null
-        executeModal.visible = false
-        discardPreviewAuthority()
-        ElMessage.success('互评批次已撤回，考评人可重新编辑报送')
-        // 刷新失败已入 candidatesError 展示，吞传播消除未处理 rejection
-        return refreshCandidatesAndReopen(evaluatingOrgId, evaluatorId).catch(() => undefined)
-      })
-      .catch((error: unknown) => {
-        executing.value = false
-        // 未知结果判定必须走解 raw 后的本页谓词：BusinessError.code 恒为
-        // 数值，直接喂 shared isUnknownResultError 恒 false（漏冻结）
-        if (isUnknownWithdrawResult(error)) {
-          unknownCommand.value = {
-            action: 'execute',
-            method: 'POST',
-            path: '/mutual/withdraw',
-            evaluatingOrgId: evaluatingOrgId,
-            evaluatorId: evaluatorId,
-            body: body,
-            key: key
-          }
-          return undefined
-        }
-        const result = preservedResultOf(error)
-        if (isWithdrawStaleError(result)) {
-          return handleStaleWithdraw(error, evaluatingOrgId, evaluatorId)
-        }
-        ElMessage.error(messageOf(error))
-        return undefined
-      })
   }
 
   // 旧 :710-715 retryUnknownCommand：仅 execute 类未知命令可同 body 同 key 重放

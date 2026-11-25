@@ -12,26 +12,14 @@
  * 页面从不发明平均分/投票/建议等级/streak/系数等客户端计算。
  */
 import type { FinalDraftSaveBody, FinalSubmitBody, PerfV2Period } from '@/api/performance-v2-eval'
-import { isPositiveInteger } from './finalRatingModel'
+import { isPeriodIdentity, isPositiveInteger } from '@/modules/performance-shared'
 import type { FinalGradeOptionNormalized } from './finalRatingDraftModel'
 
-/** 互评阶段状态（旧 STAGE_STATES） */
+/** 互评阶段状态 */
 export const STAGE_STATES = { MUTUAL_CLOSED: 'MUTUAL_CLOSED' } as const
 
 /** 已完结部门标记（writeWindow.blockedReason 命中即只读） */
 const BLOCKED_REASON_ALREADY_COMPLETED = 'PERF_ALREADY_COMPLETED'
-
-/** 周期身份宽松判定（旧 isPeriodIdentity：字符串非空双键） */
-function isPeriodIdentity(value: unknown): value is PerfV2Period {
-  return Boolean(
-    value &&
-    typeof value === 'object' &&
-    typeof (value as PerfV2Period).periodType === 'string' &&
-    (value as PerfV2Period).periodType &&
-    typeof (value as PerfV2Period).periodKey === 'string' &&
-    (value as PerfV2Period).periodKey
-  )
-}
 
 /** 草稿完整性来源的宽松结构（列表行 currentDraft 带 completeness；详情 currentDraft 无） */
 export interface DraftCompletenessSource {

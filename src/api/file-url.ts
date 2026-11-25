@@ -31,42 +31,31 @@ export function getApiBaseUrl(): string {
  * 对应旧规范：${downloadBaseUrl}${fileId}/1（FileController.java:210-215）
  * @backend-debt(BD-040) 旧后端 OAuth2Filter 接受 URL Query 凭据鉴权，诱发客户端将凭据拼入媒体链接
  * @backend-debt(BD-162) 文件直链下载与预览跨 /dlid、/dlfile、/onlinePreview 三套路径分裂且耦合查询串凭据
- * @security-debt(SEC-008) 受保护 /dlid/ 图片在原生 img 节点暴露 legacy query credential 或未传时触发 401
- * @security-debt(SEC-009) 底层 URL 构造函数保留可选 token 参数，待 Phase 2 平台层 Blob ObjectURL 统一收口
+ * @security-debt(SEC-008) 受保护 /dlid/ 图片需经平台 Blob ObjectURL（Header 鉴权）加载，避免原生 img 直链暴露凭据或 401
+ * @security-debt(SEC-009) 底层 URL 构造函数已彻底移除 token 形参并锁死零查询串凭据拼接，受保护媒体统一走平台 Blob ObjectURL
  * @security-debt(SEC-051) 后端 OAuth2Filter 无条件回退读取查询参数 token 且错误日志打印明文令牌
- * @security-note /dlid 为受保护通道（需凭据放行），legacy query credential 拼接原样保留，
- * 供未迁移业务点兼容至 T-0085/T-0086/T-0087 统一切换平台 Blob ObjectURL 通道后删参落锁
+ * @security-note T-0087 删参落锁：已从函数签名与实现中永久移除 token 参数，严禁在查询串中拼接任何凭据；
+ * 受保护 /dlid/ 媒体渲染须使用 useProtectedFileObjectUrl 经 Header 鉴权拉取 Blob ObjectURL。
  */
-export function buildFileUrlById(
-  fileId: number | string | null | undefined,
-  token?: string | null
-): string {
+export function buildFileUrlById(fileId: number | string | null | undefined): string {
   if (fileId === null || fileId === undefined || fileId === '') {
     return ''
   }
   const base = getApiBaseUrl()
-  const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : ''
-  return `${base}/dlid/${encodeURIComponent(String(fileId))}/1${tokenQuery}`
+  return `${base}/dlid/${encodeURIComponent(String(fileId))}/1`
 }
 
 /**
  * 按文件相对路径构建下载与图片访问 URL
  * 对应旧规范：${downloadPathUrl}${path}（FileServlet.java:23-41）
  * @backend-debt(BD-162) 原生 FileServlet 旁路 Spring MVC 映射 /dlfile/* 且与 /dlid 契约分裂
- * @security-debt(SEC-009) /dlfile/** 在 ShiroConfig 中为 anon 免鉴权，legacy query credential 冗余拼接已收口
+ * @security-debt(SEC-009) /dlfile/** 在 ShiroConfig 中为 anon 免鉴权，已彻底移除过渡形参并锁死零查询串凭据拼接
  * @security-debt(SEC-043) FileServlet 手工截取请求 URI 拼接磁盘路径，缺少规范化目录前缀边界校验
  * @security-debt(SEC-057) /dlfile/* 不输出 nosniff 与 attachment 头，存在同源静态脚本/SVG 渲染风险
- * @security-note T-0082 安全收口：/dlfile/** 在 ShiroConfig.java:86 配置为 anon 免鉴权，后端从不校验
- * 查询串凭据，故本函数运行时不再拼接任何 legacy query credential（对齐旧前端 util.js:246-266
- * 的免鉴权路径分支）；第二参数更名 _legacyTokenIgnored 仅作过渡兼容保留（vue-tsc 兼容未迁移
- * 调用点，T-0086 清理调用、T-0087 删参落锁），传与不传输出完全一致。
+ * @security-note T-0087 删参落锁：/dlfile/** 在 ShiroConfig.java:86 配置为 anon 免鉴权，后端从不校验
+ * 查询串凭据，已永久移除过渡兼容形参，运行时仅输出无凭据直链路径。
  */
-export function buildFileUrlByPath(
-  path: string | null | undefined,
-  _legacyTokenIgnored?: string | null
-): string {
-  // 第二参数为过渡兼容占位（T-0086 清理调用点 / T-0087 删参落锁），运行时显式忽略
-  void _legacyTokenIgnored
+export function buildFileUrlByPath(path: string | null | undefined): string {
   if (!path || !path.trim()) {
     return ''
   }

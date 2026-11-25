@@ -7,7 +7,7 @@
           <el-form-item label="被替换考评人" required>
             <el-select
               :model-value="fromEvaluatorId"
-              style="width: 100%"
+              class="oa-w-full"
               :disabled="disabled"
               @change="onFromChange"
             >
@@ -28,7 +28,7 @@
           <el-form-item label="新考评人（toEvaluatorId，人员搜索）" required>
             <el-autocomplete
               :model-value="toQuery"
-              style="width: 100%"
+              class="oa-w-full"
               :fetch-suggestions="fetchSuggestions"
               placeholder="输入姓名搜索新考评人"
               :disabled="disabled"

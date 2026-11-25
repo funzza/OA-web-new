@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
  * 企业新增/编辑弹窗
- * 对照旧前端：src/views/system/open/EntEdit.vue:1-391
- * LI-075：① webSite（官方网站）设为选填，仅非空时校验 URL 格式（旧 EntEdit.vue:167-173 误配 required）；
- *         ② 打开编辑弹窗且存在 provinceId 时立即加载城市下拉并回填 cityId（旧 EntEdit.vue:285 漏加载）
+ * LI-075：① webSite（官方网站）设为选填，仅非空时校验 URL 格式；
+ *         ② 打开编辑弹窗且存在 provinceId 时立即加载城市下拉并回填 cityId
  */
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -19,7 +18,7 @@ import {
   type SmEntPayload
 } from '@/api/system/entConfig'
 import { uploadAttachmentApi } from '@/api/file'
-import { buildFileUrlById } from '@/api/file-url'
+import { useProtectedFileObjectUrl } from '@/core/platform'
 import {
   buildEntPayload,
   createEntFormModel,
@@ -42,19 +41,19 @@ const emit = defineEmits<{
   (e: 'saved', payload: SmEntPayload): void
 }>()
 
-/** 所在大区字典选项（旧 EntEdit.vue:248 getSmDictValByKeyCode('area')） */
+/** 所在大区字典选项 */
 const areaOptions = ref<Array<{ keyValue: string | number; valueName: string }>>([])
-/** 省份下拉（旧 EntEdit.vue:351-355 getProvinces） */
+/** 省份下拉 */
 const provinces = ref<AreaItem[]>([])
-/** 城市下拉（旧 EntEdit.vue:357-364 getCurCities） */
+/** 城市下拉 */
 const cities = ref<AreaItem[]>([])
 const saveLoading = ref(false)
 const uploading = ref(false)
 
 const form = reactive<EntFormModel>(createEntFormModel())
 
-/** 当前 LOGO 预览地址（旧 EntEdit.vue:229-232 currLogoPath） */
-const logoPreviewUrl = ref('')
+/** 当前 LOGO 预览地址：经 Header token Blob 通道加载受保护媒体，杜绝漏传凭据裂图（M5 / SEC-008） */
+const { url: logoPreviewUrl } = useProtectedFileObjectUrl(() => form.logoId)
 
 /** 加载省份与大区字典 */
 async function loadBaseOptions() {
@@ -85,17 +84,19 @@ async function loadCities(provinceId: number | string | '') {
 
 /** 弹窗打开：重置/回填表单，编辑态立即加载城市（LI-075） */
 onMounted(() => {
-  // 大区字典与省份下拉沿用旧 EntEdit.vue:247-256 的 created 时机加载
   loadBaseOptions()
 })
 
 watch(
   () => props.modelValue,
   (visible) => {
-    if (!visible) return
+    if (!visible) {
+      Object.assign(form, createEntFormModel())
+      cities.value = []
+      return
+    }
     const model = createEntFormModel(props.entRow)
     Object.assign(form, model)
-    logoPreviewUrl.value = form.logoId ? buildFileUrlById(form.logoId) : ''
     if (form.provinceId !== '' && form.provinceId !== null && form.provinceId !== undefined) {
       loadCities(form.provinceId)
     } else {
@@ -105,13 +106,13 @@ watch(
   { immediate: true }
 )
 
-/** 省份切换：清空城市并重载（旧 EntEdit.vue:36 @input="getCurCities"） */
+/** 省份切换：清空城市并重载 */
 function handleProvinceChange(value: number | string | '') {
   form.cityId = ''
   loadCities(value)
 }
 
-/** LOGO 上传（旧 EntEdit.vue:367-383 onImport，仅图片） */
+/** LOGO 上传（仅图片） */
 async function handleLogoChange(file: { raw?: File }) {
   const raw = file.raw
   if (!raw) return
@@ -122,7 +123,6 @@ async function handleLogoChange(file: { raw?: File }) {
     if (first) {
       form.logoId = first.fileId
       form.logoPath = first.filePath ?? ''
-      logoPreviewUrl.value = buildFileUrlById(first.fileId)
     }
   } catch {
     ElMessage.warning('LOGO 上传失败')
@@ -131,12 +131,12 @@ async function handleLogoChange(file: { raw?: File }) {
   }
 }
 
-/** 排序输入：el-input-number 仅接受数字，清空时置空串交由校验拦截（对齐旧 sort 必填语义） */
+/** 排序输入：el-input-number 仅接受数字，清空时置空串交由校验拦截（sort 必填语义） */
 function handleSortChange(value: number | null | undefined) {
   form.sort = value === null || value === undefined ? '' : value
 }
 
-/** 提交：校验通过后落库，失败不关闭弹窗（对齐旧 EntGrid.vue:327-361 的成功/失败提示语义） */
+/** 提交：校验通过后落库，失败不关闭弹窗 */
 async function handleConfirm() {
   const result = validateEntForm(form)
   if (!result.isOk) {

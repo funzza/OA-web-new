@@ -71,6 +71,7 @@ export function maskSensitiveValue(
 <script setup lang="ts">
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watch } from 'vue'
 import { Hide, View } from '@element-plus/icons-vue'
+import { subscribePrintLifecycle } from '@/core/platform'
 
 const props = withDefaults(
   defineProps<{
@@ -94,6 +95,8 @@ const TYPE_LABELS: Record<SensitiveFieldType, string> = {
 }
 
 const revealed = ref(false)
+const isPrinting = ref(false)
+const valueElRef = ref<HTMLSpanElement | null>(null)
 
 /** 兼容后端 Jackson2Object null -> "" 序列化约定：空串/null/undefined 视为无值，保留数字 0 */
 const rawText = computed(() => {
@@ -103,11 +106,18 @@ const rawText = computed(() => {
 
 const isEmpty = computed(() => rawText.value === '')
 
-const displayText = computed(() => {
+const printText = computed(() => {
+  if (isEmpty.value) return props.emptyText
+  return props.unit ? `${rawText.value} ${props.unit}` : rawText.value
+})
+
+const screenText = computed(() => {
   if (isEmpty.value) return props.emptyText
   const text = revealed.value ? rawText.value : maskSensitiveValue(rawText.value, props.type)
   return props.unit ? `${text} ${props.unit}` : text
 })
+
+const displayText = computed(() => (isPrinting.value ? printText.value : screenText.value))
 
 const toggleLabel = computed(() => {
   const label = TYPE_LABELS[props.type]
@@ -118,6 +128,15 @@ function toggleReveal(): void {
   if (isEmpty.value) return
   revealed.value = !revealed.value
 }
+
+// 接入平台打印生命周期：仅在打印期间同步切换文本节点为完整明文，屏幕态 DOM 绝不常驻隐藏明文副本；
+// 同步写回 valueElRef.textContent 确保 window.print() 同步阻塞与 Ctrl+P 快照均 100% 呈现完整明文并瞬间还原。
+const stopPrintLifecycle = subscribePrintLifecycle((printing) => {
+  isPrinting.value = printing
+  if (valueElRef.value) {
+    valueElRef.value.textContent = printing ? printText.value : screenText.value
+  }
+})
 
 // 源值或脱敏类型切换时立即复位为掩码态，防止表格复用/记录切换造成明文残留
 watch(
@@ -140,13 +159,18 @@ if (globalProps && '$route' in globalProps) {
 }
 
 onBeforeUnmount(() => {
+  stopPrintLifecycle()
+  isPrinting.value = false
   revealed.value = false
 })
 </script>
 
 <template>
-  <span class="oa-sensitive-text" :class="{ 'is-empty': isEmpty, 'is-revealed': revealed }">
-    <span class="oa-sensitive-value">{{ displayText }}</span>
+  <span
+    class="oa-sensitive-text"
+    :class="{ 'is-empty': isEmpty, 'is-revealed': revealed, 'is-printing': isPrinting }"
+  >
+    <span ref="valueElRef" class="oa-sensitive-value" v-text="displayText" />
     <button
       v-if="!isEmpty"
       type="button"
@@ -214,5 +238,11 @@ onBeforeUnmount(() => {
   width: 14px;
   height: 14px;
   display: block;
+}
+
+@media print {
+  .oa-sensitive-toggle {
+    display: none !important;
+  }
 }
 </style>

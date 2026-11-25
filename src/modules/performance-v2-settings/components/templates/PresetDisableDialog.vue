@@ -9,13 +9,13 @@
     @update:model-value="onVisibleChange"
   >
     <p>{{ message }}</p>
-    <div v-if="frozen" style="margin-top: 8px">
+    <div v-if="frozen" class="dialog-section-sm">
       <el-alert type="warning" :closable="false" show-icon title="上次提交结果未知，本次操作已冻结">
         <p class="frozen-hint">重试不会重复提交。如需修改原因，请取消后重新操作。</p>
       </el-alert>
     </div>
     <template v-else>
-      <div style="margin-top: 12px">
+      <div class="dialog-section-md">
         <el-input
           :model-value="reason"
           type="textarea"
@@ -24,7 +24,7 @@
           @update:model-value="onReasonInput"
         ></el-input>
       </div>
-      <div style="margin-top: 12px">
+      <div class="dialog-section-md">
         <el-checkbox :model-value="confirmed" @update:model-value="onConfirmedChange">
           我确认停用该标准母版
         </el-checkbox>
@@ -95,6 +95,12 @@ function onConfirmedChange(value: boolean | string | number): void {
 </script>
 
 <style scoped>
+.dialog-section-sm {
+  margin-top: 8px;
+}
+.dialog-section-md {
+  margin-top: 12px;
+}
 .frozen-hint {
   color: var(--el-text-color-secondary);
   font-size: var(--font-size-mini);

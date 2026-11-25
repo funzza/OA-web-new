@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  browserPrint,
   configurePlatformAdapters,
   getPlatformAdapters,
   isMobileDevice,
@@ -13,6 +14,8 @@ import {
   printWithFallback,
   probeCLodop,
   resetPlatformAdaptersForTest,
+  resetPrintStateForTest,
+  subscribePrintLifecycle,
   type PrintAdapter,
   type PrintOptions,
   type PrintResult
@@ -191,5 +194,190 @@ describe('平台打印适配器 (platform/print.spec.ts)', () => {
     expect(onLodop).toHaveBeenCalledWith(lodopEnv.lodop)
     expect(window.print).not.toHaveBeenCalled()
     expect(appendSpy).not.toHaveBeenCalled()
+  })
+
+  describe('subscribePrintLifecycle 打印生命周期订阅与去重广播（T-0087）', () => {
+    it('桥接 window beforeprint / afterprint，单次不重复触发，末位退订彻底解绑全局监听', () => {
+      const addSpy = vi.spyOn(window, 'addEventListener')
+      const removeSpy = vi.spyOn(window, 'removeEventListener')
+      const events1: boolean[] = []
+      const events2: boolean[] = []
+
+      const unsub1 = subscribePrintLifecycle((printing) => events1.push(printing))
+      const unsub2 = subscribePrintLifecycle((printing) => events2.push(printing))
+
+      // 仅首次订阅挂载全局监听器，二次订阅不重复注册
+      expect(addSpy.mock.calls.filter(([type]) => type === 'beforeprint')).toHaveLength(1)
+      expect(addSpy.mock.calls.filter(([type]) => type === 'afterprint')).toHaveLength(1)
+
+      window.dispatchEvent(new Event('beforeprint'))
+      window.dispatchEvent(new Event('beforeprint'))
+      window.dispatchEvent(new Event('afterprint'))
+      window.dispatchEvent(new Event('afterprint'))
+
+      expect(events1).toEqual([true, false])
+      expect(events2).toEqual([true, false])
+
+      // 退订第一个时，全局监听仍为第二个保持活跃
+      unsub1()
+      unsub1() // 幂等重复退订安全
+      expect(removeSpy.mock.calls.filter(([type]) => type === 'beforeprint')).toHaveLength(0)
+
+      window.dispatchEvent(new Event('beforeprint'))
+      window.dispatchEvent(new Event('afterprint'))
+      expect(events1).toEqual([true, false])
+      expect(events2).toEqual([true, false, true, false])
+
+      // 末位退订彻底解绑全局监听器
+      unsub2()
+      expect(removeSpy.mock.calls.filter(([type]) => type === 'beforeprint')).toHaveLength(1)
+      expect(removeSpy.mock.calls.filter(([type]) => type === 'afterprint')).toHaveLength(1)
+    })
+
+    it('兼容 matchMedia("print") 的 addEventListener("change") 与旧版 addListener 两种接口', () => {
+      const originalMatchMedia = window.matchMedia
+      const createMediaEvent = (matches: boolean): MediaQueryListEvent =>
+        Object.assign(new Event('change'), { matches, media: 'print' }) as MediaQueryListEvent
+      try {
+        // 1. 现代 addEventListener('change') 路径
+        const modernHandlers: EventListener[] = []
+        const modernRemove = vi.fn()
+        const modernMql: MediaQueryList = {
+          matches: false,
+          media: 'print',
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn((type: string, cb: EventListenerOrEventListenerObject) => {
+            if (type === 'change' && typeof cb === 'function') {
+              modernHandlers.push(cb)
+            }
+          }),
+          removeEventListener: modernRemove,
+          dispatchEvent: () => true
+        }
+        Object.defineProperty(window, 'matchMedia', {
+          value: vi.fn(() => modernMql),
+          configurable: true,
+          writable: true
+        })
+
+        const modernEvents: boolean[] = []
+        const unsubModern = subscribePrintLifecycle((printing) => modernEvents.push(printing))
+        expect(modernHandlers).toHaveLength(1)
+        modernHandlers[0](createMediaEvent(true))
+        modernHandlers[0](createMediaEvent(true))
+        modernHandlers[0](createMediaEvent(false))
+        expect(modernEvents).toEqual([true, false])
+
+        unsubModern()
+        expect(modernRemove).toHaveBeenCalledTimes(1)
+
+        // 2. 旧版仅 addListener / removeListener 路径
+        const legacyHandlers: Array<(this: MediaQueryList, ev: MediaQueryListEvent) => unknown> = []
+        const legacyRemove = vi.fn()
+        const legacyMql: MediaQueryList = {
+          matches: false,
+          media: 'print',
+          onchange: null,
+          addListener: vi.fn((cb) => {
+            if (typeof cb === 'function') legacyHandlers.push(cb)
+          }),
+          removeListener: legacyRemove,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: () => true
+        }
+        Reflect.deleteProperty(legacyMql, 'addEventListener')
+        Reflect.deleteProperty(legacyMql, 'removeEventListener')
+        Object.defineProperty(window, 'matchMedia', {
+          value: vi.fn(() => legacyMql),
+          configurable: true,
+          writable: true
+        })
+
+        const legacyEvents: boolean[] = []
+        const unsubLegacy = subscribePrintLifecycle((printing) => legacyEvents.push(printing))
+        expect(legacyHandlers).toHaveLength(1)
+        legacyHandlers[0].call(legacyMql, createMediaEvent(true))
+        legacyHandlers[0].call(legacyMql, createMediaEvent(false))
+        expect(legacyEvents).toEqual([true, false])
+
+        unsubLegacy()
+        expect(legacyRemove).toHaveBeenCalledTimes(1)
+      } finally {
+        Object.defineProperty(window, 'matchMedia', {
+          value: originalMatchMedia,
+          configurable: true,
+          writable: true
+        })
+      }
+    })
+
+    it('browserPrint 与 printWithFallback 打印前后同步广播（单次不重复、异常 finally 必恢复 false）', async () => {
+      setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+      const timeline: string[] = []
+      const unsub = subscribePrintLifecycle((printing) => {
+        timeline.push(`lifecycle:${String(printing)}`)
+      })
+
+      // 1. browserPrint 正常路径（即使 window.print 内部再派发 beforeprint/afterprint 也不重复）
+      window.print = vi.fn(() => {
+        timeline.push('window.print')
+        window.dispatchEvent(new Event('beforeprint'))
+        window.dispatchEvent(new Event('afterprint'))
+      })
+      const okRes = browserPrint()
+      expect(okRes.ok).toBe(true)
+      expect(timeline).toEqual(['lifecycle:true', 'window.print', 'lifecycle:false'])
+
+      // 2. browserPrint 异常路径：finally 必须恢复 false
+      timeline.length = 0
+      window.print = vi.fn(() => {
+        timeline.push('window.print:throw')
+        throw new Error('printer offline')
+      })
+      const errRes = browserPrint()
+      expect(errRes).toEqual({ ok: false, reason: 'printer offline' })
+      expect(timeline).toEqual(['lifecycle:true', 'window.print:throw', 'lifecycle:false'])
+
+      // 3. printWithFallback 自定义适配器异常路径：finally 必须恢复 false
+      timeline.length = 0
+      configurePlatformAdapters({
+        print: {
+          print: async () => {
+            timeline.push('adapter:throw')
+            throw new Error('native print failed')
+          }
+        }
+      })
+      await expect(printWithFallback()).rejects.toThrow('native print failed')
+      expect(timeline).toEqual(['lifecycle:true', 'adapter:throw', 'lifecycle:false'])
+
+      // 4. printWithFallback C-Lodop 路径：前后同样同步广播
+      resetPlatformAdaptersForTest()
+      timeline.length = 0
+      const unsub2 = subscribePrintLifecycle((printing) => {
+        timeline.push(`clodop-lifecycle:${String(printing)}`)
+      })
+      lodopEnv.setAvailable(lodopEnv.lodop)
+      const lodopRes = await printWithFallback({
+        preferCLodop: true,
+        onLodop: () => {
+          timeline.push('onLodop')
+        }
+      })
+      expect(lodopRes).toEqual({ channel: 'clodop', ok: true })
+      expect(timeline).toEqual(['clodop-lifecycle:true', 'onLodop', 'clodop-lifecycle:false'])
+
+      // 5. resetPrintStateForTest 清空订阅且解绑全局监听（不串味）
+      timeline.length = 0
+      resetPrintStateForTest()
+      window.dispatchEvent(new Event('beforeprint'))
+      window.dispatchEvent(new Event('afterprint'))
+      expect(timeline).toEqual([])
+      unsub()
+      unsub2()
+    })
   })
 })

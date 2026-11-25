@@ -6,7 +6,7 @@
       placeholder="状态筛选"
       clearable
       size="small"
-      style="width: 150px"
+      class="status-select"
       :disabled="!!listError"
       @change="onStatusChange"
       @clear="onStatusClear"
@@ -122,6 +122,10 @@ function onStatusClear(): void {
 </script>
 
 <style scoped>
+.status-select {
+  width: 150px;
+  max-width: 100%;
+}
 .filter-bar {
   display: flex;
   align-items: center;

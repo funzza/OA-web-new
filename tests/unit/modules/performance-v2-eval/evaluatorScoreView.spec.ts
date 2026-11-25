@@ -515,4 +515,22 @@ describe('报送总流程（旧 runOverallSubmitFlow :1903-2010）', () => {
     expect(page.unknownCommand).toBeNull()
     expect(page.submitModal.visible).toBe(false)
   })
+
+  it('T-0087 CSP 合规：校验提示条目使用 button.issue-link 替代 javascript: 伪协议且点击可定位', async () => {
+    const { w, page } = await mountView()
+    page.serverScoreIssues = [
+      { staffId: 42, name: '张三', reasonCode: 'PERF_REMARK_REQUIRED', text: '请补齐备注' }
+    ]
+    page.submitBlockers = [{ staffId: 42, name: '张三', reasons: ['尚未填写'], source: 'current' }]
+    await nextTick()
+    expect(w.find('a[href^="javascript:"]').exists()).toBe(false)
+    const buttons = w.findAll('button.issue-link')
+    expect(buttons).toHaveLength(2)
+    expect(buttons[0].attributes('type')).toBe('button')
+    expect(buttons[1].attributes('type')).toBe('button')
+    await buttons[0].trigger('click')
+    await settle()
+    expect(page.scoreViewOpen).toBe(true)
+    expect(w.find('a[href^="javascript:"]').exists()).toBe(false)
+  })
 })

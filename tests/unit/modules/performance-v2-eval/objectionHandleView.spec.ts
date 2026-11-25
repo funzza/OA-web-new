@@ -16,7 +16,7 @@ import type { HandlingItemRow, HandlingItemsData } from '@/api/performance-v2-ev
 import ObjectionHandleView from '@/modules/performance-v2-eval/views/ObjectionHandleView.vue'
 import HandleItemDialog from '@/modules/performance-v2-eval/components/objectionHandle/HandleItemDialog.vue'
 import { useObjectionHandle } from '@/modules/performance-v2-eval/composables/useObjectionHandle'
-import { swStorage } from '@/core/storage'
+import { useAuthStore } from '@/stores/auth'
 import { configurePermissionAccessor } from '@/core/permission'
 import { asDirtyBackendPayload, mockElMessage, mockElMessageBoxConfirm } from '../../../helpers'
 
@@ -65,6 +65,19 @@ function itemsPayload(rows: HandlingItemRow[], hasNext = false): HandlingItemsDa
 
 let ownedPermissions: string[]
 let router: Router
+let mockUserStaffId: number | string | null = 77
+
+function createAuthedPinia() {
+  const pinia = createPinia()
+  const authStore = useAuthStore(pinia)
+  authStore.userInfo =
+    mockUserStaffId === null ? null : ({ staffId: mockUserStaffId } as typeof authStore.userInfo)
+  configurePermissionAccessor({
+    getPermissions: () => ownedPermissions,
+    getMenuList: () => []
+  })
+  return pinia
+}
 
 function setupApiDefaults() {
   vi.spyOn(perfApi, 'discoverPeriods').mockResolvedValue({
@@ -108,7 +121,7 @@ async function mountHarness(): Promise<{ wrapper: VueWrapper; oh: ObjectionHandl
   await router.push('/performance/employee/objections')
   await router.isReady()
   const wrapper = mount(Harness, {
-    global: { plugins: [ElementPlus, createPinia(), router] }
+    global: { plugins: [ElementPlus, createAuthedPinia(), router] }
   })
   await flushPromises()
   if (!capturedOh) {
@@ -122,7 +135,7 @@ async function mountView(): Promise<VueWrapper> {
   await router.push('/performance/employee/objections')
   await router.isReady()
   const wrapper = mount(ObjectionHandleView, {
-    global: { plugins: [ElementPlus, createPinia(), router] },
+    global: { plugins: [ElementPlus, createAuthedPinia(), router] },
     attachTo: document.body
   })
   await flushPromises()
@@ -139,7 +152,7 @@ beforeEach(() => {
     getPermissions: () => ownedPermissions,
     getMenuList: () => []
   })
-  swStorage.set('userInfo', { staffId: 77 })
+  mockUserStaffId = 77
   setupApiDefaults()
   mockElMessage()
   mockElMessageBoxConfirm('confirm')
@@ -207,7 +220,7 @@ describe('周期发现（HISTORY 语义）与列表加载', () => {
   })
 
   it('考核人编号无效：evaluatorStaffIdValid=false，全部写入口关闭但读取照常', async () => {
-    swStorage.set('userInfo', { staffId: 'not-a-number' })
+    mockUserStaffId = 'not-a-number'
     const { wrapper, oh } = await mountHarness()
     expect(oh.evaluatorStaffIdValid.value).toBe(false)
     expect(oh.page.evaluatorStaffId).toBeNull()
@@ -219,8 +232,8 @@ describe('周期发现（HISTORY 语义）与列表加载', () => {
     wrapper.unmount()
   })
 
-  it('P1-3 防回归：userInfo.staffId 为正整数字符串（如 "77"）时正常识别为有效考核人编号', async () => {
-    swStorage.set('userInfo', { staffId: '77' })
+  it('P1-3 防回归：authStore.userInfo.staffId 为正整数字符串（如 "77"）时正常识别为有效考核人编号', async () => {
+    mockUserStaffId = '77'
     const { wrapper, oh } = await mountHarness()
     expect(oh.evaluatorStaffIdValid.value).toBe(true)
     expect(oh.page.evaluatorStaffId).toBe(77)

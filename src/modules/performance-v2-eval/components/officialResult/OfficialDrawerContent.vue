@@ -97,7 +97,7 @@ defineProps<{ page: OfficialResultPage }>()
           :data="page.openItem.mutualEvidence.submittedCards"
           size="small"
           border
-          style="width: 100%"
+          class="oa-w-full"
         >
           <el-table-column prop="evaluatingOrgName" label="评价部门" width="140"></el-table-column>
           <el-table-column prop="evaluatorName" label="评价人" width="110"></el-table-column>

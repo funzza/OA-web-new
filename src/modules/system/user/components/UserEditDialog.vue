@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /**
  * 用户新增/编辑与员工选择双页签弹窗
- * 对照旧前端：src/views/system/user/UserEdit.vue:1-278 与 src/views/crm/staff/StaffSelector.vue:1-270
- * T-0063：移除 appendToBody 内联挂载（OaDialog 默认 teleport 至 body）；
- *         新增/编辑切换经 createInitialUserForm() 全量重置，杜绝上一条记录残留
+ * OaDialog 默认 teleport 至 body；新增/编辑切换经 createInitialUserForm() 全量重置，杜绝上一条记录残留
  */
 import { ref, reactive, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import {
   addUserApi,
@@ -38,7 +37,7 @@ const emit = defineEmits<{
 const activeTab = ref('info')
 const saveLoading = ref(false)
 
-/** 账号类型选项（旧 UserEdit.vue:97-106） */
+/** 账号类型选项 */
 const userTypeOptions = [
   { value: 1, label: '系统管理员' },
   { value: 2, label: '管理员' },
@@ -46,7 +45,7 @@ const userTypeOptions = [
 ]
 
 /**
- * 用户编辑表单初始模型（对齐旧 UserEdit.vue:51-80 formData：userType 默认 '3'、state 默认 1）
+ * 用户编辑表单初始模型（userType 默认 3、state 默认 1）
  * 弹窗重开必须全量重置，严禁残留上一条记录主键 ID 与员工回填值
  */
 function createInitialUserForm(): SaveUserPayload {
@@ -74,7 +73,7 @@ function toEnumNumber(value: number | string | null | undefined, fallback: numbe
   return Number.isFinite(num) ? num : fallback
 }
 
-/** 员工列表查询参数与状态（对齐旧 StaffSelector.vue:61-69 paramData） */
+/** 员工列表查询参数与状态 */
 const staffLoading = ref(false)
 const staffList = ref<StaffItem[]>([])
 const staffTotal = ref(0)
@@ -124,7 +123,7 @@ function switchToStaffTab() {
   activeTab.value = 'staff'
 }
 
-/** 监听页签切换：进入企业员工页签时自动加载员工分页数据（对齐旧前端 StaffSelector.vue:167-169） */
+/** 监听页签切换：进入企业员工页签时自动加载员工分页数据 */
 watch(activeTab, (tab) => {
   if (tab === 'staff') {
     handleStaffSearch()
@@ -272,7 +271,11 @@ function handleDialogUpdate(val: boolean) {
         >
           <el-table-column prop="staffName" label="员工姓名" min-width="120" />
           <el-table-column prop="stationName" label="岗位" min-width="120" />
-          <el-table-column prop="mobile" label="移动电话" min-width="130" />
+          <el-table-column prop="mobile" label="移动电话" min-width="150">
+            <template #default="{ row }">
+              <OaSensitiveText :value="row.mobile" type="phone" />
+            </template>
+          </el-table-column>
           <el-table-column prop="orgName" label="机构" min-width="160" />
         </OaTable>
       </el-tab-pane>

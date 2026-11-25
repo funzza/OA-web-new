@@ -422,4 +422,25 @@ describe('StatAdministrativeView 入退宿台账 mount 冒烟', () => {
     expect(apiMocks.pageStayRptApi).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
+
+  it('联系方式列接入 OaSensitiveText 默认脱敏，点击显隐显示明文且编辑弹窗仍回填明文', async () => {
+    const wrapper = mount(StatAdministrativeView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('138****0000')
+    expect(wrapper.text()).not.toContain('13800000000')
+
+    const toggleBtn = wrapper.find('.oa-sensitive-toggle')
+    expect(toggleBtn.exists()).toBe(true)
+    await toggleBtn.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('13800000000')
+
+    // 点击编辑弹窗时 v-model 输入表单依然承接原始明文手机号
+    await findButton(wrapper, '编辑')?.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent(AdministrativeStayDialog)
+    expect(dialog.props('form').phone).toBe('13800000000')
+    wrapper.unmount()
+  })
 })

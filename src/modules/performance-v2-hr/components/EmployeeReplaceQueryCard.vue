@@ -8,7 +8,7 @@
           <el-form-item label="员工（staffId / 姓名）" required>
             <el-autocomplete
               :model-value="staffQuery"
-              style="width: 100%"
+              class="oa-w-full"
               :fetch-suggestions="fetchSuggestions"
               placeholder="输入姓名搜索员工"
               :disabled="disabled"

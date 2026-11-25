@@ -48,6 +48,11 @@ a {
   width: 100%;
 }
 
+.oa-w-full.el-date-editor {
+  --el-date-editor-width: 100%;
+  width: 100%;
+}
+
 /* ================= 全站统一动效关键帧（仅 transform / opacity） ================= */
 @keyframes oa-rise {
   from {

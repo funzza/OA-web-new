@@ -11,6 +11,7 @@
  */
 import type { VFormDocument } from '@/flow/dynamic-form'
 import type { ApiResult } from '@/types/api'
+import { isPeriodIdentity } from '@/modules/performance-shared'
 import type { SummaryPeriodRef } from './summaryModel'
 import {
   buildFormData,
@@ -122,16 +123,6 @@ function nullableIntegerFact(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
   if (typeof value === 'number' && isFinite(value) && Math.floor(value) === value) return value
   return null
-}
-
-function isPeriodIdentity(value: unknown): value is SummaryPeriodRef {
-  return Boolean(
-    value &&
-    typeof (value as SummaryPeriodRef).periodType === 'string' &&
-    (value as SummaryPeriodRef).periodType &&
-    typeof (value as SummaryPeriodRef).periodKey === 'string' &&
-    (value as SummaryPeriodRef).periodKey
-  )
 }
 
 function parseFormViewScore(raw: unknown): FormViewScore | null {

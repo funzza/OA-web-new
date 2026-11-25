@@ -107,12 +107,11 @@ export function useContractSignShared() {
     }
   }
 
-  /** 经平台受保护文件通道打开在线预览（token 仅为过渡兼容保留，平台层按 SEC-006 忽略） */
+  /** 经平台受保护文件通道打开在线预览（零 URL 凭据传参） */
   async function previewFile(fileId: number | string) {
     await openProtectedFilePreview({
       fileId,
       mode: 'preview',
-      token: authStore?.token ?? null,
       staffId: authStore?.userInfo?.staffId ?? null,
       entId: authStore?.userInfo?.entId ?? null
     })

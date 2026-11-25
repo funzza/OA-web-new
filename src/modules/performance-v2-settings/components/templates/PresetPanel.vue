@@ -25,7 +25,7 @@
         placeholder="状态筛选"
         clearable
         size="small"
-        style="width: 150px"
+        class="status-select"
         :disabled="!!error"
         @change="onStatusChange"
         @clear="onStatusClear"
@@ -80,7 +80,7 @@
       :data="items"
       border
       stripe
-      style="width: 100%"
+      class="oa-w-full"
       empty-text="暂无标准母版"
     >
       <el-table-column prop="name" label="名称" min-width="220"></el-table-column>
@@ -221,6 +221,10 @@ function formatAuditTime(time: unknown): string {
 </script>
 
 <style scoped>
+.status-select {
+  width: 150px;
+  max-width: 100%;
+}
 .filter-bar {
   display: flex;
   align-items: center;

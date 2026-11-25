@@ -11,6 +11,7 @@
  * 旧 parseXxxEnvelope(envelope) 在此承接为 parseXxxData(data)，失败文案与
  * fail-closed 规则逐字保留。
  */
+import { isPeriodIdentity, isPositiveInteger } from '@/modules/performance-shared'
 import {
   RESULT_STATUS,
   RESULT_VIEWS,
@@ -89,7 +90,7 @@ const ACTION_CLOSED_REASON_LABELS: Record<string, string> = {
 const ACTION_CLOSED_FALLBACK = '当前不能确认或提出异议'
 const ACTION_PERMISSION_DENIED = '您没有确认或提出异议的权限'
 
-/** envelope 级 fail-closed 错误（旧 invalidEnvelope，:186-191；code 为稳定字符串标记） */
+/** envelope 级 fail-closed 错误 */
 function invalidEnvelope(message: string): Error & { code: string } {
   const error = new Error(message) as Error & { code: string }
   error.name = 'PersonalResultResponseError'
@@ -98,18 +99,7 @@ function invalidEnvelope(message: string): Error & { code: string } {
 }
 
 function isPositiveIntegerValue(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-function isPeriodIdentity(value: unknown): value is { periodType: string; periodKey: string } {
-  const record = value as { periodType?: unknown; periodKey?: unknown } | null
-  return Boolean(
-    record &&
-    typeof record.periodType === 'string' &&
-    record.periodType &&
-    typeof record.periodKey === 'string' &&
-    record.periodKey
-  )
+  return isPositiveInteger(value)
 }
 
 /**

@@ -6,9 +6,16 @@
  * blockers 共用，避免 400 行门禁下重复定义；依赖保持单向（本文件不引
  * 其他 publication 模块）。
  */
-import type { PublicationPeriodIdentity } from '@/api/performance-v2-hr/publication'
+import {
+  isNonNegativeInteger,
+  isNonblankString,
+  isPeriodIdentity,
+  isPositiveInteger
+} from '@/modules/performance-shared'
 
-/** 解析失败（旧 :86-91 invalidPublicationResponse） */
+export { isNonNegativeInteger, isNonblankString, isPeriodIdentity, isPositiveInteger }
+
+/** 解析失败 */
 export class PublicationResponseError extends Error {
   readonly code: string
 
@@ -19,7 +26,7 @@ export class PublicationResponseError extends Error {
   }
 }
 
-/** 携带稳定域 reason 的业务拒绝（旧 :93-97 codedError） */
+/** 携带稳定域 reason 的业务拒绝 */
 export class PublicationCodedError extends Error {
   readonly code: string
 
@@ -30,33 +37,9 @@ export class PublicationCodedError extends Error {
   }
 }
 
-export function isPositiveInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-export function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-export function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
 export function trimNonblank(value: unknown): string {
   if (value == null) return ''
   return String(value).trim()
-}
-
-/** 周期身份谓词（旧 :99-102 isPeriodIdentity） */
-export function isPeriodIdentity(value: unknown): value is PublicationPeriodIdentity {
-  const period = value as PublicationPeriodIdentity | null | undefined
-  return Boolean(
-    period &&
-    typeof period.periodType === 'string' &&
-    period.periodType &&
-    typeof period.periodKey === 'string' &&
-    period.periodKey
-  )
 }
 
 /** 携带能力字段的响应对象 */

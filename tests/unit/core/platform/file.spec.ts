@@ -69,31 +69,18 @@ describe('平台文件适配器 (platform/file.spec.ts)', () => {
     })
   })
 
-  describe('openProtectedFilePreview preview 分支（SEC-006 零凭据红线）', () => {
-    it('仅输出 fileId/c/b/clientType，完全忽略 legacy 直链凭据入参', async () => {
+  describe('openProtectedFilePreview preview 分支（SEC-006 / T-0087 零凭据删参落锁）', () => {
+    it('仅输出 fileId/c/b/clientType，不含任何查询串凭据', async () => {
       const { openExternalUrl: openSpy } = installOpenExternalSpy()
 
-      // 传入旧版凭据过渡字段，输出 URL 必须与不传完全一致（后端 OnlinePreviewController 不读取该参数）
-      await openProtectedFilePreview({
-        fileId: 77,
-        mode: 'preview',
-        token: 'LEAK-SHOULD-NOT-APPEAR',
-        staffId: 'S01',
-        entId: 88
-      })
-      expect(openSpy).toHaveBeenCalledTimes(1)
-      const withLegacy = openSpy.mock.calls[0]?.[0] ?? ''
-
-      openSpy.mockClear()
       await openProtectedFilePreview({ fileId: 77, mode: 'preview', staffId: 'S01', entId: 88 })
-      const withoutLegacy = openSpy.mock.calls[0]?.[0] ?? ''
+      expect(openSpy).toHaveBeenCalledTimes(1)
+      const calledUrl = openSpy.mock.calls[0]?.[0] ?? ''
 
-      expect(withLegacy).toBe(withoutLegacy)
       // 经 normalizeAllowedExternalUrl 规范化为同源绝对地址
-      expect(withLegacy.startsWith('http://localhost:3000/')).toBe(true)
-      expect(withLegacy).toContain('/oa/onlinePreview?fileId=77&c=S01&b=88&clientType=web')
-      expect(withLegacy).not.toContain('LEAK-SHOULD-NOT-APPEAR')
-      expect(withLegacy.toLowerCase()).not.toContain('token')
+      expect(calledUrl.startsWith('http://localhost:3000/')).toBe(true)
+      expect(calledUrl).toContain('/oa/onlinePreview?fileId=77&c=S01&b=88&clientType=web')
+      expect(calledUrl.toLowerCase()).not.toContain('token')
     })
 
     it('staffId/entId 空串与 null（Jackson2Object 陷阱）不参与拼接，c/b 留空', async () => {

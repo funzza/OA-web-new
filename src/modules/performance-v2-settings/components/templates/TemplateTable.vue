@@ -5,7 +5,7 @@
     :data="items"
     border
     stripe
-    style="width: 100%"
+    class="oa-w-full"
     empty-text="暂无模板数据"
   >
     <el-table-column prop="name" label="模板名称" min-width="160">

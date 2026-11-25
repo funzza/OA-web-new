@@ -11,6 +11,11 @@
  * 只读考核表对未发布行同样展示，放宽仅限本页模型。
  */
 import type { ApiResult } from '@/types/api'
+import {
+  isNonNegativeInteger,
+  isPeriodIdentity,
+  isPositiveInteger
+} from '@/modules/performance-shared'
 
 /** 行视图分类（旧 :29-32） */
 export const SUMMARY_ROW_VIEWS = {
@@ -212,24 +217,6 @@ function invalidEnvelope(message: string): Error {
   error.name = 'SummaryResponseError'
   error.code = 'PERF_INTERNAL_ERROR'
   return error
-}
-
-function isPositiveInteger(value: unknown): boolean {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value > 0
-}
-
-function isNonNegativeInteger(value: unknown): boolean {
-  return typeof value === 'number' && isFinite(value) && Math.floor(value) === value && value >= 0
-}
-
-function isPeriodIdentity(value: unknown): value is SummaryPeriodRef {
-  return Boolean(
-    value &&
-    typeof (value as SummaryPeriodRef).periodType === 'string' &&
-    (value as SummaryPeriodRef).periodType &&
-    typeof (value as SummaryPeriodRef).periodKey === 'string' &&
-    (value as SummaryPeriodRef).periodKey
-  )
 }
 
 function copyWithoutMutual<T extends object>(source: unknown): T | null {

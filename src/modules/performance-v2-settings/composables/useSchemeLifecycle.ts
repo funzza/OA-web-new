@@ -31,6 +31,7 @@ import type {
   SchemeEnableBody,
   SchemeRecord
 } from '@/api/performance-v2-settings'
+import { generateIdempotencyKey } from '@/core/utils/idempotencyKey'
 import { isPresentValue } from '../models/valueGuards'
 import {
   isFrozenError,
@@ -140,19 +141,6 @@ export interface UseSchemeLifecycleReturn {
   close(): void
 }
 
-/** 生成 UUID v4 幂等键（旧 @/api/performanceV2/idempotencyKey.js 原算法） */
-function defaultGenerateIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID()
-  }
-  // 旧浏览器回退（与旧实现逐字一致）
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  })
-}
-
 /**
  * 方案生命周期提交管道与错误分流。
  */
@@ -168,7 +156,7 @@ export function useSchemeLifecycle(options: UseSchemeLifecycleOptions): UseSchem
       ElMessage.error(msg)
     }
   }
-  const generateKey = options.generateIdempotencyKey || defaultGenerateIdempotencyKey
+  const generateKey = options.generateIdempotencyKey || generateIdempotencyKey
 
   const visible = ref(false)
   const action = ref<SchemeLifecycleAction | null>(null)

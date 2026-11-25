@@ -9,7 +9,8 @@
  * src/views/performance/setting/EmployeeConfigDetail.vue:157-158/:410-414。
  */
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { configurePlatformAdapters, resetPlatformAdaptersForTest } from '@/core/platform'
 import {
   DEPARTMENT_SETTING_PARAMS_DEFAULTS,
   EMPLOYEE_SETTING_FILTER_DEFAULTS,
@@ -217,4 +218,37 @@ describe('会话存储键契约（旧 EmployeeConfigDetail.vue:157-158/:410-414�
     expect(EMPLOYEE_CONFIG_ROW_KEY_PREFIX).toBe('performance_employee_config_row_')
     expect(EMPLOYEE_SETTING_FILTER_KEY).toBe('performance_employee_setting_filter')
   })
+
+  it('未显式注入 storage 时默认走 @/core/platform 的 sessionTempStorage 适配器', () => {
+    const store = new Map<string, string>()
+    configurePlatformAdapters({
+      storage: {
+        sessionBacking: {
+          getItem: (key) => store.get(key) ?? null,
+          setItem: (key, value) => {
+            store.set(key, value)
+          },
+          removeItem: (key) => {
+            store.delete(key)
+          },
+          clearTracked: () => {
+            store.clear()
+          }
+        }
+      }
+    })
+    try {
+      saveEmployeeConfigRow(18, { staffId: 18, staffName: '赵六' })
+      expect(readEmployeeConfigRow(18)).toEqual({ staffId: 18, staffName: '赵六' })
+      saveEmployeeSettingFilter(4)
+      expect(takeEmployeeSettingFilterPage()).toBe(4)
+      expect(store.has(EMPLOYEE_SETTING_FILTER_KEY)).toBe(false)
+    } finally {
+      resetPlatformAdaptersForTest()
+    }
+  })
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })

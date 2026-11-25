@@ -1,34 +1,24 @@
 /**
- * 员工考核设置列表页 ↔ 员工考核配置详情页的会话缓存（任务卡 T-0037「settings」分组）
+ * 员工考核设置列表页 ↔ 员工考核配置详情页的会话临时缓存
  *
- * 对照旧前端（基准 commit 76d3468578c79a71bf2c14c58f364049fc76109a）：
- * - EmployeeSetting.vue:466-468（「配置」写行缓存）、:342-347（返回时读页码并清除）
- * - EmployeeConfigDetail.vue:157-158（键常量）、:295-301（读行缓存）、
- *   :410-414（返回写页码）
- *
- * 旧经 util.storage.session（带 _SW_ 信封的 sessionStorage 包装）；读写双方
- * 均为本模块新页，故改用原生 sessionStorage 存 JSON，键名与旧严格一致。
+ * 读写双方均为本模块页面，统一经 @/core/platform 的 sessionTempStorage 存 JSON，键名保持一致；
  * 存储不可用或内容损坏时静默回落（读返回 null、写忽略），不影响页面主流程。
  */
 
 import type { EmployeeAssessmentConfigItem } from '@/api/performance-v1'
+import { sessionTempStorage } from '@/core/platform'
 
-/** 行缓存键前缀（旧 EmployeeConfigDetail.vue:157） */
+/** 行缓存键前缀 */
 export const EMPLOYEE_CONFIG_ROW_KEY_PREFIX = 'performance_employee_config_row_'
 
-/** 列表页过滤/页码回写键（旧 EmployeeConfigDetail.vue:158） */
+/** 列表页过滤/页码回写键 */
 export const EMPLOYEE_SETTING_FILTER_KEY = 'performance_employee_setting_filter'
 
-/** 可注入的最小存储面（单测传内存实现） */
+/** 可注入的最小存储面（单测可传入内存实现） */
 export type SettingStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function resolveStorage(storage?: SettingStorageLike | null): SettingStorageLike | null {
-  if (storage) return storage
-  try {
-    return typeof window !== 'undefined' ? window.sessionStorage : null
-  } catch {
-    return null
-  }
+  return storage ?? sessionTempStorage
 }
 
 function readJson<T>(key: string, storage?: SettingStorageLike | null): T | null {
@@ -57,7 +47,7 @@ export function employeeConfigRowKey(staffId: unknown): string {
   return EMPLOYEE_CONFIG_ROW_KEY_PREFIX + String(staffId ?? '')
 }
 
-/** 列表页点击「配置」时缓存整行数据供详情页使用（旧 EmployeeSetting.vue:468） */
+/** 列表页点击「配置」时缓存整行数据供详情页使用 */
 export function saveEmployeeConfigRow(
   staffId: unknown,
   row: unknown,
@@ -66,7 +56,7 @@ export function saveEmployeeConfigRow(
   writeJson(employeeConfigRowKey(staffId), row, storage)
 }
 
-/** 详情页读取列表页缓存的行数据（旧 EmployeeConfigDetail.vue:295-301） */
+/** 详情页读取列表页缓存的行数据 */
 export function readEmployeeConfigRow<T = EmployeeAssessmentConfigItem>(
   staffId: unknown,
   storage?: SettingStorageLike | null
@@ -75,7 +65,7 @@ export function readEmployeeConfigRow<T = EmployeeAssessmentConfigItem>(
   return cached && typeof cached === 'object' ? cached : null
 }
 
-/** 详情页返回时写入当前页码供列表页恢复（旧 EmployeeConfigDetail.vue:412） */
+/** 详情页返回时写入当前页码供列表页恢复 */
 export function saveEmployeeSettingFilter(
   curPage: unknown,
   storage?: SettingStorageLike | null
@@ -84,7 +74,7 @@ export function saveEmployeeSettingFilter(
 }
 
 /**
- * 列表页取回页码并清除缓存（旧 EmployeeSetting.vue:343-347）：
+ * 列表页取回页码并清除缓存：
  * 仅当缓存存在且 curPage 为真值时返回并清除；否则返回 '' 且不清除。
  */
 export function takeEmployeeSettingFilterPage(

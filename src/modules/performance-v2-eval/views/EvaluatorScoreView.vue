@@ -152,9 +152,9 @@
         >
           <ul class="validation-list">
             <li v-for="(entry, index) in page.serverScoreIssues" :key="index">
-              <a class="issue-link" href="javascript:;" @click="page.openServerIssue(entry)">
+              <button type="button" class="issue-link" @click="page.openServerIssue(entry)">
                 {{ entry.name }}：{{ entry.text }}
-              </a>
+              </button>
             </li>
           </ul>
         </el-alert>
@@ -168,13 +168,14 @@
         >
           <ul class="validation-list">
             <li v-for="(blocker, index) in page.submitBlockers" :key="index">
-              <a
+              <button
                 v-if="blocker.staffId != null"
+                type="button"
                 class="issue-link"
-                href="javascript:;"
                 @click="page.openBlocker(blocker)"
-                >{{ blocker.name }}：{{ blocker.reasons.join('；') }}</a
               >
+                {{ blocker.name }}：{{ blocker.reasons.join('；') }}
+              </button>
               <span v-else>{{ blocker.name }}：{{ blocker.reasons.join('；') }}</span>
             </li>
           </ul>
@@ -263,8 +264,16 @@ defineExpose({ page })
   font-size: var(--font-size-caption);
 }
 .issue-link {
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--blue);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
+}
+.issue-link:hover {
+  text-decoration: underline;
 }
 .validation-alert {
   margin-top: 12px;

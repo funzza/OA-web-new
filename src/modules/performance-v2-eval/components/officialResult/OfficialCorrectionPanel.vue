@@ -35,7 +35,7 @@ defineProps<{ page: OfficialResultPage }>()
         <el-select
           :model-value="page.formLevelCode"
           placeholder="请选择新的评定等级"
-          style="width: 100%"
+          class="oa-w-full"
           :disabled="!page.canCorrect || !!page.unknownCommand || page.reviewRequired"
           @change="page.setFormLevelCode"
         >

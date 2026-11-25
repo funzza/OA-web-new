@@ -42,23 +42,15 @@ describe('通用文件访问 API 底座 (tests/unit/api/file.spec.ts)', () => {
     )
   })
 
-  it('buildOnlinePreviewUrl: 仅输出 fileId/c/b/clientType 且不再携带冗余凭据（SEC-006 收口）', () => {
+  it('buildOnlinePreviewUrl: 仅输出 fileId/c/b/clientType 且零凭据拼接（SEC-006 / T-0087 删参落锁）', () => {
     const url = buildOnlinePreviewUrl({ fileId: 909, staffId: 7, entId: 3 })
     expect(url).toBe('/oa/onlinePreview?fileId=909&c=7&b=3&clientType=web')
-
-    // token 为可选忽略过渡字段：无论传与不传，输出零凭据（后端签名不读取）
-    const withToken = buildOnlinePreviewUrl({
-      fileId: 909,
-      token: 'legacy-token',
-      staffId: 7,
-      entId: 3
-    })
-    expect(withToken).toBe('/oa/onlinePreview?fileId=909&c=7&b=3&clientType=web')
-    expect(withToken).not.toContain('token=')
+    expect(url.toLowerCase()).not.toContain('token')
 
     // 空 staffId/entId 输出空串占位（保持既有契约占位结构）
     const minimal = buildOnlinePreviewUrl({ fileId: 'abc/1' })
     expect(minimal).toBe('/oa/onlinePreview?fileId=abc%2F1&c=&b=&clientType=web')
+    expect(minimal.toLowerCase()).not.toContain('token')
   })
 
   it('buildAuthorizedFileDownloadUrl: 一次性授权下载通道格式保持不变（FileController.java:363-375）', () => {

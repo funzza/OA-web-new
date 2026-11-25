@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { parse as parseSfc } from 'vue/compiler-sfc'
 
 /** 参与防回退扫描的源码扩展名 */
 export const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.vue', '.js', '.jsx']
@@ -35,6 +36,58 @@ export const OA_API_GENERATED_BANNER = `/**
 /** 规则 7（oa-api-tamper）：src/types/api/oa-api.ts 归一 LF 后的预期 SHA-256 指纹 */
 export const OA_API_EXPECTED_SHA256 =
   '1889b5576a6ed6f7bf0741db97408d2c725f9ccd4249fd8f411bf2f38f649a74'
+
+/** 规则 9（platform-global）：src/core/ 内部底层平台桥接白名单，严禁扩大 */
+export const PLATFORM_BRIDGE_ALLOWLIST = [
+  'src/core/platform/',
+  'src/core/storage/index.ts',
+  'src/core/http/transfer.ts',
+  'src/core/lodop/index.ts'
+]
+
+/** 规则 9（dynamic-script-injection）：动态 <script> 注入唯一允许的门控桥接文件，严禁扩大 */
+export const DYNAMIC_SCRIPT_ALLOWLIST = ['src/core/platform/print.ts']
+
+/** 规则 8（token-in-url）：查询串凭据字面量模式 */
+const TOKEN_IN_URL_PATTERN = /[?&]token=/i
+const TOKEN_IN_URL_GLOBAL_PATTERN = /[?&]token=/gi
+
+/** 规则 8（js-href-uri）：模板 href="javascript:..." 伪协议属性模式 */
+const TEMPLATE_HREF_ATTR_PATTERN = /(?<![\w:-])((?:v-bind)?:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi
+
+/** 规则 9（platform-global）：受管全局对象成员与裸全局标识符集合 */
+const WINDOW_RESTRICTED_PROPS = new Set([
+  'open',
+  'close',
+  'print',
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'location',
+  'history'
+])
+const GLOBAL_THIS_RESTRICTED_PROPS = new Set([
+  'open',
+  'close',
+  'print',
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'location',
+  'history'
+])
+const DOCUMENT_RESTRICTED_PROPS = new Set(['cookie', 'title'])
+const URL_RESTRICTED_PROPS = new Set(['createObjectURL', 'revokeObjectURL'])
+const RESTRICTED_BARE_GLOBALS = new Set([
+  'localStorage',
+  'sessionStorage',
+  'indexedDB',
+  'location',
+  'history',
+  'open',
+  'close',
+  'print'
+])
 
 /** 规则 5：受监管的 http 客户端对象、方法、直调函数与响应泛型名 */
 const API_HTTP_CLIENTS = new Set(['http', 'httpClient'])
@@ -690,7 +743,832 @@ export function scanOaApiTamper(content, filePath = OA_API_RELATIVE_PATH) {
 }
 
 /**
- * 按已归一的项目相对路径聚合防回退规则（规则 1～7）
+ * 判断归一化项目相对路径是否命中精确白名单（以 / 结尾按目录前缀，否则精确全等）
+ * @param {string} relPath - 项目相对路径
+ * @param {string[]} allowlist - 白名单
+ * @returns {boolean}
+ */
+function isInAllowlist(relPath, allowlist) {
+  const normalized = String(relPath).replace(/\\/g, '/')
+  return allowlist.some((entry) =>
+    entry.endsWith('/') ? normalized.startsWith(entry) : normalized === entry
+  )
+}
+
+/**
+ * 判断任意路径是否处于规则 8～9 的 src/** 扫描作用域（排除 *.d.ts、oa-api.ts 与 tests/**）
+ * @param {string} filePath - 文件路径
+ * @returns {boolean}
+ */
+function isSrcHardeningScope(filePath) {
+  const normalized = String(filePath).replace(/\\/g, '/').toLowerCase()
+  if (normalized.endsWith('.d.ts')) return false
+  const projectPath = toProjectRelativePath(filePath)
+  if (projectPath !== null) return projectPath !== OA_API_RELATIVE_PATH
+  if (toTestRelativePath(filePath) !== null) return false
+  return true
+}
+
+/**
+ * 根据 Vue <script lang="..."> 解析 TypeScript ScriptKind
+ * @param {string | undefined} lang - script 块语言属性
+ * @returns {import('typescript').ScriptKind}
+ */
+function resolveVueScriptKind(lang) {
+  const lower = String(lang || '').toLowerCase()
+  if (lower === 'tsx') return ts.ScriptKind.TSX
+  if (lower === 'jsx') return ts.ScriptKind.JSX
+  if (lower === 'js' || lower === 'mjs' || lower === 'cjs') return ts.ScriptKind.JS
+  return ts.ScriptKind.TS
+}
+
+/**
+ * 剥离 HTML 注释并严格保留原始换行与字符偏移，保证多行模板行号零漂移
+ * @param {string} html - 模板 HTML
+ * @returns {string}
+ */
+function stripHtmlCommentsPreservingLines(html) {
+  return html.replace(/<!--[\s\S]*?-->/g, (match) => match.replace(/[^\r\n]/g, ' '))
+}
+
+/**
+ * 计算文本片段内某偏移对应的 1-based 文件行号
+ * @param {string} blockText - 块文本
+ * @param {number} offset - 块内字符偏移
+ * @param {number} startLine - 块起始 1-based 行号
+ * @returns {number}
+ */
+function resolveBlockLine(blockText, offset, startLine) {
+  const prefix = blockText.slice(0, offset)
+  const lineBreaks = prefix.match(/\r?\n/g)
+  return startLine + (lineBreaks ? lineBreaks.length : 0)
+}
+
+/**
+ * 解析源码文件（.vue 拆出精确起止行号的 <script>/<script setup>/<template>，JS/TS 直返整文件）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {{ scripts: Array<{ content: string, startLine: number, scriptKind: import('typescript').ScriptKind, isSetup: boolean }>, template: { content: string, startLine: number } | null }}
+ */
+function extractSourceBlocks(content, filePath) {
+  const normalized = String(filePath).replace(/\\/g, '/').toLowerCase()
+  const isVueFile =
+    normalized.endsWith('.vue') ||
+    (normalized === 'anonymous' && /<(?:template|script)\b/i.test(content))
+
+  if (!isVueFile) {
+    return {
+      scripts: [
+        {
+          content,
+          startLine: 1,
+          scriptKind: resolveScriptKind(filePath),
+          isSetup: false
+        }
+      ],
+      template: null
+    }
+  }
+
+  const { descriptor } = parseSfc(content, { filename: filePath, ignoreEmpty: false })
+  const scripts = []
+  if (descriptor.script) {
+    scripts.push({
+      content: descriptor.script.content,
+      startLine: descriptor.script.loc.start.line,
+      scriptKind: resolveVueScriptKind(descriptor.script.lang),
+      isSetup: false
+    })
+  }
+  if (descriptor.scriptSetup) {
+    scripts.push({
+      content: descriptor.scriptSetup.content,
+      startLine: descriptor.scriptSetup.loc.start.line,
+      scriptKind: resolveVueScriptKind(descriptor.scriptSetup.lang),
+      isSetup: true
+    })
+  }
+
+  let template = null
+  if (descriptor.template) {
+    template = {
+      content: descriptor.template.content,
+      startLine: descriptor.template.loc.start.line
+    }
+  } else if (scripts.length === 0) {
+    // 兼容单测直传无 <template> 包裹的 HTML 片段
+    template = { content, startLine: 1 }
+  }
+
+  return { scripts, template }
+}
+
+/**
+ * 解包括号表达式
+ * @param {import('typescript').Expression} node
+ * @returns {import('typescript').Expression}
+ */
+function unwrapParentheses(node) {
+  let current = node
+  while (ts.isParenthesizedExpression(current)) {
+    current = current.expression
+  }
+  return current
+}
+
+/**
+ * 读取属性访问或静态字符串下标访问的成员名
+ * @param {import('typescript').Node} node
+ * @returns {string | null}
+ */
+function getStaticMemberName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text
+  if (
+    ts.isElementAccessExpression(node) &&
+    (ts.isStringLiteral(node.argumentExpression) ||
+      ts.isNoSubstitutionTemplateLiteral(node.argumentExpression))
+  ) {
+    return node.argumentExpression.text
+  }
+  return null
+}
+
+/**
+ * 读取静态字符串实参值（单/双引号或无插值模板字面量）
+ * @param {import('typescript').Expression | undefined} node
+ * @returns {string | null}
+ */
+function getStaticStringArgument(node) {
+  if (!node) return null
+  const unwrapped = unwrapParentheses(node)
+  if (ts.isStringLiteral(unwrapped) || ts.isNoSubstitutionTemplateLiteral(unwrapped)) {
+    return unwrapped.text
+  }
+  return null
+}
+
+/**
+ * 递归收集解构/标识符绑定名
+ * @param {import('typescript').BindingName | undefined} nameNode
+ * @param {Set<string>} targetSet
+ */
+function collectBindingNames(nameNode, targetSet) {
+  if (!nameNode) return
+  if (ts.isIdentifier(nameNode)) {
+    targetSet.add(nameNode.text)
+  } else if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const element of nameNode.elements) {
+      if (ts.isBindingElement(element)) {
+        collectBindingNames(element.name, targetSet)
+      }
+    }
+  }
+}
+
+/**
+ * 收集单个词法作用域容器内声明的本地绑定名
+ * @param {import('typescript').Node} container
+ * @returns {Set<string>}
+ */
+function collectScopeBindings(container) {
+  const names = new Set()
+
+  function addStatementBindings(stmt) {
+    if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        collectBindingNames(decl.name, names)
+      }
+    } else if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      names.add(stmt.name.text)
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      names.add(stmt.name.text)
+    } else if (ts.isEnumDeclaration(stmt)) {
+      names.add(stmt.name.text)
+    } else if (ts.isImportDeclaration(stmt) && stmt.importClause) {
+      if (stmt.importClause.name) names.add(stmt.importClause.name.text)
+      const namedBindings = stmt.importClause.namedBindings
+      if (namedBindings) {
+        if (ts.isNamespaceImport(namedBindings)) {
+          names.add(namedBindings.name.text)
+        } else if (ts.isNamedImports(namedBindings)) {
+          for (const spec of namedBindings.elements) {
+            names.add(spec.name.text)
+          }
+        }
+      }
+    }
+  }
+
+  if (
+    ts.isSourceFile(container) ||
+    ts.isBlock(container) ||
+    ts.isModuleBlock(container) ||
+    ts.isCaseClause(container) ||
+    ts.isDefaultClause(container)
+  ) {
+    for (const stmt of container.statements) {
+      addStatementBindings(stmt)
+    }
+  }
+
+  if (ts.isFunctionLike(container)) {
+    if (container.name && ts.isIdentifier(container.name)) {
+      names.add(container.name.text)
+    }
+    for (const param of container.parameters) {
+      collectBindingNames(param.name, names)
+    }
+  }
+
+  if (ts.isCatchClause(container) && container.variableDeclaration) {
+    collectBindingNames(container.variableDeclaration.name, names)
+  }
+
+  if (
+    (ts.isForStatement(container) ||
+      ts.isForInStatement(container) ||
+      ts.isForOfStatement(container)) &&
+    container.initializer &&
+    ts.isVariableDeclarationList(container.initializer)
+  ) {
+    for (const decl of container.initializer.declarations) {
+      collectBindingNames(decl.name, names)
+    }
+  }
+
+  return names
+}
+
+/**
+ * 判断标识符节点是否为运行期自由值引用（排除声明名、属性名、导入导出名、标签与类型注解）
+ * @param {import('typescript').Identifier} node
+ * @returns {boolean}
+ */
+function isRuntimeValueIdentifierReference(node) {
+  const parent = node.parent
+  if (!parent) return false
+
+  if (
+    ts.isInterfaceDeclaration(parent) ||
+    ts.isTypeAliasDeclaration(parent) ||
+    ts.isTypeParameterDeclaration(parent) ||
+    ts.isPropertySignature(parent) ||
+    ts.isMethodSignature(parent) ||
+    ts.isPropertyDeclaration(parent) ||
+    ts.isQualifiedName(parent)
+  ) {
+    return false
+  }
+  if (ts.isVariableDeclaration(parent) && parent.name === node) return false
+  if (ts.isParameter(parent) && parent.name === node) return false
+  if (ts.isBindingElement(parent) && (parent.name === node || parent.propertyName === node)) {
+    return false
+  }
+  if (
+    (ts.isFunctionDeclaration(parent) ||
+      ts.isFunctionExpression(parent) ||
+      ts.isClassDeclaration(parent) ||
+      ts.isClassExpression(parent) ||
+      ts.isMethodDeclaration(parent) ||
+      ts.isGetAccessorDeclaration(parent) ||
+      ts.isSetAccessorDeclaration(parent) ||
+      ts.isEnumDeclaration(parent) ||
+      ts.isEnumMember(parent)) &&
+    parent.name === node
+  ) {
+    return false
+  }
+  if (
+    ts.isImportClause(parent) ||
+    ts.isImportSpecifier(parent) ||
+    ts.isNamespaceImport(parent) ||
+    ts.isExportSpecifier(parent)
+  ) {
+    return false
+  }
+  if (ts.isPropertyAccessExpression(parent) && parent.name === node) return false
+  if (ts.isPropertyAssignment(parent) && parent.name === node) return false
+  if (
+    (ts.isLabeledStatement(parent) ||
+      ts.isBreakStatement(parent) ||
+      ts.isContinueStatement(parent)) &&
+    parent.label === node
+  ) {
+    return false
+  }
+
+  let ancestor = parent
+  while (ancestor) {
+    if (ts.isTypeNode(ancestor) && !ts.isExpressionWithTypeArguments(ancestor)) {
+      return false
+    }
+    ancestor = ancestor.parent
+  }
+  return true
+}
+
+/**
+ * 判断表达式是否指向全局 document（document / window.document / globalThis.document）
+ * @param {import('typescript').Expression} node
+ * @param {(name: string) => boolean} isShadowed
+ * @returns {boolean}
+ */
+function isGlobalDocumentTarget(node, isShadowed) {
+  const target = unwrapParentheses(node)
+  if (ts.isIdentifier(target) && target.text === 'document' && !isShadowed('document')) {
+    return true
+  }
+  if (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) {
+    if (getStaticMemberName(target) === 'document') {
+      const root = unwrapParentheses(target.expression)
+      if (
+        ts.isIdentifier(root) &&
+        (root.text === 'window' || root.text === 'globalThis') &&
+        !isShadowed(root.text)
+      ) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
+ * 判断节点是否创建新的词法作用域
+ * @param {import('typescript').Node} node
+ * @returns {boolean}
+ */
+function createsLexicalScope(node) {
+  return (
+    ts.isSourceFile(node) ||
+    ts.isBlock(node) ||
+    ts.isModuleBlock(node) ||
+    ts.isFunctionLike(node) ||
+    ts.isCatchClause(node) ||
+    ts.isForStatement(node) ||
+    ts.isForInStatement(node) ||
+    ts.isForOfStatement(node) ||
+    ts.isCaseClause(node) ||
+    ts.isDefaultClause(node)
+  )
+}
+
+/**
+ * 解析 .vue 模板中的全部 <a ...> 起始标签（支持多行与属性引号内含 '>'），逐属性回调
+ * @param {string} strippedTemplate - 已剥离 HTML 注释（保留行号）的模板文本
+ * @param {(attr: { name: string, raw: string, offset: number }) => void} onAttribute
+ */
+function forEachAnchorTagAttribute(strippedTemplate, onAttribute) {
+  const len = strippedTemplate.length
+  let index = 0
+
+  while (index < len) {
+    const ltIdx = strippedTemplate.indexOf('<', index)
+    if (ltIdx === -1) break
+
+    const nextChar = strippedTemplate[ltIdx + 1]
+    const afterTagChar = strippedTemplate[ltIdx + 2]
+    const isAnchorStart =
+      (nextChar === 'a' || nextChar === 'A') &&
+      (afterTagChar === undefined || /[\s/>]/.test(afterTagChar))
+
+    if (!isAnchorStart) {
+      index = ltIdx + 1
+      continue
+    }
+
+    // 扫描至未处于引号内的标签结束 '>'
+    let cursor = ltIdx + 2
+    let quote = null
+    while (cursor < len) {
+      const ch = strippedTemplate[cursor]
+      if (quote) {
+        if (ch === quote) quote = null
+      } else if (ch === '"' || ch === "'") {
+        quote = ch
+      } else if (ch === '>') {
+        break
+      }
+      cursor++
+    }
+    if (cursor >= len) break
+
+    // 逐个解析 <a ...> 标签内部属性
+    let attrPos = ltIdx + 2
+    const tagEnd = cursor
+    while (attrPos < tagEnd) {
+      while (attrPos < tagEnd && /[\s/]/.test(strippedTemplate[attrPos])) attrPos++
+      if (attrPos >= tagEnd) break
+
+      const attrStart = attrPos
+      while (attrPos < tagEnd && !/[\s=/>]/.test(strippedTemplate[attrPos])) attrPos++
+      const attrName = strippedTemplate.slice(attrStart, attrPos)
+      if (!attrName) {
+        attrPos++
+        continue
+      }
+
+      let lookahead = attrPos
+      while (lookahead < tagEnd && /\s/.test(strippedTemplate[lookahead])) lookahead++
+      if (lookahead < tagEnd && strippedTemplate[lookahead] === '=') {
+        lookahead++
+        while (lookahead < tagEnd && /\s/.test(strippedTemplate[lookahead])) lookahead++
+        if (
+          lookahead < tagEnd &&
+          (strippedTemplate[lookahead] === '"' || strippedTemplate[lookahead] === "'")
+        ) {
+          const valQuote = strippedTemplate[lookahead]
+          lookahead++
+          while (lookahead < tagEnd && strippedTemplate[lookahead] !== valQuote) lookahead++
+          if (lookahead < tagEnd) lookahead++
+        } else {
+          while (lookahead < tagEnd && !/[\s/>]/.test(strippedTemplate[lookahead])) lookahead++
+        }
+        attrPos = lookahead
+      }
+
+      onAttribute({
+        name: attrName,
+        raw: strippedTemplate.slice(attrStart, attrPos),
+        offset: attrStart
+      })
+    }
+
+    index = tagEnd + 1
+  }
+}
+
+/**
+ * 收集规则 8a（token-in-url）违规：JS/TS AST 仅查字符串与模板字面量（0 误伤正则与注释）+ .vue 模板属性
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectTokenInUrlViolations(content, filePath) {
+  const violations = []
+  const allLines = content.split(/\r?\n/)
+  const { scripts, template } = extractSourceBlocks(content, filePath)
+
+  for (const script of scripts) {
+    const sourceFile = ts.createSourceFile(
+      filePath,
+      script.content,
+      ts.ScriptTarget.Latest,
+      true,
+      script.scriptKind
+    )
+
+    function visit(node) {
+      if (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)
+      ) {
+        const matched = TOKEN_IN_URL_PATTERN.exec(node.text)
+        if (matched) {
+          const line =
+            script.startLine +
+            sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line
+          violations.push({
+            rule: 'token-in-url',
+            file: filePath,
+            line,
+            match: matched[0],
+            content: (allLines[line - 1] ?? '').trim()
+          })
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+
+    visit(sourceFile)
+  }
+
+  if (template) {
+    const stripped = stripHtmlCommentsPreservingLines(template.content)
+    TOKEN_IN_URL_GLOBAL_PATTERN.lastIndex = 0
+    let match
+    while ((match = TOKEN_IN_URL_GLOBAL_PATTERN.exec(stripped)) !== null) {
+      const line = resolveBlockLine(stripped, match.index, template.startLine)
+      violations.push({
+        rule: 'token-in-url',
+        file: filePath,
+        line,
+        match: match[0],
+        content: (allLines[line - 1] ?? '').trim()
+      })
+    }
+  }
+
+  return violations
+}
+
+/**
+ * 扫描 URL 查询串凭据拼接（规则 8a，作用域 src/**）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanTokenInUrl(content, filePath = 'anonymous') {
+  if (!isSrcHardeningScope(filePath)) return []
+  return collectTokenInUrlViolations(content, filePath)
+}
+
+/**
+ * 收集规则 8b（js-href-uri）违规：.vue <template> 剥离注释后拦截 href="javascript:..." 伪协议
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectJsHrefUriViolations(content, filePath) {
+  const violations = []
+  const allLines = content.split(/\r?\n/)
+  const { template } = extractSourceBlocks(content, filePath)
+  if (!template) return violations
+
+  const stripped = stripHtmlCommentsPreservingLines(template.content)
+  TEMPLATE_HREF_ATTR_PATTERN.lastIndex = 0
+  let match
+  while ((match = TEMPLATE_HREF_ATTR_PATTERN.exec(stripped)) !== null) {
+    const isBound = Boolean(match[1])
+    const attrValue = match[2] ?? match[3] ?? ''
+    const isJsPseudoUri = isBound
+      ? /['"`]\s*javascript\s*:/i.test(attrValue)
+      : /^\s*javascript\s*:/i.test(attrValue)
+    if (!isJsPseudoUri) continue
+
+    const line = resolveBlockLine(stripped, match.index, template.startLine)
+    violations.push({
+      rule: 'js-href-uri',
+      file: filePath,
+      line,
+      match: match[0],
+      content: (allLines[line - 1] ?? '').trim()
+    })
+  }
+
+  return violations
+}
+
+/**
+ * 扫描模板 javascript: 伪协议链接（规则 8b，作用域 src/** 的 .vue 文件）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanJsHrefUri(content, filePath = 'anonymous') {
+  if (!isSrcHardeningScope(filePath)) return []
+  const normalized = String(filePath).replace(/\\/g, '/').toLowerCase()
+  if (normalized !== 'anonymous' && !normalized.endsWith('.vue')) return []
+  return collectJsHrefUriViolations(content, filePath)
+}
+
+/**
+ * 收集规则 9a（platform-global）违规：基于 TypeScript AST + 词法作用域跟踪，锁死 PLATFORM_BRIDGE_ALLOWLIST
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectPlatformGlobalViolations(content, filePath) {
+  const violations = []
+  const allLines = content.split(/\r?\n/)
+  const { scripts } = extractSourceBlocks(content, filePath)
+  let sharedScriptBindings = null
+
+  for (const script of scripts) {
+    const sourceFile = ts.createSourceFile(
+      filePath,
+      script.content,
+      ts.ScriptTarget.Latest,
+      true,
+      script.scriptKind
+    )
+    if (!script.isSetup && scripts.length > 1) {
+      sharedScriptBindings = collectScopeBindings(sourceFile)
+    }
+
+    const scopeStack = script.isSetup && sharedScriptBindings ? [sharedScriptBindings] : []
+    const isShadowed = (name) => scopeStack.some((scope) => scope.has(name))
+
+    function pushViolation(pos, match) {
+      const line = script.startLine + sourceFile.getLineAndCharacterOfPosition(pos).line
+      violations.push({
+        rule: 'platform-global',
+        file: filePath,
+        line,
+        match,
+        content: (allLines[line - 1] ?? '').trim()
+      })
+    }
+
+    function visit(node) {
+      const pushedScope = createsLexicalScope(node)
+      if (pushedScope) scopeStack.push(collectScopeBindings(node))
+
+      if (ts.isCallExpression(node)) {
+        const callee = unwrapParentheses(node.expression)
+        if (
+          (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
+          getStaticMemberName(callee) === 'createElement' &&
+          isGlobalDocumentTarget(callee.expression, isShadowed)
+        ) {
+          const tag = getStaticStringArgument(node.arguments[0])?.trim().toLowerCase()
+          if (tag === 'a') {
+            pushViolation(node.getStart(sourceFile), "document.createElement('a')")
+          }
+        }
+      }
+
+      if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+        const prop = getStaticMemberName(node)
+        if (prop) {
+          const obj = unwrapParentheses(node.expression)
+          if (ts.isIdentifier(obj) && !isShadowed(obj.text)) {
+            if (obj.text === 'window' && WINDOW_RESTRICTED_PROPS.has(prop)) {
+              pushViolation(node.getStart(sourceFile), `window.${prop}`)
+            } else if (obj.text === 'globalThis' && GLOBAL_THIS_RESTRICTED_PROPS.has(prop)) {
+              pushViolation(node.getStart(sourceFile), `globalThis.${prop}`)
+            } else if (obj.text === 'document' && DOCUMENT_RESTRICTED_PROPS.has(prop)) {
+              pushViolation(node.getStart(sourceFile), `document.${prop}`)
+            } else if (obj.text === 'URL' && URL_RESTRICTED_PROPS.has(prop)) {
+              pushViolation(node.getStart(sourceFile), `URL.${prop}`)
+            }
+          } else if (
+            DOCUMENT_RESTRICTED_PROPS.has(prop) &&
+            isGlobalDocumentTarget(obj, isShadowed)
+          ) {
+            pushViolation(node.getStart(sourceFile), `document.${prop}`)
+          } else if (
+            URL_RESTRICTED_PROPS.has(prop) &&
+            (ts.isPropertyAccessExpression(obj) || ts.isElementAccessExpression(obj)) &&
+            getStaticMemberName(obj) === 'URL'
+          ) {
+            const root = unwrapParentheses(obj.expression)
+            if (
+              ts.isIdentifier(root) &&
+              (root.text === 'window' || root.text === 'globalThis') &&
+              !isShadowed(root.text)
+            ) {
+              pushViolation(node.getStart(sourceFile), `${root.text}.URL.${prop}`)
+            }
+          }
+        }
+      } else if (
+        ts.isIdentifier(node) &&
+        RESTRICTED_BARE_GLOBALS.has(node.text) &&
+        !isShadowed(node.text) &&
+        isRuntimeValueIdentifierReference(node)
+      ) {
+        pushViolation(node.getStart(sourceFile), node.text)
+      }
+
+      ts.forEachChild(node, visit)
+      if (pushedScope) scopeStack.pop()
+    }
+
+    visit(sourceFile)
+  }
+
+  return violations
+}
+
+/**
+ * 扫描非白名单文件中的裸浏览器宿主全局 API（规则 9a，作用域 src/**，豁免 PLATFORM_BRIDGE_ALLOWLIST）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanPlatformGlobals(content, filePath = 'anonymous') {
+  if (!isSrcHardeningScope(filePath)) return []
+  const projectPath = toProjectRelativePath(filePath)
+  if (projectPath !== null && isInAllowlist(projectPath, PLATFORM_BRIDGE_ALLOWLIST)) return []
+  return collectPlatformGlobalViolations(content, filePath)
+}
+
+/**
+ * 收集规则 9b（raw-download-anchor）违规：.vue <template> 剥离注释后拦截单/多行 <a ... download> / <a ... :download>
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectRawDownloadAnchorViolations(content, filePath) {
+  const violations = []
+  const allLines = content.split(/\r?\n/)
+  const { template } = extractSourceBlocks(content, filePath)
+  if (!template) return violations
+
+  const stripped = stripHtmlCommentsPreservingLines(template.content)
+  forEachAnchorTagAttribute(stripped, ({ name, raw, offset }) => {
+    const lowerName = name.toLowerCase()
+    if (lowerName === 'download' || lowerName === ':download' || lowerName === 'v-bind:download') {
+      const line = resolveBlockLine(stripped, offset, template.startLine)
+      violations.push({
+        rule: 'raw-download-anchor',
+        file: filePath,
+        line,
+        match: raw,
+        content: (allLines[line - 1] ?? '').trim()
+      })
+    }
+  })
+
+  return violations
+}
+
+/**
+ * 扫描模板中的原生 <a download> / <a :download>（规则 9b，作用域 src/** 的 .vue 文件）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanRawDownloadAnchor(content, filePath = 'anonymous') {
+  if (!isSrcHardeningScope(filePath)) return []
+  const normalized = String(filePath).replace(/\\/g, '/').toLowerCase()
+  if (normalized !== 'anonymous' && !normalized.endsWith('.vue')) return []
+  return collectRawDownloadAnchorViolations(content, filePath)
+}
+
+/**
+ * 收集规则 9c（dynamic-script-injection）违规：基于 TypeScript AST 拦截 document.createElement('script')
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+function collectDynamicScriptInjectionViolations(content, filePath) {
+  const violations = []
+  const allLines = content.split(/\r?\n/)
+  const { scripts } = extractSourceBlocks(content, filePath)
+  let sharedScriptBindings = null
+
+  for (const script of scripts) {
+    const sourceFile = ts.createSourceFile(
+      filePath,
+      script.content,
+      ts.ScriptTarget.Latest,
+      true,
+      script.scriptKind
+    )
+    if (!script.isSetup && scripts.length > 1) {
+      sharedScriptBindings = collectScopeBindings(sourceFile)
+    }
+
+    const scopeStack = script.isSetup && sharedScriptBindings ? [sharedScriptBindings] : []
+    const isShadowed = (name) => scopeStack.some((scope) => scope.has(name))
+
+    function visit(node) {
+      const pushedScope = createsLexicalScope(node)
+      if (pushedScope) scopeStack.push(collectScopeBindings(node))
+
+      if (ts.isCallExpression(node)) {
+        const callee = unwrapParentheses(node.expression)
+        if (
+          (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) &&
+          getStaticMemberName(callee) === 'createElement' &&
+          isGlobalDocumentTarget(callee.expression, isShadowed)
+        ) {
+          const tag = getStaticStringArgument(node.arguments[0])?.trim().toLowerCase()
+          if (tag === 'script') {
+            const line =
+              script.startLine +
+              sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line
+            violations.push({
+              rule: 'dynamic-script-injection',
+              file: filePath,
+              line,
+              match: "document.createElement('script')",
+              content: (allLines[line - 1] ?? '').trim()
+            })
+          }
+        }
+      }
+
+      ts.forEachChild(node, visit)
+      if (pushedScope) scopeStack.pop()
+    }
+
+    visit(sourceFile)
+  }
+
+  return violations
+}
+
+/**
+ * 扫描非白名单文件中的动态 <script> 注入（规则 9c，作用域 src/**，豁免 DYNAMIC_SCRIPT_ALLOWLIST）
+ * @param {string} content - 文件内容
+ * @param {string} filePath - 文件路径
+ * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
+ */
+export function scanDynamicScriptInjection(content, filePath = 'anonymous') {
+  if (!isSrcHardeningScope(filePath)) return []
+  const projectPath = toProjectRelativePath(filePath)
+  if (projectPath !== null && isInAllowlist(projectPath, DYNAMIC_SCRIPT_ALLOWLIST)) return []
+  return collectDynamicScriptInjectionViolations(content, filePath)
+}
+
+/**
+ * 按已归一的项目相对路径聚合防回退规则（规则 1～9）
  * @param {string} content - 文件内容
  * @param {string} filePath - 对外展示的文件路径
  * @param {string} scopePath - 用于作用域判断的项目相对路径
@@ -724,17 +1602,35 @@ function scanFileContentWithScope(content, filePath, scopePath) {
     return violations
   }
 
+  const isVueFile = normalizedScope.toLowerCase().endsWith('.vue')
   violations.push(...collectInlineDialogViolations(content, filePath))
-  if (normalizedScope.toLowerCase().endsWith('.vue')) {
+  if (isVueFile) {
     violations.push(...collectRawVHtmlViolations(content, filePath))
   }
   violations.push(...collectGateBypassViolations(content, filePath))
+
+  // 规则 8（token-in-url & js-href-uri）
+  violations.push(...collectTokenInUrlViolations(content, filePath))
+  if (isVueFile) {
+    violations.push(...collectJsHrefUriViolations(content, filePath))
+  }
+
+  // 规则 9（platform-global / raw-download-anchor / dynamic-script-injection）
+  if (!isInAllowlist(normalizedScope, PLATFORM_BRIDGE_ALLOWLIST)) {
+    violations.push(...collectPlatformGlobalViolations(content, filePath))
+  }
+  if (isVueFile) {
+    violations.push(...collectRawDownloadAnchorViolations(content, filePath))
+  }
+  if (!isInAllowlist(normalizedScope, DYNAMIC_SCRIPT_ALLOWLIST)) {
+    violations.push(...collectDynamicScriptInjectionViolations(content, filePath))
+  }
 
   return violations
 }
 
 /**
- * 按文件路径作用域聚合防回退规则（规则 1～7）
+ * 按文件路径作用域聚合防回退规则（src/** / tests/** 执行全量规则 1～9，匿名内容保持规则 1～5 兼容）
  * @param {string} content - 文件内容
  * @param {string} filePath - 文件路径
  * @returns {Array<{ rule: string, file: string, line: number, match: string, content: string }>}
@@ -795,7 +1691,7 @@ function walkSourceFiles(targetDir) {
 }
 
 /**
- * 扫描指定工程的七项防回退门禁（src/**、tests/** 与 oa-api.ts）
+ * 扫描指定工程的九项防回退门禁（src/** 规则 1～5/8～9、tests/** 规则 6 与 oa-api.ts 规则 7）
  * @param {string} targetDir - 源码扫描目录（通常为 src）
  * @param {string} rootDir - 工程根目录
  * @returns {{ violations: Array<{ rule: string, file: string, line: number, match: string, content: string }>, scannedCount: number }}
@@ -863,7 +1759,7 @@ if (isMain) {
     process.exit(1)
   } else {
     console.log(
-      `[check:hardening] 通过：未在 src/ 与 tests/ 中发现伪类型、内联弹窗、未净化 v-html、门禁绕过、API 弱类型、测试强转或 oa-api 篡改（共扫描 ${scannedCount} 个文件）。`
+      `[check:hardening] 通过：未在 src/ 与 tests/ 中发现九项防回退违规（伪类型、内联弹窗、未净化 v-html、门禁绕过、API 弱类型、测试强转、oa-api 篡改、URL 凭据/伪协议或裸平台全局/动态脚本注入，共扫描 ${scannedCount} 个文件）。`
     )
     process.exit(0)
   }

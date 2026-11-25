@@ -13,6 +13,7 @@
  */
 import type { Ref } from 'vue'
 import {
+  extractPreviewAuthorityRef,
   isPermissionError,
   isStaleVersionError,
   isUnknownResultError,
@@ -196,13 +197,9 @@ export function createRecoveryCommands(deps: RecoveryCommandsDeps): RecoveryComm
 
   function doRecoveryExecute(): Promise<unknown> {
     const period = deps.recoveryPeriod.value as PeriodRef
-    const authority = deps.preview.value?.previewAuthority as { ref: unknown } | null
+    const authorityRef = extractPreviewAuthorityRef(deps.preview.value) ?? ''
     const idempotencyKey = deps.generateKey()
-    const body = buildRecoveryExecutePayload(
-      period,
-      deps.draft.value,
-      authority ? authority.ref : ''
-    )
+    const body = buildRecoveryExecutePayload(period, deps.draft.value, authorityRef)
     // 每个逻辑命令一个新键；unknown 结果以同键同载荷重放（旧 :2314-2319）
     deps.unknownCommand.value = {
       body: JSON.parse(JSON.stringify(body)) as RecoveryExecuteBody,
