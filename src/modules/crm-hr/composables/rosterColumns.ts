@@ -1,11 +1,11 @@
 /**
- * 花名册 87 列配置（T-0022：/crm/rosterManage）
- * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
- * src/views/crm/staff/RosterManage.vue:228-316（fileds 数组，逐条保序）
- * 日期列格式对齐旧模板插槽（:31-112）：24 列 yyyy-MM-dd、monthBirth 取 MM；
- * educationStart/EndDate1|2 与 startWorkDate 旧代码未格式化（模板注释），新实现按毫秒串格式化展示（记核对表 §十二）。
+ * 花名册 87 列配置（/crm/rosterManage）
+ * 前 6 列固定左侧；日期列格式统一按配置展示（24 列 YYYY-MM-DD、monthBirth 取 MM）；
+ * educationStart/EndDate1|2 与 startWorkDate 旧代码未格式化（模板注释），新实现按毫秒串格式化展示（记核对表 §十二）；
+ * 手机号/身份证号只读列通过 sensitiveType 交由 <OaSensitiveText> 脱敏展示（SEC-034 / SEC-036）。
  */
 
+import type { SensitiveFieldType } from '@/components/sensitive/OaSensitiveText.vue'
 import type { DatePattern } from './crmHrPure'
 
 /** 花名册列配置 */
@@ -14,10 +14,12 @@ export interface RosterColumnConfig {
   key: string
   /** 列标题 */
   label: string
-  /** 是否左侧固定（旧 fileds 前 6 列 stickyColumn） */
+  /** 是否左侧固定 */
   fixed?: boolean
   /** 日期格式化模式 */
   format?: DatePattern
+  /** 只读 PII 脱敏类型 */
+  sensitiveType?: SensitiveFieldType
   /** 最小宽度 */
   minWidth?: number
 }
@@ -30,6 +32,16 @@ export interface RosterColumnConfig {
  */
 export function readRosterCell(row: object, col: RosterColumnConfig): unknown {
   return Reflect.get(row, col.key)
+}
+
+/** 读取花名册只读脱敏列的原始标量值（零类型强转） */
+export function readRosterSensitiveValue(
+  row: object,
+  col: RosterColumnConfig
+): string | number | null {
+  const val = Reflect.get(row, col.key)
+  if (typeof val === 'string' || typeof val === 'number') return val
+  return null
 }
 
 /** 左侧固定列（旧 stickyColumn: true 的 6 列） */
@@ -56,8 +68,8 @@ const SCROLL_COLUMNS: RosterColumnConfig[] = [
   { key: 'nation', label: '民族', minWidth: 80 },
   { key: 'politicalStatus', label: '政治面貌', minWidth: 100 },
   { key: 'maritalStatus', label: '婚姻状况', minWidth: 100 },
-  { key: 'phone', label: '联系电话', minWidth: 120 },
-  { key: 'idCard', label: '身份证号', minWidth: 160 },
+  { key: 'phone', label: '联系电话', sensitiveType: 'phone', minWidth: 140 },
+  { key: 'idCard', label: '身份证号', sensitiveType: 'idCard', minWidth: 180 },
   { key: 'idTerm', label: '身份证有效期', minWidth: 130 },
   { key: 'province', label: '省份', minWidth: 90 },
   { key: 'county', label: '县市', minWidth: 90 },
@@ -82,7 +94,7 @@ const SCROLL_COLUMNS: RosterColumnConfig[] = [
   { key: 'emailAccounts', label: '个人邮箱', minWidth: 140 },
   { key: 'emergencyContact', label: '紧急联系人', minWidth: 110 },
   { key: 'contactRelationship', label: '紧急联系人与本人关系', minWidth: 150 },
-  { key: 'contactPhone', label: '紧急联系人电话', minWidth: 130 },
+  { key: 'contactPhone', label: '紧急联系人电话', sensitiveType: 'phone', minWidth: 145 },
   { key: 'educationBackground1', label: '学历1', minWidth: 90 },
   { key: 'educationStartDate1', label: '教育开始日期1', format: 'YYYY-MM-DD', minWidth: 130 },
   { key: 'educationEndDate1', label: '教育结束日期1', format: 'YYYY-MM-DD', minWidth: 130 },

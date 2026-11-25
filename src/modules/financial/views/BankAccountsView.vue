@@ -13,6 +13,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { deleteBankAccountApi, pageBankAccountsApi, type BankAccountItem } from '@/api/financial'
 import {
   buildBankAccountsQuery,
@@ -180,12 +181,11 @@ onMounted(() => {
         min-width="180"
         show-overflow-tooltip
       />
-      <el-table-column
-        prop="accountNumber"
-        label="银行账号"
-        min-width="200"
-        show-overflow-tooltip
-      />
+      <el-table-column prop="accountNumber" label="银行账号" min-width="210">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.accountNumber" type="bankCard" />
+        </template>
+      </el-table-column>
       <el-table-column prop="depositBank" label="开户行" min-width="250" show-overflow-tooltip />
       <el-table-column label="操作" width="160" align="center" fixed="right">
         <template #default="{ row }">

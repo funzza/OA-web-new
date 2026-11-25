@@ -19,7 +19,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { saveGoodsbaseApi, type GoodsbaseItem, type GoodsbaseSavePayload } from '@/api/drp-material'
 import GoodsEditDialog from '../components/GoodsEditDialog.vue'
-import { toNumber } from '../composables/drpMaterialPure'
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import { useDict } from '@/components/dict/useDict'
 
 const router = useRouter()
@@ -87,14 +87,8 @@ async function onDelete() {
 }
 
 function formatDate(value: number | string | null | undefined): string {
-  if (!value) return ''
-  const time = toNumber(value)
-  if (Number.isNaN(time)) return String(value)
-  const date = new Date(time)
-  if (Number.isNaN(date.getTime())) return String(value)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
+  if (value === null || value === undefined || value === '') return ''
+  return formatDateYmd(value, String(value))
 }
 
 onMounted(() => {

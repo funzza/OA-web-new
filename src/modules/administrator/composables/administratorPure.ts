@@ -44,6 +44,8 @@ import {
   type ParcelVerifyStateModel,
   type VegetableFormModel
 } from '../types'
+import { isEmptyScalar } from '@/core/utils/valueGuards'
+import { pad2 } from '@/core/utils/dateFormat'
 
 /** 表单校验结果 */
 export interface FieldCheckResult {
@@ -51,17 +53,8 @@ export interface FieldCheckResult {
   message: string
 }
 
-/** 空值判定（null / undefined / 纯空白串均为空；数字 0 不视为空） */
-function isEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  if (typeof value === 'string') return value.trim() === ''
-  return false
-}
-
-/** 数字补零 */
-function pad2(value: number): string {
-  return String(value).padStart(2, '0')
-}
+/** 空值判定（复用公共守卫：null / undefined / 纯空白串均为空；数字 0 不视为空） */
+const isEmptyValue = isEmptyScalar
 
 /* ------------------------------------------------------------------ */
 /* 一、食堂菜系（LI-101-③）                                             */

@@ -217,6 +217,7 @@ async function onSave() {
 <style scoped lang="scss">
 .standing-form {
   max-height: 64vh;
+  max-height: 64dvh;
   overflow-y: auto;
   padding-right: 8px;
 }

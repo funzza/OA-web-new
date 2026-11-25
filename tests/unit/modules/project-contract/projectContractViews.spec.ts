@@ -6,13 +6,18 @@
  * 台账编辑弹窗重开全字段重置见同目录 projectContractViews.dialogs.spec.ts。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import type { MessageBoxData, MessageHandler } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../helpers/platformStubs'
 import * as contractApi from '@/api/project/contract'
 import * as buildApi from '@/api/project/build'
 import * as dictApi from '@/api/sys/dict'
@@ -63,9 +68,12 @@ const silentMessageHandler: MessageHandler = { close: () => undefined }
 /** ElMessageBox.confirm 桩：模拟用户点击「确认」（element-plus 真实 resolve 形态） */
 const confirmedBoxData = { value: '', action: 'confirm' } as MessageBoxData
 
+let platformSpies: PlatformTestSpies
+
 beforeEach(() => {
   vi.clearAllMocks()
   clearDictCache()
+  platformSpies = setupPlatformTestSpies()
   vi.spyOn(ElMessage, 'success').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessage, 'warning').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessage, 'error').mockReturnValue(silentMessageHandler)
@@ -86,6 +94,10 @@ beforeEach(() => {
     pageInfo: page([{ projectId: 9, projectName: '测试项目', registrantName: '张三' }]),
     sumBidPrice: '100'
   })
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 describe('T-0034 路由注册', () => {
@@ -140,6 +152,7 @@ describe('项目索引视图', () => {
     await findButton(wrapper, '导出')?.trigger('click')
     await flushPromises()
     expect(exportSpy).toHaveBeenCalled()
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 })
@@ -197,6 +210,7 @@ describe('V1 合同台账视图', () => {
     await findButton(wrapper, '下载模板')?.trigger('click')
     await flushPromises()
     expect(contractApi.downloadConbookTemplateApi).toHaveBeenCalled()
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 
@@ -304,6 +318,7 @@ describe('V2 合同台账视图', () => {
     await findButton(wrapper, '导出')?.trigger('click')
     await flushPromises()
     expect(exportSpy).toHaveBeenCalled()
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 })

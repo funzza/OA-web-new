@@ -9,25 +9,19 @@
  * 落实 LI-088：回车查询绑定、staffIds 拼写统一、显式全选方法、受控 loading
  */
 
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import type { MsgPageParams, MsgReceiveItem, SendMsgPayload } from '@/api/info'
 import type { UploadedFileItem } from '@/api/file'
 import type { StaffQueryParams } from '@/api/staff'
 
-/** 月/日补零 */
-function pad2(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
 /**
  * 归一化时间值为 'YYYY-MM-DD' 字符串
- * 对照旧 Commmanage.vue:230-231（util.formatTime(param, 'yyyy-MM-dd')）：
  * 空值返回空串；Date 补零格式化；非空字符串 trim 后原样返回
  */
 export function normalizeMsgDateValue(value: Date | string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') return ''
   if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return ''
-    return `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}`
+    return formatDateYmd(value)
   }
   if (typeof value === 'string') return value.trim()
   return ''

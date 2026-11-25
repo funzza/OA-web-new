@@ -20,18 +20,19 @@ afterEach(() => {
 })
 
 describe('T-0058 DEFECT-04：GoodsQrCodeDialog 二维码预览弹窗确认键关闭', () => {
-  it('展示二维码图片，点「关闭」关闭弹窗', async () => {
+  it('展示二维码图片，点「关闭」关闭弹窗（无明文 token 参数，SEC-005）', async () => {
     const wrapper = mount(GoodsQrCodeDialog, {
-      props: { modelValue: true, goodsId: 88, goodsName: '办公椅', token: 'stub-token' },
+      props: { modelValue: true, goodsId: 88, goodsName: '办公椅' },
       global: { plugins: [ElementPlus] }
     })
     await flushPromises()
 
-    // 二维码地址经 buildFileUrlByPath 构造（token 由调用方显式注入）；
+    // 二维码地址经 buildFileUrlByPath 构造且不拼冗余 token 查询串；
     // T-0066：弹窗内容 teleport 至 document.body
     const img = document.body.querySelector('.qr-img')
     expect(img).toBeTruthy()
     expect(img?.getAttribute('src')).toContain('/imgGoods/88.jpg')
+    expect(img?.getAttribute('src')).not.toContain('token=')
 
     const confirmBtn = document.body.querySelector<HTMLButtonElement>('.confirm-btn')
     expect(confirmBtn).toBeTruthy()
@@ -46,7 +47,7 @@ describe('T-0058 DEFECT-04：GoodsQrCodeDialog 二维码预览弹窗确认键关
 
   it('缺 goodsId 时展示「暂无二维码」且确认键同样可关闭', async () => {
     const wrapper = mount(GoodsQrCodeDialog, {
-      props: { modelValue: true, goodsId: '', goodsName: '未知物资', token: null },
+      props: { modelValue: true, goodsId: '', goodsName: '未知物资' },
       global: { plugins: [ElementPlus] }
     })
     await flushPromises()

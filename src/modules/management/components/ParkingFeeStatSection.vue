@@ -25,6 +25,7 @@ import {
 } from '@/api/management'
 import OaTable from '@/components/table/OaTable.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { useLedgerSection } from '../composables/useLedgerSection'
 import { calcParkingFeeAmounts, formatCellText } from '../composables/useManagementPure'
 import {
@@ -106,9 +107,13 @@ onMounted(load)
         :prop="col.key"
         :label="col.label"
         :min-width="col.minWidth"
-        :formatter="formatCell"
-        show-overflow-tooltip
-      />
+        :formatter="col.sensitiveType ? undefined : formatCell"
+        :show-overflow-tooltip="!col.sensitiveType"
+      >
+        <template v-if="col.sensitiveType" #default="{ row }">
+          <OaSensitiveText :value="row[col.key]" :type="col.sensitiveType" empty-text="/" />
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="140" align="center" fixed="right">
         <template #default="{ row }">
           <template v-if="!isScan">

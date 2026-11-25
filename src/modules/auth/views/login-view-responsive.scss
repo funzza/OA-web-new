@@ -42,10 +42,12 @@
   .login-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(260px, 38vh) 1fr;
+    grid-template-rows: minmax(260px, 38dvh) 1fr;
   }
 
   .login-visual {
-    padding: 24px 24px 28px;
+    padding: calc(24px + var(--oa-safe-area-top)) calc(24px + var(--oa-safe-area-right)) 28px
+      calc(24px + var(--oa-safe-area-left));
   }
 
   .brand-logo-badge {
@@ -61,7 +63,8 @@
 
   .login-panel {
     justify-content: flex-start;
-    padding: 28px 22px 36px;
+    padding: 28px calc(22px + var(--oa-safe-area-right)) calc(36px + var(--oa-safe-area-bottom))
+      calc(22px + var(--oa-safe-area-left));
   }
 }
 
@@ -71,7 +74,8 @@
   }
 
   .login-visual {
-    padding: 16px 18px 20px;
+    padding: calc(16px + var(--oa-safe-area-top)) calc(18px + var(--oa-safe-area-right)) 20px
+      calc(18px + var(--oa-safe-area-left));
   }
 
   .brand-logo-badge {
@@ -96,7 +100,8 @@
   }
 
   .login-panel {
-    padding: 18px 16px 28px;
+    padding: 18px calc(16px + var(--oa-safe-area-right)) calc(28px + var(--oa-safe-area-bottom))
+      calc(16px + var(--oa-safe-area-left));
   }
 
   .login-card {

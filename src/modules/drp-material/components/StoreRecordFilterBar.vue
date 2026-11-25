@@ -83,16 +83,16 @@ function switchMode(value: StoreRecordMode) {
     <div class="filter-row">
       <div class="filter-item">
         <span class="filter-label">物资名称</span>
-        <el-input v-model="goodsName" style="width: 160px" @keyup.enter="emit('search')" />
+        <el-input v-model="goodsName" class="filter-input" @keyup.enter="emit('search')" />
       </div>
       <div class="filter-item">
         <span class="filter-label">入库人/出库人</span>
-        <el-input v-model="userName" style="width: 160px" @keyup.enter="emit('search')" />
+        <el-input v-model="userName" class="filter-input" @keyup.enter="emit('search')" />
       </div>
       <template v-if="mode === 2">
         <div class="filter-item">
           <span class="filter-label">领用部门</span>
-          <el-input v-model="receiverDept" style="width: 140px" @keyup.enter="emit('search')" />
+          <el-input v-model="receiverDept" class="filter-input-sm" @keyup.enter="emit('search')" />
         </div>
         <div class="filter-item">
           <span class="filter-label">起</span>
@@ -100,7 +100,7 @@ function switchMode(value: StoreRecordMode) {
             v-model="startTime"
             type="date"
             value-format="YYYY-MM-DD"
-            style="width: 150px"
+            class="filter-date"
             @change="onStartTimeChange"
           />
         </div>
@@ -110,7 +110,7 @@ function switchMode(value: StoreRecordMode) {
             v-model="endTime"
             type="date"
             value-format="YYYY-MM-DD"
-            style="width: 150px"
+            class="filter-date"
             @change="onEndTimeChange"
           />
         </div>
@@ -157,6 +157,21 @@ function switchMode(value: StoreRecordMode) {
   font-size: var(--font-size-small);
   color: var(--text);
   white-space: nowrap;
+}
+
+.filter-input {
+  width: 160px;
+  max-width: 100%;
+}
+
+.filter-input-sm {
+  width: 140px;
+  max-width: 100%;
+}
+
+.filter-date {
+  width: 150px;
+  max-width: 100%;
 }
 
 .filter-actions {

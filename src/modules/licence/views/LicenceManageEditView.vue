@@ -11,6 +11,7 @@
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import {
   inputLicenceInfoApi,
   downloadLicenceTemplateApi,
@@ -176,9 +177,13 @@ async function handleImportChange(event: Event) {
         :key="field.key"
         :prop="field.key"
         :label="field.label"
-        min-width="120"
-        show-overflow-tooltip
-      />
+        :min-width="field.sensitiveType ? 180 : 120"
+        :show-overflow-tooltip="!field.sensitiveType"
+      >
+        <template v-if="field.sensitiveType" #default="{ row }">
+          <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+        </template>
+      </el-table-column>
     </OaTable>
 
     <input ref="fileInputRef" type="file" class="hidden-file-input" @change="handleImportChange" />

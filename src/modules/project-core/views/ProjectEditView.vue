@@ -19,6 +19,7 @@ import type {
   ProjectPriceChangeRow
 } from '@/api/project/coreTypes'
 import { ensureArray } from '@/core/utils/safeArray'
+import { navigateBack } from '@/core/platform'
 import { useAuthStore } from '@/stores/auth'
 import {
   applyProjectBase,
@@ -168,12 +169,8 @@ async function onSave(): Promise<void> {
   }
 }
 
-function onBack(): void {
-  if (window.history.length > 1) {
-    router.back()
-    return
-  }
-  router.push({ path: '/project/index', query: { type: '1' } })
+async function onBack(): Promise<void> {
+  await navigateBack(router, { path: '/project/index', query: { type: '1' } })
 }
 
 watch([projectId, isScan], () => {

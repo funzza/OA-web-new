@@ -326,6 +326,11 @@
     filter: brightness(1.06);
   }
 
+  &:focus-visible {
+    opacity: 1;
+    transform: none;
+  }
+
   &.is-subtle {
     background: var(--blue-pale);
     color: var(--blue);
@@ -450,5 +455,12 @@
 
   .priority-legend {
     display: none;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .queue-action-btn {
+    opacity: 1;
+    transform: none;
   }
 }

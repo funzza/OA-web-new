@@ -108,7 +108,7 @@ async function onSave() {
     <div class="page-card">
       <div class="dept-row">
         <span class="dept-label">领用部门</span>
-        <el-input v-model="receiverDept" style="width: 240px" placeholder="请输入领用部门" />
+        <el-input v-model="receiverDept" class="dept-input" placeholder="请输入领用部门" />
       </div>
 
       <el-table :data="saveGoodsList" border size="small">
@@ -119,7 +119,7 @@ async function onSave() {
         <el-table-column prop="allNum" label="库存数量" min-width="100" />
         <el-table-column label="领用数量" min-width="120">
           <template #default="{ row }">
-            <el-input v-model="row.neckNum" type="number" size="small" style="min-width: 5rem" />
+            <el-input v-model="row.neckNum" type="number" size="small" class="neck-num-input" />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="90" align="center">
@@ -167,5 +167,14 @@ async function onSave() {
   font-size: var(--font-size-small);
   color: var(--text);
   white-space: nowrap;
+}
+
+.dept-input {
+  width: 240px;
+  max-width: 100%;
+}
+
+.neck-num-input {
+  min-width: 5rem;
 }
 </style>

@@ -1,21 +1,13 @@
 <script setup lang="ts">
 /**
- * 设备租赁费结算单登记/编辑弹窗（任务卡 T-0033）
- * 对照旧前端（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）：
- * - src/views/project/EquipmentRental.vue:7-245（表单态）、:539-636（主单模型）、
- *   :989-1007（onEdit 加载 attach/mrList）、:1135-1185（保存）、:810-831（提交审核）
- * 落实与修复（核对表第九节）：
- * - B2：旧 formatField（:1115-1134）引用未声明变量致一输入即报错，新仓按正确意图实现；
- * - B3：旧 onSave（:1164-1165）用空实例属性覆盖表单项目值，新仓直接用表单值；
- * - LI-112④：旧 controllerSubmit（:822）残留 alert(sqlId) 调试语句，不迁移；
- * 提交审核按「先保存再提交」实现（旧代码提交按钮对未保存记录同样可用，实为空提交）。
- * T-0068 外部审查 [FAIL] 缺陷 2/5 整改：
- * - 缺陷 2：编辑回填改经 fillEquipmentRentalFormFromRow 全字段
- *   （补 register/registerName，旧 EquipmentRental.vue:994-998 从 row 回填）；
- * - 缺陷 5：详情异步加载增加请求序号守卫，防慢响应把旧单附件/明细写回新增表单。
+ * 设备租赁费结算单登记/编辑弹窗
+ * - 核对表 B2/B3：修复旧字段格式化引用未声明变量与保存时覆盖表单项目值缺陷；
+ * - LI-112④：旧提交逻辑残留 alert(sqlId) 调试语句，不迁移；
+ * - 提交审核按「先保存再提交」实现，确认后 POST 裸 Long seqId；
+ * - T-0068 缺陷 2/5：编辑回填经 fillEquipmentRentalFormFromRow 全字段（补 register/registerName）；
+ *   详情异步加载带请求序号守卫，防慢响应把旧单附件/明细写回新增表单。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
@@ -31,19 +23,24 @@ import type { EquipmentDetailRow, EquipmentRentalItem } from '@/api/project/ledg
 import type { UploadedFileItem } from '@/api/file'
 import { createEquipmentRentalForm, type EquipmentRentalFormModel } from '../../types'
 import EquipmentItemDialog from './EquipmentItemDialog.vue'
-import { todayDateInput, validateEquipmentForm } from '../../composables/useProjectLedgerPure'
+import { validateEquipmentForm } from '../../composables/useProjectLedgerPure'
 import {
   buildEquipmentRentalSavePayload,
   fillEquipmentRentalFormFromRow
 } from '../../composables/ledgerFormPure'
+import {
+  fillLedgerRegisterDefaults,
+  readSafeLedgerAuthStore,
+  useLedgerItemList
+} from '../../composables/useLedgerItemList'
 
 const props = defineProps<{
   modelValue: boolean
   /** 编辑行（为空表示新增） */
   equipment?: EquipmentRentalItem | null
-  /** 只读态（旧 onDetail：isEdit=false） */
+  /** 只读态 */
   readonly?: boolean
-  /** 路由带入的项目 ID（旧 init 读 $route.query.projectId，仅用于合同弹窗过滤） */
+  /** 路由带入的项目 ID，仅用于合同弹窗过滤 */
   initialProjectId?: string | number
 }>()
 
@@ -57,69 +54,51 @@ const visible = computed({
   set: (val: boolean) => emit('update:modelValue', val)
 })
 
-let authStore: ReturnType<typeof useAuthStore> | null = null
-try {
-  authStore = useAuthStore()
-} catch {
-  // 容错未挂载 pinia 的隔离单测环境
-}
-
+const authStore = readSafeLedgerAuthStore()
 const form = reactive<EquipmentRentalFormModel>(createEquipmentRentalForm())
 const saving = ref(false)
 const projectPickerVisible = ref(false)
 const contractPickerVisible = ref(false)
-
-/** 设备明细行（旧 mrList） */
-const mrList = ref<EquipmentDetailRow[]>([])
-/** 表单附件（旧 attachs） */
 const attachs = ref<UploadedFileItem[]>([])
 
-/** 明细弹窗状态 */
-const itemDialogVisible = ref(false)
-const itemEditIndex = ref<number | null>(null)
-const editingItem = ref<EquipmentDetailRow | null>(null)
+const {
+  items: mrList,
+  itemDialogVisible,
+  itemEditIndex,
+  editingItem,
+  resetItems,
+  handleAddItem,
+  handleEditItem,
+  handleItemOk,
+  handleDeleteItem
+} = useLedgerItemList<EquipmentDetailRow>()
 
-/**
- * 详情异步加载序号守卫（缺陷 5）
- * 「打开编辑 → 立即关闭重开新增」时慢响应可能把旧单附件/明细写回新增表单，
- * 每次打开自增序号，.then 内比对不一致直接丢弃过期响应。
- */
+/** 详情异步加载序号守卫：打开编辑后立即关闭重开新增时丢弃过期慢响应 */
 let detailToken = 0
 
-/** 打开时重置或回填（旧 onAdd/onEdit/onDetail） */
 watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
     detailToken += 1
     Object.assign(form, createEquipmentRentalForm())
-    mrList.value = []
+    resetItems()
     attachs.value = []
-    // 全量重置子弹窗状态，防止上一条记录的子明细弹窗/勾选残留（铁律五）
-    itemDialogVisible.value = false
-    itemEditIndex.value = null
-    editingItem.value = null
     const row = props.equipment
     if (row) {
       fillEquipmentRentalFormFromRow(form, row)
-      // 旧 onEdit/onDetail：加载详情（attach/mrList）
       const token = detailToken
       void getEquByIdApi(form.seqId).then((res) => {
         if (token !== detailToken) return
-        // LedgerAttachFile[] 与 UploadedFileItem 结构兼容，无需强转
         attachs.value = res.attach || []
         mrList.value = res.mrList || []
       })
     } else {
-      // 旧 onAdd：台账登记人/登记日期默认值
-      form.registerName = authStore?.userInfo?.userName ?? ''
-      form.register = authStore?.userInfo?.userId == null ? '' : String(authStore.userInfo.userId)
-      form.registerTime = todayDateInput()
+      fillLedgerRegisterDefaults(form, authStore)
     }
   }
 )
 
-/** 选项目回填（旧 onProjectOk：projectId/projectName/contractor） */
 function onProjectPicked(row: {
   projectId?: string | number
   projectName?: string
@@ -130,48 +109,9 @@ function onProjectPicked(row: {
   form.contractor = row.contractor ?? ''
 }
 
-/** 选合同回填（旧 onContractOk：contractNo/contractId） */
 function onContractPicked(row: { contractId?: string | number; contractNo?: string }) {
   form.contractId = row.contractId == null ? '' : String(row.contractId)
   form.contractNo = row.contractNo ?? ''
-}
-
-/** 明细新增（旧 onAddEquirement） */
-function handleAddItem() {
-  itemEditIndex.value = null
-  editingItem.value = null
-  itemDialogVisible.value = true
-}
-
-/** 明细编辑（旧 onEditEqu） */
-function handleEditItem(index: number) {
-  itemEditIndex.value = index
-  editingItem.value = mrList.value[index] ?? null
-  itemDialogVisible.value = true
-}
-
-/** 明细弹窗确定（旧 onEditOk：editRow 就地更新或 push） */
-function handleItemOk(row: EquipmentDetailRow) {
-  if (itemEditIndex.value != null) {
-    mrList.value.splice(itemEditIndex.value, 1, row)
-  } else {
-    mrList.value.push(row)
-  }
-  itemEditIndex.value = null
-}
-
-/** 明细删除（旧 onDeleteEqu：确认后 splice） */
-async function handleDeleteItem(index: number) {
-  try {
-    await ElMessageBox.confirm('您确认删除该条数据吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-  } catch {
-    return
-  }
-  mrList.value.splice(index, 1)
 }
 
 /** 保存并返回台账 seqId（供提交审核复用） */
@@ -181,7 +121,6 @@ async function saveRecord(): Promise<string> {
     ElMessage.warning({ message: error, duration: 2000 })
     return ''
   }
-  // 缺陷 2：载荷组装收敛至纯函数（表单值 + registerTime 时间戳 + mrList + fileIds）
   const payload = buildEquipmentRentalSavePayload(
     form,
     mrList.value,
@@ -196,7 +135,6 @@ async function saveRecord(): Promise<string> {
   return form.seqId
 }
 
-/** 保存（旧 onSave） */
 async function onSave() {
   const isNew = !form.seqId
   saving.value = true
@@ -211,7 +149,6 @@ async function onSave() {
   }
 }
 
-/** 提交审核（旧 controllerSubmit：确认后 POST 裸 Long seqId；alert 调试语句不迁移） */
 async function onSubmit() {
   const error = validateEquipmentForm(form)
   if (error) {
@@ -229,7 +166,6 @@ async function onSubmit() {
   }
   saving.value = true
   try {
-    // 未保存记录先保存再提交（旧代码对新记录直接提交空 seqId）
     const seqId = form.seqId || (await saveRecord())
     if (!seqId) return
     await submitEquipmentApi(seqId)

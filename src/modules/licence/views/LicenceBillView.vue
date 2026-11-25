@@ -12,6 +12,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { downloadLicenceBillApi, pageLicenceBillApi } from '@/api/licence'
 import type { LicenceBillItem } from '@/api/licence'
 import { BILL_TYPE_OPTIONS } from '../types'
@@ -124,7 +125,11 @@ onMounted(() => {
       <el-table-column type="index" label="序号" width="60" align="center" />
       <el-table-column prop="orgName" label="所属部门" min-width="160" show-overflow-tooltip />
       <el-table-column prop="ownerName" label="姓名" min-width="100" />
-      <el-table-column prop="idCard" label="身份证号" min-width="170" show-overflow-tooltip />
+      <el-table-column prop="idCard" label="身份证号" min-width="180">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.idCard" type="idCard" />
+        </template>
+      </el-table-column>
       <el-table-column prop="costDetail" label="费用明细" min-width="220" show-overflow-tooltip />
       <el-table-column prop="cateSum" label="证照数量" min-width="100" align="center" />
       <el-table-column prop="totalAmount" label="总计应付" min-width="120" />

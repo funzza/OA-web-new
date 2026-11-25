@@ -12,8 +12,11 @@
  * - src/common/js/utils/util.js:117-141,172-175（日期格式化与时间戳）
  */
 
+import { formatDateText } from '@/core/utils/dateFormat'
 import type { BidAttachItem, BidManagePageParams, BidUpdatePayload } from '@/api/bid-detection'
 import type { BidFormModel, BidOutfeeModel, BidManageQuery, BidWfBaseMsgModel } from '../types'
+
+export { formatDateText }
 
 /* ------------------------------------------------------------------ */
 /* 一、数据字典解析（LI-109③）                                          */
@@ -96,7 +99,7 @@ export function resolveOtherProjectCateName(otherProjectCate: unknown): string {
 /* 二、日期与时间戳（复刻旧 util.js）                                    */
 /* ------------------------------------------------------------------ */
 
-/** 将旧后端时间值解析为 Date（兼容 'yyyy-MM-dd HH:mm:ss'、ISO、时间戳） */
+/** 将后端时间值解析为本地 Date（供 toTimestamp 保持本地时区解析口径） */
 function toDateValue(value: unknown): Date | null {
   if (value === null || value === undefined || value === '') return null
   if (value instanceof Date) {
@@ -108,27 +111,8 @@ function toDateValue(value: unknown): Date | null {
 }
 
 /**
- * 日期格式化（复刻旧 util.js:117-141 的 format）
- * 空值返回空串；默认 'YYYY-MM-DD'（旧 createTime / bidOpenDate / dateContract 展示口径）
- */
-export function formatDateText(value: unknown, pattern = 'YYYY-MM-DD'): string {
-  const date = toDateValue(value)
-  if (!date) return ''
-  const pad = (input: number) => (input < 10 ? `0${input}` : String(input))
-  const tokenMap: Record<string, string> = {
-    YYYY: String(date.getFullYear()),
-    MM: pad(date.getMonth() + 1),
-    DD: pad(date.getDate()),
-    HH: pad(date.getHours()),
-    mm: pad(date.getMinutes()),
-    ss: pad(date.getSeconds())
-  }
-  return pattern.replace(/YYYY|MM|DD|HH|mm|ss/g, (token) => tokenMap[token] ?? token)
-}
-
-/**
- * 时间转时间戳（复刻旧 util.js:172-175 的 formatTimeStamp）
- * 空值返回空串（旧 onSubmit 直接以该值提交，接口契约零改动）
+ * 时间转时间戳
+ * 空值返回空串，提交体契约保持一致
  */
 export function toTimestamp(value: unknown): number | string {
   const date = toDateValue(value)
@@ -348,11 +332,11 @@ export function shouldWarnCostInWan(value: unknown, wfInstId: unknown): boolean 
   return String(value).length >= 5 && !wfInstId
 }
 
-/** 旧 Detail.vue:513-522 的 isUrl 正则（锚定，判断链接是否可点击前往） */
+/** 招标公告外链协议白名单正则（SEC-016：仅放行 http/https，与 openExternalUrl 禁 ftp: 对齐） */
 const BIDDING_URL_LINK_REGEX =
-  /^((ht|f)tps?):\/\/[\w-]+(\.[\w-]+)+([\w-.,@?^=%&:/~+#]*[\w-@?^=%&/~+#])?$/
+  /^(https?):\/\/[\w-]+(\.[\w-]+)+([\w-.,@?^=%&:/~+#]*[\w-@?^=%&/~+#])?$/
 
-/** 招标公告链接是否渲染「前往」外链（旧 Detail.vue:138,513-522） */
+/** 招标公告链接是否渲染「前往」外链 */
 export function isBiddingUrlLinkable(url: unknown): boolean {
   if (typeof url !== 'string' || url.length === 0) return false
   return BIDDING_URL_LINK_REGEX.test(url)

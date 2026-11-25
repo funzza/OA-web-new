@@ -10,7 +10,10 @@
  * 说明：纯函数不依赖 Vue/DOM，可直接单测；日期与金额语义对齐旧 util.js:172-175、validator.js:54,84-86。
  */
 
+import { formatDateYmd, isPageJumpOk } from '@/core/utils/dateFormat'
 import type { ContractSummaryItem } from '@/api/project/contract'
+
+export { formatDateYmd, isPageJumpOk }
 
 /**
  * 字典项最小结构（旧 getDictValByKeyCode 返回值）
@@ -68,37 +71,19 @@ export function getNumTentativeName(value: unknown): string {
   return map[String(value ?? '')] ?? ''
 }
 
-/** 日期格式化为 yyyy-MM-dd（旧 util.format/formatTime 语义） */
-export function formatDateYmd(value: Date | string | number | null | undefined): string {
-  if (!value) return ''
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  const year = String(date.getFullYear())
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/** 时间转毫秒时间戳（旧 util.js:172-175 formatTimeStamp，空值返回空串） */
+/** 时间转毫秒时间戳（空值返回空串） */
 export function toTimestamp(value: Date | string | number | null | undefined): number | string {
   if (!value) return ''
   const timestamp = new Date(value).getTime()
   return Number.isNaN(timestamp) ? '' : timestamp
 }
 
-/** 金额正数校验（旧 validator.js:54,84-86 is_positive 语义：大于等于 0；空值按旧松散比较同样通过） */
+/** 金额正数校验（大于等于 0；空值按历史宽松校验通过） */
 export function isPositiveAmount(value: number | string | null | undefined): boolean {
   if (value === '' || value === null || value === undefined) return true
   const text = String(value).trim()
   if (!/^\d+(?:\.\d+)?$/.test(text)) return false
   return Number(text) >= 0
-}
-
-/** 页码跳转合法性（旧各页面 isGoOk） */
-export function isPageJumpOk(toPage: unknown, pages: unknown): boolean {
-  const page = Number(toPage)
-  const total = Number(pages)
-  return Number.isFinite(page) && Number.isFinite(total) && page >= 1 && page <= total
 }
 
 /**

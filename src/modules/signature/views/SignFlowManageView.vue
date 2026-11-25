@@ -1,21 +1,20 @@
 <script setup lang="ts">
 /**
  * 签章流程管理主视图（T-0029，/signatureManagement/SignFlowManage）
- * 对照旧前端：src/views/signatureManagement/SignFlowManage.vue:1-444 与 SignFlowDetailModal.vue
- * 落实 LI-104-②：关联 OA 流程跳转由纯函数剥离 '#' 前缀后走 router.resolve(path).href + window.open
- *   （旧 :428 硬编码 window.open('#' + flowPath + wfInstId)）；
- * 落实 LI-104-③：点击搜索时将 pageNo 重置为 1（旧 search 直接 getData 不重置页码）；
- * 差异说明：① 旧版无重置按钮（仅"搜索"），新实现按 W3-05 P2-2 补充标准 OaSearchBar 重置按钮，
+ * 落实 LI-104-②：关联 OA 流程跳转由纯函数剥离 '#' 前缀后经平台导航适配器（openAppRoute）打开；
+ * 落实 LI-104-③：点击搜索时将 pageNo 重置为 1（修复搜索不重置页码）；
+ * 差异说明：① 原页无重置按钮（仅"搜索"），新实现按 W3-05 P2-2 补充标准 OaSearchBar 重置按钮，
  *             恢复默认五状态与当月时间范围并重新查询；
- *           ② 详情弹窗旧版先打开空窗再回填（isModalVisible 在 then 外置真），新实现等待详情返回后打开；
- *           ③ 催办/撤销成功后旧版 toast 800ms 再延迟 1s 刷新，新实现保留 1s 延迟刷新语义；
- *           ④ 附件预览/下载复用 src/api/file 链路（旧 util.previewFile/downLoadFile）
+ *           ② 详情弹窗等待详情接口返回后再打开（规避先开空窗再回填）；
+ *           ③ 催办/撤销成功后保留 1s 延迟刷新列表语义；
+ *           ④ 附件预览/下载统一经平台文件适配器（openProtectedFilePreview）收口
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import { openAppRoute, openExternalUrl, openProtectedFilePreview } from '@/core/platform'
 import SignFlowDetailDialog from '../components/SignFlowDetailDialog.vue'
 import {
   getSignFlowDetailApi,
@@ -26,7 +25,6 @@ import {
   type SignFlowDetail,
   type SignFlowItem
 } from '@/api/signature'
-import { buildNotLoginFilePreviewHashUrl, buildOnlinePreviewUrl, getFileNameApi } from '@/api/file'
 import { useAuthStore } from '@/stores/auth'
 import {
   buildDefaultSignFlowQuery,
@@ -139,7 +137,7 @@ async function handleRevoke(row: SignFlowItem) {
   }, 1000)
 }
 
-/** 发起解约（旧 :348-363 contractRescission：确认 → 接口 → window.open 解约签署地址） */
+/** 发起解约：确认 → 接口 → 平台外链出口打开解约签署地址 */
 async function handleRescission(row: SignFlowItem) {
   try {
     await ElMessageBox.confirm(
@@ -163,44 +161,39 @@ async function handleRescission(row: SignFlowItem) {
     return
   }
   if (rescissionUrl) {
-    window.open(rescissionUrl)
+    await openExternalUrl(rescissionUrl)
   } else {
-    // 防御分支：接口成功但未返回解约地址时提示（旧版直接 window.open(undefined) 打开空白页）
+    // 防御分支：接口成功但未返回解约地址时提示，避免打开空白页
     ElMessage.warning('未获取到解约签署地址，请稍后重试')
   }
 }
 
 /**
  * 查看关联 OA 流程（LI-104-②）
- * 旧 :416-429 showFlow 硬编码 window.open('#' + flowPath + wfInstId, '流程详情')；
- * 新实现先经纯函数映射路径并剥离前导 '#'，再以 router.resolve(normalized).href 跳转新窗口
+ * 先经纯函数映射路径并剥离前导 '#'，再交由平台路由出口打开（单窗口壳自动降级当前窗口跳转）
  */
-function handleOpenFlow(payload: { wfId: number | string; wfInstId: number | string }) {
+async function handleOpenFlow(payload: { wfId: number | string; wfInstId: number | string }) {
   const normalized = normalizeHashPath(buildSignFlowPath(payload.wfId, payload.wfInstId))
   if (!normalized) return
-  window.open(router.resolve(normalized).href, '流程详情')
+  await openAppRoute(normalized, { router, windowName: '流程详情' })
 }
 
-/** 预览：已登录在线预览（旧 util.js:519-542 previewFile） */
+/** 预览：已登录在线预览 */
 function handlePreview(fileId: number | string) {
-  const url = buildOnlinePreviewUrl({
+  void openProtectedFilePreview({
     fileId,
-    token: authStore.token,
+    mode: 'preview',
     staffId: authStore.userInfo?.staffId,
     entId: authStore.userInfo?.entId
   })
-  window.open(url, '_blank')
 }
 
-/** 下载：先取真实文件名，再走同源免登预览页（旧 util.js:468-485 downLoadFile） */
+/** 下载：经平台文件适配器走同源免登预览页取流 */
 async function handleDownload(fileId: number | string) {
-  let fileName = ''
-  try {
-    fileName = await getFileNameApi(fileId)
-  } catch {
-    fileName = ''
-  }
-  window.open(buildNotLoginFilePreviewHashUrl(fileId, fileName), '_blank')
+  await openProtectedFilePreview({
+    fileId,
+    mode: 'download'
+  })
 }
 
 onMounted(() => {

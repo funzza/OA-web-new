@@ -7,6 +7,7 @@
  *                 LI-090（全选/批量删除、受托人只读与双字段校验、选人分页 pageNo）
  */
 
+import { isEmptyScalar } from '@/core/utils/valueGuards'
 import type {
   DatumItem,
   DatumPageParams,
@@ -40,19 +41,12 @@ export interface PureValidateResult {
   error: string
 }
 
-/** 判空：null / undefined / 纯空白串均视为空 */
-function isEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  return String(value).trim() === ''
-}
-
 /**
  * 归一化日期字符串：去空白；空值返回 ''
- * 旧实现 vue-datepicker-local 的 format 为 'YYYY-MM-DD'，新实现 el-date-picker 的
- * value-format 同为 'YYYY-MM-DD'，故此处只做去空白，不做二次格式化
+ * el-date-picker 的 value-format 为 'YYYY-MM-DD'（与原有接口日期口径一致），故此处只做去空白，不做二次格式化
  */
 export function normalizeDatumDate(value: unknown): string {
-  if (isEmptyValue(value)) return ''
+  if (isEmptyScalar(value)) return ''
   return String(value).trim()
 }
 
@@ -72,7 +66,7 @@ export function buildDatumListQuery(raw: DatumPageParams = {}): DatumPageParams 
     pageSize: raw.pageSize ?? 10,
     deleteMark: 0
   }
-  if (isEmptyValue(datumName)) {
+  if (isEmptyScalar(datumName)) {
     query.upperDatumId = 0
   }
   const dateFrom = normalizeDatumDate(raw.dateFrom)
@@ -163,7 +157,7 @@ export function collectDatumIds(rows: DatumRow[] | null | undefined): Array<numb
   const ids: Array<number | string> = []
   rows.forEach((row) => {
     const datumId = row?.datumId
-    if (!isEmptyValue(datumId)) ids.push(datumId as number | string)
+    if (!isEmptyScalar(datumId)) ids.push(datumId as number | string)
   })
   return ids
 }
@@ -200,7 +194,7 @@ export function filterSelectableTargetFolders<T extends DatumRow>(
  * （后端 ObjectMapper 固定序列化为 'yyyy-MM-dd HH:mm:ss' 字符串，见 WebMvcConfigurer.java:102）
  */
 export function formatDatumModifyTime(value: unknown): string {
-  if (isEmptyValue(value)) return ''
+  if (isEmptyScalar(value)) return ''
   const matched = DATETIME_PREFIX_RE.exec(String(value).trim())
   if (!matched) return ''
   const hour = matched[4] ?? '00'
@@ -214,7 +208,7 @@ export function formatDatumModifyTime(value: unknown): string {
  * 对照旧 processEntrust/Index.vue:468-469 的 util.format(item.beginDate, 'yyyy-MM-dd')
  */
 export function formatEntrustDate(value: unknown): string {
-  if (isEmptyValue(value)) return ''
+  if (isEmptyScalar(value)) return ''
   const matched = DATETIME_PREFIX_RE.exec(String(value).trim())
   if (!matched) return ''
   return `${matched[1]}-${matched[2]}-${matched[3]}`
@@ -226,7 +220,7 @@ export function formatEntrustDate(value: unknown): string {
  * LI-090：新增委托提交时 beginDate / endDate 必须为毫秒时间戳（旧契约，WfEntrustData.java:17-18 为 Date）
  */
 export function toEntrustTimestamp(value: unknown): number | '' {
-  if (isEmptyValue(value)) return ''
+  if (isEmptyScalar(value)) return ''
   const time = new Date(String(value).trim()).getTime()
   return Number.isFinite(time) ? time : ''
 }
@@ -236,7 +230,7 @@ export function toEntrustTimestamp(value: unknown): number | '' {
  * 对照旧 processEntrust/Index.vue:268-289 与 myProfile/Index.vue:185-200 的监视逻辑
  */
 export function isDateRangeValid(from: unknown, to: unknown): boolean {
-  if (isEmptyValue(from) || isEmptyValue(to)) return true
+  if (isEmptyScalar(from) || isEmptyScalar(to)) return true
   return String(from).trim() <= String(to).trim()
 }
 
@@ -296,7 +290,7 @@ export function collectWfIds(list: EntrustWfItem[] | null | undefined): Array<nu
   const ids: Array<number | string> = []
   list.forEach((item) => {
     const wfId = item?.wfId
-    if (!isEmptyValue(wfId)) ids.push(wfId as number | string)
+    if (!isEmptyScalar(wfId)) ids.push(wfId as number | string)
   })
   return ids
 }
@@ -307,7 +301,7 @@ export function collectEntrustIds(rows: EntrustRow[] | null | undefined): Array<
   const ids: Array<number | string> = []
   rows.forEach((row) => {
     const entrustId = row?.entrustId
-    if (!isEmptyValue(entrustId)) ids.push(entrustId as number | string)
+    if (!isEmptyScalar(entrustId)) ids.push(entrustId as number | string)
   })
   return ids
 }
@@ -361,10 +355,10 @@ export function validateEntrustForm(
   wfIds: Array<number | string> | null | undefined
 ): PureValidateResult {
   if (!form) return { isOk: false, error: '委托信息不能为空' }
-  if (isEmptyValue(form.beginDate)) return { isOk: false, error: '委托开始时间不能为空' }
-  if (isEmptyValue(form.endDate)) return { isOk: false, error: '委托结束时间不能为空' }
-  if (isEmptyValue(form.trusteeUserName)) return { isOk: false, error: '委托人姓名不能为空' }
-  if (isEmptyValue(form.trusteeUserId)) return { isOk: false, error: '请选择受托人' }
+  if (isEmptyScalar(form.beginDate)) return { isOk: false, error: '委托开始时间不能为空' }
+  if (isEmptyScalar(form.endDate)) return { isOk: false, error: '委托结束时间不能为空' }
+  if (isEmptyScalar(form.trusteeUserName)) return { isOk: false, error: '委托人姓名不能为空' }
+  if (isEmptyScalar(form.trusteeUserId)) return { isOk: false, error: '请选择受托人' }
   if (!isDateRangeValid(form.beginDate, form.endDate)) {
     return { isOk: false, error: '结束日期不能小于开始日期！' }
   }
@@ -378,7 +372,7 @@ export function validateEntrustForm(
 export function validateDatumRenameForm(
   form: DatumRenameFormModel | null | undefined
 ): PureValidateResult {
-  if (!form || isEmptyValue(form.toName)) return { isOk: false, error: '请输入资料名' }
+  if (!form || isEmptyScalar(form.toName)) return { isOk: false, error: '请输入资料名' }
   return { isOk: true, error: '' }
 }
 

@@ -7,6 +7,7 @@
  */
 import { ref, watch } from 'vue'
 import { Document } from '@element-plus/icons-vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { LicenceHolderSummaryModel } from '../types'
 import type { LicenceAttachFileInfo, LicenceCompanyOption, LicenceInfoItem } from '@/api/licence'
 import { formatDateText } from '../composables/licencePure'
@@ -84,7 +85,9 @@ function handleSaveHolder() {
       </div>
       <div class="summary-item">
         <span class="label">身份证：</span>
-        <span v-if="!holderInfoEdit" class="value">{{ holderInfo.idCard }}</span>
+        <span v-if="!holderInfoEdit" class="value">
+          <OaSensitiveText :value="holderInfo.idCard" type="idCard" />
+        </span>
         <el-input v-else v-model="editableHolder.idCard" class="value-input" />
       </div>
       <div class="summary-item">

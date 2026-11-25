@@ -16,6 +16,7 @@ import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import {
   downloadLicenceAccountApi,
   pageLicenceAccountApi,
@@ -235,7 +236,11 @@ onMounted(() => {
       />
       <el-table-column prop="cateName" label="类别名称" min-width="140" show-overflow-tooltip />
       <el-table-column prop="ownerName" label="姓名" min-width="100" />
-      <el-table-column prop="idCard" label="身份证号" min-width="170" show-overflow-tooltip />
+      <el-table-column prop="idCard" label="身份证号" min-width="180">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.idCard" type="idCard" />
+        </template>
+      </el-table-column>
       <el-table-column label="人员类别" min-width="100" align="center">
         <template #default="{ row }">
           <span v-if="row.isStaff === 0">公司人员</span>

@@ -10,8 +10,13 @@ import { onMounted, ref } from 'vue'
 import { Download, Upload } from '@element-plus/icons-vue'
 import type { UploadFile, UploadInstance } from 'element-plus'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { useRosterManage } from '../composables/useRosterManage'
-import { ROSTER_COLUMNS, readRosterCell } from '../composables/rosterColumns'
+import {
+  ROSTER_COLUMNS,
+  readRosterCell,
+  readRosterSensitiveValue
+} from '../composables/rosterColumns'
 import { formatDateSafe } from '../composables/crmHrPure'
 
 const {
@@ -88,11 +93,18 @@ onMounted(() => {
         show-overflow-tooltip
       >
         <template #default="{ row }">
-          {{
-            col.format
-              ? formatDateSafe(readRosterCell(row, col), col.format)
-              : (readRosterCell(row, col) ?? '')
-          }}
+          <OaSensitiveText
+            v-if="col.sensitiveType"
+            :value="readRosterSensitiveValue(row, col)"
+            :type="col.sensitiveType"
+          />
+          <template v-else>
+            {{
+              col.format
+                ? formatDateSafe(readRosterCell(row, col), col.format)
+                : (readRosterCell(row, col) ?? '')
+            }}
+          </template>
         </template>
       </el-table-column>
       <template #empty>

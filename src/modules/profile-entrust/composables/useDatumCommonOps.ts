@@ -5,7 +5,7 @@
 import { computed, reactive, ref, type Ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { buildNotLoginFilePreviewHashUrl, buildOnlinePreviewUrl, getFileNameApi } from '@/api/file'
+import { openProtectedFilePreview } from '@/core/platform'
 import { copyDatumApi, moveDatumApi, renameDatumApi, type DatumItem } from '@/api/profile-entrust'
 import { collectDatumIds, validateDatumRenameForm } from './profileEntrustPure'
 import type { DatumRenameFormModel } from '../types'
@@ -30,29 +30,20 @@ export function useDatumCommonOps(options: UseDatumCommonOpsOptions) {
 
   /** 预览：已登录在线预览 */
   function previewByAttachId(attachId: number | string) {
-    const url = buildOnlinePreviewUrl({
+    void openProtectedFilePreview({
       fileId: attachId,
-      token: authStore.token,
+      mode: 'preview',
       staffId: authStore.userInfo?.staffId,
       entId: authStore.userInfo?.entId
     })
-    if (typeof window !== 'undefined') {
-      window.open(url, '_blank')
-    }
   }
 
-  /** 下载：先取真实文件名，再走同源免登预览页 */
+  /** 下载：经平台文件适配器走同源免登预览页取流 */
   async function downloadByAttachId(attachId: number | string) {
-    let fileName = ''
-    try {
-      fileName = await getFileNameApi(attachId)
-    } catch {
-      fileName = ''
-    }
-    const url = buildNotLoginFilePreviewHashUrl(attachId, fileName)
-    if (typeof window !== 'undefined') {
-      window.open(url, '_blank')
-    }
+    await openProtectedFilePreview({
+      fileId: attachId,
+      mode: 'download'
+    })
   }
 
   /** 打开目标文件夹弹窗（datumId 为 0 表示批量操作取选中行，否则为单行操作） */

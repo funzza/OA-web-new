@@ -138,7 +138,7 @@ watch(
   <div class="goods-info-grid">
     <div class="grid-toolbar">
       <span class="toolbar-label">物资名称：</span>
-      <el-input v-model="goodsName" style="width: 200px" @keyup.enter="onSearch" />
+      <el-input v-model="goodsName" class="search-input" @keyup.enter="onSearch" />
       <el-button type="primary" size="small" @click="onSearch">查询</el-button>
       <el-button size="small" @click="onReset">重置</el-button>
     </div>
@@ -197,6 +197,11 @@ watch(
 .toolbar-label {
   font-size: var(--font-size-small);
   color: var(--text);
+}
+
+.search-input {
+  width: 200px;
+  max-width: 100%;
 }
 
 .grid-pagination {

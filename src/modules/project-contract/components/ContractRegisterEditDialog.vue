@@ -265,6 +265,7 @@ watch(
 
 .type-groups {
   max-height: 62vh;
+  max-height: 62dvh;
   overflow-y: auto;
 }
 

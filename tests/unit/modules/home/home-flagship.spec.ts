@@ -11,6 +11,7 @@ import {
   resolvePriorityLevel,
   resolveTaskCategoryTone
 } from '@/modules/home/composables/homePresentation'
+import HomeContactCard from '@/modules/home/components/HomeContactCard.vue'
 import HomeFlowCenterCard from '@/modules/home/components/HomeFlowCenterCard.vue'
 import HomeHeroBanner from '@/modules/home/components/HomeHeroBanner.vue'
 import HomeNoticeCard from '@/modules/home/components/HomeNoticeCard.vue'
@@ -267,6 +268,50 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
       await dayCells[3].trigger('click')
       expect(wrapper.emitted('update:selectedDay')).toBeTruthy()
       expect(wrapper.emitted('query')).toBeTruthy()
+    })
+
+    it('通讯录速查只读电话默认脱敏并支持按需显隐，查询输入框保持原值不污染（SEC-036）', async () => {
+      const wrapper = mount(HomeContactCard, {
+        props: {
+          activeTab: 1,
+          keyword: '张三',
+          contacts: [
+            { staffId: 1, staffName: '张三', orgName: '工程部', mobile: '13800138000' },
+            { staffId: 2, staffName: '李四', orgName: '财务部', officePhone: '073188886666' },
+            { staffId: 3, staffName: '王五', orgName: '综合部' }
+          ]
+        },
+        global: {
+          stubs: {
+            ...commonStubs,
+            'el-input': {
+              props: ['modelValue'],
+              emits: ['update:modelValue'],
+              template:
+                '<div class="el-input-stub"><input class="keyword-input" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><slot name="append" /></div>'
+            }
+          },
+          directives: { loading: () => {} }
+        }
+      })
+
+      // 搜索框保留原值，不被脱敏污染
+      expect((wrapper.find('input.keyword-input').element as HTMLInputElement).value).toBe('张三')
+
+      // 默认渲染掩码态，不暴露明文手机号或座机号
+      const phones = wrapper.findAll('.staff-phone')
+      expect(phones).toHaveLength(3)
+      expect(phones[0].text()).toBe('138****8000')
+      expect(wrapper.text()).not.toContain('13800138000')
+      expect(phones[1].text()).toBe('073*****6666')
+      expect(wrapper.text()).not.toContain('073188886666')
+      expect(phones[2].text()).toBe('—')
+
+      // 点击显隐按钮可查看原值并再次掩码
+      await phones[0].find('.oa-sensitive-toggle').trigger('click')
+      expect(phones[0].text()).toBe('13800138000')
+      await phones[0].find('.oa-sensitive-toggle').trigger('click')
+      expect(phones[0].text()).toBe('138****8000')
     })
   })
 })

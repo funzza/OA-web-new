@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 用户信息与个人中心视图
- * 对照旧前端：src/views/system/user/CurrUserView.vue:1-247
  * 落实 LI-067：
  * 1. 修复模板读取未定义变量 avatar，以 Boolean(currUser?.avatarId) 动态判断上传按钮文案
  * 2. 移除旧 Quill 裁剪组件与键盘 ESC 模拟关闭，改用标准 uploadAttachmentApi + uploadUserAvatarApi 链路
@@ -11,13 +10,8 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Picture, Upload, User, InfoFilled, Management } from '@element-plus/icons-vue'
-import {
-  uploadUserAvatarApi,
-  uploadAttachmentApi,
-  buildFileUrlById,
-  DEFAULT_AVATAR_SVG,
-  type UserInfo
-} from '@/api'
+import { uploadUserAvatarApi, uploadAttachmentApi, DEFAULT_AVATAR_SVG, type UserInfo } from '@/api'
+import { useProtectedFileObjectUrl } from '@/core/platform'
 import { useAuthStore } from '@/stores/auth'
 import CurrUserLoginInfo from '../components/CurrUserLoginInfo.vue'
 import type { CurrUserTabKey } from '../types'
@@ -33,11 +27,8 @@ const fileInputRef = ref<HTMLInputElement>()
 
 const currUser = computed<Partial<UserInfo>>(() => authStore.userInfo || {})
 
-const userAvatar = computed(() => {
-  if (currUser.value.avatarId) {
-    return buildFileUrlById(currUser.value.avatarId, authStore.token)
-  }
-  return DEFAULT_AVATAR_SVG
+const { url: userAvatar } = useProtectedFileObjectUrl(() => currUser.value.avatarId || null, {
+  fallbackUrl: DEFAULT_AVATAR_SVG
 })
 
 const avatarBtnText = computed(() =>

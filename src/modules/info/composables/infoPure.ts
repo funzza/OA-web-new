@@ -12,6 +12,7 @@
  * 落实 LI-088：发文字号校验拦截与企业名称兜底
  */
 
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import type {
   InfoOrgItem,
   InfoPageParams,
@@ -30,16 +31,6 @@ import type {
 import { DEFAULT_ENTERPRISE_ORG_NAME } from '../types'
 
 export * from './infoCommPure'
-
-/** 月/日补零 */
-function pad2(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
-/** Date 格式化为 'YYYY-MM-DD' */
-function formatYmd(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-}
 
 /**
  * 解析时间值为 Date（兼容旧 util.format/formatTime 的字符串容错）
@@ -75,7 +66,7 @@ export function toTimeStamp(value: Date | string | number | null | undefined): n
 export function formatInfoDate(value: Date | string | number | null | undefined): string {
   if (value === null || value === undefined || value === '') return ''
   const date = parseDateValue(value)
-  return date ? formatYmd(date) : String(value).trim()
+  return date ? formatDateYmd(date) : String(value).trim()
 }
 
 /** 信息列表查询模式：index 传毫秒时间戳 + finishState，manage 传 'YYYY-MM-DD' */

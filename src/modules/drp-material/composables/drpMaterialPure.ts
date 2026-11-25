@@ -365,13 +365,8 @@ export function buildExportParams(param: StoreRecordPageParams): StoreRecordPage
   return buildStoreRecordQueryParams(param)
 }
 
-/** 页码跳转合法性（旧 GoodsMaintain.vue:200-202 isGoOk） */
-export function isPageJumpOk(toPage: BackendScalar, pages: BackendScalar): boolean {
-  const page = toNumber(toPage)
-  const total = toNumber(pages)
-  if (Number.isNaN(page) || Number.isNaN(total)) return false
-  return page <= total && page >= 1
-}
+/** 页码跳转合法性（复用公共守卫：1 <= toPage <= pages） */
+export { isPageJumpOk } from '@/core/utils/dateFormat'
 
 /** 起止时间配对校验（旧 StoreRecord.vue:462-479 watch 语义） */
 export function validateDateRange(startTime: BackendScalar, endTime: BackendScalar): CheckResult {

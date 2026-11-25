@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 个人日程新增/修改弹窗组件
- * 对照旧前端：src/views/personal/show/ScheduleEdit.vue:1-260
  * 落实 LI-068：
  * 1. 标题按 editData?.schId 动态切换为「修改日程 / 新增日程」
  * 2. watch 监听弹窗打开时初始化，严禁在 computed getter 中改状态
@@ -49,7 +48,7 @@ const schTypeList = ref<DictValueItem[]>([])
 const isEdit = computed(() => Boolean(props.editData?.schId))
 const dialogTitle = computed(() => (isEdit.value ? '修改日程' : '新增日程'))
 
-/** 新增态全量初始表单：执行人默认带入当前登录用户（旧 ScheduleEdit.vue:180-181） */
+/** 新增态全量初始表单：执行人默认带入当前登录用户 */
 function createInitialForm(): PersonalScheduleForm {
   return {
     schId: undefined,
@@ -214,8 +213,7 @@ function handleCancel() {
           type="datetime"
           value-format="YYYY-MM-DD HH:mm:ss"
           placeholder="请选择开始时间"
-          class="schedule-date-picker"
-          style="width: 100%"
+          class="schedule-date-picker oa-w-full"
         />
       </el-form-item>
       <el-form-item label="结束时间：" prop="endTime">
@@ -224,8 +222,7 @@ function handleCancel() {
           type="datetime"
           value-format="YYYY-MM-DD HH:mm:ss"
           placeholder="请选择结束时间"
-          class="schedule-date-picker"
-          style="width: 100%"
+          class="schedule-date-picker oa-w-full"
         />
       </el-form-item>
       <el-form-item label="日程类型：" prop="schType">

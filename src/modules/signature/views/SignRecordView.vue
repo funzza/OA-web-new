@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /**
  * 签章记录主视图（T-0029，/signatureManagement/SignRecord）
- * 对照旧前端：src/views/signatureManagement/SignRecord.vue:1-353
- * 落实 LI-104-②：关联流程名称点击改走 router.push(buildSignFlowPath(...))（旧为 $router.push 裸串，
- *   无匹配映射时旧代码会跳转数字路径落入 404，新实现守卫不跳转）；
- * 落实 LI-104-③：点击查询/重置时将 pageNo 重置为 1（旧 getData/resetData 不重置页码）；
- * 查询交互：旧版查询/重置按钮即时触发，新实现按仓库标准模式统一为 OaSearchBar（placeholder 与筛选项全保留）；
- * 附件预览/下载：复用 src/api/file 在线预览与免登下载链路（旧 util.previewFile/downLoadFile）
+ * 落实 LI-104-②：关联流程名称点击改走 router.push(buildSignFlowPath(...))，
+ *   无匹配映射时守卫不跳转（规避拼接数字路径落入 404）；
+ * 落实 LI-104-③：点击查询/重置时将 pageNo 重置为 1（修复查询/重置不重置页码）；
+ * 查询交互：按仓库标准模式统一为 OaSearchBar（placeholder 与筛选项全保留）；
+ * 附件预览/下载：统一经平台文件适配器（openProtectedFilePreview）收口
  */
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import { openProtectedFilePreview } from '@/core/platform'
 import AttachFileListDialog from '../components/AttachFileListDialog.vue'
 import {
   listOrgApi,
@@ -20,7 +20,6 @@ import {
   type SignAttachItem,
   type SignRecordItem
 } from '@/api/signature'
-import { buildNotLoginFilePreviewHashUrl, buildOnlinePreviewUrl, getFileNameApi } from '@/api/file'
 import { useAuthStore } from '@/stores/auth'
 import { buildSignFlowPath, buildSignRecordQuery, truncateText } from '../composables/signaturePure'
 import { CONTRACT_CATEGORY_OPTIONS, CONTRACT_WF_ID_LIST, DEFAULT_SIGN_RECORD_QUERY } from '../types'
@@ -99,27 +98,22 @@ function handleViewSigned(row: SignRecordItem) {
   signedDialogVisible.value = true
 }
 
-/** 预览：已登录在线预览（旧 :328-332 onPreview → 旧 util.js:519-542 previewFile） */
+/** 预览：已登录在线预览 */
 function handlePreview(fileId: number | string) {
-  const url = buildOnlinePreviewUrl({
+  void openProtectedFilePreview({
     fileId,
-    token: authStore.token,
+    mode: 'preview',
     staffId: authStore.userInfo?.staffId,
     entId: authStore.userInfo?.entId
   })
-  window.open(url, '_blank')
 }
 
-/** 下载：先取真实文件名，再走同源免登预览页（旧 :324-326 onDownload → 旧 util.js:468-485 downLoadFile） */
+/** 下载：经平台文件适配器走同源免登预览页取流 */
 async function handleDownload(fileId: number | string) {
-  let fileName = ''
-  try {
-    fileName = await getFileNameApi(fileId)
-  } catch {
-    // 与旧 util.js:474-482 一致：取名称失败时回退空串，仍打开预览页
-    fileName = ''
-  }
-  window.open(buildNotLoginFilePreviewHashUrl(fileId, fileName), '_blank')
+  await openProtectedFilePreview({
+    fileId,
+    mode: 'download'
+  })
 }
 
 onMounted(() => {

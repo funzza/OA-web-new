@@ -9,6 +9,7 @@
  *   第零节显式非空守卫（toNumberOrNull / isValidSeqId），严禁裸 Number(val)
  */
 
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import type {
   SealRelevancePayload,
   SealSettingPageParams,
@@ -106,9 +107,8 @@ export function isValidSeqId(seqId: unknown): seqId is number | string {
 
 /**
  * 剥离路径前导 '#' 前缀（LI-104-②）
- * 对照旧 SignFlowManage.vue:428 与 SignFlowDetailModal.vue:201 的 window.open('#' + flowPath + wfInstId)：
- * 旧系统 hash 模式下靠 '#' 前缀拼串；新仓统一走 vue-router 的 router.resolve(path).href，
- * 由纯函数先行剥离前导 '#'（多 '#' 与空白一并清理），保证 History/hash 两种模式下均正确
+ * 兼容历史 hash 模式 '#' 拼串路径，统一经平台路由解析前先行剥离前导 '#'（多 '#' 与空白一并清理），
+ * 保证 History/hash 两种模式下均正确
  */
 export function normalizeHashPath(path: unknown): string {
   return String(path ?? '')
@@ -118,9 +118,8 @@ export function normalizeHashPath(path: unknown): string {
 
 /**
  * 关联 OA 流程跳转路径映射（LI-104-②）
- * 对照旧 SignRecord.vue:297-311（仅合同类 8 个 wfId）与 SignFlowManage.vue:416-429 /
- * SignFlowDetailModal.vue:189-202（合同类 8 个 wfId + 员工合同签申 wfId）；
- * 无匹配时返回空串，由调用方守卫不跳转（旧代码会 push/window.open 拼接出的数字路径落入 404）
+ * 覆盖合同类 8 个 wfId 与员工合同签申 wfId；
+ * 无匹配时返回空串，由调用方守卫不跳转（规避拼接数字路径落入 404）
  * 铁律④：wfId 经 toNumberOrNull 显式非空守卫后才比较，空串/null 不再被 Number() 变成 0
  */
 export function buildSignFlowPath(wfId: unknown, wfInstId: unknown): string {
@@ -216,10 +215,7 @@ export function buildSignFlowListParams(query: SignFlowQuery): SignFlowPageParam
 
 /** 日期格式化为 'YYYY-MM-DD'（零填充，供 el-date-picker 使用） */
 export function formatDateValue(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  return formatDateYmd(date)
 }
 
 /**

@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { LICENCE_STATIC_EDIT_FIELDS } from '../types'
 
 const router = useRouter()
@@ -132,9 +133,13 @@ function handleDialogConfirm() {
         :key="field.key"
         :prop="field.key"
         :label="field.label"
-        min-width="120"
-        show-overflow-tooltip
-      />
+        :min-width="field.sensitiveType ? 180 : 120"
+        :show-overflow-tooltip="!field.sensitiveType"
+      >
+        <template v-if="field.sensitiveType" #default="{ row }">
+          <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+        </template>
+      </el-table-column>
     </OaTable>
 
     <OaDialog

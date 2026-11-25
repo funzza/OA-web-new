@@ -9,10 +9,12 @@
  */
 
 import { mount, flushPromises } from '@vue/test-utils'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { LocationQueryRaw } from 'vue-router'
 import ElementPlus from 'element-plus'
+import { DEFAULT_AVATAR_SVG } from '@/api'
+import { httpClient } from '@/core/http/instance'
 import ChangePwdView from '@/modules/personal/views/ChangePwdView.vue'
 import CurrUserView from '@/modules/personal/views/CurrUserView.vue'
 import PersonalScheduleView from '@/modules/personal/views/PersonalScheduleView.vue'
@@ -25,8 +27,11 @@ import { getTodayYmd } from '@/modules/personal/utils/personalPure'
 import {
   asDirtyBackendPayload,
   createOaEmptyResultMock,
+  installObjectUrlMock,
   mockElMessage,
-  mockElMessageBoxConfirm
+  mockElMessageBoxConfirm,
+  resetPlatformAdaptersForTest,
+  type ObjectUrlMockHandle
 } from '../../../helpers'
 
 const routerPushMock = vi.fn()
@@ -124,13 +129,26 @@ describe('ChangePwdView.vue 修改密码页', () => {
 })
 
 describe('CurrUserView.vue 用户信息页', () => {
+  let urlEnv: ObjectUrlMockHandle
+
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+    resetPlatformAdaptersForTest()
+    urlEnv = installObjectUrlMock('blob:http://localhost/curr-user-avatar-')
+    vi.spyOn(httpClient, 'request').mockResolvedValue({
+      data: new Blob(['fake-avatar-bytes'], { type: 'image/png' }),
+      headers: { 'content-type': 'image/png' }
+    })
     currentRouteState.query = {}
   })
 
-  it('回显当前登录用户信息并支持页签切换与文案展示', async () => {
+  afterEach(() => {
+    urlEnv.restore()
+    resetPlatformAdaptersForTest()
+  })
+
+  it('回显当前登录用户信息、经受保护媒体桥加载头像并默认脱敏只读手机号（M3 / SEC-036）', async () => {
     const authStore = useAuthStore()
     authStore.userInfo = {
       userId: 101,
@@ -157,6 +175,24 @@ describe('CurrUserView.vue 用户信息页', () => {
     expect(wrapper.text()).toContain('宏发路桥集团')
     expect(wrapper.text()).toContain('张三峰')
 
+    // M3：头像走受保护媒体 Blob 桥，URL 零 token=
+    expect(httpClient.request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'GET',
+        url: '/dlid/555/1',
+        responseType: 'blob'
+      })
+    )
+    const avatarSrc = wrapper.find('.avatar-img').attributes('src') ?? ''
+    expect(avatarSrc).toMatch(/^blob:http:\/\/localhost\/curr-user-avatar-/)
+    expect(avatarSrc).not.toContain('token=')
+
+    // SEC-036：个人中心登录信息只读手机号默认脱敏，点击显隐可切换明文
+    expect(wrapper.text()).toContain('138****0000')
+    expect(wrapper.text()).not.toContain('13800000000')
+    await wrapper.find('.oa-sensitive-toggle').trigger('click')
+    expect(wrapper.text()).toContain('13800000000')
+
     // 切换到更换头像
     const navButtons = wrapper.findAll('button.nav-item')
     await navButtons[1].trigger('click')
@@ -170,9 +206,10 @@ describe('CurrUserView.vue 用户信息页', () => {
     await navButtons[2].trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('协同办公系统是一款以企业内部沟通为基础')
+    wrapper.unmount()
   })
 
-  it('无 avatarId 时文案展示“上传用户系统头像”并完整跑通上传链路 (LI-067)', async () => {
+  it('无 avatarId 时不发媒体请求、兜底默认头像并完整跑通上传链路 (LI-067 / M3)', async () => {
     const authStore = useAuthStore()
     authStore.userInfo = {
       userId: 102,
@@ -200,6 +237,10 @@ describe('CurrUserView.vue 用户信息页', () => {
     })
     await flushPromises()
 
+    // avatarId 为 0 时不发 /dlid/0/1 请求，回退 DEFAULT_AVATAR_SVG
+    expect(httpClient.request).not.toHaveBeenCalled()
+    expect(wrapper.find('.avatar-img').attributes('src')).toBe(DEFAULT_AVATAR_SVG)
+
     // 切换到更换头像页签
     const navButtons = wrapper.findAll('button.nav-item')
     await navButtons[1].trigger('click')
@@ -220,6 +261,7 @@ describe('CurrUserView.vue 用户信息页', () => {
     expect(uploadAttachmentSpy).toHaveBeenCalledWith(mockFile)
     expect(uploadAvatarSpy).toHaveBeenCalledWith(999)
     expect(fetchUserSpy).toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it('累计登录次数空串回落 0（Jackson2Object null -> "" 守卫，铁律④）', async () => {

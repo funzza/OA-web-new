@@ -7,6 +7,7 @@
  */
 
 import { md5Hex } from '@/core/crypto/md5'
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import type {
   ChangePwdForm,
   ModPasswdPayload,
@@ -107,10 +108,7 @@ export function validateAvatarImageFile(file: { name?: string; type?: string }):
  * 获取当前日期（YYYY-MM-DD，用于初始化与重置恢复，落实 LI-068）
  */
 export function getTodayYmd(now: Date = new Date()): string {
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, '0')
-  const d = String(now.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  return formatDateYmd(now)
 }
 
 /**

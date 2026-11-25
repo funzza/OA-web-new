@@ -9,6 +9,7 @@ import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { LICENCE_EXPIRE_SEARCH_FIELDS } from '../types'
 
 const router = useRouter()
@@ -62,9 +63,13 @@ function handleReset() {
         :key="field.key"
         :prop="field.key"
         :label="field.label"
-        min-width="120"
-        show-overflow-tooltip
-      />
+        :min-width="field.sensitiveType ? 180 : 120"
+        :show-overflow-tooltip="!field.sensitiveType"
+      >
+        <template v-if="field.sensitiveType" #default="{ row }">
+          <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+        </template>
+      </el-table-column>
     </OaTable>
   </div>
 </template>

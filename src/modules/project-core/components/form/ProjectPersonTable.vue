@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * 公司派驻管理人员表格（T-0032）
- * 对照旧 Edit.vue:350-391、Detail.vue:363-407、fieldsManagePersons:1272-1281。
+ * 公司派驻管理人员表格
+ * 只读态对联系电话与三类薪资列接入 OaSensitiveText 脱敏（SEC-036），编辑态维持原值 v-model 直绑。
  */
 import { computed } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { ProjectPersonRow } from '@/api/project/coreTypes'
 
 const props = withDefaults(defineProps<{ modelValue?: ProjectPersonRow[]; readonly?: boolean }>(), {
@@ -65,10 +66,12 @@ async function removeRow(index: number): Promise<void> {
       </el-table-column>
       <el-table-column label="联系电话" min-width="130">
         <template #default="{ row }"
-          ><el-input v-if="!props.readonly" v-model="row.relaPhone" size="small" /><span v-else>{{
-            row.relaPhone
-          }}</span></template
-        >
+          ><el-input v-if="!props.readonly" v-model="row.relaPhone" size="small" /><OaSensitiveText
+            v-else
+            :value="row.relaPhone"
+            type="phone"
+            empty-text=""
+        /></template>
       </el-table-column>
       <el-table-column label="进场时间" width="150">
         <template #default="{ row }">
@@ -98,25 +101,36 @@ async function removeRow(index: number): Promise<void> {
       </el-table-column>
       <el-table-column label="工资标准(公司应收)" min-width="150">
         <template #default="{ row }"
-          ><el-input v-if="!props.readonly" v-model="row.receivableSalary" size="small" /><span
+          ><el-input
+            v-if="!props.readonly"
+            v-model="row.receivableSalary"
+            size="small" /><OaSensitiveText
             v-else
-            >{{ row.receivableSalary }}</span
-          ></template
-        >
+            :value="row.receivableSalary"
+            type="salary"
+            empty-text=""
+        /></template>
       </el-table-column>
       <el-table-column label="工资标准(公司实发)" min-width="150">
         <template #default="{ row }"
-          ><el-input v-if="!props.readonly" v-model="row.finalSalary" size="small" /><span v-else>{{
-            row.finalSalary
-          }}</span></template
-        >
+          ><el-input
+            v-if="!props.readonly"
+            v-model="row.finalSalary"
+            size="small" /><OaSensitiveText
+            v-else
+            :value="row.finalSalary"
+            type="salary"
+            empty-text=""
+        /></template>
       </el-table-column>
       <el-table-column label="派驻人员工资收入情况" min-width="170">
         <template #default="{ row }"
-          ><el-input v-if="!props.readonly" v-model="row.salary" size="small" /><span v-else>{{
-            row.salary
-          }}</span></template
-        >
+          ><el-input v-if="!props.readonly" v-model="row.salary" size="small" /><OaSensitiveText
+            v-else
+            :value="row.salary"
+            type="salary"
+            empty-text=""
+        /></template>
       </el-table-column>
       <el-table-column v-if="!props.readonly" label="操作" width="90">
         <template #default="{ $index }"

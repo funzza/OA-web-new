@@ -6,13 +6,19 @@
  * 台账编辑弹窗重开全字段重置见同目录 projectContractViews.dialogs.spec.ts。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import type { MessageBoxData, MessageHandler } from 'element-plus'
+import { sessionTempStorage } from '@/core/platform'
 import { useAuthStore } from '@/stores/auth'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../helpers/platformStubs'
 import * as contractApi from '@/api/project/contract'
 import * as buildApi from '@/api/project/build'
 import * as dictApi from '@/api/sys/dict'
@@ -65,9 +71,13 @@ const silentMessageHandler: MessageHandler = { close: () => undefined }
 /** ElMessageBox.confirm 桩：模拟用户点击「确认」（element-plus 真实 resolve 形态） */
 const confirmedBoxData = { value: '', action: 'confirm' } as MessageBoxData
 
+let platformSpies: PlatformTestSpies
+
 beforeEach(() => {
   vi.clearAllMocks()
   clearDictCache()
+  platformSpies = setupPlatformTestSpies()
+  sessionTempStorage.removeItem('state')
   vi.spyOn(ElMessage, 'success').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessage, 'warning').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessage, 'error').mockReturnValue(silentMessageHandler)
@@ -88,6 +98,10 @@ beforeEach(() => {
     pageInfo: page([{ projectId: 9, projectName: '测试项目', registrantName: '张三' }]),
     sumBidPrice: '100'
   })
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 describe('付款信息详情视图', () => {
@@ -119,11 +133,12 @@ describe('付款信息详情视图', () => {
     expect(router.currentRoute.value.path).toBe('/project/contract')
   })
 
-  it('下载模板走 Blob API 而非 window.open', async () => {
+  it('下载模板走 Blob API 而非打开外链', async () => {
     const wrapper = await mountView(ProjectTicketDetailView, '/project/ticket?conbookId=5')
     await findButton(wrapper, '下载模板')?.trigger('click')
     await flushPromises()
     expect(contractApi.downloadTakeTemplateApi).toHaveBeenCalled()
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 
@@ -157,11 +172,12 @@ describe('开票信息详情视图', () => {
     expect(router.currentRoute.value.path).toBe('/project/contractTest')
   })
 
-  it('下载模板走 Blob API 而非 window.open', async () => {
+  it('下载模板走 Blob API 而非打开外链', async () => {
     const wrapper = await mountView(ProjectInvoiceDetailView, '/project/invoice?conbookId=6')
     await findButton(wrapper, '下载模板')?.trigger('click')
     await flushPromises()
     expect(contractApi.downloadInvoiceTemplateApi).toHaveBeenCalled()
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 
@@ -207,18 +223,18 @@ describe('合同归档视图', () => {
     })
   })
 
-  it('默认读取 sessionStorage.state 并加载对应状态', async () => {
-    sessionStorage.setItem('state', '2')
+  it('默认读取 sessionTempStorage state 并加载对应状态', async () => {
+    sessionTempStorage.setItem('state', '2')
     await mountView(ProjectContractArchiveView, '/project/ContractArchive')
     expect(contractApi.pageContractArchiveApi).toHaveBeenCalledWith({
       state: 2,
       pageNo: 1,
       pageSize: 10
     })
-    sessionStorage.removeItem('state')
+    sessionTempStorage.removeItem('state')
   })
 
-  it('切换页签写回 sessionStorage 并重新查询', async () => {
+  it('切换页签写回 sessionTempStorage 并重新查询', async () => {
     const wrapper = await mountView(ProjectContractArchiveView, '/project/ContractArchive')
     const record = vi.mocked(contractApi.pageContractArchiveApi)
     record.mockClear()
@@ -227,14 +243,15 @@ describe('合同归档视图', () => {
     await tab!.trigger('click')
     await flushPromises()
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ state: 1, pageNo: 1 }))
-    expect(sessionStorage.getItem('state')).toBe('1')
+    expect(sessionTempStorage.getItem('state')).toBe('1')
   })
 
-  it('导出走 Blob API 而非 window.open', async () => {
+  it('导出走 Blob API 而非打开外链', async () => {
     const wrapper = await mountView(ProjectContractArchiveView, '/project/ContractArchive')
     await findButton(wrapper, '导出所有数据')?.trigger('click')
     await flushPromises()
     expect(contractApi.exportContractArchiveApi).toHaveBeenCalled()
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
   })
 

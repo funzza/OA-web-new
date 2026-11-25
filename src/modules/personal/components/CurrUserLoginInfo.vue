@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
  * 个人信息页 - 登录信息详情面板组件
- * 对照旧前端：src/views/system/user/CurrUserView.vue:24-60
  */
 import { computed } from 'vue'
 import type { UserInfo } from '@/api'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 
 const props = defineProps<{
   currUser: Partial<UserInfo>
@@ -21,12 +21,12 @@ const loginTimesText = computed(() => {
 })
 
 const detailItems = computed(() => [
-  { label: '所属企业', val: props.currUser.entName },
-  { label: '所在部门', val: props.currUser.orgName },
-  { label: '所在岗位', val: props.currUser.stationName },
-  { label: '您的姓名', val: props.currUser.staffName },
-  { label: '手机号码', val: props.currUser.mobile },
-  { label: '系统用户', val: props.currUser.userName }
+  { label: '所属企业', val: props.currUser.entName, isPhone: false },
+  { label: '所在部门', val: props.currUser.orgName, isPhone: false },
+  { label: '所在岗位', val: props.currUser.stationName, isPhone: false },
+  { label: '您的姓名', val: props.currUser.staffName, isPhone: false },
+  { label: '手机号码', val: props.currUser.mobile, isPhone: true },
+  { label: '系统用户', val: props.currUser.userName, isPhone: false }
 ])
 </script>
 
@@ -67,7 +67,15 @@ const detailItems = computed(() => [
     <div class="detail-grid">
       <div v-for="item in detailItems" :key="item.label" class="detail-item">
         <span class="detail-label">{{ item.label }}</span>
-        <span class="detail-text">{{ item.val || '-' }}</span>
+        <span class="detail-text">
+          <OaSensitiveText
+            v-if="item.isPhone"
+            :value="props.currUser.mobile"
+            type="phone"
+            empty-text="-"
+          />
+          <template v-else>{{ item.val || '-' }}</template>
+        </span>
       </div>
     </div>
   </div>

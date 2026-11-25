@@ -1,13 +1,12 @@
 <script setup lang="ts">
 /**
- * 投标立项主信息表单区（任务卡 T-0030）
- * 对照旧前端 src/views/bid/Detail.vue:17-139 与 src/views/bid/Edit.vue:17-139
- * - 详情 / 修改两态由 readonly 切换（旧 isFormEdit 恒定值驱动）
- * - 字段集与旧逐字一致；招标人/项目名称/工程造价/开标时间/项目概况/招标公告链接为旧标注的
- *   important 字段（加粗），其中 6 个参与旧校验（见 useBidDetectionPure 的 BID_EDIT_FIELD_RULES）
- * - 项目类别「其他」附加输入（旧 :69-70 的 v-if="isOtherProject"）
+ * 投标立项主信息表单区
+ * - 详情 / 修改两态由 readonly 切换
+ * - 招标人/项目名称/工程造价/开标时间/项目概况/招标公告链接为重点加粗字段，参与 BID_EDIT_FIELD_RULES 校验
+ * - 项目类别选「其他」时展开附加输入
  */
 import { computed } from 'vue'
+import { openExternalUrl } from '@/core/platform'
 import type { BidFormModel } from '../types'
 import {
   formatDateText,
@@ -271,9 +270,11 @@ const linkableBiddingUrl = computed(() => isBiddingUrlLinkable(props.form.biddin
           <a
             v-if="linkableBiddingUrl"
             :href="props.form.biddingUrl"
-            target="_Blank"
+            target="_blank"
+            rel="noopener noreferrer"
             title="点击访问招标公告链接地址"
             class="bidding-url-link"
+            @click.prevent="openExternalUrl(props.form.biddingUrl)"
             >前往{{ props.form.biddingUrl }}</a
           >
         </div>

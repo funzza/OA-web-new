@@ -30,12 +30,10 @@ import {
   resolvePrimaryId
 } from '../composables/drpMaterialPure'
 import { ALLOWANCE_OPTIONS, GOODS_LEDGER_COLUMNS, type GoodsLedgerPageParams } from '../types'
-import { useAuthStore } from '@/stores/auth'
 import DrpGoodsTypeTreePanel from '../components/DrpGoodsTypeTreePanel.vue'
 import GoodsEditDialog from '../components/GoodsEditDialog.vue'
 import GoodsQrCodeDialog from '../components/GoodsQrCodeDialog.vue'
 
-const authStore = useAuthStore()
 const loading = ref(false)
 const treeLoading = ref(false)
 const treeData = ref<GoodsTypeNode[]>([])
@@ -185,11 +183,11 @@ onMounted(() => {
           <div class="filter-row">
             <div class="filter-item">
               <span class="filter-label">物资名称</span>
-              <el-input v-model="param.goodsName" style="width: 180px" @keyup.enter="onSearch" />
+              <el-input v-model="param.goodsName" class="filter-input" @keyup.enter="onSearch" />
             </div>
             <div class="filter-item">
               <span class="filter-label">余量查询</span>
-              <el-select v-model="param.allowance" style="width: 160px">
+              <el-select v-model="param.allowance" class="filter-select">
                 <el-option
                   v-for="item in ALLOWANCE_OPTIONS"
                   :key="item.value"
@@ -251,12 +249,7 @@ onMounted(() => {
       @confirm="onCheckConfirm"
     />
 
-    <GoodsQrCodeDialog
-      v-model="qrVisible"
-      :goods-id="qrGoodsId"
-      :goods-name="qrGoodsName"
-      :token="authStore.token"
-    />
+    <GoodsQrCodeDialog v-model="qrVisible" :goods-id="qrGoodsId" :goods-name="qrGoodsName" />
   </div>
 </template>
 
@@ -311,6 +304,16 @@ onMounted(() => {
   gap: 8px;
 }
 
+.filter-input {
+  width: 180px;
+  max-width: 100%;
+}
+
+.filter-select {
+  width: 160px;
+  max-width: 100%;
+}
+
 .table-pagination {
   display: flex;
   flex-wrap: wrap;
@@ -318,21 +321,5 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.qr-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 160px;
-}
-
-.qr-img {
-  max-width: 100%;
-}
-
-.qr-empty {
-  font-size: var(--font-size-small);
-  color: var(--muted);
 }
 </style>

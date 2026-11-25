@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * 付款信息表格（任务卡 T-0034）
- * 旧 TicketDetail.vue:223-312：勾选、10 列数据（项目名称链接）、操作列、分页。
+ * 付款信息表格
+ * 勾选、数据列（项目名称链接、付款账号只读脱敏 SEC-035）、操作列、分页。
  */
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { ConbookTakeItem } from '@/api/project/contract'
 import { TAKE_COLUMNS } from '../types'
 import { formatDateYmd } from '../composables/useProjectContractPure'
@@ -40,6 +41,16 @@ function emitEdit(row: unknown) {
 
 function emitDelete(row: unknown) {
   emit('delete', row as ConbookTakeItem)
+}
+
+/** 只读敏感列原始值取值（保持行契约收敛，严禁强转弱类型字典） */
+function sensitiveCellValue(
+  prop: keyof ConbookTakeItem,
+  row: unknown
+): string | number | null | undefined {
+  const item = row as ConbookTakeItem
+  const value = item[prop]
+  return typeof value === 'string' || typeof value === 'number' ? value : null
 }
 
 /** 单元格文本：T-0068 按行契约收敛后按 keyof 安全取值；付款时间按 yyyy-MM-dd 展示 */
@@ -79,6 +90,12 @@ function cellText(prop: keyof ConbookTakeItem, row: unknown): string {
         <span v-if="col.prop === 'projectName'" class="link-text" @click="emitOpenProject(row)">
           {{ row.projectName }}
         </span>
+        <OaSensitiveText
+          v-else-if="col.sensitiveType"
+          :value="sensitiveCellValue(col.prop, row)"
+          :type="col.sensitiveType"
+          empty-text=""
+        />
         <span v-else>{{ cellText(col.prop, row) }}</span>
       </template>
     </el-table-column>

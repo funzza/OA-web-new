@@ -1,15 +1,13 @@
 <script setup lang="ts">
 /**
- * 合同管理-左栏合同模板面板（T-0022：/crm/contract）
- * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
- * src/views/crm/contract_manage/Contract.vue:5-50（左卡片：工具栏 + 表格 + 分页；
- * 附件列回形针 + 点击下载，旧 :20-23 经 /dlfile/{filePath}?token=）
+ * 合同管理-左栏合同模板面板（/crm/contract）
+ * 附件列经免鉴权 /dlfile/{filePath} 地址配合平台外链桥接下载，零明文 token（SEC-004）。
  */
 import { ref } from 'vue'
 import { Plus, Delete, Check, Close } from '@element-plus/icons-vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { buildFileUrlByPath } from '@/api/file-url'
-import { useAuthStore } from '@/stores/auth'
+import { openExternalUrl } from '@/core/platform'
 import type { ContractTplItem } from '@/api/crm/hr'
 
 defineProps<{
@@ -36,19 +34,18 @@ const emit = defineEmits<{
   (e: 'pagination-change', params: { pageNo: number; pageSize: number }): void
 }>()
 
-let authStore: ReturnType<typeof useAuthStore> | null = null
-try {
-  authStore = useAuthStore()
-} catch {
-  // 容错未挂载 pinia 的隔离环境
-}
-
 const tableRef = ref<{ clearSelection: () => void } | null>(null)
 defineExpose({ tableRef })
 
-/** 附件下载地址（旧 Contract.vue:475-478 /dlfile/{filePath}?token=） */
+/** 合同模板附件公开下载地址（/dlfile/** 后端免鉴权，不拼接冗余 token，SEC-004） */
 function fileDownloadUrl(row: ContractTplItem): string {
-  return buildFileUrlByPath(row.filePath, authStore?.token ?? null)
+  return buildFileUrlByPath(row.filePath)
+}
+
+function handleOpenFile(row: ContractTplItem): void {
+  const url = fileDownloadUrl(row)
+  if (!url) return
+  void openExternalUrl(url)
 }
 </script>
 
@@ -115,7 +112,8 @@ function fileDownloadUrl(row: ContractTplItem): string {
             class="file-link"
             :href="fileDownloadUrl(row as ContractTplItem)"
             target="_blank"
-            rel="noopener"
+            rel="noopener noreferrer"
+            @click.prevent="handleOpenFile(row as ContractTplItem)"
           >
             {{ row.fileName }}
           </a>

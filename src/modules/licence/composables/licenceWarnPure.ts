@@ -20,27 +20,33 @@ export function createLicenceWarnForm(): LicenceWarnFormModel {
   return { seqId: '', inDays: '', outDays: '', days: '' }
 }
 
-/** 非负整数校验（旧 validator.js:54 positive 规则 + required；预警天数为非负整数） */
-export function isNonNegativeInteger(value: number | string): boolean {
+/**
+ * 非负整数输入校验（保留字符串兼容语义：支持输入框文本 '0' / '30' 等，
+ * 严禁并入严格 number 守卫 valueGuards.isNonNegativeInteger）
+ */
+export function isNonNegativeIntegerInput(value: number | string): boolean {
   if (value === '' || value === null || value === undefined) return false
   return /^\d+$/.test(String(value))
 }
 
-/** 预警表单校验（旧 BackWarnSet.vue:116-132 ruleTexts：不能为空且不可为负） */
+/** 兼容既有调用方与单测导入别名 */
+export const isNonNegativeInteger = isNonNegativeIntegerInput
+
+/** 预警表单校验（不能为空且不可为负） */
 export function validateLicenceWarnForm(form: LicenceWarnFormModel): LicenceFormCheckResult {
-  if (!isNonNegativeInteger(form.inDays)) {
+  if (!isNonNegativeIntegerInput(form.inDays)) {
     return {
       valid: false,
       message: '省内项目证照归还提前预警天数不能为空|省内项目证照归还提前预警天数不可为负'
     }
   }
-  if (!isNonNegativeInteger(form.outDays)) {
+  if (!isNonNegativeIntegerInput(form.outDays)) {
     return {
       valid: false,
       message: '省外项目证照归还提前预警天数不能为空|省外项目证照归还提前预警天数不可为负'
     }
   }
-  if (!isNonNegativeInteger(form.days)) {
+  if (!isNonNegativeIntegerInput(form.days)) {
     return {
       valid: false,
       message: '项目无关的证照归还提前预警天数不能为空|项目无关的证照归还提前预警天数不可为负'
@@ -50,16 +56,16 @@ export function validateLicenceWarnForm(form: LicenceWarnFormModel): LicenceForm
 }
 
 /**
- * 解析预警表单校验失败时的精确提示文案（修复 P1-8，对齐旧 validator.js:388,447 按失败规则下标取文案）：
+ * 解析预警表单校验失败时的精确提示文案：
  * 字段为空时取第 1 段「xxx不能为空」，字段非空但格式非法（负数/小数/字符）时取第 2 段「xxx不可为负」
  */
 export function resolveLicenceWarnErrorMessage(form: LicenceWarnFormModel): string {
   const check = validateLicenceWarnForm(form)
   if (check.valid) return ''
   const [emptyMsg, invalidMsg] = check.message.split('|')
-  const firstInvalidVal = !isNonNegativeInteger(form.inDays)
+  const firstInvalidVal = !isNonNegativeIntegerInput(form.inDays)
     ? form.inDays
-    : !isNonNegativeInteger(form.outDays)
+    : !isNonNegativeIntegerInput(form.outDays)
       ? form.outDays
       : form.days
   const isEmpty =

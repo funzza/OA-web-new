@@ -19,6 +19,7 @@ import type { TableInstance } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import {
   finishPaymentTaskApi,
   finishPaymentTaskBatchApi,
@@ -358,7 +359,9 @@ onMounted(() => {
       <el-descriptions v-if="currentRow" :column="1" border>
         <el-descriptions-item label="金额">{{ currentRow.totalAmount }} 元</el-descriptions-item>
         <el-descriptions-item label="收款人">{{ currentRow.accountOwner }}</el-descriptions-item>
-        <el-descriptions-item label="账户">{{ currentRow.accountNumber }}</el-descriptions-item>
+        <el-descriptions-item label="账户">
+          <OaSensitiveText :value="currentRow.accountNumber" type="bankCard" />
+        </el-descriptions-item>
         <el-descriptions-item label="开户行">{{ currentRow.depositBank }}</el-descriptions-item>
       </el-descriptions>
       <template #footer>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
  * 修改密码页面视图
- * 对照旧前端：src/views/system/user/ChangePwd.vue:1-188
  * 落实 LI-066：
  * 提交时完整校验必填、超50字符拦截、禁止000000、禁止同旧密码、满足复杂度正则、两次输入一致
  */
@@ -172,6 +171,7 @@ async function handleSubmit() {
   justify-content: center;
   align-items: center;
   min-height: calc(100vh - 140px);
+  min-height: calc(100dvh - 140px);
   padding: 20px 16px;
 }
 

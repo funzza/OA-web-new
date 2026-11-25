@@ -29,6 +29,11 @@ import GoodsQrCodeDialog from '@/modules/drp-material/components/GoodsQrCodeDial
 import type { BidDetectionFileItem } from '@/api/bid-detection'
 import { exportLabDetailApi } from '@/api/bid-detection'
 import { downloadAndSaveBlob } from '@/core/http'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../helpers/platformStubs'
 
 /** LI-109④：仅替换 downloadAndSaveBlob 以断言 Blob 鉴权导出调用契约，其余保持真实实现 */
 vi.mock('@/core/http', async (importOriginal) => {
@@ -43,17 +48,18 @@ vi.mock('@/core/http', async (importOriginal) => {
 })
 
 let container: HTMLDivElement
+let platformSpies: PlatformTestSpies
 
 beforeEach(() => {
   setActivePinia(createPinia())
   container = document.createElement('div')
   document.body.appendChild(container)
-  // 预览/下载均走 window.open，单测中屏蔽避免 jsdom 未实现导航
-  vi.spyOn(window, 'open').mockImplementation(() => null)
+  platformSpies = setupPlatformTestSpies()
 })
 
 afterEach(() => {
   container.remove()
+  resetPlatformAdaptersForTest()
   vi.restoreAllMocks()
 })
 
@@ -144,12 +150,12 @@ describe('T-0069 加固：DetectionAttachDialog 附件列表重置与空串边�
     await previewButton.trigger('click')
     await downloadButton.trigger('click')
     await flushPromises()
-    // pickIdValue 与 useBidFileActions 双重判空：空 fileId 严禁走 window.open
-    expect(window.open).not.toHaveBeenCalled()
+    // pickIdValue 与 useBidFileActions 双重判空：空 fileId 严禁调用平台预览/下载通道
+    expect(platformSpies.file.openProtectedFilePreview).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('正常附件：点击「预览」经在线预览通道打开新窗口（旧 detail.vue:165-168）', async () => {
+  it('正常附件：点击「预览」经平台 openProtectedFilePreview 通道打开（不拼明文 token）', async () => {
     const wrapper = mountDialog({
       modelValue: true,
       attaches: [{ fileId: 41, fileName: '检测报告.pdf' }]
@@ -158,8 +164,13 @@ describe('T-0069 加固：DetectionAttachDialog 附件列表重置与空串边�
 
     await wrapper.find('.file-item .el-button').trigger('click')
     await flushPromises()
-    expect(window.open).toHaveBeenCalledTimes(1)
-    expect(String(vi.mocked(window.open).mock.calls[0]?.[0])).toContain('/onlinePreview?fileId=41')
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 41,
+      mode: 'preview',
+      staffId: null,
+      entId: null
+    })
     wrapper.unmount()
   })
 })
@@ -182,16 +193,19 @@ describe('LI-109④：检测报告明细表导出走带鉴权头的 Blob 下载'
 describe('T-0058 DEFECT-04：GoodsQrCodeDialog 二维码预览弹窗确认键关闭', () => {
   it('展示二维码图片，点「关闭」关闭弹窗', async () => {
     const wrapper = mount(GoodsQrCodeDialog, {
-      props: { modelValue: true, goodsId: 88, goodsName: '办公椅', token: 'stub-token' },
+      props: { modelValue: true, goodsId: 88, goodsName: '办公椅' },
       attachTo: container,
       // T-0066：OaDialog 已按内联弹窗清零硬指标改默认 teleport，以桩关闭传送保持 wrapper 树断言口径
       global: { plugins: [ElementPlus], stubs: { teleport: true } }
     })
     await flushPromises()
 
-    // 二维码地址经 buildFileUrlByPath 构造（token 由调用方显式注入）
-    expect(wrapper.find('.qr-img').exists()).toBe(true)
-    expect(wrapper.find('.qr-img').attributes('src')).toContain('/imgGoods/88.jpg')
+    // 二维码地址经 buildFileUrlByPath 构造，不再拼接明文 token（SEC-005）
+    const qrImg = wrapper.find('.qr-img')
+    expect(qrImg.exists()).toBe(true)
+    const src = qrImg.attributes('src') ?? ''
+    expect(src).toContain('/imgGoods/88.jpg')
+    expect(src).not.toContain('token=')
 
     await wrapper.find('.confirm-btn').trigger('click')
     await flushPromises()
@@ -204,7 +218,7 @@ describe('T-0058 DEFECT-04：GoodsQrCodeDialog 二维码预览弹窗确认键关
 
   it('缺 goodsId 时展示「暂无二维码」且确认键同样可关闭', async () => {
     const wrapper = mount(GoodsQrCodeDialog, {
-      props: { modelValue: true, goodsId: '', goodsName: '未知物资', token: null },
+      props: { modelValue: true, goodsId: '', goodsName: '未知物资' },
       attachTo: container,
       // T-0066：OaDialog 已按内联弹窗清零硬指标改默认 teleport，以桩关闭传送保持 wrapper 树断言口径
       global: { plugins: [ElementPlus], stubs: { teleport: true } }

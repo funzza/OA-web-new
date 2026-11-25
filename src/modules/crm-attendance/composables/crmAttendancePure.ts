@@ -466,13 +466,8 @@ export function clampPageNo(pageNo: number, pages?: number): number {
   return Math.floor(pageNo)
 }
 
-/** 页码跳转可用性判定（旧 isGoOk 语义：1 <= toPage <= pages） */
-export function isPageJumpOk(toPage: number | string, pages?: number): boolean {
-  const target = Number(toPage)
-  if (!Number.isFinite(target) || target < 1) return false
-  if (!pages || pages <= 0) return false
-  return target <= pages
-}
+/** 页码跳转可用性判定（复用公共守卫：1 <= toPage <= pages） */
+export { isPageJumpOk } from '@/core/utils/dateFormat'
 
 /**
  * 构建假期类型名称映射表（旧 MyVacation.vue:531-537 getHolidayTypeList）

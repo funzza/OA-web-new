@@ -5,11 +5,13 @@
  * projectContractDetailArchive.dialogs.spec.ts。全部接口经 vi.spyOn mock，不依赖真实后端（D19）。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory, type Router } from 'vue-router'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
+import { sessionTempStorage } from '@/core/platform'
+import { resetPlatformAdaptersForTest } from '../../../helpers/platformStubs'
 import * as contractApi from '@/api/project/contract'
 import * as buildApi from '@/api/project/build'
 import { projectContractRoutes } from '@/modules/project-contract/routes'
@@ -55,7 +57,7 @@ function columnIndexOf<T>(wrapper: VueWrapper<T>, headerText: string): number {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  sessionStorage.removeItem('state')
+  sessionTempStorage.removeItem('state')
   vi.spyOn(buildApi, 'pageBuildProjectApi').mockResolvedValue({
     pageInfo: page([
       {
@@ -67,6 +69,10 @@ beforeEach(() => {
     ]),
     sumBidPrice: '100'
   })
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 /* ===================== 合同归档：视图 + 状态页签 + 表格列 ===================== */
@@ -100,7 +106,7 @@ describe('合同归档视图与状态页签', () => {
     wrapper.unmount()
   })
 
-  it('归档视图默认加载、渲染关键列，切换页签重查并写 sessionStorage', async () => {
+  it('归档视图默认加载、渲染关键列，切换页签重查并写 sessionTempStorage', async () => {
     const wrapper = await mountView(ProjectContractArchiveView, '/project/ContractArchive')
     expect(contractApi.pageContractArchiveApi).toHaveBeenCalledWith({
       state: 0,
@@ -114,7 +120,7 @@ describe('合同归档视图与状态页签', () => {
     await findButton(wrapper, '未备案')?.trigger('click')
     await flushPromises()
     expect(spy).toHaveBeenCalledWith(expect.objectContaining({ state: 1, pageNo: 1 }))
-    expect(sessionStorage.getItem('state')).toBe('1')
+    expect(sessionTempStorage.getItem('state')).toBe('1')
     wrapper.unmount()
   })
 })
@@ -176,6 +182,25 @@ describe('付款信息表格：列 + 日期 + 空串金额防御', () => {
       columnIndexOf(wrapper, '付款金额')
     ]
     expect(amountCell.text().trim()).toBe('')
+    wrapper.unmount()
+  })
+
+  it('T-0086 SEC-035：付款账号列默认脱敏展示，点击显隐键可切换明文', async () => {
+    const wrapper = mount(TakeTable, {
+      props: {
+        list: [{ takeId: 1, payAccount: '6222021234567890123', payee: '甲公司' }],
+        total: 1
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+    const accountCell = wrapper.find('tbody .el-table__row').findAll('.el-table__cell')[
+      columnIndexOf(wrapper, '付款账号')
+    ]
+    expect(accountCell.text()).toContain('6222***********0123')
+    expect(accountCell.text()).not.toContain('6222021234567890123')
+    await accountCell.find('.oa-sensitive-toggle').trigger('click')
+    expect(accountCell.text()).toContain('6222021234567890123')
     wrapper.unmount()
   })
 })

@@ -24,6 +24,12 @@ import { projectCoreRoutes } from '@/modules/project-core/routes'
 import ProjectListTable from '@/modules/project-core/components/list/ProjectListTable.vue'
 import ProjectDetailView from '@/modules/project-core/views/ProjectDetailView.vue'
 import ProjectEditView from '@/modules/project-core/views/ProjectEditView.vue'
+import ProjectPersonTable from '@/modules/project-core/components/form/ProjectPersonTable.vue'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
+} from '../../../helpers/platformStubs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 function findProjectRoot(start: string): string {
@@ -67,15 +73,19 @@ function createTestRouter(initial: string): Router {
   return router
 }
 
+let platformSpies: PlatformTestSpies
+
 beforeEach(() => {
   setActivePinia(createPinia())
   installAdapter()
+  platformSpies = setupPlatformTestSpies()
   vi.spyOn(dictApi, 'getCustomDictValByKeyCodeApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listProvinceApi').mockResolvedValue([])
   vi.spyOn(areaApi, 'listSubAreaApi').mockResolvedValue([])
 })
 
 afterEach(() => {
+  resetPlatformAdaptersForTest()
   vi.restoreAllMocks()
 })
 
@@ -147,8 +157,8 @@ describe('W3-06 project-core P1-2 / P1-4 / P1-5 静态与组件契约回归', ()
   })
 })
 
-describe('W3-06 project-core P2-3 顶部返回按钮', () => {
-  it('ProjectDetailView 顶部渲染返回次按钮，有历史栈时调用 router.back()', async () => {
+describe('W3-06 project-core P2-3 顶部返回按钮（平台 navigateBack 收口）', () => {
+  it('ProjectDetailView 顶部渲染返回次按钮，点击经 navigateBack 回退并携带项目列表兜底', async () => {
     vi.spyOn(projectCoreApi, 'getProjectApi').mockResolvedValue({
       projectBase: { projectId: '1001', projectName: '返回测试项目' },
       projectManagePersons: [],
@@ -168,9 +178,6 @@ describe('W3-06 project-core P2-3 顶部返回按钮', () => {
     })
     const router = createTestRouter('/project/detail?projectId=1001&isScan=1')
     await router.isReady()
-    const backSpy = vi.spyOn(router, 'back').mockImplementation(() => {})
-    const pushSpy = vi.spyOn(router, 'push')
-    const historyLengthSpy = vi.spyOn(window.history, 'length', 'get').mockReturnValue(2)
 
     const wrapper = mount(ProjectDetailView, {
       global: { plugins: [ElementPlus, router], directives: { permission: permissionDirective } }
@@ -180,19 +187,18 @@ describe('W3-06 project-core P2-3 顶部返回按钮', () => {
     const backBtn = wrapper.findAll('.detail-actions button').find((btn) => btn.text() === '返回')
     expect(backBtn, 'ProjectDetailView 顶部缺少返回按钮').toBeTruthy()
     await backBtn!.trigger('click')
-    expect(backSpy).toHaveBeenCalledTimes(1)
-
-    historyLengthSpy.mockReturnValue(1)
-    await backBtn!.trigger('click')
-    expect(pushSpy).toHaveBeenCalledWith({ path: '/project/index', query: { type: '1' } })
+    await flushPromises()
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledTimes(1)
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(router, {
+      path: '/project/index',
+      query: { type: '1' }
+    })
     wrapper.unmount()
   })
 
-  it('ProjectEditView 顶部渲染返回次按钮，无历史栈时兜底跳转项目列表', async () => {
+  it('ProjectEditView 顶部渲染返回次按钮，点击经 navigateBack 回退并携带项目列表兜底', async () => {
     const router = createTestRouter('/project/edit')
     await router.isReady()
-    const pushSpy = vi.spyOn(router, 'push')
-    vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
 
     const wrapper = mount(ProjectEditView, {
       global: { plugins: [ElementPlus, router], directives: { permission: permissionDirective } }
@@ -204,7 +210,64 @@ describe('W3-06 project-core P2-3 顶部返回按钮', () => {
       .find((btn) => btn.text() === '返回')
     expect(backBtn, 'ProjectEditView 顶部缺少返回按钮').toBeTruthy()
     await backBtn!.trigger('click')
-    expect(pushSpy).toHaveBeenCalledWith({ path: '/project/index', query: { type: '1' } })
+    await flushPromises()
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledTimes(1)
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(router, {
+      path: '/project/index',
+      query: { type: '1' }
+    })
+    wrapper.unmount()
+  })
+})
+
+describe('T-0086 SEC-036：ProjectPersonTable 只读 PII 脱敏与编辑态原值保护', () => {
+  const sampleRows = [
+    {
+      personName: '张工',
+      relaPhone: '13912345678',
+      inTime: '2026-01-01',
+      outTime: '',
+      receivableSalary: '18000',
+      finalSalary: '16500',
+      salary: '16500'
+    }
+  ]
+
+  it('只读态默认脱敏手机号与三类薪资，点击显隐键可切换明文', async () => {
+    const wrapper = mount(ProjectPersonTable, {
+      props: { modelValue: sampleRows, readonly: true },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+    const text = wrapper.text()
+    expect(text).toContain('139****5678')
+    expect(text).not.toContain('13912345678')
+    expect(text).toContain('****')
+    expect(text).not.toContain('18000')
+    expect(text).not.toContain('16500')
+
+    const toggles = wrapper.findAll('.oa-sensitive-toggle')
+    expect(toggles).toHaveLength(4)
+    await toggles[0].trigger('click')
+    expect(wrapper.text()).toContain('13912345678')
+    await toggles[1].trigger('click')
+    expect(wrapper.text()).toContain('18000')
+    wrapper.unmount()
+  })
+
+  it('编辑态维持原值 v-model 直绑，严禁注入任何脱敏掩码', async () => {
+    const wrapper = mount(ProjectPersonTable, {
+      props: { modelValue: sampleRows, readonly: false },
+      global: { plugins: [ElementPlus] }
+    })
+    await flushPromises()
+    expect(wrapper.findAll('.oa-sensitive-text')).toHaveLength(0)
+    const values = wrapper
+      .findAll('input')
+      .map((input) => (input.element as HTMLInputElement).value)
+    expect(values).toContain('13912345678')
+    expect(values).toContain('18000')
+    expect(values).toContain('16500')
     wrapper.unmount()
   })
 })

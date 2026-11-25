@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
@@ -17,7 +17,10 @@ import {
   createOaEmptyResultMock,
   installObjectUrlMock,
   mockElMessage,
-  mockElMessageBoxConfirm
+  mockElMessageBoxConfirm,
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
 } from '../../../helpers'
 import InfoListView from '@/modules/info/views/InfoListView.vue'
 import InfoManageView from '@/modules/info/views/InfoManageView.vue'
@@ -299,6 +302,16 @@ beforeEach(() => {
   ])
   mockElMessage()
   mockElMessageBoxConfirm('confirm')
+})
+
+let platformSpies: PlatformTestSpies
+
+beforeEach(() => {
+  platformSpies = setupPlatformTestSpies()
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 describe('T-0020 视图单测：信息列表（InfoListView）', () => {
@@ -936,7 +949,7 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     wrapper.unmount()
   })
 
-  it('顶部「返回」按钮支持回退上一页或无历史时回退对应列表（W3-05 P2-1）', async () => {
+  it('顶部「返回」按钮经平台 navigateBack 按模式传对应回退路径（W3-05 P2-1 / T-0086）', async () => {
     routeQuery.wfInstId = '201'
     const wrapper = mount(InfoDetailView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
@@ -944,9 +957,28 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     await flushPromises()
 
     await clickButtonByText(wrapper, '返回')
-    expect(
-      routerBackMock.mock.calls.length + routerPushMock.mock.calls.length
-    ).toBeGreaterThanOrEqual(1)
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      expect.anything(),
+      '/info/index'
+    )
+
+    delete routeQuery.wfInstId
+    routeQuery.infoModId = '401'
+    await flushPromises()
+    await clickButtonByText(wrapper, '返回')
+    expect(platformSpies.navigation.navigateBack).toHaveBeenLastCalledWith(
+      expect.anything(),
+      '/info/mod'
+    )
+
+    delete routeQuery.infoModId
+    routeQuery.msgId = '301'
+    await flushPromises()
+    await clickButtonByText(wrapper, '返回')
+    expect(platformSpies.navigation.navigateBack).toHaveBeenLastCalledWith(
+      expect.anything(),
+      '/info/commmanage'
+    )
     wrapper.unmount()
   })
 })
@@ -1089,9 +1121,10 @@ describe('T-0020 视图单测：信息修改（InfoUpdateView，LI-087）', () =
     expect(wrapper.findAll('.readonly-field')).toHaveLength(2)
 
     await clickButtonByText(wrapper, '返回')
-    expect(
-      routerBackMock.mock.calls.length + routerPushMock.mock.calls.length
-    ).toBeGreaterThanOrEqual(1)
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      expect.anything(),
+      '/info/manage'
+    )
     wrapper.unmount()
   })
 })

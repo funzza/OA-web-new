@@ -1,20 +1,20 @@
 <script setup lang="ts">
 /**
  * 三合一信息详情视图（任务卡 T-0020，/info/detail）
- * 对照旧前端：src/views/info/detail/Index.vue:1-71（三个模式区块）、:86-144（计算与加载）
- * LI-087 落实：旧代码仅监听 msgId（:96-103）导致 wfInstId / infoModId 变化不刷新，
+ * LI-087 落实：旧实现仅监听 msgId 导致 wfInstId / infoModId 变化不刷新，
  * 新实现监听 route.query.wfInstId / infoModId / msgId 任一变化即重新加载
  * LI-034 落实：正文只读统一走纯 HTML 渲染 + Quill 兼容样式（不复刻旧 Quill :readonly 失效缺陷）
  * T-0062 落实：
- * - 三处富文本正文统一接入 sanitizeHtml 净化后再渲染（旧 :18,:34,:58 裸 v-html，XSS 面收敛）
+ * - 三处富文本正文统一接入 sanitizeHtml 净化后再渲染（收敛裸 v-html 的 XSS 面）
  * - init() 入口先全量重置三个模式的详情数据，修复 route.query 跨模式切换时
- *   旧模式标题/正文/附件残留在 DOM 的缺陷（旧 :115-144 仅覆盖当前模式分支）
+ *   旧模式标题/正文/附件残留在 DOM 的缺陷
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
+import { navigateBack } from '@/core/platform'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { UploadedFileItem } from '@/api/file'
 import {
@@ -39,14 +39,10 @@ const route = useRoute()
 const router = useRouter()
 
 /** 返回上一页；无历史记录时按当前模式回退对应列表页 */
-function handleGoBack() {
-  if (typeof window !== 'undefined' && window.history.length <= 1) {
-    const fallbackPath =
-      mode.value === 'mod' ? '/info/mod' : mode.value === 'msg' ? '/info/commmanage' : '/info/index'
-    void router.push({ path: fallbackPath })
-    return
-  }
-  router.back()
+async function handleGoBack() {
+  const fallbackPath =
+    mode.value === 'mod' ? '/info/mod' : mode.value === 'msg' ? '/info/commmanage' : '/info/index'
+  await navigateBack(router, fallbackPath)
 }
 
 const detailRootRef = ref<HTMLElement | null>(null)
@@ -56,19 +52,19 @@ const infoDetail = ref<InfoDetailData>({})
 const modDetail = ref<InfoModItem>({})
 const msgDetail = ref<MsgDetailItem>({})
 
-/** 信息详情的正文与附件（旧 :18 与 :20-29） */
+/** 信息详情的正文与附件 */
 const infoBody = computed(() => infoDetail.value?.info?.infoDetail || '')
 const infoAttachments = computed<UploadedFileItem[]>(() =>
   Array.isArray(infoDetail.value?.fileInfos) ? infoDetail.value.fileInfos : []
 )
 
-/** 模板详情的正文与附件（旧 :34 与 :36-45） */
+/** 模板详情的正文与附件 */
 const modBody = computed(() => modDetail.value?.infoDetail || '')
 const modAttachments = computed<UploadedFileItem[]>(() =>
   Array.isArray(modDetail.value?.attachs) ? modDetail.value.attachs : []
 )
 
-/** 寻呼详情的正文与附件（旧 :58 与 :60-69） */
+/** 寻呼详情的正文与附件 */
 const msgBody = computed(() => msgDetail.value?.msgDetail || '')
 const msgAttachments = computed<UploadedFileItem[]>(() =>
   Array.isArray(msgDetail.value?.attachs) ? msgDetail.value.attachs : []

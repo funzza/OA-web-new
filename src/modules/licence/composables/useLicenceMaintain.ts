@@ -25,7 +25,7 @@ import type {
 } from '@/api/licence'
 import type { PageResult } from '@/types/api'
 import { LICENCE_MAINTAIN_ALL_FIELDS } from '../types'
-import type { LicenceHolderSummaryModel } from '../types'
+import type { LicenceHolderSummaryModel, LicenceStaticFieldModel } from '../types'
 import {
   buildLicencePageQuery,
   buildUpdateHolderPayload,
@@ -76,10 +76,12 @@ export function useLicenceMaintain() {
    * 个人证照列表列（旧 computedFields）
    * 修复 P0-4：过滤掉首项 { key: 'licenceId', label: '勾选' }（旧 b-table 复选框插槽占位），避免与 el-table selection 列重复渲染出裸主键列
    */
-  const personalListFields = computed(() =>
+  const personalListFields = computed<LicenceStaticFieldModel[]>(() =>
     LICENCE_MAINTAIN_ALL_FIELDS.filter(
       (field) => field.key !== 'licenceId' && (isShowDetails.value || !field.isDetail)
-    ).map(({ key, label }) => ({ key, label }))
+    ).map(({ key, label, sensitiveType }) =>
+      sensitiveType ? { key, label, sensitiveType } : { key, label }
+    )
   )
 
   /* ---------------- 持证人编辑态管理 ---------------- */

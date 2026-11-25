@@ -12,7 +12,7 @@ import {
 } from '@/api/licence'
 import type { LicenceInfoItem, LicencePageQueryParams } from '@/api/licence'
 import type { PageResult } from '@/types/api'
-import { LICENCE_SEARCH_ALL_FIELDS } from '../types'
+import { LICENCE_SEARCH_ALL_FIELDS, type LicenceStaticFieldModel } from '../types'
 import { buildLicencePageQuery, createLicencePageQuery } from './licencePure'
 import { useLicenceCateTree } from './useLicenceCateTree'
 import { useLicenceHolderView } from './useLicenceHolderView'
@@ -54,11 +54,13 @@ export function useLicenceSearch() {
   const showHolderView = computed(() => licenceType.value === 2 && isHolderViewType.value)
 
   /** 个人证照列表列（旧 computedFields：isShowDetails 控制详情列显隐） */
-  const personalListFields = computed(() => {
+  const personalListFields = computed<LicenceStaticFieldModel[]>(() => {
     const filtered = LICENCE_SEARCH_ALL_FIELDS.filter(
       (field) => isShowDetails.value || !field.isDetail
     )
-    return filtered.map(({ key, label }) => ({ key, label }))
+    return filtered.map(({ key, label, sensitiveType }) =>
+      sensitiveType ? { key, label, sensitiveType } : { key, label }
+    )
   })
 
   /* ---------------- 数据加载 ---------------- */

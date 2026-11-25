@@ -10,6 +10,7 @@
  * - Account.vue:725-774（万元五位数提示）
  */
 
+import { formatDateSafe as formatCoreDateSafe, toDateInputValue } from '@/core/utils/dateFormat'
 import type {
   GoodsPurDetailRow,
   InvoiceDetailRow,
@@ -18,6 +19,8 @@ import type {
   LedgerAttachEntry,
   LedgerAttachFile
 } from '@/api/project/ledgerTypes'
+
+export { toDateInputValue }
 import type { LedgerAttachRow } from '../types'
 import type {
   AccountFormModel,
@@ -43,32 +46,9 @@ const INVALID_TIP = '信息有误，请检查。'
 /** 旧 validator.js:54 positive 正则（原样保留，含 ^ 与 $ 分局锚定的历史写法） */
 const LEGACY_POSITIVE_REG = /^([1-9]\d*(\.\d*[1-9])?)|(0\.\d*[1-9])$/
 
-/** 补零 */
-function pad2(value: number): string {
-  return value < 10 ? `0${value}` : String(value)
-}
-
-/** 把入参安全转为 Date（无法解析返回 null） */
-function toDate(value: unknown): Date | null {
-  if (value === null || value === undefined || value === '') return null
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value
-  }
-  if (typeof value === 'number') {
-    const date = new Date(value > 1e11 ? value : value * 1000)
-    return Number.isNaN(date.getTime()) ? null : date
-  }
-  const text = String(value).trim()
-  if (/^\d{13}$/.test(text)) return new Date(Number(text))
-  if (/^\d{10}$/.test(text)) return new Date(Number(text) * 1000)
-  if (!text) return null
-  const date = new Date(text.replace(/-/g, '/').replace(/T|Z/g, ' ').trim())
-  return Number.isNaN(date.getTime()) ? null : date
-}
-
 /**
  * 时间转毫秒时间戳（提交侧）
- * 旧 util.js:172-175 formatTimeStamp 原样语义：空值返回 ''，否则 new Date(value).getTime()
+ * 空值返回 ''，否则 new Date(value).getTime()
  * （注意：旧版对 'yyyy-MM-dd' 按 UTC 解析，东八区存在偏移，此处按契约零改动原样保留）
  */
 export function toLegacyTimestamp(value: unknown): number | string {
@@ -82,39 +62,23 @@ export function toLegacyTimestamp(value: unknown): number | string {
 }
 
 /**
- * 日期值安全格式化为展示字符串（展示侧）
+ * 日期值安全格式化为展示字符串（展示侧，统一收口至 @/core/utils/dateFormat）
  * 兼容 '' / null / Date / 13 位毫秒（串或数字）/ 10 位秒 / 'yyyy-MM-dd[ HH:mm:ss]' 字符串
- * T-0068 缺陷 2：新增 'YYYY-MM-DD HH:mm:ss' 分支（法务开庭时间，旧版截断为
+ * T-0068 缺陷 2：支持 'YYYY-MM-DD HH:mm:ss' 分支（法务开庭时间，避免截断为
  * 'YYYY-MM-DD' 与后端 @JsonFormat 及 el-date-picker value-format 失配）
  */
 export function formatDateSafe(value: unknown, pattern: DatePattern = 'YYYY-MM-DD'): string {
-  const date = toDate(value)
-  if (!date) return ''
-  if (pattern === 'YYYY-MM') {
-    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`
-  }
-  const dateText = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-  if (pattern === 'YYYY-MM-DD HH:mm:ss') {
-    return `${dateText} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`
-  }
-  return dateText
+  return formatCoreDateSafe(value, pattern)
 }
 
-/** 把后端/本地日期值转换为 el-date-picker（value-format="YYYY-MM-DD"）可识别的输入值 */
-export function toDateInputValue(value: unknown): string {
-  return formatDateSafe(value, 'YYYY-MM-DD')
-}
-
-/** 当天日期输入值（旧 util.getNowDate()，本地时区 yyyy-MM-dd） */
+/** 当天日期输入值（本地时区 yyyy-MM-dd） */
 export function todayDateInput(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+  return formatCoreDateSafe(new Date(), 'YYYY-MM-DD')
 }
 
-/** 当前年月（旧 util.getNowYearMonth()，本地时区 yyyy-MM） */
+/** 当前年月（本地时区 yyyy-MM） */
 export function currentYearMonth(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}`
+  return formatCoreDateSafe(new Date(), 'YYYY-MM')
 }
 
 /** 旧 validator.js:474-476 isEmpty（0 与非空字符串均为非空） */

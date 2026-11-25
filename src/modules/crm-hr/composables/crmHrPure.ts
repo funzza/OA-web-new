@@ -1,13 +1,12 @@
 /**
- * 人事档案域纯函数（T-0022）
+ * 人事档案域纯函数
  * 全部为无副作用纯函数，供各页面/composable/弹窗复用并便于单测。
- * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
- * - src/common/js/utils/util.js:172-175（formatTimeStamp）、:143-166（formatTime）
- * - src/common/js/utils/util.js:640-701（idCardVerification）
- * - src/common/js/utils/util.js:594-627（checkBatchOption）
- * - src/filter/time-filter.js:46-85（dateFormat 过滤器）
  */
 
+import {
+  formatDateSafe as formatCoreDateSafe,
+  toDateInputValue as toCoreDateInputValue
+} from '@/core/utils/dateFormat'
 import { STAFF_CONTRACT_TYPE_LABEL_MAP } from '../types'
 
 /** 日期展示支持的模式 */
@@ -61,65 +60,21 @@ export function validateDateRange(start: unknown, end: unknown): { isOk: boolean
   return { isOk: true, error: '' }
 }
 
-/** 补零 */
-function pad2(value: number): string {
-  return value < 10 ? `0${value}` : String(value)
-}
-
 /**
  * 把日期值转换为 el-date-picker（value-format="YYYY-MM-DD"）可识别的输入值
- * 兼容 '' / null / 'yyyy-MM-dd HH:mm:ss' 字符串 / 'yyyy-MM-dd' / 毫秒串或数字
+ * 复用公共层 @/core/utils/dateFormat，兼容 '' / null / 'yyyy-MM-dd HH:mm:ss' / 'yyyy-MM-dd' / 毫秒串或数字
  */
 export function toDateInputValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') {
-    return ''
-  }
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
-    return value.trim()
-  }
-  return formatDateSafe(value, 'YYYY-MM-DD')
+  return toCoreDateInputValue(value)
 }
 
 /**
  * 把后端/本地日期值安全格式化为展示字符串（展示侧）
- * 兼容：'' / null / undefined → ''；13 位毫秒串或数字；10 位秒级；'yyyy-MM-dd HH:mm:ss' 与 'yyyy-MM-dd' 字符串
- * （旧 dateFormat 过滤器只接受字符串，数字入参会抛错，此处统一兼容）
+ * 复用公共层 @/core/utils/dateFormat，兼容 '' / null / undefined → ''、13 位毫秒串或数字、
+ * 10 位秒级、'yyyy-MM-dd HH:mm:ss' 与 'yyyy-MM-dd' 字符串（旧过滤器只接受字符串、数字入参会抛错，此处统一兼容）
  */
 export function formatDateSafe(value: unknown, pattern: DatePattern = 'YYYY-MM-DD'): string {
-  if (value === null || value === undefined || value === '') {
-    return ''
-  }
-
-  let date: Date | null = null
-  if (value instanceof Date) {
-    date = value
-  } else if (typeof value === 'number') {
-    date = new Date(value > 1e11 ? value : value * 1000)
-  } else {
-    const text = String(value).trim()
-    if (/^\d{13}$/.test(text)) {
-      date = new Date(Number(text))
-    } else if (/^\d{10}$/.test(text)) {
-      date = new Date(Number(text) * 1000)
-    } else if (text) {
-      date = new Date(text.replace(/-/g, '/').replace(/T|Z/g, ' ').trim())
-    }
-  }
-
-  if (!date || Number.isNaN(date.getTime())) {
-    return ''
-  }
-
-  const year = date.getFullYear()
-  const month = date.getMonth() + 1
-  const day = date.getDate()
-  if (pattern === 'MM') {
-    return pad2(month)
-  }
-  if (pattern === 'YYYY-MM') {
-    return `${year}-${pad2(month)}`
-  }
-  return `${year}-${pad2(month)}-${pad2(day)}`
+  return formatCoreDateSafe(value, pattern)
 }
 
 /** 身份证校验位映射（旧 util.js:685-699） */

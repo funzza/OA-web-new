@@ -10,6 +10,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import { toDateInputValue } from '@/core/utils/dateFormat'
 import type { AdminVegetablesItem } from '@/api/administrator'
 import { saveVegetablesApi, updateVegetablesApi } from '@/api/administrator'
 import {
@@ -63,6 +64,7 @@ watch(
       form.vegetablesName1 = row.vegetablesName1 ?? ''
       form.vegetablesName2 = row.vegetablesName2 ?? ''
       form.vegetablesName3 = row.vegetablesName3 ?? ''
+      // 后端日期序列化为 'yyyy-MM-dd HH:mm:ss'（WebMvcConfigurer.java:102），经公共 toDateInputValue 归一为 'YYYY-MM-DD'
       form.vegetablesDate = toDateInputValue(row.vegetablesDate)
       form.remark = row.remark ?? ''
     }
@@ -71,19 +73,7 @@ watch(
 )
 
 /**
- * 行日期值转 el-date-picker 输入值：'2026-01-05 00:00:00' → '2026-01-05'
- * 后端日期序列化为 'yyyy-MM-dd HH:mm:ss'（WebMvcConfigurer.java:102），取前 10 位即可
- */
-function toDateInputValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return ''
-  const text = String(value)
-  const ymd = /^(\d{4}-\d{2}-\d{2})/.exec(text)
-  return ymd ? ymd[1] : ''
-}
-
-/**
- * 提交：纯函数校验通过 → 按主键走 update/save → 成功后才关闭弹窗并刷新列表
- * 对照旧 vegetableEdit.vue:261-284（旧版无任何校验直接提交）
+ * 提交：纯函数校验通过（旧版无任何校验直接提交）→ 按主键走 update/save → 成功后才关闭弹窗并刷新列表
  */
 async function handleSubmit() {
   const check = validateVegetableForm(form)

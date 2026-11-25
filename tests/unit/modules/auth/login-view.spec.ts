@@ -1,6 +1,6 @@
 import { defineComponent, h, type PropType } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { StaffPartTimeJob } from '@/api'
 import { swStorage } from '@/core/storage'
@@ -10,7 +10,10 @@ import {
   createMockLoginTokenData,
   createMockNavData,
   createMockUserInfo,
-  mockElMessage
+  mockElMessage,
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
 } from '../../../helpers'
 
 interface LoginFormState {
@@ -78,15 +81,22 @@ const stubs = {
 }
 
 describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
+  let platformSpies: PlatformTestSpies
+
   beforeEach(() => {
     setActivePinia(createPinia())
     swStorage.clearOwnPrefix()
     pushMock.mockClear()
     mockElMessage()
+    platformSpies = setupPlatformTestSpies()
     for (const key of Object.keys(routeQuery)) delete routeQuery[key]
   })
 
-  it('记住账号：勾选后提交时写入 rememberStatus=accepted 与 loginCode', async () => {
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
+  })
+
+  it('记住账号：勾选后提交时写入 rememberStatus=accepted 与 loginCode，并经平台适配器同步标题', async () => {
     const authStore = useAuthStore()
     vi.spyOn(authStore, 'login').mockResolvedValue({
       isPartTimeJob: false,
@@ -106,6 +116,7 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
 
     expect(swStorage.get('rememberStatus')).toBe('accepted')
     expect(swStorage.get('loginCode')).toBe('zhangsan')
+    expect(platformSpies.navigation.setPageTitle).toHaveBeenCalledWith('宏发OA协同平台')
   })
 
   it('取消记住账号：写入 not_accepted 并删除已保存的 loginCode', async () => {

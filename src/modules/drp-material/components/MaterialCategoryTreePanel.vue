@@ -289,7 +289,7 @@ defineExpose({ reload: loadTree })
       <el-input
         v-if="showSelectButton"
         v-model="searchWord"
-        style="width: 160px"
+        class="search-input"
         placeholder="材料类别"
         @keyup.enter="onSearch"
       />
@@ -341,6 +341,11 @@ defineExpose({ reload: loadTree })
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.search-input {
+  width: 160px;
+  max-width: 100%;
 }
 
 .panel-body {

@@ -30,6 +30,10 @@ import BidDetailView from '@/modules/bid-detection/views/BidDetailView.vue'
 import DetectionListView from '@/modules/bid-detection/views/DetectionListView.vue'
 import BidProjectFormSection from '@/modules/bid-detection/components/BidProjectFormSection.vue'
 import { createBidFormModel } from '@/modules/bid-detection/types'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../helpers/platformStubs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 function findProjectRoot(start: string): string {
@@ -361,5 +365,31 @@ describe('W3-06 分片 D：P2-1 / P2-2 表单占位、只读表面、蓝链与�
     const manageSource = fs.readFileSync(path.join(MODULE_ROOT, 'views/BidManageView.vue'), 'utf-8')
     expect(manageSource).toContain('label="登记时间" width="130"')
     wrapper.unmount()
+  })
+
+  it('T-0086 SEC-016：BidProjectFormSection 外链带 target="_blank" rel="noopener noreferrer" 且经 openExternalUrl 打开', async () => {
+    const spies = setupPlatformTestSpies()
+    const wrapper = mount(BidProjectFormSection, {
+      props: {
+        form: { ...createBidFormModel(), biddingUrl: 'https://www.example.com/bid' },
+        tenderMethodOptions: [],
+        projectCateOptions: [],
+        provinceOptions: [],
+        cityOptions: [],
+        readonly: true,
+        isOtherProject: false,
+        otherProjectCate: ''
+      },
+      global: { plugins: [ElementPlus] }
+    })
+    const link = wrapper.find('.bidding-url-link')
+    expect(link.exists()).toBe(true)
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toBe('noopener noreferrer')
+    await link.trigger('click')
+    await flushPromises()
+    expect(spies.navigation.openExternalUrl).toHaveBeenCalledWith('https://www.example.com/bid')
+    wrapper.unmount()
+    resetPlatformAdaptersForTest()
   })
 })

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
- * 合同归档（T-0034，/project/ContractArchive）
- * 对照旧 src/views/project/ContractArchive.vue（182 行）：
- * - 4 个状态页签，默认读取 sessionStorage.state（旧 :124-134,161-169）
- * - 分页 POST /busi/pccrecord/pageList（旧 :137-149）
- * - 导出 GET /busi/pccrecord/downExcel 改 Blob 鉴权下载（旧 :170-175，LI-113 ③）
+ * 合同归档（/project/ContractArchive）
+ * - 4 个状态页签，默认经平台会话缓存 sessionTempStorage 读写 'state'
+ * - 分页 POST /busi/pccrecord/pageList
+ * - 导出 GET /busi/pccrecord/downExcel 走 Blob 鉴权下载（LI-113 ③）
  * - 别名 /project/contractArchive 由路由 alias 提供
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { sessionTempStorage } from '@/core/platform'
 import {
   exportContractArchiveApi,
   pageContractArchiveApi,
@@ -32,7 +32,7 @@ const exporting = ref(false)
 
 function readStoredState(): number {
   try {
-    const stored = sessionStorage.getItem('state')
+    const stored = sessionTempStorage.getItem('state')
     if (stored !== null && stored !== '') {
       const parsed = Number(stored)
       if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 3) return parsed
@@ -70,9 +70,9 @@ function onStateChange(value: number) {
   state.value = value
   pageNo.value = 1
   try {
-    sessionStorage.setItem('state', String(value))
+    sessionTempStorage.setItem('state', String(value))
   } catch {
-    // 忽略隐私模式下的存储异常
+    // 忽略受限环境下的存储异常
   }
   void loadList()
 }

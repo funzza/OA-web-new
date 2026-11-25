@@ -74,7 +74,9 @@
             <span class="staff-name">{{ item.staffName }}</span>
             <span class="staff-org">{{ item.orgName || '—' }}</span>
           </div>
-          <span class="staff-phone oa-tnum">{{ item.mobile || item.officePhone || '—' }}</span>
+          <span class="staff-phone oa-tnum">
+            <OaSensitiveText :value="item.mobile || item.officePhone" type="phone" />
+          </span>
         </li>
       </ul>
     </div>
@@ -85,6 +87,7 @@
 import { ref } from 'vue'
 import { User } from '@element-plus/icons-vue'
 import type { ContactItem } from '@/api'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { useSlidingIndicator } from '@/core/motion/useSlidingIndicator'
 import HomeCardTitle from './HomeCardTitle.vue'
 

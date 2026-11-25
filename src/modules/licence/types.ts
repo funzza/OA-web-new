@@ -1,8 +1,9 @@
 /**
- * 证照办理与证照管理模块视图/表单模型（任务卡 T-0028）
- * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95 各页面 data/paramData；
+ * 证照办理与证照管理模块视图/表单模型
  * 默认值工厂统一放在 composables/licencePure.ts，本文件只声明契约与选项常量。
  */
+
+import type { SensitiveFieldType } from '@/components/sensitive/OaSensitiveText.vue'
 
 /* ------------------------------------------------------------------ */
 /* 证照查询/维护（/licencemanage/search、/licencemanage/maintain）      */
@@ -162,37 +163,39 @@ export interface LicenceBillQueryModel {
 export interface LicenceStaticFieldModel {
   key: string
   label: string
+  /** 只读 PII 脱敏类型（SEC-034） */
+  sensitiveType?: SensitiveFieldType
 }
 
-/** 证件办理录入静态壳列（旧 licence/Edit.vue:97-106） */
+/** 证件办理录入静态壳列 */
 export const LICENCE_STATIC_EDIT_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'keyId', label: '勾选' },
   { key: 'username', label: '公司名称' },
   { key: 'registered', label: '姓名' },
-  { key: 'Member', label: '身份证号' },
+  { key: 'Member', label: '身份证号', sensitiveType: 'idCard' },
   { key: 'role', label: '证照类型' },
   { key: 'key4', label: '专业' },
   { key: 'sort', label: '备注' },
   { key: 'keyCode', label: '办理状态' }
 ]
 
-/** 证件办理维护/查询静态壳列（旧 licence/Maintain.vue:103-112、Search.vue:101-110） */
+/** 证件办理维护/查询静态壳列 */
 export const LICENCE_STATIC_MAINTAIN_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'keyId', label: '勾选' },
   { key: 'keyName', label: '公司名称' },
   { key: 'key1', label: '姓名' },
-  { key: 'key2', label: '身份证号' },
+  { key: 'key2', label: '身份证号', sensitiveType: 'idCard' },
   { key: 'key3', label: '证照类型' },
   { key: 'key4', label: '专业' },
   { key: 'sort', label: '备注' },
   { key: 'keyCode', label: '办理状态' }
 ]
 
-/** 到期查询静态壳列（旧 licenceManage/ExpireSearch.vue:114-126） */
+/** 到期查询静态壳列 */
 export const LICENCE_EXPIRE_SEARCH_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'name', label: '姓名' },
   { key: 'sex', label: '性别' },
-  { key: 'idcard', label: '身份证号' },
+  { key: 'idcard', label: '身份证号', sensitiveType: 'idCard' },
   { key: 'cardType', label: '证照类型' },
   { key: 'majorName', label: '专业名词' },
   { key: 'level', label: '职称等级' },
@@ -203,19 +206,19 @@ export const LICENCE_EXPIRE_SEARCH_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'note', label: '备注' }
 ]
 
-/** 办理状态下拉（旧 licence/Maintain.vue:19、ExpireSearch.vue:9 均为占位选项，原样保留） */
+/** 办理状态下拉（占位选项原样保留） */
 export const LICENCE_HANDLE_STATE_OPTIONS = ['Option 1', 'Option 2', 'Option 3']
 
 /* ------------------------------------------------------------------ */
-/* 证照录入表格列（旧 licenceManage/Edit.vue:111-135）                  */
+/* 证照录入表格列                                                       */
 /* ------------------------------------------------------------------ */
 
-/** 个人证照录入列（旧 Edit.vue:111-126 fields） */
+/** 个人证照录入列 */
 export const LICENCE_INPUT_PERSONAL_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'checked', label: '勾选' },
   { key: 'ownerName', label: '姓名' },
   { key: 'gender', label: '性别' },
-  { key: 'idCard', label: '身份证号' },
+  { key: 'idCard', label: '身份证号', sensitiveType: 'idCard' },
   { key: 'ssId', label: '社保编号' },
   { key: 'cateName', label: '证照类型' },
   { key: 'dayFee', label: '日费用(元)' },
@@ -227,7 +230,7 @@ export const LICENCE_INPUT_PERSONAL_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'remark', label: '备注' }
 ]
 
-/** 公司证照录入列（旧 Edit.vue:127-135 fieldsCompany） */
+/** 公司证照录入列 */
 export const LICENCE_INPUT_COMPANY_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'checked', label: '勾选' },
   { key: 'professionalName', label: '证照名称' },
@@ -239,16 +242,16 @@ export const LICENCE_INPUT_COMPANY_FIELDS: LicenceStaticFieldModel[] = [
 ]
 
 /* ------------------------------------------------------------------ */
-/* 证照查询/维护表格列（旧 Search.vue:462-508、Maintain.vue:640-669）    */
+/* 证照查询/维护表格列                                                   */
 /* ------------------------------------------------------------------ */
 
-/** 证照维护表格列（isDetail 控制「显示详细信息」开关，旧 Maintain.vue:640-658 allFields） */
+/** 证照维护表格列（isDetail 控制「显示详细信息」开关） */
 export const LICENCE_MAINTAIN_ALL_FIELDS: (LicenceStaticFieldModel & { isDetail: boolean })[] = [
   { key: 'licenceId', label: '勾选', isDetail: false },
   { key: 'ownerName', label: '姓名', isDetail: false },
   { key: 'cateByCompanyName', label: '归属公司', isDetail: false },
   { key: 'gender', label: '性别', isDetail: true },
-  { key: 'idCard', label: '身份证号', isDetail: true },
+  { key: 'idCard', label: '身份证号', isDetail: true, sensitiveType: 'idCard' },
   { key: 'ssId', label: '社保编号', isDetail: true },
   { key: 'cateName', label: '证照类型', isDetail: false },
   { key: 'isLend', label: '是否借出', isDetail: true },
@@ -263,7 +266,7 @@ export const LICENCE_MAINTAIN_ALL_FIELDS: (LicenceStaticFieldModel & { isDetail:
   { key: 'oprate', label: '操作', isDetail: false }
 ]
 
-/** 公司证照维护列（旧 Maintain.vue:659-669 fieldsCompany） */
+/** 公司证照维护列 */
 export const LICENCE_MAINTAIN_COMPANY_FIELDS: LicenceStaticFieldModel[] = [
   { key: 'licenceId', label: '勾选' },
   { key: 'professionalName', label: '证照名称' },
@@ -277,15 +280,14 @@ export const LICENCE_MAINTAIN_COMPANY_FIELDS: LicenceStaticFieldModel[] = [
 ]
 
 /**
- * 证照查询个人全量列（旧 Search.vue:480-498 allFields）
- * 注：旧 Search.vue:462-479 的 fields（个人证照简表）在旧模板中从未被引用（死数据），
- * 按 D17 死代码剔除原则不迁移。
+ * 证照查询个人全量列
+ * 注：旧个人证照简表 fields 在旧模板中从未被引用（死数据），按 D17 死代码剔除原则不迁移。
  */
 export const LICENCE_SEARCH_ALL_FIELDS: (LicenceStaticFieldModel & { isDetail: boolean })[] = [
   { key: 'ownerName', label: '姓名', isDetail: false },
   { key: 'cateByCompanyName', label: '归属公司', isDetail: false },
   { key: 'gender', label: '性别', isDetail: true },
-  { key: 'idCard', label: '身份证号', isDetail: true },
+  { key: 'idCard', label: '身份证号', isDetail: true, sensitiveType: 'idCard' },
   { key: 'ssId', label: '社保编号', isDetail: true },
   { key: 'cateName', label: '证照类型', isDetail: false },
   { key: 'isLend', label: '是否借出', isDetail: true },

@@ -34,6 +34,10 @@ import type {
   CarMaintainSubmitParams
 } from '../types'
 import { CAR_STATE_DISABLED, CAR_STATE_ENABLED, MAINTAIN_TYPE_LABELS } from '../types'
+import {
+  formatDateSafe as formatCoreDateSafe,
+  toDateInputValue as toCoreDateInputValue
+} from '@/core/utils/dateFormat'
 
 /** 表单校验结果 */
 export interface FieldCheckResult {
@@ -76,53 +80,22 @@ const CAR_USE_DETAIL_DATE_FIELDS: readonly (
 )[] = ['applyDate', 'beginTime', 'expectBackTime', 'endTime']
 
 /* ------------------------------------------------------------------ */
-/* 一、日期助手（复刻旧 util.js:117-175）                                 */
+/* 一、日期助手                                                         */
 /* ------------------------------------------------------------------ */
 
-/** 补零 */
-function pad2(value: number): string {
-  return value < 10 ? `0${value}` : String(value)
-}
-
 /**
- * 把后端/本地日期值安全格式化为展示字符串
+ * 把后端/本地日期值安全格式化为展示字符串（复用公共层 @/core/utils/dateFormat）
  * 兼容：'' / null / undefined → ''；Date；13 位毫秒串或数字；10 位秒级；
- * 'yyyy-MM-dd HH:mm:ss' 与 'yyyy-MM-dd' 字符串（旧 util.format 的 replace 语义）
+ * 'yyyy-MM-dd HH:mm:ss' 与 'yyyy-MM-dd' 字符串（对齐旧 util.format 语义）
  */
 export function formatDateSafe(value: DateLikeValue, pattern = 'YYYY-MM-DD'): string {
-  if (value === null || value === undefined || value === '') return ''
-  let date: Date | null = null
-  if (value instanceof Date) {
-    date = value
-  } else if (typeof value === 'number') {
-    date = new Date(value > 1e11 ? value : value * 1000)
-  } else {
-    const text = String(value).trim()
-    if (/^\d{13}$/.test(text)) {
-      date = new Date(Number(text))
-    } else if (/^\d{10}$/.test(text)) {
-      date = new Date(Number(text) * 1000)
-    } else if (text) {
-      date = new Date(text.replace(/-/g, '/').replace(/T|Z/g, ' ').trim())
-    }
-  }
-  if (!date || Number.isNaN(date.getTime())) return ''
-  const year = date.getFullYear()
-  const month = pad2(date.getMonth() + 1)
-  const day = pad2(date.getDate())
-  if (pattern === 'YYYY-MM-DD') return `${year}-${month}-${day}`
-  return `${year}-${month}-${day} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(
-    date.getSeconds()
-  )}`
+  const normalizedPattern = pattern === 'YYYY-MM-DD' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'
+  return formatCoreDateSafe(value, normalizedPattern)
 }
 
 /** 把日期值转换为 el-date-picker（value-format="YYYY-MM-DD"）可识别的输入值 */
 export function toDateInputValue(value: DateLikeValue): string {
-  if (value === null || value === undefined || value === '') return ''
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
-    return value.trim()
-  }
-  return formatDateSafe(value, 'YYYY-MM-DD')
+  return toCoreDateInputValue(value)
 }
 
 /**

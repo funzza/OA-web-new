@@ -6,6 +6,7 @@
  */
 import { computed } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { LicenceHolderInfo } from '@/api/licence'
 
 const props = withDefaults(
@@ -64,7 +65,9 @@ function selectHolder(index: number) {
             </div>
             <div class="info-row">
               <span class="label">身份证号：</span>
-              <span class="value">{{ holder.idCard }}</span>
+              <span class="value">
+                <OaSensitiveText :value="holder.idCard" type="idCard" />
+              </span>
             </div>
             <div class="info-row">
               <span class="label">所属单位：</span>

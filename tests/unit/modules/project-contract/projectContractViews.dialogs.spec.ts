@@ -7,11 +7,15 @@
  * 付款/开票/登记/归档详情视图见同目录 projectContractViews.details.spec.ts。
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import type { MessageBoxData, MessageHandler } from 'element-plus'
+import {
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies
+} from '../../../helpers/platformStubs'
 import * as contractApi from '@/api/project/contract'
 import type { ConbookDetail } from '@/api/project/contract'
 import * as buildApi from '@/api/project/build'
@@ -72,11 +76,11 @@ const confirmedBoxData = { value: '', action: 'confirm' } as MessageBoxData
 beforeEach(() => {
   vi.clearAllMocks()
   clearDictCache()
+  setupPlatformTestSpies()
   vi.spyOn(ElMessage, 'success').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessage, 'warning').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessage, 'error').mockReturnValue(silentMessageHandler)
   vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmedBoxData)
-  vi.spyOn(window, 'open').mockImplementation(() => null)
   vi.spyOn(dictApi, 'getSmDictValByKeyCodeApi').mockResolvedValue([
     { keyValue: '1', valueName: '工费' },
     { keyValue: '2', valueName: '材料费' }
@@ -92,6 +96,10 @@ beforeEach(() => {
     pageInfo: page([{ projectId: 9, projectName: '测试项目', registrantName: '张三' }]),
     sumBidPrice: '100'
   })
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 /* ================================================================== 弹窗重开全字段重置（必查⑤） */

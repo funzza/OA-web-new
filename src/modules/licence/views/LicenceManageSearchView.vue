@@ -8,6 +8,7 @@
  */
 import { onMounted } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { LICENCE_SEARCH_COMPANY_FIELDS } from '../types'
 import { formatDateText } from '../composables/licencePure'
 import { useLicenceSearch } from '../composables/useLicenceSearch'
@@ -164,11 +165,14 @@ onMounted(init)
               :label="field.label"
               :fixed="field.key === 'attach' ? 'right' : false"
               :width="field.key === 'attach' ? 100 : undefined"
-              :min-width="field.key === 'attach' ? undefined : 110"
+              :min-width="field.key === 'attach' ? undefined : field.sensitiveType ? 180 : 110"
               :align="field.key === 'attach' ? 'center' : undefined"
-              :show-overflow-tooltip="field.key !== 'attach'"
+              :show-overflow-tooltip="field.key !== 'attach' && !field.sensitiveType"
             >
-              <template v-if="field.key === 'isLend'" #default="{ row }">
+              <template v-if="field.sensitiveType" #default="{ row }">
+                <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+              </template>
+              <template v-else-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
               </template>
               <template
@@ -202,11 +206,14 @@ onMounted(init)
               :label="field.label"
               :fixed="field.key === 'attach' ? 'right' : false"
               :width="field.key === 'attach' ? 100 : undefined"
-              :min-width="field.key === 'attach' ? undefined : 110"
+              :min-width="field.key === 'attach' ? undefined : field.sensitiveType ? 180 : 110"
               :align="field.key === 'attach' ? 'center' : undefined"
-              :show-overflow-tooltip="field.key !== 'attach'"
+              :show-overflow-tooltip="field.key !== 'attach' && !field.sensitiveType"
             >
-              <template v-if="field.key === 'isLend'" #default="{ row }">
+              <template v-if="field.sensitiveType" #default="{ row }">
+                <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+              </template>
+              <template v-else-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
               </template>
               <template

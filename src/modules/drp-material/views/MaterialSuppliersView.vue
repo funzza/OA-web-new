@@ -33,6 +33,7 @@ import {
   type MaterialSupplierItem
 } from '@/api/drp-material'
 import { resolvePageCount } from '../composables/drpMaterialPure'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import MaterialSupplierExpandPanel from '../components/MaterialSupplierExpandPanel.vue'
 
 /** 供应商行内编辑模型：接口契约行 + 纯前端临时行标记（isNew 不提交后端） */
@@ -306,9 +307,9 @@ onMounted(() => {
             <el-input v-else v-model="row.contractTitle" size="small" />
           </template>
         </el-table-column>
-        <el-table-column label="联系电话" min-width="130">
+        <el-table-column label="联系电话" min-width="145">
           <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.contractPhone }}</span>
+            <OaSensitiveText v-if="!row.editing" :value="row.contractPhone" type="phone" />
             <el-input v-else v-model="row.contractPhone" size="small" />
           </template>
         </el-table-column>

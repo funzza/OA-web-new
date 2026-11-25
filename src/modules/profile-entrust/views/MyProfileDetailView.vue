@@ -1,12 +1,11 @@
 <script setup lang="ts">
 /**
  * 我的资料详情列表主视图（T-0021，/myProfile/detail，路由名 MyProfileDetail，标题「详情列表」）
- * 对照旧前端：src/views/myProfile/Detail.vue:1-389（基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95）
  * LI-089 四项修复：
  * 1. 文件夹/文件判定统一走 isDatumFolder / isDatumFile（bidFlag），
- *    修复旧 Detail.vue:56-58,186 误用后端不存在的 item.isFile；
- * 2. 监听 route.query.datumId 变化自动重载列表（旧代码未监听，同路由切子文件夹不刷新）；
- * 3. 「返回」优先 router.back()，无历史记录时退化到 /myProfile/list；
+ *    规避误用后端不存在的 item.isFile；
+ * 2. 监听 route.query.datumId 变化自动重载列表（解决同路由切子文件夹不刷新）；
+ * 3. 「返回」优先经平台 navigateBack 应用内回退，无历史记录时退化到 /myProfile/list；
  * 4. 资料名称列「预览」「下载」按钮 @click.stop，杜绝点击下载冒泡触发外层预览。
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -24,6 +23,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import { navigateBack } from '@/core/platform'
 import DatumFolderModal from '../components/DatumFolderModal.vue'
 import { uploadAttachmentApi } from '@/api/file'
 import { delDatumApi, pageDatumApi, uploadDatumApi, type DatumItem } from '@/api/profile-entrust'
@@ -115,13 +115,9 @@ watch(
   }
 )
 
-/** LI-089：返回优先 router.back()；无历史记录时退化到我的资料列表 */
-function handleGoBack() {
-  if (typeof window !== 'undefined' && window.history.length <= 1) {
-    void router.push('/myProfile/list')
-    return
-  }
-  router.back()
+/** LI-089：返回优先应用内回退；无历史记录时退化到我的资料列表 */
+async function handleGoBack() {
+  await navigateBack(router, '/myProfile/list')
 }
 
 const {

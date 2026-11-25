@@ -225,6 +225,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .man-edit-form {
   max-height: 62vh;
+  max-height: 62dvh;
   padding-right: 4px;
   overflow-y: auto;
 }

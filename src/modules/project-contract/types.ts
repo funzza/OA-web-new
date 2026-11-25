@@ -18,10 +18,12 @@ import type {
   ConbookTakeItem
 } from '@/api/project/contract'
 import type { BuildProjectItem } from '@/api/project/build'
+import type { SensitiveFieldType } from '@/components/sensitive/OaSensitiveText.vue'
 
 /**
  * Element Plus 表格列配置（本模块通用）
- * TProp 用于把列 prop 收敛为行对象的真实键，使无索引签名的行类型可被安全取值
+ * TProp 用于把列 prop 收敛为行对象的真实键，使无索引签名的行类型可被安全取值；
+ * sensitiveType 用于声明只读隐私脱敏类型（SEC-035）。
  */
 export interface ContractTableColumn<TProp extends string = string> {
   prop: TProp
@@ -29,6 +31,7 @@ export interface ContractTableColumn<TProp extends string = string> {
   width?: number
   minWidth?: number
   fixed?: 'left' | 'right' | boolean
+  sensitiveType?: SensitiveFieldType
 }
 
 /** 项目索引查询表单 */
@@ -292,7 +295,7 @@ export const TAKE_COLUMNS: ContractTableColumn<keyof ConbookTakeItem>[] = [
   { prop: 'conbookId', label: '合同台账ID', width: 100 },
   { prop: 'projectName', label: '项目名称', minWidth: 160 },
   { prop: 'contractPrice', label: '合同价(元)', minWidth: 110 },
-  { prop: 'payAccount', label: '付款账号', minWidth: 140 },
+  { prop: 'payAccount', label: '付款账号', minWidth: 140, sensitiveType: 'bankCard' },
   { prop: 'payAmount', label: '付款金额(元)', minWidth: 110 },
   { prop: 'payPeople', label: '转款人', minWidth: 100 },
   { prop: 'payDate', label: '付款时间', minWidth: 120 },

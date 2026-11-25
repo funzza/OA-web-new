@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
  * 签署流程详情弹窗（T-0029，签章流程管理页）
- * 对照旧前端：src/views/signatureManagement/SignFlowDetailModal.vue:1-210
- * 差异说明：关联 OA 流程链接改为上抛 open-flow 事件由父组件经纯函数归一化跳转（LI-104-②，
- * 旧组件内自行 window.open('#' + flowPath + wfInstId)）；附件预览/下载同样上抛由父组件统一处理
+ * 差异说明：关联 OA 流程链接改为上抛 open-flow 事件由父组件经纯函数归一化后经平台导航适配器打开（LI-104-②）；
+ * 附件预览/下载同样上抛由父组件统一处理
  */
 import { computed } from 'vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'

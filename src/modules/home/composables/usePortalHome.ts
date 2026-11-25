@@ -1,10 +1,10 @@
 /**
  * 门户首页数据加载与行为逻辑 Composable
- * 对应旧前端：src/views/index/Index.vue
  */
 
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import { sanitizeInternalRoutePath } from '@/core/utils/safeRedirect'
 import {
   filedownListApi,
@@ -42,10 +42,7 @@ export function buildFlowDetailUrl(item: FlowTaskItem): string {
 }
 
 export function formatLocalDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
+  return formatDateYmd(date)
 }
 
 /**
@@ -114,7 +111,7 @@ export function usePortalHome() {
     return noticeGroups.value[0]?.bigCate ?? ''
   })
 
-  // 查询流程待办/已办列表（严格传旧版参数，Index.vue:172-185,301-318）
+  // 查询流程待办/已办列表（严格保持后端查询参数契约）
   async function fetchFlowList(type: number = 1): Promise<void> {
     flowTabType.value = type
     flowLoading.value = true
@@ -156,7 +153,7 @@ export function usePortalHome() {
     try {
       const dictItems = await getSmDictValByKeyCodeApi('infoBigCate')
       const bigCates = (dictItems || []).map((d) => d.keyValue ?? '')
-      // 对齐旧 Index.vue:225-231：字典为空时仍发起请求
+      // 字典为空时仍发起请求，保持接口调用契约
       const groups = await listInfoByBigCatesApi(bigCates)
       infoGroups.value = groups || []
     } catch {

@@ -8,6 +8,7 @@ import { ref } from 'vue'
 import { Plus, Delete, Check, Close } from '@element-plus/icons-vue'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { CrmStaffItem } from '@/api/crm/hr'
 
 defineProps<{
@@ -129,7 +130,11 @@ defineExpose({ tableRef })
       <el-table-column type="selection" width="50" align="center" />
       <el-table-column prop="staffName" label="员工姓名" min-width="110" show-overflow-tooltip />
       <el-table-column prop="stationName" label="岗位" min-width="140" show-overflow-tooltip />
-      <el-table-column prop="mobile" label="移动电话" min-width="120" show-overflow-tooltip />
+      <el-table-column prop="mobile" label="移动电话" min-width="140">
+        <template #default="{ row }">
+          <OaSensitiveText :value="row.mobile" type="phone" />
+        </template>
+      </el-table-column>
       <el-table-column prop="orgName" label="机构" min-width="160" show-overflow-tooltip />
       <el-table-column label="操作" width="220" align="center" fixed="right">
         <template #default="{ row }">

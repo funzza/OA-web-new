@@ -437,9 +437,12 @@ describe('交互文案（旧 Edit.vue:716-718 / Detail.vue:488-496）', () => {
 /* ------------------------------------------------------------------ */
 
 describe('招标公告链接与明细展示', () => {
-  it('链接可访问判断（旧 Detail.vue:513-522 锚定正则）', () => {
+  it('链接可访问判断（SEC-016：仅放行 http/https，拒绝 ftp:/javascript:）', () => {
     expect(isBiddingUrlLinkable('http://www.baidu.com')).toBe(true)
     expect(isBiddingUrlLinkable('https://oa.example.com/a?b=1')).toBe(true)
+    expect(isBiddingUrlLinkable('ftp://files.example.com/bid.pdf')).toBe(false)
+    expect(isBiddingUrlLinkable('ftps://files.example.com/bid.pdf')).toBe(false)
+    expect(isBiddingUrlLinkable('javascript:alert(1)')).toBe(false)
     expect(isBiddingUrlLinkable('abc')).toBe(false)
     expect(isBiddingUrlLinkable('')).toBe(false)
     expect(isBiddingUrlLinkable(null)).toBe(false)

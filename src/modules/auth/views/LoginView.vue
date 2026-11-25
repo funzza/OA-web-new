@@ -151,6 +151,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { StaffPartTimeJob } from '@/api'
 import BrandBridgeArt from '@/components/brand/BrandBridgeArt.vue'
+import { setPageTitle } from '@/core/platform'
 import { swStorage } from '@/core/storage'
 import { sanitizeRedirect } from '@/core/utils/safeRedirect'
 import { useAuthStore } from '@/stores/auth'
@@ -239,9 +240,9 @@ async function postLoginSuccess(): Promise<void> {
   const [currentUser] = await Promise.all([authStore.fetchCurrentUser(), authStore.fetchNavMenus()])
 
   const entName = currentUser?.entShortName || ''
-  document.title = `${entName}OA协同平台`
+  setPageTitle(`${entName}OA协同平台`)
 
-  // 临时密码判断 (Login.vue:305-322)
+  // 临时密码判断
   if (authStore.isTemporary === true) {
     const days = authStore.lastChgPwdTime
     const tip =

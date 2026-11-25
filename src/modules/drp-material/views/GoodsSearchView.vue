@@ -26,11 +26,10 @@ import {
   resolvePrimaryId
 } from '../composables/drpMaterialPure'
 import { GOODS_SEARCH_COLUMNS, type GoodsLedgerPageParams } from '../types'
-import { useAuthStore } from '@/stores/auth'
+import { formatDateYmd } from '@/core/utils/dateFormat'
 import DrpGoodsTypeTreePanel from '../components/DrpGoodsTypeTreePanel.vue'
 import GoodsQrCodeDialog from '../components/GoodsQrCodeDialog.vue'
 
-const authStore = useAuthStore()
 const loading = ref(false)
 const treeLoading = ref(false)
 const treeData = ref<GoodsTypeNode[]>([])
@@ -101,12 +100,8 @@ function onQrCode(row: GoodsbaseItem) {
 }
 
 function formatDate(value: number | string | null | undefined): string {
-  if (!value) return ''
-  const date = new Date(String(value))
-  if (Number.isNaN(date.getTime())) return String(value)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
+  if (value === null || value === undefined || value === '') return ''
+  return formatDateYmd(value, String(value))
 }
 
 onMounted(() => {
@@ -133,7 +128,7 @@ onMounted(() => {
           <div class="filter-row">
             <div class="filter-item">
               <span class="filter-label">物资名称</span>
-              <el-input v-model="param.goodsName" style="width: 200px" @keyup.enter="onSearch" />
+              <el-input v-model="param.goodsName" class="filter-input" @keyup.enter="onSearch" />
             </div>
             <div class="filter-actions">
               <el-button type="primary" @click="onSearch">查询</el-button>
@@ -177,12 +172,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <GoodsQrCodeDialog
-      v-model="qrVisible"
-      :goods-id="qrGoodsId"
-      :goods-name="qrGoodsName"
-      :token="authStore.token"
-    />
+    <GoodsQrCodeDialog v-model="qrVisible" :goods-id="qrGoodsId" :goods-name="qrGoodsName" />
   </div>
 </template>
 
@@ -237,6 +227,11 @@ onMounted(() => {
   gap: 8px;
 }
 
+.filter-input {
+  width: 200px;
+  max-width: 100%;
+}
+
 .table-pagination {
   display: flex;
   flex-wrap: wrap;
@@ -244,21 +239,5 @@ onMounted(() => {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 14px;
-}
-
-.qr-body {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 160px;
-}
-
-.qr-img {
-  max-width: 100%;
-}
-
-.qr-empty {
-  font-size: var(--font-size-small);
-  color: var(--muted);
 }
 </style>

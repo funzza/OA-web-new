@@ -156,11 +156,12 @@ describe('ScheduleEditDialog.vue 日程弹窗（teleport 挂载 document.body，
     expect(bodyDialog()).not.toBeNull()
     expect(bodyDialogTitle()).toBe('新增日程')
 
-    // W3-01 P2-1：起止时间选择器满宽 100% 对齐表单右边界
+    // W3-01 P2-1 & T-0086：起止时间选择器通过全局工具类 oa-w-full 满宽对齐，清零静态内联 style
     const editors = bodyDateEditors() as HTMLElement[]
     expect(editors).toHaveLength(2)
     editors.forEach((editor) => {
-      expect(editor.style.width).toBe('100%')
+      expect(editor.classList.contains('oa-w-full')).toBe(true)
+      expect(editor.getAttribute('style')).toBeNull()
     })
   })
 

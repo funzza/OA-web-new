@@ -1,16 +1,14 @@
 <script setup lang="ts">
 /**
  * 信息修改视图（任务卡 T-0020，/info/update）
- * 对照旧前端：src/views/info/update/Index.vue:1-101（表单结构）、:289-463（加载/保存）、
- * :376-415（详情回填）、:416-494（载荷/保存/附件上传）
  * LI-087 落实：
- * - 提交时 wfBaseMsg.wfTitle 以 info.infoTitle 回填（旧 :424 引用未定义的 this.defWfTitle，
+ * - 提交时 wfBaseMsg.wfTitle 以 info.infoTitle 回填（修复引用未定义 this.defWfTitle
  *   导致 wfTitle: undefined 流程标题丢失）
- * - 补齐标题 / 信息类别 / 查看部门三项必填校验（旧 :446-455 校验被整段注释）
+ * - 补齐标题 / 信息类别 / 查看部门三项必填校验
  * 说明：
- * - 旧代码 isFormEdit 恒为 true（:273-277，真实条件被注释），其 !isFormEdit 分支不可达，
- *   按 D17 死代码规则不迁移，本页按编辑态实现；
- * - 旧代码 import 的 WfModShow/WfInstShow/FlowLog/winprint 均未使用，不迁移；
+ * - 旧实现 isFormEdit 恒为 true，其 !isFormEdit 分支不可达，按 D17 死代码规则不迁移，
+ *   本页按编辑态实现；
+ * - 未使用的 WfModShow/WfInstShow/FlowLog/winprint 组件不迁移；
  * - 打印走 src/core/lodop 的 printWithFallback（window.print 主通道，D6.5）
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -19,6 +17,7 @@ import { ElMessage } from 'element-plus'
 import { ArrowLeft, Printer } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import { printWithFallback } from '@/core/lodop'
+import { navigateBack } from '@/core/platform'
 import { getSmDictValByKeyCodeApi } from '@/api/sys/dict'
 import { getInfoDetailApi, updateInfoApi } from '@/api/info'
 import {
@@ -169,12 +168,8 @@ function handlePrint() {
 }
 
 /** 返回上一页；无历史记录时退化到信息管理列表 */
-function handleGoBack() {
-  if (typeof window !== 'undefined' && window.history.length <= 1) {
-    void router.push({ path: '/info/manage' })
-    return
-  }
-  router.back()
+async function handleGoBack() {
+  await navigateBack(router, '/info/manage')
 }
 
 onMounted(() => {

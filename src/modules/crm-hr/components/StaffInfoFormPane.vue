@@ -1,14 +1,11 @@
 <script setup lang="ts">
 /**
- * 员工编辑弹窗-信息编辑页签（T-0022：/crm/staff）
- * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
- * src/views/crm/staff/StaffEdit.vue:9-175（信息编辑字段）、:295-346（formData）
- * 落实 LI-093 ①：出生日期/入职日期改用 el-date-picker（旧 :89,105 使用未注册的 vue-datepicker-local）。
+ * 员工编辑弹窗-信息编辑页签（/crm/staff）
+ * 落实 LI-093 ①：出生日期/入职日期改用 el-date-picker（替代旧版未注册日期控件）。
  */
 import { computed, reactive } from 'vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
-import { buildFileUrlById } from '@/api/file-url'
-import { useAuthStore } from '@/stores/auth'
+import { useProtectedFileObjectUrl } from '@/core/platform'
 import { JOB_LEVEL_OPTIONS, SEX_OPTIONS, type StaffFormModel } from '../types'
 import type { PostItem, StaffStateItem, StationItem } from '@/api/crm/hr'
 import type { UploadedFileItem } from '@/api/file'
@@ -33,17 +30,10 @@ const emit = defineEmits<{
   (e: 'post-change', postId: number | string): void
 }>()
 
-let authStore: ReturnType<typeof useAuthStore> | null = null
-try {
-  authStore = useAuthStore()
-} catch {
-  // 容错未挂载 pinia 的隔离环境
-}
-
 /** 表单本地别名：props.form 为父级 reactive 对象，reactive() 返回同一代理，别名共享同一份数据 */
 const form = reactive(props.form)
 
-/** 头像（旧 image{fileId,filePath} → form.imageId） */
+/** 头像（form.imageId ↔ 附件上传模型双向同步） */
 const avatarList = computed<UploadedFileItem[]>({
   get: () => (form.imageId ? [{ fileId: form.imageId, fileName: '', filePath: '' }] : []),
   set: (items: UploadedFileItem[]) => {
@@ -51,13 +41,13 @@ const avatarList = computed<UploadedFileItem[]>({
   }
 })
 
-const avatarPreviewUrl = computed(() => buildFileUrlById(form.imageId, authStore?.token ?? null))
+/** 受保护头像经 Header token Blob 通道加载，杜绝 URL/DOM 明文 token（SEC-008） */
+const { url: avatarPreviewUrl } = useProtectedFileObjectUrl(() => form.imageId)
 
 /**
- * 主表职务切换（旧 StaffEdit.vue:63,578-588 postChange：v-model="form.postId" 天然写回所选职务，
- * @change 仅按新职务拉取岗位下拉；本组件为清空联动岗位改用 :model-value 单向绑定后失去自动写回，
- * 必须在此显式写回 form.postId，否则所选职务静默丢失、提交载荷丢失职务字段）
- * 执行顺序对齐兼职行 StaffPartTimePane.vue:31-35：先写回职务，再清空岗位，最后上报父级刷新岗位下拉；
+ * 主表职务切换：本组件为清空联动岗位改用 :model-value 单向绑定后失去自动写回，
+ * 必须在此显式写回 form.postId，否则所选职务静默丢失、提交载荷丢失职务字段；
+ * 执行顺序对齐兼职行 StaffPartTimePane：先写回职务，再清空岗位，最后上报父级刷新岗位下拉；
  * 编辑回填路径由 StaffEditDialog 直接 emit（不经本 handler），已有 stationId 不会被误清
  */
 function onPostChange(postId: number | string) {

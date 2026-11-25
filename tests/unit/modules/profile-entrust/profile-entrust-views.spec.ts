@@ -10,7 +10,7 @@
  *         wrapper.findComponent 定位，teleport 不影响组件树）
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { reactive } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
@@ -29,7 +29,10 @@ import {
   captureLastApiPayload,
   createOaEmptyResultMock,
   mockElMessage,
-  mockElMessageBoxConfirm
+  mockElMessageBoxConfirm,
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
 } from '../../../helpers'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
@@ -222,6 +225,8 @@ function lastDatumPageQuery(): profileApi.DatumPageParams {
   return captureLastApiPayload(vi.mocked(profileApi.pageDatumApi)) ?? {}
 }
 
+let platformSpies: PlatformTestSpies
+
 /** 资料三个视图共用的接口 mock */
 function stubDatumApis() {
   vi.spyOn(profileApi, 'pageDatumApi').mockResolvedValue(page(mockDatumList))
@@ -232,17 +237,18 @@ function stubDatumApis() {
   vi.spyOn(profileApi, 'addBidDatumApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(profileApi, 'uploadDatumApi').mockResolvedValue(createOaEmptyResultMock())
   vi.spyOn(fileApi, 'uploadAttachmentApi').mockResolvedValue([{ fileId: 7001, fileName: 'a.pdf' }])
-  vi.spyOn(fileApi, 'getFileNameApi').mockResolvedValue('合同.pdf')
-  vi.spyOn(fileApi, 'buildOnlinePreviewUrl').mockReturnValue('/mock/preview/9001')
-  vi.spyOn(fileApi, 'buildNotLoginFilePreviewHashUrl').mockReturnValue('/mock/download/9001')
 }
 
-/** 资料三个视图共用的消息 mock */
+/** 资料三个视图共用的消息与平台适配器 mock */
 function stubMessages() {
   mockElMessageBoxConfirm('confirm')
   mockElMessage()
-  vi.spyOn(window, 'open').mockImplementation(() => null)
+  platformSpies = setupPlatformTestSpies()
 }
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
+})
 
 /** 「选择项目」弹窗用到的接口 mock（打开弹窗即会拉数，缺 mock 会产生真实网络请求） */
 function stubProjectModalApis() {
@@ -319,24 +325,25 @@ describe('T-0021 视图单测：我的资料列表（MyProfileListView，/myProf
     await findButton(wrapper, '下载').trigger('click')
     await flushPromises()
 
-    expect(fileApi.getFileNameApi).toHaveBeenCalledWith(9001)
-    expect(fileApi.buildNotLoginFilePreviewHashUrl).toHaveBeenCalledWith(9001, '合同.pdf')
-    expect(window.open).toHaveBeenCalledWith('/mock/download/9001', '_blank')
-    // 严禁点击「下载」时冒泡触发外层预览
-    expect(fileApi.buildOnlinePreviewUrl).not.toHaveBeenCalled()
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 9001,
+      mode: 'download'
+    })
     wrapper.unmount()
   })
 
-  it('点预览按钮走在线预览通道，不触发取文件名接口', async () => {
+  it('点预览按钮走在线预览通道（无 token 参数）', async () => {
     const wrapper = mount(MyProfileListView, mountOptions())
     await flushPromises()
 
     await findButton(wrapper, '预览').trigger('click')
     await flushPromises()
 
-    expect(fileApi.buildOnlinePreviewUrl).toHaveBeenCalledTimes(1)
-    expect(window.open).toHaveBeenCalledWith('/mock/preview/9001', '_blank')
-    expect(fileApi.getFileNameApi).not.toHaveBeenCalled()
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    const callArg = platformSpies.file.openProtectedFilePreview.mock.calls[0][0]
+    expect(callArg).toMatchObject({ fileId: 9001, mode: 'preview' })
+    expect('token' in callArg).toBe(false)
     wrapper.unmount()
   })
 
@@ -598,8 +605,11 @@ describe('T-0021 视图单测：资料详细（FiledownListView，/filedown/inde
     await findButton(wrapper, '下载').trigger('click')
     await flushPromises()
 
-    expect(fileApi.buildNotLoginFilePreviewHashUrl).toHaveBeenCalledWith(9001, '合同.pdf')
-    expect(fileApi.buildOnlinePreviewUrl).not.toHaveBeenCalled()
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 9001,
+      mode: 'download'
+    })
     wrapper.unmount()
   })
 
@@ -690,28 +700,18 @@ describe('T-0021 视图单测：我的资料详情（MyProfileDetailView，/myPr
     wrapper.unmount()
   })
 
-  it('返回按钮：优先 router.back()', async () => {
-    // jsdom 默认 history.length === 1，需模拟存在历史记录才能走到 router.back() 分支
-    Object.defineProperty(window.history, 'length', { value: 2, configurable: true })
+  it('返回按钮：经平台 navigateBack 收口并指定 /myProfile/list 兜底', async () => {
     const wrapper = mount(MyProfileDetailView, mountOptions())
     await flushPromises()
 
     await findButton(wrapper, '返回').trigger('click')
-
-    expect(routerBackMock).toHaveBeenCalled()
-    expect(routerPushMock).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
-  it('返回按钮：无历史记录时退化跳转我的资料列表', async () => {
-    Object.defineProperty(window.history, 'length', { value: 1, configurable: true })
-    const wrapper = mount(MyProfileDetailView, mountOptions())
     await flushPromises()
 
-    await findButton(wrapper, '返回').trigger('click')
-
-    expect(routerBackMock).not.toHaveBeenCalled()
-    expect(routerPushMock).toHaveBeenCalledWith('/myProfile/list')
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledTimes(1)
+    expect(platformSpies.navigation.navigateBack).toHaveBeenCalledWith(
+      expect.anything(),
+      '/myProfile/list'
+    )
     wrapper.unmount()
   })
 
@@ -736,8 +736,11 @@ describe('T-0021 视图单测：我的资料详情（MyProfileDetailView，/myPr
     await findButton(wrapper, '下载').trigger('click')
     await flushPromises()
 
-    expect(fileApi.buildNotLoginFilePreviewHashUrl).toHaveBeenCalledWith(9001, '合同.pdf')
-    expect(fileApi.buildOnlinePreviewUrl).not.toHaveBeenCalled()
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 9001,
+      mode: 'download'
+    })
     wrapper.unmount()
   })
 

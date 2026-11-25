@@ -230,6 +230,7 @@ async function onSave() {
 <style scoped lang="scss">
 .conbook-form {
   max-height: 62vh;
+  max-height: 62dvh;
   overflow-y: auto;
   padding-right: 8px;
 }

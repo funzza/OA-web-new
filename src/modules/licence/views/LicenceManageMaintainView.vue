@@ -10,6 +10,7 @@
  */
 import { onMounted } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
+import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import { LICENCE_MAINTAIN_COMPANY_FIELDS } from '../types'
 import { useLicenceMaintain } from '../composables/useLicenceMaintain'
 import { useLicenceFileActions } from '../composables/useLicenceFileActions'
@@ -223,9 +224,12 @@ onMounted(init)
                 field.key === 'oprate' ? undefined : (MAINTAIN_COL_MIN_WIDTH[field.key] ?? 108)
               "
               :align="field.key === 'oprate' ? 'center' : undefined"
-              :show-overflow-tooltip="field.key !== 'oprate'"
+              :show-overflow-tooltip="field.key !== 'oprate' && !field.sensitiveType"
             >
-              <template v-if="field.key === 'isLend'" #default="{ row }">
+              <template v-if="field.sensitiveType" #default="{ row }">
+                <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+              </template>
+              <template v-else-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
               </template>
               <template
@@ -271,9 +275,12 @@ onMounted(init)
                 field.key === 'oprate' ? undefined : (MAINTAIN_COL_MIN_WIDTH[field.key] ?? 108)
               "
               :align="field.key === 'oprate' ? 'center' : undefined"
-              :show-overflow-tooltip="field.key !== 'oprate'"
+              :show-overflow-tooltip="field.key !== 'oprate' && !field.sensitiveType"
             >
-              <template v-if="field.key === 'isLend'" #default="{ row }">
+              <template v-if="field.sensitiveType" #default="{ row }">
+                <OaSensitiveText :value="row[field.key]" :type="field.sensitiveType" />
+              </template>
+              <template v-else-if="field.key === 'isLend'" #default="{ row }">
                 <span>{{ row.isLend == 1 ? '已借出' : '未借出' }}</span>
               </template>
               <template

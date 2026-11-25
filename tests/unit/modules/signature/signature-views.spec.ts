@@ -8,14 +8,13 @@
  *   document.body，故弹窗相关断言统一面向 document.body / 组件实例，严禁再查 wrapper 内联 DOM
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises, DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import ElementPlus, { ElMessage, ElMessageBox } from 'element-plus'
 import { http } from '@/core/http'
 import * as signatureApi from '@/api/signature'
-import * as fileApi from '@/api/file'
 import SignRecordView from '@/modules/signature/views/SignRecordView.vue'
 import SignSettingView from '@/modules/signature/views/SignSettingView.vue'
 import SealSettingView from '@/modules/signature/views/SealSettingView.vue'
@@ -26,7 +25,10 @@ import {
   asDirtyBackendPayload,
   createOaEmptyResultMock,
   mockElMessage,
-  mockElMessageBoxConfirm
+  mockElMessageBoxConfirm,
+  resetPlatformAdaptersForTest,
+  setupPlatformTestSpies,
+  type PlatformTestSpies
 } from '../../../helpers'
 
 /** 分页结果构造（对齐 PageResult 契约 list/total/pageNo/pageSize/pages） */
@@ -99,23 +101,22 @@ async function clickDialogButton(text: string) {
   await new DOMWrapper<Element>(buttons[0]).trigger('click')
 }
 
-/** 消息与窗口打开 mock（对齐 tests/helpers 强类型测试桩） */
+let platformSpies: PlatformTestSpies
+
+/** 消息与平台适配器 mock（对齐 tests/helpers 强类型测试桩） */
 function stubMessages() {
   mockElMessageBoxConfirm('confirm')
   mockElMessage()
-  vi.spyOn(window, 'open').mockImplementation(() => null)
+  platformSpies = setupPlatformTestSpies()
 }
 
-/** 文件预览/下载链路 mock（对齐 profile-entrust-views.spec.ts:186-188） */
-function stubFileApis() {
-  vi.spyOn(fileApi, 'getFileNameApi').mockResolvedValue('原件A.pdf')
-  vi.spyOn(fileApi, 'buildOnlinePreviewUrl').mockReturnValue('/mock/preview/9001')
-  vi.spyOn(fileApi, 'buildNotLoginFilePreviewHashUrl').mockReturnValue('/mock/download/9001')
-}
-
-/** 清理上一用例残留的弹窗 DOM（teleport 到 body，卸载即移除；此处兜底防串台） */
+/** 清理上一用例残留的弹窗 DOM 并复位平台适配器 */
 beforeEach(() => {
   document.body.innerHTML = ''
+})
+
+afterEach(() => {
+  resetPlatformAdaptersForTest()
 })
 
 /* ------------------------------------------------------------------ */
@@ -163,7 +164,6 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
     setActivePinia(createPinia())
     vi.spyOn(signatureApi, 'pageSignRecordApi').mockResolvedValue(page([signRecordRow]))
     vi.spyOn(signatureApi, 'listOrgApi').mockResolvedValue([{ orgId: 88, orgName: '工程部' }])
-    stubFileApis()
     stubMessages()
   })
 
@@ -253,7 +253,7 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
     wrapper.unmount()
   })
 
-  it('查看原件列表：弹窗渲染文件名，预览走在线预览通道', async () => {
+  it('查看原件列表：弹窗渲染文件名，预览经平台文件适配器收口（无 token 参数）', async () => {
     const { wrapper } = mountView()
     await flushPromises()
 
@@ -265,12 +265,14 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
 
     await findBodyElement('.el-dialog__body .el-button').trigger('click')
     await flushPromises()
-    expect(fileApi.buildOnlinePreviewUrl).toHaveBeenCalledTimes(1)
-    expect(window.open).toHaveBeenCalledWith('/mock/preview/9001', '_blank')
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    const callArg = platformSpies.file.openProtectedFilePreview.mock.calls[0][0]
+    expect(callArg).toMatchObject({ fileId: 501, mode: 'preview' })
+    expect('token' in callArg).toBe(false)
     wrapper.unmount()
   })
 
-  it('查看已签署文件列表：下载先取真实文件名再走免登下载页', async () => {
+  it('查看已签署文件列表：下载经平台文件适配器收口', async () => {
     const { wrapper } = mountView()
     await flushPromises()
 
@@ -281,9 +283,11 @@ describe('T-0029 视图单测：签章记录（SignRecordView）', () => {
     const buttons = findBodyDialog().querySelectorAll('.el-dialog__body .el-button')
     await new DOMWrapper<Element>(buttons[1]).trigger('click')
     await flushPromises()
-    expect(fileApi.getFileNameApi).toHaveBeenCalledWith(502)
-    expect(fileApi.buildNotLoginFilePreviewHashUrl).toHaveBeenCalledWith(502, '原件A.pdf')
-    expect(window.open).toHaveBeenCalledWith('/mock/download/9001', '_blank')
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledTimes(1)
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenCalledWith({
+      fileId: 502,
+      mode: 'download'
+    })
     wrapper.unmount()
   })
 
@@ -984,7 +988,6 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
       code: 0,
       data: { rescissionUrl: 'https://e-sign.example/rescission/flow-2' }
     })
-    stubFileApis()
     stubMessages()
   })
 
@@ -1121,7 +1124,7 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
     }
   })
 
-  it('发起解约：确认后调接口并打开 e签宝解约签署地址', async () => {
+  it('发起解约：确认后调接口并经平台 openExternalUrl 打开解约签署地址', async () => {
     const wrapper = mount(SignFlowManageView, mountOptions())
     await flushPromises()
 
@@ -1136,11 +1139,30 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
       expect.anything()
     )
     expect(signatureApi.initiateSignRescissionApi).toHaveBeenCalledWith('flow-2')
-    expect(window.open).toHaveBeenCalledWith('https://e-sign.example/rescission/flow-2')
+    expect(platformSpies.navigation.openExternalUrl).toHaveBeenCalledWith(
+      'https://e-sign.example/rescission/flow-2'
+    )
     wrapper.unmount()
   })
 
-  it('LI-104-②：详情弹窗关联 OA 流程链接走 router.resolve 归一化 href 新窗口', async () => {
+  it('发起解约：接口未返回解约地址时触发警告且不调用外链出口', async () => {
+    vi.spyOn(signatureApi, 'initiateSignRescissionApi').mockResolvedValueOnce({
+      code: 0,
+      data: { rescissionUrl: '' }
+    })
+    const wrapper = mount(SignFlowManageView, mountOptions())
+    await flushPromises()
+
+    const secondRowLinks = wrapper.findAll('.el-table__row')[1].findAll('.el-link')
+    await secondRowLinks[1].trigger('click')
+    await flushPromises()
+
+    expect(ElMessage.warning).toHaveBeenCalledWith('未获取到解约签署地址，请稍后重试')
+    expect(platformSpies.navigation.openExternalUrl).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('LI-104-②：详情弹窗关联 OA 流程链接经平台 openAppRoute 归一化打开，附件预览/下载走平台文件适配器', async () => {
     const router = createRouter({
       history: createWebHashHistory(),
       routes: [{ path: '/', name: 'Root', component: { template: '<div />' } }]
@@ -1158,10 +1180,24 @@ describe('T-0029 视图单测：签章流程管理（SignFlowManageView）', () 
     await flowLink.trigger('click')
     await flushPromises()
 
-    expect(window.open).toHaveBeenCalledWith(
-      router.resolve('/flow/contractCachetApplyNew?wfInstId=1001').href,
-      '流程详情'
+    expect(platformSpies.navigation.openAppRoute).toHaveBeenCalledWith(
+      '/flow/contractCachetApplyNew?wfInstId=1001',
+      { router, windowName: '流程详情' }
     )
+
+    // 合同附件预览与下载同样走平台文件适配器
+    const fileButtons = findBodyDialog().querySelectorAll('.file-item .el-button')
+    await new DOMWrapper<Element>(fileButtons[0]).trigger('click')
+    await new DOMWrapper<Element>(fileButtons[1]).trigger('click')
+    await flushPromises()
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ fileId: 601, mode: 'preview' })
+    )
+    expect(platformSpies.file.openProtectedFilePreview).toHaveBeenNthCalledWith(2, {
+      fileId: 601,
+      mode: 'download'
+    })
     wrapper.unmount()
   })
 })
