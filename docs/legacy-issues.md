@@ -546,5 +546,15 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 | **LI-191** | 物资材料字典 / 车辆类型 / 绩效进度 / 电子签章 / 办公用品（`T-0077` ~ `T-0080`） | ① 后端未实现空桩：`modules/material/controller/MaterialDictionaryController.java:57-100` `POST /material/dictionary/editSave` 内业务代码全被注释直接 `return null;`（`BD-570`）；`modules/car/controller/CarTypeController.java:136-141` `/car/type/update` 为 `//TODO` 空桩（`BD-556`）；`modules/performance/controller/PerformanceProgressController.java:83-87` 进度详情恒返 `emptyList()`（`BD-630`）；② `modules/esign/service/impl/EsignFlowServiceImpl.java:123-135` 撤销签章吞没三方错误返 `code=0` 假成功（`BD-199`）；③ `modules/busi/service/impl/StmOsUseServiceImpl.java:166-168` 先调 `dto.setWfBaseMsg(...)` 后做 `if (dto != null)` 判空必抛 NPE（`BD-266`） | **已备案（D17 后端空桩/吞错/NPE 缺陷）**：前端保持精确返回类型（含 `OaEmptyResult` 空串容错）与错误降级，服务端空桩与异常处理待后端补齐 |
 | **LI-192** | 多域控制器参数校验失败分支漏 `return`（扩展 `LI-058`①） | 全仓多处控制器在参数判空/校验失败后调用 `Result.error(...)` 但漏写 `return`，导致继续穿透执行后续写/删逻辑：`modules/sys/controller/AreaInfoController.java:88-90`（`BD-125`）、`modules/staff/controller/StmStaffContractController.java:147-149`（`BD-504`）、`modules/car/controller/CarManageController.java:562-564,577-579`（`BD-558`）、`modules/drp/controller/DefGoodsbaseInfoController.java:166-168`（`BD-566`）、`modules/drp/controller/DefInStoreController.java:139-141`（`BD-568`）、`modules/administrative/controller/StayRptController.java:76-78`（`BD-602`）、`modules/project/controller/ProjectLegalController.java:128-130`（`BD-434`） | **已备案（D17 后端校验失效簇）**：前端表单与操作入口均具备前置非空校验防误触，服务端漏 `return` 缺陷待后端统一收口修复 |
 
+---
+
+## Phase 2 前端纵深安全、平台解耦与 Carbon 门禁 #3（`T-0082` ～ `T-0087`，2026-11-25）补充兼容口径备案
+
+> 说明：Phase 2 全部 6 卡已于 `main` @ `e665226` 通过 Carbon 门禁 #3（`[STAGE_PASS]`）。以下登记门禁 #3 审查员核定的 1 项前后端/新旧前端双轨兼容边界，防止后续维护者误将表单录入兼容规则与只读渲染安全防线混同。
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-193** | 投标立项与中标结果网址表单校验 vs 只读链接渲染双轨边界（`flow/project-bid` / `bid-detection`，`T-0083` / `T-0085` + 门禁 #3） | `src/modules/flow/project-bid/utils/bidLegacyValidatorPure.ts:5` 中表单提交规则 `is_url`（用于投标立项 `biddingUrl`、中标结果 `noticeUrl`）按 `D17` 契约零擅改原则保留了旧前端 `D:\hf-project\oa\frontend\src\utils\validator.js:48` 无首尾锚点的 `/http(s)?:\/\/.../` 子串校验，以兼容存量带前缀说明文字或特殊尾缀的历史网址录入；而只读渲染与点击跳转侧已在 `BidUrlLink.vue`（调用 `projectBidPure.ts` `^http(s)?://...$` 锚定校验 + `openExternalUrl` 协议白名单）与 `useBidDetectionPure.ts` 双重锁死，零 `javascript:` / `ftp:` XSS 渲染风险 | **已备案（D17 表单保真 + 安全渲染双轨边界）**：维持「提交态兼容旧录入口径、渲染态严格协议白名单」双轨设计，严禁放宽渲染侧锚点，亦勿擅自收紧历史提交校验致存量草稿拒提 |
+
 
 
