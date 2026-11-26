@@ -23,6 +23,8 @@ interface MockEditorHandle {
   setHtml: (next: string) => void
   disable: () => void
   enable: () => void
+  blur: () => void
+  deselect: () => void
   destroy: () => void
   isDestroyed: boolean
 }
@@ -82,6 +84,7 @@ vi.mock('@wangeditor/editor-for-vue', () => ({
     },
     emits: ['update:modelValue', 'on-created', 'on-change'],
     setup(props, { emit }) {
+      const domHtml = ref(simulateWangEditorRoundtripHtml(props.defaultHtml || props.modelValue))
       mockEditorState.defaultHtml = props.defaultHtml
       mockEditorState.html = simulateWangEditorRoundtripHtml(props.defaultHtml)
       mockEditorState.config = props.defaultConfig as typeof mockEditorState.config
@@ -90,8 +93,11 @@ vi.mock('@wangeditor/editor-for-vue', () => ({
         setHtml: (next: string) => {
           mockEditorState.setHtml(next)
           mockEditorState.html = simulateWangEditorRoundtripHtml(next)
+          domHtml.value = mockEditorState.html
         },
         disable: mockEditorState.disable,
+        blur: vi.fn(),
+        deselect: vi.fn(),
         enable: mockEditorState.enable,
         destroy: mockEditorState.destroy,
         isDestroyed: false
@@ -102,7 +108,7 @@ vi.mock('@wangeditor/editor-for-vue', () => ({
       return () =>
         h('div', {
           class: 'mock-editor-dom',
-          innerHTML: simulateWangEditorRoundtripHtml(props.modelValue)
+          innerHTML: domHtml.value
         })
     }
   })

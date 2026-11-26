@@ -1164,6 +1164,23 @@ describe('T-0020 视图单测：模板管理（InfoModView）', () => {
     wrapper.unmount()
   })
 
+  it('详情接口失败时不进入编辑态，避免空白面板误新建记录（DEF-P3-001 加固）', async () => {
+    vi.mocked(infoApi.getInfoModApi).mockRejectedValueOnce(new Error('detail failed'))
+    const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
+    await flushPromises()
+
+    await wrapper
+      .findAll('button')
+      .find((item) => item.text() === '编辑')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(infoApi.getInfoModApi).toHaveBeenCalledWith(401)
+    expect(wrapper.findComponent({ name: 'InfoModEditPanel' }).exists()).toBe(false)
+    expect(wrapper.find('input[placeholder="请输入模板名称关键字搜索.."]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
   it('删除模板二次确认后刷新列表', async () => {
     const wrapper = mount(InfoModView, { global: { plugins: [ElementPlus], stubs: richTextStubs } })
     await flushPromises()

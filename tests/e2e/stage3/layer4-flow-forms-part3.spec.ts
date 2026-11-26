@@ -163,7 +163,7 @@ const ROUTES: FlowRouteCase[] = [
     defaultFields: ['申请人', '申请日期'],
     submitEndpoints: ['/busi/licenceuse/save', '/busi/licenceuse/submit'],
     dialog: {
-      open: '添加',
+      open: '添加证照',
       title: '选择证照',
       api: { method: 'GET', pathSuffix: '/licence/info/page' }
     }
@@ -185,7 +185,7 @@ const ROUTES: FlowRouteCase[] = [
     defaultFields: ['申请人', '申请时间'],
     submitEndpoints: ['/busi/licenceTransfer/save', '/busi/licenceTransfer/submit'],
     dialog: {
-      open: '添加',
+      open: '添加证照',
       title: '选择证照',
       api: { method: 'GET', pathSuffix: '/licence/info/page' }
     }
@@ -253,7 +253,7 @@ const ROUTES: FlowRouteCase[] = [
     defaultFields: ['申请人', '申请日期'],
     submitEndpoints: ['/busi/carSpotting/save', '/busi/carSpotting/submit'],
     dialog: {
-      open: '请选择车辆原所在项目部',
+      open: '点击选择车辆原所在项目部',
       title: '选择项目',
       api: { method: 'POST', pathSuffix: '/project/build/page' },
       // 旧 CarSpotting.vue:510-521：仅「车辆原所在地 = 项目部」时才渲染项目部选择入口
@@ -266,7 +266,7 @@ const ROUTES: FlowRouteCase[] = [
     defaultFields: ['领用人'],
     submitEndpoints: ['/busi/osUse/save', '/busi/osUse/submit'],
     dialog: {
-      open: '添加',
+      open: '添加物资',
       title: '选择物资',
       api: { method: 'GET', pathSuffix: '/drp/goodsbase/info' }
     }

@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { expect, type Locator, type Page } from '@playwright/test'
-import { AUTH_STATE_FILE } from './authSession'
+import { AUTH_STATE_FILE, STORAGE_PREFIX } from './authSession'
 import { gotoStage3Route, type PageProbe } from './pageProbe'
 
 /** 日期格式化为 yyyy-MM */
@@ -52,6 +52,41 @@ function normalizeRoutePath(path: string): string {
 }
 
 /**
+ * 优先从当前 page 同源文档的 localStorage 读取 `_SW_PRODUCTION_token` 信封值（MF-3 多角色隔离）。
+ * 页面未导航至同源文档或未播种时返回空串，由调用方回退至磁盘缓存。
+ * token 仅在内存中流转，严禁打印或写入报告。
+ */
+async function readPageSessionToken(page: Page): Promise<string> {
+  try {
+    if (!/^https?:\/\//i.test(page.url())) return ''
+    return await page.evaluate((storageKey) => {
+      const raw = window.localStorage.getItem(storageKey)
+      if (!raw) return ''
+      try {
+        const parsed = JSON.parse(raw) as {
+          value?: unknown
+          expires?: unknown
+          time?: unknown
+        } | null
+        if (!parsed || typeof parsed !== 'object') return ''
+        if (
+          typeof parsed.time === 'number' &&
+          typeof parsed.expires === 'number' &&
+          Date.now() - parsed.time >= parsed.expires
+        ) {
+          return ''
+        }
+        return typeof parsed.value === 'string' ? parsed.value.trim() : ''
+      } catch {
+        return ''
+      }
+    }, `${STORAGE_PREFIX}token`)
+  } catch {
+    return ''
+  }
+}
+
+/**
  * 读取 authSession 磁盘会话缓存中的 token（tests/e2e/helpers/authSession.ts 写入）。
  * token 仅经内存传递至请求头，严禁打印、严禁写入任何报告。
  */
@@ -59,7 +94,7 @@ function readCachedSessionToken(): string {
   try {
     if (!existsSync(AUTH_STATE_FILE)) return ''
     const parsed = JSON.parse(readFileSync(AUTH_STATE_FILE, 'utf8')) as { token?: unknown }
-    return typeof parsed.token === 'string' ? parsed.token : ''
+    return typeof parsed.token === 'string' ? parsed.token.trim() : ''
   } catch {
     return ''
   }
@@ -70,34 +105,34 @@ interface CateWfGroupLike {
   wfInfos?: Array<{ wfId?: unknown; baseUrl?: unknown }>
 }
 
-/** 模块级缓存：workers:1 下整套运行只解析一次（与 FlowNewView 一次性拉取同构） */
-let wfIdMapCache: Map<string, string> | null = null
+/** 按 token 隔离的流程路由映射缓存（MF-3：仅缓存非空映射，避免冷启动空映射污染） */
+const wfIdMapCacheByToken = new Map<string, Map<string, string>>()
 
 /**
  * 经 GET /oa/wf/listCateWf?wfFlag=0 构建「路由路径 → wfId」映射。
- * 与真实用户入口完全同源：src/modules/flow/center/views/FlowNewView.vue 的
- * listCateWfApi({ wfFlag: 0 })（后端 WfController.listCateWf，def_wf_info 中
- * state=1 且未删除、且账号有发起授权的流程定义）。带 token 头经 Vite 代理访问
- * 隔离后端（D19；后端 OAuth2Filter 仅识别小写 token 头，与 src/core/http 同口径）。
+ * 优先使用当前 page localStorage 中的 `_SW_PRODUCTION_token`（适配多角色隔离 BrowserContext），
+ * 未就绪时回退至 AUTH_STATE_FILE；缓存按 token 字符串隔离且仅写入非空映射。
  * 任何失败都降级为空映射（调用方保持原无参打开），严禁伪造数据。
  */
-async function loadFlowWfIdMap(page: Page): Promise<Map<string, string>> {
-  if (wfIdMapCache) return wfIdMapCache
+export async function loadFlowWfIdMap(page: Page): Promise<Map<string, string>> {
+  const token = (await readPageSessionToken(page)) || readCachedSessionToken()
+  if (!token) return new Map<string, string>()
+
+  const cached = wfIdMapCacheByToken.get(token)
+  if (cached) return cached
+
   const map = new Map<string, string>()
   try {
-    const token = readCachedSessionToken()
-    if (token) {
-      const res = await page.request.get('/oa/wf/listCateWf?wfFlag=0', { headers: { token } })
-      if (res.ok()) {
-        const body = (await res.json()) as { code?: number; data?: CateWfGroupLike[] }
-        if (body.code === 0 && Array.isArray(body.data)) {
-          for (const group of body.data) {
-            for (const wf of group?.wfInfos ?? []) {
-              const baseUrl = typeof wf.baseUrl === 'string' ? wf.baseUrl : ''
-              const wfId = wf.wfId
-              if (baseUrl && (typeof wfId === 'string' || typeof wfId === 'number')) {
-                map.set(normalizeRoutePath(baseUrl), String(wfId))
-              }
+    const res = await page.request.get('/oa/wf/listCateWf?wfFlag=0', { headers: { token } })
+    if (res.ok()) {
+      const body = (await res.json()) as { code?: number; data?: CateWfGroupLike[] }
+      if (body.code === 0 && Array.isArray(body.data)) {
+        for (const group of body.data) {
+          for (const wf of group?.wfInfos ?? []) {
+            const baseUrl = typeof wf.baseUrl === 'string' ? wf.baseUrl : ''
+            const wfId = wf.wfId
+            if (baseUrl && (typeof wfId === 'string' || typeof wfId === 'number')) {
+              map.set(normalizeRoutePath(baseUrl), String(wfId))
             }
           }
         }
@@ -106,7 +141,10 @@ async function loadFlowWfIdMap(page: Page): Promise<Map<string, string>> {
   } catch {
     // 解析失败：降级为空映射，按无参打开兼容分支收尾
   }
-  wfIdMapCache = map
+
+  if (map.size > 0) {
+    wfIdMapCacheByToken.set(token, map)
+  }
   return map
 }
 
@@ -215,14 +253,22 @@ export async function fillDateInCell(page: Page, label: string, dateText: string
 
 /** 容器内下拉选择（optionLabel 缺省时选第一项，用于字典驱动下拉） */
 export async function selectInCell(page: Page, label: string, optionLabel?: string): Promise<void> {
-  await cell(page, label).locator('.el-select').first().click()
-  // 等待下拉面板展开与选项渲染稳定后再点击（el-select 下拉有出现动画，
-  // 真机实测：动画期间点击会命中「元素不稳定/不可见」而超时）
-  const dropdown = page.locator('.el-select-dropdown:visible').last()
+  const selectTrigger = cell(page, label).locator('.el-select').first()
+  await selectTrigger.click()
+  // 优先按 combobox aria-controls 精确锁定本次触发器的 listbox，避免命中上一轮退场动画中的 .el-select-dropdown
+  const controlsId = await selectTrigger
+    .locator('[role="combobox"]')
+    .first()
+    .getAttribute('aria-controls')
+  const dropdown = controlsId
+    ? page.locator(`#${controlsId}`)
+    : page.locator('.el-select-dropdown:visible').last()
   await expect(dropdown, `${label} 下拉面板应展开`).toBeVisible()
   const options = dropdown.getByRole('option')
   await expect(options.first(), `${label} 下拉应有可选项`).toBeVisible()
   await (optionLabel ? options.filter({ hasText: optionLabel }).first() : options.first()).click()
+  // 等待下拉完全收起，防止残余退场动画浮层遮挡或干扰后续字段操作
+  await expect(page.locator('.el-select-dropdown:visible')).toHaveCount(0, { timeout: 5000 })
 }
 
 /**

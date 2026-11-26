@@ -161,6 +161,9 @@ defineExpose({
 
 <style scoped lang="scss">
 .oa-table {
+  /* DEF-P3-004：宽表仅在 .table-body 内独立横向滚动，不撑破父级布局与主文档 */
+  min-width: 0;
+  max-width: 100%;
   background-color: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -186,6 +189,8 @@ defineExpose({
 
 .table-body {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
   animation: oa-fade var(--motion-fast) var(--ease-standard) both;
 }

@@ -4,6 +4,8 @@
  */
 
 .app-topbar {
+  min-width: 0;
+  max-width: 100%;
   /* 顶栏有效总高度：基值 --topbar-height（移动断点自动跟随 56px 重定义）+ 顶部安全区 + 标题栏内缩 */
   height: var(--topbar-effective-height);
   position: sticky;
@@ -34,7 +36,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  /* 窄屏下左侧容器可收缩（flex: 1 1 0 + min-width: 0），长面包屑由 .topbar-breadcrumb 省略裁切 */
+  flex: 1 1 0;
   min-width: 0;
+  overflow: hidden;
 }
 
 .topbar-icon-btn {
@@ -81,7 +86,9 @@
 .topbar-breadcrumb {
   font-size: var(--font-size-caption);
   white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
 
   .crumb-leaf {
     display: inline-block;
@@ -285,6 +292,27 @@
 }
 
 @media (max-width: 540px) {
+  /* DEF-P3-004：375px 超窄屏收紧间距与装饰占位，保证主题切换/消息/用户菜单与抽屉触发器全部可见可点 */
+  .app-topbar {
+    gap: 8px;
+    padding-left: calc(12px + var(--oa-safe-area-left) + var(--oa-titlebar-inset-left));
+    padding-right: calc(12px + var(--oa-safe-area-right) + var(--oa-titlebar-inset-right));
+  }
+
+  .topbar-left,
+  .topbar-right {
+    gap: 6px;
+  }
+
+  .topbar-divider {
+    display: none;
+  }
+
+  .user-trigger {
+    gap: 4px;
+    padding: 2px;
+  }
+
   .user-text-group {
     display: none;
   }

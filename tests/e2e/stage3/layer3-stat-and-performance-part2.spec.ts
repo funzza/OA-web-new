@@ -200,7 +200,6 @@ test.describe('阶段 3 第三层绩效管理 V2 巡检（layer3-stat-and-perfor
       await probe.expectClean({ allowedNonZeroEndpoints: ['/employee-configs/0'] })
     }
     // ② 真实 staffId：列表页点首行操作按钮进入编辑器（旧 openDetail :654-666 跳转契约）
-    const detailPending = probe.waitForApi('GET', '/performance/appraisal/v2/employee-configs/')
     const ok = await mountStage3Route(page, probe, empSpec)
     if (!ok) return
     await see(page.locator('.employee-config-page'), '员工考核设置列表页')
@@ -210,6 +209,15 @@ test.describe('阶段 3 第三层绩效管理 V2 巡检（layer3-stat-and-perfor
       return
     }
     const firstRow = page.locator('.employee-config-page .el-table__row').first()
+    // 详情路径含动态 :staffId，不能用 waitForApi 的 endsWith 匹配尾部斜杠；改用正则精确匹配
+    // GET .../employee-configs/{staffId}（排除列表页自身与 /evaluators 子路径）
+    const detailPending = page.waitForResponse(
+      (res) =>
+        res.request().method() === 'GET' &&
+        /\/performance\/appraisal\/v2\/employee-configs\/\d+$/.test(new URL(res.url()).pathname),
+      { timeout: 20000 }
+    )
+    detailPending.catch(() => undefined)
     await firstRow.getByRole('button').last().click()
     // 编辑器路由 /performance/settings/employees/:staffId 不在账号菜单与白名单：
     // 真机实测点击后守卫软拦截至 /auth/noauth（权限受限，报告 §六 单列），

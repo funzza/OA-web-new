@@ -11,17 +11,14 @@
  * - 受保护图片水合：经 useProtectedRichHtmlHydrator 将编辑区历史 /dlid/{id}/1 图片经 Header 鉴权
  *   水合为会话内 blob: URL，卸载自动回收。
  */
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
-import type { IDomEditor, IEditorConfig } from '@wangeditor/editor'
+import type { IEditorConfig } from '@wangeditor/editor'
 import '@wangeditor/editor/dist/css/style.css'
 import { uploadAttachmentApi } from '@/api/file'
 import { buildFileUrlById, buildFileUrlByPath } from '@/api/file-url'
-import { buildProtectedImgPlaceholderSrc, sanitizeHtml } from '@/core/utils/sanitizeHtml'
-import {
-  quillHtmlToWangEditorHtml,
-  wangEditorToQuillHtml
-} from '@/components/rich-text/quillCompat'
+import { buildProtectedImgPlaceholderSrc } from '@/core/utils/sanitizeHtml'
+import { useSafeWangEditor } from '@/components/rich-text/useSafeWangEditor'
 import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { WANG_EDITOR_TOOLBAR_KEYS } from '@/components/rich-text/editorToolbar'
 
@@ -49,16 +46,18 @@ const emit = defineEmits<{
   (e: 'change', val: string): void
 }>()
 
-/** 外部 HTML 进入编辑器前固定管线：先兼容转换，再由 sanitizeHtml 净化兜底（SEC-013/014） */
-function toSafeWangEditorHtml(rawHtml: string | undefined): string {
-  return sanitizeHtml(quillHtmlToWangEditorHtml(rawHtml || ''))
-}
-
 const rootRef = ref<HTMLElement | null>(null)
-const defaultEditorHtml = toSafeWangEditorHtml(props.modelValue)
-/** 编辑器内部值（wangEditor HTML：内联样式形态） */
-const innerValue = ref(defaultEditorHtml)
-const editorInstance = shallowRef<IDomEditor | null>(null)
+/**
+ * 单通道受控驱动（DEF-P3-001）：<Editor> 不绑 v-model，外部变更仅经 useSafeWangEditor 单次 setHtml，
+ * 卸载前安全清理选区并标记销毁态。
+ */
+const { defaultEditorHtml, editorInstance, handleCreated, handleChange } = useSafeWangEditor({
+  rootRef,
+  getModelValue: () => props.modelValue,
+  isDisabled: () => props.disabled,
+  onUpdate: (val) => emit('update:modelValue', val),
+  onChange: (val) => emit('change', val)
+})
 
 useProtectedRichHtmlHydrator(rootRef, [() => props.modelValue, () => editorInstance.value])
 
@@ -91,56 +90,6 @@ const editorConfig = computed<Partial<IEditorConfig>>(() => ({
 }))
 
 const toolbarConfig = computed(() => ({ toolbarKeys: WANG_EDITOR_TOOLBAR_KEYS }))
-
-function handleCreated(editor: IDomEditor) {
-  editorInstance.value = editor
-  if (props.disabled) editor.disable()
-}
-
-function handleChange(editor: IDomEditor) {
-  const quillHtml = wangEditorToQuillHtml(editor.getHtml())
-  if (quillHtml !== props.modelValue) {
-    emit('update:modelValue', quillHtml)
-  }
-  emit('change', quillHtml)
-}
-
-// 外部内容变化时同步进编辑器（与 OaRichText.vue 的 value watch 语义一致）
-watch(
-  () => props.modelValue,
-  (val) => {
-    const editor = editorInstance.value
-    const nextWangHtml = toSafeWangEditorHtml(val)
-    if (!editor) {
-      innerValue.value = nextWangHtml
-      return
-    }
-    if (wangEditorToQuillHtml(editor.getHtml()) === wangEditorToQuillHtml(val || '')) return
-    editor.setHtml(nextWangHtml)
-    innerValue.value = nextWangHtml
-  }
-)
-
-watch(
-  () => props.disabled,
-  (val) => {
-    const editor = editorInstance.value
-    if (!editor) return
-    if (val) {
-      editor.disable()
-    } else {
-      editor.enable()
-    }
-  }
-)
-
-onBeforeUnmount(() => {
-  const editor = editorInstance.value
-  if (editor && !editor.isDestroyed) {
-    editor.destroy()
-  }
-  editorInstance.value = null
-})
 </script>
 
 <template>
@@ -152,7 +101,6 @@ onBeforeUnmount(() => {
       class="vfj-rich-editor-toolbar"
     />
     <Editor
-      v-model="innerValue"
       :default-config="editorConfig"
       :default-html="defaultEditorHtml"
       class="vfj-rich-editor-body"

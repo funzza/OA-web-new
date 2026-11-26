@@ -161,12 +161,17 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
 
   test('路由挂载：/financialManagement/ReimbursementPayment（报销费用付款）', async ({ page }) => {
     const probe = attachPageProbe(page)
+    // 与下方 BankAccounts 同源（LI-171 / BD-584）：ReimburseController.java:97 在列表查询中调用
+    // BankAccountsServiceImpl.decryptAccountNumber(:110) 解密银行卡号，隔离栈 AES 密钥配置异常
+    // 致 /reimburse/getPayment 返回业务错误 code=-1；ReimbursementPaymentView.vue:78 已安全 catch
+    // 置空，此处放行该环境性非零 code，同时硬断言页面正常渲染与零 pageerror/HTTP>=400。
     await assertMounted(
       page,
       probe,
       '/financialManagement/ReimbursementPayment',
       '报销费用付款',
-      '付款状态：'
+      '付款状态：',
+      { allowedNonZeroEndpoints: ['/reimburse/getPayment'] }
     )
   })
 

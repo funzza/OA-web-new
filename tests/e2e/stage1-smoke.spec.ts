@@ -320,24 +320,24 @@ test.describe('阶段 1 离线冒烟端到端测试 (stage1-smoke.spec.ts)', () 
     await expect(sidebar).toBeVisible()
     await expect(page.locator('.app-topbar')).toBeVisible()
 
-    // 外壳兜底机制仍在：命中 46 条免授权白名单（D15）但无对应路由记录的未知深层路径，
-    // 仍由 AppShell 内 NotFoundFallback 承接并展示「功能模块建设中」
+    // T-0083 / SEC-028 起免授权白名单收紧为默认精确路径匹配：挂在白名单 /dashboard 前缀之下的
+    // 未知深层路径不再被放行到外壳兜底，而是默认拒绝并跳转无权限页（纵深防御，非功能回退）
     await page.goto('/#/dashboard/__e2e_unmigrated_probe__')
-    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toBeVisible()
-    await expect(page.locator('.route-path')).toContainText('/dashboard/__e2e_unmigrated_probe__')
+    await expect(page).toHaveURL(/.*#\/auth\/noauth/)
+    await expect(page.getByRole('heading', { name: '抱歉，暂无访问权限' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toHaveCount(0)
 
-    // 6. 返回工作台首页，核验公路主题与各卡片
+    // 6. 返回工作台首页，核验品牌横幅与各核心卡片（对齐 Wave 1/2 澄空工作台重构）
     await page.goto('/#/index/mfindex')
-    // T-0005：横幅文案对齐样板“笃行实干 · 铺就通途 / 宏发路桥协同办公平台”，不再有英文行
-    await expect(page.locator('.hero-title')).toContainText('笃行实干 · 铺就通途')
-    await expect(page.locator('.hero-slogan')).toContainText('宏发路桥协同办公平台')
+    await expect(page.locator('.hero-greeting')).toContainText('测试工程师')
+    await expect(page.locator('.hero-slogan')).toContainText('取精用宏，踔厉奋发')
     await expect(page.locator('.home-hero-banner')).not.toContainText('HONGFA ROAD')
 
-    // 核验四个常用流程快捷入口
-    await expect(page.locator('.quick-access-grid')).toContainText('待办事宜')
-    await expect(page.locator('.quick-access-grid')).toContainText('已办事宜')
-    await expect(page.locator('.quick-access-grid')).toContainText('我的请求')
-    await expect(page.locator('.quick-access-grid')).toContainText('新建流程')
+    // 核验四个核心 KPI 统计与快捷入口卡（HomeQuickEntries）
+    await expect(page.locator('.kpi-entries-grid')).toContainText('待办事宜')
+    await expect(page.locator('.kpi-entries-grid')).toContainText('未读消息')
+    await expect(page.locator('.kpi-entries-grid')).toContainText('通知公告')
+    await expect(page.locator('.kpi-entries-grid')).toContainText('新建流程大厅')
 
     // 核验待办列表与行业信息
     await expect(page.locator('.flow-center-card')).toContainText('京雄高速二标段施工审批')
@@ -362,7 +362,7 @@ test.describe('阶段 1 离线冒烟端到端测试 (stage1-smoke.spec.ts)', () 
 
     // c. 手机端 390x844
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.locator('.quick-access-grid')).toBeVisible()
+    await expect(page.locator('.kpi-entries-grid')).toBeVisible()
 
     // 8. 安全登出测试
     await page.setViewportSize({ width: 1440, height: 900 })

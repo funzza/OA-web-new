@@ -13,6 +13,7 @@ const setupGlobalErrorCaptureMock = vi.fn()
 const hydrateMock = vi.fn<() => Promise<void>>()
 const registerFileNameResolverMock = vi.fn()
 const getFileNameApiMock = vi.fn()
+const useSettingStoreMock = vi.fn()
 
 vi.mock('vue', () => ({
   createApp: createAppMock
@@ -32,7 +33,12 @@ vi.mock('@/core/platform', () => ({
 vi.mock('@/api/file', () => ({
   getFileNameApi: getFileNameApiMock
 }))
+vi.mock('@/stores/setting', () => ({ useSettingStore: useSettingStoreMock }))
 vi.mock('element-plus/theme-chalk/base.css', () => ({}))
+vi.mock('element-plus/theme-chalk/el-message.css', () => ({}))
+vi.mock('element-plus/theme-chalk/el-message-box.css', () => ({}))
+vi.mock('element-plus/theme-chalk/el-notification.css', () => ({}))
+vi.mock('element-plus/theme-chalk/el-loading.css', () => ({}))
 vi.mock('@/styles/index.scss', () => ({}))
 
 describe('应用入口异步引导降级保底 (main-bootstrap.spec.ts · T-0082 遗留修补 #4)', () => {
@@ -62,6 +68,14 @@ describe('应用入口异步引导降级保底 (main-bootstrap.spec.ts · T-0082
     expect(registerFileNameResolverMock).toHaveBeenCalledWith(getFileNameApiMock)
     expect(createAppMock).toHaveBeenCalledTimes(1)
     expect(registerPluginsMock).toHaveBeenCalledTimes(1)
+    // DEF-P3-003：Pinia 就绪后、挂载前实例化 setting store 以同步持久化主题
+    expect(useSettingStoreMock).toHaveBeenCalledTimes(1)
+    expect(useSettingStoreMock.mock.invocationCallOrder[0]).toBeGreaterThan(
+      registerPluginsMock.mock.invocationCallOrder[0]
+    )
+    expect(useSettingStoreMock.mock.invocationCallOrder[0]).toBeLessThan(
+      mountMock.mock.invocationCallOrder[0]
+    )
     expect(setupGuardsMock).toHaveBeenCalledTimes(1)
     expect(setupAppHttpHooksMock).toHaveBeenCalledTimes(1)
     expect(setupGlobalErrorCaptureMock).toHaveBeenCalledTimes(1)

@@ -12,6 +12,7 @@
 import type {
   EChartsOption,
   LegendComponentOption,
+  SeriesOption,
   TooltipComponentOption,
   XAXisComponentOption,
   YAXisComponentOption
@@ -40,6 +41,8 @@ export interface ChartThemeTokens {
   loadingMaskColor: string
   /** Loading 指示器主色（--blue） */
   loadingSpinnerColor: string
+  /** 当前是否为暗色主题（html[data-theme="dark"]）；缺省视为浅色 */
+  isDark?: boolean
 }
 
 /** ECharts showLoading 令牌化配置 */
@@ -58,8 +61,12 @@ const EMPTY_THEME_TOKENS: ChartThemeTokens = {
   tooltipBorderColor: '',
   tooltipTextColor: '',
   loadingMaskColor: '',
-  loadingSpinnerColor: ''
+  loadingSpinnerColor: '',
+  isDark: false
 }
+
+/** 暗色主题标识（与 stores/setting 的 DARK_THEME 一致；此处内联常量，避免图表底座依赖 Pinia store） */
+const DARK_THEME_ATTR = 'dark'
 
 function readCssToken(styles: CSSStyleDeclaration, name: string): string {
   return styles.getPropertyValue(name).trim()
@@ -99,7 +106,8 @@ export function readChartThemeTokens(): ChartThemeTokens {
     tooltipBorderColor: readCssToken(styles, '--line'),
     tooltipTextColor: readCssToken(styles, '--text'),
     loadingMaskColor: readCssToken(styles, '--mask-bg'),
-    loadingSpinnerColor: readCssToken(styles, '--blue')
+    loadingSpinnerColor: readCssToken(styles, '--blue'),
+    isDark: document.documentElement.dataset.theme === DARK_THEME_ATTR
   }
 }
 
@@ -179,6 +187,25 @@ function applyLegendTheme(
 }
 
 /**
+ * 饼图外部标注暗色令牌化（DEF-P3-006）：仅在暗色主题（tokens.isDark === true）下，为未显式指定颜色的
+ * 饼图外部标注注入 --text-2 文字色，并显式关闭文本描边（textBorderWidth: 0 / textBorderColor: --card），
+ * 提升暗底可读性；浅色主题原封不动返回 series，保持 ECharts 原生扇区继承色不变；业务显式 label 字段永远优先。
+ */
+function applyPieLabelTheme(series: SeriesOption, tokens: ChartThemeTokens): SeriesOption {
+  if (series.type !== 'pie' || tokens.isDark !== true) return series
+  const label = series.label ?? {}
+  return {
+    ...series,
+    label: {
+      ...(tokens.legendTextColor ? { color: tokens.legendTextColor } : {}),
+      ...(tokens.tooltipBgColor ? { textBorderColor: tokens.tooltipBgColor } : {}),
+      textBorderWidth: 0,
+      ...label
+    }
+  }
+}
+
+/**
  * 按设计令牌为 ECharts option 注入默认色盘及坐标轴 / 分割线 / 图例 / Tooltip 底色：
  * - 不修改入参对象（纯函数，返回浅拷贝后的新 option）；
  * - 业务显式传入的任何属性（color、axisLabel.color、tooltip.backgroundColor 等）永远优先；
@@ -212,6 +239,12 @@ export function applyChartThemeDefaults(
     next.legend = Array.isArray(next.legend)
       ? next.legend.map((item) => applyLegendTheme(item, tokens))
       : applyLegendTheme(next.legend, tokens)
+  }
+
+  if (next.series) {
+    next.series = Array.isArray(next.series)
+      ? next.series.map((item) => applyPieLabelTheme(item, tokens))
+      : applyPieLabelTheme(next.series, tokens)
   }
 
   if (next.xAxis) {

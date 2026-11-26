@@ -259,15 +259,12 @@ test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D
     await expect(page).toHaveURL(/.*#\/auth\/noauth/, { timeout: 15000 })
     await expect(page.getByRole('heading', { name: '抱歉，暂无访问权限' })).toBeVisible()
 
-    // 8. 未知探测路径（二）：挂在免授权白名单 /dashboard 分段前缀之下的未知深层路径，
-    //    放行后无对应路由记录，应落入外壳内 NotFoundFallback → "功能模块建设中"
+    // 8. 未知探测路径（二）：T-0083 / SEC-028 起免授权白名单为默认精确路径匹配，
+    //    挂在白名单 /dashboard 前缀之下的未知深层路径同样默认拒绝，跳转无权限页（纵深防御）
     await page.goto(`/#${SHELL_FALLBACK_PROBE_PATH}`)
-    await expect(page).toHaveURL(new RegExp(`#${SHELL_FALLBACK_PROBE_PATH}`, 'i'), {
-      timeout: 15000
-    })
-    await expect(page.locator('.app-sidebar')).toBeVisible()
-    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toBeVisible()
-    await expect(page.locator('.route-path')).toContainText(SHELL_FALLBACK_PROBE_PATH)
+    await expect(page).toHaveURL(/.*#\/auth\/noauth/, { timeout: 15000 })
+    await expect(page.getByRole('heading', { name: '抱歉，暂无访问权限' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '功能模块建设中' })).toHaveCount(0)
     await page.goto('/#/index/mfindex')
     await expect(page.locator('.home-hero-banner')).toBeVisible()
 
@@ -279,7 +276,7 @@ test.describe('阶段 1 本机后端联调测试 (stage1-real-backend.spec.ts, D
     await expect(page.locator('.app-topbar')).toBeVisible()
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.locator('.quick-access-grid')).toBeVisible()
+    await expect(page.locator('.kpi-entries-grid')).toBeVisible()
 
     // 10. 退出登录
     await page.setViewportSize({ width: 1440, height: 900 })

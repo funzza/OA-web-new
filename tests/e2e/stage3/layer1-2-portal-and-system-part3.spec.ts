@@ -130,7 +130,8 @@ test.describe('阶段 3 第一、二层巡检补充分片（layer1-2-portal-and-
     await expect(page).toHaveURL(/#\/flow\/index/i)
     await expect(page).toHaveTitle(/我的请求/)
     await expect(page.getByRole('columnheader', { name: '流程标题' })).toBeVisible()
-    await expect(page.locator('.flow-pagination-bar')).toBeVisible()
+    await expect(page.locator('.table-pagination')).toBeVisible()
+    await expect(page.locator('.table-pagination .el-pagination__total')).toContainText(/共 \d+ 条/)
     await probe.expectClean()
   })
 

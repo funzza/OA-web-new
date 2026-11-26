@@ -151,6 +151,10 @@ onUnmounted(() => {
   --sidebar-current-width: calc(var(--sidebar-width) + var(--oa-safe-area-left));
   min-height: 100vh;
   min-height: 100dvh;
+  /* DEF-P3-004：宽表/卡片/长面包屑不得撑宽主文档；clip 不创建滚动容器，不破坏 sticky 顶栏与 H5 吸底操作栏 */
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   background-color: var(--bg);
 
   &.is-collapsed {
@@ -162,6 +166,9 @@ onUnmounted(() => {
   margin-left: var(--sidebar-current-width);
   min-height: 100vh;
   min-height: 100dvh;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   transition: margin-left var(--motion-slow) var(--ease-out);
@@ -170,6 +177,9 @@ onUnmounted(() => {
 .content-area {
   flex: 1;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -179,6 +189,7 @@ onUnmounted(() => {
 .content {
   flex: 1;
   width: 100%;
+  min-width: 0;
   max-width: var(--content-max);
   margin: 0 auto;
   /* 左右叠加安全区：异形屏内容不被刘海/圆角遮挡（T-0082） */
@@ -200,6 +211,9 @@ onUnmounted(() => {
 
   .workspace {
     margin-left: 0;
+    /* DEF-P3-004：跨越 960px 断点（窗口缩放 / 横竖屏切换）时侧栏已转为抽屉，工作区左边距须即时归零；
+       保留 margin-left 过渡会让工作区带着顶栏在约 400ms 内仍偏移一个侧栏宽度，右侧操作区被 clip 裁出视口 */
+    transition: none;
   }
 }
 </style>

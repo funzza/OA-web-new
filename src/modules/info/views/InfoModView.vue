@@ -62,24 +62,37 @@ function handleSelectionChange(selection: unknown[]) {
   selectedRows.value = selection as InfoModItem[]
 }
 
+/** 编辑请求序号：详情异步回填期间被新增/取消/再次编辑抢占时，丢弃过期响应（DEF-P3-001） */
+let editTicket = 0
+
 /** 新增（旧 :268-273） */
 function onAdd() {
+  editTicket += 1
   currRowMod.value = { attachs: [] }
   isEdit.value = true
 }
 
-/** 编辑（旧 :275-281） */
+/**
+ * 编辑（旧 :275-281）
+ * DEF-P3-001：先取详情再进入编辑态，避免空实例先挂载富文本、再被异步详情回填触发二次重写竞态。
+ */
 async function onEdit(infoModId: number | string | undefined) {
-  isEdit.value = true
+  editTicket += 1
+  const ticket = editTicket
+  let detail: InfoModItem
   try {
     const res = await getInfoModApi(infoModId ?? '')
-    currRowMod.value = {
+    detail = {
       ...(res ?? {}),
       attachs: Array.isArray(res?.attachs) ? res.attachs : []
     }
   } catch {
-    currRowMod.value = { attachs: [] }
+    // 详情加载失败（提示由 http 拦截器统一处理）：不进入编辑态、不覆盖当前行，防止空白面板误新建记录
+    return
   }
+  if (ticket !== editTicket) return
+  currRowMod.value = detail
+  isEdit.value = true
 }
 
 /** 预览（旧 :347-349） */
@@ -120,6 +133,7 @@ async function onDelete(id: number | string) {
 
 /** 编辑面板保存 / 删除成功（旧 :350-363 后回到列表） */
 function handlePanelSaved() {
+  editTicket += 1
   isEdit.value = false
   void getList()
 }
@@ -131,6 +145,7 @@ function handlePanelRemoved() {
 }
 
 function handlePanelCancel() {
+  editTicket += 1
   isEdit.value = false
 }
 

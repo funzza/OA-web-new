@@ -96,14 +96,81 @@ function mergeClassNames(current: string | null | undefined, additions: string[]
   return list.join(' ')
 }
 
+/** 顶层允许被自动包裹进 `<p>` 的行内元素（wangEditor 5 顶层仅接受块级节点，DEF-P3-002） */
+const TOP_LEVEL_INLINE_TAGS = new Set([
+  'a',
+  'b',
+  'i',
+  'u',
+  's',
+  'em',
+  'strong',
+  'span',
+  'font',
+  'strike',
+  'del',
+  'ins',
+  'sub',
+  'sup',
+  'code',
+  'mark',
+  'small',
+  'br'
+])
+
+/** 额外需包裹的顶层媒体元素：顶层裸 <img> 会令 wangEditor setHtml→insertFragment 抛 null.length */
+const TOP_LEVEL_MEDIA_TAGS = new Set(['img'])
+
+function isTopLevelInlineNode(node: ChildNode, includeMedia: boolean): boolean {
+  if (node.nodeType === Node.TEXT_NODE) return true
+  if (node.nodeType !== Node.ELEMENT_NODE) return false
+  const tag = (node as Element).tagName.toLowerCase()
+  return TOP_LEVEL_INLINE_TAGS.has(tag) || (includeMedia && TOP_LEVEL_MEDIA_TAGS.has(tag))
+}
+
+/** 是否为仅含空白的文本节点 */
+function isBlankText(node: ChildNode): boolean {
+  return node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() === ''
+}
+
+/**
+ * 将 body 顶层连续的裸文本/行内元素归整进 `<p>`（DEF-P3-002）：
+ * 防止 wangEditor 5 抛 `Text node parent is Editor` 导致编辑区留白。
+ * 仅含空白文本的连续段落保持原样；块级元素不触碰；`includeMedia` 为真时顶层 `<img>` 同样包裹。
+ */
+function wrapTopLevelInlineRuns(body: HTMLElement, includeMedia: boolean): void {
+  const doc = body.ownerDocument
+  const children = Array.from(body.childNodes)
+  let run: ChildNode[] = []
+  const flush = () => {
+    if (run.length === 0) return
+    const current = run
+    run = []
+    if (current.every(isBlankText)) return
+    const paragraph = doc.createElement('p')
+    body.insertBefore(paragraph, current[0])
+    current.forEach((node) => paragraph.appendChild(node))
+  }
+  for (const node of children) {
+    if (isTopLevelInlineNode(node, includeMedia)) run.push(node)
+    else flush()
+  }
+  flush()
+}
+
 /** 基于离屏 DOMParser 遍历并变换全部元素节点（无 DOM 环境安全降级为 escapeHtml） */
-function transformHtmlElements(html: string, transform: (el: Element) => void): string {
+function transformHtmlElements(
+  html: string,
+  transform: (el: Element) => void,
+  normalizeBody?: (body: HTMLElement) => void
+): string {
   if (!html) return ''
   if (typeof DOMParser === 'undefined') {
     return escapeHtml(html)
   }
   const parser = new DOMParser()
   const doc = parser.parseFromString(html, 'text/html')
+  if (normalizeBody) normalizeBody(doc.body)
   const elements = Array.from(doc.body.querySelectorAll('*'))
   for (const el of elements) {
     transform(el)
@@ -177,49 +244,57 @@ function sanitizeOutgoingQuillUrls(el: Element): void {
  * 把 ql-align-* / ql-indent-N / ql-size-* / ql-font-* class 追加为等价内联样式，
  * 剥离历史脏数据残留 `?token=`，并将受保护 `/dlid/{id}/1` 图片转为离线占位 src 供 Slate 保真承载。
  */
-export function quillHtmlToWangEditorHtml(html: string): string {
-  return transformHtmlElements(html, (el) => {
-    sanitizeIncomingEditorUrls(el)
+export function quillHtmlToWangEditorHtml(
+  html: string,
+  options: { wrapTopLevelMedia?: boolean } = {}
+): string {
+  const includeMedia = options.wrapTopLevelMedia === true
+  return transformHtmlElements(
+    html,
+    (el) => {
+      sanitizeIncomingEditorUrls(el)
 
-    const className = el.getAttribute('class')
-    if (!className) return
-    const classes = className.split(/\s+/).filter(Boolean)
-    const additions: string[] = []
-    const declarations = parseStyleDeclarations(el.getAttribute('style'))
+      const className = el.getAttribute('class')
+      if (!className) return
+      const classes = className.split(/\s+/).filter(Boolean)
+      const additions: string[] = []
+      const declarations = parseStyleDeclarations(el.getAttribute('style'))
 
-    classes.forEach((item) => {
-      const alignValue = ALIGN_CLASS_MAP[item]
-      if (alignValue) {
-        declarations.set('text-align', alignValue)
-        additions.push(item)
-        return
-      }
-      const sizeValue = SIZE_CLASS_MAP[item]
-      if (sizeValue) {
-        declarations.set('font-size', sizeValue)
-        additions.push(item)
-        return
-      }
-      const fontValue = FONT_CLASS_MAP[item]
-      if (fontValue) {
-        declarations.set('font-family', fontValue)
-        additions.push(item)
-        return
-      }
-      const indentMatch = item.match(/^ql-indent-(\d+)$/)
-      if (indentMatch) {
-        const level = Number(indentMatch[1])
-        if (level > 0) {
-          declarations.set('padding-left', `${level * INDENT_UNIT_EM}em`)
+      classes.forEach((item) => {
+        const alignValue = ALIGN_CLASS_MAP[item]
+        if (alignValue) {
+          declarations.set('text-align', alignValue)
           additions.push(item)
+          return
         }
-      }
-    })
+        const sizeValue = SIZE_CLASS_MAP[item]
+        if (sizeValue) {
+          declarations.set('font-size', sizeValue)
+          additions.push(item)
+          return
+        }
+        const fontValue = FONT_CLASS_MAP[item]
+        if (fontValue) {
+          declarations.set('font-family', fontValue)
+          additions.push(item)
+          return
+        }
+        const indentMatch = item.match(/^ql-indent-(\d+)$/)
+        if (indentMatch) {
+          const level = Number(indentMatch[1])
+          if (level > 0) {
+            declarations.set('padding-left', `${level * INDENT_UNIT_EM}em`)
+            additions.push(item)
+          }
+        }
+      })
 
-    if (additions.length === 0) return
-    el.setAttribute('style', serializeStyleDeclarations(declarations))
-    el.setAttribute('class', mergeClassNames(className, additions))
-  })
+      if (additions.length === 0) return
+      el.setAttribute('style', serializeStyleDeclarations(declarations))
+      el.setAttribute('class', mergeClassNames(className, additions))
+    },
+    (body) => wrapTopLevelInlineRuns(body, includeMedia)
+  )
 }
 
 /** 从 em 数值中解析缩进级别（容差 0.05em，无法整除返回 0） */

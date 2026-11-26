@@ -140,27 +140,24 @@ a {
   }
 }
 
-/* ================= 路由切场过渡（AppShell <Transition name="oa-page">） ================= */
+/* ================= 路由切场过渡（AppShell <Transition name="oa-page">） =================
+ * DEF-P3-004：仅做 opacity 淡入淡出，严禁在 .route-stage 上叠加 transform / filter / will-change：
+ * 它们会让祖先成为 position: fixed 的包含块，过渡期间流程页吸底操作栏 .form-actionbar 会锚定到路由内容底部
+ *（整页高度处）而非视口底部，动画结束后再瞬间跳回，且 375px 下元素级越界断言会被瞬态命中。 */
 .oa-page-enter-active {
-  transition:
-    opacity var(--motion-slow) var(--ease-out),
-    transform var(--motion-slow) var(--ease-out);
+  transition: opacity var(--motion-slow) var(--ease-out);
 }
 
 .oa-page-leave-active {
-  transition:
-    opacity var(--motion-base) var(--ease-standard),
-    transform var(--motion-base) var(--ease-standard);
+  transition: opacity var(--motion-base) var(--ease-standard);
 }
 
 .oa-page-enter-from {
   opacity: 0;
-  transform: translateY(10px);
 }
 
 .oa-page-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
 }
 
 /* 列表筛选轻量刷新过渡（≤ 50 项磁贴/卡片用，OaTable 行不做动画） */

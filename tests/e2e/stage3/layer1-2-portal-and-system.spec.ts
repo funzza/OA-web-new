@@ -166,7 +166,12 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     if (!(await expectRouteSettled(page, probe, '/personal/curruser', '用户信息'))) return
     await expect(page.getByRole('button', { name: /登录信息/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /更换头像/ })).toBeVisible()
-    await expect(page.getByText('所属企业：')).toBeVisible()
+    // 登录信息面板详情网格：标签与取值分属 .detail-label / .detail-text（取值缺省回落 “-”，必有文本）
+    const entItem = page
+      .locator('.detail-item')
+      .filter({ has: page.locator('.detail-label', { hasText: /^所属企业$/ }) })
+    await expect(entItem).toBeVisible()
+    await expect(entItem.locator('.detail-text')).not.toHaveText('')
     await expect(page.getByText('累计登录次数：')).toBeVisible()
     // 页签交互：切到「更换头像」面板应展示方形/圆形头像预览
     await page.getByRole('button', { name: /更换头像/ }).click()
@@ -182,9 +187,14 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     if (!(await expectRouteSettled(page, probe, '/flow/new', '新建流程'))) return
     await expect(page.getByRole('button', { name: '全部流程' })).toBeVisible()
     await expect(page.getByRole('button', { name: '常用流程' })).toBeVisible()
-    const cateCards = page.locator('.category-card')
-    await expect(cateCards.first()).toBeVisible()
-    expect(await cateCards.count(), '/flow/new 流程分类卡片数量').toBeGreaterThan(0)
+    // 流程发起大厅：业务分类页签（首项为“全部”）+ 分类分区 + 可发起流程磁贴非空
+    await expect(page.getByRole('tablist', { name: '按业务分类筛选' })).toBeVisible()
+    const cateSections = page.locator('.category-section')
+    await expect(cateSections.first()).toBeVisible()
+    expect(await cateSections.count(), '/flow/new 流程分类分区数量').toBeGreaterThan(0)
+    const workflowTiles = page.locator('.workflow-item')
+    await expect(workflowTiles.first()).toBeVisible()
+    expect(await workflowTiles.count(), '/flow/new 可发起流程磁贴数量').toBeGreaterThan(0)
     await probe.expectClean()
   })
 
@@ -192,7 +202,10 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     const probe = attachPageProbe(page)
     if (!(await expectRouteSettled(page, probe, '/flow/newmod', '新建流程'))) return
     await expect(page.getByRole('button', { name: '全部流程' })).toBeVisible()
-    await expect(page.locator('.category-grid')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '新建流程模板' })).toBeVisible()
+    await expect(page.getByRole('tablist', { name: '按业务分类筛选' })).toBeVisible()
+    await expect(page.locator('.category-section').first()).toBeVisible()
+    await expect(page.locator('.workflow-item').first()).toBeVisible()
     await probe.expectClean()
   })
 
@@ -204,8 +217,9 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     await expect(page.getByRole('button', { name: '已归档' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: '流程标题' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: '流程状态' })).toBeVisible()
-    await expect(page.locator('.flow-pagination-bar')).toBeVisible()
-    await expect(page.getByText(/条\/页 \| 共 \d+ 条/)).toBeVisible()
+    await expect(page.locator('.table-pagination')).toBeVisible()
+    await expect(page.locator('.table-pagination .el-pagination__total')).toContainText(/共 \d+ 条/)
+    await expect(page.locator('.table-pagination .el-pagination__sizes')).toBeVisible()
     // 筛选交互：点击「未归档」应重新拉取我的请求分页接口
     const listApi = probe.waitForApi('GET', '/process/inst/pageReqProc')
     await page.getByRole('button', { name: '未归档' }).click()
@@ -216,7 +230,7 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
   test('流程中心：/flow/waitdeal 待办事项关键字查询交互', async ({ page }) => {
     const probe = attachPageProbe(page)
     if (!(await expectRouteSettled(page, probe, '/flow/waitdeal', '待办事项'))) return
-    await expect(page.getByPlaceholder('输入流程名称关键字查询')).toBeVisible()
+    await expect(page.getByPlaceholder('输入流程名称或标题关键字查询')).toBeVisible()
     await expect(page.getByRole('button', { name: '批量审批' })).toBeVisible()
     await expect(page.getByRole('button', { name: '批量知晓' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: '当前节点' })).toBeVisible()
@@ -232,7 +246,8 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     if (!(await expectRouteSettled(page, probe, '/flow/dealed', '已办事项'))) return
     await expect(page.getByRole('button', { name: '全部' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: '发起时间' })).toBeVisible()
-    await expect(page.locator('.flow-pagination-bar')).toBeVisible()
+    await expect(page.locator('.table-pagination')).toBeVisible()
+    await expect(page.locator('.table-pagination .el-pagination__total')).toContainText(/共 \d+ 条/)
     await probe.expectClean()
   })
 
@@ -256,7 +271,8 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     await expect(page.getByRole('button', { name: '催办' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: '归属企业' })).toBeVisible()
     await expect(page.getByRole('columnheader', { name: '当前处理人' })).toBeVisible()
-    await expect(page.locator('.flow-pagination-bar')).toBeVisible()
+    await expect(page.locator('.table-pagination')).toBeVisible()
+    await expect(page.locator('.table-pagination .el-pagination__total')).toContainText(/共 \d+ 条/)
     await probe.expectClean()
   })
 

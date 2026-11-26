@@ -227,7 +227,8 @@ describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换�
       tooltipBorderColor: '#e3e9f2',
       tooltipTextColor: '#14213a',
       loadingMaskColor: 'rgba(255, 255, 255, 0.9)',
-      loadingSpinnerColor: '#1668e3'
+      loadingSpinnerColor: '#1668e3',
+      isDark: false
     })
 
     const barOption = buildBarOption({

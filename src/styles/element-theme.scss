@@ -191,3 +191,18 @@
     color: var(--primary-light-2) !important;
   }
 }
+
+/* DEF-P3-006：星夜深色下 el-tooltip（is-dark）默认以 --el-text-color-primary 反色成浅底，
+ * 视觉突兀；统一改用 toast 令牌（深石板底 + 浅字）与描边令牌，浅色主题保持 Element 原生反色深底 */
+html[data-theme='dark'] .el-popper.is-dark {
+  --el-popper-bg-color-dark: var(--toast-bg);
+  --el-fill-color-blank: var(--toast-bg);
+  color: var(--toast-text);
+  background: var(--toast-bg);
+  border-color: var(--line-strong);
+
+  & > .el-popper__arrow::before {
+    background: var(--toast-bg);
+    border-color: var(--line-strong);
+  }
+}

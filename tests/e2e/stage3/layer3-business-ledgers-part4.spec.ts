@@ -388,6 +388,13 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
   test('弹窗交互：/managementinfo/index 点击新增打开租客项目弹窗后关闭', async ({ page }) => {
     const probe = attachPageProbe(page)
     const outcome = await gotoStage3Route(page, '/managementinfo/index', { title: '租客信息管理' })
+    // Carbon #207 / T-0083 (SEC-028) 已移除 /managementinfo/index 的历史 skipMenuAuth 漏洞，
+    // 账号无该顶级菜单权限时守卫正确拦截至 /auth/noauth（与上方挂载用例一致，安全纵深防御）
+    if (outcome === 'noauth') {
+      await expect(page.getByRole('heading', { name: '抱歉，暂无访问权限' })).toBeVisible()
+      await probe.expectClean({ allowCodes: [0, 2] })
+      return
+    }
     expect(outcome, '/managementinfo/index 挂载结局').toBe('mounted')
     await expect(fallbackHeading(page)).toHaveCount(0)
 

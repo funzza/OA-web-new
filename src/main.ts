@@ -6,9 +6,16 @@ import { setupGuards } from './app/guards'
 import { setupAppHttpHooks, setupGlobalErrorCapture } from './core/setup'
 import { hydrateFromNativeSecureStorage, registerFileNameResolver } from '@/core/platform'
 import { getFileNameApi } from '@/api/file'
+import { useSettingStore } from '@/stores/setting'
 
 // 先显式导入 Element Plus 基础样式，确保后续 index.scss 与 element-theme 具有覆盖最高优先级
 import 'element-plus/theme-chalk/base.css'
+// 命令式反馈组件（ElMessage / ElMessageBox / ElNotification / ElLoading）无模板标签，
+// unplugin-vue-components 不会为其注入样式，生产包须显式导入（DEF-P3-005），否则 ElMessage 失去 position: fixed
+import 'element-plus/theme-chalk/el-message.css'
+import 'element-plus/theme-chalk/el-message-box.css'
+import 'element-plus/theme-chalk/el-notification.css'
+import 'element-plus/theme-chalk/el-loading.css'
 import './styles/index.scss'
 
 /**
@@ -30,6 +37,9 @@ async function bootstrap(): Promise<void> {
   const app = createApp(App)
 
   registerPlugins(app)
+  // 双主题冷启动（DEF-P3-003）：Pinia 就绪后立即实例化 setting store，同步把持久化主题写入 html[data-theme]，
+  // 使 /auth/login、/notLoginOnlineFilePreview/Index、/404 等无 AppShell 路由冷启动即生效 dark / chengkong
+  useSettingStore()
   setupGuards(router)
   setupAppHttpHooks(router)
   setupGlobalErrorCapture(app)

@@ -128,12 +128,12 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers.sp
 
   test('路由挂载：/processEntrust（根重定向至 /processEntrust/index）', async ({ page }) => {
     const probe = attachPageProbe(page)
-    await assertMounted(page, probe, '/processEntrust', '流程委托', '委托开始时间：')
+    await assertMounted(page, probe, '/processEntrust', '流程委托', '委托时间：')
   })
 
   test('路由挂载：/processEntrust/index（流程委托列表与添加）', async ({ page }) => {
     const probe = attachPageProbe(page)
-    await assertMounted(page, probe, '/processEntrust/index', '流程委托', '委托开始时间：')
+    await assertMounted(page, probe, '/processEntrust/index', '流程委托', '委托时间：')
   })
 
   /* ===== 三、人事档案域（T-0022，/crm 根重定向 + 8 条子路由）===== */
