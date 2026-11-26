@@ -200,11 +200,12 @@
 | 序号 | 分类 / 关联编号 | 后端 / 旧系统证据位置 | 脱敏实网现象与建议处置 |
 |---|---|---|---|
 | 1 | 新实证后端契约特性 | `ShiroConfig.java:64`、`SysLoginController.java:258-271`（`GET /oa/sm/checkLogin`） | `/sm/checkLogin` 配置为 `anon` 绕过 `OAuth2Filter`，不读请求头 `token` 仅读 Shiro Cookie Session，导致跨源/独立 App 无 Cookie 场景恒返回 `code=0, data=false`（判定未登录）；前端活检已统一改用 `GET /oa/sm/user/getCurrUser`（由 `OAuth2Filter` 校验 Header `token`），建议后端统一收口鉴权口径 |
-| 2 | 实网坐实安全债（`SEC-050`） | `SysLoginController.java:69-74`、`ShiroConfig.java:63`（`GET /oa/sm/code`） | 匿名请求 `?code=e2e_echo_probe` 返回 `HTTP 200` 并原样回显，属调试残留接口；建议后端下线 `/sm/code` 与 `/sm/testReq` 并移除匿名放行 |
-| 3 | 实网坐实安全债（`SEC-059`） | `ShiroConfig.java:89`、`FileController.java:563-576`（`GET /oa/directory`） | 匿名可访问目录树探测端点并返回 `HTTP 200` JSON 节点数组；建议后端下线演示工程残留 `/directory`、`/deleteFile`、`/listFiles` |
-| 4 | 实网坐实安全债（`SEC-056`） | `EsignSealController`（`POST /oa/esignSeal/pageList`） | 低权员工无签章菜单/权限码仍可经接口获取签章记录列表，后端缺接口级权限注解；前端已严守路由与菜单双拦截，须后端补齐 `@RequiresPermissions` |
-| 5 | 实网坐实安全债（`SEC-052` + IDOR） | 后端 `XssFilter` 与 `POST /oa/busi/info/save` / `GET /oa/busi/info/info` | `application/json` 载荷绕过 `XssFilter` 原样落库，且低权账号可凭 `infoId` 读取他人草稿详情；前端只读与编辑再水合已 100% 净化（0 XSS 执行、0 `pageerror`），建议后端补充 JSON XSS 防护与数据归属鉴权 |
-| 6 | 同源环境限制补充（`LI-171` / `BD-584`） | `ReimburseController.java:97` → `BankAccountsServiceImpl.java:110`（`POST /oa/reimburse/getPayment`） | 与 `BankAccounts` 同源，报销付款查询循环明文解密银行卡号在隔离栈触发 AES 密钥长度异常返回 `code=-1`；`ReimbursementPaymentView.vue:78` 已安全 catch 置空降级，建议后端改为掩码下发并补出纳本人数据范围过滤 |
+| 2 | 实网坐实安全债（`SEC-044`） | `ShiroConfig.java:90`（`GET /oa/fileAccess/listRecord`） | 匿名无 `token` 请求可分页读取后台免登申请审计记录（`HTTP 200 / code=0`，`total = 700`）；须移出 `anon` 并补齐 `@RequiresPermissions` 与 `entId` 隔离 |
+| 3 | 实网坐实安全债（`SEC-050`） | `SysLoginController.java:69-74`、`ShiroConfig.java:63`（`GET /oa/sm/code`） | 匿名请求 `?code=e2e_echo_probe` 返回 `HTTP 200` 并原样回显，属调试残留接口；建议后端下线 `/sm/code` 与 `/sm/testReq` 并移除匿名放行 |
+| 4 | 实网坐实安全债（`SEC-059`） | `ShiroConfig.java:89`、`FileController.java:563-576`（`GET /oa/directory`） | 匿名可访问目录树探测端点并返回 `HTTP 200` JSON 节点数组；建议后端下线演示工程残留 `/directory`、`/deleteFile`、`/listFiles` |
+| 5 | 实网坐实安全债（`SEC-056`） | `EsignSealController`（`POST /oa/esignSeal/pageList`） | 低权员工无签章菜单/权限码仍可经接口获取签章记录列表，后端缺接口级权限注解；前端已严守路由与菜单双拦截，须后端补齐 `@RequiresPermissions` |
+| 6 | 实网坐实安全债（`SEC-052` + IDOR `SEC-023` / `SEC-186`） | 后端 `XssFilter`、`POST /oa/busi/info/save` 与 `InfoController.java:90-91`（`GET /oa/busi/info/info?wfInstId=...`） | `application/json` 载荷绕过 `XssFilter` 原样落库，且低权账号可凭 `wfInstId` 经 `GET /oa/busi/info/info` 越权读取他人草稿详情；前端只读与编辑再水合已 100% 净化（0 XSS 执行、0 `pageerror`），建议后端补充 JSON XSS 防护与数据归属鉴权 |
+| 7 | 同源环境限制补充（`LI-171` / `BD-584`） | `ReimburseController.java:97` → `BankAccountsServiceImpl.java:110`（`POST /oa/reimburse/getPayment`） | 与 `BankAccounts` 同源，报销付款查询循环明文解密银行卡号在隔离栈触发 AES 密钥长度异常返回 `code=-1`；`ReimbursementPaymentView.vue:78` 已安全 catch 置空降级，建议后端改为掩码下发并补出纳本人数据范围过滤 |
 
 ---
 
