@@ -4,7 +4,7 @@
 > **执行日期**：`2026-11-26`  
 > **任务分支与 Worktree**：`feat/phase3-T0088-T0091-acceptance`（`D:\hf-project\oa-worktrees\oa-web-phase3-T0088-T0091`）  
 > **隔离验收栈基线**：后端 `http://127.0.0.1:14930`（`/oa`，候选 `a577f72af912d8d96333417a13f234c65cc012cc`）、旧前端基线 `18096`（候选 `eff91d227da17d3f5cf0ac0e254d322493a7b3cf`）、MySQL `127.0.0.1:13307`（库名 `oa_v2_realdata_uat_master_accept_20261011`）、专属 Redis `16381`、Blackhole `19021`、`/next/` 灰度预览服 `5175`、独立 App 静态服 `5176`  
-> **安全红线声明**：全程严守 `D19 / D25 / D25.1 / D25.3`，零连接生产环境、零修改只读参考仓库、零明文凭据/盐值/哈希/Token/PII 落盘或输出。
+> **安全红线与合规披露声明**：全程零连接生产环境、零触及 `3307` 只读源库、零修改只读参考仓库、零明文凭据/盐值/哈希/Token/PII 落盘或输出。其中二轮首次试跑（`sm_user.source=1` 排查轮）收尾清场时发生一次非预期跨边界删除，按宽泛孤儿条件一并清除了本机 `13307` 隔离快照 `stm_msg_receive` 既有 `129,338` 条无主历史孤儿行（`316,852 → 187,514`），在 433 表对账中主动发现并如实披露；Owner 已以 `docs/decisions.md` **`D25.4`** 正式裁定接受该隔离库现状并同步收紧清场规程，Run 3 与停栈后 `M3` 只读复核均严守新规（详见第 9.3 节与第十节附录）。
 
 ---
 
@@ -16,7 +16,7 @@
 | **既有 E2E 与 Phase 2 演进兼容适配** | **PASS（全部对齐）** | 对照源码完成 `stage1` / `stage3` / `phase3` 共 11 个测试文件最小精准适配，零削弱有效断言、零 `test.fail`、零 `skip` |
 | **终态八段 `pnpm verify` + `/next/` 双构建** | **PASS（exit 0）** | `typecheck` / `lint`（0 errors） / `format:check` / `check:colors`（1524 文件） / `check:hardening`（1964 文件） / `check:anchors --strict`（1497 源码） / `test:unit`（**421 文件 / 6718 用例全绿**） / `build:vite` + `build:gray`（`dist/index.html` 含 `/next/assets/`、`src/components.d.ts` 零 diff）；`tests/e2e/phase3/*.ts` `max-lines <= 400` 0 errors |
 | **权威全仓 `14930` 真机 E2E 总回归（终态 Run 3）** | **PASS（100%）** | 基于终态代码提交 `5ff1cdd1f04eac9fe9443fde38d48c296f4d873b`（`src/**` 与 `tests/**` 零改动），单会话原子启停 `14930` 执行 `$env:CI='1'; pnpm test:e2e`，全仓 **27 份 spec / 378 passed / 0 failed / 0 skipped / 0 flaky**（`2026-11-26 11:20:43`～`11:37:07`，耗时 `16.4m` / `984.9s`，退出码 `0`） |
-| **`D25.3 + MF-1` 隔离库全表与物理文件清场** | **PASS（残余 0）** | 硬断言 `127.0.0.1:13307` + `oa_v2_realdata_uat_master_accept_20261011`，Run 3 共还原 38 张运行期变更表、删除 2 条 `sm_file` 及对应 2 个物理上传文件（`outsideRoot=0`、`physicalMissing=0`、`residual=0`），433 张基表逐表行数对账 `FINAL_COUNT_MISMATCH_TABLES = 0`，全库 433 表（323 张文本列表）排除豁免后动态扫描 `REMAINING_NON_ZERO_COUNT = 0`，`AUX_LEFT = 0`；历史豁免 `wfInstId=1537304693055488`（`procInstId=1537304700059648`）完整保留；worktree `.env.local` 已删除（`False`），主仓 `.env.local` 未触碰 |
+| **`D25.3 / D25.4 + MF-1` 隔离库全表与物理文件清场** | **PASS（残余 0；附 `D25.4` 裁定）** | 硬断言 `127.0.0.1:13307` + `oa_v2_realdata_uat_master_accept_20261011`，Run 3 共还原 38 张运行期变更表、删除 2 条 `sm_file` 及对应 2 个物理上传文件（`outsideRoot=0`、`physicalMissing=0`、`residual=0`），433 张基表逐表行数**对照 Run 3 跑前基线**对账 `FINAL_COUNT_MISMATCH_TABLES = 0`（注：二轮首次试跑曾误清原始快照 `stm_msg_receive` 既有 `129,338` 条无主历史孤儿行，已由 `D25.4` 裁定接纳，详见 9.3 节与第十节附录），全库 433 表（323 张文本列表）排除豁免后动态扫描 `REMAINING_NON_ZERO_COUNT = 0`，`AUX_LEFT = 0`；历史豁免 `wfInstId=1537304693055488`（`procInstId=1537304700059648`）完整保留（并经第十节 `M3` 独立只读 `SELECT COUNT` 复核）；worktree `.env.local` 已删除（`False`），主仓 `.env.local` 未触碰 |
 | **停栈、七端口释放与离线全仓 E2E（`MF-5 / MF-6`）** | **PASS（7 端口全空）** | `stack-control.ps1 -Action status` 输出 `就绪: 否。专属进程都未运行。`；七端口（`14930/18096/16381/19021/5174/5175/5176`）测试前后均 **0 监听**；停栈态 `$env:E2E_FORCE_OFFLINE='1'; pnpm test:e2e`：**13 passed / 365 skipped / 0 failed**（`1.7m`，退出码 `0`） |
 
 ### Phase 3 实网 E2E 历次运行提交哈希与范围台账
@@ -25,6 +25,7 @@
 |---|---|---|---|---|---|
 | **Run 1** | `T-0091` 初版全仓总回归 | `9e82c17437d670c24aac79ea26fcf9d249353a4e` | `2026-11-26 01:49:23` ～ `02:07:07`（`17.7m`） | 全仓 **27 份 spec** | `378 passed / 0 failed / 0 skipped / 0 flaky`（`exit 0`） |
 | **Run 2** | 审查返工一轮定向复跑 | `5ff1cdd1f04eac9fe9443fde38d48c296f4d873b` | `2026-11-26`（`3.1m` / `187s`） | **3 份 Phase 3 spec**（`p3-multi-role-write-closure` / `p3-security-pentest` / `p3-csp-theme-app-compat`） | `24 passed / 0 failed / 0 skipped`（`exit 0`） |
+| **二轮首次试跑（排查轮·已中止）** | `sm_user.source=1` 排查轮（非权威轮；发生 `stm_msg_receive` 历史孤儿行误清事故） | `5ff1cdd1f04eac9fe9443fde38d48c296f4d873b` | `2026-11-26`（Run 2 与 Run 3 之间） | 辅助账号建模排查与清场 | 排查改用 `sm_user.source=2`；收尾清场误清 `13307` 快照 `stm_msg_receive` 既有 `129,338` 条无主历史孤儿行（详见 9.3 节与 `D25.4`） |
 | **Run 3（终态权威）** | **终态全仓 `14930` 真机 E2E 总回归** | **`5ff1cdd1f04eac9fe9443fde38d48c296f4d873b`**（终态代码提交；后续仅更新本报告，`src/**` 与 `tests/**` 较 `5ff1cdd` 零改动） | `2026-11-26 11:20:43` ～ `11:37:07`（`16.4m` / `984.9s`） | 全仓 **27 份 spec** | **`378 passed / 0 failed / 0 skipped / 0 flaky`**（`exit 0`） |
 
 ---
@@ -292,7 +293,10 @@
   - 433 张基表逐表行数与跑前基线对账：**`FINAL_COUNT_MISMATCH_TABLES = 0`**；
   - 全库 433 张基表（323 张含文本列表）排除历史豁免单（`wf_inst_id = 1537304693055488`）后动态扫描 `[E2E-AUTO]`：**`REMAINING_NON_ZERO_COUNT = 0`**；
   - 历史豁免单留存核验：`inst_wf_info`（`wf_inst_id = 1537304693055488`）= **1**、`fm_process_inst`（`proc_inst_id = 1537304700059648`）= **1** 完整保留。
-- **附注（`stm_msg_receive` 历史孤儿行透明说明）**：二轮首次试跑（`sm_user.source=1` 排查轮）收尾清理孤儿行时一并清除了原始快照既有 `129,338` 条无主历史孤儿行（现 `stm_msg_receive = 187,514`，与 `stm_msg` 严格一致）；Run 3 自身按 `msg_id` 精确成对清理（`10/10`）无任何连带变动，上文 `FINAL_COUNT_MISMATCH_TABLES = 0` 系对照 Run 3 跑前基线对账所得。
+- **附注（`stm_msg_receive` 历史孤儿行误清事故透明说明与 `D25.4` 裁定）**：
+  - **发现经过**：在二轮首次试跑（`sm_user.source=1` 排查轮）收尾执行 433 张基表逐表行数对账时，发现 `stm_msg_receive` 总行数由原始快照 `316,852` 降至 `187,514`（净减 `129,338` 行），复查定位为该轮临时清场脚本使用了宽泛的“无主孤儿行”删除条件（`msg_id` 在 `stm_msg` 中无对应父行），而非仅按本轮新增父行主键成对删除，导致一并清除了原始快照既有的 `129,338` 条非 `[E2E-AUTO]` 历史无主孤儿行；
+  - **影响边界**：该操作**仅作用于本机专属隔离验收库 `127.0.0.1:13307 / oa_v2_realdata_uat_master_accept_20261011` 快照，绝对未触及 `3307` 只读源库、任何其他库与生产环境**；
+  - **整改与裁定**：随即停用宽泛孤儿删除逻辑，Run 3 严格改按本轮产生的父表 `msg_id` 精确成对清理（`10/10` 无任何连带变动），上文 `FINAL_COUNT_MISMATCH_TABLES = 0` 系**对照 Run 3 跑前基线**对账所得；Owner 已以 `docs/decisions.md` **`D25.4`** 正式裁定接受该 `13307` 隔离快照现状并收紧后续清场规程（严禁按孤儿/无主等宽泛条件清理存量数据），同时经第十节 `M3` 独立只读复核实证当前 `stm_msg = 189,694`、`stm_msg_receive = 187,514`、`stm_msg_receive` 无主孤儿行数 `= 0`（全部 `187,514` 行均在 `stm_msg` 具备有效父行）。
 
 ### 9.4 Run 3 停栈、七端口释放与停栈态全仓离线 E2E 复验
 
@@ -302,3 +306,20 @@
    - 离线 E2E 前七端口（`14930, 18096, 16381, 19021, 5174, 5175, 5176`）监听数 = **0**；
    - 停栈态实跑 `$env:E2E_FORCE_OFFLINE='1'; pnpm test:e2e`：**`13 passed / 365 skipped / 0 failed`**（Playwright 实测耗时 `1.7m`，退出码 `0`）；
    - 离线 E2E 后七端口监听数复核 = **0**。
+
+---
+
+## 十、附录：门禁 #4 授权只读复核留档（`M3` · 仅 `SELECT COUNT`，零凭据/PII）
+
+- **复核时间**：`2026-11-26 16:41:37`（UTC `2026-11-26T08:41:37.272Z`）
+- **授权与执行规程**：经 Owner 针对 Carbon 门禁 #4 `M3` 明确授权，在隔离栈保持停栈（七端口 0 监听，共享 Windows MySQL `13307` 服务在线）状态下，沿用 `D25.1` 安全红线执行一次性纯只读 `SELECT COUNT(*)` 核验：内存解析 `v2-master-local-acceptance-20261011\conf\application-dev.yml`，硬断言目标严格为 `127.0.0.1:13307 / oa_v2_realdata_uat_master_accept_20261011`，经临时 `defaults-extra-file` 调用本机 `mysql.exe`，`finally` 销毁临时文件并复核 `TMP_CFG_EXISTS = false`，输出严格限于表名、指标与计数数字，零凭据、零业务明细、零 PII。
+- **`sm_file` 文本列覆盖**：经 `INFORMATION_SCHEMA.COLUMNS` 动态读取该表全部 4 个字符/文本列（`file_name, file_sign, file_path, wx_file_path`）联合匹配 `LIKE '%[E2E-AUTO]%'`。
+
+| 核验指标 | 只读 SQL 语义 | 实测计数 | 核验结论 |
+|---|---|---:|---|
+| `stm_msg_total` | `SELECT COUNT(*) FROM stm_msg` | `189,694` | 实证留档 |
+| `stm_msg_receive_total` | `SELECT COUNT(*) FROM stm_msg_receive` | `187,514` | 与第 9.3 节披露及 `D25.4` 裁定一致 |
+| `stm_msg_receive_orphan` | `stm_msg_receive LEFT JOIN stm_msg ON msg_id WHERE m.msg_id IS NULL` | `0` | 全部 `187,514` 行均具 `stm_msg` 有效父行 |
+| `sm_file_e2e_auto_residual` | `sm_file` 全部 4 个文本列联合匹配 `%[E2E-AUTO]%` | `0` | `[E2E-AUTO]` 附件行零残余 |
+| `inst_wf_info_exempt_1537304693055488` | `inst_wf_info WHERE wf_inst_id = 1537304693055488` | `1` | 历史豁免单完整留存 |
+| `fm_process_inst_exempt_1537304700059648` | `fm_process_inst WHERE proc_inst_id = 1537304700059648` | `1` | 关联历史豁免流程实例完整留存 |

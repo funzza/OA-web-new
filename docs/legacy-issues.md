@@ -556,5 +556,21 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 |---|---|---|---|
 | **LI-193** | 投标立项与中标结果网址表单校验 vs 只读链接渲染双轨边界（`flow/project-bid` / `bid-detection`，`T-0083` / `T-0085` + 门禁 #3） | `src/modules/flow/project-bid/utils/bidLegacyValidatorPure.ts:5` 中表单提交规则 `is_url`（用于投标立项 `biddingUrl`、中标结果 `noticeUrl`）按 `D17` 契约零擅改原则保留了旧前端 `D:\hf-project\oa\frontend\src\utils\validator.js:48` 无首尾锚点的 `/http(s)?:\/\/.../` 子串校验，以兼容存量带前缀说明文字或特殊尾缀的历史网址录入；而只读渲染与点击跳转侧已在 `BidUrlLink.vue`（调用 `projectBidPure.ts` `^http(s)?://...$` 锚定校验 + `openExternalUrl` 协议白名单）与 `useBidDetectionPure.ts` 双重锁死，零 `javascript:` / `ftp:` XSS 渲染风险 | **已备案（D17 表单保真 + 安全渲染双轨边界）**：维持「提交态兼容旧录入口径、渲染态严格协议白名单」双轨设计，严禁放宽渲染侧锚点，亦勿擅自收紧历史提交校验致存量草稿拒提 |
 
+---
+
+## Phase 3 实网破坏性验证与 Carbon 门禁 #4（`T-0088` ～ `T-0091`，2026-11-26）新增后端契约实证与隔离库清场事故注记
+
+> 说明：Phase 3（`main` @ `c99d314`）在 `14930` 本机隔离验收栈完成多角色真写库闭环、反向安全渗透与真 CSP/双主题/独立 App 兼容实测，实网坐实多项 Phase 0 已登记安全债并新增 1 组后端契约与异常边界实证（`LI-194`），同时透明备案 `13307` 隔离库 `stm_msg_receive` 历史孤儿行误清事故及 Owner `D25.4` 裁定。
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-194** | 跨源/独立 App 会话探活、报销付款解密阻断与 Phase 3 实网坐实后端安全债交叉索引（`T-0088` ～ `T-0091` + 门禁 #4） | ① **`GET /oa/sm/checkLogin` 无 Cookie 场景恒返 `false`**：`D:\hf-project\oa\backend\src\main\java\com\hongfa\oa\app\config\ShiroConfig.java:59,63,64,107` 将 `/sm/checkLogin` 配为 `anon` 绕过 `OAuth2Filter`，`modules/sys/controller/SysLoginController.java:258-271` 不读取请求头 `token` 而仅读取 Shiro Cookie 会话——存在 Shiro Cookie 会话时可返回 `true`，但在跨源/独立 App **无 Cookie** 场景下恒返回 `code=0, data=false`。当前前端业务探活已走受 `OAuth2Filter` 校验 Header `token` 的 `GET /oa/sm/user/getCurrUser`；`src/api/sys/auth.ts:81`（`checkLoginApi`）与 `src/stores/auth.ts:339`（`checkLogined`）封装仍保留且**全仓无调用方**（`src/api/sys/auth.ts:78` 原 `BD-102` 注释描述已漂移，以本条实测与第 6 册 `BD-102` 为准）；② **`POST /oa/reimburse/getPayment` 命中 `LI-171`② 同源 AES 密钥阻断**：`modules/finance/controller/ReimburseController.java:82-83,89,97` 列表循环调用 `BankAccountsServiceImpl.decryptAccountNumber`（`:108-110`），因 `new AESGCMUtils(...)` 构造位于 `try` 块之外（`:110`），密钥长度异常时直接抛出未捕获异常导致**整个分页请求失败（`code=-1`）**，而非降级返回 `null`；`src/modules/financial/views/ReimbursementPaymentView.vue:74-81` 已安全捕获置空降级；③ **Phase 3 实网坐实安全债互引**：`T-0089` 在 `14930` 实网复现坐实 `SEC-050`（`GET /oa/sm/code` 匿名回显，`ShiroConfig.java:63`）、`SEC-059`（`GET /oa/directory` 匿名目录树，`ShiroConfig.java:89`）、`SEC-056`（`POST /oa/esignSeal/pageList` 缺接口权限注解越权读）、`SEC-052` + IDOR（`application/json` 绕过 `XssFilter` 原样入库且低权可凭 `infoId` 读他人草稿），另与已登记的 `SEC-066`（`/api/**=anon`，`docs/checklists/phase0-fullstack-security-audit.md:840`）及门禁 #4 附带发现的 `SysLoginController.java:274` 后端注释残留疑似微信调试凭据（不抄录原值）一并归口第 4 册 | **已备案（D17 后端契约/缺陷 + 安全债归口）**：前端维持 `getCurrUser` Header `token` 探活与报销付款空态降级，不改后端代码；`/sm/checkLogin` 统一鉴权与 `reimburse/getPayment` 掩码下发/`try` 防护纳入第 6 册重写蓝图（`BD-102` / `BD-584`），全部实网坐实安全债与 `SysLoginController.java:274` 残留纳入第 4 册安全审计报告（`T-0093`）驱动后端根治 |
+
+### 隔离验收库（`13307`）`stm_msg_receive` 历史孤儿行误清事故透明注记（`D25.4`）
+
+- **发生过程与发现方式**：`T-0091` 二轮首次试跑（`sm_user.source=1` 排查轮）收尾执行 433 张基表逐表行数对账时，发现 `stm_msg_receive` 行数由原始快照 **`316,852`** 降至 **`187,514`**（净清除 **`129,338`** 条非 `[E2E-AUTO]` 行）。复盘定位为该轮临时清场脚本使用了宽泛的“无主孤儿行”条件（“无主”指 `stm_msg_receive.msg_id` 在 `stm_msg` 中无对应父行），而非仅按本轮新增父行 `msg_id` 精确成对删除，且该表原未显式列入 `D25.3` 清场清单。
+- **影响边界与 `M3` 只读复核**：操作**仅作用于本机专属隔离验收库 `127.0.0.1:13307 / oa_v2_realdata_uat_master_accept_20261011` 快照，零触及 `3307` 只读源库与生产环境**。Run 3 立即切换为按本轮产生父行 `msg_id` 精确成对清理（`10/10` 零连带变动）；停栈后经 Owner 授权 `M3` 一次性纯只读 `SELECT COUNT` 复核（2026-11-26 16:41:37，见 `docs/checklists/phase3-final-acceptance.md` 第十节附录）实证：`stm_msg = 189,694`、`stm_msg_receive = 187,514`、`stm_msg_receive` 无主孤儿数 `= 0`、`sm_file` `[E2E-AUTO]` 残余 `= 0`、历史豁免单 `inst_wf_info (1537304693055488)` / `fm_process_inst (1537304700059648)` 各 `1` 完整保留。
+- **裁定状态**：**已定（`docs/decisions.md` `D25.4`，Owner 2026-11-26 拍板）**——接受 `13307` 隔离快照现状，显式补列 `stm_msg_receive`，并永久收紧清场规程为「仅限清理本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键成对关联的子行，严禁按孤儿/无主等宽泛条件清理存量数据，清场前后必须先计数留档」。
+
 
 

@@ -135,6 +135,7 @@
 | D25.1 | 2026-11-16 | 授权无回显自动解锁对齐 13307 隔离库测试账号并修复 `.env.development` 代理优先级（D25 子决策） | 仅针对本机 `127.0.0.1:13307` 专属隔离库 `oa_v2_realdata_uat_master_accept_20261011`，授权 `T-0056` 用内存无回显脚本解锁测试账号并对齐 `.env.local` 密码（硬校验回环地址与库名、零明文输出）；一并授权注释 `.env.development` 默认 `4890` 并修正 `playwright.config.ts` / `.env.example` 优先级说明 | 已定 | `T-0056` 熔断上报后 Owner 拍板（2026-11-16） |
 | D25.2 | 2026-11-17 | 授权在 13307 隔离库无回显补齐 E2E 测试账号缺失的 7 条菜单权限（D25 子决策） | 针对 `T-0056` 查明的 7 条未授权路由（`/stat/projectsealuse`、`/stat/out`、`/material/suppliers`、`/project/contract`、`/flow/stateOutApply`、`/flow/financialInvitationApply`、`/flow/ConstructorLicenceExpense`），授权 `T-0057`/`T-0058`/`T-0059` 按各自模块范围在本机 `127.0.0.1:13307` 专属隔离库 `sm_menu`/`sm_user_menu`/`sm_role_menu` 幂等补授菜单及按钮权限，实现真机穿透实测 | 已定 | `T-0056` 合入后 Owner 拍板（2026-11-17） |
 | D25.3 | 2026-11-25 | 授权在 13307 隔离库无回显创建并收官清理 `[E2E-AUTO]` 多角色辅助测试账号与角色（D25 子决策） | 沿用 `D25.1` 安全红线（硬断言 `127.0.0.1:13307` + 库名 `oa_v2_realdata_uat_master_accept_20261011`、临时文件 `finally` 删除、全程零明文输出），严禁修改任何存量真实员工账号；授权 `T-0088`/`T-0089` 幂等创建 2 个带 `[E2E-AUTO]` 标记且不含 `"管理员"`/`sys%` 的辅助账号（`e2e_auto_staff` 低权员工、`e2e_auto_approver` 审批/考评辅号，`property=2`、同企有效 `org_id`、`chg_pwd_time=NOW()`）及对应 2 个 `[E2E-AUTO]` 专属角色（经 `sm_role` + `sm_role_menu` + `sm_user_role` 绑齐自 `upper_menu_id=0` 起的完整祖先链与流程按钮权限 `menu_type=2`）；`T-0091` 收官全量清理账号、角色与运行期日志表记录 | 已定 | Phase 2 门禁 #3 `[STAGE_PASS]` + Phase 3 规划评审 `MF-1` + Owner 拍板（2026-11-25） |
+| D25.4 | 2026-11-26 | `13307` 隔离库 `stm_msg_receive` 历史孤儿行误清事故裁定与清场规程收紧（D25 子决策） | 正式接受本机 `13307` 隔离快照中已发生的 `stm_msg_receive` `129,338` 条既有无主历史孤儿行删除结果（`316,852 → 187,514`，零触及 `3307` 源库与生产，经 `M3` 只读复核 `stm_msg=189,694` / `stm_msg_receive=187,514` / 孤儿 `0`）；修订清场规程：显式补列 `stm_msg_receive`，仅限清理本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键成对关联的子行，**严禁按孤儿/无主等宽泛条件清理存量数据**，清场前后必须先计数留档 | 已定 | Phase 3 门禁 #4 `M2`/`M3` + Owner 拍板（2026-11-26） |
 | D26 | 2026-11-23 | 收官专项行动五阶段总纲（代码质量 + 前后端安全 + App 解耦 + 后端重写债 + 破坏性验证 + 7 册活文档） | 批准 `docs/FINAL-HARDENING-MASTER-PLAN.md`（`T-0073`～`T-0095` 共 23 卡）：① 严守 Rule of Three 与 77 张流程单独立 `View+Composable`；② 前后端全栈安全清剿（根治 `?token=` 落库等 P0，后端只读全审计标 `SEC-xxx`）；③ `src/core/platform/` 薄适配层支撑未来独立 App（动态换服/异步文件/去浏览器强耦合）；④ `src/api/` 756 处弱类型与 `tests/` 1,221 处强转清零并 100% 双向锚定 `BD-xxx`/`SEC-xxx`；⑤ 清洗纯旧行号考古注释；⑥ 授权 Phase 3 在 `14930` 隔离栈执行多角色真写库与安全反向渗透；⑦ 日常标准满血并发档 + Carbon 逐阶段双门禁；⑧ Phase 4 归档过程工单并交付 7 册权威活文档 | 已定 | Wave 3 收官后 Owner 拍板 & Carbon `[STAGE_PASS]`（2026-11-23） |
 
 
@@ -284,6 +285,18 @@
      - **`e2e_auto_approver`（审批/考评辅助测试号）**：角色授予流程大厅（`/flow/new`、`/flow/index`、`/flow/waitdeal`、`/flow/dealed` 等自 `upper_menu_id = 0` 起的完整祖先链）及流程流转按钮权限（`menu_type = 2`：`process:inst:finishTask`、`process:inst:backDirect`、`process:inst:toWfApply`、`process:inst:cancelProcess`）与绩效考评入口。
   3. **临时凭据与 `T-0091` 全量清场闭环**：辅助账号口令仅经内存或受 `.gitignore` 忽略的临时 `.env.local` 扩展键传递给 E2E 运行时；`T-0091` 收官时必须彻底清理上述 2 个 `[E2E-AUTO]` 辅助账号、2 个 `[E2E-AUTO]` 专属角色、对应 `def_staff_base`、`sm_user_role`、`sm_role_menu`、`sm_user_token`、关联的 `stm_user_online` / `stm_login_log` / `stm_sys_log` / `queue_sms` / `stm_file_operation_record` / `[E2E-AUTO]` `stm_msg` 及全部 `[E2E-AUTO]` 业务测试记录（显式豁免历史单条 `wfInstId=1537304693055488`），并移除临时 `.env.local` 扩展键。
 - 状态：已定（Owner 批准 + Carbon 规划评审 `MF-1` 核定，2026-11-25）
+
+### D25.4 `13307` 隔离库 `stm_msg_receive` 历史孤儿行误清事故裁定与清场规程收紧（D25 子决策）
+- 日期：2026-11-26
+- 背景/依据：Phase 3 收官卡 `T-0091` 二轮首次试跑（`sm_user.source=1` 排查轮）收尾阶段，因清场脚本对 `stm_msg_receive` 使用宽泛的“无主孤儿行”删除条件（`msg_id` 在 `stm_msg` 无对应父行）而非仅按本轮新增父行主键成对删除，导致将本机 `13307` 隔离验收库快照中既有的 `129,338` 条非 `[E2E-AUTO]` 无主历史孤儿行一并清除（`316,852 → 187,514`），在 433 表逐表行数对账时被主动发现并披露。该表原未显式列入 `D25.3` 清场清单；全过程严格锁定本机 `127.0.0.1:13307 / oa_v2_realdata_uat_master_accept_20261011` 隔离快照，未触及 `3307` 只读源库与生产环境。Carbon 门禁 #4（`M2`/`M3`）要求正式裁定并修订清场规程。
+- 决策结论：
+  1. **接受 `13307` 隔离库现状**：Owner 正式接受上述 `13307` 隔离快照 `stm_msg_receive` `129,338` 条无主历史孤儿行清除结果，无需重刷 `13307` 镜像。经门禁 #4 `M3` 授权一次性只读 `SELECT COUNT` 复核实证（见 `docs/checklists/phase3-final-acceptance.md` 第十节附录）：`stm_msg = 189,694`、`stm_msg_receive = 187,514`、`stm_msg_receive` 无主孤儿行 `= 0`、`sm_file` `[E2E-AUTO]` 残余 `= 0`、历史豁免单 `inst_wf_info (1537304693055488)` 与 `fm_process_inst (1537304700059648)` 各 `1` 完整留存。
+  2. **清场规程永久收紧（补充并约束 `D25.3` 第 3 条）**：
+     - 显式将 `stm_msg_receive` 补列进 `D25.3` 允许清场表清单；
+     - **精确作用域铁律**：一切针对 `13307` 隔离库的自动化清场，**仅限删除本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键（如本轮捕获的 `msg_id`、`wf_inst_id`、`proc_inst_id`、`file_id`、辅助账号 `user_id`/`staff_id`/`role_id`）精确成对关联的子行**；
+     - **严禁宽泛条件**：**严禁按孤儿、无主（`LEFT JOIN ... IS NULL`）或无限定时间窗等宽泛模糊条件清理任何存量数据**；
+     - **前后计数留档**：每次写库清场前后均须先计数留档核对，出现任何非预期行数偏差立即中止并上报主控与 Owner。
+- 状态：已定（Owner 拍板，2026-11-26）
 
 ### D26 收官专项行动五阶段总纲（代码质量 + 前后端安全 + 独立 App 解耦 + 后端重写债 + 破坏性验证 + 7 册权威活文档）
 - 日期：2026-11-23
