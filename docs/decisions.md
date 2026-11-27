@@ -148,7 +148,7 @@
 ### D14 打印细则与旧收据套打去留
 - 日期：2026-10-29
 - 背景/依据：`docs/archive/phase0/phase0-print-and-globals.md` 第一部分、`LI-032`。旧仓 `PrintCore.js` 六种纸型坐标代码与 `LodopFuncs.js` 全仓 0 引用。
-- 决策结论：流程表单打印统一收口到 `src/flow/` 动作栏，以 `window.print()` + 令牌化 `@media print` 为主通道，`src/core/lodop.ts` 保留轻量 `printWithFallback` 可选双轨；**不迁移 `PrintCore.js` 400 行死代码**；H5 移动端默认不展示打印按钮。
+- 决策结论：流程表单打印统一收口到 `src/flow/` 动作栏，以 `window.print()` + 令牌化 `@media print` 为主通道，`src/core/lodop/index.ts` 保留轻量 `printWithFallback` 可选双轨；**不迁移 `PrintCore.js` 400 行死代码**；H5 移动端默认不展示打印按钮。
 - 状态：已定（Owner 确认，2026-10-29）
 
 ### D15 全局行为与安全兼容口径

@@ -296,6 +296,6 @@ export const THEME_PRESETS: readonly ThemePresetMeta[] = [
 
 #### Step 5：补齐单测保护并执行全量门禁验证
 
-1. 在 `tests/unit/styles/theme-tokens.spec.ts` 中新增对 `html[data-theme='<theme-id>']` 选择器与关键令牌的契约断言（注意保留原有 `checkbox-radius.spec.ts` 对 `--radius-checkbox: 3px;` 与 `element-theme.scss` 映射行的既有断言，不可破坏）；
+1. 在 `tests/unit/styles/theme-tokens.spec.ts` 中新增对 `html[data-theme='<theme-id>']` 选择器与关键令牌的契约断言（注意保留原有 `checkbox-radius.spec.ts:16-22` 对 `--radius-checkbox` 落在 `2px～4px` 区间以及 `element-theme.scss` 映射行的既有断言，不可破坏）；
 2. 在 `tests/unit/stores/` 补充 `setTheme('<theme-id>')` 持久化、非法值回退 `chengkong` 与 `resetToDefault()` 复位单测；
 3. 依次运行 `pnpm check:colors` 与全量 `pnpm verify`，并在桌面（`1680` / `1280`）与 H5（`375`）三档视口目视确认登录页、列表页、流程表单页、富文本编辑区、ECharts 饼图/柱图与 `ElMessage` / `el-tooltip` 对比度达标。

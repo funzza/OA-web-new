@@ -146,7 +146,7 @@ Phase 3 专项安全反向渗透验收在完全隔离的本机验收栈（`http:
 
 ### 2.1 关联高危路由、门禁 #4 附带发现与契约实证交叉索引
 
-1. **历史高危路由互引（`SEC-066`）**：结合上述 4 条 `ShiroConfig` 匿名放行实证，须高度警惕 `ShiroConfig.java:59` 的 `filterMap.put("/api/**", "anon")`（完整拆解见本卷 `§1.3`），确保新后端独立采用 `/api/v2/` 顶层前缀并在网关物理切流，严防任何请求回落旧单体触发全线免登。
+1. **历史高危路由互引（`SEC-066`）**：结合上述 3 条 `ShiroConfig` 匿名放行实证（`SEC-044` / `SEC-050` / `SEC-059`）与 3 条已登录态越权/过滤失效实证（`SEC-056` / `SEC-052` / IDOR `SEC-023` & `SEC-186`），须高度警惕 `ShiroConfig.java:59` 的 `filterMap.put("/api/**", "anon")`（完整拆解见本卷 `§1.3`），确保新后端独立采用 `/api/v2/` 顶层前缀并在网关物理切流，严防任何请求回落旧单体触发全线免登。
 2. **门禁 #4 附带发现脱敏登记（归口 `SEC-069`）**：Phase 3 终极验收门禁复核期间，在只读后端仓 `D:\hf-project\oa\backend\src\main\java\com\hongfa\oa\app\modules\sys\controller\SysLoginController.java:274` 检出后端注释代码残留疑似微信 AppID / AppSecret 明文凭据对及调试输出风险。遵循零明文泄漏红线，本册绝不抄录任何原值或字符片段，已正式并入本卷 `SEC-069` 第 6 项驱动后端团队立即清理注释、排查外泄并轮换对应微信凭据。
 3. **跨源探活与解密异常联动实证（`LI-194`）**：
    - `GET /oa/sm/checkLogin`（`ShiroConfig.java:64` 配为 `anon`、`SysLoginController.java:258-271` 仅读 Shiro Cookie 不读请求头 `token`）在无 Cookie 跨源/独立 App 场景下恒返 `code=0, data=false`（`src/stores/auth.ts:346` 仍保留 1 处 `checkLogined` 内部封装调用，但外层 `checkLogined` 在 `src/` 内零业务消费方，活检已统一走受 `OAuth2Filter` 校验 Header `token` 的 `getCurrUserApi` / `GET /oa/sm/user/getCurrUser`，后端统一鉴权归口第 6 册 `BD-102`）；

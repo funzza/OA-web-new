@@ -246,7 +246,7 @@ if (!hasNext || compDiff) process.exit(1);
 ```
 
 - **产物结构核对基准**：确认 `dist/` 包含入口 `dist/index.html`（内部 `<script>` / `<link>` 均以 `/next/assets/` 开头）、哈希构建产物 `dist/assets/*.{js,css,jpg}` 及消息提示音 `dist/media/*.mp3`。
-- **发版前本机模拟验真**：可执行 `pnpm preview:gray`（默认监听 `http://127.0.0.1:5175/next/`，`GET /__gray_health__` 返回 `200 ok`，可通过 `GRAY_PREVIEW_PORT` 与 `VITE_API_PROXY_TARGET` 调整端口与代理目标）在发版包交付运维前做最终响应头与静态加载抽检。
+- **发版前本机模拟验真**：可执行 `pnpm preview:gray`（默认端口 `5175`——注：`scripts/preview-gray-next.mjs:200` 当前调用 `server.listen(PORT)` 未显式指定 `host`、默认监听本机全部网卡，本机访问 `http://127.0.0.1:5175/next/`，**仅限受控内网开发/验收机临时使用**；`GET /__gray_health__` 返回 `200 ok`，可通过 `GRAY_PREVIEW_PORT` 与 `VITE_API_PROXY_TARGET` 调整端口与代理目标）在发版包交付运维前做最终响应头与静态加载抽检。
 
 ### 3.2 生产级 Nginx `/next/` 子路径完整配置样例
 
@@ -354,27 +354,36 @@ location /oa/ {
 
 ### 3.4 1 分钟秒级回退预案
 
-灰度与切流期间**严禁删除旧前端部署包及原 Nginx 备份配置**，发生阻断故障时严格按以下 60 秒标准剧本执行秒级回退：
+灰度与切流期间**严禁删除旧前端部署包及原 Nginx 备份配置**（上线前须先备份站点配置，如 `cp -a /etc/nginx/conf.d/<oa-site>.conf /etc/nginx/conf.d/<oa-site>.conf.pre-next.bak`）。本预案默认**无前置 CDN（源站 Nginx 直出）**；若后续接入前置 CDN / WAF 缓存层，须预先对 `/`、`/next/` 与 `/next/index.html` 配置回源不缓存（Bypass），并在回退热重载后同步刷新上述入口路径缓存。发生阻断故障时严格按以下 60 秒标准剧本执行秒级回退：
 
-#### 步骤 1（0～20 秒）：Nginx 单行路由回切
+#### 步骤 1（0～20 秒）：Nginx 单行路由回切或配置备份直还原
 
-- **场景 A（阶段 1 试点期回退——旧版仍在 `/` 运行）**：停用并注释原有全部 4 个 `/next*` 灰度块——**尤其必须一并停用或改写优先级最高的精确匹配 `location = /next/index.html`**（以及 `location = /next`、`location ^~ /next/assets/`、`location /next/`），统一收口为 `location ^~ /next`（或显式同步令 `location = /next/index.html` 返回 `302 /`）立即回指旧版根入口，确保直访 `/next/index.html` 与 `/next/` 书签均秒回旧版：
+- **快捷路径（一键还原备份配置）**：若需完全恢复灰度前的站点配置，直接执行备份还原后跳至步骤 2：
+
+```bash
+cp -a /etc/nginx/conf.d/<oa-site>.conf.pre-next.bak /etc/nginx/conf.d/<oa-site>.conf
+```
+
+- **场景 A（阶段 1 试点期定向回切 `/etc/nginx/conf.d/<oa-site>.conf`——旧版仍在 `/` 运行）**：停用并注释原有全部 4 个 `/next*` 灰度块——**尤其必须一并停用或改写优先级最高的精确匹配 `location = /next/index.html`**（以及 `location = /next`、`location ^~ /next/assets/`、`location /next/`），统一收口为 `location = /next/index.html` 与 `location ^~ /next`（均显式 `include` 安全响应头片段）立即 `302 /` 回指旧版根入口，确保直访 `/next/index.html` 与 `/next/` 书签均秒回旧版：
 
 ```nginx
+# 编辑 /etc/nginx/conf.d/<oa-site>.conf：
 # 停用原有全部 4 个灰度块（location = /next、location = /next/index.html、
 # location ^~ /next/assets/ 与 location /next/），替换为以下回切配置：
 location = /next/index.html {
+    include /etc/nginx/snippets/oa-next-security-headers.conf;
     add_header Cache-Control "no-store" always;
     return 302 /;
 }
 
 location ^~ /next {
+    include /etc/nginx/snippets/oa-next-security-headers.conf;
     add_header Cache-Control "no-store" always;
     return 302 /;
 }
 ```
 
-- **场景 B（阶段 2 全员切默认入口后回退——旧版目录仍原地留存）**：将根入口 `location /` 的 `root`（或原子软链 `ln -sfn <旧前端部署目录>/dist <站点当前软链>`）一行切回旧版包，并保留上方已停用原有灰度块后的 `location = /next/index.html` 与 `location ^~ /next` 双 `302 /` 兜底：
+- **场景 B（阶段 2 全员切默认入口后回退 `/etc/nginx/conf.d/<oa-site>.conf`——旧版目录仍原地留存）**：将根入口 `location /` 的 `root`（或原子软链 `ln -sfn <旧前端部署目录>/dist <站点当前软链>`）一行切回旧版包，并保留上方已停用原有灰度块后的 `location = /next/index.html` 与 `location ^~ /next` 双 `302 /` 兜底：
 
 ```nginx
 # 单行切回旧版静态根目录（零删除新版包，保留现场供复盘）：
