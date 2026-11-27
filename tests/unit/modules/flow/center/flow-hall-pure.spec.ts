@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import {
   ALL_CATEGORY_KEY,
   countHallWorkflows,
-  extractCommonWorkflows,
   filterHallGroups,
   flattenHallWorkflows,
   isCommonWorkflow,
@@ -110,7 +109,7 @@ describe('flowHallPure 新建流程大厅纯函数', () => {
     expect(isCommonWorkflow({ isCommon: null })).toBe(false)
   })
 
-  it('normalizeHallGroups / extractCommonWorkflows / filterHallGroups 联动正确', () => {
+  it('normalizeHallGroups / filterHallGroups 联动正确', () => {
     const raw: FlowCateWfGroup[] = [
       {
         wfCateId: 1,
@@ -138,9 +137,6 @@ describe('flowHallPure 新建流程大厅纯函数', () => {
     const groups = normalizeHallGroups(raw)
     expect(groups).toHaveLength(2)
     expect(countHallWorkflows(groups)).toBe(3)
-
-    const commons = extractCommonWorkflows(groups)
-    expect(commons.map((c) => c.wfName)).toEqual(['公章使用申请', '请假申请'])
 
     // 按流程名过滤
     const byName = filterHallGroups(groups, ALL_CATEGORY_KEY, '公章')

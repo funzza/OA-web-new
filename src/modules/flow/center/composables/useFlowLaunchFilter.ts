@@ -1,5 +1,5 @@
 /**
- * 新建流程大厅检索过滤、分类切换与快捷键聚焦状态编排
+ * 新建流程大厅检索过滤、本机个人常用编排、分类切换与快捷键聚焦状态管理
  */
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -12,18 +12,26 @@ import type {
 import {
   ALL_CATEGORY_KEY,
   countHallWorkflows,
-  extractCommonWorkflows,
   filterHallGroups,
+  filterPersonalCommonWorkflows,
   flattenHallWorkflows,
   isEditableTarget,
-  normalizeHallGroups
+  normalizeHallGroups,
+  resolvePersonalCommonWorkflows,
+  resolvePersonalFlowId,
+  type HallWorkflowEntry
 } from '../utils/flowHallPure'
+import { usePersonalCommonFlows } from './usePersonalCommonFlows'
+
+export type FlowLaunchScope = 'all' | 'common'
 
 export interface UseFlowLaunchFilterOptions {
   getCategoryList: () => (FlowCateWfGroup | FlowModCateWfGroup)[]
   getActiveType: () => number
   getInitialKeyword: () => string
   getAutoFocus: () => boolean
+  getUserId?: () => number | string | null | undefined
+  getIsMod?: () => boolean
   onSelectType: (typeNum: number) => void
   onLaunch: (item: FlowWfInfoItem | FlowModWfInfoItem) => void
 }
@@ -32,16 +40,39 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
   const searchInputRef = ref<HTMLInputElement | null>(null)
   const keyword = ref<string>(options.getInitialKeyword() || '')
   const selectedCategoryKey = ref<string>(ALL_CATEGORY_KEY)
-  const viewDensity = ref<'tile' | 'compact'>('tile')
+  const scope = ref<FlowLaunchScope>(options.getActiveType() === 1 ? 'common' : 'all')
+
+  const {
+    store: personalStore,
+    favoriteIdSet,
+    hasRecentRecords,
+    isFavorite,
+    toggleFavorite,
+    recordLaunch,
+    clearRecents
+  } = usePersonalCommonFlows({
+    getUserId: () => options.getUserId?.() ?? null,
+    getIsMod: () => Boolean(options.getIsMod?.())
+  })
 
   const normalizedGroups = computed(() => normalizeHallGroups(options.getCategoryList()))
   const totalWorkflowCount = computed(() => countHallWorkflows(normalizedGroups.value))
-  const commonWorkflows = computed(() => extractCommonWorkflows(normalizedGroups.value))
+
+  const personalCommonWorkflows = computed(() =>
+    resolvePersonalCommonWorkflows(normalizedGroups.value, personalStore.value)
+  )
+  const filteredPersonalCommonWorkflows = computed(() =>
+    filterPersonalCommonWorkflows(personalCommonWorkflows.value, keyword.value)
+  )
 
   const filteredGroups = computed(() =>
     filterHallGroups(normalizedGroups.value, selectedCategoryKey.value, keyword.value)
   )
-  const filteredWorkflows = computed(() => flattenHallWorkflows(filteredGroups.value))
+  const filteredWorkflows = computed<HallWorkflowEntry[]>(() =>
+    scope.value === 'common'
+      ? filteredPersonalCommonWorkflows.value
+      : flattenHallWorkflows(filteredGroups.value)
+  )
 
   const trimmedKeyword = computed(() => keyword.value.trim())
   const isFiltered = computed(
@@ -51,17 +82,22 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
     () => trimmedKeyword.value.length > 0 && filteredWorkflows.value.length === 1
   )
 
-  /** 全部流程视图下未筛选时，置顶展示后端已标记的常用流程（isCommon === 1，零造假接口） */
+  /** 全部流程视图下未筛选且本机存在个人常用记录时，展示置顶个人常用区 */
   const showPinnedCommon = computed(
-    () => options.getActiveType() === 0 && !isFiltered.value && commonWorkflows.value.length > 0
+    () => scope.value === 'all' && !isFiltered.value && personalCommonWorkflows.value.length > 0
   )
 
   function onSelectType(typeNum: number) {
+    scope.value = typeNum === 1 ? 'common' : 'all'
     selectedCategoryKey.value = ALL_CATEGORY_KEY
     options.onSelectType(typeNum)
   }
 
   function onLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
+    const flowId = resolvePersonalFlowId(item)
+    if (flowId) {
+      recordLaunch(flowId)
+    }
     options.onLaunch(item)
   }
 
@@ -120,7 +156,8 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
     }
   })
 
-  watch(options.getActiveType, () => {
+  watch(options.getActiveType, (next) => {
+    scope.value = next === 1 ? 'common' : 'all'
     selectedCategoryKey.value = ALL_CATEGORY_KEY
   })
 
@@ -157,16 +194,22 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
     searchInputRef,
     keyword,
     selectedCategoryKey,
-    viewDensity,
+    scope,
     normalizedGroups,
     totalWorkflowCount,
-    commonWorkflows,
     filteredGroups,
     filteredWorkflows,
+    personalCommonWorkflows,
+    filteredPersonalCommonWorkflows,
+    favoriteIdSet,
+    hasRecentRecords,
     trimmedKeyword,
     isFiltered,
     isSingleMatch,
     showPinnedCommon,
+    isFavorite,
+    toggleFavorite,
+    clearRecents,
     onSelectType,
     onLaunch,
     selectCategory,

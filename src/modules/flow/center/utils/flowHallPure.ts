@@ -1,11 +1,11 @@
 /**
- * 新建流程大厅纯函数与视图模型归一化工具（Wave 2 · G-003）
- * 依据：opus-design-system-spec.md §5.2
+ * 新建流程大厅纯函数与视图模型归一化工具
  * 职责：
  * - 分类色标（--cat-1 ~ --cat-8）与线性图标关键词映射
  * - 兼容普通流程（wfCateId / wfId）与流程模板（cateModId / wfModId）的稳定键值解析
- * - 后端已有常用流程（isCommon === 1）提取（含 Jackson null -> "" 防御）
- * - 中文关键词即时过滤（流程名 / 分类名 / 描述 / 拼音首字母 initial）与安全分段高亮（零 v-html）
+ * - 本机个人常用流程与当前授权分组交集归并及过滤
+ * - 暂缓旧版流程标识与 Jackson null -> "" 防御
+ * - 中文关键词即时过滤（流程名 / 分类名 / 描述 / 拼音首字母 initial）与零 v-html 安全分段高亮
  */
 
 import type {
@@ -14,6 +14,11 @@ import type {
   FlowModWfInfoItem,
   FlowWfInfoItem
 } from '@/api/flow/center'
+import type {
+  PersonalCommonFlowRecent,
+  PersonalCommonFlowStore
+} from '../composables/usePersonalCommonFlows'
+import { isDeferredLegacyFlowPath, normalizeFlowBaseUrl } from './flowCenterPure'
 
 export type HallGroupRaw = FlowCateWfGroup | FlowModCateWfGroup
 export type HallWorkflowRaw = FlowWfInfoItem | FlowModWfInfoItem
@@ -43,14 +48,25 @@ export interface CategoryVisualMeta {
 
 export interface HallWorkflowEntry {
   key: string
+  flowId: string
   cateKey: string
   cateName: string
   wfName: string
   wfDesc: string
   initial: string
   isCommon: boolean
+  isDeferredLegacy: boolean
   visual: CategoryVisualMeta
   wf: HallWorkflowRaw
+}
+
+export type PersonalCommonSource = 'favorite' | 'recent'
+
+export interface PersonalCommonWorkflowEntry extends HallWorkflowEntry {
+  isFavorite: boolean
+  recentCount: number
+  lastUsedAt: number
+  source: PersonalCommonSource
 }
 
 export interface HallCategoryGroup {
@@ -69,7 +85,7 @@ export interface HighlightSegment {
 
 export const ALL_CATEGORY_KEY = 'ALL'
 
-/** 常用流程置顶区默认展示条数（避免 61/87 项摊开刷屏淹没下方业务分类区） */
+/** 「★ 我的常用」置顶区默认展示条数（超出后支持展开全部与收起） */
 export const DEFAULT_PINNED_LIMIT = 8
 
 interface CategoryRule {
@@ -140,6 +156,26 @@ export function resolveWorkflowKey(wf: HallWorkflowRaw, wfIndex: number): string
   return String(wfIndex)
 }
 
+function toTrimmedId(val: number | string | null | undefined): string {
+  if (val === undefined || val === null) return ''
+  const str = String(val).trim()
+  return str.length > 0 ? str : ''
+}
+
+/**
+ * 解析本机个人常用持久化（收藏与最近发起）稳定流程标识：
+ * 优先 wfId -> wfModId -> normalizeFlowBaseUrl(baseUrl) -> wfName
+ */
+export function resolvePersonalFlowId(wf: HallWorkflowRaw): string {
+  const wfId = 'wfId' in wf ? toTrimmedId(wf.wfId) : ''
+  if (wfId) return wfId
+  const wfModId = toTrimmedId(wf.wfModId)
+  if (wfModId) return wfModId
+  const normalizedBaseUrl = normalizeFlowBaseUrl(wf.baseUrl)
+  if (normalizedBaseUrl) return normalizedBaseUrl
+  return (wf.wfName || '').trim()
+}
+
 /** 防御 Jackson null -> "" 陷阱：仅当 isCommon 为真实有效值且等于 1 时判定为常用流程 */
 export function isCommonWorkflow(wf: { isCommon?: number | string | null }): boolean {
   const raw = wf.isCommon
@@ -185,12 +221,14 @@ export function normalizeHallGroups(categoryList: HallGroupRaw[] | undefined): H
 
     const items: HallWorkflowEntry[] = rawInfos.map((wf, wfIndex) => ({
       key: `${cateKey}-${resolveWorkflowKey(wf, wfIndex)}`,
+      flowId: resolvePersonalFlowId(wf),
       cateKey,
       cateName,
       wfName: (wf.wfName || '').trim() || '未命名流程',
       wfDesc: (wf.wfDesc || '').trim(),
       initial: (wf.initial || '').trim(),
       isCommon: isCommonWorkflow(wf),
+      isDeferredLegacy: isDeferredLegacyFlowPath(wf.baseUrl),
       visual,
       wf
     }))
@@ -210,19 +248,6 @@ export function normalizeHallGroups(categoryList: HallGroupRaw[] | undefined): H
       raw: group
     }
   })
-}
-
-/** 提取全部标记为常用的流程项（用于全部流程视图下的「常用流程」置顶区） */
-export function extractCommonWorkflows(groups: HallCategoryGroup[]): HallWorkflowEntry[] {
-  const result: HallWorkflowEntry[] = []
-  for (const group of groups) {
-    for (const entry of group.items) {
-      if (entry.isCommon) {
-        result.push(entry)
-      }
-    }
-  }
-  return result
 }
 
 /** 统计全部流程条数 */
@@ -281,6 +306,92 @@ export function flattenHallWorkflows(groups: HallCategoryGroup[]): HallWorkflowE
     list.push(...group.items)
   }
   return list
+}
+
+/**
+ * 结合当前有权限分组与本机个人常用数据，生成个人常用流程视图模型：
+ * 1. 仅保留当前分组中存在的有效项（已停用或收回权限自动隐藏）
+ * 2. 手动收藏项按 store.favorites 顺序置顶，并附带 recentCount / lastUsedAt
+ * 3. 其余最近发起项按 count 降序 -> lastUsedAt 降序追加
+ */
+export function resolvePersonalCommonWorkflows(
+  groups: HallCategoryGroup[],
+  store: PersonalCommonFlowStore
+): PersonalCommonWorkflowEntry[] {
+  const entryMap = new Map<string, HallWorkflowEntry>()
+  for (const group of groups) {
+    for (const entry of group.items) {
+      if (entry.flowId && !entryMap.has(entry.flowId)) {
+        entryMap.set(entry.flowId, entry)
+      }
+    }
+  }
+  if (entryMap.size === 0) return []
+
+  const recentMap = new Map<string, PersonalCommonFlowRecent>()
+  for (const recent of store.recents) {
+    if (recent.id && !recentMap.has(recent.id)) {
+      recentMap.set(recent.id, recent)
+    }
+  }
+
+  const result: PersonalCommonWorkflowEntry[] = []
+  const includedIds = new Set<string>()
+
+  for (const favId of store.favorites) {
+    if (!favId || includedIds.has(favId)) continue
+    const entry = entryMap.get(favId)
+    if (!entry) continue
+    const recent = recentMap.get(favId)
+    includedIds.add(favId)
+    result.push({
+      ...entry,
+      isFavorite: true,
+      recentCount: recent ? recent.count : 0,
+      lastUsedAt: recent ? recent.lastUsedAt : 0,
+      source: 'favorite'
+    })
+  }
+
+  const recentCandidates = store.recents
+    .filter((recent) => recent.id && !includedIds.has(recent.id) && entryMap.has(recent.id))
+    .slice()
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count
+      return b.lastUsedAt - a.lastUsedAt
+    })
+
+  for (const recent of recentCandidates) {
+    if (includedIds.has(recent.id)) continue
+    const entry = entryMap.get(recent.id)
+    if (!entry) continue
+    includedIds.add(recent.id)
+    result.push({
+      ...entry,
+      isFavorite: false,
+      recentCount: recent.count,
+      lastUsedAt: recent.lastUsedAt,
+      source: 'recent'
+    })
+  }
+
+  return result
+}
+
+/** 按关键词大小写不敏感过滤个人常用流程（匹配流程名、分类名、说明与拼音首字母） */
+export function filterPersonalCommonWorkflows(
+  entries: PersonalCommonWorkflowEntry[],
+  keyword: string
+): PersonalCommonWorkflowEntry[] {
+  const trimmed = (keyword || '').trim().toLowerCase()
+  if (!trimmed) return entries
+  return entries.filter(
+    (entry) =>
+      entry.wfName.toLowerCase().includes(trimmed) ||
+      entry.cateName.toLowerCase().includes(trimmed) ||
+      entry.wfDesc.toLowerCase().includes(trimmed) ||
+      entry.initial.toLowerCase().includes(trimmed)
+  )
 }
 
 /**

@@ -1,4 +1,4 @@
-/* 新建流程大厅吸顶分类胶囊栏样式表（Wave 3 · G-008 & P1-2，零硬编码色值） */
+/* 新建流程大厅轻量分类筛选条样式表（克制中性底色 + 品牌蓝选中态，零硬编码色值） */
 
 .hall-sticky-bar {
   position: sticky;
@@ -6,18 +6,17 @@
   z-index: 8;
   display: flex;
   align-items: center;
-  gap: 12px;
   margin: 0 calc(var(--page-pad) * -1);
-  padding: 10px var(--page-pad);
+  padding: 8px var(--page-pad);
   background: var(--topbar-bg-fallback);
   border-bottom: 1px solid var(--line-soft);
 }
 
-@supports (backdrop-filter: blur(12px)) {
+@supports (backdrop-filter: blur(10px)) {
   .hall-sticky-bar {
     background: var(--topbar-backdrop);
-    backdrop-filter: saturate(1.4) blur(12px);
-    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    backdrop-filter: saturate(1.25) blur(10px);
+    -webkit-backdrop-filter: saturate(1.25) blur(10px);
   }
 }
 
@@ -34,7 +33,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 40px;
+    width: 36px;
     pointer-events: none;
     opacity: 0;
     transition: opacity var(--motion-fast) var(--ease-standard);
@@ -104,7 +103,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 0;
+  padding: 2px 0;
   overflow-x: auto;
   scrollbar-width: none;
 
@@ -123,25 +122,24 @@
 .pill-indicator {
   position: absolute;
   z-index: 0;
-  top: 3px;
-  bottom: 3px;
+  top: 2px;
+  bottom: 2px;
   left: 0;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: var(--primary-gradient);
-  box-shadow: var(--shadow-primary);
+  background: var(--blue-pale);
+  border: 1px solid var(--blue-light-7);
   pointer-events: none;
 }
 
 .category-pill {
-  --cat-accent: var(--blue);
-
   position: relative;
   z-index: 1;
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 30px;
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -151,63 +149,37 @@
   cursor: pointer;
   white-space: nowrap;
   transition:
-    color var(--motion-base) var(--ease-standard),
-    border-color var(--motion-base) var(--ease-standard),
-    background-color var(--motion-base) var(--ease-standard);
-
-  &.cat-tone-1 {
-    --cat-accent: var(--cat-1);
-  }
-  &.cat-tone-2 {
-    --cat-accent: var(--cat-2);
-  }
-  &.cat-tone-3 {
-    --cat-accent: var(--cat-3);
-  }
-  &.cat-tone-4 {
-    --cat-accent: var(--cat-4);
-  }
-  &.cat-tone-5 {
-    --cat-accent: var(--cat-5);
-  }
-  &.cat-tone-6 {
-    --cat-accent: var(--cat-6);
-  }
-  &.cat-tone-7 {
-    --cat-accent: var(--cat-7);
-  }
-  &.cat-tone-8 {
-    --cat-accent: var(--cat-8);
-  }
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 
   &:hover {
     border-color: var(--line-strong);
+    background: var(--surface-2);
     color: var(--text);
   }
 
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+  }
+
   &.is-active {
-    color: var(--on-primary);
+    color: var(--blue);
     border-color: transparent;
     background: transparent;
     font-weight: 600;
 
-    .pill-dot {
-      background: currentColor;
+    &:hover {
+      border-color: transparent;
+      background: transparent;
+      color: var(--blue);
     }
 
     .pill-count {
-      color: var(--on-primary);
-      opacity: 0.9;
+      color: var(--blue);
     }
   }
-}
-
-.pill-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--cat-accent);
-  flex: none;
 }
 
 .pill-count {
@@ -215,59 +187,9 @@
   color: var(--muted);
 }
 
-.density-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-button);
-  background: var(--seg-bg);
-  border: 1px solid var(--line);
-  flex: none;
-}
-
-.density-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--font-size-mini);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  &:hover {
-    color: var(--text);
-  }
-
-  &.is-active {
-    background: var(--seg-active);
-    color: var(--text);
-    font-weight: 600;
-    box-shadow: var(--segmented-active-shadow);
-  }
-}
-
 @media (max-width: 760px) {
   .hall-sticky-bar {
-    flex-wrap: wrap;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-
-  .density-switch {
-    display: none;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }

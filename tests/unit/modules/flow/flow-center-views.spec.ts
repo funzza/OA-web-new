@@ -13,6 +13,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessageBox } from 'element-plus'
 import { createMockUserInfo, mockElMessageBoxConfirm } from '../../../helpers'
+import * as platformNav from '@/core/platform/navigation'
+import { resetPlatformStorageForTest } from '@/core/platform/storage'
 import FlowNewView from '@/modules/flow/center/views/FlowNewView.vue'
 import FlowNewModView from '@/modules/flow/center/views/FlowNewModView.vue'
 import FlowCenterListView from '@/modules/flow/center/views/FlowCenterListView.vue'
@@ -36,66 +38,123 @@ vi.mock('vue-router', () => ({
 describe('FlowNewView.vue 新建流程页', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    window.localStorage.clear()
+    resetPlatformStorageForTest()
     vi.clearAllMocks()
+    currentRouteState.path = '/flow/new'
+    currentRouteState.query = {}
+    useAuthStore().userInfo = createMockUserInfo({ userId: 1001 })
   })
 
-  it('正确加载分类流程并支持全部/常用切换与点击发起', async () => {
+  it('挂载仅请求一次 wfFlag=0，切「我的常用」不重发请求，且规范化相对 baseUrl 发起跳转', async () => {
     const listSpy = vi.spyOn(centerApi, 'listCateWfApi').mockResolvedValue([
       {
         wfCateId: 1,
         wfCate: { cateName: '行政办公', cateIcon: 'fa fa-building' },
-        wfCount: 1,
-        wfInfos: [{ wfId: 101, wfName: '请假申请', baseUrl: '/flow/holiday' }]
+        wfCount: 3,
+        wfInfos: [
+          { wfId: 101, wfName: '请假申请', baseUrl: 'flow/holiday', isCommon: 1 },
+          { wfId: 102, wfName: '出差申请', baseUrl: '#/flow/trip', isCommon: 0 },
+          { wfId: 103, wfName: '用车申请', baseUrl: '/flow/car', isCommon: 0 }
+        ]
       }
     ])
 
-    const wrapper = mount(FlowNewView, {
-      global: { plugins: [ElementPlus] }
-    })
+    const wrapper = mount(FlowNewView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
+    expect(listSpy).toHaveBeenCalledTimes(1)
     expect(listSpy).toHaveBeenCalledWith({ wfFlag: 0 })
     expect(wrapper.text()).toContain('行政办公')
     expect(wrapper.text()).toContain('请假申请')
 
-    // 切换到常用流程
+    // 切换至「我的常用」不再重发 wfFlag: 1 请求
     const buttons = wrapper.findAll('.launch-toolbar button')
-    expect(buttons.length).toBe(2)
+    expect(buttons).toHaveLength(2)
     await buttons[1].trigger('click')
     await flushPromises()
-    expect(listSpy).toHaveBeenCalledWith({ wfFlag: 1 })
+    expect(listSpy).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.hall-empty-card').exists()).toBe(true)
 
-    // 点击流程项发起跳转
-    const wfItem = wrapper.find('.workflow-item')
-    await wfItem.trigger('click')
-    expect(routerPushMock).toHaveBeenCalledWith('/flow/holiday?wfId=101&tacheCode=wfApply')
+    // 切回全部流程并点击发起：规范化无前导 / 与 #/ 前缀路径
+    await buttons[0].trigger('click')
+    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
+    await rows[0].trigger('click')
+    await rows[1].trigger('click')
+    await rows[2].trigger('click')
+    expect(routerPushMock).toHaveBeenNthCalledWith(1, '/flow/holiday?wfId=101&tacheCode=wfApply')
+    expect(routerPushMock).toHaveBeenNthCalledWith(2, '/flow/trip?wfId=102&tacheCode=wfApply')
+    expect(routerPushMock).toHaveBeenNthCalledWith(3, '/flow/car?wfId=103&tacheCode=wfApply')
+  })
+
+  it('5 条暂缓合同流程走 openExternalUrl 跳旧版、渲染旧版徽标且记入本机最近发起', async () => {
+    const openSpy = vi.spyOn(platformNav, 'openExternalUrl').mockResolvedValue(true)
+    const deferredList = [
+      { wfId: 301, wfName: '合同用章新', baseUrl: '/flow/contractcachetapplynew' },
+      { wfId: 302, wfName: '材料采购合同', baseUrl: '/flow/ProjectMaterialPurchaseContractApply' },
+      { wfId: 303, wfName: '合同变更', baseUrl: '/flow/AlterationOfContract' },
+      { wfId: 304, wfName: '劳务分包合同', baseUrl: '/flow/LaborSubcontract' },
+      { wfId: 305, wfName: '合同审批', baseUrl: '/flow/ContractApproval' }
+    ]
+    vi.spyOn(centerApi, 'listCateWfApi').mockResolvedValue([
+      { wfCateId: 3, wfCate: { cateName: '合同管理' }, wfCount: 5, wfInfos: deferredList }
+    ])
+
+    const wrapper = mount(FlowNewView, { global: { plugins: [ElementPlus] } })
+    await flushPromises()
+
+    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
+    expect(rows).toHaveLength(5)
+    for (let i = 0; i < deferredList.length; i++) {
+      expect(rows[i].find('.legacy-badge').text()).toContain('旧版办理')
+      await rows[i].trigger('click')
+      const item = deferredList[i]
+      expect(openSpy).toHaveBeenNthCalledWith(
+        i + 1,
+        expect.stringMatching(
+          new RegExp(`^/#${item.baseUrl}\\?wfId=${item.wfId}&tacheCode=wfApply$`, 'i')
+        )
+      )
+    }
+    expect(routerPushMock).not.toHaveBeenCalled()
+    expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(5)
   })
 })
 
 describe('FlowNewModView.vue 新建流程模板页', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    window.localStorage.clear()
+    resetPlatformStorageForTest()
     vi.clearAllMocks()
+    currentRouteState.path = '/flow/newmod'
+    currentRouteState.query = {}
+    useAuthStore().userInfo = createMockUserInfo({ userId: 1001 })
   })
 
-  it('正确加载分类流程模板并拼接 wfModId 发起跳转', async () => {
-    vi.spyOn(centerApi, 'listModCateWfApi').mockResolvedValue([
+  it('仅请求一次 wfFlag=0、切换「我的常用」不重发且拼接 wfModId 发起跳转', async () => {
+    const listModSpy = vi.spyOn(centerApi, 'listModCateWfApi').mockResolvedValue([
       {
         cateModId: 2,
         wfCate: { cateName: '财务模版' },
         wfCount: 1,
-        wfInfos: [{ wfModId: 202, wfName: '通用报销', baseUrl: '/flow/reimburse' }]
+        wfInfos: [{ wfModId: 202, wfName: '通用报销', baseUrl: '/flow/reimburse', isCommon: 1 }]
       }
     ])
 
-    const wrapper = mount(FlowNewModView, {
-      global: { plugins: [ElementPlus] }
-    })
+    const wrapper = mount(FlowNewModView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
+    expect(listModSpy).toHaveBeenCalledTimes(1)
+    expect(listModSpy).toHaveBeenCalledWith({ wfFlag: 0 })
     expect(wrapper.text()).toContain('财务模版')
-    const wfItem = wrapper.find('.workflow-item')
-    await wfItem.trigger('click')
+
+    await wrapper.findAll('.launch-toolbar button')[1].trigger('click')
+    await flushPromises()
+    expect(listModSpy).toHaveBeenCalledTimes(1)
+
+    await wrapper.findAll('.launch-toolbar button')[0].trigger('click')
+    await wrapper.find('.category-masonry .workflow-item.flow-row').trigger('click')
     expect(routerPushMock).toHaveBeenCalledWith('/flow/reimburse?wfModId=202&tacheCode=wfApply')
   })
 })

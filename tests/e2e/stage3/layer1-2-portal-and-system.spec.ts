@@ -186,15 +186,15 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     const probe = attachPageProbe(page)
     if (!(await expectRouteSettled(page, probe, '/flow/new', '新建流程'))) return
     await expect(page.getByRole('button', { name: '全部流程' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '常用流程' })).toBeVisible()
-    // 流程发起大厅：业务分类页签（首项为“全部”）+ 分类分区 + 可发起流程磁贴非空
+    await expect(page.getByRole('button', { name: '我的常用' })).toBeVisible()
+    // 流程发起大厅：业务分类页签（首项为“全部”）+ 分类目录卡 + 可发起流程条目非空
     await expect(page.getByRole('tablist', { name: '按业务分类筛选' })).toBeVisible()
     const cateSections = page.locator('.category-section')
     await expect(cateSections.first()).toBeVisible()
     expect(await cateSections.count(), '/flow/new 流程分类分区数量').toBeGreaterThan(0)
     const workflowTiles = page.locator('.workflow-item')
     await expect(workflowTiles.first()).toBeVisible()
-    expect(await workflowTiles.count(), '/flow/new 可发起流程磁贴数量').toBeGreaterThan(0)
+    expect(await workflowTiles.count(), '/flow/new 可发起流程条目数量').toBeGreaterThan(0)
     await probe.expectClean()
   })
 

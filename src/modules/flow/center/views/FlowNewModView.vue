@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * 新建流程模板页（/flow/newmod）
- * Wave 2：与新建流程大厅共用升级后网格并保持 isMod / wfModId 契约兼容
+ * 仅挂载时拉取全量可发起流程模板（wfFlag: 0），保持 isMod / wfModId 契约；
+ * 暂缓未迁移表单按同域旧版新标签页打开，其余走新前端路由。
  */
 
 import { computed, onMounted, ref, watch } from 'vue'
@@ -12,11 +13,18 @@ import {
   type FlowWfInfoItem,
   type FlowModWfInfoItem
 } from '@/api/flow/center'
+import { openExternalUrl } from '@/core/platform/navigation'
+import { useAuthStore } from '@/stores/auth'
 import FlowCategoryLaunchGrid from '../components/FlowCategoryLaunchGrid.vue'
-import { buildFlowLaunchPath } from '../utils/flowCenterPure'
+import {
+  buildFlowLaunchPath,
+  buildLegacyOaHashUrl,
+  isDeferredLegacyFlowPath
+} from '../utils/flowCenterPure'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 
 const gridRef = ref<InstanceType<typeof FlowCategoryLaunchGrid> | null>(null)
 const activeType = ref<number>(0)
@@ -49,16 +57,18 @@ async function loadData(wfFlag: number = 0) {
 
 function handleSelectType(typeNum: number) {
   activeType.value = typeNum
-  void loadData(typeNum)
 }
 
 function handleLaunch(item: FlowWfInfoItem | FlowModWfInfoItem) {
   const rawId = 'wfModId' in item ? item.wfModId : undefined
   const wfModId = typeof rawId === 'string' || typeof rawId === 'number' ? rawId : ''
   const targetPath = buildFlowLaunchPath(item.baseUrl || '', wfModId, true)
-  if (targetPath) {
-    void router.push(targetPath)
+  if (!targetPath) return
+  if (isDeferredLegacyFlowPath(item.baseUrl)) {
+    void openExternalUrl(buildLegacyOaHashUrl(targetPath))
+    return
   }
+  void router.push(targetPath)
 }
 
 watch(
@@ -85,6 +95,7 @@ onMounted(() => {
       :is-mod="true"
       :initial-keyword="initialKeyword"
       :auto-focus="shouldAutoFocus"
+      :user-id="authStore.userInfo?.userId ?? null"
       @select-type="handleSelectType"
       @launch="handleLaunch"
     />

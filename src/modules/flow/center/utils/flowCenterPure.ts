@@ -15,6 +15,15 @@ export interface FlowCenterPageMeta {
 
 export type FlowStateTone = 'running' | 'done' | 'canceled' | 'error' | 'neutral'
 
+/** 暂缓迁移、需回跳旧 OA 处理的合同类流程路径集合（统一小写匹配） */
+export const DEFERRED_LEGACY_FLOW_PATHS: ReadonlySet<string> = new Set([
+  '/flow/contractcachetapplynew',
+  '/flow/projectmaterialpurchasecontractapply',
+  '/flow/alterationofcontract',
+  '/flow/laborsubcontract',
+  '/flow/contractapproval'
+])
+
 const FLOW_CENTER_META_MAP: Record<FlowCenterType, FlowCenterPageMeta> = {
   1: { title: '我的请求', subtitle: '跟踪本人发起的流程进度与归档状态' },
   2: { title: '已办事宜', subtitle: '查阅已参与办理的历史流程记录' },
@@ -109,6 +118,48 @@ export function resolveFlowCenterType(routePath: string, queryType?: unknown): F
 }
 
 /**
+ * 规范化流程 baseUrl：
+ * - 空/空白返回 ''
+ * - 剥离前导一个或多个 '#' 后再 trim，若为空返回 ''
+ * - 分离 pathname 与 ?query，去掉 pathname 全部前导 '/'，非空则补单前导 '/' 并拼回 query
+ */
+export function normalizeFlowBaseUrl(baseUrl?: string | null): string {
+  const raw = (baseUrl ?? '').trim()
+  if (!raw) return ''
+  const withoutHash = raw.replace(/^#+/, '').trim()
+  if (!withoutHash) return ''
+
+  const queryIndex = withoutHash.indexOf('?')
+  const rawPathname = queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex)
+  const querySuffix = queryIndex === -1 ? '' : withoutHash.slice(queryIndex)
+  const cleanedPathname = rawPathname.trim().replace(/^\/+/, '')
+  if (!cleanedPathname) return ''
+
+  return `/${cleanedPathname}${querySuffix}`
+}
+
+/**
+ * 判断流程路径是否属于暂缓迁移、需回跳旧 OA 处理的合同流程（大小写不敏感精确匹配）
+ */
+export function isDeferredLegacyFlowPath(baseUrl?: string | null): boolean {
+  const normalized = normalizeFlowBaseUrl(baseUrl)
+  if (!normalized) return false
+  const queryIndex = normalized.indexOf('?')
+  const pathname = queryIndex === -1 ? normalized : normalized.slice(0, queryIndex)
+  const canonical = pathname.replace(/\/+$/, '').toLowerCase()
+  return DEFERRED_LEGACY_FLOW_PATHS.has(canonical)
+}
+
+/**
+ * 构造同域旧 OA Hash 跳转地址（严禁硬编码协议或域名）
+ */
+export function buildLegacyOaHashUrl(targetPath: string): string {
+  const normalized = normalizeFlowBaseUrl(targetPath)
+  if (!normalized) return ''
+  return `/#${normalized}`
+}
+
+/**
  * 构造新建流程或流程模板的发起跳转 URL
  */
 export function buildFlowLaunchPath(
@@ -116,7 +167,7 @@ export function buildFlowLaunchPath(
   id: number | string,
   isMod: boolean = false
 ): string {
-  const cleanBase = (baseUrl || '').trim()
+  const cleanBase = normalizeFlowBaseUrl(baseUrl)
   if (!cleanBase) return ''
   const idKey = isMod ? 'wfModId' : 'wfId'
   const separator = cleanBase.includes('?') ? '&' : '?'
@@ -127,7 +178,8 @@ export function buildFlowLaunchPath(
  * 构造流程详情查看跳转 URL
  */
 export function buildFlowDetailPath(row: FlowDetailRowLike): string {
-  const path = (row.baseUrl || '').trim()
+  const path = normalizeFlowBaseUrl(row.baseUrl)
+  if (!path) return ''
   const isHVal = row.isH !== undefined && row.isH !== null ? String(row.isH) : ''
   const query =
     `wfInstId=${row.wfInstId ?? ''}` +
@@ -137,7 +189,6 @@ export function buildFlowDetailPath(row: FlowDetailRowLike): string {
     `&isH=${isHVal}` +
     `&userId=${row.userId ?? ''}`
 
-  if (!path) return ''
   const separator = path.includes('?') ? '&' : '?'
   return `${path}${separator}${query}`
 }

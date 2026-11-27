@@ -61,8 +61,7 @@ describe('FlowHallFilterBar 异步 groups 挂载与 ResizeObserver 绑定', () =
       props: {
         groups: [],
         selectedCategoryKey: ALL_CATEGORY_KEY,
-        totalWorkflowCount: 0,
-        viewDensity: 'tile'
+        totalWorkflowCount: 0
       }
     })
 

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * 新建流程大厅吸顶分类胶囊栏与视图密度切换（Wave 2 · G-003 / Wave 3 · G-008 & P1-2）
- * 依据：opus-design-system-spec.md §4.4 & §5.2
- * 职责：业务分类胶囊筛选（8 色层叠生效 + useSlidingIndicator + 1280px 溢出渐隐与左右滚动）+ 密度切换
+ * 新建流程大厅轻量分类筛选条
+ * 职责：单行分类筛选胶囊（克制中性底色 + 品牌蓝选中态 + useSlidingIndicator + 溢出渐隐与左右翻页）
  */
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useSlidingIndicator } from '@/core/motion/useSlidingIndicator'
@@ -12,12 +11,10 @@ const props = defineProps<{
   groups: HallCategoryGroup[]
   selectedCategoryKey: string
   totalWorkflowCount: number
-  viewDensity: 'tile' | 'compact'
 }>()
 
 const emit = defineEmits<{
   (e: 'select-category', cateKey: string): void
-  (e: 'update:viewDensity', density: 'tile' | 'compact'): void
 }>()
 
 const pillsRef = ref<HTMLElement | null>(null)
@@ -162,14 +159,10 @@ onBeforeUnmount(() => {
           type="button"
           role="tab"
           class="category-pill"
-          :class="[
-            group.visual.toneClass,
-            { 'is-active': props.selectedCategoryKey === group.key }
-          ]"
+          :class="{ 'is-active': props.selectedCategoryKey === group.key }"
           :aria-selected="props.selectedCategoryKey === group.key"
           @click="emit('select-category', group.key)"
         >
-          <i class="pill-dot" aria-hidden="true" />
           <span>{{ group.cateName }}</span>
           <span class="pill-count oa-num">{{ group.items.length }}</span>
         </button>
@@ -185,38 +178,6 @@ onBeforeUnmount(() => {
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M6 3.5 10.5 8 6 12.5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
-      </button>
-    </div>
-
-    <div class="density-switch" role="group" aria-label="视图密度切换">
-      <button
-        type="button"
-        class="density-btn"
-        :class="{ 'is-active': props.viewDensity === 'tile' }"
-        :aria-pressed="props.viewDensity === 'tile'"
-        @click="emit('update:viewDensity', 'tile')"
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
-          <rect x="2" y="2" width="5" height="5" rx="1" />
-          <rect x="9" y="2" width="5" height="5" rx="1" />
-          <rect x="2" y="9" width="5" height="5" rx="1" />
-          <rect x="9" y="9" width="5" height="5" rx="1" />
-        </svg>
-        <span>磁贴</span>
-      </button>
-      <button
-        type="button"
-        class="density-btn"
-        :class="{ 'is-active': props.viewDensity === 'compact' }"
-        :aria-pressed="props.viewDensity === 'compact'"
-        @click="emit('update:viewDensity', 'compact')"
-      >
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
-          <line x1="2.5" y1="4" x2="13.5" y2="4" stroke-linecap="round" />
-          <line x1="2.5" y1="8" x2="13.5" y2="8" stroke-linecap="round" />
-          <line x1="2.5" y1="12" x2="13.5" y2="12" stroke-linecap="round" />
-        </svg>
-        <span>紧凑</span>
       </button>
     </div>
   </div>
