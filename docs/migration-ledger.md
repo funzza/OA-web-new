@@ -1,7 +1,7 @@
 # OA 网页前端重写 · 全量页面与路由迁移台账（migration-ledger）
 
 > 本文由阶段 0【专题 A：全量页面与路由迁移台账】生成，是重写工程页面范围的权威台账。
-> 依据：总纲 `docs/MASTER-PLAN.md`（重点第 2、3、6、8、10 节）与 `D10` 决策。
+> 依据：历史总纲 `docs/archive/plans/MASTER-PLAN.md`（重点第 2、3、6、8、10 节）与 `D10` 决策；模块全景维护速查见 `docs/handbook/02-business-modules-map.md`。
 
 ## 0. 台账元信息
 
@@ -20,7 +20,7 @@
 - **本稿状态**：除合同管理子系统标 `暂缓`、开发测试页（`/test`）与 22 个无路由无引用孤立文件标 `废弃`（D10/D16，2026-10-29 Owner 确认）外，全部路由级页面初始状态为 `未开始`。
 - **开工补记（总纲 5.2/8.1）**：阶段 3 每个模块开工时，执行 Agent 必须在本台账对应行补记三项：
   1. **起始 commit**：当时读取的旧前端 `master` commit 哈希（阶段 4 收口用 `git diff <起始commit>..master` 兜底增量）；
-  2. **任务号**：`docs/tasks/<任务号>.md` 的任务卡编号；
+  2. **任务号**：历史任务卡编号（`T-0001` ～ `T-0095` 已全部归档至 `docs/archive/tasks/`）；
   3. **新页面路径**：`src/modules/<模块>/` 下的新前端文件路径。
   状态随进度推进为 `开发中 → 待验收 → 已验收`；验收门禁见总纲第 7 节阶段 3。
 - **暂缓**：合同管理子系统（`localhost:5173` 对接与页面）改造中，本项目不处理（总纲 D9）。
@@ -1024,13 +1024,13 @@
 
 经阶段 4 收官双卡 `T-0060`（`7313131`）与 `T-0061`（`1886316`）通过独立代码审查并 `squash` 合入 `main`，阶段 4 全部完成标准已达成：
 
-1. **旧前端增量变更追踪 100% 清零（`T-0060`，详表见 `docs/checklists/stage4-incremental-sync.md`）**：
+1. **旧前端增量变更追踪 100% 清零（`T-0060`，详表见 `docs/archive/checklists/stage4-incremental-sync.md`）**：
    - 对全仓 **313 条已验收路由**（`87d191f7` 基准 186 条 + `76d34685` 基准 127 条）相对旧前端最新 `master` `HEAD`（`76d3468578c79a71bf2c14c58f364049fc76109a`）执行只读脚本级 `git diff` 审计；
    - 唯一存在增量变更的 `/flow/holiday`（`HolidayApply.vue`，PR #137 `f0c619f` 冬令时下午作息 `13:00–17:00`、`LUNCH_BREAK_HOURS = 1`）已在 `src/modules/flow/holiday/composables/useHolidayCalc.ts` 精准同步，并新增 `holiday-winter-schedule.spec.ts` 18 条单测镜像旧仓；其余 **312 条路由 0 差异**。
 2. **流程表单真实 `?wfId=` 落库读回深度回归与新前端回写缺陷修复（`T-0060`）**：
    - `tests/e2e/helpers/flowClosure.ts` 升级为经 `GET /oa/wf/listCateWf?wfFlag=0` 动态解析真实 `wfId` 发起，7 张代表性流程表单（`/flow/stateOutApply`、`/flow/financialInvitationApply`、`/flow/news`、`/flow/unusual`、`/flow/bidproject`、`/flow/finexpense`、`/flow/ConstructorLicenceExpense`）跑穿「填写 → 保存/提交真实落库 → 整页刷新重开 `?wfInstId=` 详情页逐字段读回校验 → 撤销清理」全闭环；
    - 修复真机闭环新暴露的财务费用类 8 张表单保存响应裸 `wfInstId`（`Result.success(Long)`）未回写导致保存后直接撤销报错问题（新增 `readSavedWfInstId` 并在 `useFinExpenseBase.handleSave` 统一回写）。
-3. **`/next/` 同域灰度生产构建演练与全量终极回归全绿（`T-0061`，详表见 `docs/checklists/stage4-gray-and-regression.md`）**：
+3. **`/next/` 同域灰度生产构建演练与全量终极回归全绿（`T-0061`，详表见 `docs/archive/checklists/stage4-gray-and-regression.md`）**：
    - `pnpm build:gray`（`vue-tsc -b && vite build --base=/next/`）产出 805 个文件（7.73 MB），经 `scripts/preview-gray-next.mjs` 与 `tests/e2e/stage4-gray-subpath.spec.ts` 双模态验证 `/next/` 静态资源零 404、`D8` 同域 `_SW_PRODUCTION_*` 信封兼容、`D15` 登出仅清自身前缀、Nginx 反代与一键回退配置就绪；
    - 全仓 `pnpm verify` 六段机器门禁 100% exit 0（Vitest **264 文件 / 5105 条单测全绿**）；
    - 全仓真机 Playwright E2E **22 个 spec / 349 条用例 100% passed（0 failed / 0 skipped / 0 flaky / 0 `test.fail`）**，离线模式 `E2E_FORCE_OFFLINE=1` 安全退出码 0。

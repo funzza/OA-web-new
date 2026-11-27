@@ -1,7 +1,7 @@
 # Owner 决策记录（decisions）
 
 > **用途**：记录 OA 网页前端重写项目的关键决策、选型结论与状态，供 Owner 拍板与后续阶段追溯。
-> **唯一权威总纲**：`docs/MASTER-PLAN.md`（v2.1，2026-10-29）。本文与总纲不一致时，以总纲为准。
+> **历史总纲归档**：`docs/archive/plans/MASTER-PLAN.md`（v2.1，2026-10-29；项目已完成重写与收官加固，长期架构与运维权威文档见 `docs/README.md` 与 `docs/handbook/` 7 册活文档）。
 >
 > **记录规则**：
 > - 每条决策必须可追溯：结论 + 依据（总纲章节 / 阶段 0 专题文档章节 / 小样实测证据）。
@@ -13,7 +13,7 @@
 
 ---
 
-## 一、总纲核心决策记录（摘录自 MASTER-PLAN.md 第 1 节，v2.0）
+## 一、总纲核心决策记录（摘录自 `docs/archive/plans/MASTER-PLAN.md` 第 1 节，v2.0）
 
 | 日期 | 决策 |
 |---|---|
@@ -24,7 +24,7 @@
 | 2026-10-28 | **对齐策略（不做重度前期清点）**：不在开工前耗费精力做细枝末节的静态清点；改为「按模块即时对齐当前旧代码 + 主体写完后集中 diff 对齐增量更新」 |
 | 2026-10-28 | **暂缓范围**：合同管理子系统（`localhost:5173` 相关对接与页面）正在改造中，本项目暂不处理，在台账中标「暂缓」 |
 
-## 二、总纲决策总表 D1–D12（摘录自 MASTER-PLAN.md 第 10 节，v2.0）
+## 二、总纲决策总表 D1–D12（摘录自 `docs/archive/plans/MASTER-PLAN.md` 第 10 节，v2.0）
 
 | 编号 | 事项 | 决策结论 | 状态 |
 |---|---|---|---|
@@ -52,7 +52,7 @@
 
 - **建议**：编辑器选 **wangEditor 5**（`@wangeditor/editor@5.1.23` + `@wangeditor/editor-for-vue@5.1.12`）；**必须实现 quill 适配层**（加载：ql-* class → 内联样式；保存：内联样式 → ql-* class 回写，保证灰度期旧前端只读展示不丢格式）；只读展示页统一「纯展示 + quill 兼容 CSS」，顺带修复旧 `readonly` prop 失效问题（LI-034）。
 - **备选**：Tiptap 3.32.0（需自行组装 text-style/缩进等 7+ 扩展，保存 HTML 有 `<li><p>` 等结构差异）。
-- **依据**：`docs/phase0-print-and-globals.md` 第二部分（5 个渲染点实测；直接加载两者都丢格式、适配后均 15/15 格式标记保留；行 diff wangEditor 96/102、Tiptap 97/102）。
+- **依据**：`docs/archive/phase0/phase0-print-and-globals.md` 第二部分（5 个渲染点实测；直接加载两者都丢格式、适配后均 15/15 格式标记保留；行 diff wangEditor 96/102、Tiptap 97/102）。
 - **验证状态**：已实测并复核。前端渲染 `v-html` 时配合 HTML 净化兜底（后端入库净化责任不变）。
 - **状态**：**已定：wangEditor 5 + quill 适配层（Owner 确认，2026-10-29）**
 
@@ -60,7 +60,7 @@
 
 - **建议**：**@logicflow/core@2.2.5**（Apache-2.0）只读模式（`isSilentMode` + 状态色 + fitView）；旧 `actInfos/moveInfos` → LogicFlow GraphData 用纯函数转换并配单测；释放态=白底+红虚线等配色按旧渲染注释实现（LI-028 已登记命名矛盾）。
 - **备选**：AntV X6 3.1.8（MIT，已放弃）。
-- **依据**：`docs/phase0-flow-and-vform.md` 第二部分（14 个 Vitest 单测 + 5 张截图；去掉 GoJS 后体积 1.46MB → 412KB）。
+- **依据**：`docs/archive/phase0/phase0-flow-and-vform.md` 第二部分（14 个 Vitest 单测 + 5 张截图；去掉 GoJS 后体积 1.46MB → 412KB）。
 - **验证状态**：已实测并复核。**视觉口径确认**：接受实例图与旧版的 5 项非语义视觉微差（节点、状态色、流转语义一致即可，不复刻旧 gif 图标）。
 - **状态**：**已定：@logicflow/core@2.2.5 只读渲染，接受 5 项非语义视觉微差（Owner 确认，2026-10-29）**
 
@@ -68,7 +68,7 @@
 
 - **建议**：与只读图**同一技术栈** @logicflow/core@2.2.5 + @logicflow/extension@2.3.1（阶段 3 安装验证）；与旧 GoJS `GraphLinksModel` 保存格式（五个 JSON 字符串字段）**双向转换已单测往返无损**；设计器能力**等价旧版**（节点+连线+tacheId 绑定+checkData 校验），连线条件/监听器继续不做（LI-029）。
 - **备选**：X6（已放弃）。
-- **依据**：`docs/phase0-flow-and-vform.md` 2.1.5/2.3（保存格式结构、checkData 规则、LogicFlow 与 X6 对比实测）。
+- **依据**：`docs/archive/phase0/phase0-flow-and-vform.md` 2.1.5/2.3（保存格式结构、checkData 规则、LogicFlow 与 X6 对比实测）。
 - **验证状态**：核心（保存格式双向转换）已实测并复核；设计器交互扩展在阶段 3 实施时验证。
 - **状态**：**已定：LogicFlow 同一栈 + 等价旧能力，不引入商业图库 GoJS（Owner 确认，2026-10-29）**
 
@@ -76,7 +76,7 @@
 
 - **建议**：**不使用 VForm3**（实测 vform3-builds@3.0.10 在 Vue 3.5 + Element Plus 下仅渲染 el-form 空壳与未解析 `<table-widget>`，0 个表单控件；npm 无官方 Vue3 版、第三方 fork 停更；旧 vendored bundle 无法重新打包，LI-045），**改用自研轻量渲染层**（下沉至 `src/flow/dynamic-form/`，吸收 POC 942 行原型并在生产化时补齐 Vitest 单测）。
 - **绩效模板设计器路线**：采用**路线 A——自研轻量结构化设计器**（阶段 3 实施，详见 D13）。
-- **依据**：`docs/phase0-flow-and-vform.md` 第三部分（VForm3 挂载失败证据、9 张截图、DOM 统计、colspan/窄屏实测）。
+- **依据**：`docs/archive/phase0/phase0-flow-and-vform.md` 第三部分（VForm3 挂载失败证据、9 张截图、DOM 统计、colspan/窄屏实测）。
 - **验证状态**：原型已实测跑通；阶段 3 生产化时补齐自动化单测与旧 adapter 兼容测试。
 - **状态**：**已定：自研轻量渲染层（`src/flow/dynamic-form/`）+ 绩效轻量结构化设计器（Owner 确认，2026-10-29）**
 
@@ -84,13 +84,13 @@
 
 - **建议**：流程表单在 `src/flow/` 框架动作栏统一走 **`window.print()` + `@media print`** 为主通道，保留轻量 C-Lodop 探测封装（`printWithFallback`）做可选双轨；**不移植旧 `PrintCore.js` 400 行 0 引用死代码坐标**；H5 端默认不展示打印按钮（详见 D14）。
 - **事实修正（已写入总纲 v2.1）**：旧仓 Lodop 封装为零导入者死代码（LI-032），真实打印通道为 `winprint.doWinPrint` → `window.print()` + `@media print`（61 个 .vue 导入 / 59 处调用）。
-- **依据**：`docs/phase0-print-and-globals.md` 第一部分（tsc/vite build 通过；C-Lodop 探测结构化失败；window.print 兜底链路实测；打印样式表 CSSOM 翻转前后成对截图）。
+- **依据**：`docs/archive/phase0/phase0-print-and-globals.md` 第一部分（tsc/vite build 通过；C-Lodop 探测结构化失败；window.print 兜底链路实测；打印样式表 CSSOM 翻转前后成对截图）。
 - **状态**：**已定：框架统一 `window.print()` 为主 + C-Lodop 可选兜底，不迁 `PrintCore.js`（Owner 确认，2026-10-29）**
 
 ### D6.6 接口类型（Swagger 类型生成）与依赖瘦身
 
 - **建议**：以「**源码 + 旧前端 + 手工补齐**为主、dev/test swagger 快照（`pnpm api:gen`）为辅」；工具链 `swagger2openapi@7.0.8` → `openapi-typescript@7.13.0` → `tsc`（typescript@5.9.3）+ `axios@1.21.0`；`src/api/` **按后端模块分层**；生成层 `src/types/api/oa-api.ts` 只读；`ApiResult<T>` 泛型装配手工类型；令牌严格走 `token` 头（**不是** Authorization，LI-001）；`showError`/`skipInterceptor`/`preserveResultError` 三开关原样承接。**不引入 `xlsx`（SheetJS）和 `ag-grid`**（Excel 全走后端接口，唯一 1 个 ag-grid 页改用 `el-table`）。
-- **依据**：`docs/phase0-api-and-types.md`（217 Controller/1281 方法扫描、注解覆盖率、Result 结构、鉴权与 anon 路径、上传下载方式、登录链 5 接口、小样流水线 exit=0 + 负向测试 exit=2）。
+- **依据**：`docs/archive/phase0/phase0-api-and-types.md`（217 Controller/1281 方法扫描、注解覆盖率、Result 结构、鉴权与 anon 路径、上传下载方式、登录链 5 接口、小样流水线 exit=0 + 负向测试 exit=2）。
 - **状态**：**已定：手工补齐为主 + 快照为辅，走 `token` 头，不引入 `xlsx`/`ag-grid`（Owner 确认，2026-10-29）**
 
 ---
@@ -118,11 +118,11 @@
 
 | 编号 | 日期 | 事项 | 决策结论 | 状态 | 依据 |
 |---|---|---|---|---|---|
-| D13 | 2026-10-29 | 绩效模板设计器路线与渲染层归属 | 选路线 A（自研轻量结构化设计器，阶段 3 实施）；渲染层归属 `src/flow/dynamic-form/` | 已定 | `phase0-flow-and-vform.md` 第三部分 |
-| D14 | 2026-10-29 | 打印细则与旧收据套打去留 | `src/flow/` 统一 `window.print()` + C-Lodop 可选探测；不迁 `PrintCore.js` 死代码；H5 默认隐藏打印按钮 | 已定 | `phase0-print-and-globals.md` 第一部分、`LI-032` |
-| D15 | 2026-10-29 | 全局行为与安全兼容口径 | 登出仅清 `_SW_<ENV>_` 前缀；菜单+46 条白名单分段前缀软拦截（`code=2` 跳 `/auth/noauth`）；保留 `#/index/mfindex` 与大小写兼容 `#/notLoginOnlineFilePreview/Index`（仅下载）；`useFlowState` 保留旧 6 状态判定（含 `isAdmin` 兜底），不设无依据“草稿”态 | 已定 | `phase0-summary.md` B1~B8 |
+| D13 | 2026-10-29 | 绩效模板设计器路线与渲染层归属 | 选路线 A（自研轻量结构化设计器，阶段 3 实施）；渲染层归属 `src/flow/dynamic-form/` | 已定 | `docs/archive/phase0/phase0-flow-and-vform.md` 第三部分 |
+| D14 | 2026-10-29 | 打印细则与旧收据套打去留 | `src/flow/` 统一 `window.print()` + C-Lodop 可选探测；不迁 `PrintCore.js` 死代码；H5 默认隐藏打印按钮 | 已定 | `docs/archive/phase0/phase0-print-and-globals.md` 第一部分、`LI-032` |
+| D15 | 2026-10-29 | 全局行为与安全兼容口径 | 登出仅清 `_SW_<ENV>_` 前缀；菜单+46 条白名单分段前缀软拦截（`code=2` 跳 `/auth/noauth`）；保留 `#/index/mfindex` 与大小写兼容 `#/notLoginOnlineFilePreview/Index`（仅下载）；`useFlowState` 保留旧 6 状态判定（含 `isAdmin` 兜底），不设无依据“草稿”态 | 已定 | `docs/archive/phase0/phase0-summary.md` B1~B8 |
 | D16 | 2026-10-29 | 台账 20 个无路由孤立文件裁定 | 全部 20 个（连同 2 个废弃候选共 22 个）标为「废弃」不建路由；后续即时对齐若新代码引用其中子组件则随模块带入 | 已定 | `migration-ledger.md` 5(a) |
-| D17 | 2026-10-29 | 旧问题裁定总则、总纲 v2.1 修正与父仓 `.gitignore` | 纯前端 bug/死代码/死依赖在新仓直接修好或剔除；后端缺陷前端保持协议兼容并登记独立维护；更新总纲 v2.1；`D:\hf-project\oa\.gitignore` 忽略 `/oa-web/` 与 `/oa-wxcx/` | 已定 | `phase0-summary.md` C1~C5、`legacy-issues.md` |
+| D17 | 2026-10-29 | 旧问题裁定总则、总纲 v2.1 修正与父仓 `.gitignore` | 纯前端 bug/死代码/死依赖在新仓直接修好或剔除；后端缺陷前端保持协议兼容并登记独立维护；更新总纲 v2.1；`D:\hf-project\oa\.gitignore` 忽略 `/oa-web/` 与 `/oa-wxcx/` | 已定 | `docs/archive/phase0/phase0-summary.md` C1~C5、`legacy-issues.md` |
 | D17.1 | 2026-11-12 | 纯前端最小修复接纳口径（D17 子决策） | 凡消除 undefined 错显、收敛 XSS 面等不改变业务规则的纯前端最小修复，新仓直接接纳并在 `legacy-issues.md` 登记注明可观察行为/安全口径差异；后续实测有差异再按 Owner 裁定调整 | 已定 | T-0037 `LI-139`（`orgName`→`evaluatedOrgName`、tooltip 转义），Owner 2026-11-12 拍板 |
 | D18 | 2026-10-29 | 机器门禁的约束层级 | 规范写入 `AGENTS.md` §6 常驻生效（全阶段、全任务）；实现由 `T-0001` 首次交付；阶段验收只看 `pnpm verify` 全绿；绕过检查须经主控逐条同意 | 已定 | 主控开工前评审 §3.3 |
 | D19 | 2026-10-29 | 本机联调环境与凭据 | Owner 本机启动后端（`127.0.0.1:4890/oa`，非生产 profile）；Agent 仅经 Vite 代理访问 HTTP 接口，不启动/构建后端、不直连库、不读连接凭据；测试账号仅存 `.env.local`/环境变量 | 已定（库与账号细节待补） | 主控开工前评审 §3.1、后端 `application.yml:9,12,36` |
@@ -136,24 +136,24 @@
 | D25.2 | 2026-11-17 | 授权在 13307 隔离库无回显补齐 E2E 测试账号缺失的 7 条菜单权限（D25 子决策） | 针对 `T-0056` 查明的 7 条未授权路由（`/stat/projectsealuse`、`/stat/out`、`/material/suppliers`、`/project/contract`、`/flow/stateOutApply`、`/flow/financialInvitationApply`、`/flow/ConstructorLicenceExpense`），授权 `T-0057`/`T-0058`/`T-0059` 按各自模块范围在本机 `127.0.0.1:13307` 专属隔离库 `sm_menu`/`sm_user_menu`/`sm_role_menu` 幂等补授菜单及按钮权限，实现真机穿透实测 | 已定 | `T-0056` 合入后 Owner 拍板（2026-11-17） |
 | D25.3 | 2026-11-25 | 授权在 13307 隔离库无回显创建并收官清理 `[E2E-AUTO]` 多角色辅助测试账号与角色（D25 子决策） | 沿用 `D25.1` 安全红线（硬断言 `127.0.0.1:13307` + 库名 `oa_v2_realdata_uat_master_accept_20261011`、临时文件 `finally` 删除、全程零明文输出），严禁修改任何存量真实员工账号；授权 `T-0088`/`T-0089` 幂等创建 2 个带 `[E2E-AUTO]` 标记且不含 `"管理员"`/`sys%` 的辅助账号（`e2e_auto_staff` 低权员工、`e2e_auto_approver` 审批/考评辅号，`property=2`、同企有效 `org_id`、`chg_pwd_time=NOW()`）及对应 2 个 `[E2E-AUTO]` 专属角色（经 `sm_role` + `sm_role_menu` + `sm_user_role` 绑齐自 `upper_menu_id=0` 起的完整祖先链与流程按钮权限 `menu_type=2`）；`T-0091` 收官全量清理账号、角色与运行期日志表记录 | 已定 | Phase 2 门禁 #3 `[STAGE_PASS]` + Phase 3 规划评审 `MF-1` + Owner 拍板（2026-11-25） |
 | D25.4 | 2026-11-26 | `13307` 隔离库 `stm_msg_receive` 历史孤儿行误清事故裁定与清场规程收紧（D25 子决策） | 正式接受本机 `13307` 隔离快照中已发生的 `stm_msg_receive` `129,338` 条既有无主历史孤儿行删除结果（`316,852 → 187,514`，零触及 `3307` 源库与生产，经 `M3` 只读复核 `stm_msg=189,694` / `stm_msg_receive=187,514` / 孤儿 `0`）；修订清场规程：显式补列 `stm_msg_receive`，仅限清理本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键成对关联的子行，**严禁按孤儿/无主等宽泛条件清理存量数据**，清场前后必须先计数留档 | 已定 | Phase 3 门禁 #4 `M2`/`M3` + Owner 拍板（2026-11-26） |
-| D26 | 2026-11-23 | 收官专项行动五阶段总纲（代码质量 + 前后端安全 + App 解耦 + 后端重写债 + 破坏性验证 + 7 册活文档） | 批准 `docs/FINAL-HARDENING-MASTER-PLAN.md`（`T-0073`～`T-0095` 共 23 卡）：① 严守 Rule of Three 与 77 张流程单独立 `View+Composable`；② 前后端全栈安全清剿（根治 `?token=` 落库等 P0，后端只读全审计标 `SEC-xxx`）；③ `src/core/platform/` 薄适配层支撑未来独立 App（动态换服/异步文件/去浏览器强耦合）；④ `src/api/` 756 处弱类型与 `tests/` 1,221 处强转清零并 100% 双向锚定 `BD-xxx`/`SEC-xxx`；⑤ 清洗纯旧行号考古注释；⑥ 授权 Phase 3 在 `14930` 隔离栈执行多角色真写库与安全反向渗透；⑦ 日常标准满血并发档 + Carbon 逐阶段双门禁；⑧ Phase 4 归档过程工单并交付 7 册权威活文档 | 已定 | Wave 3 收官后 Owner 拍板 & Carbon `[STAGE_PASS]`（2026-11-23） |
+| D26 | 2026-11-23 | 收官专项行动五阶段总纲（代码质量 + 前后端安全 + App 解耦 + 后端重写债 + 破坏性验证 + 7 册活文档） | 批准 `docs/archive/plans/FINAL-HARDENING-MASTER-PLAN.md`（`T-0073`～`T-0095` 共 23 卡）：① 严守 Rule of Three 与 77 张流程单独立 `View+Composable`；② 前后端全栈安全清剿（根治 `?token=` 落库等 P0，后端只读全审计标 `SEC-xxx`）；③ `src/core/platform/` 薄适配层支撑未来独立 App（动态换服/异步文件/去浏览器强耦合）；④ `src/api/` 756 处弱类型与 `tests/` 1,221 处强转清零并 100% 双向锚定 `BD-xxx`/`SEC-xxx`；⑤ 清洗纯旧行号考古注释；⑥ 授权 Phase 3 在 `14930` 隔离栈执行多角色真写库与安全反向渗透；⑦ 日常标准满血并发档 + Carbon 逐阶段双门禁；⑧ Phase 4 归档过程工单并交付 7 册权威活文档 | 已定 | Wave 3 收官后 Owner 拍板 & Carbon `[STAGE_PASS]`（2026-11-23） |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
 - 日期：2026-10-29
-- 背景/依据：`phase0-flow-and-vform.md` 第三部分、`phase0-summary.md` A6/A7。绩效 V2 `KPI_ADJUSTMENT_V1` 结构固定（`4n+14` + 14 个绑定字段）。
+- 背景/依据：`docs/archive/phase0/phase0-flow-and-vform.md` 第三部分、`docs/archive/phase0/phase0-summary.md` A6/A7。绩效 V2 `KPI_ADJUSTMENT_V1` 结构固定（`4n+14` + 14 个绑定字段）。
 - 决策结论：采用**路线 A——自研轻量结构化设计器**（阶段 3 迁移绩效模块时实施），不回跳旧前端设计器、不降级为离线导入；动态表单渲染层下沉至 `src/flow/dynamic-form/` 供绩效与流程共用。
 - 状态：已定（Owner 确认，2026-10-29）
 
 ### D14 打印细则与旧收据套打去留
 - 日期：2026-10-29
-- 背景/依据：`phase0-print-and-globals.md` 第一部分、`LI-032`。旧仓 `PrintCore.js` 六种纸型坐标代码与 `LodopFuncs.js` 全仓 0 引用。
+- 背景/依据：`docs/archive/phase0/phase0-print-and-globals.md` 第一部分、`LI-032`。旧仓 `PrintCore.js` 六种纸型坐标代码与 `LodopFuncs.js` 全仓 0 引用。
 - 决策结论：流程表单打印统一收口到 `src/flow/` 动作栏，以 `window.print()` + 令牌化 `@media print` 为主通道，`src/core/lodop.ts` 保留轻量 `printWithFallback` 可选双轨；**不迁移 `PrintCore.js` 400 行死代码**；H5 移动端默认不展示打印按钮。
 - 状态：已定（Owner 确认，2026-10-29）
 
 ### D15 全局行为与安全兼容口径
 - 日期：2026-10-29
-- 背景/依据：`phase0-summary.md` B1~B8。
+- 背景/依据：`docs/archive/phase0/phase0-summary.md` B1~B8。
 - 决策结论：
   1. **登出清理**：仅清理当前环境 `_SW_<ENV>_` 前缀键（`clearOwnPrefix`），严禁 `localStorage.clear()` 误清同域状态（`LI-009`）。
   2. **路由鉴权**：实施客户端软拦截（命中菜单树 `menuUrl` 或按 `/` 分段前缀命中 46 条 `ignoreAuthPage` 白名单放行，否则展示无权限/建设中提示；`code == 2` 保持跳 `/auth/noauth`；后端仍是真实安全边界）。
@@ -169,10 +169,10 @@
 
 ### D17 旧系统问题裁定总则、总纲 v2.1 修正与父目录忽略配置
 - 日期：2026-10-29
-- 背景/依据：`phase0-summary.md` C1~C5、`docs/legacy-issues.md`（`LI-001`~`LI-048`）。
+- 背景/依据：`docs/archive/phase0/phase0-summary.md` C1~C5、`docs/legacy-issues.md`（`LI-001`~`LI-048`）。
 - 决策结论：
   1. `legacy-issues.md` 48 条问题：纯前端 bug（水印定时器泄漏、预览倒计时泄漏、10 个未注册日期选择器、Quill `:readonly` 失效、无效路由重定向等）在新前端直接按正确实现修复；死代码与死依赖（`Job.js`、`PrintCore.js`、`xlsx`、`ag-grid`、`html2canvas` 等）直接剔除不迁；涉及后端的问题（`LI-002`~`LI-005`、`LI-016`、`LI-025` 签章端口 8888 等）前端保持接口与路由协议兼容，不在前端项目内跨界改后端。
-  2. 批准更新 `docs/MASTER-PLAN.md` 至 v2.1，修正 6 处实测数字与事实表述。
+  2. 批准更新 `docs/archive/plans/MASTER-PLAN.md` 至 v2.1，修正 6 处实测数字与事实表述。
   3. 在父仓库 `D:\hf-project\oa\.gitignore` 增加 `/oa-web/` 与 `/oa-wxcx/`。
 - 状态：已定（Owner 确认，2026-10-29）
 
@@ -290,7 +290,7 @@
 - 日期：2026-11-26
 - 背景/依据：Phase 3 收官卡 `T-0091` 二轮首次试跑（`sm_user.source=1` 排查轮）收尾阶段，因清场脚本对 `stm_msg_receive` 使用宽泛的“无主孤儿行”删除条件（`msg_id` 在 `stm_msg` 无对应父行）而非仅按本轮新增父行主键成对删除，导致将本机 `13307` 隔离验收库快照中既有的 `129,338` 条非 `[E2E-AUTO]` 无主历史孤儿行一并清除（`316,852 → 187,514`），在 433 表逐表行数对账时被主动发现并披露。该表原未显式列入 `D25.3` 清场清单；全过程严格锁定本机 `127.0.0.1:13307 / oa_v2_realdata_uat_master_accept_20261011` 隔离快照，未触及 `3307` 只读源库与生产环境。Carbon 门禁 #4（`M2`/`M3`）要求正式裁定并修订清场规程。
 - 决策结论：
-  1. **接受 `13307` 隔离库现状**：Owner 正式接受上述 `13307` 隔离快照 `stm_msg_receive` `129,338` 条无主历史孤儿行清除结果，无需重刷 `13307` 镜像。经门禁 #4 `M3` 授权一次性只读 `SELECT COUNT` 复核实证（见 `docs/checklists/phase3-final-acceptance.md` 第十节附录）：`stm_msg = 189,694`、`stm_msg_receive = 187,514`、`stm_msg_receive` 无主孤儿行 `= 0`、`sm_file` `[E2E-AUTO]` 残余 `= 0`、历史豁免单 `inst_wf_info (1537304693055488)` 与 `fm_process_inst (1537304700059648)` 各 `1` 完整留存。
+  1. **接受 `13307` 隔离库现状**：Owner 正式接受上述 `13307` 隔离快照 `stm_msg_receive` `129,338` 条无主历史孤儿行清除结果，无需重刷 `13307` 镜像。经门禁 #4 `M3` 授权一次性只读 `SELECT COUNT` 复核实证（见 `docs/archive/checklists/phase3-final-acceptance.md` 第十节附录，运维与清场铁律已汇总至 `docs/handbook/07-destructive-testing-and-gray-release.md`）：`stm_msg = 189,694`、`stm_msg_receive = 187,514`、`stm_msg_receive` 无主孤儿行 `= 0`、`sm_file` `[E2E-AUTO]` 残余 `= 0`、历史豁免单 `inst_wf_info (1537304693055488)` 与 `fm_process_inst (1537304700059648)` 各 `1` 完整留存。
   2. **清场规程永久收紧（补充并约束 `D25.3` 第 3 条）**：
      - 显式将 `stm_msg_receive` 补列进 `D25.3` 允许清场表清单；
      - **精确作用域铁律**：一切针对 `13307` 隔离库的自动化清场，**仅限删除本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键（如本轮捕获的 `msg_id`、`wf_inst_id`、`proc_inst_id`、`file_id`、辅助账号 `user_id`/`staff_id`/`role_id`）精确成对关联的子行**；
