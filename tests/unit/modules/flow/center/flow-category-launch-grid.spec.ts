@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import { resetPlatformStorageForTest } from '@/core/platform/storage'
@@ -83,6 +83,27 @@ function mountGrid(
     props: { activeType: 0, loading: false, isMod: false, userId: 1001, ...props },
     global: { plugins: [ElementPlus] }
   })
+}
+
+function expectStarBtnState(
+  btn: DOMWrapper<Element>,
+  starred: boolean,
+  variant: 'card' | 'chip'
+): void {
+  const label = starred ? '取消收藏' : '收藏为常用'
+  expect(btn.attributes('type')).toBe('button')
+  expect(btn.attributes('aria-pressed')).toBe(String(starred))
+  expect(btn.attributes('aria-label')).toBe(label)
+  expect(btn.attributes('title')).toBe(label)
+  expect(btn.classes().includes('is-starred')).toBe(starred)
+  expect(btn.classes()).toContain(`is-${variant}`)
+  expect(btn.classes()).not.toContain(variant === 'card' ? 'is-chip' : 'is-card')
+  expect(btn.text()).not.toMatch(/[★☆]/)
+  const svg = btn.find('svg.star-icon')
+  expect(svg.exists()).toBe(true)
+  expect(svg.attributes('aria-hidden')).toBe('true')
+  expect(svg.attributes('stroke')).toBe('currentColor')
+  expect(svg.attributes('fill')).toBe(starred ? 'currentColor' : 'none')
 }
 
 async function syncScope(
@@ -217,34 +238,55 @@ describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件（方案 A 双栏�
   it('支持星标收藏(@click.stop)、发起记入最近、收藏优先合并排序与超 8 项折收/展开', async () => {
     const wrapper = mountGrid({ categoryList: SAMPLE_GROUPS })
     const wideCards = () => wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
+    const pinnedChips = () => wrapper.findAll('section.pinned-section .pinned-chip')
 
-    // 点击星标收藏「证照使用申请」：@click.stop 不误触发 launch
+    // 宽卡星标未收藏 -> 点击收藏(@click.stop 不误触发 launch) -> 已收藏 SVG 与无障碍语义
+    expectStarBtnState(wideCards()[1].find('button.star-btn'), false, 'card')
     await wideCards()[1].find('button.star-btn').trigger('click')
     expect(wrapper.emitted('launch')).toBeUndefined()
-    expect(wideCards()[1].find('button.star-btn').classes()).toContain('is-starred')
-    expect(wideCards()[1].find('button.star-btn').attributes('aria-pressed')).toBe('true')
+    expectStarBtnState(wideCards()[1].find('button.star-btn'), true, 'card')
 
     // 发起「公章使用申请」1 次、「差旅费报销」2 次 -> 收藏置顶 + 其余按频次降序
     await wideCards()[0].trigger('click')
     await wideCards()[2].trigger('click')
     await wideCards()[2].trigger('click')
     expect(wrapper.emitted('launch')).toHaveLength(3)
-    expect(wrapper.findAll('section.pinned-section .pinned-chip').map((c) => c.text())).toEqual([
+    expect(pinnedChips().map((c) => c.text())).toEqual([
       expect.stringContaining('证照使用申请'),
       expect.stringContaining('差旅费报销'),
       expect.stringContaining('公章使用申请')
     ])
+    // 置顶区同时覆盖已收藏项与仅最近发起未收藏项星标语义
+    expectStarBtnState(pinnedChips()[0].find('button.star-btn'), true, 'chip')
+    expectStarBtnState(pinnedChips()[1].find('button.star-btn'), false, 'chip')
 
-    // 再收藏「公章使用申请」置顶于最近项之前，取消收藏未发起项则移出常用
-    await wideCards()[0].find('button.star-btn').trigger('click')
+    // 点击置顶胶囊星标收藏「公章使用申请」：不冒泡触发 launch，置顶于最近项之前且同步宽卡态
+    await pinnedChips()[2].find('button.star-btn').trigger('click')
     expect(wrapper.emitted('launch')).toHaveLength(3)
-    expect(wrapper.findAll('section.pinned-section .pinned-chip').map((c) => c.text())).toEqual([
+    expect(pinnedChips().map((c) => c.text())).toEqual([
       expect.stringContaining('证照使用申请'),
       expect.stringContaining('公章使用申请'),
       expect.stringContaining('差旅费报销')
     ])
+    expectStarBtnState(pinnedChips()[1].find('button.star-btn'), true, 'chip')
+    expectStarBtnState(wideCards()[0].find('button.star-btn'), true, 'card')
+
+    // 取消收藏未发起项「证照使用申请」移出常用；点击置顶胶囊主体才触发 launch，再点其星标取消不冒泡
     await wideCards()[1].find('button.star-btn').trigger('click')
-    expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(2)
+    expectStarBtnState(wideCards()[1].find('button.star-btn'), false, 'card')
+    expect(pinnedChips()).toHaveLength(2)
+    await pinnedChips()[0].trigger('click')
+    expect(wrapper.emitted('launch')).toHaveLength(4)
+    expect(wrapper.emitted('launch')?.[3]?.[0]).toEqual(SAMPLE_GROUPS[0].wfInfos?.[0])
+    await pinnedChips()[0].find('button.star-btn').trigger('click')
+    expect(wrapper.emitted('launch')).toHaveLength(4)
+    expectStarBtnState(
+      pinnedChips()
+        .find((c) => c.text().includes('公章使用申请'))!
+        .find('button.star-btn'),
+      false,
+      'chip'
+    )
 
     // 超 8 项默认折收至 8 项，支持展开全部 / 收起
     const manyGroups: FlowCateWfGroup[] = [

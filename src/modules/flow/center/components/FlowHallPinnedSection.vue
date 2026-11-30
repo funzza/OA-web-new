@@ -5,6 +5,7 @@
  *       与宽卡工作台视觉协调，支持超出默认条数折叠/展开、星标收藏切换与暂缓旧版标识，且流程名称严格零缩略。
  */
 import { computed, ref, watch } from 'vue'
+import FlowStarButton from './FlowStarButton.vue'
 import {
   DEFAULT_PINNED_LIMIT,
   type HallWorkflowRaw,
@@ -99,16 +100,11 @@ watch(hasOverflow, (overflow) => {
       >
         <span class="workflow-name">{{ entry.wfName }}</span>
         <span v-if="entry.isDeferredLegacy" class="legacy-badge">旧版办理 ↗</span>
-        <button
-          type="button"
-          class="star-btn"
-          :class="{ 'is-starred': entry.isFavorite }"
-          :aria-label="entry.isFavorite ? '取消收藏' : '收藏为常用'"
-          :aria-pressed="entry.isFavorite"
-          @click.stop="emit('toggle-favorite', entry.flowId)"
-        >
-          {{ entry.isFavorite ? '★' : '☆' }}
-        </button>
+        <FlowStarButton
+          :starred="entry.isFavorite"
+          size="chip"
+          @toggle="emit('toggle-favorite', entry.flowId)"
+        />
       </div>
     </div>
   </section>
@@ -253,6 +249,16 @@ watch(hasOverflow, (overflow) => {
     }
   }
 
+  &:hover,
+  &:focus-visible,
+  &:focus-within {
+    .star-btn:not(:hover):not(:focus-visible) {
+      border-color: var(--warn-line);
+      background: var(--warn-soft);
+      color: var(--warn-dark-2);
+    }
+  }
+
   &:focus-visible {
     box-shadow: 0 0 0 3px var(--focus-ring);
   }
@@ -280,38 +286,5 @@ watch(hasOverflow, (overflow) => {
   font-size: var(--font-size-mini);
   line-height: 1.4;
   white-space: nowrap;
-}
-
-.star-btn {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--font-size-small);
-  line-height: 1;
-  display: inline-grid;
-  place-items: center;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-
-  &:hover {
-    background: var(--surface-2);
-    color: var(--star);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 1px;
-  }
-
-  &.is-starred {
-    color: var(--star);
-  }
 }
 </style>

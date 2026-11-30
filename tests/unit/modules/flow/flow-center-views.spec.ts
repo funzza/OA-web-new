@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount, flushPromises, type DOMWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessageBox } from 'element-plus'
 import { createMockUserInfo, mockElMessageBoxConfirm } from '../../../helpers'
@@ -34,6 +34,21 @@ vi.mock('vue-router', () => ({
   useRoute: () => currentRouteState,
   useRouter: () => ({ push: routerPushMock })
 }))
+
+function expectStarState(
+  btn: DOMWrapper<Element>,
+  starred: boolean,
+  variant: 'card' | 'chip'
+): void {
+  const title = starred ? '取消收藏' : '收藏为常用'
+  expect(btn.attributes('aria-pressed')).toBe(String(starred))
+  expect(btn.attributes('title')).toBe(title)
+  expect(btn.classes().includes('is-starred')).toBe(starred)
+  expect(btn.classes()).toContain(`is-${variant}`)
+  const svg = btn.find('svg.star-icon')
+  expect(svg.attributes('stroke')).toBe('currentColor')
+  expect(svg.attributes('fill')).toBe(starred ? 'currentColor' : 'none')
+}
 
 describe('FlowNewView.vue 新建流程页', () => {
   beforeEach(() => {
@@ -76,10 +91,20 @@ describe('FlowNewView.vue 新建流程页', () => {
     expect(listSpy).toHaveBeenCalledTimes(1)
     expect(wrapper.find('.hall-empty-card').exists()).toBe(true)
 
-    // 切回全部流程并点击发起：规范化无前导 / 与 #/ 前缀路径
+    // 切回全部流程：宽卡与置顶胶囊星标切换均不触发路由/外链跳转，点击卡片主体才规范化发起跳转
+    const openSpy = vi.spyOn(platformNav, 'openExternalUrl').mockResolvedValue(true)
     await buttons[0].trigger('click')
     const cards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
     expect(cards).toHaveLength(3)
+    expectStarState(cards[0].find('button.star-btn'), false, 'card')
+    await cards[0].find('button.star-btn').trigger('click')
+    expectStarState(cards[0].find('button.star-btn'), true, 'card')
+    const pinnedStar = wrapper.find('section.pinned-section .pinned-chip button.star-btn')
+    expectStarState(pinnedStar, true, 'chip')
+    await pinnedStar.trigger('click')
+    expectStarState(cards[0].find('button.star-btn'), false, 'card')
+    expect(routerPushMock).not.toHaveBeenCalled()
+    expect(openSpy).not.toHaveBeenCalled()
     await cards[0].trigger('click')
     await cards[1].trigger('click')
     await cards[2].trigger('click')
@@ -118,7 +143,17 @@ describe('FlowNewView.vue 新建流程页', () => {
       )
     }
     expect(routerPushMock).not.toHaveBeenCalled()
-    expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(5)
+    const pinnedChips = () => wrapper.findAll('section.pinned-section .pinned-chip')
+    expect(pinnedChips()).toHaveLength(5)
+    // 暂缓合同宽卡与置顶胶囊星标切换均不触发 openExternalUrl / routerPush
+    expectStarState(pinnedChips()[0].find('button.star-btn'), false, 'chip')
+    await cards[0].find('button.star-btn').trigger('click')
+    expectStarState(cards[0].find('button.star-btn'), true, 'card')
+    expectStarState(pinnedChips()[0].find('button.star-btn'), true, 'chip')
+    await pinnedChips()[0].find('button.star-btn').trigger('click')
+    expectStarState(cards[0].find('button.star-btn'), false, 'card')
+    expect(openSpy).toHaveBeenCalledTimes(5)
+    expect(routerPushMock).not.toHaveBeenCalled()
   })
 })
 
@@ -155,7 +190,13 @@ describe('FlowNewModView.vue 新建流程模板页', () => {
     expect(listModSpy).toHaveBeenCalledTimes(1)
 
     await wrapper.findAll('.launch-toolbar button')[0].trigger('click')
-    await wrapper.find('.category-groups .workflow-item.flow-wide-card').trigger('click')
+    const modCard = wrapper.find('.category-groups .workflow-item.flow-wide-card')
+    await modCard.find('button.star-btn').trigger('click')
+    expectStarState(modCard.find('button.star-btn'), true, 'card')
+    await wrapper.find('section.pinned-section .pinned-chip button.star-btn').trigger('click')
+    expectStarState(modCard.find('button.star-btn'), false, 'card')
+    expect(routerPushMock).not.toHaveBeenCalled()
+    await modCard.trigger('click')
     expect(routerPushMock).toHaveBeenCalledWith('/flow/reimburse?wfModId=202&tacheCode=wfApply')
   })
 })

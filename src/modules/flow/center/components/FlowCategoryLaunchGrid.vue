@@ -8,6 +8,7 @@ import FlowCategoryIcon from './FlowCategoryIcon.vue'
 import FlowCategorySideNav from './FlowCategorySideNav.vue'
 import FlowHallFilterBar from './FlowHallFilterBar.vue'
 import FlowHallPinnedSection from './FlowHallPinnedSection.vue'
+import FlowStarButton from './FlowStarButton.vue'
 import {
   splitHighlightSegments,
   type HallGroupRaw,
@@ -304,16 +305,11 @@ defineExpose({ focusSearch: filter.focusSearch })
                 </span>
                 <span class="card-actions">
                   <span v-if="entry.isDeferredLegacy" class="legacy-badge">旧版办理 ↗</span>
-                  <button
-                    type="button"
-                    class="star-btn"
-                    :class="{ 'is-starred': filter.isFavorite(entry.flowId) }"
-                    :aria-label="filter.isFavorite(entry.flowId) ? '取消收藏' : '收藏为常用'"
-                    :aria-pressed="filter.isFavorite(entry.flowId)"
-                    @click.stop="filter.toggleFavorite(entry.flowId)"
-                  >
-                    {{ filter.isFavorite(entry.flowId) ? '★' : '☆' }}
-                  </button>
+                  <FlowStarButton
+                    :starred="filter.isFavorite(entry.flowId)"
+                    size="card"
+                    @toggle="filter.toggleFavorite(entry.flowId)"
+                  />
                 </span>
               </div>
             </div>
