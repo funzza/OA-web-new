@@ -57,6 +57,7 @@ import { flowHrStaffRoutes } from '@/modules/flow/hr-staff/routes'
 import { flowAdminSealLicenceRoutes } from '@/modules/flow/admin-seal-licence/routes'
 import { flowProjectBidRoutes } from '@/modules/flow/project-bid/routes'
 import { flowFinExpenseRoutes } from '@/modules/flow/fin-expense/routes'
+import { flowContractManageRoutes } from '@/modules/flow/contract-manage/routes'
 
 export const routes: RouteRecordRaw[] = [
   // 1. 独立免登路由（不嵌套 AppShell 外壳、不挂载水印）
@@ -287,6 +288,8 @@ export const routes: RouteRecordRaw[] = [
       ...flowProjectBidRoutes,
       // 财务费用与专项审批流程表单（T-0052：内转资金申请/费用审批单/私车公用/住宿费月结/酒店签单/建造师费用/建造师证照费用/履约出场，共 8 条 /flow/* 路由）
       ...flowFinExpenseRoutes,
+      // 合同管理类流程表单（T-0099：合同用章申报审批备案新版/合同变更，共 2 条 /flow/* 路由）
+      ...flowContractManageRoutes,
       // 外壳内兜底：已授权但尚未迁移的业务路由在外壳内展示"模块建设中"
       {
         path: ':pathMatch(.*)*',

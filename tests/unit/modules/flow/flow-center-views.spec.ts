@@ -113,27 +113,44 @@ describe('FlowNewView.vue 新建流程页', () => {
     expect(routerPushMock).toHaveBeenNthCalledWith(3, '/flow/car?wfId=103&tacheCode=wfApply')
   })
 
-  it('5 条暂缓合同流程走 openExternalUrl 跳旧版、渲染旧版徽标且记入本机最近发起', async () => {
+  it('剩余 3 条暂缓合同流程走 openExternalUrl 跳旧版，已解禁的 2 条合同流程走站内 router.push', async () => {
     const openSpy = vi.spyOn(platformNav, 'openExternalUrl').mockResolvedValue(true)
-    const deferredList = [
+    const migratedList = [
       { wfId: 301, wfName: '合同用章新', baseUrl: '/flow/contractcachetapplynew' },
+      { wfId: 303, wfName: '合同变更', baseUrl: '/flow/AlterationOfContract' }
+    ]
+    const deferredList = [
       { wfId: 302, wfName: '材料采购合同', baseUrl: '/flow/ProjectMaterialPurchaseContractApply' },
-      { wfId: 303, wfName: '合同变更', baseUrl: '/flow/AlterationOfContract' },
       { wfId: 304, wfName: '劳务分包合同', baseUrl: '/flow/LaborSubcontract' },
       { wfId: 305, wfName: '合同审批', baseUrl: '/flow/ContractApproval' }
     ]
+    const allList = [...migratedList, ...deferredList]
     vi.spyOn(centerApi, 'listCateWfApi').mockResolvedValue([
-      { wfCate: { wfCateId: 3, cateName: '合同管理' }, wfCount: 5, wfInfos: deferredList }
+      { wfCate: { wfCateId: 3, cateName: '合同管理' }, wfCount: allList.length, wfInfos: allList }
     ])
 
     const wrapper = mount(FlowNewView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
     const cards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
-    expect(cards).toHaveLength(5)
-    for (let i = 0; i < deferredList.length; i++) {
-      expect(cards[i].find('.legacy-badge').text()).toContain('旧版办理')
+    expect(cards).toHaveLength(allList.length)
+
+    // 前 2 条已解禁：不显示旧版徽标，点击走 router.push
+    for (let i = 0; i < migratedList.length; i++) {
+      expect(cards[i].find('.legacy-badge').exists()).toBe(false)
       await cards[i].trigger('click')
+      const item = migratedList[i]
+      expect(routerPushMock).toHaveBeenNthCalledWith(
+        i + 1,
+        `${item.baseUrl}?wfId=${item.wfId}&tacheCode=wfApply`
+      )
+    }
+
+    // 后 3 条仍暂缓：渲染旧版徽标，点击走 openExternalUrl 跳旧 OA
+    for (let i = 0; i < deferredList.length; i++) {
+      const card = cards[migratedList.length + i]
+      expect(card.find('.legacy-badge').text()).toContain('旧版办理')
+      await card.trigger('click')
       const item = deferredList[i]
       expect(openSpy).toHaveBeenNthCalledWith(
         i + 1,
@@ -142,18 +159,20 @@ describe('FlowNewView.vue 新建流程页', () => {
         )
       )
     }
-    expect(routerPushMock).not.toHaveBeenCalled()
+    expect(routerPushMock).toHaveBeenCalledTimes(migratedList.length)
+    expect(openSpy).toHaveBeenCalledTimes(deferredList.length)
     const pinnedChips = () => wrapper.findAll('section.pinned-section .pinned-chip')
-    expect(pinnedChips()).toHaveLength(5)
+    expect(pinnedChips()).toHaveLength(allList.length)
     // 暂缓合同宽卡与置顶胶囊星标切换均不触发 openExternalUrl / routerPush
+    const deferredCard = cards[migratedList.length]
     expectStarState(pinnedChips()[0].find('button.star-btn'), false, 'chip')
-    await cards[0].find('button.star-btn').trigger('click')
-    expectStarState(cards[0].find('button.star-btn'), true, 'card')
+    await deferredCard.find('button.star-btn').trigger('click')
+    expectStarState(deferredCard.find('button.star-btn'), true, 'card')
     expectStarState(pinnedChips()[0].find('button.star-btn'), true, 'chip')
     await pinnedChips()[0].find('button.star-btn').trigger('click')
-    expectStarState(cards[0].find('button.star-btn'), false, 'card')
-    expect(openSpy).toHaveBeenCalledTimes(5)
-    expect(routerPushMock).not.toHaveBeenCalled()
+    expectStarState(deferredCard.find('button.star-btn'), false, 'card')
+    expect(openSpy).toHaveBeenCalledTimes(deferredList.length)
+    expect(routerPushMock).toHaveBeenCalledTimes(migratedList.length)
   })
 })
 

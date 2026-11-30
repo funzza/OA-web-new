@@ -96,7 +96,12 @@ export function resolveAllowedModuleRanges(relPath) {
     return [[250, 264]]
   }
   if (norm.startsWith('src/api/flow/admin-general/')) return [[265, 279]]
-  if (norm.startsWith('src/api/flow/admin-seal-licence/')) return [[280, 299]]
+  if (
+    norm.startsWith('src/api/flow/admin-seal-licence/') ||
+    norm.startsWith('src/api/flow/contract-manage/')
+  ) {
+    return [[280, 299]]
+  }
   if (norm.startsWith('src/api/flow/publish-info/')) return [[300, 314]]
   if (norm.startsWith('src/api/flow/hr-attendance/')) return [[315, 329]]
   if (norm.startsWith('src/api/flow/hr-staff/')) return [[330, 349]]
@@ -156,7 +161,12 @@ export function resolveAllowedModuleRanges(relPath) {
   if (/^src\/modules\/flow\/(?:center|fm-config|engine-manage)\//.test(norm)) return [[200, 249]]
   if (/^src\/modules\/flow\/(?:holiday|reimburse)\//.test(norm)) return [[250, 264]]
   if (norm.startsWith('src/modules/flow/admin-general/')) return [[265, 279]]
-  if (norm.startsWith('src/modules/flow/admin-seal-licence/')) return [[280, 299]]
+  if (
+    norm.startsWith('src/modules/flow/admin-seal-licence/') ||
+    norm.startsWith('src/modules/flow/contract-manage/')
+  ) {
+    return [[280, 299]]
+  }
   if (norm.startsWith('src/modules/flow/publish-info/')) return [[300, 314]]
   if (norm.startsWith('src/modules/flow/hr-attendance/')) return [[315, 329]]
   if (norm.startsWith('src/modules/flow/hr-staff/')) return [[330, 349]]

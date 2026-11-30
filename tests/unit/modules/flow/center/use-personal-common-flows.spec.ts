@@ -84,19 +84,21 @@ describe('flowCenterPure 路径规范化与暂缓合同回跳工具', () => {
     expect(buildFlowDetailPath({ baseUrl: '###' })).toBe('')
   })
 
-  it('isDeferredLegacyFlowPath 精准匹配 5 条暂缓合同路径并容错大小写/前导#/尾斜杠', () => {
-    expect(DEFERRED_LEGACY_FLOW_PATHS.size).toBe(5)
+  it('isDeferredLegacyFlowPath 精准匹配剩余 3 条暂缓合同路径，且已迁入的 2 条合同流程不再回跳旧版', () => {
+    expect(DEFERRED_LEGACY_FLOW_PATHS.size).toBe(3)
     const deferredVariants = [
-      '/flow/contractcachetapplynew',
-      '/flow/ContractCachetApplyNew/',
       'flow/projectMaterialPurchaseContractApply?wfId=1',
-      '#/flow/AlterationOfContract?wfId=2',
       '///flow/LaborSubcontract/',
       '#/flow/contractApproval?wfId=3&tacheCode=wfApply'
     ]
     for (const candidate of deferredVariants) {
       expect(isDeferredLegacyFlowPath(candidate)).toBe(true)
     }
+
+    // T-0099 已迁入新版 OA，严禁再判为暂缓回跳旧版
+    expect(isDeferredLegacyFlowPath('/flow/contractcachetapplynew')).toBe(false)
+    expect(isDeferredLegacyFlowPath('/flow/ContractCachetApplyNew/')).toBe(false)
+    expect(isDeferredLegacyFlowPath('#/flow/AlterationOfContract?wfId=2')).toBe(false)
 
     expect(isDeferredLegacyFlowPath('/flow/holiday')).toBe(false)
     expect(isDeferredLegacyFlowPath('/flow/contractapproval/sub')).toBe(false)

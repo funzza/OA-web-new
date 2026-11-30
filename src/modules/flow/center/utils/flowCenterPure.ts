@@ -17,9 +17,7 @@ export type FlowStateTone = 'running' | 'done' | 'canceled' | 'error' | 'neutral
 
 /** 暂缓迁移、需回跳旧 OA 处理的合同类流程路径集合（统一小写匹配） */
 export const DEFERRED_LEGACY_FLOW_PATHS: ReadonlySet<string> = new Set([
-  '/flow/contractcachetapplynew',
   '/flow/projectmaterialpurchasecontractapply',
-  '/flow/alterationofcontract',
   '/flow/laborsubcontract',
   '/flow/contractapproval'
 ])

@@ -181,6 +181,9 @@ describe('T-0076 债务锚点门禁：标签语法与号段边界校验', () => 
       ['src/api/flow/reimburse.ts', 'SEC-264'],
       ['src/api/flow/admin-general/car.ts', 'SEC-265'],
       ['src/api/flow/admin-seal-licence/seal.ts', 'SEC-280'],
+      ['src/api/flow/contract-manage/index.ts', 'BD-286'],
+      ['src/api/flow/contract-manage/pcc-record.ts', 'SEC-282'],
+      ['src/api/flow/contract-manage/contract-change.ts', 'SEC-283'],
       ['src/api/flow/publish-info/index.ts', 'SEC-300'],
       ['src/api/flow/hr-attendance/trip.ts', 'SEC-315'],
       ['src/api/flow/hr-staff/staff-entry.ts', 'SEC-330'],
@@ -205,7 +208,9 @@ describe('T-0076 债务锚点门禁：标签语法与号段边界校验', () => 
       ['src/api/performance-v2-eval/selfForm.ts', 'SEC-670'],
       ['src/api/performance-v2-hr/summary.ts', 'SEC-685'],
       ['src/modules/crm-hr/views/StaffView.vue', 'SEC-501'],
-      ['src/modules/flow/holiday/views/HolidayView.vue', 'BD-255']
+      ['src/modules/flow/holiday/views/HolidayView.vue', 'BD-255'],
+      ['src/modules/flow/contract-manage/views/AlterationOfContractView.vue', 'BD-288'],
+      ['src/modules/flow/contract-manage/views/ContractCachetApplyNewView.vue', 'SEC-280']
     ]
 
     for (const [relPath, id] of validCases) {
@@ -227,6 +232,24 @@ describe('T-0076 债务锚点门禁：标签语法与号段边界校验', () => 
 
     expect(gate.isAnchorInAllowedRange('BD-200', 'src/api/flow/holiday.ts')).toBe(false)
     expect(gate.isAnchorInAllowedRange('BD-100', 'src/core/http/types.ts')).toBe(false)
+    expect(gate.isAnchorInAllowedRange('BD-279', 'src/api/flow/contract-manage/index.ts')).toBe(
+      false
+    )
+    expect(gate.isAnchorInAllowedRange('BD-300', 'src/api/flow/contract-manage/index.ts')).toBe(
+      false
+    )
+    expect(
+      gate.isAnchorInAllowedRange(
+        'SEC-279',
+        'src/modules/flow/contract-manage/views/AlterationOfContractView.vue'
+      )
+    ).toBe(false)
+    expect(
+      gate.isAnchorInAllowedRange(
+        'SEC-300',
+        'src/modules/flow/contract-manage/views/AlterationOfContractView.vue'
+      )
+    ).toBe(false)
   })
 })
 
