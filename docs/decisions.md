@@ -36,7 +36,7 @@
 | D6 | 富文本/流程图/动态表单/打印/接口类型 | 在阶段 0 做最小验证后定型（拆分见第三部分 D6.1~D6.6） | 已定（Owner 确认，2026-10-29） |
 | D7 | 浏览器支持范围 | Chrome / Edge 新版 + 360 极速模式，放弃 IE 与兼容模式 | 已定 |
 | D8 | 灰度期登录态 | 同域共享 `localStorage`（若验证有碍则退回各自登录） | 已定 |
-| D9 | 合同管理子系统 | 本项目暂缓处理，台账标「暂缓」 | 已定 |
+| D9 | 合同管理子系统 | 本项目暂缓处理，台账标「暂缓」（**2026-11-30 由 D27 修订：解禁 3 条在用合同流程表单**） | 已定（D27 修订） |
 | D10 | 废弃页面范围 | 无路由引用的历史孤立文件（全部 22 个，见 D16）与 `/test` 演示页标「废弃」不迁移 | 已定（Owner 确认，2026-10-29） |
 | D11 | 阶段 2 试点范围 | 请假流程（含 H5）+ 报销流程 `ReimburseApply` + 用户管理 `/system/user`（拆分见第四部分） | 已定（Owner 确认，2026-10-29） |
 | D12 | 灰度路径与回退期 | 部署路径 `/next/`；先 5～10 人试用再切默认入口；旧版保留至少 1 个完整月度业务周期 | 已定 |
@@ -137,6 +137,7 @@
 | D25.3 | 2026-11-25 | 授权在 13307 隔离库无回显创建并收官清理 `[E2E-AUTO]` 多角色辅助测试账号与角色（D25 子决策） | 沿用 `D25.1` 安全红线（硬断言 `127.0.0.1:13307` + 库名 `oa_v2_realdata_uat_master_accept_20261011`、临时文件 `finally` 删除、全程零明文输出），严禁修改任何存量真实员工账号；授权 `T-0088`/`T-0089` 幂等创建 2 个带 `[E2E-AUTO]` 标记且不含 `"管理员"`/`sys%` 的辅助账号（`e2e_auto_staff` 低权员工、`e2e_auto_approver` 审批/考评辅号，`property=2`、同企有效 `org_id`、`chg_pwd_time=NOW()`）及对应 2 个 `[E2E-AUTO]` 专属角色（经 `sm_role` + `sm_role_menu` + `sm_user_role` 绑齐自 `upper_menu_id=0` 起的完整祖先链与流程按钮权限 `menu_type=2`）；`T-0091` 收官全量清理账号、角色与运行期日志表记录 | 已定 | Phase 2 门禁 #3 `[STAGE_PASS]` + Phase 3 规划评审 `MF-1` + Owner 拍板（2026-11-25） |
 | D25.4 | 2026-11-26 | `13307` 隔离库 `stm_msg_receive` 历史孤儿行误清事故裁定与清场规程收紧（D25 子决策） | 正式接受本机 `13307` 隔离快照中已发生的 `stm_msg_receive` `129,338` 条既有无主历史孤儿行删除结果（`316,852 → 187,514`，零触及 `3307` 源库与生产，经 `M3` 只读复核 `stm_msg=189,694` / `stm_msg_receive=187,514` / 孤儿 `0`）；修订清场规程：显式补列 `stm_msg_receive`，仅限清理本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键成对关联的子行，**严禁按孤儿/无主等宽泛条件清理存量数据**，清场前后必须先计数留档 | 已定 | Phase 3 门禁 #4 `M2`/`M3` + Owner 拍板（2026-11-26） |
 | D26 | 2026-11-23 | 收官专项行动五阶段总纲（代码质量 + 前后端安全 + App 解耦 + 后端重写债 + 破坏性验证 + 7 册活文档） | 批准 `docs/archive/plans/FINAL-HARDENING-MASTER-PLAN.md`（`T-0073`～`T-0095` 共 23 卡）：① 严守 Rule of Three 与 77 张流程单独立 `View+Composable`；② 前后端全栈安全清剿（根治 `?token=` 落库等 P0，后端只读全审计标 `SEC-xxx`）；③ `src/core/platform/` 薄适配层支撑未来独立 App（动态换服/异步文件/去浏览器强耦合）；④ `src/api/` 756 处弱类型与 `tests/` 1,221 处强转清零并 100% 双向锚定 `BD-xxx`/`SEC-xxx`；⑤ 清洗纯旧行号考古注释；⑥ 授权 Phase 3 在 `14930` 隔离栈执行多角色真写库与安全反向渗透；⑦ 日常标准满血并发档 + Carbon 逐阶段双门禁；⑧ Phase 4 归档过程工单并交付 7 册权威活文档 | 已定 | Wave 3 收官后 Owner 拍板 & Carbon `[STAGE_PASS]`（2026-11-23） |
+| D27 | 2026-11-30 | 解禁在用合同审批流程迁入（修订 D9） | 灰度验收期间 Owner 裁定：解禁原 D9 暂缓清单中 3 条完整在用且后端齐备的合同审批流程表单——`/flow/contractcachetapplynew`（承接新建流程“合同管理”下全部 8 个在用自营/合作合同流程与签章/归档关联跳转）、`/flow/AlterationOfContract`（合同变更）与 `/flow/LaborSubcontract`（劳务分包合同编辑及 Word 导出），分批由 `T-0099`、`T-0100` 迁移上线并逐步移出 `DEFERRED_LEGACY_FLOW_PATHS`；旧前端未完工空壳/外部子系统原型 `/flow/ProjectMaterialPurchaseContractApply`、`/flow/ContractApproval`、`/contractManageRouter/*` 与 `/documentManage/*` 共 8 条路由继续保持暂缓不迁移 | 已定 | 灰度现场验收 Owner 拍板（2026-11-30），`docs/tasks/T-0099.md`、`T-0100.md` |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
@@ -305,5 +306,13 @@
   1. **五阶段路线图（`T-0073`～`T-0095`）**：依次推进 Phase 0 全仓只读体检定标 → Phase 1 `src/api/` 强类型防腐层三级收口与 `tests/` 假强转清零 → Phase 2 前端安全纵深加固 + `src/core/platform/` 独立 App 薄适配 + 克制质量整改与双主题换皮实证 → Phase 3 `14930` 多角色真写库 + 安全反向渗透 + 真 CSP 响应头破坏性验证 → Phase 4 历史过程工单两步无断链归档 + `docs/handbook/` 7 册权威活文档收官。
   2. **七项硬性红线**：严守 Rule of Three（禁造黑盒 JSON 万能表单引擎）；根治富文本/上传 `?token=` 落库泄露等前端安全隐患并对后端做 100% 只读安全穿透审计（`@security-debt(SEC-xxx)`）；克制收口浏览器耦合至 `src/core/platform/`（零重型跨端包，支持运行时动态换服与异步文件保存）；按 36 模块 100% 覆盖底层接口输出后端重写蓝图（`@backend-debt(BD-xxx)`，严防旧 `ShiroConfig` `/api/**=anon` 陷阱）；清洗纯旧 Vue 2 行号注释但 100% 保留业务规则说明；日常默认启用标准满血算力并发（夜间可按需切静音档）；每一阶段规划与交付强制经 `Gemini 4 Carbon (High)` 只读审查 `[PASS]`/`[STAGE_PASS]` 方可放行。
 - 状态：已定（Owner 批准，2026-11-23）
+
+### D27 解禁在用合同审批流程迁入（修订 D9）
+- 日期：2026-11-30
+- 背景/依据：灰度验收阶段 Owner 巡检新建流程大厅（`/flow/new`）发现“合同管理”分类下 8 个在用合同审批流程仍标“旧版办理 ↗”。主控穿透核查旧前端与后端源码确认：全部 8 个在用自营/合作合同流程均指向 `/flow/contractcachetapplynew`（`ContractCachetApplyNew.vue`，1,728 行），且同目录 `/flow/AlterationOfContract`（1,013 行）与 `/flow/LaborSubcontract`（3,043 行）均无 `localhost:5173` 外部子系统耦合、后端 `PccRecordController` / `ProjectContractChangeController` / `LaborSubcontractController` / `ContractGenerateController` 齐备；而同批原标暂缓的 `ProjectMaterialPurchaseContractApply.vue`（`getDetail() {}` 空方法、无保存提交后端）与 `ContractApproval.vue`（硬编码 `localhost:5173` iframe + `setTimeout` 模拟）属于未完工原型。
+- 决策结论：
+  1. **解禁 3 条在用合同流程**：将 `/flow/contractcachetapplynew`、`/flow/AlterationOfContract` 编入 `T-0099`，将 `/flow/LaborSubcontract` 编入 `T-0100`（串行于 `T-0099` 合入之后），统一接入 `src/flow/` 框架、电子签章组件与 `@/core/platform/files` 安全 Word 导出，并随各自工单合入逐步移出 `DEFERRED_LEGACY_FLOW_PATHS`；全站迁移流程表单数将由 77 张增至 80 张。
+  2. **保留 8 条未完工原型/外部子系统路由继续暂缓**：`/flow/ProjectMaterialPurchaseContractApply`、`/flow/ContractApproval`、`/contractManageRouter`、`/contractManageRouter/SubsystemRedirect` 与 `/documentManage/*`（4 条）维持 `暂缓` 不迁移。
+- 状态：已定（Owner 确认，2026-11-30）
 
 > 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
