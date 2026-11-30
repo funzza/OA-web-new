@@ -2,7 +2,7 @@
 /**
  * 新建流程大厅「我的常用」轻量化流式标签区
  * 职责：展示本机个人收藏与近期发起的常用流程；无记录时彻底隐藏零占地，
- *       支持超出默认条数折叠/展开、星标收藏切换与暂缓旧版标识，且流程名称严格零缩略。
+ *       与宽卡工作台视觉协调，支持超出默认条数折叠/展开、星标收藏切换与暂缓旧版标识，且流程名称严格零缩略。
  */
 import { computed, ref, watch } from 'vue'
 import {
@@ -119,9 +119,9 @@ watch(hasOverflow, (overflow) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-tile);
   padding: 12px 16px;
 }
 
@@ -151,9 +151,9 @@ watch(hasOverflow, (overflow) => {
 .pinned-count {
   font-size: var(--font-size-mini);
   color: var(--muted);
-  padding: 0 6px;
+  padding: 0 7px;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--card);
   border: 1px solid var(--line-soft);
 }
 
@@ -227,22 +227,26 @@ watch(hasOverflow, (overflow) => {
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 5px 8px 5px 12px;
+  padding: 6px 8px 6px 12px;
   border-radius: var(--radius-button);
   border: 1px solid var(--line);
-  background: var(--surface-2);
+  background: var(--card);
   color: var(--text);
+  box-shadow: var(--shadow-base);
   cursor: pointer;
   transition:
+    transform var(--motion-fast) var(--ease-standard),
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
+    box-shadow var(--motion-fast) var(--ease-standard);
 
   &:hover,
   &:focus-visible {
     outline: none;
-    background: var(--blue-pale);
+    transform: translateY(-1px);
+    background: var(--card);
     border-color: var(--blue-light-7);
+    box-shadow: var(--shadow-2);
 
     .workflow-name {
       color: var(--blue);
@@ -297,7 +301,7 @@ watch(hasOverflow, (overflow) => {
     color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    background: var(--card);
+    background: var(--surface-2);
     color: var(--star);
   }
 

@@ -49,8 +49,7 @@ describe('FlowNewView.vue 新建流程页', () => {
   it('挂载仅请求一次 wfFlag=0，切「我的常用」不重发请求，且规范化相对 baseUrl 发起跳转', async () => {
     const listSpy = vi.spyOn(centerApi, 'listCateWfApi').mockResolvedValue([
       {
-        wfCateId: 1,
-        wfCate: { cateName: '行政办公', cateIcon: 'fa fa-building' },
+        wfCate: { wfCateId: 1, cateName: '行政办公', cateIcon: 'fa fa-building' },
         wfCount: 3,
         wfInfos: [
           { wfId: 101, wfName: '请假申请', baseUrl: 'flow/holiday', isCommon: 1 },
@@ -65,6 +64,7 @@ describe('FlowNewView.vue 新建流程页', () => {
 
     expect(listSpy).toHaveBeenCalledTimes(1)
     expect(listSpy).toHaveBeenCalledWith({ wfFlag: 0 })
+    expect(wrapper.find('.category-masonry').exists()).toBe(false)
     expect(wrapper.text()).toContain('行政办公')
     expect(wrapper.text()).toContain('请假申请')
 
@@ -78,10 +78,11 @@ describe('FlowNewView.vue 新建流程页', () => {
 
     // 切回全部流程并点击发起：规范化无前导 / 与 #/ 前缀路径
     await buttons[0].trigger('click')
-    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
-    await rows[0].trigger('click')
-    await rows[1].trigger('click')
-    await rows[2].trigger('click')
+    const cards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
+    expect(cards).toHaveLength(3)
+    await cards[0].trigger('click')
+    await cards[1].trigger('click')
+    await cards[2].trigger('click')
     expect(routerPushMock).toHaveBeenNthCalledWith(1, '/flow/holiday?wfId=101&tacheCode=wfApply')
     expect(routerPushMock).toHaveBeenNthCalledWith(2, '/flow/trip?wfId=102&tacheCode=wfApply')
     expect(routerPushMock).toHaveBeenNthCalledWith(3, '/flow/car?wfId=103&tacheCode=wfApply')
@@ -97,17 +98,17 @@ describe('FlowNewView.vue 新建流程页', () => {
       { wfId: 305, wfName: '合同审批', baseUrl: '/flow/ContractApproval' }
     ]
     vi.spyOn(centerApi, 'listCateWfApi').mockResolvedValue([
-      { wfCateId: 3, wfCate: { cateName: '合同管理' }, wfCount: 5, wfInfos: deferredList }
+      { wfCate: { wfCateId: 3, cateName: '合同管理' }, wfCount: 5, wfInfos: deferredList }
     ])
 
     const wrapper = mount(FlowNewView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
-    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
-    expect(rows).toHaveLength(5)
+    const cards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
+    expect(cards).toHaveLength(5)
     for (let i = 0; i < deferredList.length; i++) {
-      expect(rows[i].find('.legacy-badge').text()).toContain('旧版办理')
-      await rows[i].trigger('click')
+      expect(cards[i].find('.legacy-badge').text()).toContain('旧版办理')
+      await cards[i].trigger('click')
       const item = deferredList[i]
       expect(openSpy).toHaveBeenNthCalledWith(
         i + 1,
@@ -135,8 +136,7 @@ describe('FlowNewModView.vue 新建流程模板页', () => {
   it('仅请求一次 wfFlag=0、切换「我的常用」不重发且拼接 wfModId 发起跳转', async () => {
     const listModSpy = vi.spyOn(centerApi, 'listModCateWfApi').mockResolvedValue([
       {
-        cateModId: 2,
-        wfCate: { cateName: '财务模版' },
+        wfCate: { cateModId: 2, cateName: '财务模版' },
         wfCount: 1,
         wfInfos: [{ wfModId: 202, wfName: '通用报销', baseUrl: '/flow/reimburse', isCommon: 1 }]
       }
@@ -147,6 +147,7 @@ describe('FlowNewModView.vue 新建流程模板页', () => {
 
     expect(listModSpy).toHaveBeenCalledTimes(1)
     expect(listModSpy).toHaveBeenCalledWith({ wfFlag: 0 })
+    expect(wrapper.find('.category-masonry').exists()).toBe(false)
     expect(wrapper.text()).toContain('财务模版')
 
     await wrapper.findAll('.launch-toolbar button')[1].trigger('click')
@@ -154,7 +155,7 @@ describe('FlowNewModView.vue 新建流程模板页', () => {
     expect(listModSpy).toHaveBeenCalledTimes(1)
 
     await wrapper.findAll('.launch-toolbar button')[0].trigger('click')
-    await wrapper.find('.category-masonry .workflow-item.flow-row').trigger('click')
+    await wrapper.find('.category-groups .workflow-item.flow-wide-card').trigger('click')
     expect(routerPushMock).toHaveBeenCalledWith('/flow/reimburse?wfModId=202&tacheCode=wfApply')
   })
 })

@@ -65,8 +65,17 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
     filterPersonalCommonWorkflows(personalCommonWorkflows.value, keyword.value)
   )
 
+  const trimmedKeyword = computed(() => keyword.value.trim())
+  const isCrossCategorySearching = computed<boolean>(
+    () => scope.value === 'all' && trimmedKeyword.value.length > 0
+  )
+
   const filteredGroups = computed(() =>
-    filterHallGroups(normalizedGroups.value, selectedCategoryKey.value, keyword.value)
+    filterHallGroups(
+      normalizedGroups.value,
+      trimmedKeyword.value.length > 0 ? ALL_CATEGORY_KEY : selectedCategoryKey.value,
+      keyword.value
+    )
   )
   const filteredWorkflows = computed<HallWorkflowEntry[]>(() =>
     scope.value === 'common'
@@ -74,7 +83,6 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
       : flattenHallWorkflows(filteredGroups.value)
   )
 
-  const trimmedKeyword = computed(() => keyword.value.trim())
   const isFiltered = computed(
     () => trimmedKeyword.value.length > 0 || selectedCategoryKey.value !== ALL_CATEGORY_KEY
   )
@@ -103,6 +111,13 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
 
   function selectCategory(cateKey: string) {
     selectedCategoryKey.value = cateKey
+    if (trimmedKeyword.value.length > 0) {
+      keyword.value = ''
+    }
+    if (scope.value !== 'all') {
+      scope.value = 'all'
+      options.onSelectType(0)
+    }
   }
 
   function clearSearch() {
@@ -157,8 +172,11 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
   })
 
   watch(options.getActiveType, (next) => {
-    scope.value = next === 1 ? 'common' : 'all'
-    selectedCategoryKey.value = ALL_CATEGORY_KEY
+    const nextScope: FlowLaunchScope = next === 1 ? 'common' : 'all'
+    if (scope.value !== nextScope) {
+      scope.value = nextScope
+      selectedCategoryKey.value = ALL_CATEGORY_KEY
+    }
   })
 
   watch(
@@ -204,6 +222,7 @@ export function useFlowLaunchFilter(options: UseFlowLaunchFilterOptions) {
     favoriteIdSet,
     hasRecentRecords,
     trimmedKeyword,
+    isCrossCategorySearching,
     isFiltered,
     isSingleMatch,
     showPinnedCommon,

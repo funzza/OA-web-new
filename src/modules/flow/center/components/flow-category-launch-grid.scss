@@ -1,56 +1,69 @@
-/* 新建流程大厅样式表（清爽低密 3 列瀑布流分类目录卡，零硬编码色值、零 color-mix、零流程名截断） */
+/* 新建流程大厅样式表（方案 A：左轻分类导航 + 右无外框分组宽卡工作台，零硬编码色值、零 color-mix、零流程名截断） */
 
 .flow-category-launch-grid {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
-/* 8 组业务分类局部竖条色标混入 */
+/* 8 组业务分类色与预计算浅底混入（兼容澄空浅色与星夜深色） */
 @mixin cat-tone-variants {
   &.cat-tone-1 {
     --cat-accent: var(--cat-1);
+    --cat-accent-soft: var(--cat-1-soft);
   }
   &.cat-tone-2 {
     --cat-accent: var(--cat-2);
+    --cat-accent-soft: var(--cat-2-soft);
   }
   &.cat-tone-3 {
     --cat-accent: var(--cat-3);
+    --cat-accent-soft: var(--cat-3-soft);
   }
   &.cat-tone-4 {
     --cat-accent: var(--cat-4);
+    --cat-accent-soft: var(--cat-4-soft);
   }
   &.cat-tone-5 {
     --cat-accent: var(--cat-5);
+    --cat-accent-soft: var(--cat-5-soft);
   }
   &.cat-tone-6 {
     --cat-accent: var(--cat-6);
+    --cat-accent-soft: var(--cat-6-soft);
   }
   &.cat-tone-7 {
     --cat-accent: var(--cat-7);
+    --cat-accent-soft: var(--cat-7-soft);
   }
   &.cat-tone-8 {
     --cat-accent: var(--cat-8);
+    --cat-accent-soft: var(--cat-8-soft);
   }
 }
 
-/* ================= 1. 顶部一体化清爽工具栏 ================= */
-.hall-toolbar {
+/* ================= 1. 方案 A 双栏工作台 ================= */
+.hall-workbench {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 18px;
-  border-radius: var(--radius-card);
-  background: var(--card);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-base);
+  align-items: flex-start;
+  gap: 24px;
 }
 
-.hall-toolbar-row {
+.hall-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ================= 2. 右栏顶部极简聚焦搜索区（去厚重白框） ================= */
+.hall-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 18px;
+  gap: 12px 20px;
   flex-wrap: wrap;
 }
 
@@ -86,14 +99,14 @@
 
 .hall-search {
   position: relative;
-  flex: 1 1 280px;
-  max-width: 500px;
-  min-width: 200px;
+  flex: 1 1 320px;
+  max-width: 520px;
+  min-width: 220px;
 }
 
 .search-leading-icon {
   position: absolute;
-  left: 12px;
+  left: 14px;
   top: 50%;
   width: 16px;
   height: 16px;
@@ -105,15 +118,15 @@
 
 .hall-search-input {
   width: 100%;
-  height: 40px;
-  padding: 0 88px 0 36px;
+  height: 42px;
+  padding: 0 92px 0 38px;
   border-radius: var(--radius-input);
-  border: 1px solid var(--line-strong);
-  background: var(--surface-2);
+  border: 1px solid var(--line);
+  background: var(--card);
   color: var(--text);
   font-size: var(--font-size-small);
+  box-shadow: var(--shadow-base);
   transition:
-    background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 
@@ -127,7 +140,6 @@
 
   &:focus {
     outline: none;
-    background: var(--card);
     border-color: var(--blue);
     box-shadow: 0 0 0 3px var(--focus-ring);
   }
@@ -139,7 +151,7 @@
 
 .search-trailing {
   position: absolute;
-  right: 8px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
@@ -182,7 +194,7 @@
   border-radius: 6px;
   border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
-  background: var(--card);
+  background: var(--surface-2);
   color: var(--muted);
   font-family: var(--font-family-num);
   font-size: 11px;
@@ -196,6 +208,26 @@
   }
 }
 
+.hall-search-hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: -10px;
+}
+
+.cross-search-hint {
+  margin: 0;
+  font-size: var(--font-size-mini);
+  color: var(--blue);
+  line-height: 1.45;
+
+  strong {
+    font-weight: 600;
+    margin: 0 1px;
+  }
+}
+
 .search-quick-hint {
   margin: 0;
   font-size: var(--font-size-mini);
@@ -203,134 +235,34 @@
   line-height: 1.45;
 }
 
-/* 保留 .launch-toolbar 含恰好 2 个双态切换按钮（全部流程 / 我的常用） */
-.launch-toolbar {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-button);
-  background: var(--seg-bg);
-  border: 1px solid var(--line);
-  flex: none;
-}
-
-.scope-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-size: var(--font-size-caption);
-  font-weight: 500;
-  color: var(--muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
-
-  &:hover {
-    color: var(--text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 1px;
-  }
-
-  &.is-active {
-    background: var(--seg-active);
-    color: var(--blue);
-    font-weight: 600;
-    box-shadow: var(--segmented-active-shadow);
-
-    .scope-badge {
-      background: var(--blue-pale);
-      color: var(--blue);
-    }
-  }
-}
-
-.scope-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--line-soft);
-  color: var(--text-2);
-  font-size: var(--font-size-mini);
-  font-weight: 600;
-}
-
-/* ================= 2. 全宽单栏主体 ================= */
-.hall-main {
-  min-width: 0;
-  min-height: 220px;
+/* ================= 3. 无外框分类分组与 2~3 列独立宽卡网格 ================= */
+.category-groups {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 
-/* ================= 3. 多列瀑布流分类目录卡 ================= */
-.category-masonry {
-  column-count: 3;
-  column-gap: 16px;
-
-  &.is-cols-2 {
-    column-count: 2;
-  }
-
-  &.is-cols-1 {
-    column-count: 1;
-    max-width: 720px;
-  }
-}
-
-.category-card {
+.category-section {
   --cat-accent: var(--cat-6);
+  --cat-accent-soft: var(--cat-6-soft);
 
   @include cat-tone-variants;
 
-  display: block;
-  width: 100%;
-  break-inside: avoid;
-  page-break-inside: avoid;
-  margin-bottom: 16px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-base);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.category-card-hd {
+.category-group-hd {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 16px;
-  background: var(--surface-2);
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--line-soft);
-}
-
-.category-accent-bar {
-  width: 3px;
-  height: 14px;
-  border-radius: 999px;
-  background: var(--cat-accent);
-  flex: none;
 }
 
 .category-hd-title {
   margin: 0;
-  flex: 1;
   min-width: 0;
   font-family: var(--font-family-head);
   font-size: var(--font-size-small);
@@ -341,44 +273,48 @@
 
 .category-hd-count {
   flex: none;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: var(--card);
+  background: var(--surface-2);
   border: 1px solid var(--line-soft);
   font-size: var(--font-size-mini);
   font-weight: 500;
   color: var(--muted);
 }
 
-.category-flow-list {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 8px;
+.category-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
 }
 
-/* ================= 4. 清爽纵排流程清单项（名称 100% 零缩略） ================= */
-.flow-row {
+/* ================= 4. 舒展独立宽卡（名称与简述 100% 零缩略） ================= */
+.flow-wide-card {
+  --cat-accent: var(--cat-6);
+  --cat-accent-soft: var(--cat-6-soft);
+
+  @include cat-tone-variants;
+
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--radius-button);
-  border-bottom: 1px dashed var(--line-soft);
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-tile);
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-base);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard);
-
-  &:last-child {
-    border-bottom-color: transparent;
-  }
+    transform var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 
   &:hover,
   &:focus-visible {
     outline: none;
-    background: var(--blue-pale);
-    border-bottom-color: transparent;
+    transform: translateY(-1px);
+    border-color: var(--blue-light-7);
+    box-shadow: var(--shadow-2);
 
     .workflow-name {
       color: var(--blue);
@@ -390,7 +326,9 @@
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--blue-light-7);
+    box-shadow:
+      0 0 0 3px var(--focus-ring),
+      var(--shadow-2);
   }
 
   &:focus-within .star-btn {
@@ -398,9 +336,34 @@
   }
 }
 
-.workflow-name {
+.card-cat-icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 7.5px;
+  box-sizing: border-box;
+  border-radius: var(--radius-button);
+  background: var(--cat-accent-soft);
+  color: var(--cat-accent);
+  display: inline-grid;
+  place-items: center;
+  margin-top: 1px;
+
+  :deep(.hall-svg-icon) {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.card-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workflow-name {
   font-size: var(--font-size-small);
   font-weight: 500;
   line-height: 1.5;
@@ -410,12 +373,20 @@
   transition: color var(--motion-fast) var(--ease-standard);
 }
 
-.flow-row-actions {
+.workflow-desc {
+  font-size: var(--font-size-mini);
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: normal;
+  word-break: break-word;
+}
+
+.card-actions {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding-top: 1px;
+  padding-top: 2px;
 }
 
 .legacy-badge {
@@ -428,19 +399,6 @@
   color: var(--warn-dark-2);
   font-size: var(--font-size-mini);
   line-height: 1.4;
-  white-space: nowrap;
-}
-
-.common-cate-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: var(--font-size-mini);
-  line-height: 1.45;
   white-space: nowrap;
 }
 
@@ -466,7 +424,7 @@
 
   &:hover {
     opacity: 1;
-    background: var(--card);
+    background: var(--surface-2);
     color: var(--star);
   }
 
@@ -488,20 +446,19 @@
   }
 }
 
-.hall-mark {
+.hall-mark,
+:deep(.hall-mark) {
   background: var(--mark-highlight-bg);
   color: inherit;
   border-radius: 3px;
   padding: 0 2px;
 }
 
-/* ================= 5. 我的常用管理面板 ================= */
+/* ================= 5. 我的常用清爽宽卡视图 ================= */
 .common-panel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-base);
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .common-panel-hd {
@@ -510,8 +467,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 16px;
-  background: var(--surface-2);
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -547,12 +503,6 @@
   }
 }
 
-.common-list {
-  display: flex;
-  flex-direction: column;
-  padding: 6px 10px;
-}
-
 /* ================= 6. 空态 ================= */
 .hall-empty-card {
   display: flex;
@@ -566,11 +516,6 @@
   background: var(--card);
   text-align: center;
   color: var(--muted);
-
-  &.is-embedded {
-    border: 0;
-    border-radius: 0;
-  }
 
   strong {
     font-size: var(--font-size-base);
@@ -610,25 +555,21 @@
 }
 
 /* ================= 7. 响应式断点 ================= */
-@media (max-width: 1199px) {
-  .category-masonry {
-    column-count: 2;
+@media (width < 1024px) {
+  .hall-workbench {
+    display: block;
   }
 }
 
 @media (max-width: 759px) {
-  .hall-toolbar {
-    padding: 12px 14px;
-  }
-
   .hall-search {
     flex: 1 1 100%;
     max-width: none;
-    order: 3;
   }
+}
 
-  .category-masonry,
-  .category-masonry.is-cols-2 {
-    column-count: 1;
+@media (max-width: 540px) {
+  .category-card-grid {
+    grid-template-columns: 1fr;
   }
 }

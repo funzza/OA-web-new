@@ -1,20 +1,31 @@
 <script setup lang="ts">
 /**
- * 新建流程大厅轻量分类筛选条
- * 职责：单行分类筛选胶囊（克制中性底色 + 品牌蓝选中态 + useSlidingIndicator + 溢出渐隐与左右翻页）
+ * 新建流程大厅窄屏（<1024px）横向分类与常用切换条
+ * 职责：桌面端（>=1024px）由 CSS 隐藏（避免与左侧轻分类导航重复）；
+ *       窄屏与平板端提供单行「全部 / ★ 我的常用 / 各业务分类」切换胶囊与滑块指示。
  */
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useSlidingIndicator } from '@/core/motion/useSlidingIndicator'
+import type { FlowLaunchScope } from '../composables/useFlowLaunchFilter'
 import { ALL_CATEGORY_KEY, type HallCategoryGroup } from '../utils/flowHallPure'
 
-const props = defineProps<{
-  groups: HallCategoryGroup[]
-  selectedCategoryKey: string
-  totalWorkflowCount: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    groups: HallCategoryGroup[]
+    selectedCategoryKey: string
+    totalWorkflowCount: number
+    scope?: FlowLaunchScope
+    personalCommonCount?: number
+  }>(),
+  {
+    scope: 'all',
+    personalCommonCount: 0
+  }
+)
 
 const emit = defineEmits<{
   (e: 'select-category', cateKey: string): void
+  (e: 'select-type', typeNum: number): void
 }>()
 
 const pillsRef = ref<HTMLElement | null>(null)
@@ -26,7 +37,7 @@ const {
   indicatorStyle: pillIndicatorStyle,
   isReady: isPillReady,
   update: updatePillIndicator
-} = useSlidingIndicator(pillsRef, () => props.selectedCategoryKey, {
+} = useSlidingIndicator(pillsRef, () => `${props.scope}:${props.selectedCategoryKey}`, {
   activeSelector: 'button[aria-selected="true"]'
 })
 
@@ -70,7 +81,7 @@ function ensureActivePillVisible(): void {
 }
 
 watch(
-  () => props.groups.map((g) => g.key).join('|'),
+  () => `${props.groups.map((g) => g.key).join('|')}:${props.personalCommonCount}`,
   () => {
     void nextTick(() => {
       updatePillIndicator()
@@ -80,7 +91,7 @@ watch(
 )
 
 watch(
-  () => props.selectedCategoryKey,
+  () => `${props.scope}:${props.selectedCategoryKey}`,
   () => {
     void nextTick(ensureActivePillVisible)
   }
@@ -141,16 +152,32 @@ onBeforeUnmount(() => {
         @scroll="updateScrollHints"
       >
         <span class="pill-indicator" :style="pillIndicatorStyle" aria-hidden="true" />
+
         <button
           type="button"
           role="tab"
           class="category-pill"
-          :class="{ 'is-active': props.selectedCategoryKey === ALL_CATEGORY_KEY }"
-          :aria-selected="props.selectedCategoryKey === ALL_CATEGORY_KEY"
+          :class="{
+            'is-active': props.scope === 'all' && props.selectedCategoryKey === ALL_CATEGORY_KEY
+          }"
+          :aria-selected="props.scope === 'all' && props.selectedCategoryKey === ALL_CATEGORY_KEY"
           @click="emit('select-category', ALL_CATEGORY_KEY)"
         >
           <span>全部</span>
           <span class="pill-count oa-num">{{ props.totalWorkflowCount }}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          class="category-pill is-common-pill"
+          :class="{ 'is-active': props.scope === 'common' }"
+          :aria-selected="props.scope === 'common'"
+          @click="emit('select-type', 1)"
+        >
+          <span class="common-pill-star" aria-hidden="true">★</span>
+          <span>我的常用</span>
+          <span class="pill-count oa-num">{{ props.personalCommonCount }}</span>
         </button>
 
         <button
@@ -159,8 +186,8 @@ onBeforeUnmount(() => {
           type="button"
           role="tab"
           class="category-pill"
-          :class="{ 'is-active': props.selectedCategoryKey === group.key }"
-          :aria-selected="props.selectedCategoryKey === group.key"
+          :class="{ 'is-active': props.scope === 'all' && props.selectedCategoryKey === group.key }"
+          :aria-selected="props.scope === 'all' && props.selectedCategoryKey === group.key"
           @click="emit('select-category', group.key)"
         >
           <span>{{ group.cateName }}</span>

@@ -19,35 +19,86 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: routerPushMock })
 }))
 
+const LONG_WF_NAME = '工程建设项目临时用章及跨部门联合审批备案申请表（含特殊资质核验）'
+
 const SAMPLE_GROUPS: FlowCateWfGroup[] = [
   {
-    wfCateId: 1,
-    wfCate: { cateName: '印章证照' },
+    wfCate: { wfCateId: 1, cateName: '印章证照' },
     wfCount: 2,
     wfInfos: [
-      { wfId: 101, wfName: '公章使用申请', baseUrl: '/flow/seal/use', isCommon: 1 },
-      { wfId: 102, wfName: '证照使用申请', baseUrl: '/flow/licence/use', isCommon: 0 }
+      {
+        wfId: 101,
+        wfName: '公章使用申请',
+        wfDesc: '公章使用申请',
+        baseUrl: '/flow/seal/use',
+        isCommon: 1
+      },
+      {
+        wfId: 102,
+        wfName: '证照使用申请',
+        wfDesc: '营业执照原件外借与复印件盖章登记',
+        baseUrl: '/flow/licence/use',
+        isCommon: 0
+      }
     ]
   },
   {
-    wfCateId: 2,
-    wfCate: { cateName: '财务报销' },
+    wfCate: { wfCateId: 2, cateName: '财务报销' },
     wfCount: 1,
-    wfInfos: [{ wfId: 201, wfName: '差旅费报销', baseUrl: '/flow/travel', isCommon: 1 }]
+    wfInfos: [
+      { wfId: 201, wfName: '差旅费报销', wfDesc: '财务报销', baseUrl: '/flow/travel', isCommon: 1 }
+    ]
   }
 ]
 
 const CONTRACT_MIX_GROUPS: FlowCateWfGroup[] = [
   ...SAMPLE_GROUPS,
   {
-    wfCateId: 3,
-    wfCate: { cateName: '合同管理' },
+    wfCate: { wfCateId: 3, cateName: '合同管理' },
     wfCount: 1,
-    wfInfos: [{ wfId: 301, wfName: '合同审批', baseUrl: '/flow/ContractApproval', isCommon: 1 }]
+    wfInfos: [
+      {
+        wfId: 301,
+        wfName: LONG_WF_NAME,
+        wfDesc: '',
+        baseUrl: '/flow/ContractApproval',
+        isCommon: 1
+      }
+    ]
   }
 ]
 
-describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件', () => {
+function mountGrid(
+  props: {
+    activeType?: number
+    categoryList?: (FlowCateWfGroup | FlowModCateWfGroup)[]
+    loading?: boolean
+    isMod?: boolean
+    userId?: number | string | null
+  },
+  attachToBody = false
+) {
+  return mount(FlowCategoryLaunchGrid, {
+    ...(attachToBody ? { attachTo: document.body } : {}),
+    props: { activeType: 0, loading: false, isMod: false, userId: 1001, ...props },
+    global: { plugins: [ElementPlus] }
+  })
+}
+
+async function syncScope(
+  wrapper: ReturnType<typeof mountGrid>,
+  trigger: () => Promise<void>
+): Promise<void> {
+  const prev = wrapper.emitted('select-type')?.length ?? 0
+  await trigger()
+  const emitted = wrapper.emitted('select-type')
+  if (emitted && emitted.length > prev) {
+    const nextType = emitted[emitted.length - 1]?.[0]
+    if (typeof nextType === 'number') await wrapper.setProps({ activeType: nextType })
+  }
+}
+
+describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件（方案 A 双栏宽卡）', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     window.localStorage.clear()
@@ -56,71 +107,86 @@ describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件', () => {
     routeState.query = {}
   })
 
-  it('清爽布局契约：无旧视觉噪音、无本机记录不铺开常用区且暂缓合同展示旧版徽标', () => {
-    const wrapper = mount(FlowCategoryLaunchGrid, {
-      props: {
-        activeType: 0,
-        categoryList: CONTRACT_MIX_GROUPS,
-        loading: false,
-        isMod: false,
-        userId: 1001
-      },
-      global: { plugins: [ElementPlus] }
-    })
+  it('双栏工作台契约：左轻分类栏、去外框独立宽卡、零重复副标题、超长名完整展示与暂缓合同徽标', () => {
+    const wrapper = mountGrid({ categoryList: CONTRACT_MIX_GROUPS })
 
+    // 顶栏窄屏条 + 双栏工作台 + 左分类栏 + 右画布
     expect(wrapper.find('.flow-category-launch-grid').exists()).toBe(true)
+    expect(wrapper.find('.hall-sticky-bar').exists()).toBe(true)
+    expect(wrapper.find('.hall-workbench aside.flow-category-side-nav').exists()).toBe(true)
+    expect(wrapper.find('.hall-workbench .hall-main').exists()).toBe(true)
     expect(wrapper.find('#flow-hall-search[data-flow-search="true"]').exists()).toBe(true)
     expect(wrapper.find('.hall-title').text()).toBe('新建流程')
     expect(wrapper.find('.hall-stats').text()).toContain('4')
     expect(wrapper.find('.hall-stats').text()).toContain('3')
 
-    // 保留 .launch-toolbar 恰好 2 按钮：全部流程 / 我的常用
-    const scopeButtons = wrapper.findAll('.launch-toolbar button')
+    // 侧栏顶部 .launch-toolbar 严格只有 2 颗按钮：全部流程 / 我的常用
+    const scopeButtons = wrapper.findAll('aside.flow-category-side-nav .launch-toolbar button')
     expect(scopeButtons).toHaveLength(2)
+    expect(wrapper.findAll('.launch-toolbar button')).toHaveLength(2)
     expect(scopeButtons[0].text()).toContain('全部流程')
+    expect(scopeButtons[0].text()).toContain('4')
     expect(scopeButtons[1].text()).toContain('我的常用')
 
-    // 已清理的视觉噪音与辅助栏均不存在
+    // 左侧业务分类按钮（含图标、名称与计数）
+    const sideCats = wrapper.findAll('.side-category-list .side-category-btn')
+    expect(sideCats).toHaveLength(3)
+    expect(sideCats[0].find('.side-cat-icon svg').exists()).toBe(true)
+    expect(sideCats[0].text()).toContain('印章证照')
+    expect(sideCats[0].text()).toContain('2')
+
+    // 已彻底移除旧瀑布流与文字行选择器，无本机记录时不铺开顶部常用区
+    expect(wrapper.find('.category-masonry').exists()).toBe(false)
+    expect(wrapper.find('.flow-row').exists()).toBe(false)
     expect(wrapper.find('.hall-rail').exists()).toBe(false)
     expect(wrapper.find('.density-switch').exists()).toBe(false)
-    expect(wrapper.find('.density-btn').exists()).toBe(false)
-    expect(wrapper.find('.hall-eyebrow').exists()).toBe(false)
-    expect(wrapper.find('.hall-header-deco').exists()).toBe(false)
-    expect(wrapper.find('.pill-dot').exists()).toBe(false)
-
-    // 即使后端返回 isCommon: 1，无本机个人记录时不渲染顶部常用条
     expect(wrapper.find('section.pinned-section').exists()).toBe(false)
 
-    // 瀑布流分类目录卡、条目名称与暂缓合同旧版办理徽标
-    expect(wrapper.findAll('.category-masonry .category-section.category-card')).toHaveLength(3)
-    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
-    expect(rows).toHaveLength(4)
-    expect(rows[0].find('.workflow-name').text()).toBe('公章使用申请')
-    expect(rows[0].find('.legacy-badge').exists()).toBe(false)
-    expect(rows[3].find('.legacy-badge').text()).toContain('旧版办理')
+    // 去外框分组 + 宽卡网格 + 独立宽卡
+    expect(wrapper.findAll('.category-groups .category-section')).toHaveLength(3)
+    const cards = wrapper.findAll(
+      '.category-groups .category-card-grid .workflow-item.flow-wide-card'
+    )
+    expect(cards).toHaveLength(4)
+    expect(cards[0].find('.card-cat-icon svg').exists()).toBe(true)
+    expect(cards[0].find('.workflow-name').text()).toBe('公章使用申请')
+    // 副标题去重：wfDesc 等于 wfName / 等于 cateName / 为空时均不渲染 .workflow-desc
+    expect(cards[0].find('.workflow-desc').exists()).toBe(false)
+    expect(cards[2].find('.workflow-desc').exists()).toBe(false)
+    expect(cards[3].find('.workflow-desc').exists()).toBe(false)
+    // 仅真实非空且不同于 wfName / cateName 的 wfDesc 才渲染 .workflow-desc
+    expect(cards[1].find('.workflow-desc').text()).toBe('营业执照原件外借与复印件盖章登记')
+    // 超长流程名完整渲染，暂缓合同显示旧版办理徽标
+    expect(cards[3].find('.workflow-name').text()).toBe(LONG_WF_NAME)
+    expect(cards[0].find('.legacy-badge').exists()).toBe(false)
+    expect(cards[3].find('.legacy-badge').text()).toContain('旧版办理 ↗')
   })
 
-  it('支持 / 快捷键聚焦、关键词过滤与高亮、单结果回车直达与 Esc 清空', async () => {
-    const wrapper = mount(FlowCategoryLaunchGrid, {
-      attachTo: document.body,
-      props: {
-        activeType: 0,
-        categoryList: SAMPLE_GROUPS,
-        loading: false,
-        userId: 1001
-      },
-      global: { plugins: [ElementPlus] }
-    })
+  it('左侧单分类聚焦、跨全部分类即时搜索、/ 聚焦、回车直达与 Esc 恢复原选中分类', async () => {
+    const wrapper = mountGrid({ categoryList: SAMPLE_GROUPS }, true)
 
+    // 先点左侧「财务报销」，右侧仅聚焦渲染该分类（1 组 1 张卡）
+    const sideCats = wrapper.findAll('.side-category-list .side-category-btn')
+    await sideCats[1].trigger('click')
+    expect(sideCats[1].classes()).toContain('is-active')
+    expect(wrapper.findAll('.category-groups .category-section')).toHaveLength(1)
+    expect(wrapper.findAll('.category-groups .workflow-item.flow-wide-card')).toHaveLength(1)
+    expect(wrapper.find('.category-groups .workflow-name').text()).toBe('差旅费报销')
+
+    // 按 / 快捷键聚焦搜索框
     const searchInput = wrapper.find('#flow-hall-search')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }))
     await flushPromises()
     expect(document.activeElement).toBe(searchInput.element)
 
+    // 在「财务报销」选中态输入其他分类关键词「公章」：自动跨全部分类搜出并展示轻提示
     await searchInput.setValue('公章')
-    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
-    expect(rows).toHaveLength(1)
+    const matchedCards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
+    expect(matchedCards).toHaveLength(1)
+    expect(matchedCards[0].find('.workflow-name').text()).toBe('公章使用申请')
     expect(wrapper.find('mark.hall-mark').text()).toBe('公章')
+    expect(wrapper.find('.cross-search-hint').text()).toContain('全部分类检索结果')
+    expect(wrapper.find('.cross-search-hint').text()).toContain('匹配 1 项')
     expect(wrapper.find('.search-kbd').text()).toContain('直达')
 
     // 单命中回车直达触发 launch
@@ -128,68 +194,62 @@ describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件', () => {
     expect(wrapper.emitted('launch')).toHaveLength(1)
     expect(wrapper.emitted('launch')?.[0]?.[0]).toEqual(SAMPLE_GROUPS[0].wfInfos?.[0])
 
-    // Esc 清空并恢复全部 3 项
+    // 按 Esc 清空后自动恢复回原选中的「财务报销」单分类视图
     await searchInput.trigger('keydown.esc')
     expect((searchInput.element as HTMLInputElement).value).toBe('')
-    expect(wrapper.findAll('.category-masonry .workflow-item.flow-row')).toHaveLength(3)
+    expect(wrapper.find('.cross-search-hint').exists()).toBe(false)
+    expect(sideCats[1].classes()).toContain('is-active')
+    expect(wrapper.findAll('.category-groups .category-section')).toHaveLength(1)
+    expect(wrapper.find('.category-groups .workflow-name').text()).toBe('差旅费报销')
+
+    // 切至「我的常用」（因刚回车发起过「公章使用申请」故展示 1 项），再点左侧「印章证照」无缝切回并聚焦
+    await syncScope(wrapper, () => wrapper.findAll('.launch-toolbar button')[1].trigger('click'))
+    expect(wrapper.find('.common-panel').exists()).toBe(true)
+    expect(wrapper.findAll('.common-list .workflow-item.flow-wide-card')).toHaveLength(1)
+    await syncScope(wrapper, () => sideCats[0].trigger('click'))
+    expect(wrapper.find('.common-panel').exists()).toBe(false)
+    expect(sideCats[0].classes()).toContain('is-active')
+    expect(wrapper.findAll('.category-groups .workflow-item.flow-wide-card')).toHaveLength(2)
 
     wrapper.unmount()
   })
 
   it('支持星标收藏(@click.stop)、发起记入最近、收藏优先合并排序与超 8 项折收/展开', async () => {
-    const wrapper = mount(FlowCategoryLaunchGrid, {
-      props: {
-        activeType: 0,
-        categoryList: SAMPLE_GROUPS,
-        loading: false,
-        userId: 1001
-      },
-      global: { plugins: [ElementPlus] }
-    })
+    const wrapper = mountGrid({ categoryList: SAMPLE_GROUPS })
+    const wideCards = () => wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
 
-    const masonryRows = () => wrapper.findAll('.category-masonry .workflow-item.flow-row')
-
-    // 点击星标收藏「证照使用申请」：切换状态且 @click.stop 不误触发 launch
-    await masonryRows()[1].find('button.star-btn').trigger('click')
+    // 点击星标收藏「证照使用申请」：@click.stop 不误触发 launch
+    await wideCards()[1].find('button.star-btn').trigger('click')
     expect(wrapper.emitted('launch')).toBeUndefined()
-    expect(masonryRows()[1].find('button.star-btn').classes()).toContain('is-starred')
-    expect(masonryRows()[1].find('button.star-btn').attributes('aria-pressed')).toBe('true')
+    expect(wideCards()[1].find('button.star-btn').classes()).toContain('is-starred')
+    expect(wideCards()[1].find('button.star-btn').attributes('aria-pressed')).toBe('true')
 
-    // 点击发起「公章使用申请」1 次、「差旅费报销」2 次
-    await masonryRows()[0].trigger('click')
-    await masonryRows()[2].trigger('click')
-    await masonryRows()[2].trigger('click')
+    // 发起「公章使用申请」1 次、「差旅费报销」2 次 -> 收藏置顶 + 其余按频次降序
+    await wideCards()[0].trigger('click')
+    await wideCards()[2].trigger('click')
+    await wideCards()[2].trigger('click')
     expect(wrapper.emitted('launch')).toHaveLength(3)
-
-    // 合并排序：收藏项置顶 -> 其余最近项按频次降序补充
-    let chips = wrapper.findAll('section.pinned-section .pinned-chip')
-    expect(chips.map((c) => c.text())).toEqual([
+    expect(wrapper.findAll('section.pinned-section .pinned-chip').map((c) => c.text())).toEqual([
       expect.stringContaining('证照使用申请'),
       expect.stringContaining('差旅费报销'),
       expect.stringContaining('公章使用申请')
     ])
 
-    // 再收藏「公章使用申请」，双收藏按收藏顺序置顶，且仍不触发 launch
-    await masonryRows()[0].find('button.star-btn').trigger('click')
+    // 再收藏「公章使用申请」置顶于最近项之前，取消收藏未发起项则移出常用
+    await wideCards()[0].find('button.star-btn').trigger('click')
     expect(wrapper.emitted('launch')).toHaveLength(3)
-    chips = wrapper.findAll('section.pinned-section .pinned-chip')
-    expect(chips.map((c) => c.text())).toEqual([
+    expect(wrapper.findAll('section.pinned-section .pinned-chip').map((c) => c.text())).toEqual([
       expect.stringContaining('证照使用申请'),
       expect.stringContaining('公章使用申请'),
       expect.stringContaining('差旅费报销')
     ])
-
-    // 取消收藏未发起过的「证照使用申请」，从顶部常用移除且不触发 launch
-    await masonryRows()[1].find('button.star-btn').trigger('click')
-    expect(wrapper.emitted('launch')).toHaveLength(3)
-    expect(masonryRows()[1].find('button.star-btn').classes()).not.toContain('is-starred')
+    await wideCards()[1].find('button.star-btn').trigger('click')
     expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(2)
 
-    // 超 8 项本机个人常用默认折收至 8 项并支持展开全部 / 收起
+    // 超 8 项默认折收至 8 项，支持展开全部 / 收起
     const manyGroups: FlowCateWfGroup[] = [
       {
-        wfCateId: 10,
-        wfCate: { cateName: '高频测试类' },
+        wfCate: { wfCateId: 10, cateName: '高频测试类' },
         wfCount: 10,
         wfInfos: Array.from({ length: 10 }, (_, idx) => ({
           wfId: 500 + idx,
@@ -199,123 +259,72 @@ describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件', () => {
         }))
       }
     ]
-    const manyWrapper = mount(FlowCategoryLaunchGrid, {
-      props: { activeType: 0, categoryList: manyGroups, loading: false, userId: 2001 },
-      global: { plugins: [ElementPlus] }
-    })
+    const manyWrapper = mountGrid({ categoryList: manyGroups, userId: 2001 })
     expect(manyWrapper.find('section.pinned-section').exists()).toBe(false)
-    for (const row of manyWrapper.findAll('.category-masonry .workflow-item.flow-row')) {
-      await row.find('button.star-btn').trigger('click')
+    for (const card of manyWrapper.findAll('.category-groups .workflow-item.flow-wide-card')) {
+      await card.find('button.star-btn').trigger('click')
     }
     expect(manyWrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(8)
     const toggleBtn = manyWrapper.find('.pinned-toggle-btn')
     expect(toggleBtn.text()).toContain('展开全部 (10)')
-
     await toggleBtn.trigger('click')
     expect(manyWrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(10)
     expect(toggleBtn.text()).toContain('收起')
-
     await toggleBtn.trigger('click')
     expect(manyWrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(8)
   })
 
-  it('「我的常用」支持空态引导返回与清空最近记录（保留手动收藏）', async () => {
-    const wrapper = mount(FlowCategoryLaunchGrid, {
-      props: {
-        activeType: 0,
-        categoryList: SAMPLE_GROUPS,
-        loading: false,
-        userId: 1001
-      },
-      global: { plugins: [ElementPlus] }
-    })
+  it('「我的常用」支持空态引导返回、宽卡渲染（无重复分类副标题）与清空最近记录', async () => {
+    const wrapper = mountGrid({ categoryList: SAMPLE_GROUPS })
 
-    const syncScope = async (trigger: () => Promise<void>) => {
-      const prev = wrapper.emitted('select-type')?.length ?? 0
-      await trigger()
-      const emitted = wrapper.emitted('select-type')
-      if (emitted && emitted.length > prev) {
-        const nextType = emitted[emitted.length - 1]?.[0]
-        if (typeof nextType === 'number') await wrapper.setProps({ activeType: nextType })
-      }
-    }
-
-    // 切至「我的常用」无记录 -> 空态引导文案与「查看全部流程」按钮
-    await syncScope(() => wrapper.findAll('.launch-toolbar button')[1].trigger('click'))
-    const emptyCard = wrapper.find('.hall-empty-card')
-    expect(emptyCard.text()).toContain(
+    await syncScope(wrapper, () => wrapper.findAll('.launch-toolbar button')[1].trigger('click'))
+    expect(wrapper.find('.hall-empty-card').text()).toContain(
       '点击任意流程右侧 ☆ 收藏为个人常用，发起过的流程也会自动记入本机'
     )
-    const viewAllBtn = wrapper.find('.hall-view-all-btn')
-    expect(viewAllBtn.text()).toContain('查看全部流程')
-
-    // 点击「查看全部流程」切回全部流程
-    await syncScope(() => viewAllBtn.trigger('click'))
-    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
-    expect(rows).toHaveLength(3)
+    await syncScope(wrapper, () => wrapper.find('.hall-view-all-btn').trigger('click'))
+    const cards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
+    expect(cards).toHaveLength(3)
 
     // 收藏 1 项 + 发起 1 项，再切「我的常用」
-    await rows[0].find('button.star-btn').trigger('click')
-    await rows[2].trigger('click')
-    await syncScope(() => wrapper.findAll('.launch-toolbar button')[1].trigger('click'))
+    await cards[0].find('button.star-btn').trigger('click')
+    await cards[2].trigger('click')
+    await syncScope(wrapper, () => wrapper.findAll('.launch-toolbar button')[1].trigger('click'))
 
     expect(wrapper.find('section.pinned-section').exists()).toBe(false)
-    expect(wrapper.findAll('.common-list .workflow-item.flow-row')).toHaveLength(2)
-    const clearBtn = wrapper.find('button.clear-recents-btn')
-    expect(clearBtn.exists()).toBe(true)
+    const commonCards = wrapper.findAll('.common-list .workflow-item.flow-wide-card')
+    expect(commonCards).toHaveLength(2)
+    expect(commonCards[0].find('.workflow-desc').exists()).toBe(false)
+    expect(commonCards[1].find('.workflow-desc').exists()).toBe(false)
 
-    // 点击清空最近记录：移除最近发起项，保留手动收藏项
-    await clearBtn.trigger('click')
-    const remainRows = wrapper.findAll('.common-list .workflow-item.flow-row')
-    expect(remainRows).toHaveLength(1)
-    expect(remainRows[0].text()).toContain('公章使用申请')
+    // 清空最近记录：仅保留手动收藏项
+    await wrapper.find('button.clear-recents-btn').trigger('click')
+    const remainCards = wrapper.findAll('.common-list .workflow-item.flow-wide-card')
+    expect(remainCards).toHaveLength(1)
+    expect(remainCards[0].text()).toContain('公章使用申请')
     expect(wrapper.find('button.clear-recents-btn').exists()).toBe(false)
   })
 
   it('切换 userId 完全隔离本机个人常用，权限收回/停用后自动隐藏失效项', async () => {
-    const wrapper = mount(FlowCategoryLaunchGrid, {
-      props: {
-        activeType: 0,
-        categoryList: SAMPLE_GROUPS,
-        loading: false,
-        userId: 1001
-      },
-      global: { plugins: [ElementPlus] }
-    })
+    const wrapper = mountGrid({ categoryList: SAMPLE_GROUPS, userId: 1001 })
+    const cards = () => wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
 
-    // 账号 1001 收藏「公章使用申请」并发起「证照使用申请」
-    const rows = wrapper.findAll('.category-masonry .workflow-item.flow-row')
-    await rows[0].find('button.star-btn').trigger('click')
-    await rows[1].trigger('click')
+    await cards()[0].find('button.star-btn').trigger('click')
+    await cards()[1].trigger('click')
     expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(2)
 
-    // 切换至账号 1002：互不串台
+    // 切至账号 1002 互不串台
     await wrapper.setProps({ userId: 1002 })
     expect(wrapper.find('section.pinned-section').exists()).toBe(false)
-    expect(
-      wrapper
-        .findAll('.category-masonry .workflow-item.flow-row')[0]
-        .find('button.star-btn')
-        .classes()
-    ).not.toContain('is-starred')
-    await wrapper
-      .findAll('.category-masonry .workflow-item.flow-row')[2]
-      .find('button.star-btn')
-      .trigger('click')
+    expect(cards()[0].find('button.star-btn').classes()).not.toContain('is-starred')
+    await cards()[2].find('button.star-btn').trigger('click')
     expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(1)
-    expect(wrapper.find('section.pinned-section .pinned-chip').text()).toContain('差旅费报销')
 
-    // 切回账号 1001：恢复自有数据且不含 1002 的收藏
+    // 切回 1001 并收回「公章使用申请」权限后自动隐藏失效项
     await wrapper.setProps({ userId: 1001 })
-    const chips1001 = wrapper.findAll('section.pinned-section .pinned-chip')
-    expect(chips1001).toHaveLength(2)
-    expect(chips1001.map((c) => c.text()).join(' ')).not.toContain('差旅费报销')
-
-    // 权限收回：移除「公章使用申请」(wfId: 101) 后自动隐藏失效项
+    expect(wrapper.findAll('section.pinned-section .pinned-chip')).toHaveLength(2)
     const reducedGroups: FlowCateWfGroup[] = [
       {
-        wfCateId: 1,
-        wfCate: { cateName: '印章证照' },
+        wfCate: { wfCateId: 1, cateName: '印章证照' },
         wfCount: 1,
         wfInfos: [{ wfId: 102, wfName: '证照使用申请', baseUrl: '/flow/licence/use', isCommon: 0 }]
       },
@@ -327,43 +336,39 @@ describe('FlowCategoryLaunchGrid.vue 新建流程大厅组件', () => {
     expect(aliveChips[0].text()).toContain('证照使用申请')
   })
 
-  it('支持分类胶囊筛选、无匹配空态清空、isMod 流程模板模式与 FlowNewView 聚焦联动', async () => {
-    const wrapper = mount(FlowCategoryLaunchGrid, {
-      props: { activeType: 0, categoryList: SAMPLE_GROUPS, loading: false, userId: 1001 },
-      global: { plugins: [ElementPlus] }
-    })
-
-    // 收藏一项后再点分类胶囊筛选：命中该分类且筛选态隐藏顶部常用条
+  it('支持窄屏分类胶囊筛选、无匹配空态清空、isMod 流程模板模式与 FlowNewView 聚焦联动', async () => {
+    const wrapper = mountGrid({ categoryList: SAMPLE_GROUPS })
     await wrapper
-      .findAll('.category-masonry .workflow-item.flow-row')[0]
+      .findAll('.category-groups .workflow-item.flow-wide-card')[0]
       .find('button.star-btn')
       .trigger('click')
     expect(wrapper.find('section.pinned-section').exists()).toBe(true)
-    await wrapper.findAll('.category-pills .category-pill')[2].trigger('click')
-    expect(wrapper.findAll('.category-masonry .workflow-item.flow-row')).toHaveLength(1)
-    expect(wrapper.find('.category-masonry .workflow-item.flow-row').text()).toContain('差旅费报销')
+
+    const finPill = wrapper
+      .findAll('.category-pills .category-pill')
+      .find((b) => b.text().includes('财务报销'))
+    expect(finPill).toBeDefined()
+    await finPill!.trigger('click')
+    expect(wrapper.findAll('.category-groups .workflow-item.flow-wide-card')).toHaveLength(1)
+    expect(wrapper.find('.category-groups .workflow-item.flow-wide-card').text()).toContain(
+      '差旅费报销'
+    )
     expect(wrapper.find('section.pinned-section').exists()).toBe(false)
 
-    // 流程模板模式 (isMod: true) 与无匹配空态清空筛选
     const modGroups: FlowModCateWfGroup[] = [
       {
-        cateModId: 9,
-        wfCate: { cateName: '通用模板' },
+        wfCate: { cateModId: 9, cateName: '通用模板' },
         wfCount: 1,
         wfInfos: [{ wfModId: 901, wfName: '审批模板A', baseUrl: '/flow/mod-a' }]
       }
     ]
-    const modWrapper = mount(FlowCategoryLaunchGrid, {
-      props: { activeType: 0, categoryList: modGroups, isMod: true, userId: 1001 },
-      global: { plugins: [ElementPlus] }
-    })
+    const modWrapper = mountGrid({ categoryList: modGroups, isMod: true })
     expect(modWrapper.find('.hall-title').text()).toBe('新建流程模板')
     await modWrapper.find('#flow-hall-search').setValue('不存在流程')
     expect(modWrapper.find('.hall-empty-card').text()).toContain('未找到匹配的流程模板')
     await modWrapper.find('button.hall-reset-btn').trigger('click')
-    expect(modWrapper.findAll('.category-masonry .workflow-item.flow-row')).toHaveLength(1)
+    expect(modWrapper.findAll('.category-groups .workflow-item.flow-wide-card')).toHaveLength(1)
 
-    // FlowNewView 响应 query.focusSearch=1 与 query.q 自动聚焦搜索框（验证 defineExpose focusSearch）
     routeState.query = { focusSearch: '1', q: '公章' }
     vi.spyOn(centerApi, 'listCateWfApi').mockResolvedValue(SAMPLE_GROUPS)
     const viewWrapper = mount(FlowNewView, {

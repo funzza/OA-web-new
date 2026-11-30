@@ -28,23 +28,32 @@ const SAMPLE_GROUPS: HallCategoryGroup[] = [
   {
     key: 'hr',
     cateName: '人事行政',
-    rawCount: 0,
-    visual: {
-      colorIndex: 1,
-      icon: 'users',
-      toneClass: 'cat-tone-1'
-    },
+    rawCount: 2,
+    visual: { colorIndex: 3, icon: 'users', toneClass: 'cat-tone-3' },
     items: [],
     raw: {
       wfCateId: 1,
       wfCate: { wfCateId: 1, cateName: '人事行政' },
-      wfCount: 0,
+      wfCount: 2,
+      wfInfos: []
+    }
+  },
+  {
+    key: 'fin',
+    cateName: '财务报销',
+    rawCount: 1,
+    visual: { colorIndex: 5, icon: 'wallet', toneClass: 'cat-tone-5' },
+    items: [],
+    raw: {
+      wfCateId: 2,
+      wfCate: { wfCateId: 2, cateName: '财务报销' },
+      wfCount: 1,
       wfInfos: []
     }
   }
 ]
 
-describe('FlowHallFilterBar 异步 groups 挂载与 ResizeObserver 绑定', () => {
+describe('FlowHallFilterBar 窄屏切换条与 ResizeObserver 绑定', () => {
   beforeEach(() => {
     observedElements.length = 0
     observerCallbacks.length = 0
@@ -56,7 +65,7 @@ describe('FlowHallFilterBar 异步 groups 挂载与 ResizeObserver 绑定', () =
     vi.unstubAllGlobals()
   })
 
-  it('首屏空 groups 挂载后再异步加载数据时，watch(pillsRef) 自动绑定 ResizeObserver 并在卸载时断开', async () => {
+  it('首屏空 groups 不挂载 .category-pills，异步加载后自动绑定 ResizeObserver 并在卸载时断开', async () => {
     const wrapper = mount(FlowHallFilterBar, {
       props: {
         groups: [],
@@ -94,5 +103,46 @@ describe('FlowHallFilterBar 异步 groups 挂载与 ResizeObserver 绑定', () =
     const beforeUnmountDisconnects = disconnectCount
     wrapper.unmount()
     expect(disconnectCount).toBeGreaterThan(beforeUnmountDisconnects)
+  })
+
+  it('支持「我的常用」胶囊 (.is-common-pill) 触发 select-type(1) 与分类胶囊触发 select-category', async () => {
+    const wrapper = mount(FlowHallFilterBar, {
+      props: {
+        groups: SAMPLE_GROUPS,
+        selectedCategoryKey: ALL_CATEGORY_KEY,
+        totalWorkflowCount: 3,
+        scope: 'all',
+        personalCommonCount: 2
+      }
+    })
+
+    // 严禁复用 .launch-toolbar 类名，保证全页 .launch-toolbar button 唯一由侧栏提供
+    expect(wrapper.find('.launch-toolbar').exists()).toBe(false)
+
+    const pills = wrapper.findAll('.category-pills .category-pill')
+    expect(pills).toHaveLength(4)
+    expect(pills[0].text()).toContain('全部')
+    expect(pills[0].classes()).toContain('is-active')
+
+    const commonPill = wrapper.find('.category-pills .category-pill.is-common-pill')
+    expect(commonPill.exists()).toBe(true)
+    expect(commonPill.text()).toContain('我的常用')
+    expect(commonPill.text()).toContain('2')
+
+    // 点击「我的常用」胶囊触发 select-type(1)
+    await commonPill.trigger('click')
+    expect(wrapper.emitted('select-type')).toEqual([[1]])
+
+    // 切至 common 态时仅常用胶囊处于选中态
+    await wrapper.setProps({ scope: 'common' })
+    expect(commonPill.classes()).toContain('is-active')
+    expect(commonPill.attributes('aria-selected')).toBe('true')
+    expect(pills[0].classes()).not.toContain('is-active')
+
+    // 点击分类胶囊触发 select-category(key)
+    await pills[2].trigger('click')
+    await pills[3].trigger('click')
+    await pills[0].trigger('click')
+    expect(wrapper.emitted('select-category')).toEqual([['hr'], ['fin'], [ALL_CATEGORY_KEY]])
   })
 })

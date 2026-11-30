@@ -187,8 +187,9 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     if (!(await expectRouteSettled(page, probe, '/flow/new', '新建流程'))) return
     await expect(page.getByRole('button', { name: '全部流程' })).toBeVisible()
     await expect(page.getByRole('button', { name: '我的常用' })).toBeVisible()
-    // 流程发起大厅：业务分类页签（首项为“全部”）+ 分类目录卡 + 可发起流程条目非空
-    await expect(page.getByRole('tablist', { name: '按业务分类筛选' })).toBeVisible()
+    // 流程发起大厅（方案 A）：桌面端左轻分类导航栏 + 隐藏窄屏顶栏 + 右侧分组与宽卡非空
+    await expect(page.getByRole('navigation', { name: '按业务分类筛选' })).toBeVisible()
+    await expect(page.locator('.hall-sticky-bar')).toBeHidden()
     const cateSections = page.locator('.category-section')
     await expect(cateSections.first()).toBeVisible()
     expect(await cateSections.count(), '/flow/new 流程分类分区数量').toBeGreaterThan(0)
@@ -203,8 +204,19 @@ test.describe('阶段 3 第一、二层巡检（layer1-2-portal-and-system.spec.
     if (!(await expectRouteSettled(page, probe, '/flow/newmod', '新建流程'))) return
     await expect(page.getByRole('button', { name: '全部流程' })).toBeVisible()
     await expect(page.getByRole('heading', { name: '新建流程模板' })).toBeVisible()
-    await expect(page.getByRole('tablist', { name: '按业务分类筛选' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: '按业务分类筛选' })).toBeVisible()
+    await expect(page.locator('.hall-sticky-bar')).toBeHidden()
     await expect(page.locator('.category-section').first()).toBeVisible()
+    await expect(page.locator('.workflow-item').first()).toBeVisible()
+    await probe.expectClean()
+  })
+
+  test('流程中心：/flow/new 窄屏视口切换顶部横向分类胶囊栏并隐藏左栏', async ({ page }) => {
+    const probe = attachPageProbe(page)
+    await page.setViewportSize({ width: 900, height: 720 })
+    if (!(await expectRouteSettled(page, probe, '/flow/new', '新建流程'))) return
+    await expect(page.getByRole('tablist', { name: '按业务分类筛选' })).toBeVisible()
+    await expect(page.locator('.flow-category-side-nav')).toBeHidden()
     await expect(page.locator('.workflow-item').first()).toBeVisible()
     await probe.expectClean()
   })

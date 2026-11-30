@@ -1,4 +1,4 @@
-/* 新建流程大厅轻量分类筛选条样式表（克制中性底色 + 品牌蓝选中态，零硬编码色值） */
+/* 新建流程大厅窄屏（<1024px）横向分类与常用切换条样式表（桌面端隐藏去重，零硬编码色值） */
 
 .hall-sticky-bar {
   position: sticky;
@@ -10,6 +10,12 @@
   padding: 8px var(--page-pad);
   background: var(--topbar-bg-fallback);
   border-bottom: 1px solid var(--line-soft);
+}
+
+@media (width >= 1024px) {
+  .hall-sticky-bar {
+    display: none;
+  }
 }
 
 @supports (backdrop-filter: blur(10px)) {
@@ -180,6 +186,11 @@
       color: var(--blue);
     }
   }
+}
+
+.common-pill-star {
+  color: var(--star);
+  line-height: 1;
 }
 
 .pill-count {
