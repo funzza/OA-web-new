@@ -180,9 +180,9 @@
 | /flow/uselicenceapply | flowUseLicenceApply / 使用证照申请 | `src/views/flow/form/admin_office/UseLicenceApply.vue` | 932 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/UseLicenceApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/usecachetapply | flowUseCachetApply / 公章使用申请 | `src/views/flow/form/admin_office/UseCachetApply.vue` | 796 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/UseCachetApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/contractcachetapply | flowContractCachetApply / 合同用章申报审批备案 | `src/views/flow/form/admin_office/ContractCachetApply.vue` | 789 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/ContractCachetApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
-| /flow/contractcachetapplynew | flowContractCachetApplynew / 合同用章申报审批备案 | `src/views/flow/form/contract_manage/ContractCachetApplyNew.vue` | 1728 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、电子签章 | D27 解禁迁入 | 未开始 | 2026-11-30 D27 修订 D9 解禁迁入，任务号 T-0099（承接新建流程“合同管理”全部 8 个在用自营/合作合同流程及签章/归档跳转）；命中 ignoreAuthPage 白名单（登录即可访问） |
+| /flow/contractcachetapplynew | flowContractCachetApplynew / 合同用章申报审批备案 | `src/views/flow/form/contract_manage/ContractCachetApplyNew.vue` | 1728 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、电子签章 | D27 解禁迁入 | 待验收 | 2026-11-30 D27 解禁迁入；任务号 T-0099（`81aaf25`）；新路径 `src/modules/flow/contract-manage/views/ContractCachetApplyNewView.vue`（承接新建流程“合同管理”全部 8 个在用自营/合作合同流程及签章/归档跳转，`LI-195` M1）；命中 ignoreAuthPage 白名单（登录即可访问）；待 Owner 真机验收 |
 | /flow/ProjectMaterialPurchaseContractApply | ProjectMaterialPurchaseContractApply / 材料采购合同 | `src/views/flow/form/contract_manage/ProjectMaterialPurchaseContractApply.vue` | 970 | 流程表单 | 混用 | 浏览器打印(winprint)、电子签章 | 合同子系统暂缓 | 暂缓 | 旧前端未完工空壳（`getDetail() {}` 且无保存/提交后端），按 D9 / D27 继续暂缓 |
-| /flow/AlterationOfContract | AlterationOfContract / 合同变更 | `src/views/flow/form/contract_manage/AlterationOfContract.vue` | 1013 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、电子签章 | D27 解禁迁入 | 未开始 | 2026-11-30 D27 修订 D9 解禁迁入，任务号 T-0099（与新版合同用章共用 `PccRecordController` 与电子签章交互） |
+| /flow/AlterationOfContract | AlterationOfContract / 合同变更 | `src/views/flow/form/contract_manage/AlterationOfContract.vue` | 1013 | 流程表单 | BootstrapVue | 浏览器打印(winprint)、电子签章 | D27 解禁迁入 | 待验收 | 2026-11-30 D27 解禁迁入；任务号 T-0099（`81aaf25`）；新路径 `src/modules/flow/contract-manage/views/AlterationOfContractView.vue`（含 `LI-195` `5-A1-Guard` 切类金额防污染守卫与电子签章接入）；待 Owner 真机验收 |
 | /flow/projectCachetApply | flowProjectCachetApply / 实验室项目合同用章申报审批备案 | `src/views/flow/form/admin_office/ProjectCachetApply.vue` | 879 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/ProjectCachetApplyView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/projectsealuse | ProjectSealUse / 项目章使用申请 | `src/views/flow/form/admin_office/ProjectSealUse.vue` | 765 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/ProjectSealUseView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/accountbusi | AccountBusi / 项目开销续户申请 | `src/views/flow/form/project_manage/AccountBusi.vue` | 963 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0051（`32b23e3`）；新路径 `src/modules/flow/project-bid/views/AccountBusiView.vue`；命中 ignoreAuthPage 白名单（登录即可访问）；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
@@ -1037,14 +1037,15 @@
 
 ---
 
-## 12. 灰度验收增量修订（D27，2026-11-30）
+## 12. 灰度验收增量修订（D27，2026-11-30 ～ 2026-12-01）
 
-依据 Owner 现场验收裁定 `D27`（修订 `D9`），正式解禁原暂缓清单中的 **3 条完整在用合同审批流程表单**（`/flow/contractcachetapplynew`、`/flow/AlterationOfContract` 归入 `T-0099`；`/flow/LaborSubcontract` 归入 `T-0100`），保留未完工空壳与外部子系统原型共 8 条路由继续暂缓。全量 329 条路由当前台账分布更新如下：
+依据 Owner 现场验收裁定 `D27`（修订 `D9`），正式解禁原暂缓清单中的 **3 条完整在用合同审批流程表单**（`/flow/contractcachetapplynew`、`/flow/AlterationOfContract` 归入 `T-0099`，已通过独立审查并随 `81aaf25` 合入 `main` 待真机验收；`/flow/LaborSubcontract` 归入 `T-0100` 待启动），保留未完工空壳与外部子系统原型共 8 条路由继续暂缓。全量 329 条路由当前台账分布更新如下：
 
 | 状态 | 路由条数 | 说明 |
 |---|---|---|
 | **已验收** | **313** | 阶段 1～4 全部在用业务路由（含原 77 张流程表单） |
-| **未开始** | **3** | `D27` 解禁迁入的 3 条在用合同流程（`T-0099`×2、`T-0100`×1，完成后全站流程表单增至 80 张） |
+| **待验收** | **2** | `T-0099`（`81aaf25`）已合入的新版合同用章与合同变更流程（全站已实现流程表单增至 79 张，待 Owner 真机验收） |
+| **未开始** | **1** | `D27` 解禁迁入的劳务分包合同流程（`T-0100`，完成后全站流程表单增至 80 张） |
 | **暂缓** | **8** | 未完工旧原型与外部合同子系统相关路由（`/flow/ProjectMaterialPurchaseContractApply`、`/flow/ContractApproval`、`/contractManageRouter/*`×2、`/documentManage/*`×4） |
 | **废弃** | **5** | 开发演示页 `/test` 等历史废弃路由（另有 22 个无路由孤立文件按 `D10`/`D16` 裁定废弃） |
 

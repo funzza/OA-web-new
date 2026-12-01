@@ -572,5 +572,14 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 - **影响边界与 `M3` 只读复核**：操作**仅作用于本机专属隔离验收库 `127.0.0.1:13307 / oa_v2_realdata_uat_master_accept_20261011` 快照，零触及 `3307` 只读源库与生产环境**。Run 3 立即切换为按本轮产生父行 `msg_id` 精确成对清理（`10/10` 零连带变动）；停栈后经 Owner 授权 `M3` 一次性纯只读 `SELECT COUNT` 复核（2026-11-26 16:41:37，见 `docs/archive/checklists/phase3-final-acceptance.md` 第十节附录，运维与清场铁律已汇总至 `docs/handbook/07-destructive-testing-and-gray-release.md`）实证：`stm_msg = 189,694`、`stm_msg_receive = 187,514`、`stm_msg_receive` 无主孤儿数 `= 0`、`sm_file` `[E2E-AUTO]` 残余 `= 0`、历史豁免单 `inst_wf_info (1537304693055488)` / `fm_process_inst (1537304700059648)` 各 `1` 完整保留。
 - **裁定状态**：**已定（`docs/decisions.md` `D25.4`，Owner 2026-11-26 拍板）**——接受 `13307` 隔离快照现状，显式补列 `stm_msg_receive`，并永久收紧清场规程为「仅限清理本轮产生且带 `[E2E-AUTO]` 标记的行及其按父表主键成对关联的子行，严禁按孤儿/无主等宽泛条件清理存量数据，清场前后必须先计数留档」。
 
+---
+
+## 灰度验收与 `D27` 合同流程迁入增量备案（`T-0098` ～ `T-0099`，2026-11-30 ～ 2026-12-01）
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-195** | 合同用章新版与合同变更流程（`flow/contract-manage`，`T-0099`） | ① **合同变更后端选择性更新无法清列且归档不判类别回写 `change_price`**：`modules/busi/service/impl/ProjectContractChangeServiceImpl.java:112` 调用 `AbstractService.updateByPrimaryKeySelective`（`""` 反序列化为 `null` 时跳过更新，无法将已落库的非空 `DECIMAL` 列置回 SQL `NULL`），同时 `modules/process/service/impl/BackupServiceImpl.java:1257-1259,1895-1902` 归档时未判断 `changeCategory == 1` 即直接将 `revisedContractAmount` 回写至 `stm_pcc_record.change_price`（下游 `PccRecordController.java:183` 以 `changePrice > 0` 展示、`StmPccRecordServiceImpl.java:404-431` 仅在 `changeType == 1` 统计）；② **合同用章新版「材料清单归总」无后端持久化列**：旧 `D:\hf-project\oa\frontend\src\views\flow\form\contract_manage\ContractCachetApplyNew.vue:191,813,1663` 的 `materielName`/`materielUnit`/`materielNum` 在后端 `StmPccRecord.java` 无对应入库字段，旧前端同样不保存不回填 | **已裁定（D17 `5-A1-Guard + M1`，2026-11-30 主控/Owner 核定并随 `T-0099` `81aaf25` 落地）**：① 合同变更采用 `5-A1-Guard`——草稿 `save` 非当前分类金额传 `""`，正式 `submit` 非当前分类金额显式传 `0` 覆写库列为 `0.00` 守住归档零污染红线；前端按 `GET /info` 原始非空列与本会话写入记录跟踪已落库非空标志，若切至目标金额类且输入框留空则前置拦截保存并提示先填金额（支持填 `0`），后端缺陷同步记入第 6 册 `BD-287`；② 材料清单归总采用 `M1`——保真旧页弹窗查询与表单参照交互，并加“仅供审批参照，不随单据落库”轻提示，不向提交载荷塞入后端不存在的字段 |
+
+
 
 
