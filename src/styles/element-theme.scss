@@ -105,24 +105,146 @@
   --el-dialog-border-radius: var(--radius-dialog);
 }
 
-/* 主按钮渐变与品牌辉光阴影（仅实心主按钮，不干扰 plain / link / text） */
+/* 全局按钮轻快按压回弹（仅作用按钮本体，80ms，严守 DEF-P3-004 与 prefers-reduced-motion） */
+.el-button:not(.is-disabled) {
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    transform var(--motion-press) var(--ease-out);
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+/* 主按钮品牌实底与辉光阴影（仅实心主按钮，不干扰 plain / link / text） */
 .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
-  background: var(--primary-gradient);
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-text);
   border-color: transparent;
   box-shadow: var(--shadow-primary);
   transition:
+    background var(--motion-fast) var(--ease-out),
     filter var(--motion-fast) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out),
+    transform var(--motion-press) var(--ease-out),
     box-shadow var(--motion-fast) var(--ease-out);
 
   &:hover,
   &:focus-visible {
+    background: var(--primary-btn-hover-bg);
+    color: var(--primary-btn-text);
     filter: brightness(1.06) saturate(1.04);
     border-color: transparent;
   }
 
   &:active {
-    transform: translateY(1px) scale(0.985);
+    background: var(--primary-btn-active-bg);
+    transform: scale(0.98);
+  }
+}
+
+/* D28：星夜深色下实底主按钮直接使用 AA 达标色值（#2563eb / 悬停 #3b82f6 配纯白字），不叠 filter 漂色 */
+html[data-theme='dark']
+  .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
+  --el-button-bg-color: var(--primary-btn-bg);
+  --el-button-hover-bg-color: var(--primary-btn-hover-bg);
+  --el-button-active-bg-color: var(--primary-btn-active-bg);
+  --el-button-text-color: var(--primary-btn-text);
+  --el-button-hover-text-color: var(--primary-btn-text);
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-text);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--primary-btn-hover-bg);
+    color: var(--primary-btn-text);
+    filter: none;
+  }
+
+  &:active {
+    background: var(--primary-btn-active-bg);
+    filter: none;
+  }
+}
+
+/* D28：星夜深色下所有“白字压主色实底”组件统一映射到 AA 达标的 --primary-btn-bg（#2563eb，5.17:1），
+ * 保持 --el-color-primary（#60a5fa）用于链接/文字/页签高亮而不导致白字实底对比度倒退 */
+html[data-theme='dark'] {
+  .el-button--primary.is-plain:not(.is-disabled) {
+    --el-button-hover-bg-color: var(--primary-btn-bg);
+    --el-button-hover-border-color: var(--primary-btn-bg);
+    --el-button-hover-text-color: var(--primary-btn-text);
+    --el-button-active-bg-color: var(--primary-btn-active-bg);
+    --el-button-active-border-color: var(--primary-btn-active-bg);
+    --el-button-active-text-color: var(--primary-btn-text);
+  }
+
+  .el-checkbox {
+    --el-checkbox-checked-bg-color: var(--primary-btn-bg);
+    --el-checkbox-checked-input-border-color: var(--primary-btn-bg);
+  }
+
+  .el-checkbox-button {
+    --el-checkbox-button-checked-bg-color: var(--primary-btn-bg);
+    --el-checkbox-button-checked-border-color: var(--primary-btn-bg);
+    --el-checkbox-button-checked-text-color: var(--primary-btn-text);
+  }
+
+  .el-radio__input.is-checked .el-radio__inner {
+    border-color: var(--primary-btn-bg);
+    background: var(--primary-btn-bg);
+  }
+
+  .el-radio-button {
+    --el-radio-button-checked-bg-color: var(--primary-btn-bg);
+    --el-radio-button-checked-border-color: var(--primary-btn-bg);
+    --el-radio-button-checked-text-color: var(--primary-btn-text);
+  }
+
+  .el-switch {
+    --el-switch-on-color: var(--primary-btn-bg);
+  }
+
+  .el-pagination.is-background {
+    .btn-prev.is-active,
+    .btn-next.is-active,
+    .el-pager li.is-active {
+      background-color: var(--primary-btn-bg);
+      color: var(--primary-btn-text);
+    }
+  }
+
+  .el-date-table td.current:not(.disabled) .el-date-table-cell__text,
+  .el-date-table td.selected .el-date-table-cell__text,
+  .el-date-table td.start-date .el-date-table-cell__text,
+  .el-date-table td.end-date .el-date-table-cell__text,
+  .el-month-table td.current:not(.disabled) .el-date-table-cell__text,
+  .el-month-table td.start-date .el-date-table-cell__text,
+  .el-month-table td.end-date .el-date-table-cell__text,
+  .el-quarter-table td.current:not(.disabled) .el-date-table-cell__text,
+  .el-quarter-table td.start-date .el-date-table-cell__text,
+  .el-quarter-table td.end-date .el-date-table-cell__text,
+  .el-year-table td.current:not(.disabled) .el-date-table-cell__text,
+  .el-year-table td.start-date .el-date-table-cell__text,
+  .el-year-table td.end-date .el-date-table-cell__text {
+    background-color: var(--primary-btn-bg);
+    color: var(--primary-btn-text);
+  }
+
+  .el-tag--dark:not(.el-tag--success):not(.el-tag--warning):not(.el-tag--danger):not(
+      .el-tag--error
+    ):not(.el-tag--info) {
+    --el-tag-bg-color: var(--primary-btn-bg);
+    --el-tag-border-color: var(--primary-btn-bg);
+    --el-tag-hover-color: var(--primary-btn-hover-bg);
+    --el-tag-text-color: var(--primary-btn-text);
+  }
+
+  .el-segmented {
+    --el-segmented-item-selected-bg-color: var(--primary-btn-bg);
+    --el-segmented-item-selected-color: var(--primary-btn-text);
   }
 }
 
@@ -146,15 +268,30 @@
   --el-checkbox-input-border: 1px solid var(--line-strong);
 }
 
-/* 弹窗与确认框圆角及浮层阴影 */
+/* 弹窗与确认框圆角、第 4 级浮层表面、阴影及克制入场动效（仅作用弹窗本体，不碰祖先节点、遮罩零 backdrop-filter） */
 .el-dialog {
+  --el-dialog-bg-color: var(--bg-overlay);
   --el-dialog-border-radius: var(--radius-dialog) !important;
   border-radius: var(--radius-dialog) !important;
   box-shadow: var(--shadow-3) !important;
   border: 1px solid var(--line);
 }
 
+.dialog-fade-enter-active .el-overlay-dialog,
+.dialog-fade-leave-active .el-overlay-dialog {
+  animation: none;
+}
+
+.dialog-fade-enter-active .el-dialog {
+  animation: oa-scale-in var(--motion-base) var(--ease-out) both;
+}
+
+.dialog-fade-leave-active .el-dialog {
+  animation: oa-scale-out var(--motion-base) var(--ease-out) both;
+}
+
 .el-message-box {
+  background-color: var(--bg-overlay);
   --el-messagebox-border-radius: var(--radius-dialog) !important;
   border-radius: var(--radius-dialog) !important;
   box-shadow: var(--shadow-3) !important;
@@ -205,4 +342,18 @@ html[data-theme='dark'] .el-popper.is-dark {
     background: var(--toast-bg);
     border-color: var(--line-strong);
   }
+}
+
+/* P0-7：星夜深色下 el-empty 默认插画填充改走深海军蓝阶梯令牌，消除浅色大白纸箱 */
+html[data-theme='dark'] .el-empty {
+  --el-empty-fill-color-0: var(--empty-fill-0);
+  --el-empty-fill-color-1: var(--empty-fill-1);
+  --el-empty-fill-color-2: var(--empty-fill-2);
+  --el-empty-fill-color-3: var(--empty-fill-3);
+  --el-empty-fill-color-4: var(--empty-fill-4);
+  --el-empty-fill-color-5: var(--empty-fill-5);
+  --el-empty-fill-color-6: var(--empty-fill-6);
+  --el-empty-fill-color-7: var(--empty-fill-7);
+  --el-empty-fill-color-8: var(--empty-fill-8);
+  --el-empty-fill-color-9: var(--empty-fill-9);
 }

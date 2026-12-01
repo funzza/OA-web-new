@@ -8,7 +8,8 @@ import {
   unmountWatermark,
   WATERMARK_CELL_HEIGHT,
   WATERMARK_CELL_WIDTH,
-  WATERMARK_CONTAINER_ID
+  WATERMARK_CONTAINER_ID,
+  WATERMARK_ROTATE_DEG
 } from '@/core/watermark'
 import { installCanvas2dContextMock, type Canvas2dMockHandle } from '../../helpers'
 
@@ -17,7 +18,7 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
 
   beforeEach(() => {
     unmountWatermark()
-    document.documentElement.style.setProperty('--watermark-color', 'rgba(150, 160, 175, 0.1)')
+    document.documentElement.style.setProperty('--watermark-color', 'rgba(140, 152, 172, 0.045)')
     canvasEnv = installCanvas2dContextMock()
   })
 
@@ -85,7 +86,7 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
 
   it('Canvas 绘制颜色从 CSS 设计令牌动态读取，保持 .ts 零硬编码色值', () => {
     const color = getWatermarkStyleColor()
-    expect(color).toBe('rgba(150, 160, 175, 0.1)')
+    expect(color).toBe('rgba(140, 152, 172, 0.045)')
   })
 
   it('防篡改：DOM 节点被外部误删时能自动恢复', async () => {
@@ -104,10 +105,18 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
     expect(recovered).not.toBeNull()
     expect(getCurrentWatermarkText()).toBe('防篡改用户')
   })
-  describe('D23 水印只铺内容区并降低密度', () => {
-    it('单元格尺寸大于旧版 230×100，密度更低', () => {
-      expect(WATERMARK_CELL_WIDTH).toBeGreaterThan(230)
-      expect(WATERMARK_CELL_HEIGHT).toBeGreaterThan(100)
+  describe('D23 / D28 方案 A：保留顶层防泄密追溯并大幅减噪（不低于 380×210 / -18deg）', () => {
+    it('单元格尺寸不低于旧版 380×210（密度更低）且倾斜角为 -18deg，画布居中旋转绘制防裁切', () => {
+      expect(WATERMARK_CELL_WIDTH).toBeGreaterThanOrEqual(380)
+      expect(WATERMARK_CELL_HEIGHT).toBeGreaterThanOrEqual(210)
+      expect(WATERMARK_ROTATE_DEG).toBe(-18)
+
+      canvasEnv.rotateSpy.mockClear()
+      canvasEnv.fillTextSpy.mockClear()
+      mountWatermark('张三(工程部)')
+
+      expect(canvasEnv.rotateSpy).toHaveBeenCalledWith((-18 * Math.PI) / 180)
+      expect(canvasEnv.fillTextSpy).toHaveBeenCalledWith('张三(工程部)', 0, 0)
     })
 
     it('指定容器时水印挂在容器内（而非 body），位于容器首位且 sticky 贴住视口', () => {
@@ -226,12 +235,12 @@ describe('单例幂等水印控制器验证 (watermark.spec.ts)', () => {
       fillStyles.length = 0
 
       mountWatermark('换肤用户')
-      expect(fillStyles).toEqual(['rgba(150, 160, 175, 0.1)'])
+      expect(fillStyles).toEqual(['rgba(140, 152, 172, 0.045)'])
 
       // 显式调用 refreshWatermark 按新令牌重绘
-      document.documentElement.style.setProperty('--watermark-color', 'rgba(200, 215, 240, 0.08)')
+      document.documentElement.style.setProperty('--watermark-color', 'rgba(200, 215, 240, 0.055)')
       refreshWatermark()
-      expect(fillStyles[fillStyles.length - 1]).toBe('rgba(200, 215, 240, 0.08)')
+      expect(fillStyles[fillStyles.length - 1]).toBe('rgba(200, 215, 240, 0.055)')
 
       // 切换 html[data-theme] 自动触发 MutationObserver 重绘
       document.documentElement.style.setProperty('--watermark-color', 'rgba(180, 195, 220, 0.12)')

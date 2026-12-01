@@ -7,11 +7,12 @@
 export const WATERMARK_CONTAINER_ID = 'oa-watermark-container'
 
 /**
- * 水印单元格尺寸（D23：旧版为 230×100，此处加大以降低密度）
- * 文字仍为用户名，单元格越大重复越稀疏
+ * 水印单元格尺寸与倾斜角（D23 / D28 方案 A：保留顶层追溯，放宽单元格至 400×240、旋转 -18deg 显著减噪）
+ * 文字仍为用户名，单元格越大重复越稀疏（严格低于旧版 380×210 密度）
  */
-export const WATERMARK_CELL_WIDTH = 380
-export const WATERMARK_CELL_HEIGHT = 210
+export const WATERMARK_CELL_WIDTH = 400
+export const WATERMARK_CELL_HEIGHT = 240
+export const WATERMARK_ROTATE_DEG = -18
 
 /** 挂载选项（D23：水印只铺内容区，侧栏与顶栏不铺） */
 export interface WatermarkMountOptions {
@@ -69,15 +70,16 @@ function createWatermarkPattern(text: string): string {
   const ctx = canvas.getContext('2d')
   if (!ctx) return ''
 
-  ctx.rotate((12 * Math.PI) / 180)
-  ctx.font = '16px Vedana, sans-serif'
+  ctx.translate(canvas.width / 2, canvas.height / 2)
+  ctx.rotate((WATERMARK_ROTATE_DEG * Math.PI) / 180)
+  ctx.font = '15px "Microsoft YaHei", "PingFang SC", sans-serif'
   const color = getWatermarkStyleColor()
   if (color) {
     ctx.fillStyle = color
   }
-  ctx.textAlign = 'left'
+  ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(text, canvas.width / 8, canvas.height / 2)
+  ctx.fillText(text, 0, 0)
 
   return canvas.toDataURL('image/png')
 }

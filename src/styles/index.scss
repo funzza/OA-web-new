@@ -96,6 +96,17 @@ a {
   }
 }
 
+@keyframes oa-scale-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 @keyframes oa-shake {
   10%,
   90% {
@@ -145,11 +156,11 @@ a {
  * 它们会让祖先成为 position: fixed 的包含块，过渡期间流程页吸底操作栏 .form-actionbar 会锚定到路由内容底部
  *（整页高度处）而非视口底部，动画结束后再瞬间跳回，且 375px 下元素级越界断言会被瞬态命中。 */
 .oa-page-enter-active {
-  transition: opacity var(--motion-slow) var(--ease-out);
+  transition: opacity var(--motion-page) var(--ease-out);
 }
 
 .oa-page-leave-active {
-  transition: opacity var(--motion-base) var(--ease-standard);
+  transition: opacity 0ms;
 }
 
 .oa-page-enter-from {

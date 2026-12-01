@@ -12,6 +12,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
 import ElementPlus from 'element-plus'
 import OaChart from '@/components/charts/OaChart.vue'
+import { applyChartThemeDefaults, type ChartThemeTokens } from '@/components/charts/chartPalette'
 import { buildBarOption } from '@/components/charts/chartPresets'
 import { DARK_THEME, DEFAULT_THEME, useSettingStore } from '@/stores/setting'
 import { swStorage } from '@/core/storage'
@@ -30,6 +31,7 @@ const LIGHT_TOKENS: Record<string, string> = {
   '--line-strong': '#d2dbe8',
   '--line-soft': '#edf1f7',
   '--text-2': '#3a4a63',
+  '--icon-tertiary': '#7d8da6',
   '--card': '#ffffff',
   '--line': '#e3e9f2',
   '--text': '#14213a',
@@ -47,14 +49,15 @@ const DARK_TOKENS: Record<string, string> = {
   '--chart-color-7': '#f472b6',
   '--chart-color-8': '#94a3b8',
   '--muted': '#8495b3',
-  '--line-strong': '#374a6b',
-  '--line-soft': '#212e45',
+  '--line-strong': '#354a6e',
+  '--line-soft': '#1d2b44',
   '--text-2': '#b8c6de',
-  '--card': '#162033',
-  '--line': '#283650',
+  '--icon-tertiary': '#7b8aa5',
+  '--card': '#162238',
+  '--line': '#24344f',
   '--text': '#e6eefc',
-  '--mask-bg': 'rgba(15, 23, 38, 0.86)',
-  '--blue': '#4d8eff'
+  '--mask-bg': 'rgba(11, 18, 32, 0.86)',
+  '--blue': '#60a5fa'
 }
 
 type SafeTooltipFormatter = (params: unknown) => string
@@ -159,22 +162,27 @@ describe('T-0084 OaChart 双主题切换重绘与 escapeHtml 安全 Tooltip 零�
       ],
       xAxis: {
         axisLabel: { color: '#8495b3' },
-        axisLine: { lineStyle: { color: '#374a6b' } },
-        splitLine: { lineStyle: { color: '#212e45' } }
+        axisLine: { lineStyle: { color: '#354a6e' } },
+        splitLine: { lineStyle: { color: '#1d2b44' } }
       },
-      legend: { textStyle: { color: '#b8c6de' } },
+      legend: {
+        textStyle: { color: '#b8c6de' },
+        pageTextStyle: { color: '#b8c6de' },
+        pageIconColor: '#b8c6de',
+        pageIconInactiveColor: '#7b8aa5'
+      },
       tooltip: {
-        backgroundColor: '#162033',
-        borderColor: '#283650',
+        backgroundColor: '#162238',
+        borderColor: '#24344f',
         textStyle: { color: '#e6eefc' }
       }
     })
     expect(showLoadingSpy).toHaveBeenLastCalledWith(
       'default',
       expect.objectContaining({
-        color: '#4d8eff',
+        color: '#60a5fa',
         textColor: '#b8c6de',
-        maskColor: 'rgba(15, 23, 38, 0.86)'
+        maskColor: 'rgba(11, 18, 32, 0.86)'
       })
     )
 
@@ -219,6 +227,12 @@ describe('T-0084 OaChart 双主题切换重绘与 escapeHtml 安全 Tooltip 零�
         backgroundColor: '#ffffff',
         borderColor: '#e3e9f2',
         textStyle: { color: '#14213a' }
+      },
+      legend: {
+        textStyle: { color: '#3a4a63' },
+        pageTextStyle: { color: '#3a4a63' },
+        pageIconColor: '#3a4a63',
+        pageIconInactiveColor: '#7d8da6'
       }
     })
     expect(showLoadingSpy).toHaveBeenLastCalledWith(
@@ -231,5 +245,54 @@ describe('T-0084 OaChart 双主题切换重绘与 escapeHtml 安全 Tooltip 零�
     )
 
     wrapper.unmount()
+  })
+
+  it('P0-7 滚动图例 pageTextStyle / pageIconColor / pageIconInactiveColor 跟随主题令牌且业务覆盖优先', () => {
+    const darkThemeTokens: ChartThemeTokens = {
+      axisLabelColor: '#8495b3',
+      axisLineColor: '#354a6e',
+      splitLineColor: '#1d2b44',
+      legendTextColor: '#b8c6de',
+      legendPageIconColor: '#b8c6de',
+      legendPageIconInactiveColor: '#7b8aa5',
+      tooltipBgColor: '#162238',
+      tooltipBorderColor: '#24344f',
+      tooltipTextColor: '#e6eefc',
+      loadingMaskColor: 'rgba(11, 18, 32, 0.86)',
+      loadingSpinnerColor: '#60a5fa',
+      isDark: true
+    }
+
+    const input = {
+      legend: [
+        { type: 'scroll' as const, orient: 'vertical' as const },
+        {
+          type: 'scroll' as const,
+          pageTextStyle: { color: '#ffffff', fontSize: 12 },
+          pageIconColor: '#2563eb',
+          pageIconInactiveColor: '#60a5fa'
+        }
+      ]
+    }
+    const merged = applyChartThemeDefaults(input, [], darkThemeTokens)
+    expect(merged.legend).toEqual([
+      {
+        type: 'scroll',
+        orient: 'vertical',
+        textStyle: { color: '#b8c6de' },
+        pageTextStyle: { color: '#b8c6de' },
+        pageIconColor: '#b8c6de',
+        pageIconInactiveColor: '#7b8aa5'
+      },
+      {
+        type: 'scroll',
+        textStyle: { color: '#b8c6de' },
+        pageTextStyle: { color: '#ffffff', fontSize: 12 },
+        pageIconColor: '#2563eb',
+        pageIconInactiveColor: '#60a5fa'
+      }
+    ])
+    // 入参保持不可变
+    expect(input.legend[0]).toEqual({ type: 'scroll', orient: 'vertical' })
   })
 })

@@ -194,6 +194,7 @@ describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换�
     ['--line-strong', '#d2dbe8'],
     ['--line-soft', '#edf1f7'],
     ['--text-2', '#3a4a63'],
+    ['--icon-tertiary', '#7d8da6'],
     ['--card', '#ffffff'],
     ['--line', '#e3e9f2'],
     ['--text', '#14213a'],
@@ -223,6 +224,8 @@ describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换�
       axisLineColor: '#d2dbe8',
       splitLineColor: '#edf1f7',
       legendTextColor: '#3a4a63',
+      legendPageIconColor: '#3a4a63',
+      legendPageIconInactiveColor: '#7d8da6',
       tooltipBgColor: '#ffffff',
       tooltipBorderColor: '#e3e9f2',
       tooltipTextColor: '#14213a',
@@ -253,7 +256,12 @@ describe('W3-Theme-Prep OaChart：主题令牌注入、业务覆盖优先与换�
       axisLine: { lineStyle: { color: '#d2dbe8' } },
       splitLine: { lineStyle: { color: '#edf1f7' } }
     })
-    expect(merged.legend).toMatchObject({ textStyle: { color: '#3a4a63' } })
+    expect(merged.legend).toMatchObject({
+      textStyle: { color: '#3a4a63' },
+      pageTextStyle: { color: '#3a4a63' },
+      pageIconColor: '#3a4a63',
+      pageIconInactiveColor: '#7d8da6'
+    })
     // 业务显式传入的 tooltip.backgroundColor 必须优先
     expect(merged.tooltip).toMatchObject({
       backgroundColor: '#102030',

@@ -31,6 +31,10 @@ export interface ChartThemeTokens {
   splitLineColor: string
   /** 图例文字与加载文案色（--text-2） */
   legendTextColor: string
+  /** 滚动图例翻页按钮激活色（--text-2，缺省回退 legendTextColor） */
+  legendPageIconColor?: string
+  /** 滚动图例翻页按钮禁用色（--icon-tertiary，深色高可见度次级图标色） */
+  legendPageIconInactiveColor?: string
   /** Tooltip 浮层背景色（--card） */
   tooltipBgColor: string
   /** Tooltip 浮层边框色（--line） */
@@ -57,6 +61,8 @@ const EMPTY_THEME_TOKENS: ChartThemeTokens = {
   axisLineColor: '',
   splitLineColor: '',
   legendTextColor: '',
+  legendPageIconColor: '',
+  legendPageIconInactiveColor: '',
   tooltipBgColor: '',
   tooltipBorderColor: '',
   tooltipTextColor: '',
@@ -97,11 +103,14 @@ export function readChartThemeTokens(): ChartThemeTokens {
     return { ...EMPTY_THEME_TOKENS }
   }
   const styles = window.getComputedStyle(document.documentElement)
+  const legendTextColor = readCssToken(styles, '--text-2')
   return {
     axisLabelColor: readCssToken(styles, '--muted'),
     axisLineColor: readCssToken(styles, '--line-strong'),
     splitLineColor: readCssToken(styles, '--line-soft'),
-    legendTextColor: readCssToken(styles, '--text-2'),
+    legendTextColor,
+    legendPageIconColor: legendTextColor,
+    legendPageIconInactiveColor: readCssToken(styles, '--icon-tertiary'),
     tooltipBgColor: readCssToken(styles, '--card'),
     tooltipBorderColor: readCssToken(styles, '--line'),
     tooltipTextColor: readCssToken(styles, '--text'),
@@ -172,16 +181,36 @@ function applyTooltipTheme(
   return next
 }
 
+type PickScrollableLegend<T> = T extends object
+  ? 'pageIconColor' extends keyof T
+    ? T
+    : never
+  : never
+
+type ScrollableLegendComponentOption = PickScrollableLegend<LegendComponentOption>
+
 function applyLegendTheme(
   legend: LegendComponentOption,
   tokens: ChartThemeTokens
 ): LegendComponentOption {
-  const next: LegendComponentOption = { ...legend }
+  const next: ScrollableLegendComponentOption = { ...legend }
   if (tokens.legendTextColor) {
     next.textStyle = {
       color: tokens.legendTextColor,
       ...(next.textStyle ?? {})
     }
+    next.pageTextStyle = {
+      color: tokens.legendTextColor,
+      ...(next.pageTextStyle ?? {})
+    }
+  }
+  const activePageIconColor = tokens.legendPageIconColor || tokens.legendTextColor
+  if (activePageIconColor && next.pageIconColor === undefined) {
+    next.pageIconColor = activePageIconColor
+  }
+  const inactivePageIconColor = tokens.legendPageIconInactiveColor || tokens.axisLabelColor
+  if (inactivePageIconColor && next.pageIconInactiveColor === undefined) {
+    next.pageIconInactiveColor = inactivePageIconColor
   }
   return next
 }

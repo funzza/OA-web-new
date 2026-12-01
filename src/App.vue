@@ -3,7 +3,7 @@ import { zhCn } from '@/app/plugins'
 </script>
 
 <template>
-  <el-config-provider :locale="zhCn">
+  <el-config-provider :locale="zhCn" :message="{ offset: 72 }">
     <router-view />
   </el-config-provider>
 </template>
