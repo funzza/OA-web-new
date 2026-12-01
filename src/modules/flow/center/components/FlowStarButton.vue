@@ -49,10 +49,10 @@ const emit = defineEmits<{
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-button);
   background: var(--surface-2);
-  color: var(--muted);
+  color: var(--icon-tertiary);
   line-height: 1;
   display: inline-grid;
   place-items: center;

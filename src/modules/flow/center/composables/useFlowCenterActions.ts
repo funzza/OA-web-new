@@ -59,6 +59,7 @@ export function useFlowCenterActions(ctx: UseFlowCenterActionsContext) {
   }
 
   function checkedUrgeChange(row: FlowTaskItem): void {
+    if (!canUrgeRow(row)) return
     const wfInstId = row.wfInstId
     if (wfInstId === undefined || wfInstId === null) return
     const index = ctx.wfInstIds.value.indexOf(wfInstId)
@@ -80,6 +81,22 @@ export function useFlowCenterActions(ctx: UseFlowCenterActionsContext) {
   function isUrgeChecked(wfInstId?: number | string): boolean {
     if (wfInstId === undefined || wfInstId === null) return false
     return ctx.wfInstIds.value.includes(wfInstId)
+  }
+
+  function toggleSelectAllUrge(checked: boolean): void {
+    if (!checked) {
+      ctx.wfInstIds.value = []
+      ctx.insturgeTaskParam.urgeMsgs = []
+      return
+    }
+    const eligibleRows = (ctx.flowPage.value.list || []).filter(
+      (row) => canUrgeRow(row) && row.wfInstId !== undefined && row.wfInstId !== null
+    )
+    ctx.wfInstIds.value = eligibleRows.map((row) => row.wfInstId as number | string)
+    ctx.insturgeTaskParam.urgeMsgs = eligibleRows.map((row) => ({
+      ...row,
+      toUserId: row.userId
+    }))
   }
 
   function canUrgeRow(row: FlowTaskItem): boolean {
@@ -180,6 +197,7 @@ export function useFlowCenterActions(ctx: UseFlowCenterActionsContext) {
     toggleSelectAllTasks,
     checkedUrgeChange,
     isUrgeChecked,
+    toggleSelectAllUrge,
     canUrgeRow,
     onBatchTask,
     openUrgeDialog,

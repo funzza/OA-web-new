@@ -356,9 +356,12 @@ describe('FlowCenterListView.vue 五合一列表与批量操作', () => {
     })
     await flushPromises()
 
-    // 仅第一行渲染勾选框
+    // 三行均渲染勾选框：仅第一行可勾选，后两行（已归档/处理人为本人）呈禁用态
     const rowCheckboxes = wrapper.findAll('.flow-table tbody .el-checkbox__input input')
-    expect(rowCheckboxes.length).toBe(1)
+    expect(rowCheckboxes.length).toBe(3)
+    expect((rowCheckboxes[0].element as HTMLInputElement).disabled).toBe(false)
+    expect((rowCheckboxes[1].element as HTMLInputElement).disabled).toBe(true)
+    expect((rowCheckboxes[2].element as HTMLInputElement).disabled).toBe(true)
     await rowCheckboxes[0].trigger('change')
     await flushPromises()
 

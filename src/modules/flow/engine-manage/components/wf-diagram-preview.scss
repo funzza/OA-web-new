@@ -1,0 +1,163 @@
+/* 流程模板图只读查看组件样式表（D28 / P0-4） */
+
+.wf-diagram-preview {
+  width: 100%;
+}
+
+.preview-header {
+  padding: 8px 4px 12px;
+}
+
+.preview-caption {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.preview-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background-color: var(--bg);
+  font-size: var(--font-size-small);
+  color: var(--text);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.legend-passed {
+  background: var(--flow-node-passed);
+}
+
+.legend-current {
+  background: var(--flow-node-current);
+}
+
+.legend-wait {
+  background: var(--flow-node-wait);
+}
+
+.preview-canvas-wrap {
+  position: relative;
+}
+
+.preview-controls {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--card);
+  box-shadow: var(--shadow-base);
+}
+
+.preview-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-size-mini);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    background: var(--surface-2);
+    color: var(--blue);
+  }
+
+  &:disabled {
+    color: var(--text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+.preview-zoom-label {
+  min-width: 38px;
+  text-align: center;
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.preview-canvas-scroll {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  background-color: var(--surface-2);
+}
+
+.preview-canvas {
+  display: block;
+}
+
+.preview-grid-dot {
+  fill: var(--line-strong);
+  opacity: 0.55;
+}
+
+.preview-link-line {
+  stroke: var(--flow-edge-stroke);
+  stroke-width: 1.5;
+}
+
+.preview-link-arrow {
+  fill: var(--flow-edge-stroke);
+}
+
+.preview-link-text {
+  fill: var(--flow-edge-text);
+  font-size: var(--font-size-mini);
+  text-anchor: middle;
+}
+
+.preview-node-shape {
+  stroke: var(--flow-node-stroke);
+  stroke-width: 1;
+}
+
+.preview-node-text {
+  font-size: var(--font-size-mini);
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.preview-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.preview-empty-text {
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--muted);
+}

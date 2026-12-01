@@ -45,7 +45,10 @@ import {
   NODE_DIAMOND_RX,
   NODE_DIAMOND_RY,
   NODE_RECT_HEIGHT,
+  NODE_RECT_MAX_WIDTH,
+  NODE_RECT_MIN_WIDTH,
   NODE_RECT_WIDTH,
+  formatNodeDisplayText,
   getDefaultNodeLoc,
   getLinkEndpoints,
   getLinkRenderGeometry,
@@ -53,19 +56,40 @@ import {
   getNodeBorderPoint,
   getNodeCenter,
   getNodeFillVar,
+  getNodeHalfSize,
+  getNodeRectWidth,
   getNodeShapePath,
   getNodeTextAttr,
+  type DiagramHalfSize,
   type DiagramPoint
 } from './wfDiagramGeometry'
+import {
+  DIAGRAM_ZOOM_MAX,
+  DIAGRAM_ZOOM_MIN,
+  DIAGRAM_ZOOM_STEP,
+  clampDiagramZoom,
+  computeAutoLayoutLocs,
+  computeDiagramBounds,
+  type DiagramViewportBounds
+} from './wfDiagramLayout'
 
 export {
   DIAGRAM_CANVAS_HEIGHT,
   DIAGRAM_CANVAS_WIDTH,
+  DIAGRAM_ZOOM_MAX,
+  DIAGRAM_ZOOM_MIN,
+  DIAGRAM_ZOOM_STEP,
   NODE_CIRCLE_RADIUS,
   NODE_DIAMOND_RX,
   NODE_DIAMOND_RY,
   NODE_RECT_HEIGHT,
+  NODE_RECT_MAX_WIDTH,
+  NODE_RECT_MIN_WIDTH,
   NODE_RECT_WIDTH,
+  clampDiagramZoom,
+  computeAutoLayoutLocs,
+  computeDiagramBounds,
+  formatNodeDisplayText,
   getDefaultNodeLoc,
   getLinkEndpoints,
   getLinkRenderGeometry,
@@ -73,9 +97,13 @@ export {
   getNodeBorderPoint,
   getNodeCenter,
   getNodeFillVar,
+  getNodeHalfSize,
+  getNodeRectWidth,
   getNodeShapePath,
   getNodeTextAttr,
-  type DiagramPoint
+  type DiagramHalfSize,
+  type DiagramPoint,
+  type DiagramViewportBounds
 }
 
 /** 拖拽状态（鼠标事件，兼容性好且可在 jsdom 下单测；x/y 为节点原始 loc） */
@@ -85,6 +113,7 @@ let dragState: {
   startY: number
   x: number
   y: number
+  scale: number
 } | null = null
 
 /**
@@ -206,8 +235,8 @@ export function useWfDiagram() {
     clearSelection()
   }
 
-  /** 节点按下：选中并启动拖拽 */
-  function handleNodeMouseDown(key: string, event: MouseEvent) {
+  /** 节点按下：选中并启动拖拽（支持当前缩放比换算，默认 1:1） */
+  function handleNodeMouseDown(key: string, event: MouseEvent, scale = 1) {
     if (linking.value) return handleLinkEndpointClick(key)
     const node = findNode(key)
     if (!node) return
@@ -220,7 +249,8 @@ export function useWfDiagram() {
       startX: Number(event.clientX) || 0,
       startY: Number(event.clientY) || 0,
       x,
-      y
+      y,
+      scale: Number.isFinite(scale) && scale > 0 ? scale : 1
     }
     window.addEventListener('mousemove', onDragMove)
     window.addEventListener('mouseup', onDragEnd)
@@ -230,8 +260,8 @@ export function useWfDiagram() {
     if (!dragState) return
     const node = findNode(dragState.key)
     if (!node) return
-    const offsetX = (Number(event.clientX) || 0) - dragState.startX
-    const offsetY = (Number(event.clientY) || 0) - dragState.startY
+    const offsetX = ((Number(event.clientX) || 0) - dragState.startX) / dragState.scale
+    const offsetY = ((Number(event.clientY) || 0) - dragState.startY) / dragState.scale
     const x = Math.max(0, dragState.x + offsetX)
     const y = Math.max(0, dragState.y + offsetY)
     node.loc = formatNodeLoc(x, y)
@@ -326,6 +356,23 @@ export function useWfDiagram() {
     clearSelection()
   }
 
+  /** 非破坏性一键整理布局：仅更新当前画布内存坐标，不自动发起保存请求 */
+  function autoLayout(): boolean {
+    if (nodes.value.length === 0) {
+      ElMessage.warning('当前画布暂无可整理的节点。')
+      return false
+    }
+    const nextLocs = computeAutoLayoutLocs(nodes.value, links.value)
+    for (const node of nodes.value) {
+      const nextLoc = nextLocs.get(String(node.key))
+      if (nextLoc) {
+        node.loc = nextLoc
+      }
+    }
+    ElMessage.success('已按流程走向整理布局，点击「保存流程设计图」后生效。')
+    return true
+  }
+
   /** 重置画布数据与选中态 */
   function resetDiagram() {
     nodes.value = []
@@ -411,6 +458,7 @@ export function useWfDiagram() {
     handleCanvasClick,
     toggleLinking,
     removeSelected,
+    autoLayout,
     createLink,
     handleTacheSelected,
     closeTacheSelector,

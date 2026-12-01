@@ -109,8 +109,59 @@
 
 .category-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 10px 12px;
+}
+
+/* ================= 2.5 首次进入就地标星轻提示气泡 ================= */
+.hall-star-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--text-2);
+  font-size: var(--font-size-caption);
+  line-height: 1.45;
+}
+
+.star-tip-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--star);
+}
+
+.star-tip-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.star-tip-close-btn {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid var(--warn-line);
+  background: var(--card);
+  color: var(--warn-dark-2);
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--warn-dark-2);
+    background: var(--warn-light-8);
+    color: var(--warn-dark-2);
+  }
 }
 
 /* ================= 3. 舒展独立宽卡（名称与简述 100% 零缩略） ================= */
@@ -122,22 +173,20 @@
 
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 12px 14px;
   border-radius: var(--radius-tile);
   border: 1px solid var(--line);
   background: var(--card);
   box-shadow: var(--shadow-base);
   cursor: pointer;
   transition:
-    transform var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 
   &:hover,
   &:focus-visible {
     outline: none;
-    transform: translateY(-1px);
     border-color: var(--blue-light-7);
     box-shadow: var(--shadow-2);
 
@@ -338,6 +387,13 @@
 }
 
 /* ================= 6. 响应式断点 ================= */
+@media (min-width: 1360px) {
+  .category-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+}
+
 @media (width < 1024px) {
   .hall-workbench {
     display: block;

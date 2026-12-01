@@ -1,0 +1,256 @@
+/* 交互式流程图设计器样式表（D28 / P0-4：调色板 152px 防折行、白底显色防分支隐身、点阵画布与右上角缩放控制条） */
+
+.designer-header,
+.designer-body {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background-color: var(--card);
+}
+
+.designer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+
+.designer-caption {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.designer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.designer-body {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+}
+
+.designer-palette {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 152px;
+  gap: 8px;
+}
+
+.palette-title {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--font-size-small);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    border-color: var(--blue);
+    background: var(--blue-pale);
+    color: var(--blue);
+  }
+}
+
+.palette-swatch {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--flow-node-wait);
+
+  &.is-circle {
+    border-radius: 50%;
+  }
+
+  &.is-diamond {
+    width: 10px;
+    height: 10px;
+    margin: 0 1px;
+    border-radius: 1px;
+    transform: rotate(45deg);
+  }
+}
+
+.palette-hint,
+.palette-linking {
+  margin: 0;
+  font-size: var(--font-size-mini);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.palette-linking {
+  color: var(--blue);
+}
+
+.designer-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.canvas-controls {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--card);
+  box-shadow: var(--shadow-base);
+}
+
+.canvas-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-size-mini);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+
+  &:hover:not(:disabled),
+  &:focus-visible:not(:disabled) {
+    outline: none;
+    border-color: var(--line-strong);
+    background: var(--surface-2);
+    color: var(--blue);
+  }
+
+  &:disabled {
+    color: var(--text-disabled);
+    cursor: not-allowed;
+  }
+}
+
+.canvas-zoom-label {
+  min-width: 40px;
+  text-align: center;
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  color: var(--text-2);
+  user-select: none;
+}
+
+.canvas-ctrl-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--line);
+}
+
+.designer-canvas-scroll {
+  width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--surface-2);
+}
+
+.designer-canvas {
+  display: block;
+}
+
+.canvas-grid-dot {
+  fill: var(--line-strong);
+  opacity: 0.55;
+}
+
+.wf-node {
+  cursor: pointer;
+
+  .wf-node-shape {
+    stroke: var(--flow-node-stroke);
+    stroke-width: 1;
+  }
+
+  .wf-node-text {
+    font-size: var(--font-size-mini);
+    text-anchor: middle;
+    dominant-baseline: middle;
+    user-select: none;
+  }
+
+  &.is-selected .wf-node-shape {
+    stroke: var(--blue);
+    stroke-width: 2;
+  }
+
+  &.is-link-source .wf-node-shape {
+    stroke: var(--blue);
+    stroke-dasharray: 4 2;
+  }
+}
+
+.wf-link-line {
+  stroke: var(--flow-edge-stroke);
+  stroke-width: 1.5;
+}
+
+.wf-link-arrow {
+  fill: var(--flow-edge-stroke);
+}
+
+.wf-link-hit {
+  stroke: transparent;
+  stroke-width: 10;
+  cursor: pointer;
+}
+
+.wf-link-text {
+  fill: var(--flow-edge-text);
+  font-size: var(--font-size-mini);
+  text-anchor: middle;
+  user-select: none;
+}
+
+.wf-link.is-selected .wf-link-line {
+  stroke: var(--blue);
+  stroke-width: 2.5;
+}
+
+.wf-link.is-selected .wf-link-arrow {
+  fill: var(--blue);
+}

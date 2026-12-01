@@ -47,6 +47,7 @@ export function useFlowCenterList() {
   } = useFlowCenterCache()
 
   const loading = ref<boolean>(false)
+  const loadError = ref<string | boolean>(false)
   const currentType = ref<FlowCenterType>(resolveFlowCenterType(route.path, route.query.type))
 
   const param = reactive<FlowCenterQueryParams>({
@@ -118,6 +119,7 @@ export function useFlowCenterList() {
         insturgeTaskParam.content = ''
         toPage.value = ''
         showAdvanced.value = false
+        loadError.value = false
 
         const cachedParam = getFlowPageQueryCache(targetType)
         Object.assign(param, DEFAULT_FLOW_QUERY_PARAM, cachedParam)
@@ -129,6 +131,7 @@ export function useFlowCenterList() {
 
   async function getList(): Promise<void> {
     loading.value = true
+    loadError.value = false
     saveFlowPageQueryParams(param, currentType.value)
 
     try {
@@ -148,8 +151,9 @@ export function useFlowCenterList() {
 
       flowPage.value = res || { list: [], total: 0 }
       updateFlowPageDataCache(flowPage.value, currentType.value)
-    } catch {
-      // 异常提示已由 http 拦截器统一处理
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message.trim() : ''
+      loadError.value = msg || '加载流程列表失败，请稍后重试'
     } finally {
       loading.value = false
     }
@@ -242,6 +246,7 @@ export function useFlowCenterList() {
     toggleSelectAllTasks,
     checkedUrgeChange,
     isUrgeChecked,
+    toggleSelectAllUrge,
     canUrgeRow,
     onBatchTask,
     openUrgeDialog,
@@ -273,6 +278,7 @@ export function useFlowCenterList() {
 
   return {
     loading,
+    loadError,
     currentType,
     param,
     updateParam,
@@ -302,6 +308,7 @@ export function useFlowCenterList() {
     toggleSelectAllTasks,
     checkedUrgeChange,
     isUrgeChecked,
+    toggleSelectAllUrge,
     canUrgeRow,
     onBatchTask,
     openUrgeDialog,

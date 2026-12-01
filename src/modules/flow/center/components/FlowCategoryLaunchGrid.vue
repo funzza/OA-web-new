@@ -16,6 +16,7 @@ import {
   type HallWorkflowRaw
 } from '../utils/flowHallPure'
 import { useFlowLaunchFilter } from '../composables/useFlowLaunchFilter'
+import { useFlowHallStarTip } from '../composables/useFlowHallStarTip'
 
 const props = withDefaults(
   defineProps<{
@@ -78,6 +79,22 @@ const recentOnlyCount = computed(
   () =>
     filter.personalCommonWorkflows.value.filter((i) => !i.isFavorite && i.recentCount > 0).length
 )
+
+const starTip = useFlowHallStarTip({
+  getUserId: () => props.userId,
+  getIsMod: () => props.isMod,
+  getLoading: () => props.loading,
+  getHasWorkflows: () => filter.totalWorkflowCount.value > 0,
+  getHasFavorites: () => favCount.value > 0,
+  getIsAllScope: () => scope.value === 'all'
+})
+
+function handleToggleFavorite(flowId: string) {
+  const starred = filter.toggleFavorite(flowId)
+  if (starred) {
+    starTip.dismiss()
+  }
+}
 
 /** 仅当后端返回非空且不重复流程名/分类名的真实简述时才展示副标题 */
 function getDistinctWfDesc(entry: HallWorkflowEntry): string {
@@ -212,10 +229,28 @@ defineExpose({ focusSearch: filter.focusSearch })
               </button>
               <kbd v-if="filter.isSingleMatch.value" class="search-kbd is-launch-ready">↵ 直达</kbd>
               <kbd v-else-if="trimmedKeyword" class="search-kbd">Esc</kbd>
-              <kbd v-else class="search-kbd">/</kbd>
             </span>
           </div>
         </header>
+
+        <div v-if="starTip.visible.value" class="hall-star-tip" role="note" aria-label="收藏提示">
+          <svg class="star-tip-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="m12 3.2 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.1 6.6 20l1-6.1-4.4-4.3 6.1-.9L12 3.2Z"
+            />
+          </svg>
+          <span class="star-tip-text">
+            点击流程卡片右侧星标，即可收藏到「我的常用」与工作台快捷入口
+          </span>
+          <button
+            type="button"
+            class="star-tip-close-btn"
+            aria-label="关闭收藏提示"
+            @click="starTip.dismiss"
+          >
+            知道了
+          </button>
+        </div>
 
         <div
           v-if="
@@ -239,7 +274,7 @@ defineExpose({ focusSearch: filter.focusSearch })
           v-if="filter.showPinnedCommon.value"
           :workflows="filter.personalCommonWorkflows.value"
           @launch="filter.onLaunch"
-          @toggle-favorite="filter.toggleFavorite"
+          @toggle-favorite="handleToggleFavorite"
           @view-all-common="filter.onSelectType(1)"
         />
 
@@ -308,7 +343,7 @@ defineExpose({ focusSearch: filter.focusSearch })
                   <FlowStarButton
                     :starred="filter.isFavorite(entry.flowId)"
                     size="card"
-                    @toggle="filter.toggleFavorite(entry.flowId)"
+                    @toggle="handleToggleFavorite(entry.flowId)"
                   />
                 </span>
               </div>

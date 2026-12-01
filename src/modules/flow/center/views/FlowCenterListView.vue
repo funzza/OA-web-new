@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * 流程中心五合一列表页（Wave 3：P1-3 & P2-4 视觉与契约精修）
+ * 流程中心五合一列表页（D28 / T-0106：P0-5 列宽、全选/禁用提示、全页签标题搜索与 OaTable 异常态）
  * 承接：/flow/index(1) | /flow/dealed(2) | /flow/waitdeal(3) | /flow/search(4) | /flow/control(5)
  */
 
 import { computed, onMounted } from 'vue'
+import OaTable from '@/components/table/OaTable.vue'
 import FlowCenterFilterBar from '../components/FlowCenterFilterBar.vue'
 import FlowUrgeDialog from '../components/FlowUrgeDialog.vue'
 import { useFlowCenterList } from '../composables/useFlowCenterList'
@@ -17,6 +18,7 @@ import {
 
 const {
   loading,
+  loadError,
   currentType,
   param,
   updateParam,
@@ -29,6 +31,7 @@ const {
   insturgeTaskParam,
   showUrgeDialog,
   init,
+  getList,
   handleIsH,
   onSearch,
   reloadData,
@@ -41,6 +44,7 @@ const {
   toggleSelectAllTasks,
   checkedUrgeChange,
   isUrgeChecked,
+  toggleSelectAllUrge,
   canUrgeRow,
   onBatchTask,
   openUrgeDialog,
@@ -51,6 +55,9 @@ const {
 
 const pageMeta = computed(() => resolveFlowCenterMeta(currentType.value))
 const totalCount = computed<number>(() => Number(flowPage.value.total) || 0)
+const showBatchToolbar = computed<boolean>(
+  () => currentType.value === 3 || currentType.value === 4 || currentType.value === 5
+)
 
 const isAllTasksSelected = computed<boolean>(() => {
   const list = flowPage.value.list || []
@@ -64,8 +71,34 @@ const isTasksIndeterminate = computed<boolean>(() => {
   return count > 0 && count < total
 })
 
+const urgeableRows = computed(() =>
+  (flowPage.value.list || []).filter(
+    (row) => canUrgeRow(row) && row.wfInstId !== undefined && row.wfInstId !== null
+  )
+)
+
+const isAllUrgeSelected = computed<boolean>(() => {
+  if (urgeableRows.value.length === 0) return false
+  return urgeableRows.value.every((row) => isUrgeChecked(row.wfInstId))
+})
+
+const isUrgeIndeterminate = computed<boolean>(() => {
+  const selected = urgeableRows.value.filter((row) => isUrgeChecked(row.wfInstId)).length
+  return selected > 0 && selected < urgeableRows.value.length
+})
+
+const urgeDisabledTooltip = computed<string>(() =>
+  urgeableRows.value.length === 0
+    ? '当前页无可催办流程（已归档或当前处理人为本人）'
+    : '请先勾选未归档且非本人处理的流程'
+)
+
 function handleToggleAllTasks(val: boolean | string | number) {
   toggleSelectAllTasks(Boolean(val))
+}
+
+function handleToggleAllUrge(val: boolean | string | number) {
+  toggleSelectAllUrge(Boolean(val))
 }
 
 onMounted(() => {
@@ -107,19 +140,41 @@ onMounted(() => {
       @export="onOutput"
     />
 
-    <!-- 数据表格卡片容器 -->
-    <div class="table-card card">
-      <!-- 批量操作工具栏（仅在待办、查询、监控时出现） -->
-      <div v-if="currentType === 3 || currentType === 4 || currentType === 5" class="table-toolbar">
+    <!-- 标准 OaTable（含表头 nowrap、异常重试态与分页器） -->
+    <OaTable
+      class="flow-table"
+      :list="flowPage.list || []"
+      :total="totalCount"
+      :loading="loading"
+      :error="loadError"
+      error-title="流程列表加载失败"
+      :error-context-hint="pageMeta.title"
+      :page-no="param.pageNo"
+      :page-size="param.pageSize"
+      row-key="wfInstId"
+      empty-text="暂无相关流程记录"
+      @update:page-no="changeCurrPage"
+      @update:page-size="changePageSize"
+      @retry="getList"
+    >
+      <template v-if="showBatchToolbar" #toolbar-left>
         <template v-if="currentType === 4 || currentType === 5">
-          <el-button
-            type="warning"
-            plain
-            :disabled="wfInstIds.length === 0"
-            @click="openUrgeDialog"
+          <el-tooltip
+            :disabled="wfInstIds.length > 0"
+            :content="urgeDisabledTooltip"
+            placement="top"
           >
-            催办
-          </el-button>
+            <span class="toolbar-btn-tooltip-wrap">
+              <el-button
+                type="warning"
+                plain
+                :disabled="wfInstIds.length === 0"
+                @click="openUrgeDialog"
+              >
+                催办
+              </el-button>
+            </span>
+          </el-tooltip>
           <span v-if="wfInstIds.length > 0" class="selection-hint">
             已选 <strong class="oa-num">{{ wfInstIds.length }}</strong> 项
           </span>
@@ -134,178 +189,163 @@ onMounted(() => {
             已选 <strong class="oa-num">{{ taskIds.length }}</strong> 项待办
           </span>
         </template>
-      </div>
+      </template>
 
-      <!-- 表格内容（列宽适配 1280px 零横向截断，1680px 自适应舒展） -->
-      <div class="table-body">
-        <el-table v-loading="loading" :data="flowPage.list || []" border class="flow-table">
-          <template #empty>
-            <div class="flow-table-empty">
-              <div class="empty-illustration" aria-hidden="true">
-                <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" stroke-width="1.6">
-                  <rect x="8" y="8" width="48" height="36" rx="6" />
-                  <line x1="8" y1="18" x2="56" y2="18" />
-                  <line x1="18" y1="27" x2="36" y2="27" stroke-linecap="round" />
-                  <line x1="18" y1="34" x2="46" y2="34" stroke-linecap="round" />
-                </svg>
-              </div>
-              <span class="empty-title">暂无相关流程记录</span>
-            </div>
-          </template>
+      <!-- 待办事项勾选列 (type = 3) -->
+      <el-table-column v-if="currentType === 3" width="48" align="center" class-name="col-checkbox">
+        <template #header>
+          <el-checkbox
+            :model-value="isAllTasksSelected"
+            :indeterminate="isTasksIndeterminate"
+            aria-label="全选当前页待办"
+            @change="handleToggleAllTasks"
+          />
+        </template>
+        <template #default="{ row }">
+          <el-checkbox
+            :model-value="isTaskChecked(row.taskId)"
+            @click.stop
+            @change="() => checkedTaskChange(row)"
+          />
+        </template>
+      </el-table-column>
 
-          <!-- 待办事项勾选列 (type = 3) -->
-          <el-table-column
-            v-if="currentType === 3"
-            width="42"
-            align="center"
-            class-name="col-checkbox"
+      <!-- 流程查询/监控勾选列 (type = 4 || type = 5) -->
+      <el-table-column
+        v-else-if="currentType === 4 || currentType === 5"
+        width="48"
+        align="center"
+        class-name="col-checkbox"
+      >
+        <template #header>
+          <el-tooltip
+            :disabled="urgeableRows.length > 0"
+            content="当前页暂无可催办的流程"
+            placement="top"
           >
-            <template #header>
+            <span class="checkbox-tooltip-wrap">
               <el-checkbox
-                :model-value="isAllTasksSelected"
-                :indeterminate="isTasksIndeterminate"
-                @change="handleToggleAllTasks"
+                :model-value="isAllUrgeSelected"
+                :indeterminate="isUrgeIndeterminate"
+                :disabled="urgeableRows.length === 0"
+                aria-label="全选当前页可催办流程"
+                @change="handleToggleAllUrge"
               />
-            </template>
-            <template #default="{ row }">
-              <el-checkbox
-                :model-value="isTaskChecked(row.taskId)"
-                @click.stop
-                @change="() => checkedTaskChange(row)"
-              />
-            </template>
-          </el-table-column>
-
-          <!-- 流程查询/监控勾选列 (type = 4 || type = 5) -->
-          <el-table-column
-            v-else-if="currentType === 4 || currentType === 5"
-            width="42"
-            align="center"
-            class-name="col-checkbox"
+            </span>
+          </el-tooltip>
+        </template>
+        <template #default="{ row }">
+          <el-tooltip
+            :disabled="canUrgeRow(row)"
+            content="已归档或当前处理人为本人，无需催办"
+            placement="right"
           >
-            <template #default="{ row }">
+            <span class="checkbox-tooltip-wrap" @click.stop>
               <el-checkbox
-                v-if="canUrgeRow(row)"
                 :model-value="isUrgeChecked(row.wfInstId)"
-                @click.stop
+                :disabled="!canUrgeRow(row)"
                 @change="() => checkedUrgeChange(row)"
               />
-            </template>
-          </el-table-column>
+            </span>
+          </el-tooltip>
+        </template>
+      </el-table-column>
 
-          <!-- 2. entName：归属企业 -->
-          <el-table-column label="归属企业" min-width="78" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span :class="{ 'cell-empty': !row.entName }">{{ formatFlowCell(row.entName) }}</span>
-            </template>
-          </el-table-column>
+      <!-- 2. entName：归属企业 -->
+      <el-table-column label="归属企业" min-width="96" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span :class="{ 'cell-empty': !row.entName }">{{ formatFlowCell(row.entName) }}</span>
+        </template>
+      </el-table-column>
 
-          <!-- 3. wfCateName：流程类型 -->
-          <el-table-column label="流程类型" min-width="84" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span :class="{ 'cell-empty': !row.wfCateName }">
-                {{ formatFlowCell(row.wfCateName) }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 3. wfCateName：流程类型 -->
+      <el-table-column label="流程类型" min-width="96" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span :class="{ 'cell-empty': !row.wfCateName }">
+            {{ formatFlowCell(row.wfCateName) }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 4. wfName：流程名称（纠偏旧前端误显 wfTitle 的重复列缺陷） -->
-          <el-table-column label="流程名称" min-width="96" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span
-                class="flow-name-text"
-                :class="{ 'text-danger': Boolean(row.backFlag) }"
-                :title="
-                  Boolean(row.backFlag) ? '此流程有回退记录' : row.wfName || row.wfTitle || ''
-                "
-              >
-                {{ formatFlowCell(row.wfName || row.wfTitle) }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 4. wfName：流程名称（纠偏旧前端误显 wfTitle 的重复列缺陷） -->
+      <el-table-column label="流程名称" min-width="112" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span
+            class="flow-name-text"
+            :class="{ 'text-danger': Boolean(row.backFlag) }"
+            :title="Boolean(row.backFlag) ? '此流程有回退记录' : row.wfName || row.wfTitle || ''"
+          >
+            {{ formatFlowCell(row.wfName || row.wfTitle) }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 5. wfTitle：流程标题 -->
-          <el-table-column label="流程标题" min-width="144" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span class="flow-title-link" title="点我查看流程详情" @click="rowClicked(row)">
-                {{ formatFlowCell(row.wfTitle) }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 5. wfTitle：流程标题 -->
+      <el-table-column label="流程标题" min-width="160" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span class="flow-title-link" title="点我查看流程详情" @click="rowClicked(row)">
+            {{ formatFlowCell(row.wfTitle) }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 6. isH：是否归档 -->
-          <el-table-column label="是否归档" width="72" align="center">
-            <template #default="{ row }">
-              <span class="archive-text" :class="{ 'is-archived': isFlowArchived(row.isH) }">
-                {{ isFlowArchived(row.isH) ? '已归档' : '未归档' }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 6. isH：是否归档 -->
+      <el-table-column label="是否归档" width="92" align="center">
+        <template #default="{ row }">
+          <span class="archive-text" :class="{ 'is-archived': isFlowArchived(row.isH) }">
+            {{ isFlowArchived(row.isH) ? '已归档' : '未归档' }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 7. createMan：发起人 -->
-          <el-table-column label="发起人" min-width="72" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span :class="{ 'cell-empty': !row.createMan }">
-                {{ formatFlowCell(row.createMan) }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 7. createMan：发起人 -->
+      <el-table-column label="发起人" min-width="116" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span :class="{ 'cell-empty': !row.createMan }">
+            {{ formatFlowCell(row.createMan) }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 8. createTime：发起时间 -->
-          <el-table-column label="发起时间" width="130" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span class="cell-time oa-num" :class="{ 'cell-empty': !row.createTime }">
-                {{ formatFlowCell(row.createTime) }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 8. createTime：发起时间 -->
+      <el-table-column label="发起时间" width="148" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span class="cell-time oa-num" :class="{ 'cell-empty': !row.createTime }">
+            {{ formatFlowCell(row.createTime) }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 9. actName：当前节点 -->
-          <el-table-column label="当前节点" min-width="80" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span :class="{ 'cell-empty': !row.actName }">{{ formatFlowCell(row.actName) }}</span>
-            </template>
-          </el-table-column>
+      <!-- 9. actName：当前节点 -->
+      <el-table-column label="当前节点" min-width="104" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span :class="{ 'cell-empty': !row.actName }">{{ formatFlowCell(row.actName) }}</span>
+        </template>
+      </el-table-column>
 
-          <!-- 10. userName：当前处理人 -->
-          <el-table-column label="当前处理人" min-width="74" show-overflow-tooltip>
-            <template #default="{ row }">
-              <span :class="{ 'cell-empty': !row.userName }">
-                {{ formatFlowCell(row.userName) }}
-              </span>
-            </template>
-          </el-table-column>
+      <!-- 10. userName：当前处理人 -->
+      <el-table-column label="当前处理人" min-width="116" show-overflow-tooltip>
+        <template #default="{ row }">
+          <span :class="{ 'cell-empty': !row.userName }">
+            {{ formatFlowCell(row.userName) }}
+          </span>
+        </template>
+      </el-table-column>
 
-          <!-- 11. processStateName：流程状态 -->
-          <el-table-column label="流程状态" width="74" align="center">
-            <template #default="{ row }">
-              <span
-                v-if="row.processStateName"
-                class="flow-state-tag"
-                :class="`is-${resolveFlowStateTone(row)}`"
-              >
-                {{ row.processStateName }}
-              </span>
-              <span v-else class="cell-empty">—</span>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
-
-      <!-- 标准 OaTable 风格分页栏 -->
-      <div v-if="totalCount > 0" class="table-pagination">
-        <el-pagination
-          :current-page="param.pageNo"
-          :page-size="param.pageSize"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="totalCount"
-          layout="total, sizes, prev, pager, next, jumper"
-          background
-          @current-change="changeCurrPage"
-          @size-change="changePageSize"
-        />
-      </div>
-    </div>
+      <!-- 11. processStateName：流程状态 -->
+      <el-table-column label="流程状态" width="96" align="center">
+        <template #default="{ row }">
+          <span
+            v-if="row.processStateName"
+            class="flow-state-tag"
+            :class="`is-${resolveFlowStateTone(row)}`"
+          >
+            {{ row.processStateName }}
+          </span>
+          <span v-else class="cell-empty">—</span>
+        </template>
+      </el-table-column>
+    </OaTable>
 
     <!-- 催办流程弹窗 -->
     <FlowUrgeDialog

@@ -88,14 +88,15 @@ function onToggleAdvanced() {
           </el-button>
         </el-button-group>
 
-        <!-- 待办事项(type === 3)：流程名称关键字搜索输入框 -->
-        <div v-else class="keyword-search">
+        <!-- 全部 5 类流程列表统一开放快捷标题关键字搜索框 -->
+        <div class="keyword-search">
           <el-input
             :model-value="props.param.wfTitle"
             placeholder="输入流程名称或标题关键字查询"
             clearable
             class="keyword-input"
             @update:model-value="(val) => updateField('wfTitle', val)"
+            @clear="emit('search')"
             @keyup.enter="emit('search')"
           />
           <el-button
@@ -162,16 +163,6 @@ function onToggleAdvanced() {
                   :value="item.wfId ?? ''"
                 />
               </el-select>
-            </el-form-item>
-
-            <el-form-item v-if="props.type !== 3" label="流程标题：">
-              <el-input
-                :model-value="props.param.wfTitle"
-                placeholder="请输入流程标题关键字"
-                clearable
-                @update:model-value="(val) => updateField('wfTitle', val)"
-                @keyup.enter="emit('search')"
-              />
             </el-form-item>
 
             <el-form-item label="创建日期：">
@@ -257,6 +248,8 @@ function onToggleAdvanced() {
 .top-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .keyword-search {
