@@ -23,6 +23,13 @@ export const flowContractManageRoutes: RouteRecordRaw[] = [
     name: 'AlterationOfContract',
     component: () => import('@/modules/flow/contract-manage/views/AlterationOfContractView.vue'),
     meta: { title: '合同变更', skipMenuAuth: true }
+  },
+  {
+    // 3. 合同编辑-劳务分包合同（旧 flow/index.js:688-695，任务卡 T-0100）
+    path: '/flow/LaborSubcontract',
+    name: 'LaborSubcontract',
+    component: () => import('@/modules/flow/contract-manage/views/LaborSubcontractView.vue'),
+    meta: { title: '合同编辑-劳务分包合同', skipMenuAuth: true }
   }
 ]
 

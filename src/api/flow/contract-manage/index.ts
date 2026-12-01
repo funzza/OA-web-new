@@ -34,6 +34,7 @@ import type {
 } from './types'
 
 export * from './types'
+export * from './labor-subcontract'
 export { getEsignEnableStatusApi, pageSealSettingApi } from '@/api/signature'
 export { pageProjectBillMaterialGroupApi } from '@/api/project/core'
 

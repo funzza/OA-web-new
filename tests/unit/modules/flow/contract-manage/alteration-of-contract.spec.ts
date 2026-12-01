@@ -44,8 +44,8 @@ vi.mock('vue-router', async (importOriginal) => {
 })
 
 describe('flowContractManageRoutes 路由注册与大小写兼容', () => {
-  it('注册 2 条合同流程路由且均标 skipMenuAuth，sensitive: false 兼容驼峰与小写跳转', async () => {
-    expect(flowContractManageRoutes).toHaveLength(2)
+  it('注册 3 条合同流程路由且均标 skipMenuAuth，sensitive: false 兼容驼峰与小写跳转', async () => {
+    expect(flowContractManageRoutes).toHaveLength(3)
     expect(flowContractManageRoutes.every((r) => r.meta?.skipMenuAuth === true)).toBe(true)
 
     const testRouter = createRouter({

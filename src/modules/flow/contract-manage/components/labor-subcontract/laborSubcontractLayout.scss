@@ -1,0 +1,93 @@
+/**
+ * 劳务分包合同章节与附表共享布局样式（纯 tokens.scss 令牌驱动，零硬编码像素间距/色值）
+ * 仅供 src/modules/flow/contract-manage/components/labor-subcontract/*.vue 局部 @use 引入。
+ */
+
+.labor-section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-pad-y);
+}
+
+.labor-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nav-item-pad-x);
+  padding-top: calc(var(--page-pad-y) * 2 / 3);
+  border-top: 1px dashed var(--line);
+
+  &:first-child {
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
+.labor-subsection-title {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.labor-table-block {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--nav-item-pad-x) * 2 / 3);
+}
+
+.labor-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nav-item-pad-x);
+}
+
+.labor-table-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--nav-item-pad-x);
+}
+
+.labor-table-title {
+  margin: 0;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.labor-table-summary {
+  font-size: var(--font-size-mini);
+  color: var(--text-2);
+  font-family: var(--font-family-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.labor-table {
+  width: 100%;
+}
+
+.labor-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--nav-item-pad-x) * 2 / 3);
+  width: 100%;
+}
+
+.labor-field-hint {
+  font-size: var(--font-size-mini);
+  color: var(--muted);
+}
+
+.labor-readonly-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(var(--nav-item-pad-x) / 3);
+}
+
+@media print {
+  .print-none {
+    display: none !important;
+  }
+}

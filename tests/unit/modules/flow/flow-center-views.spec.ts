@@ -113,15 +113,15 @@ describe('FlowNewView.vue 新建流程页', () => {
     expect(routerPushMock).toHaveBeenNthCalledWith(3, '/flow/car?wfId=103&tacheCode=wfApply')
   })
 
-  it('剩余 3 条暂缓合同流程走 openExternalUrl 跳旧版，已解禁的 2 条合同流程走站内 router.push', async () => {
+  it('剩余 2 条暂缓合同流程走 openExternalUrl 跳旧版，已解禁的 3 条合同流程走站内 router.push', async () => {
     const openSpy = vi.spyOn(platformNav, 'openExternalUrl').mockResolvedValue(true)
     const migratedList = [
       { wfId: 301, wfName: '合同用章新', baseUrl: '/flow/contractcachetapplynew' },
-      { wfId: 303, wfName: '合同变更', baseUrl: '/flow/AlterationOfContract' }
+      { wfId: 303, wfName: '合同变更', baseUrl: '/flow/AlterationOfContract' },
+      { wfId: 304, wfName: '劳务分包合同', baseUrl: '/flow/LaborSubcontract' }
     ]
     const deferredList = [
       { wfId: 302, wfName: '材料采购合同', baseUrl: '/flow/ProjectMaterialPurchaseContractApply' },
-      { wfId: 304, wfName: '劳务分包合同', baseUrl: '/flow/LaborSubcontract' },
       { wfId: 305, wfName: '合同审批', baseUrl: '/flow/ContractApproval' }
     ]
     const allList = [...migratedList, ...deferredList]
@@ -135,7 +135,7 @@ describe('FlowNewView.vue 新建流程页', () => {
     const cards = wrapper.findAll('.category-groups .workflow-item.flow-wide-card')
     expect(cards).toHaveLength(allList.length)
 
-    // 前 2 条已解禁：不显示旧版徽标，点击走 router.push
+    // 前 3 条已解禁：不显示旧版徽标，点击走 router.push
     for (let i = 0; i < migratedList.length; i++) {
       expect(cards[i].find('.legacy-badge').exists()).toBe(false)
       await cards[i].trigger('click')
@@ -146,7 +146,7 @@ describe('FlowNewView.vue 新建流程页', () => {
       )
     }
 
-    // 后 3 条仍暂缓：渲染旧版徽标，点击走 openExternalUrl 跳旧 OA
+    // 后 2 条仍暂缓：渲染旧版徽标，点击走 openExternalUrl 跳旧 OA
     for (let i = 0; i < deferredList.length; i++) {
       const card = cards[migratedList.length + i]
       expect(card.find('.legacy-badge').text()).toContain('旧版办理')
