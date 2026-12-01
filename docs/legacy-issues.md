@@ -574,11 +574,12 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 
 ---
 
-## 灰度验收与 `D27` 合同流程迁入增量备案（`T-0098` ～ `T-0099`，2026-11-30 ～ 2026-12-01）
+## 灰度验收与 `D27` 合同流程迁入增量备案（`T-0098` ～ `T-0100`，2026-11-30 ～ 2026-12-01）
 
 | 新编号 | 所属范围 | 证据与现象 | 处置结论 |
 |---|---|---|---|
 | **LI-195** | 合同用章新版与合同变更流程（`flow/contract-manage`，`T-0099`） | ① **合同变更后端选择性更新无法清列且归档不判类别回写 `change_price`**：`modules/busi/service/impl/ProjectContractChangeServiceImpl.java:112` 调用 `AbstractService.updateByPrimaryKeySelective`（`""` 反序列化为 `null` 时跳过更新，无法将已落库的非空 `DECIMAL` 列置回 SQL `NULL`），同时 `modules/process/service/impl/BackupServiceImpl.java:1257-1259,1895-1902` 归档时未判断 `changeCategory == 1` 即直接将 `revisedContractAmount` 回写至 `stm_pcc_record.change_price`（下游 `PccRecordController.java:183` 以 `changePrice > 0` 展示、`StmPccRecordServiceImpl.java:404-431` 仅在 `changeType == 1` 统计）；② **合同用章新版「材料清单归总」无后端持久化列**：旧 `D:\hf-project\oa\frontend\src\views\flow\form\contract_manage\ContractCachetApplyNew.vue:191,813,1663` 的 `materielName`/`materielUnit`/`materielNum` 在后端 `StmPccRecord.java` 无对应入库字段，旧前端同样不保存不回填 | **已裁定（D17 `5-A1-Guard + M1`，2026-11-30 主控/Owner 核定并随 `T-0099` `81aaf25` 落地）**：① 合同变更采用 `5-A1-Guard`——草稿 `save` 非当前分类金额传 `""`，正式 `submit` 非当前分类金额显式传 `0` 覆写库列为 `0.00` 守住归档零污染红线；前端按 `GET /info` 原始非空列与本会话写入记录跟踪已落库非空标志，若切至目标金额类且输入框留空则前置拦截保存并提示先填金额（支持填 `0`），后端缺陷同步记入第 6 册 `BD-287`；② 材料清单归总采用 `M1`——保真旧页弹窗查询与表单参照交互，并加“仅供审批参照，不随单据落库”轻提示，不向提交载荷塞入后端不存在的字段 |
+| **LI-196** | 劳务分包合同流程（`flow/contract-manage`，`T-0100`）与 `BD-004` 公共层雪花 ID 解析待办 | ① **5 张附表与附件后端无持久化存储**：后端 `modules/busi/service/impl/ContractLaborsubServiceImpl.java` 注释掉附件持久化且数据库无 5 张动态明细附表（人员/设备/单价清单等）对应子表，仅在当次调用 `POST /contract/generate/laborSubcontract` 生成 Word 时由模板 `laborSubcontract.ftl` 消费；② **履约保证金精度公式保真**：旧 `LaborSubcontract.vue` 按 `zdhtzj * lybzjzhtzjbl / 100` 原样计算且未人为截断两位小数，但 JS 浮点存在 IEEE-754 精度噪点；③ **全站待办/已办 64 位雪花 ID 超安全整数解析待办（关联 `BD-004`）**：后端 `WfProcessAct.java` 返回 `Long` 型 `wfInstId`/`taskId`（现网 `SnowflakeIdWorker` 魔改 12 位左移约 `1.54 × 10^15` 未溢出，但若未来切回标准 19 位雪花 ID，`src/core/http/instance.ts` 默认 `JSON.parse` 将舍入末位） | **已裁定（D17，2026-12-01 主控核定并随 `T-0100` `529f223` 落地）**：① `LaborSubcontractSchedulesSection.vue` 与 `LaborSubcontractAttachmentSection.vue` 显式展示会话态提示（仅供当次填写与生成 Word 使用，后端不持久化落库），同步记入 `BD-289`/`BD-290`；② 履约保证金改用 `BigInt` 精确商（去小数末尾无效 0、不人为截断两位小数），消除浮点噪点同时保真旧公式；③ 表单层已落地 `isValidLaborSubcontractDetail` 逐位 ID 验真，全站 `src/core/http/instance.ts` 原始 JSON 超 16 位长整型保位解析单列为后续公共层优化待办 |
 
 
 

@@ -201,7 +201,7 @@
 | /flow/ConstructorExpense | ConstructorExpense / 建造师费用审批 | `src/views/flow/form/fin_reimbursement/ConstructorExpense.vue` | 750 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0052（`71f53b1`）；新路径 `src/modules/flow/fin-expense/views/ConstructorExpenseView.vue`；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/ConstructorLicenceExpense | ConstructorLicenceExpense / 建造师证照费用审批 | `src/views/flow/form/fin_reimbursement/ConstructorLicenceExpense.vue` | 1031 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0052（`71f53b1`）；新路径 `src/modules/flow/fin-expense/views/ConstructorLicenceExpenseView.vue`；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/CarSpotting | CarSpotting / 车辆调配申请 | `src/views/flow/form/admin_office/CarSpotting.vue` | 991 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0050（`629a6fb`）；新路径 `src/modules/flow/admin-general/views/CarSpottingView.vue`；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
-| /flow/LaborSubcontract | LaborSubcontract / 合同编辑-劳务分包合同 | `src/views/flow/form/contract_generate/LaborSubcontract.vue` | 3043 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | D27 解禁迁入 | 未开始 | 2026-11-30 D27 修订 D9 解禁迁入，任务号 T-0100（串行于 T-0099 合入后推进，含 Word 合同安全导出） |
+| /flow/LaborSubcontract | LaborSubcontract / 合同编辑-劳务分包合同 | `src/views/flow/form/contract_generate/LaborSubcontract.vue` | 3043 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | D27 解禁迁入 | 待验收 | 2026-11-30 D27 解禁迁入；任务号 T-0100（`529f223`）；新路径 `src/modules/flow/contract-manage/views/LaborSubcontractView.vue`（含 `@/core/platform/files` Word 安全导出、`BigInt` 精确保证金计算与会话态提示，`LI-196`）；待 Owner 真机验收 |
 | /flow/ProjectCachetSubjectReport | ProjectCachetSubjectReport / 检测业务报告出具审批 | `src/views/flow/form/admin_office/ProjectCachetSubjectReport.vue` | 971 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0049（`a0e1e85`）；新路径 `src/modules/flow/admin-seal-licence/views/ProjectCachetSubjectReportView.vue`；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/ResumptionFromLeave | ResumptionFromLeave / 销假流程 | `src/views/flow/form/human_resource/ResumptionFromLeave.vue` | 878 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0047（`f117368`+`d38aa23`）；新路径 `src/modules/flow/hr-attendance/views/ResumptionFromLeaveView.vue`；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
 | /flow/PerformanceOfContract | PerformanceOfContract / 履约出场审批 | `src/views/flow/form/fin_reimbursement/PerformanceOfContract.vue` | 867 | 流程表单 | BootstrapVue | 浏览器打印(winprint) | 76d3468578c79a71bf2c14c58f364049fc76109a | 已验收 | 起始 commit `76d3468578c79a71bf2c14c58f364049fc76109a`；任务号 T-0052（`71f53b1`）；新路径 `src/modules/flow/fin-expense/views/PerformanceOfContractView.vue`；阶段 3 真机 E2E 验收通过（T-0056～T-0059） |
@@ -1039,13 +1039,13 @@
 
 ## 12. 灰度验收增量修订（D27，2026-11-30 ～ 2026-12-01）
 
-依据 Owner 现场验收裁定 `D27`（修订 `D9`），正式解禁原暂缓清单中的 **3 条完整在用合同审批流程表单**（`/flow/contractcachetapplynew`、`/flow/AlterationOfContract` 归入 `T-0099`，已通过独立审查并随 `81aaf25` 合入 `main` 待真机验收；`/flow/LaborSubcontract` 归入 `T-0100` 待启动），保留未完工空壳与外部子系统原型共 8 条路由继续暂缓。全量 329 条路由当前台账分布更新如下：
+依据 Owner 现场验收裁定 `D27`（修订 `D9`），原暂缓清单中解禁的 **3 条完整在用合同审批流程表单**已全部通过独立审查并合入 `main`（`/flow/contractcachetapplynew`、`/flow/AlterationOfContract` 随 `T-0099` `81aaf25`；`/flow/LaborSubcontract` 随 `T-0100` `529f223`），保留未完工空壳与外部子系统原型共 8 条路由继续暂缓。全量 329 条路由当前台账分布更新如下：
 
 | 状态 | 路由条数 | 说明 |
 |---|---|---|
 | **已验收** | **313** | 阶段 1～4 全部在用业务路由（含原 77 张流程表单） |
-| **待验收** | **2** | `T-0099`（`81aaf25`）已合入的新版合同用章与合同变更流程（全站已实现流程表单增至 79 张，待 Owner 真机验收） |
-| **未开始** | **1** | `D27` 解禁迁入的劳务分包合同流程（`T-0100`，完成后全站流程表单增至 80 张） |
+| **待验收** | **3** | `D27` 解禁迁入的全部 3 条在用合同流程（`T-0099` `81aaf25`×2 + `T-0100` `529f223`×1，全站已实现流程表单增至 **80 张**，待 Owner 真机验收） |
+| **未开始 / 开发中** | **0** | 全部清零 |
 | **暂缓** | **8** | 未完工旧原型与外部合同子系统相关路由（`/flow/ProjectMaterialPurchaseContractApply`、`/flow/ContractApproval`、`/contractManageRouter/*`×2、`/documentManage/*`×4） |
 | **废弃** | **5** | 开发演示页 `/test` 等历史废弃路由（另有 22 个无路由孤立文件按 `D10`/`D16` 裁定废弃） |
 
