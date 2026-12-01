@@ -1165,18 +1165,19 @@ describe('T-0023 视图单测', () => {
       wrapper.unmount()
     })
 
-    it('契约零改动：staffName/orgName 键始终携带（空串也保留，否则后端姓名模糊查询不触发）', async () => {
+    it('P0-6 三方根治：初始空参省略 staffName/orgName 走 ZSet 分页；仅填姓名时保留 orgName:"" 命中模糊分支', async () => {
       const summarySpy = vi
         .spyOn(attendanceApi, 'pageMonthAttendanceSummaryApi')
         .mockResolvedValue(page([]))
       const wrapper = mount(CrmAttendanceManageView, { global: { plugins: [ElementPlus, router] } })
       await flushPromises()
-      // 初始即携带两个空串键（后端 AttendanceHandle.getStaffIds 依赖 orgName != "" 才进入模糊查询）
-      expect(summarySpy).toHaveBeenCalledWith(
-        expect.objectContaining({ staffName: '', orgName: '' })
-      )
+      // 初始空条件省略 staffName/orgName 键（对齐旧前端，避免误入后端 AttendanceHandle.java:632 全员模糊分支）
+      const initialParams = summarySpy.mock.calls[0]?.[0]
+      expect(initialParams).toBeDefined()
+      expect('staffName' in (initialParams ?? {})).toBe(false)
+      expect('orgName' in (initialParams ?? {})).toBe(false)
       summarySpy.mockClear()
-      // 仅填姓名不填部门时，orgName 仍为空串键存在
+      // 仅填姓名不填部门时，保留 orgName: "" 以命中后端 AttendanceHandle.java:632 模糊查询分支
       const input = wrapper.find('input')
       await input.setValue('张三')
       const searchBtn = wrapper.findAll('button').find((btn) => btn.text()?.includes('查询'))

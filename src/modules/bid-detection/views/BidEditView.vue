@@ -14,6 +14,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import OaErrorState from '@/components/error-state/OaErrorState.vue'
 import BidProjectFormSection from '../components/BidProjectFormSection.vue'
 import BidOutfeeSection from '../components/BidOutfeeSection.vue'
 import BidAttachSection from '../components/BidAttachSection.vue'
@@ -65,6 +66,10 @@ const cities = ref<AreaItem[]>([])
 
 const isOtherProject = ref(false)
 const otherProjectCate = ref('')
+const loadError = ref<string | boolean>(false)
+
+const bidIdParam = computed(() => toText(route.query.bidId).trim())
+const isMissingBidId = computed(() => bidIdParam.value === '')
 
 /** 首个校验失败字段（旧 ok() = validateForm(form)，驱动保存按钮禁用） */
 const invalidField = computed(() => findFirstInvalidBidField(form))
@@ -160,13 +165,18 @@ function applyDetail(detail: BidDetail) {
   licUses.value = Array.isArray(detail.licUses) ? detail.licUses : []
 }
 
-/** 加载详情（旧 :550-553） */
+/** 加载详情（P0-8 前置校验 bidId，缺失时不发 getBidApi('')） */
 async function getProject() {
+  if (isMissingBidId.value) return
+  loadError.value = false
   try {
-    const detail = await getBidApi(toText(route.query.bidId))
+    const detail = await getBidApi(bidIdParam.value)
     applyDetail(detail || {})
-  } catch {
-    // 错误提示由 http 统一拦截器弹出（含缺 bidId 时后端「缺少bidId」）
+  } catch (error) {
+    loadError.value =
+      error instanceof Error && error.message.trim()
+        ? error.message.trim()
+        : '投标项目加载失败，请稍后重试'
   }
 }
 
@@ -181,6 +191,7 @@ function resetFormState() {
   cities.value = []
   isOtherProject.value = false
   otherProjectCate.value = ''
+  loadError.value = false
 }
 
 /** 同路由 ?bidId= 切换：先全字段重置再重载（SPA 同路由不重筑组件，防旧快照反向覆盖） */
@@ -188,6 +199,10 @@ watch(
   () => route.query.bidId,
   () => {
     resetFormState()
+    if (isMissingBidId.value) return
+    if (provinces.value.length === 0 && tenderMethodOptions.value.length === 0) {
+      void loadDictAndArea()
+    }
     void getProject()
   }
 )
@@ -286,6 +301,7 @@ function goBidManage() {
 }
 
 onMounted(() => {
+  if (isMissingBidId.value) return
   void loadDictAndArea()
   void getProject()
 })
@@ -293,50 +309,79 @@ onMounted(() => {
 
 <template>
   <div class="bid-edit-view">
-    <div class="detail-card">
-      <div class="detail-toolbar">
-        <el-button @click="goBidManage">返回项目列表</el-button>
-        <el-button
-          type="primary"
-          class="save-button"
-          :disabled="invalidField !== null"
-          @click="handleSubmit"
-        >
-          保存
-        </el-button>
+    <div v-if="isMissingBidId" class="detail-card">
+      <OaErrorState
+        variant="missing-param"
+        title="缺少项目参数"
+        description="缺少投标项目参数，请从项目列表进入查看或修改"
+        show-back
+        back-text="返回项目列表"
+        @back="goBidManage"
+      />
+    </div>
+
+    <div v-else-if="loadError" class="detail-card">
+      <OaErrorState
+        variant="error"
+        title="投标项目加载失败"
+        :description="typeof loadError === 'string' ? loadError : undefined"
+        show-back
+        back-text="返回项目列表"
+        @retry="getProject"
+        @back="goBidManage"
+      />
+    </div>
+
+    <template v-else>
+      <div class="detail-card">
+        <div class="detail-toolbar">
+          <el-button @click="goBidManage">返回项目列表</el-button>
+          <el-button
+            type="primary"
+            class="save-button"
+            :disabled="invalidField !== null"
+            @click="handleSubmit"
+          >
+            保存
+          </el-button>
+        </div>
       </div>
-    </div>
 
-    <div class="detail-card">
-      <p class="card-title">项目详情</p>
+      <div class="detail-card">
+        <p class="card-title">项目修改</p>
 
-      <BidProjectFormSection
-        :form="form"
-        :tender-method-options="tenderMethodOptions"
-        :project-cate-options="projectCateOptions"
-        :province-options="provinces"
-        :city-options="cities"
-        :readonly="false"
-        :is-other-project="isOtherProject"
-        :other-project-cate="otherProjectCate"
-        @update-field="handleUpdateField"
-        @cate-change="handleCateChange"
-        @province-change="handleProvinceChange"
-        @update:other-project-cate="handleOtherCateUpdate"
-      />
+        <BidProjectFormSection
+          :form="form"
+          :tender-method-options="tenderMethodOptions"
+          :project-cate-options="projectCateOptions"
+          :province-options="provinces"
+          :city-options="cities"
+          :readonly="false"
+          :is-other-project="isOtherProject"
+          :other-project-cate="otherProjectCate"
+          @update-field="handleUpdateField"
+          @cate-change="handleCateChange"
+          @province-change="handleProvinceChange"
+          @update:other-project-cate="handleOtherCateUpdate"
+        />
 
-      <BidAttachSection :attachs="attachs" :readonly="false" @update:attachs="handleAttachUpdate" />
+        <BidAttachSection
+          :attachs="attachs"
+          :readonly="false"
+          @update:attachs="handleAttachUpdate"
+        />
 
-      <BidOutfeeSection
-        :outfee="outfee"
-        :readonly="false"
-        @update-field="handleOutfeeUpdateField"
-      />
+        <BidOutfeeSection
+          :outfee="outfee"
+          :readonly="false"
+          @update-field="handleOutfeeUpdateField"
+        />
 
-      <BidSealUseList :seal-uses="sealUses" />
+        <BidSealUseList :seal-uses="sealUses" />
 
-      <BidLicenceUseList :lic-uses="licUses" />
-    </div>
+        <BidLicenceUseList :lic-uses="licUses" />
+      </div>
+    </template>
   </div>
 </template>
 

@@ -935,12 +935,14 @@ describe('T-0030 视图：投标项目详情（BidDetailView，旧 Detail.vue �
     wrapper.unmount()
   })
 
-  it('缺 bidId 时不白屏（请求照发，后端错误由统一拦截器提示）', async () => {
+  it('缺 bidId 时前置拦截，不发 getBidApi("") 并展示 OaErrorState 缺参引导（T-0108 / P0-8）', async () => {
     const router = createTestRouter()
     await router.push('/bid/detail')
     const wrapper = mount(BidDetailView, mountOptions(router))
     await flushPromises()
-    expect(wrapper.text()).toContain('项目详情')
+    expect(captured.some((item) => item.url === '/busi/bid/getBid')).toBe(false)
+    expect(wrapper.text()).toContain('缺少项目参数')
+    expect(wrapper.text()).toContain('缺少投标项目参数，请从项目列表进入查看或修改')
     wrapper.unmount()
   })
 })

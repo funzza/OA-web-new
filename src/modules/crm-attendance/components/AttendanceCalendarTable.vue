@@ -12,6 +12,7 @@
  * rows 行类型与 assemblyCalendarRows 共用 AttendanceCalendarRow（modules/crm-attendance/types.ts）。
  */
 import { computed } from 'vue'
+import OaErrorState from '@/components/error-state/OaErrorState.vue'
 import type { CalendarDayColumn } from '../composables/crmAttendancePure'
 import { CALENDAR_FIXED_COLUMNS } from '../composables/crmAttendancePure'
 import type { AttendanceCalendarRow } from '../types'
@@ -23,6 +24,7 @@ const props = withDefaults(
     /** 行数据（assemblyCalendarRows 产出，按日期串取值） */
     rows?: AttendanceCalendarRow[]
     loading?: boolean
+    error?: string | boolean
     /** 分页当前页 */
     pageNo?: number
     /** 分页条数 */
@@ -37,6 +39,7 @@ const props = withDefaults(
     dayColumns: () => [],
     rows: () => [],
     loading: false,
+    error: false,
     pageNo: 1,
     pageSize: 10,
     total: 0,
@@ -47,7 +50,13 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'pagination-change', params: { pageNo: number; pageSize: number }): void
+  (e: 'retry'): void
 }>()
+
+const hasError = computed(() => Boolean(props.error) && !props.loading)
+const errorDescription = computed(() =>
+  typeof props.error === 'string' && props.error.trim() !== '' ? props.error.trim() : undefined
+)
 
 /** 固定列 + 动态列总数（用于横向滚动提示） */
 const totalColumns = computed(() => CALENDAR_FIXED_COLUMNS.length + props.dayColumns.length)
@@ -79,7 +88,15 @@ function onPageSizeChange(size: number) {
 <template>
   <div class="attendance-calendar">
     <div class="calendar-table-body">
+      <OaErrorState
+        v-if="hasError"
+        variant="error"
+        title="考勤明细加载失败"
+        :description="errorDescription"
+        @retry="emit('retry')"
+      />
       <el-table
+        v-else
         v-loading="props.loading"
         :data="props.rows"
         row-key="staffName"
@@ -116,7 +133,7 @@ function onPageSizeChange(size: number) {
       </el-table>
     </div>
 
-    <div v-if="props.showPagination && props.total > 0" class="calendar-pagination">
+    <div v-if="props.showPagination && props.total > 0 && !hasError" class="calendar-pagination">
       <span class="calendar-columns-tip">共 {{ totalColumns }} 列（含当月每日考勤）</span>
       <el-pagination
         :current-page="props.pageNo"

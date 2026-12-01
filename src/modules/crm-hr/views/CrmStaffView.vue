@@ -5,8 +5,9 @@
  * src/views/crm/staff/Staff.vue（左侧机构树 + 右侧员工面板 + 详细信息页签 + 员工编辑弹窗）
  * 落实 LI-093：④ 切换员工前先清空详情/附件/三类经历残留数据（旧 :1255-1264 未清空）。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import OaOrgTree from '@/components/org/OaOrgTree.vue'
+import type { OrgTreeNode } from '@/api/sys/org'
 import StaffGridPanel from '../components/StaffGridPanel.vue'
 import StaffEditDialog from '../components/StaffEditDialog.vue'
 import StaffDetailPanel from '../components/StaffDetailPanel.vue'
@@ -17,8 +18,25 @@ import type { PartTimeRowModel, StaffFormModel } from '../types'
 const staffBase = useStaffBase()
 const staffDetail = useStaffDetail()
 
+/** 左侧机构树实例（用于首屏自动展开一级部门，告别 90% 留白） */
+const orgTreeRef = ref<InstanceType<typeof OaOrgTree> | null>(null)
 /** 员工列表面板实例（取其 expose 的 tableRef，供批量操作后清空勾选） */
 const staffGridPanelRef = ref<InstanceType<typeof StaffGridPanel> | null>(null)
+
+/** 机构树加载完成后默认展开根节点，展示一级部门列表 */
+async function handleOrgTreeLoaded(tree: OrgTreeNode[]): Promise<void> {
+  if (!Array.isArray(tree) || tree.length === 0) return
+  await nextTick()
+  const elTree = orgTreeRef.value?.elTreeRef
+  if (!elTree) return
+  for (const root of tree) {
+    if (root.orgId === undefined || root.orgId === null) continue
+    const node = elTree.getNode(root.orgId)
+    if (node && !node.expanded) {
+      node.expand(undefined, false)
+    }
+  }
+}
 
 /** 页签：基本信息 / 详细信息【姓名】 */
 const activeTab = ref('base')
@@ -105,8 +123,10 @@ onMounted(() => {
     <div class="staff-layout">
       <div class="staff-tree-side">
         <OaOrgTree
+          ref="orgTreeRef"
           :exclude-virtual="true"
           :show-state-switch="false"
+          @loaded="handleOrgTreeLoaded"
           @node-click="staffBase.handleOrgNodeClick"
         />
       </div>
@@ -119,6 +139,7 @@ onMounted(() => {
               :list="staffBase.list.value"
               :total="staffBase.total.value"
               :loading="staffBase.loading.value"
+              :error="staffBase.loadError.value"
               :page-no="staffBase.query.pageNo"
               :page-size="staffBase.query.pageSize"
               :staff-name="staffName"
@@ -141,6 +162,7 @@ onMounted(() => {
               @row-click="staffBase.handleStaffRowClick"
               @selection-change="staffBase.handleSelectionChange"
               @pagination-change="staffBase.handlePaginationChange"
+              @retry="staffBase.loadData"
             />
           </el-tab-pane>
           <el-tab-pane

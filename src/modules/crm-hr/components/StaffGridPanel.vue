@@ -4,28 +4,34 @@
  * 对照旧前端基准 commit 87d191f7b87b4bebfe65c0c6693f53be1bad4a95：
  * src/views/crm/staff/StaffGrid.vue（查询栏 + 工具栏 + 表格 + 分页）
  */
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Plus, Delete, Check, Close } from '@element-plus/icons-vue'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaTable from '@/components/table/OaTable.vue'
 import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import type { CrmStaffItem } from '@/api/crm/hr'
 
-defineProps<{
-  list: CrmStaffItem[]
-  total: number
-  loading: boolean
-  pageNo: number
-  pageSize: number
-  staffName: string
-  stationName: string
-  /** 只显示有效员工（勾选时 state=1，否则 ''） */
-  onlyValid: boolean
-  selectedRows: CrmStaffItem[]
-  /** 跨企业写保护（选中机构 entId 与登录用户 entId 不同时禁用操作） */
-  crossEnterprise: boolean
-  selectedStaffId: number | string
-}>()
+const props = withDefaults(
+  defineProps<{
+    list: CrmStaffItem[]
+    total: number
+    loading: boolean
+    error?: string | boolean
+    pageNo: number
+    pageSize: number
+    staffName: string
+    stationName: string
+    /** 只显示有效员工（勾选时 state=1，否则 ''） */
+    onlyValid: boolean
+    selectedRows: CrmStaffItem[]
+    /** 跨企业写保护（选中机构 entId 与登录用户 entId 不同时禁用操作） */
+    crossEnterprise: boolean
+    selectedStaffId: number | string
+  }>(),
+  {
+    error: false
+  }
+)
 
 const emit = defineEmits<{
   (e: 'update:staff-name', val: string): void
@@ -42,7 +48,16 @@ const emit = defineEmits<{
   (e: 'row-click', row: CrmStaffItem): void
   (e: 'selection-change', rows: unknown[]): void
   (e: 'pagination-change', params: { pageNo: number; pageSize: number }): void
+  (e: 'retry'): void
 }>()
+
+const batchDisabled = computed(() => props.selectedRows.length === 0 || props.crossEnterprise)
+
+const batchDisabledHint = computed(() => {
+  if (props.crossEnterprise) return '请先在左侧机构树选择本企业部门'
+  if (props.selectedRows.length === 0) return '勾选员工后可批量操作'
+  return ''
+})
 
 const tableRef = ref<{ clearSelection: () => void } | null>(null)
 defineExpose({ tableRef })
@@ -86,6 +101,8 @@ defineExpose({ tableRef })
       :list="list"
       :total="total"
       :loading="loading"
+      :error="error"
+      error-title="员工列表加载失败"
       :page-no="pageNo"
       :page-size="pageSize"
       row-key="staffId"
@@ -93,38 +110,63 @@ defineExpose({ tableRef })
       @selection-change="emit('selection-change', $event)"
       @pagination-change="emit('pagination-change', $event)"
       @row-click="emit('row-click', $event as CrmStaffItem)"
+      @retry="emit('retry')"
     >
       <template #toolbar-left>
-        <el-button type="primary" :icon="Plus" :disabled="crossEnterprise" @click="emit('add')">
-          新增
-        </el-button>
-        <el-button
-          type="danger"
-          plain
-          :icon="Delete"
-          :disabled="selectedRows.length === 0 || crossEnterprise"
-          @click="emit('batch', 'delete')"
+        <el-tooltip
+          content="请先在左侧机构树选择本企业部门"
+          :disabled="!crossEnterprise"
+          placement="top"
         >
-          批量删除
-        </el-button>
-        <el-button
-          type="success"
-          plain
-          :icon="Check"
-          :disabled="selectedRows.length === 0 || crossEnterprise"
-          @click="emit('batch', 'enable')"
-        >
-          批量启用
-        </el-button>
-        <el-button
-          type="warning"
-          plain
-          :icon="Close"
-          :disabled="selectedRows.length === 0 || crossEnterprise"
-          @click="emit('batch', 'disable')"
-        >
-          批量停用
-        </el-button>
+          <span class="toolbar-btn-wrap">
+            <el-button type="primary" :icon="Plus" :disabled="crossEnterprise" @click="emit('add')">
+              新增
+            </el-button>
+          </span>
+        </el-tooltip>
+        <el-tooltip :content="batchDisabledHint" :disabled="!batchDisabled" placement="top">
+          <span class="toolbar-btn-wrap">
+            <el-button
+              :type="batchDisabled ? 'default' : 'danger'"
+              :plain="!batchDisabled"
+              class="batch-action-btn"
+              :icon="Delete"
+              :disabled="batchDisabled"
+              @click="emit('batch', 'delete')"
+            >
+              批量删除
+            </el-button>
+          </span>
+        </el-tooltip>
+        <el-tooltip :content="batchDisabledHint" :disabled="!batchDisabled" placement="top">
+          <span class="toolbar-btn-wrap">
+            <el-button
+              :type="batchDisabled ? 'default' : 'success'"
+              :plain="!batchDisabled"
+              class="batch-action-btn"
+              :icon="Check"
+              :disabled="batchDisabled"
+              @click="emit('batch', 'enable')"
+            >
+              批量启用
+            </el-button>
+          </span>
+        </el-tooltip>
+        <el-tooltip :content="batchDisabledHint" :disabled="!batchDisabled" placement="top">
+          <span class="toolbar-btn-wrap">
+            <el-button
+              :type="batchDisabled ? 'default' : 'warning'"
+              :plain="!batchDisabled"
+              class="batch-action-btn"
+              :icon="Close"
+              :disabled="batchDisabled"
+              @click="emit('batch', 'disable')"
+            >
+              批量停用
+            </el-button>
+          </span>
+        </el-tooltip>
+        <span v-if="batchDisabledHint" class="toolbar-hint">{{ batchDisabledHint }}</span>
       </template>
 
       <el-table-column type="selection" width="50" align="center" />
@@ -190,5 +232,21 @@ defineExpose({ tableRef })
 
 .query-input {
   width: 180px;
+}
+
+.toolbar-btn-wrap {
+  display: inline-flex;
+}
+
+.batch-action-btn.is-disabled {
+  background-color: var(--surface-2);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.toolbar-hint {
+  margin-left: 4px;
+  font-size: var(--font-size-mini);
+  color: var(--muted);
 }
 </style>

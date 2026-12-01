@@ -51,6 +51,7 @@ export function useStaffBase() {
   const list = ref<CrmStaffItem[]>([])
   const total = ref(0)
   const loading = ref(false)
+  const loadError = ref<string | boolean>(false)
   const selectedRows = ref<CrmStaffItem[]>([])
   const tableRef = ref<{ clearSelection: () => void } | null>(null)
 
@@ -91,6 +92,7 @@ export function useStaffBase() {
   /** 分页查询员工（旧 StaffGrid.vue:211-242 loadData） */
   async function loadData() {
     loading.value = true
+    loadError.value = false
     try {
       const res = await pageStaffApi({
         pageNo: query.pageNo,
@@ -104,9 +106,13 @@ export function useStaffBase() {
       })
       list.value = res.list || []
       total.value = res.total || 0
-    } catch {
+    } catch (error) {
       list.value = []
       total.value = 0
+      loadError.value =
+        error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : '员工列表加载失败，请稍后重试'
     } finally {
       loading.value = false
     }
@@ -375,6 +381,7 @@ export function useStaffBase() {
     list,
     total,
     loading,
+    loadError,
     selectedRows,
     tableRef,
     selectedOrg,

@@ -21,6 +21,7 @@ import {
 } from '../composables/useProjectCorePure'
 import type { ProjectListRow } from '@/api/project/coreTypes'
 import type { ProjectListFilterModel, ProjectNormalizedPage } from '../types'
+import { formatProjectSummaryMoney } from '../composables/projectArchivePure'
 import ProjectListFilterBar from '../components/list/ProjectListFilterBar.vue'
 import ProjectListTable from '../components/list/ProjectListTable.vue'
 
@@ -73,6 +74,8 @@ const pageInfo = reactive<ProjectNormalizedPage<ProjectListRow>>(createInitialPa
 const sumBidPrice = ref<number | string>(0)
 const selectedRows = ref<ProjectListRow[]>([])
 const loading = ref(false)
+const loadError = ref<string | boolean>(false)
+const formattedSumBidPrice = computed(() => formatProjectSummaryMoney(sumBidPrice.value))
 /**
  * 列表请求序号（T-0067 返工）：查询/维护模式切换时，旧模式慢响应必须整体丢弃，
  * 严禁覆盖新模式已渲染的列表、合计与 projectPageData_project${type} 缓存。
@@ -84,6 +87,7 @@ async function loadList(): Promise<void> {
   const requestMode = mode.value
   const seq = ++loadSeq
   loading.value = true
+  loadError.value = false
   try {
     const query = buildProjectListQuery(filter, selectedCates.value)
     writeProjectQueryCache(requestMode, query)
@@ -100,6 +104,15 @@ async function loadList(): Promise<void> {
     sumBidPrice.value = rawSum !== '' && rawSum != null ? rawSum : 0
     writeProjectPageCache(requestMode, normalized)
     selectedRows.value = []
+  } catch (error) {
+    if (seq !== loadSeq) return
+    pageInfo.list = []
+    pageInfo.total = 0
+    selectedRows.value = []
+    loadError.value =
+      error instanceof Error && error.message.trim()
+        ? error.message.trim()
+        : '项目列表加载失败，请稍后重试'
   } finally {
     // 仅最新请求负责结束 loading，避免过期响应提前关闭加载态
     if (seq === loadSeq) loading.value = false
@@ -221,17 +234,24 @@ onMounted(() => {
         >
       </div>
       <div class="toolbar-summary">
+        <span>
+          中标金额合计：<el-tooltip
+            :content="`全精度：${formattedSumBidPrice.full} 万元`"
+            placement="top"
+          >
+            <strong class="oa-tnum">{{ formattedSumBidPrice.display }}</strong>
+          </el-tooltip>
+          万元
+        </span>
         <span
-          >中标金额合计：<strong>{{ sumBidPrice }}</strong> 万元</span
-        >
-        <span
-          >项目数量合计：<strong>{{ pageInfo.total }}</strong> 项</span
+          >项目数量合计：<strong class="oa-tnum">{{ pageInfo.total }}</strong> 项</span
         >
       </div>
     </div>
     <ProjectListTable
       :list="pageInfo.list"
       :loading="loading"
+      :error="loadError"
       :maintain="maintain"
       :can-delete="canDelete"
       :total="pageInfo.total"
@@ -241,6 +261,7 @@ onMounted(() => {
       @delete="onDelete"
       @selection-change="onSelectionChange"
       @page-change="onPageChange"
+      @retry="loadList"
     />
   </div>
 </template>

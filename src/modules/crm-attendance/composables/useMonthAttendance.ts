@@ -31,14 +31,19 @@ import {
   isPageJumpOk,
   normalizeReplenishCardCount,
   resolveMonthAttribution,
-  toSafeNumber,
   type CalendarDayColumn
 } from '@/modules/crm-attendance/composables/crmAttendancePure'
+import {
+  buildMonthAttendanceParams,
+  hasMonthAttendanceFuzzyFilter,
+  normalizeMonthAttendancePage
+} from '@/modules/crm-attendance/composables/monthAttendancePure'
 import type { AttendanceCalendarRow, AttendanceViewMode } from '@/modules/crm-attendance/types'
 
 export function useMonthAttendance() {
   const viewMode = ref<AttendanceViewMode>('summary')
   const loading = ref(false)
+  const loadError = ref<string | boolean>(false)
   const exporting = ref(false)
 
   /** 查询条件（旧页 staffName/orgName/selectMonth） */
@@ -67,36 +72,45 @@ export function useMonthAttendance() {
   const detailJumpOk = () => isPageJumpOk(detailToPage.value, detailPages.value)
 
   /**
-   * 组装请求参数（旧 attendanceManage:406-409）
-   * 契约零改动要点：staffName/orgName 两个键必须始终携带（空串也保留）。后端
-   * AttendanceHandle.java:624-633 getStaffIds 仅在 userName != null || orgName != null
-   * 时才进入 staffBaseService.fuzzyQueryIdByStaffName 按姓名模糊查询；若省略空串键，
-   * 只填姓名时后端双 null 会跳过模糊查询、退化为全员 ZSet 分页，姓名筛选即失效
-   * （与旧页始终发送 orgName: "" 的行为对齐）。
+   * 组装请求参数（P0-6 三方根治）：
+   * - 姓名与部门均为空时，不携带 staffName/orgName 键，对齐旧前端首次请求并走后端原生 Redis ZSet 分页；
+   * - 任一条件非空时携带两键（仅填姓名时保留 orgName: '' 命中后端 AttendanceHandle.java:632 模糊分支）。
    */
   function buildParams(): MonthAttendanceParams {
     const attribution = resolveMonthAttribution(monthValue.value)
-    return {
-      pageNo: clampPageNo(pageNo.value),
+    return buildMonthAttendanceParams({
+      pageNo: pageNo.value,
       pageSize: pageSize.value,
       month: attribution.month,
       staffName: staffName.value,
       orgName: orgName.value
-    }
+    })
   }
 
   /** 查询月度考勤汇总（旧 getSummaryInfo） */
   async function loadSummary(): Promise<void> {
     loading.value = true
+    loadError.value = false
+    const isFuzzyFilter = hasMonthAttendanceFuzzyFilter(staffName.value, orgName.value)
     try {
       const page = await pageMonthAttendanceSummaryApi(buildParams())
-      summaryList.value = (Array.isArray(page.list) ? page.list : []).map(
-        normalizeReplenishCardCount
-      )
-      summaryTotal.value = toSafeNumber(page.total)
-      summaryPages.value = toSafeNumber(page.pages)
-      const resolvedPageSize = toSafeNumber(page.pageSize, pageSize.value)
-      if (resolvedPageSize > 0) pageSize.value = resolvedPageSize
+      const normalized = normalizeMonthAttendancePage(page, {
+        pageNo: pageNo.value,
+        pageSize: pageSize.value,
+        isFuzzyFilter
+      })
+      summaryList.value = normalized.list.map(normalizeReplenishCardCount)
+      summaryTotal.value = normalized.total
+      summaryPages.value = normalized.pages
+      pageSize.value = normalized.pageSize
+    } catch (error) {
+      summaryList.value = []
+      summaryTotal.value = 0
+      summaryPages.value = 0
+      loadError.value =
+        error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : '考勤概览加载失败，请稍后重试'
     } finally {
       loading.value = false
     }
@@ -108,17 +122,42 @@ export function useMonthAttendance() {
    */
   async function loadDetail(): Promise<void> {
     loading.value = true
+    loadError.value = false
+    const isFuzzyFilter = hasMonthAttendanceFuzzyFilter(staffName.value, orgName.value)
     try {
       const page = await pageMonthAttendanceDetailApi(buildParams())
-      detailList.value = Array.isArray(page.list) ? page.list : []
-      detailTotal.value = toSafeNumber(page.total)
-      detailPages.value = toSafeNumber(page.pages)
-      const resolvedPageSize = toSafeNumber(page.pageSize, pageSize.value)
-      if (resolvedPageSize > 0) pageSize.value = resolvedPageSize
+      const normalized = normalizeMonthAttendancePage(page, {
+        pageNo: pageNo.value,
+        pageSize: pageSize.value,
+        isFuzzyFilter
+      })
+      detailList.value = normalized.list
+      detailTotal.value = normalized.total
+      detailPages.value = normalized.pages
+      pageSize.value = normalized.pageSize
       dayColumns.value = buildCalendarDayColumns(detailList.value)
       detailRows.value = assemblyCalendarRows(detailList.value)
+    } catch (error) {
+      detailList.value = []
+      detailTotal.value = 0
+      detailPages.value = 0
+      dayColumns.value = []
+      detailRows.value = []
+      loadError.value =
+        error instanceof Error && error.message.trim()
+          ? error.message.trim()
+          : '打卡明细加载失败，请稍后重试'
     } finally {
       loading.value = false
+    }
+  }
+
+  /** 重试当前视图当前页（供 OaTable / AttendanceCalendarTable @retry 调用） */
+  async function retryLoad(): Promise<void> {
+    if (viewMode.value === 'summary') {
+      await loadSummary()
+    } else {
+      await loadDetail()
     }
   }
 
@@ -232,6 +271,7 @@ export function useMonthAttendance() {
   return {
     viewMode,
     loading,
+    loadError,
     exporting,
     staffName,
     orgName,
@@ -252,6 +292,7 @@ export function useMonthAttendance() {
     detailRows,
     loadSummary,
     loadDetail,
+    retryLoad,
     loadByViewMode,
     changeViewMode,
     search,

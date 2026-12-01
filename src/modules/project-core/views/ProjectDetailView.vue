@@ -10,6 +10,8 @@ import { createProjectLedgerFilter, useProjectDetailData } from '../composables/
 import { useProjectDetailForm } from '../composables/useProjectDetailForm'
 import type { ProjectDetailTabKey } from '../types'
 import ProjectFormSections from '../components/form/ProjectFormSections.vue'
+import ProjectHeroHeader from '../components/detail/ProjectHeroHeader.vue'
+import ProjectReadonlyArchive from '../components/detail/ProjectReadonlyArchive.vue'
 import ProjectDetailSummaryCards from '../components/detail/ProjectDetailSummaryCards.vue'
 import ProjectDetailLedgerFilter from '../components/detail/ProjectDetailLedgerFilter.vue'
 import ProjectDetailSimpleTable from '../components/detail/ProjectDetailSimpleTable.vue'
@@ -43,6 +45,7 @@ const isScan = computed(() => route.query.isScan === '1')
 const readonly = computed(() => isScan.value)
 
 const {
+  form,
   provinces,
   cities,
   otherProjectCate,
@@ -122,20 +125,25 @@ onMounted(() => {
 
 <template>
   <div v-loading="loading" class="project-detail-view">
-    <el-card class="detail-header-card">
+    <ProjectHeroHeader
+      v-if="readonly"
+      :form="form"
+      :project-id="projectId"
+      :is-other-project="isOtherProject"
+      :other-project-cate="otherProjectCate"
+      @back="onBack"
+      @open-record="recordVisible = true"
+    />
+    <el-card v-else class="detail-header-card">
       <div class="detail-header">
         <span class="detail-title">项目详情</span>
         <div class="detail-actions">
           <el-button @click="onBack">返回</el-button>
           <el-button v-if="projectId" @click="recordVisible = true">修改记录</el-button>
-          <el-button
-            v-if="!readonly && activeTab === 'detail'"
-            type="primary"
-            :loading="saving"
-            @click="onSave"
+          <el-button v-if="activeTab === 'detail'" type="primary" :loading="saving" @click="onSave"
             >保存</el-button
           >
-          <el-button v-if="projectId && !readonly" type="danger" @click="onDelete">删除</el-button>
+          <el-button v-if="projectId" type="danger" @click="onDelete">删除</el-button>
         </div>
       </div>
     </el-card>
@@ -170,7 +178,19 @@ onMounted(() => {
         </el-tab-pane>
 
         <el-tab-pane label="项目详情" name="detail">
+          <ProjectReadonlyArchive
+            v-if="readonly"
+            :project-id="projectId"
+            :is-other-project="isOtherProject"
+            :other-project-cate="otherProjectCate"
+            :persons="persons"
+            :price-changes="priceChanges"
+            :outputs="outputs"
+            :materials="materials"
+            :atts="atts"
+          />
           <ProjectFormSections
+            v-else
             v-model:other-project-cate="otherProjectCate"
             v-model:is-other-project="isOtherProject"
             v-model:persons="persons"
@@ -179,7 +199,7 @@ onMounted(() => {
             v-model:materials="materials"
             v-model:atts="atts"
             :project-id="projectId"
-            :readonly="readonly"
+            :readonly="false"
             :provinces="provinces"
             :cities="cities"
             @province-change="handleProvinceChange"

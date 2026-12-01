@@ -13,6 +13,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
+import OaErrorState from '@/components/error-state/OaErrorState.vue'
 import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { navigateBack } from '@/core/platform'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
@@ -47,6 +48,7 @@ async function handleGoBack() {
 
 const detailRootRef = ref<HTMLElement | null>(null)
 const loading = ref(false)
+const loadError = ref<string | boolean>(false)
 const mode = ref<InfoDetailMode>('none')
 const infoDetail = ref<InfoDetailData>({})
 const modDetail = ref<InfoModItem>({})
@@ -78,6 +80,7 @@ async function init() {
   infoDetail.value = {}
   modDetail.value = {}
   msgDetail.value = {}
+  loadError.value = false
 
   const resolution = resolveInfoDetailMode(route.query)
   mode.value = resolution.mode
@@ -97,8 +100,11 @@ async function init() {
       // 旧 :138 拉取详情后刷新未读消息（驱动顶栏未读计数）
       void listUnreadMsgApi('')
     }
-  } catch {
-    // 失败提示由 http 拦截器统一处理，保持各模式数据为空
+  } catch (error) {
+    loadError.value =
+      error instanceof Error && error.message.trim()
+        ? error.message.trim()
+        : '公告详情加载失败，请稍后重试'
   } finally {
     loading.value = false
   }
@@ -123,8 +129,31 @@ watch(
       <el-button :icon="ArrowLeft" @click="handleGoBack">返回</el-button>
     </div>
 
+    <div v-if="mode === 'none'" class="detail-card">
+      <OaErrorState
+        variant="missing-param"
+        title="未指定公告单据"
+        description="缺少公告参数，请从信息列表选择后查看"
+        show-back
+        back-text="返回信息列表"
+        @back="handleGoBack"
+      />
+    </div>
+
+    <div v-else-if="loadError && !loading" class="detail-card">
+      <OaErrorState
+        variant="error"
+        title="公告详情加载失败"
+        :description="typeof loadError === 'string' ? loadError : undefined"
+        show-back
+        back-text="返回信息列表"
+        @retry="init"
+        @back="handleGoBack"
+      />
+    </div>
+
     <!-- 信息详情（wfInstId） -->
-    <template v-if="mode === 'info'">
+    <template v-else-if="mode === 'info'">
       <div class="detail-card">
         <h3 class="detail-title">{{ infoDetail.info?.infoTitle }}</h3>
         <div class="detail-meta-panel">

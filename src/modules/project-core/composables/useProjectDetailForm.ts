@@ -187,6 +187,7 @@ export function useProjectDetailForm(options: UseProjectDetailFormOptions) {
   }
 
   return {
+    form,
     provinces,
     cities,
     otherProjectCate,

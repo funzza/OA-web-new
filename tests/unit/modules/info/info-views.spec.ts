@@ -935,7 +935,7 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     wrapper.unmount()
   })
 
-  it('三个查询参数全部缺失时不渲染任何模式区块（T-0062）', async () => {
+  it('三个查询参数全部缺失时不发接口并展示 OaErrorState 缺参引导（T-0062 / T-0108）', async () => {
     const wrapper = mount(InfoDetailView, {
       global: { plugins: [ElementPlus], stubs: richTextStubs }
     })
@@ -945,7 +945,8 @@ describe('T-0020 视图单测：三合一详情（InfoDetailView）', () => {
     expect(infoApi.getInfoModApi).not.toHaveBeenCalled()
     expect(infoApi.getMsgApi).not.toHaveBeenCalled()
     expect(wrapper.find('.detail-body').exists()).toBe(false)
-    expect(wrapper.find('.detail-card').exists()).toBe(false)
+    expect(wrapper.text()).toContain('未指定公告单据')
+    expect(wrapper.text()).toContain('缺少公告参数，请从信息列表选择后查看')
     wrapper.unmount()
   })
 

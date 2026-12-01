@@ -264,7 +264,7 @@ const linkableBiddingUrl = computed(() => isBiddingUrlLinkable(props.form.biddin
           <el-input
             v-model="biddingUrlModel"
             :readonly="props.readonly"
-            placeholder="链接地址格式：http://www.baidu.com"
+            placeholder="请输入招标公告链接（以 http:// 或 https:// 开头）"
             maxlength="30"
           />
           <a

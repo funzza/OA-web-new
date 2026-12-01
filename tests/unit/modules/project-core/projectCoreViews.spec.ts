@@ -156,7 +156,7 @@ describe('T-0067 视图挂载', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('杭绍台高速项目')
     expect(wrapper.text()).toContain('中标金额合计')
-    expect(wrapper.text()).toContain('12345')
+    expect(wrapper.text()).toContain('12,345.00')
     wrapper.unmount()
   })
 
