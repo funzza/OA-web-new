@@ -279,12 +279,12 @@ describe('三页签流程表单外壳 (FlowShell.vue)', () => {
     })
 
     expect(wrapper.find('.form-mobile-progress').exists()).toBe(true)
-    expect(wrapper.find('.mobile-progress-val').text()).toBe('50%')
+    expect(wrapper.find('.mobile-progress-val').text()).toBe('1 / 2 必填')
 
     const navRail = wrapper.findComponent(FlowNavRail)
     expect(navRail.props('readonly')).toBe(false)
     expect(navRail.find('.progress-header').exists()).toBe(true)
-    expect(navRail.find('.progress-percent').text()).toBe('50%')
+    expect(navRail.find('.progress-count').text()).toBe('1 / 2 必填')
     expect(navRail.find('.form-index-note').exists()).toBe(true)
 
     expect(wrapper.find('.section-status').text()).toBe('待填 2 项')

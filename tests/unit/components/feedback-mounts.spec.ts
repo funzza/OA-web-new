@@ -75,14 +75,24 @@ describe('反馈入口双底座挂载验证：AppTopbar & FlowShell (feedback-mo
     wrapper.unmount()
   })
 
-  it('FlowShell 页头渲染带 no-print 的反馈入口，点击打开弹窗并自动透传完整流程上下文', async () => {
-    const wrapper = mount(FlowShell, {
+  it('FlowShell 撤除桌面页头重复反馈按钮，挂载时通过 oa:flow-context-change 注入完整流程上下文供顶栏弹窗读取并在卸载时清理', async () => {
+    const topbarWrapper = mount(AppTopbar, {
+      global: {
+        plugins: [createPinia(), ElementPlus],
+        stubs: {
+          TopbarMessagePopover: { template: '<div class="stub-msg-popover" />' }
+        }
+      }
+    })
+
+    const flowWrapper = mount(FlowShell, {
       props: {
         title: '出差申请单',
         wfId: 501,
         wfInstId: '1850000100000000001',
         procInstId: '1850000100000000002',
-        taskId: '1850000100000000003'
+        taskId: '1850000100000000003',
+        currentNodeName: '部门负责人审批'
       },
       global: {
         plugins: [ElementPlus]
@@ -91,26 +101,28 @@ describe('反馈入口双底座挂载验证：AppTopbar & FlowShell (feedback-mo
 
     await flushPromises()
 
-    const flowFeedbackBtn = wrapper.find('.flow-feedback-btn')
-    expect(flowFeedbackBtn.exists()).toBe(true)
-    expect(flowFeedbackBtn.classes()).toContain('no-print')
+    // 桌面端页头不再渲染重复的反馈按钮与独立弹窗
+    expect(flowWrapper.find('.flow-feedback-btn').exists()).toBe(false)
+    expect(flowWrapper.findComponent(FeedbackDialog).exists()).toBe(false)
 
-    const dialog = wrapper.findComponent(FeedbackDialog)
-    expect(dialog.exists()).toBe(true)
-    expect(dialog.props('modelValue')).toBe(false)
+    // 点击顶栏反馈胶囊打开全局弹窗，自动注入 FlowShell 上报的流程上下文
+    await topbarWrapper.find('.feedback-trigger-btn').trigger('click')
+    await flushPromises()
+
+    const dialog = topbarWrapper.findComponent(FeedbackDialog)
+    expect(dialog.props('modelValue')).toBe(true)
     expect(dialog.props('flowContext')).toEqual({
       flowTitle: '出差申请单',
+      flowName: '出差申请单',
       wfId: 501,
       wfInstId: '1850000100000000001',
       procInstId: '1850000100000000002',
-      taskId: '1850000100000000003'
+      taskId: '1850000100000000003',
+      nodeName: '部门负责人审批'
     })
 
-    await flowFeedbackBtn.trigger('click')
+    flowWrapper.unmount()
     await flushPromises()
-
-    expect(dialog.props('modelValue')).toBe(true)
-
-    wrapper.unmount()
+    topbarWrapper.unmount()
   })
 })

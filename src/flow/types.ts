@@ -127,6 +127,16 @@ export type FlowSectionStatus = 'done' | 'todo' | 'optional'
 /** 分节状态映射表（键为 FlowSectionItem.id） */
 export type FlowSectionStatusMap = Record<string, FlowSectionStatus>
 
+/** 分节待填必填数量映射表（键为 FlowSectionItem.id，供 FlowNavRail 展示「待填 n」微标） */
+export type FlowSectionPendingMap = Record<string, number>
+
+/** 流程页头元信息头条项（T-0104 FlowMetaStrip） */
+export interface FlowMetaStripItem {
+  label: string
+  value?: string | number | null
+  emptyText?: string
+}
+
 /** 表单分节定义（用于右侧填写导航与分节容器） */
 export interface FlowSectionItem {
   id: string

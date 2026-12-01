@@ -10,6 +10,14 @@ export * from './types'
 export * from './composables/useFlowState'
 export * from './composables/resolveFlowActions'
 export * from './composables/useFlowActionController'
+export * from './composables/useFlowFeedbackContext'
+export * from './composables/useFlowScrollspy'
+
+// 公共纯函数工具导出（T-0104）
+export * from './utils/flowProgress'
+export * from './utils/fieldDisplayPure'
+export * from './utils/flowLogPure'
+export * from './utils/locateNextRequired'
 
 // 流程图模型、纯函数转换与画布导出（T-0008）
 export * from './diagram/types'
@@ -20,6 +28,7 @@ export * from './dynamic-form'
 
 // 公共组件导出
 export { default as FlowShell } from './components/FlowShell.vue'
+export { default as FlowMetaStrip } from './components/FlowMetaStrip.vue'
 export { default as FlowSection } from './components/FlowSection.vue'
 export { default as FlowFieldGrid } from './components/FlowFieldGrid.vue'
 export { default as FlowActionBar } from './components/FlowActionBar.vue'

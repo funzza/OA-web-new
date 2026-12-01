@@ -24,7 +24,7 @@ const props = withDefaults(
     wfInstId: undefined,
     wfName: '',
     caption: '',
-    height: 520
+    height: undefined
   }
 )
 

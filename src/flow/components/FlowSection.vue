@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * 流程表单分节容器（方向 ① 澄空升级）
- * 依据：opus-design-system-spec.md §5.5
+ * 流程表单分节容器（方向 ① 澄空升级 / T-0104）
+ * 依据：opus-design-system-spec.md §5.5 与 D28
+ * 能力：支持 pendingCount 自动格式化「待填 N 项」；只读态自动抑制待填徽标。
  */
 import { computed, inject } from 'vue'
 import type { FlowSectionStatus } from '../types'
@@ -15,26 +16,43 @@ const props = withDefaults(
     subtitle?: string
     /** 可选分节状态徽章（done / todo / optional） */
     status?: FlowSectionStatus
-    /** 可选自定义状态文案（如“待填 2 项”） */
+    /** 可选自定义状态文案（优先级高于 pendingCount 与 status 默认文案） */
     statusText?: string
+    /** 可选当前分节待填必填项数量；未传 statusText 且 > 0 时自动格式化为「待填 N 项」 */
+    pendingCount?: number
   }>(),
   {
     id: undefined,
     number: undefined,
     subtitle: undefined,
     status: undefined,
-    statusText: undefined
+    statusText: undefined,
+    pendingCount: undefined
   }
 )
 
 const isFlowReadonly = inject(FLOW_READONLY_KEY, null)
 
+const hasPendingCount = computed(
+  () =>
+    typeof props.pendingCount === 'number' &&
+    Number.isFinite(props.pendingCount) &&
+    props.pendingCount > 0
+)
+
 const resolvedStatusText = computed(() => {
   if (isFlowReadonly?.value) return ''
   if (props.statusText) return props.statusText
+  if (hasPendingCount.value) return `待填 ${Math.floor(props.pendingCount!)} 项`
   if (props.status === 'done') return '已完成'
   if (props.status === 'todo') return '待填写'
   if (props.status === 'optional') return '选填'
+  return ''
+})
+
+const resolvedStatusClass = computed(() => {
+  if (props.status) return `is-${props.status}`
+  if (hasPendingCount.value) return 'is-todo'
   return ''
 })
 </script>
@@ -50,13 +68,9 @@ const resolvedStatusText = computed(() => {
         <p v-if="props.subtitle">{{ props.subtitle }}</p>
       </div>
       <div v-if="resolvedStatusText || $slots.extra" class="heading-extra">
-        <span
-          v-if="resolvedStatusText"
-          class="section-status"
-          :class="props.status ? `is-${props.status}` : ''"
-        >
+        <span v-if="resolvedStatusText" class="section-status" :class="resolvedStatusClass">
           <svg
-            v-if="props.status === 'done'"
+            v-if="props.status === 'done' && !hasPendingCount"
             class="status-svg"
             viewBox="0 0 16 16"
             fill="none"

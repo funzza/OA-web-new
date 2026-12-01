@@ -115,7 +115,7 @@ describe('UseCachetApplyView.vue 印章芯片化与填写进度联动（Wave 2 �
       'section-seal': 'done',
       'section-attach': 'optional'
     })
-    expect(wrapper.find('.progress-percent').text()).toBe('100%')
+    expect(wrapper.find('.progress-count').text()).toBe('3 / 3 必填')
 
     // 提交载荷保持 100% 原始契约（sealDescs 数组为 keyValue 集合）
     const submitBtn = wrapper.findAll('button').find((b) => b.text().includes('提交申请'))

@@ -100,7 +100,7 @@ describe('Wave 1 布局折叠、快捷搜索、进度导航与表格密度回归
     expect(plainRail.find('.progress-header').exists()).toBe(false)
     expect(plainRail.findAll('.step-link')).toHaveLength(3)
 
-    // 传入 sectionStatus：计算已完成必填占比（1/2 = 50%，optional 不计分母）
+    // 传入 sectionStatus：展示友好「已填 / 总必填」（1 / 2 必填，optional 不计分母）
     const progressRail = mount(FlowNavRail, {
       props: {
         sections,
@@ -113,7 +113,7 @@ describe('Wave 1 布局折叠、快捷搜索、进度导航与表格密度回归
       }
     })
     expect(progressRail.find('.progress-header').exists()).toBe(true)
-    expect(progressRail.find('.progress-percent').text()).toBe('50%')
+    expect(progressRail.find('.progress-count').text()).toBe('1 / 2 必填')
     expect(progressRail.findAll('.step-link')[0].classes()).toContain('is-done')
     expect(progressRail.findAll('.step-link')[2].text()).toContain('选填')
   })

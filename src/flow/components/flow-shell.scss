@@ -40,24 +40,8 @@
   flex-shrink: 0;
 }
 
-.flow-feedback-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border-color: var(--line);
-  color: var(--muted);
-
-  &:hover {
-    color: var(--blue);
-    border-color: var(--blue-light-7);
-    background-color: var(--blue-pale);
-  }
-}
-
-.flow-feedback-icon {
-  width: 14px;
-  height: 14px;
-  margin-right: 4px;
+.flow-meta-strip-wrap {
+  margin-bottom: 14px;
 }
 
 .eyebrow {

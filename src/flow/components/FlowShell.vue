@@ -1,13 +1,17 @@
 <script setup lang="ts">
 /**
- * 流程表单统一三页签外壳容器（方向 ① 澄空视觉升级）
- * 依据：opus-design-system-spec.md §3.2、§4.4、§5.5
- * 职责：三页签外壳（滑动指示条）、右侧步骤进度导航、吸底玻璃操作栏、三大公共弹窗
+ * 流程表单统一三页签外壳容器（T-0104 / D28 标杆升级）
+ * 职责：
+ * - 标题区 + 紧凑单行元信息头条（#meta-strip / metaItems）+ 三页签滑动指示条；
+ * - 右侧必填计数导航与 Scrollspy 联动、吸底玻璃操作栏（定位下一项必填 + 按钮主次安全隔离）；
+ * - 撤除桌面端页头重复反馈按钮，自动通过 oa:flow-context-change 向顶栏全局反馈胶囊上报上下文，
+ *   H5 窄屏在操作区保留轻量反馈入口经 oa:open-feedback 唤起全局弹窗。
  */
 
-import { computed, provide, ref, watch } from 'vue'
+import { computed, getCurrentInstance, provide, ref, watch } from 'vue'
 import FlowActionBar from './FlowActionBar.vue'
 import FlowLogPanel from './FlowLogPanel.vue'
+import FlowMetaStrip from './FlowMetaStrip.vue'
 import FlowNavRail from './FlowNavRail.vue'
 import FlowTabBar from './FlowTabBar.vue'
 import FlowInstructions from './FlowInstructions.vue'
@@ -16,14 +20,15 @@ import SelDealManDialog from './SelDealManDialog.vue'
 import RelaProcDialog from './RelaProcDialog.vue'
 import WfInstShow from './WfInstShow.vue'
 import WfModShow from './WfModShow.vue'
-import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
 import { FLOW_READONLY_KEY } from './flowReadonlyContext'
-import type { FeedbackFlowContext } from '@/core/feedback'
+import { useFlowFeedbackContext } from '../composables/useFlowFeedbackContext'
 import type {
-  FlowState,
   FlowActionVisibility,
+  FlowMetaStripItem,
   FlowSectionItem,
-  FlowSectionStatusMap
+  FlowSectionPendingMap,
+  FlowSectionStatusMap,
+  FlowState
 } from '../types'
 import type { StaffItem } from '@/api/staff'
 
@@ -31,6 +36,10 @@ const props = withDefaults(
   defineProps<{
     title: string
     eyebrow?: string
+    /** 可选页头元信息头条项（40px 单行只读信息条，也可通过 #meta-strip 插槽定制） */
+    metaItems?: FlowMetaStripItem[]
+    /** 可选当前审批节点名称（自动上报至全局反馈上下文 nodeName） */
+    currentNodeName?: string
     state?: FlowState
     actions?: FlowActionVisibility
     procInstId?: number | string | null
@@ -44,9 +53,16 @@ const props = withDefaults(
     sections?: FlowSectionItem[]
     /** 可选分节填写状态映射；不传时右侧导航自动退化为纯锚点高亮 */
     sectionStatus?: FlowSectionStatusMap
+    /** 可选分节待填数量映射（供右侧导航展示「待填 n」微标） */
+    sectionPendingCounts?: FlowSectionPendingMap
+    /** 可选已填必填字段数（与 totalRequired 配合展示「已填 / 总必填」） */
+    filledRequired?: number
+    /** 可选总必填字段数 */
+    totalRequired?: number
     opinion?: string
     switchType?: number
     showActionBar?: boolean
+    showLocateRequired?: boolean
     submitting?: boolean
     saveHint?: string
     showBackDialog?: boolean
@@ -55,6 +71,8 @@ const props = withDefaults(
   }>(),
   {
     eyebrow: undefined,
+    metaItems: undefined,
+    currentNodeName: undefined,
     state: undefined,
     actions: undefined,
     procInstId: undefined,
@@ -67,9 +85,13 @@ const props = withDefaults(
     relaTitle: '项目',
     sections: () => [],
     sectionStatus: undefined,
+    sectionPendingCounts: undefined,
+    filledRequired: undefined,
+    totalRequired: undefined,
     opinion: '',
     switchType: 1,
     showActionBar: true,
+    showLocateRequired: undefined,
     submitting: false,
     saveHint: '填写完成后，可保存或提交申请。',
     showBackDialog: false,
@@ -94,8 +116,10 @@ const emit = defineEmits<{
   (e: 'recall'): void
   (e: 'cancel'): void
   (e: 'print'): void
+  (e: 'locateNextRequired'): void
 }>()
 
+const instance = getCurrentInstance()
 const innerSwitchType = ref(props.switchType || 1)
 
 watch(
@@ -107,23 +131,22 @@ watch(
   }
 )
 
-function setTab(tab: number) {
+function setTab(tab: number): void {
   innerSwitchType.value = tab
   emit('update:switchType', tab)
 }
 
 const activeSectionId = ref(props.sections[0]?.id || '')
-const feedbackDialogVisible = ref<boolean>(false)
+const statusBadgeText = computed(() => props.state?.statusBadgeText || '查看中')
 
-const feedbackFlowContext = computed<FeedbackFlowContext>(() => ({
-  flowTitle: props.title,
+const { openGlobalFeedback } = useFlowFeedbackContext(() => ({
+  title: props.title,
   wfId: props.wfId,
   wfInstId: props.wfInstId,
   procInstId: props.procInstId,
-  taskId: props.taskId
+  taskId: props.taskId,
+  nodeName: props.currentNodeName || props.state?.statusBadgeText
 }))
-
-const statusBadgeText = computed(() => props.state?.statusBadgeText || '查看中')
 
 const isProcessingBadge = computed(() => {
   const text = statusBadgeText.value
@@ -157,7 +180,24 @@ const effectiveSectionStatus = computed<FlowSectionStatusMap | undefined>(() =>
   isReadonlyMode.value ? undefined : props.sectionStatus
 )
 
-const mobileProgress = computed(() => {
+const effectivePendingCounts = computed<FlowSectionPendingMap | undefined>(() =>
+  isReadonlyMode.value ? undefined : props.sectionPendingCounts
+)
+
+const mobileProgress = computed<{ label: string; percent: number } | null>(() => {
+  if (isReadonlyMode.value) return null
+  if (
+    typeof props.totalRequired === 'number' &&
+    Number.isFinite(props.totalRequired) &&
+    props.totalRequired > 0
+  ) {
+    const total = Math.floor(props.totalRequired)
+    const filled = Math.min(
+      total,
+      Math.max(0, typeof props.filledRequired === 'number' ? Math.floor(props.filledRequired) : 0)
+    )
+    return { label: `${filled} / ${total} 必填`, percent: Math.round((filled / total) * 100) }
+  }
   const statusMap = effectiveSectionStatus.value
   if (!statusMap || allSections.value.length === 0) return null
   const tracked = allSections.value.filter((sec) => {
@@ -166,7 +206,10 @@ const mobileProgress = computed(() => {
   })
   if (tracked.length === 0) return null
   const doneCount = tracked.filter((sec) => statusMap[sec.id] === 'done').length
-  return Math.round((doneCount / tracked.length) * 100)
+  return {
+    label: `${doneCount} / ${tracked.length} 必填`,
+    percent: Math.round((doneCount / tracked.length) * 100)
+  }
 })
 
 const opinionModel = computed({
@@ -188,7 +231,17 @@ const resolvedActions = computed<FlowActionVisibility>(() => {
   )
 })
 
-function scrollToSection(id: string) {
+const locateNextRequiredListener = computed<(() => void) | undefined>(() => {
+  const vnodeProps = instance?.vnode.props
+  const hasExternal = Boolean(
+    vnodeProps &&
+    (typeof vnodeProps.onLocateNextRequired === 'function' ||
+      typeof vnodeProps['onLocate-next-required'] === 'function')
+  )
+  return hasExternal ? () => emit('locateNextRequired') : undefined
+})
+
+function scrollToSection(id: string): void {
   activeSectionId.value = id
   if (typeof document !== 'undefined') {
     const el = document.getElementById(id)
@@ -217,30 +270,19 @@ function scrollToSection(id: string) {
           </span>
         </h1>
       </div>
-      <div class="heading-right">
+      <div v-if="$slots['header-extra']" class="heading-right">
         <slot name="header-extra" />
-        <el-button
-          size="small"
-          plain
-          class="flow-feedback-btn no-print"
-          aria-label="流程问题报错或优化建议"
-          @click="feedbackDialogVisible = true"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            class="flow-feedback-icon"
-          >
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-            <line x1="12" y1="8" x2="12" y2="12" />
-            <line x1="12" y1="15" x2="12.01" y2="15" />
-          </svg>
-          <span>反馈 / 报错</span>
-        </el-button>
       </div>
+    </div>
+
+    <!-- 紧凑单行元信息头条（可选 #meta-strip 插槽或 metaItems prop） -->
+    <div
+      v-if="$slots['meta-strip'] || (props.metaItems && props.metaItems.length > 0)"
+      class="flow-meta-strip-wrap"
+    >
+      <slot name="meta-strip">
+        <FlowMetaStrip :items="props.metaItems!" />
+      </slot>
     </div>
 
     <!-- 三页签切换栏（带通用滑动指示条） -->
@@ -248,13 +290,13 @@ function scrollToSection(id: string) {
 
     <!-- 页签 1: 流程表单 -->
     <div v-show="innerSwitchType === 1" class="form-tabpanel">
-      <!-- 小桌面 / 平板 / H5 顶部紧凑进度条（仅提供 sectionStatus 时展示） -->
+      <!-- 小桌面 / 平板 / H5 顶部紧凑进度条（友好「已填 / 总必填」） -->
       <div v-if="mobileProgress !== null" class="card form-mobile-progress no-print">
         <span class="mobile-progress-label">填写进度</span>
         <div class="mobile-progress-track">
-          <i class="mobile-progress-fill" :style="{ width: `${mobileProgress}%` }" />
+          <i class="mobile-progress-fill" :style="{ width: `${mobileProgress.percent}%` }" />
         </div>
-        <strong class="mobile-progress-val oa-num">{{ mobileProgress }}%</strong>
+        <strong class="mobile-progress-val oa-num">{{ mobileProgress.label }}</strong>
       </div>
 
       <div class="form-layout">
@@ -295,8 +337,12 @@ function scrollToSection(id: string) {
           :sections="allSections"
           :active-id="activeSectionId"
           :section-status="effectiveSectionStatus"
+          :section-pending-counts="effectivePendingCounts"
+          :filled-required="props.filledRequired"
+          :total-required="props.totalRequired"
           :readonly="isReadonlyMode"
           @select="scrollToSection"
+          @active-change="(id) => (activeSectionId = id)"
         />
       </div>
     </div>
@@ -350,6 +396,9 @@ function scrollToSection(id: string) {
       :actions="resolvedActions"
       :submitting="props.submitting"
       :save-hint="props.saveHint"
+      :show-locate-required="props.showLocateRequired"
+      :show-mobile-feedback="true"
+      :on-locate-next-required="locateNextRequiredListener"
       @save="$emit('save')"
       @submit="$emit('submit')"
       @finish-proc="$emit('finishProc')"
@@ -357,6 +406,7 @@ function scrollToSection(id: string) {
       @recall="$emit('recall')"
       @cancel="$emit('cancel')"
       @print="$emit('print')"
+      @open-feedback="openGlobalFeedback()"
     >
       <template #extra-actions-left>
         <slot name="action-extra-left" />
@@ -391,9 +441,6 @@ function scrollToSection(id: string) {
       :title="props.relaTitle"
       @update:model-value="(val) => emit('update:showRelaProcDialog', val)"
     />
-
-    <!-- 流程双模式问题报错 / 优化建议弹窗 -->
-    <FeedbackDialog v-model="feedbackDialogVisible" :flow-context="feedbackFlowContext" />
   </div>
 </template>
 

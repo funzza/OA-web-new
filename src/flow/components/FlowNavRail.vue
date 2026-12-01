@@ -1,12 +1,19 @@
 <script setup lang="ts">
 /**
- * 流程表单右侧粘性填写导航与进度条（方向 ① 澄空升级）
- * 依据：opus-design-system-spec.md §5.5
- * 兼容：sectionStatus 为可选 prop；未传入时自动退化为经典锚点导航与滚动高亮。
+ * 流程表单右侧粘性填写导航与进度条（T-0104 / D28）
+ * - 去掉挫败感大号「0%」，改用更友好的「已填 / 总必填」（如 0 / 35 必填）及每节「待填 n」微标；
+ * - 修复多节同时高亮 bug：严格单一当前节高亮（品牌浅底 + 左侧 2px 品牌竖条），悬停仅灰底；
+ * - 内置 Scrollspy 滚动联动，卸载完整清理 listener 与定时器。
  */
 
 import { computed } from 'vue'
-import type { FlowSectionItem, FlowSectionStatus, FlowSectionStatusMap } from '../types'
+import type {
+  FlowSectionItem,
+  FlowSectionPendingMap,
+  FlowSectionStatus,
+  FlowSectionStatusMap
+} from '../types'
+import { useFlowScrollspy } from '../composables/useFlowScrollspy'
 
 const props = withDefaults(
   defineProps<{
@@ -14,49 +21,111 @@ const props = withDefaults(
     activeId?: string
     /** 可选分节状态映射（done / todo / optional） */
     sectionStatus?: FlowSectionStatusMap
+    /** 可选分节待填数量映射（大于 0 时优先显示「待填 n」微标） */
+    sectionPendingCounts?: FlowSectionPendingMap
+    /** 可选已填必填项数（与 totalRequired 配合展示「已填 / 总必填」） */
+    filledRequired?: number
+    /** 可选总必填项数（> 0 时优先按字段粒度展示「已填 / 总必填」） */
+    totalRequired?: number
     /** 只读查看态：标题切换为「章节导航」并隐藏底部必填提示 */
     readonly?: boolean
+    /** 是否启用滚动联动高亮当前节（默认 true） */
+    enableScrollspy?: boolean
   }>(),
   {
     sections: () => [],
     activeId: '',
     sectionStatus: undefined,
-    readonly: false
+    sectionPendingCounts: undefined,
+    filledRequired: undefined,
+    totalRequired: undefined,
+    readonly: false,
+    enableScrollspy: true
   }
 )
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'select', id: string): void
+  (e: 'activeChange', id: string): void
 }>()
 
-const hasProgress = computed(() => {
-  if (!props.sectionStatus) return false
-  return props.sections.some((sec) => {
+const { activeSectionId, lockActiveSection } = useFlowScrollspy({
+  sections: () => props.sections,
+  externalActiveId: () => props.activeId,
+  enabled: () => props.enableScrollspy && props.sections.length > 0,
+  onActiveChange: (id) => emit('activeChange', id)
+})
+
+const hasExplicitFieldCount = computed(
+  () =>
+    !props.readonly &&
+    typeof props.totalRequired === 'number' &&
+    Number.isFinite(props.totalRequired) &&
+    props.totalRequired > 0
+)
+
+const trackedSections = computed(() => {
+  if (!props.sectionStatus || props.readonly) return []
+  return props.sections.filter((sec) => {
     const st = props.sectionStatus?.[sec.id]
     return st === 'done' || st === 'todo'
   })
 })
 
-const progressPercent = computed(() => {
-  if (!hasProgress.value || !props.sectionStatus) return 0
-  const tracked = props.sections.filter((sec) => {
-    const st = props.sectionStatus?.[sec.id]
-    return st === 'done' || st === 'todo'
-  })
-  if (tracked.length === 0) return 0
-  const doneCount = tracked.filter((sec) => props.sectionStatus?.[sec.id] === 'done').length
-  return Math.round((doneCount / tracked.length) * 100)
+const hasProgress = computed(() => hasExplicitFieldCount.value || trackedSections.value.length > 0)
+
+const progressCounts = computed<{ filled: number; total: number }>(() => {
+  if (hasExplicitFieldCount.value) {
+    const total = Math.max(0, Math.floor(props.totalRequired!))
+    const rawFilled =
+      typeof props.filledRequired === 'number' && Number.isFinite(props.filledRequired)
+        ? Math.floor(props.filledRequired)
+        : 0
+    return {
+      filled: Math.min(total, Math.max(0, rawFilled)),
+      total
+    }
+  }
+  const total = trackedSections.value.length
+  const filled = trackedSections.value.filter(
+    (sec) => props.sectionStatus?.[sec.id] === 'done'
+  ).length
+  return { filled, total }
+})
+
+const progressBarWidth = computed(() => {
+  const { filled, total } = progressCounts.value
+  if (total <= 0) return 0
+  return Math.min(100, Math.round((filled / total) * 100))
+})
+
+const progressLabel = computed(() => {
+  const { filled, total } = progressCounts.value
+  return `${filled} / ${total} 必填`
 })
 
 function getStatus(id: string): FlowSectionStatus | undefined {
   return props.sectionStatus?.[id]
 }
 
+function getPendingCount(id: string): number {
+  if (props.readonly) return 0
+  const count = props.sectionPendingCounts?.[id]
+  return typeof count === 'number' && Number.isFinite(count) && count > 0 ? Math.floor(count) : 0
+}
+
 function getStatusHint(id: string): string {
+  const pending = getPendingCount(id)
+  if (pending > 0) return `待填 ${pending}`
   const status = getStatus(id)
   if (status === 'done') return '已完成'
   if (status === 'optional') return '选填'
   return ''
+}
+
+function handleSelect(id: string): void {
+  lockActiveSection(id)
+  emit('select', id)
 }
 </script>
 
@@ -67,14 +136,14 @@ function getStatusHint(id: string): string {
     :aria-label="props.readonly ? '章节导航' : '填写导航'"
   >
     <div class="card form-index">
-      <!-- 进度头部（仅当传入 sectionStatus 时展示百分比与渐变进度条） -->
+      <!-- 进度头部（展示友好「已填 / 总必填」，告别挫败感大号 0%） -->
       <div v-if="hasProgress" class="progress-header">
         <div class="progress-title-row">
           <span class="form-index-title">填写进度</span>
-          <strong class="progress-percent oa-num">{{ progressPercent }}%</strong>
+          <strong class="progress-count oa-num">{{ progressLabel }}</strong>
         </div>
         <div class="progress-track">
-          <i class="progress-fill" :style="{ width: `${progressPercent}%` }" />
+          <i class="progress-fill" :style="{ width: `${progressBarWidth}%` }" />
         </div>
       </div>
       <span v-else class="form-index-title simple-title">
@@ -88,15 +157,16 @@ function getStatusHint(id: string): string {
           :href="'#' + sec.id"
           class="step-link"
           :class="{
-            active: props.activeId === sec.id,
-            'is-done': getStatus(sec.id) === 'done',
+            active: activeSectionId === sec.id,
+            'is-done': getStatus(sec.id) === 'done' && getPendingCount(sec.id) === 0,
             'is-optional': getStatus(sec.id) === 'optional'
           }"
-          @click.prevent="$emit('select', sec.id)"
+          :aria-current="activeSectionId === sec.id ? 'step' : undefined"
+          @click.prevent="handleSelect(sec.id)"
         >
           <span class="step-dot" aria-hidden="true">
             <svg
-              v-if="getStatus(sec.id) === 'done'"
+              v-if="getStatus(sec.id) === 'done' && getPendingCount(sec.id) === 0"
               class="dot-check"
               viewBox="0 0 16 16"
               fill="none"
@@ -108,7 +178,11 @@ function getStatusHint(id: string): string {
             <em v-else>{{ sec.number }}</em>
           </span>
           <span class="step-label">{{ sec.title }}</span>
-          <small v-if="getStatusHint(sec.id)" class="step-state">
+          <small
+            v-if="getStatusHint(sec.id)"
+            class="step-state"
+            :class="{ 'is-pending': getPendingCount(sec.id) > 0 }"
+          >
             {{ getStatusHint(sec.id) }}
           </small>
         </a>
@@ -155,6 +229,7 @@ function getStatusHint(id: string): string {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
@@ -170,11 +245,12 @@ function getStatusHint(id: string): string {
   }
 }
 
-.progress-percent {
-  font-size: 20px;
+.progress-count {
+  font-size: var(--font-size-caption);
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.2;
   color: var(--blue);
+  white-space: nowrap;
 }
 
 .progress-track {
@@ -200,7 +276,7 @@ function getStatusHint(id: string): string {
 
 .step-link {
   position: relative;
-  padding: 9px 10px;
+  padding: 9px 10px 9px 12px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -215,7 +291,7 @@ function getStatusHint(id: string): string {
   &:not(:last-child)::after {
     content: '';
     position: absolute;
-    left: 20px;
+    left: 22px;
     top: 32px;
     height: 14px;
     width: 1.5px;
@@ -227,7 +303,7 @@ function getStatusHint(id: string): string {
     background: var(--green);
   }
 
-  &:hover {
+  &:hover:not(.active) {
     background: var(--form-index-hover-bg);
   }
 
@@ -236,10 +312,20 @@ function getStatusHint(id: string): string {
     background: var(--form-index-active-bg);
     font-weight: 600;
 
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--blue);
+    }
+
     .step-dot {
       border-color: var(--blue);
       color: var(--blue);
-      transform: scale(1.1);
     }
   }
 
@@ -270,8 +356,7 @@ function getStatusHint(id: string): string {
   transition:
     background var(--motion-base) var(--ease-standard),
     border-color var(--motion-base) var(--ease-standard),
-    color var(--motion-base) var(--ease-standard),
-    transform var(--motion-slow) var(--ease-spring);
+    color var(--motion-base) var(--ease-standard);
 
   em {
     font-style: normal;
@@ -295,8 +380,16 @@ function getStatusHint(id: string): string {
   margin-left: auto;
   font-size: 11px;
   color: var(--muted);
-  font-weight: 400;
+  font-weight: 500;
   flex-shrink: 0;
+
+  &.is-pending {
+    padding: 1px 6px;
+    border-radius: 999px;
+    color: var(--warn);
+    background: var(--warn-soft);
+    font-weight: 600;
+  }
 }
 
 .form-index-note {
