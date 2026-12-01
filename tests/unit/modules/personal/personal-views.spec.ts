@@ -13,7 +13,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { LocationQueryRaw } from 'vue-router'
 import ElementPlus from 'element-plus'
-import { DEFAULT_AVATAR_SVG } from '@/api'
 import { httpClient } from '@/core/http/instance'
 import ChangePwdView from '@/modules/personal/views/ChangePwdView.vue'
 import CurrUserView from '@/modules/personal/views/CurrUserView.vue'
@@ -237,9 +236,10 @@ describe('CurrUserView.vue 用户信息页', () => {
     })
     await flushPromises()
 
-    // avatarId 为 0 时不发 /dlid/0/1 请求，回退 DEFAULT_AVATAR_SVG
+    // avatarId 为 0 时不发 /dlid/0/1 请求，回退品牌蓝渐变首字头像替代简笔画
     expect(httpClient.request).not.toHaveBeenCalled()
-    expect(wrapper.find('.avatar-img').attributes('src')).toBe(DEFAULT_AVATAR_SVG)
+    expect(wrapper.find('.avatar-img').exists()).toBe(false)
+    expect(wrapper.find('.avatar-initial-box').text()).toBe('李')
 
     // 切换到更换头像页签
     const navButtons = wrapper.findAll('button.nav-item')

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
  * 用户信息与个人中心视图
- * 落实 LI-067：
- * 1. 修复模板读取未定义变量 avatar，以 Boolean(currUser?.avatarId) 动态判断上传按钮文案
- * 2. 移除旧 Quill 裁剪组件与键盘 ESC 模拟关闭，改用标准 uploadAttachmentApi + uploadUserAvatarApi 链路
- * 3. 上传成功调用 authStore.fetchCurrentUser() 实时同步顶栏与当前视图头像
+ * 落实 LI-067 与 D28 / T-0105：
+ * 1. 以有效 avatarId 动态判断自定义头像与按钮文案，无头像时展示品牌蓝渐变首字头像替代简笔画；
+ * 2. 采用标准 uploadAttachmentApi + uploadUserAvatarApi 链路，上传成功后同步 authStore.fetchCurrentUser()；
+ * 3. 登录信息面板严格对齐 authStore.userInfo?.orgName 部门回显并补充安全设置与外观偏好卡片。
  */
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Picture, Upload, User, InfoFilled, Management } from '@element-plus/icons-vue'
-import { uploadUserAvatarApi, uploadAttachmentApi, DEFAULT_AVATAR_SVG, type UserInfo } from '@/api'
+import { uploadUserAvatarApi, uploadAttachmentApi, type UserInfo } from '@/api'
 import { useProtectedFileObjectUrl } from '@/core/platform'
 import { useAuthStore } from '@/stores/auth'
 import CurrUserLoginInfo from '../components/CurrUserLoginInfo.vue'
@@ -24,15 +24,40 @@ const authStore = useAuthStore()
 const navIndex = ref<CurrUserTabKey>(1)
 const uploading = ref(false)
 const fileInputRef = ref<HTMLInputElement>()
+const previewLoadFailed = ref(false)
 
 const currUser = computed<Partial<UserInfo>>(() => authStore.userInfo || {})
 
-const { url: userAvatar } = useProtectedFileObjectUrl(() => currUser.value.avatarId || null, {
-  fallbackUrl: DEFAULT_AVATAR_SVG
+/** 严格非空且非 0 守卫（防御后端 Jackson2Object 将 null 序列化为空串 ""） */
+const hasCustomAvatar = computed<boolean>(() => {
+  const id = currUser.value.avatarId
+  if (id === undefined || id === null || id === '') return false
+  const num = Number(id)
+  return !Number.isNaN(num) && num > 0
+})
+
+const { url: userAvatar } = useProtectedFileObjectUrl(
+  () => (hasCustomAvatar.value ? (currUser.value.avatarId ?? null) : null),
+  {
+    fallbackUrl: ''
+  }
+)
+
+watch(userAvatar, () => {
+  previewLoadFailed.value = false
+})
+
+const showPreviewImage = computed<boolean>(
+  () => hasCustomAvatar.value && Boolean(userAvatar.value) && !previewLoadFailed.value
+)
+
+const avatarInitial = computed<string>(() => {
+  const source = (currUser.value.staffName || currUser.value.userName || '').trim()
+  return source ? source.slice(0, 1) : '用'
 })
 
 const avatarBtnText = computed(() =>
-  currUser.value.avatarId ? '更换用户系统头像' : '上传用户系统头像'
+  hasCustomAvatar.value ? '更换用户系统头像' : '上传用户系统头像'
 )
 
 function syncNavFromQuery() {
@@ -156,6 +181,7 @@ watch(
             v-show="navIndex === 1"
             :curr-user="currUser"
             :user-avatar="userAvatar"
+            :has-custom-avatar="hasCustomAvatar"
           />
 
           <!-- 面板 2：更换头像 (LI-067) -->
@@ -164,11 +190,29 @@ watch(
 
             <div class="avatar-preview-box">
               <div class="preview-item">
-                <img :src="userAvatar" class="preview-square" alt="方形头像" />
+                <img
+                  v-if="showPreviewImage"
+                  :src="userAvatar"
+                  class="preview-square"
+                  alt="方形头像"
+                  @error="previewLoadFailed = true"
+                />
+                <div v-else class="preview-square preview-initial" aria-label="方形首字头像">
+                  <span>{{ avatarInitial }}</span>
+                </div>
                 <span class="preview-caption">方形头像</span>
               </div>
               <div class="preview-item">
-                <img :src="userAvatar" class="preview-circle" alt="圆形头像" />
+                <img
+                  v-if="showPreviewImage"
+                  :src="userAvatar"
+                  class="preview-circle"
+                  alt="圆形头像"
+                  @error="previewLoadFailed = true"
+                />
+                <div v-else class="preview-circle preview-initial" aria-label="圆形首字头像">
+                  <span>{{ avatarInitial }}</span>
+                </div>
                 <span class="preview-caption">圆形头像</span>
               </div>
             </div>
@@ -189,7 +233,7 @@ watch(
               >
                 {{ avatarBtnText }}
               </el-button>
-              <span class="avatar-tip">用户头像建议尺寸: 120*120px 不传则采用系统默认头像</span>
+              <span class="avatar-tip">用户头像建议尺寸: 120*120px，未上传时默认展示首字头像</span>
             </div>
           </div>
 
@@ -214,10 +258,6 @@ watch(
 </template>
 
 <style scoped lang="scss">
-.curr-user-container {
-  padding: 0;
-}
-
 .curr-user-card {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -328,6 +368,7 @@ watch(
 
 .profile-content {
   flex: 1;
+  min-width: 0;
   padding: 8px 12px;
 }
 
@@ -357,20 +398,33 @@ watch(
     }
   }
 
-  .preview-square {
-    width: 100px;
-    height: 100px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-button);
-    object-fit: cover;
-  }
-
+  .preview-square,
   .preview-circle {
     width: 100px;
     height: 100px;
     border: 1px solid var(--line);
-    border-radius: 50%;
     object-fit: cover;
+  }
+
+  .preview-square {
+    border-radius: var(--radius-button);
+  }
+
+  .preview-circle {
+    border-radius: 50%;
+  }
+
+  .preview-initial {
+    border: 0;
+    background: var(--primary-gradient);
+    color: var(--on-primary);
+    box-shadow: var(--shadow-primary);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-family-head);
+    font-size: 38px;
+    font-weight: 700;
+    user-select: none;
   }
 }
 
@@ -378,6 +432,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 16px;
   margin-top: 16px;
 

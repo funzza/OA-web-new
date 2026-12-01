@@ -1,7 +1,8 @@
 <template>
   <section class="home-hero-banner" aria-label="工作台欢迎横幅">
-    <div class="hero-art" aria-hidden="true">
-      <BrandBridgeArt variant="hero" id-prefix="home-hero" />
+    <!-- 右侧 55% 离线预烘焙双色调工程实景图（零运行时 CSS filter，左侧平滑羽化溶入） -->
+    <div class="hero-backdrop" aria-hidden="true">
+      <img :src="heroArtworkUrl" alt="" class="hero-backdrop-img" decoding="async" />
     </div>
     <div class="hero-scrim" aria-hidden="true" />
 
@@ -14,21 +15,18 @@
           </svg>
           <time class="oa-tnum">{{ heroDateText }}</time>
         </span>
+        <span class="meta-sep" aria-hidden="true">·</span>
         <span class="meta-item">
-          <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 20.5s6-5.2 6-10.2a6 6 0 1 0-12 0c0 5 6 10.2 6 10.2z" />
-            <circle cx="12" cy="10.3" r="2.2" />
-          </svg>
           <span>{{ entLabel }}</span>
         </span>
       </div>
 
       <h1 class="hero-greeting">{{ greetingLine }}</h1>
 
-      <p class="hero-slogan">
-        <span class="slogan-rule" aria-hidden="true" />
-        <span>取精用宏，踔厉奋发</span>
-      </p>
+      <div class="hero-subrow">
+        <p class="hero-summary">{{ waitSummaryText }}</p>
+        <span v-if="careCapsuleText" class="hero-care-pill">{{ careCapsuleText }}</span>
+      </div>
 
       <div class="hero-actions">
         <button type="button" class="hero-btn hero-btn--primary" @click="handleStartFlow">
@@ -52,37 +50,55 @@
         </button>
       </div>
     </div>
+
+    <!-- 右侧竖排企业口号点缀（两列克制中式排印） -->
+    <aside class="hero-vertical-slogan" aria-label="取精用宏，踔厉奋发">
+      <span class="slogan-col">取精用宏，</span>
+      <span class="slogan-col">踔厉奋发</span>
+    </aside>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import BrandBridgeArt from '@/components/brand/BrandBridgeArt.vue'
+import heroDongpoDarkUrl from '@/assets/showcase/hero-dongpo-dark.webp'
+import heroDongpoLightUrl from '@/assets/showcase/hero-dongpo-light.webp'
 import { useAuthStore } from '@/stores/auth'
-import { formatHeroDate, getTimeGreeting } from '../composables/homePresentation'
+import { useSettingStore } from '@/stores/setting'
+import {
+  formatGreetingLine,
+  formatHeroDate,
+  formatWaitDealSummary,
+  resolveHeroCareCapsule
+} from '../composables/homePresentation'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     waitDealCount?: number
+    now?: Date
   }>(),
   {
-    waitDealCount: 0
+    waitDealCount: 0,
+    now: undefined
   }
 )
 
 const router = useRouter()
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
 
-const now = new Date()
-const heroDateText = computed(() => formatHeroDate(now))
+const currentNow = computed<Date>(() => props.now ?? new Date())
+const heroDateText = computed(() => formatHeroDate(currentNow.value))
 const entLabel = computed(() => authStore.userInfo?.entShortName || '宏发路桥建设有限公司')
-
-const greetingLine = computed(() => {
-  const greet = getTimeGreeting(now)
-  const userName = authStore.userInfo?.userName?.trim()
-  return userName ? `${greet}，${userName}` : `${greet}，欢迎回到工作台`
-})
+const greetingLine = computed(() =>
+  formatGreetingLine(authStore.userInfo?.userName, currentNow.value)
+)
+const waitSummaryText = computed(() => formatWaitDealSummary(props.waitDealCount))
+const careCapsuleText = computed(() => resolveHeroCareCapsule(currentNow.value))
+const heroArtworkUrl = computed(() =>
+  settingStore.isDark ? heroDongpoDarkUrl : heroDongpoLightUrl
+)
 
 function handleStartFlow(): void {
   void router.push('/flow/new')
@@ -100,9 +116,11 @@ function handleDealTodo(): void {
   overflow: hidden;
   display: flex;
   align-items: center;
-  min-height: 192px;
-  padding: 28px 34px;
-  margin-bottom: 18px;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 158px;
+  padding: 18px 28px;
+  margin-bottom: 16px;
   border-radius: var(--radius-hero);
   background: var(--hero-bg);
   color: var(--hero-text);
@@ -110,25 +128,24 @@ function handleDealTodo(): void {
   animation: oa-rise var(--motion-enter) var(--ease-out) both;
 }
 
-.hero-art {
+.hero-backdrop {
   position: absolute;
   z-index: 0;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 66%;
+  width: 55%;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, var(--art-mask-stop) 42%);
-  mask-image: linear-gradient(90deg, transparent 0%, var(--art-mask-stop) 42%);
-  --art-struct: var(--hero-text);
-  --art-cable: var(--hero-muted);
-  --art-mtn-1: var(--hero-lines-color);
-  --art-mtn-2: var(--hero-lines-color);
-  --art-water-1: var(--hero-lines-color);
-  --art-water-2: transparent;
-  --art-glow: var(--hero-muted);
-  --art-grid: var(--hero-lines-color);
-  opacity: 0.72;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, var(--art-mask-stop) 45%);
+  mask-image: linear-gradient(to right, transparent 0%, var(--art-mask-stop) 45%);
+}
+
+.hero-backdrop-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
 }
 
 .hero-scrim {
@@ -150,20 +167,24 @@ function handleDealTodo(): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
-  font-size: var(--font-size-caption);
+  gap: 4px 10px;
+  font-size: var(--font-size-mini);
   color: var(--hero-muted);
 }
 
 .meta-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.meta-sep {
+  opacity: 0.65;
 }
 
 .meta-icon {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
@@ -173,48 +194,55 @@ function handleDealTodo(): void {
 }
 
 .hero-greeting {
-  margin: 10px 0 8px;
+  margin: 6px 0 4px;
   font-family: var(--font-family-head);
-  font-size: var(--font-size-display);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.25;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
   color: var(--hero-text);
 }
 
-.hero-slogan {
+.hero-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+}
+
+.hero-summary {
   margin: 0;
+  font-size: var(--font-size-small);
+  line-height: 1.45;
+  color: var(--hero-muted);
+}
+
+.hero-care-pill {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-family: var(--font-family-serif);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.36em;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: var(--font-size-mini);
+  line-height: 1;
   color: var(--hero-text);
-}
-
-.slogan-rule {
-  width: 28px;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  opacity: 0.72;
-  flex-shrink: 0;
+  background: var(--login-pill-bg);
+  border: 1px solid var(--login-pill-border);
+  white-space: nowrap;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 18px;
 }
 
 .hero-btn {
-  height: 38px;
-  padding: 0 16px;
+  height: 34px;
+  padding: 0 15px;
   border-radius: var(--radius-button);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-caption);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -223,43 +251,40 @@ function handleDealTodo(): void {
   cursor: pointer;
   white-space: nowrap;
   transition:
-    transform var(--motion-fast) var(--ease-out),
+    transform var(--motion-press) var(--ease-out),
     background-color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
+    box-shadow var(--motion-fast) var(--ease-standard),
+    filter var(--motion-fast) var(--ease-standard);
 
   &:active {
-    transform: translateY(1px) scale(0.985);
+    transform: scale(0.98);
   }
 }
 
 .hero-btn--primary {
   border: 1px solid transparent;
-  background: var(--card);
-  color: var(--blue-hover);
+  background: var(--hero-cta-bg);
+  color: var(--hero-cta-text);
   box-shadow: var(--shadow-2);
 
   &:hover {
-    color: var(--blue);
+    filter: brightness(1.04);
     transform: translateY(-1px);
 
     .btn-arrow {
-      transform: translateX(4px);
+      transform: translateX(3px);
     }
   }
 }
 
 .hero-btn--ghost {
   border: 1px solid var(--login-pill-border);
-  background: var(--login-pill-bg);
+  background: transparent;
   color: var(--hero-text);
 
-  @supports (backdrop-filter: blur(6px)) {
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-  }
-
   &:hover {
+    background: var(--login-pill-bg);
     border-color: var(--hero-text);
     transform: translateY(-1px);
   }
@@ -267,8 +292,8 @@ function handleDealTodo(): void {
 
 .btn-icon,
 .btn-arrow {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -284,35 +309,59 @@ function handleDealTodo(): void {
 .hero-badge {
   display: inline-grid;
   place-items: center;
-  min-width: 22px;
-  height: 20px;
+  min-width: 20px;
+  height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--card);
-  color: var(--blue-hover);
-  font-size: var(--font-size-mini);
+  background: var(--hero-badge-bg);
+  color: var(--hero-badge-text);
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
+}
+
+.hero-vertical-slogan {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 8px;
+  padding-right: 4px;
+  font-family: var(--font-family-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  line-height: 1.4;
+  color: var(--hero-text);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.slogan-col {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
 }
 
 @media (max-width: 760px) {
   .home-hero-banner {
     min-height: 0;
-    padding: 20px 20px 22px;
+    padding: 16px 18px;
   }
 
-  .hero-art {
+  .hero-backdrop {
     width: 100%;
-    opacity: 0.35;
+    opacity: 0.32;
   }
 
   .hero-greeting {
-    font-size: 21px;
+    font-size: 19px;
   }
 
-  .hero-slogan {
-    font-size: 14px;
-    letter-spacing: 0.24em;
+  .hero-vertical-slogan {
+    display: none;
   }
 }
 </style>

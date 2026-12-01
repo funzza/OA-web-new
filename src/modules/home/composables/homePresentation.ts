@@ -1,20 +1,24 @@
 /**
- * 首页工作台纯展示计算与动效工具
- * 依据：opus-design-system-spec.md §4.5、§4.6、§5.3
+ * 首页工作台纯展示计算与动效工具（D28 / T-0105）
  * 约束：全部数值转换经 toSafeNumber 空串守卫；动效严格遵守 prefers-reduced-motion 兜底
  */
 
 import { onBeforeUnmount, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import { resolveHeroCareCapsule } from './solarTerms2026To2030'
 import { formatLocalDate, toSafeNumber } from './usePortalHome'
+
+export { resolveHeroCareCapsule }
 
 const WEEKDAY_CHARS = ['日', '一', '二', '三', '四', '五', '六'] as const
 
 export type TaskPriorityLevel = 'urgent' | 'high' | 'normal'
 export type CategoryToneIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+export type WaitDurationTone = 'muted' | 'warn' | 'danger'
 
 export interface WaitDurationInfo {
   label: string
+  tone: WaitDurationTone
   isOverdue: boolean
 }
 
@@ -31,14 +35,38 @@ export interface WeekDayCell {
   isSelected: boolean
 }
 
-/** 按当前时段生成工作台问候语 */
+/**
+ * 按 6 档时段生成工作台问候语（D28 裁决）：
+ * 05:00–08:59 早上好 ｜ 09:00–11:29 上午好 ｜ 11:30–13:29 中午好
+ * 13:30–17:59 下午好 ｜ 18:00–22:59 晚上好 ｜ 23:00–04:59 夜深了，注意休息
+ */
 export function getTimeGreeting(date: Date = new Date()): string {
-  const hour = date.getHours()
-  if (hour < 6) return '凌晨好'
-  if (hour < 11) return '早上好'
-  if (hour < 13) return '中午好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
+  const minutes = date.getHours() * 60 + date.getMinutes()
+  if (minutes >= 5 * 60 && minutes < 9 * 60) return '早上好'
+  if (minutes >= 9 * 60 && minutes < 11 * 60 + 30) return '上午好'
+  if (minutes >= 11 * 60 + 30 && minutes < 13 * 60 + 30) return '中午好'
+  if (minutes >= 13 * 60 + 30 && minutes < 18 * 60) return '下午好'
+  if (minutes >= 18 * 60 && minutes < 23 * 60) return '晚上好'
+  return '夜深了，注意休息'
+}
+
+/** 拼装完整首行问候文案（深夜档自然置于姓名之后） */
+export function formatGreetingLine(userName?: string | null, date: Date = new Date()): string {
+  const greet = getTimeGreeting(date)
+  const cleanName = (userName ?? '').trim()
+  if (greet === '夜深了，注意休息') {
+    return cleanName ? `${cleanName}，${greet}` : greet
+  }
+  return cleanName ? `${greet}，${cleanName}` : `${greet}，欢迎回到工作台`
+}
+
+/** 基于真实 waitDealCount 生成第 2 行待办实况文案（严禁臆造接口未返回字段） */
+export function formatWaitDealSummary(waitDealCount: number): string {
+  const safeCount = Math.max(0, Math.floor(Number.isFinite(waitDealCount) ? waitDealCount : 0))
+  if (safeCount === 0) {
+    return '待办已清零，辛苦了'
+  }
+  return `有 ${safeCount} 项待办等您处理`
 }
 
 /** 格式化横幅日期（配合 tabular-nums 等宽排印） */
@@ -82,7 +110,12 @@ function parseFlexibleDate(raw?: string | null): Date | null {
   return Number.isNaN(fallback.getTime()) ? null : fallback
 }
 
-/** 计算待办已等待时长；超 48 小时标记 isOverdue 标红 */
+/**
+ * 计算待办已等待时长（D28 三级降噪）：
+ * - <1 天：中性灰（muted），显示「刚刚到达」或「已等待 X 小时」
+ * - 1~3 天：琥珀色（warn），去掉冗余“时”，仅显示「已等待 X 天」
+ * - >3 天：红色 + 小圆点（danger / isOverdue: true），仅显示「已等待 X 天」
+ */
 export function formatWaitDuration(
   createTime?: string | null,
   now: Date = new Date()
@@ -95,17 +128,25 @@ export function formatWaitDuration(
 
   const totalHours = Math.floor(diffMs / 3600000)
   if (totalHours < 1) {
-    return { label: '刚刚到达', isOverdue: false }
+    return { label: '刚刚到达', tone: 'muted', isOverdue: false }
   }
   if (totalHours < 24) {
-    return { label: `已等待 ${totalHours} 小时`, isOverdue: false }
+    return { label: `已等待 ${totalHours} 小时`, tone: 'muted', isOverdue: false }
   }
+
   const days = Math.floor(totalHours / 24)
-  const remHours = totalHours % 24
-  const durationText = remHours > 0 ? `${days} 天 ${remHours} 时` : `${days} 天`
+  if (days <= 3) {
+    return {
+      label: `已等待 ${days} 天`,
+      tone: 'warn',
+      isOverdue: false
+    }
+  }
+
   return {
-    label: `已等待 ${durationText}`,
-    isOverdue: totalHours >= 48
+    label: `已等待 ${days} 天`,
+    tone: 'danger',
+    isOverdue: true
   }
 }
 
@@ -196,7 +237,7 @@ export function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** KPI 数字 950ms 缓出递增（严格尊重 prefers-reduced-motion） */
+/** 数字缓出递增（仅用于大数汇总场景，严格尊重 prefers-reduced-motion） */
 export function useCountUp(
   target: MaybeRefOrGetter<number>,
   durationMs: number = 950

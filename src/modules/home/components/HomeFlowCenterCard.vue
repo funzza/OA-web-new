@@ -99,9 +99,17 @@
               <span
                 v-if="waitInfo(task.createTime)"
                 class="wait-chip oa-tnum"
-                :class="{ 'is-overdue': waitInfo(task.createTime)?.isOverdue }"
+                :class="[
+                  `wait-${waitInfo(task.createTime)?.tone ?? 'muted'}`,
+                  { 'is-overdue': waitInfo(task.createTime)?.isOverdue }
+                ]"
               >
-                {{ waitInfo(task.createTime)?.label }}
+                <i
+                  v-if="waitInfo(task.createTime)?.tone === 'danger'"
+                  class="wait-dot"
+                  aria-hidden="true"
+                />
+                <span>{{ waitInfo(task.createTime)?.label }}</span>
               </span>
               <button type="button" class="queue-action-btn" @click.stop="emit('select', task)">
                 办理

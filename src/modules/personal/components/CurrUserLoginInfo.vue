@@ -1,15 +1,51 @@
 <script setup lang="ts">
 /**
- * 个人信息页 - 登录信息详情面板组件
+ * 个人信息页 - 登录信息详情面板组件（D28 / T-0105）
+ * - 无自定义头像时采用品牌蓝渐变首字头像替代简笔画；
+ * - 所在部门严格对齐 authStore.userInfo?.orgName；
+ * - 空字段/空串统一展示柔和灰字「暂未维护」；
+ * - 底部补充「安全设置与外观偏好」快捷卡片。
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { UserInfo } from '@/api'
 import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
+import CurrUserQuickPrefs from './CurrUserQuickPrefs.vue'
 
-const props = defineProps<{
-  currUser: Partial<UserInfo>
-  userAvatar: string
-}>()
+const EMPTY_PLACEHOLDER = '暂未维护'
+
+const props = withDefaults(
+  defineProps<{
+    currUser: Partial<UserInfo>
+    userAvatar: string
+    hasCustomAvatar?: boolean
+  }>(),
+  {
+    hasCustomAvatar: false
+  }
+)
+
+const avatarLoadFailed = ref<boolean>(false)
+
+watch(
+  () => props.userAvatar,
+  () => {
+    avatarLoadFailed.value = false
+  }
+)
+
+const showAvatarImage = computed<boolean>(
+  () => props.hasCustomAvatar && Boolean(props.userAvatar) && !avatarLoadFailed.value
+)
+
+const avatarInitial = computed<string>(() => {
+  const source = (props.currUser.staffName || props.currUser.userName || '').trim()
+  return source ? source.slice(0, 1) : '用'
+})
+
+function normalizeText(val: string | number | null | undefined): string {
+  if (val === null || val === undefined) return ''
+  return String(val).trim()
+}
 
 /**
  * 累计登录次数展示：空串非空守卫（后端 Jackson2Object 把 null 序列化为 ""，
@@ -20,13 +56,17 @@ const loginTimesText = computed(() => {
   return typeof times === 'number' && !Number.isNaN(times) ? times : 0
 })
 
+const loginCodeText = computed(() => normalizeText(props.currUser.loginCode))
+const rolesText = computed(() => normalizeText(props.currUser.roles))
+const lastTimeText = computed(() => normalizeText(props.currUser.lastTime))
+
 const detailItems = computed(() => [
-  { label: '所属企业', val: props.currUser.entName, isPhone: false },
-  { label: '所在部门', val: props.currUser.orgName, isPhone: false },
-  { label: '所在岗位', val: props.currUser.stationName, isPhone: false },
-  { label: '您的姓名', val: props.currUser.staffName, isPhone: false },
-  { label: '手机号码', val: props.currUser.mobile, isPhone: true },
-  { label: '系统用户', val: props.currUser.userName, isPhone: false }
+  { label: '所属企业', val: normalizeText(props.currUser.entName), isPhone: false },
+  { label: '所在部门', val: normalizeText(props.currUser.orgName), isPhone: false },
+  { label: '所在岗位', val: normalizeText(props.currUser.stationName), isPhone: false },
+  { label: '您的姓名', val: normalizeText(props.currUser.staffName), isPhone: false },
+  { label: '手机号码', val: normalizeText(props.currUser.mobile), isPhone: true },
+  { label: '系统用户', val: normalizeText(props.currUser.userName), isPhone: false }
 ])
 </script>
 
@@ -38,23 +78,39 @@ const detailItems = computed(() => [
     </div>
 
     <div class="user-header">
-      <img :src="userAvatar" class="avatar-img" alt="用户头像" />
+      <img
+        v-if="showAvatarImage"
+        :src="userAvatar"
+        class="avatar-img"
+        alt="用户头像"
+        @error="avatarLoadFailed = true"
+      />
+      <div v-else class="avatar-initial-box" role="img" aria-label="用户首字头像">
+        <span>{{ avatarInitial }}</span>
+      </div>
+
       <div class="user-meta">
         <div class="meta-row primary-row">
           <span class="meta-pair">
             <span class="meta-key">账号：</span>
-            <b class="meta-val">{{ currUser.loginCode || '-' }}</b>
+            <b class="meta-val" :class="{ 'is-empty': !loginCodeText }">
+              {{ loginCodeText || EMPTY_PLACEHOLDER }}
+            </b>
           </span>
           <span class="meta-divider">|</span>
           <span class="meta-pair">
             <span class="meta-key">角色：</span>
-            <b class="meta-val">{{ currUser.roles || '-' }}</b>
+            <b class="meta-val" :class="{ 'is-empty': !rolesText }">
+              {{ rolesText || EMPTY_PLACEHOLDER }}
+            </b>
           </span>
         </div>
         <div class="meta-row sub-row">
           <span class="meta-pair">
             <span class="meta-key">最后登录时间：</span>
-            <b class="meta-val tabular-num">{{ currUser.lastTime || '-' }}</b>
+            <b class="meta-val tabular-num" :class="{ 'is-empty': !lastTimeText }">
+              {{ lastTimeText || EMPTY_PLACEHOLDER }}
+            </b>
           </span>
           <span class="meta-pair login-times">
             <span class="meta-key">累计登录次数：</span>
@@ -67,17 +123,19 @@ const detailItems = computed(() => [
     <div class="detail-grid">
       <div v-for="item in detailItems" :key="item.label" class="detail-item">
         <span class="detail-label">{{ item.label }}</span>
-        <span class="detail-text">
+        <span class="detail-text" :class="{ 'is-empty': !item.val }">
           <OaSensitiveText
             v-if="item.isPhone"
             :value="props.currUser.mobile"
             type="phone"
-            empty-text="-"
+            :empty-text="EMPTY_PLACEHOLDER"
           />
-          <template v-else>{{ item.val || '-' }}</template>
+          <template v-else>{{ item.val || EMPTY_PLACEHOLDER }}</template>
         </span>
       </div>
     </div>
+
+    <CurrUserQuickPrefs />
   </div>
 </template>
 
@@ -128,6 +186,22 @@ const detailItems = computed(() => [
     flex-shrink: 0;
   }
 
+  .avatar-initial-box {
+    width: 68px;
+    height: 68px;
+    border-radius: var(--radius-tile);
+    background: var(--primary-gradient);
+    color: var(--on-primary);
+    box-shadow: var(--shadow-primary);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-family-head);
+    font-size: 26px;
+    font-weight: 700;
+    flex-shrink: 0;
+    user-select: none;
+  }
+
   .user-meta {
     display: flex;
     flex-direction: column;
@@ -150,6 +224,11 @@ const detailItems = computed(() => [
     .meta-val {
       color: var(--text);
       font-weight: 600;
+
+      &.is-empty {
+        color: var(--muted);
+        font-weight: 400;
+      }
     }
 
     .tabular-num {
@@ -184,6 +263,11 @@ const detailItems = computed(() => [
     font-size: var(--font-size-small);
     font-weight: 600;
     word-break: break-all;
+
+    &.is-empty {
+      color: var(--muted);
+      font-weight: 400;
+    }
   }
 }
 </style>

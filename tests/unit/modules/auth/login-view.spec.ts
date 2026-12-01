@@ -233,27 +233,27 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     expect(pushMock).toHaveBeenCalledWith('/index/mfindex')
   })
 
-  it('视觉门面重设计：展示矢量斜拉桥组件、灰度状态胶囊与正确企业口号（消灭旧文案）', () => {
+  it('视觉门面重设计：展示每日一景实景组件、红白 BrandMark、全角标语并移除 /next/ 胶囊，支持主题切换', async () => {
     const wrapper = mount(LoginView, {
       global: {
-        stubs: {
-          ...stubs,
-          BrandBridgeArt: {
-            name: 'BrandBridgeArt',
-            props: ['variant'],
-            template: '<svg class="bridge-art-stub" :data-variant="variant"></svg>'
-          }
-        }
+        stubs
       }
     })
 
-    const art = wrapper.find('.bridge-art-stub')
-    expect(art.exists()).toBe(true)
-    expect(art.attributes('data-variant')).toBe('login')
-    expect(wrapper.text()).toContain('宏发路桥 · 协同办公平台')
-    expect(wrapper.text()).toContain('/next/ 新版')
+    expect(wrapper.find('.showcase-photo').exists()).toBe(true)
+    expect(wrapper.find('.brand-mark-plate .brand-mark').exists()).toBe(true)
+    expect(wrapper.text()).toContain('宏发路桥')
+    expect(wrapper.text()).toContain('协同办公平台')
+    expect(wrapper.text()).not.toContain('/next/')
     expect(wrapper.find('.brand-slogan').attributes('aria-label')).toBe('取精用宏，踔厉奋发')
     expect(wrapper.text()).not.toContain('笃行实干')
+
+    // 右上角主题开关可切换深浅主题
+    const themeBtn = wrapper.find('.login-theme-toggle')
+    expect(themeBtn.exists()).toBe(true)
+    expect(themeBtn.text()).toContain('星夜深色')
+    await themeBtn.trigger('click')
+    expect(themeBtn.text()).toContain('澄空浅色')
   })
 
   it('免登录文件预览入口（LI-043）点击跳转到预览路由', async () => {

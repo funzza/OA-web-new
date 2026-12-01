@@ -266,22 +266,24 @@ function handleItemClick(wfInstId?: number | string): void {
   border-radius: var(--radius-button);
   overflow: hidden;
   border: 1px solid var(--line);
-  background: var(--card);
+  border-top: 2px solid var(--redhead);
+  background: var(--surface-2);
 
   small {
     display: block;
     font-size: 10.5px;
     line-height: 1.5;
     padding: 2px 0;
-    color: var(--on-primary);
-    background: var(--redhead);
+    color: var(--muted);
+    background: transparent;
+    border-bottom: 1px solid var(--line-soft);
     letter-spacing: 0.04em;
   }
 
   b {
     display: block;
-    font-size: 19px;
-    line-height: 30px;
+    font-size: 18px;
+    line-height: 29px;
     font-weight: 700;
     color: var(--text);
   }

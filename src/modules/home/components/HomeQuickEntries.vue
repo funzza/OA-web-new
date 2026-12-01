@@ -1,5 +1,5 @@
 <template>
-  <div class="kpi-entries-grid" aria-label="工作台核心指标与快捷入口">
+  <div class="kpi-entries-grid" aria-label="工作台核心指标与常用入口">
     <!-- 1. 待办事宜（真实接口 waitDealTotal） -->
     <div
       class="kpi-card tone-blue"
@@ -19,16 +19,12 @@
         <span class="kpi-label">待办事宜</span>
       </div>
       <div class="kpi-value oa-num">
-        <span>{{ animatedWaitDeal }}</span>
+        <span>{{ waitDealCount }}</span>
         <small>项</small>
       </div>
       <div class="kpi-foot" :class="{ 'is-warn': waitDealCount > 0 }">
         <span>{{ waitDealCount > 0 ? '待您审批流转，建议优先处理' : '当前待办已全部清零' }}</span>
       </div>
-      <svg class="kpi-wave" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
-        <path class="wave-area" d="M0 28 Q32 22 58 24 T120 10 L120 36 L0 36 Z" />
-        <path class="wave-line" d="M0 28 Q32 22 58 24 T120 10" />
-      </svg>
     </div>
 
     <!-- 2. 未读消息（真实接口 listUnreadMsgApi） -->
@@ -50,16 +46,12 @@
         <span class="kpi-label">未读消息</span>
       </div>
       <div class="kpi-value oa-num">
-        <span>{{ animatedUnread }}</span>
+        <span>{{ unreadCount }}</span>
         <small>条</small>
       </div>
       <div class="kpi-foot" :class="{ 'is-warn': unreadCount > 0 }">
         <span>{{ unreadCount > 0 ? '包含站内寻呼与流程提醒' : '站内消息均已查阅' }}</span>
       </div>
-      <svg class="kpi-wave" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
-        <path class="wave-area" d="M0 26 Q35 14 66 20 T120 14 L120 36 L0 36 Z" />
-        <path class="wave-line" d="M0 26 Q35 14 66 20 T120 14" />
-      </svg>
     </div>
 
     <!-- 3. 通知公告（真实接口 noticeGroups 聚合条目数） -->
@@ -81,42 +73,59 @@
         <span class="kpi-label">通知公告</span>
       </div>
       <div class="kpi-value oa-num">
-        <span>{{ animatedNotice }}</span>
+        <span>{{ noticeCount }}</span>
         <small>篇</small>
       </div>
       <div class="kpi-foot">
         <span>{{ noticeCount > 0 ? '近期红头与重要公告汇总' : '暂无近期发布公告' }}</span>
       </div>
-      <svg class="kpi-wave" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
-        <path class="wave-area" d="M0 24 Q30 28 62 18 T120 16 L120 36 L0 36 Z" />
-        <path class="wave-line" d="M0 24 Q30 28 62 18 T120 16" />
-      </svg>
     </div>
 
-    <!-- 4. 快捷入口卡（无后端聚合指标，严禁造假数字，定位高频流程直达） -->
+    <!-- 4. 我的常用（读取本地标星收藏前 3 个常用流程直达；空收藏时引导去 /flow/new 标星） -->
     <div
-      class="kpi-card kpi-card--action tone-teal"
-      role="button"
-      tabindex="0"
-      @click="navigate('/flow/new')"
-      @keydown.enter="navigate('/flow/new')"
-      @keydown.space.prevent="navigate('/flow/new')"
+      class="kpi-card kpi-card--favorites tone-teal"
+      :role="favoriteFlows.length === 0 ? 'button' : undefined"
+      :tabindex="favoriteFlows.length === 0 ? 0 : undefined"
+      @click="handleFavoritesCardClick"
+      @keydown.enter="handleFavoritesCardClick"
+      @keydown.space.prevent="handleFavoritesCardClick"
     >
       <div class="kpi-head">
         <span class="kpi-icon" aria-hidden="true">
           <svg class="kpi-svg" viewBox="0 0 24 24">
-            <rect x="3.5" y="3.5" width="17" height="17" rx="4.5" />
-            <path d="M12 8.5v7M8.5 12h7" />
+            <path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.2 1 5.9-5.2-2.7-5.2 2.7 1-5.9-4.3-4.2 5.9-.9z" />
           </svg>
         </span>
-        <span class="kpi-label">快捷发起</span>
+        <span class="kpi-label">我的常用</span>
+        <button type="button" class="favorites-hall-link" @click.stop="navigate('/flow/new')">
+          流程大厅 &gt;
+        </button>
       </div>
-      <div class="action-title">新建流程大厅</div>
-      <div class="kpi-foot is-action">
-        <span>检索常用表单与快速发起</span>
-        <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />
-        </svg>
+
+      <div v-if="favoriteFlows.length > 0" class="favorites-list">
+        <button
+          v-for="item in favoriteFlows"
+          :key="item.id"
+          type="button"
+          class="favorite-chip"
+          :title="item.name"
+          @click.stop="launchFavoriteFlow(item)"
+        >
+          <span class="favorite-chip-name">{{ item.name }}</span>
+          <svg class="chip-arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />
+          </svg>
+        </button>
+      </div>
+
+      <div v-else class="favorites-empty">
+        <span class="favorites-empty-title">暂未收藏常用流程</span>
+        <span class="kpi-foot is-action">
+          <span>去新建流程标星常用表单</span>
+          <svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5" />
+          </svg>
+        </span>
       </div>
     </div>
   </div>
@@ -124,7 +133,7 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { useCountUp } from '../composables/homePresentation'
+import { useHomeFavoriteFlows } from '../composables/useHomeFavoriteFlows'
 
 const props = withDefaults(
   defineProps<{
@@ -142,10 +151,7 @@ const props = withDefaults(
 )
 
 const router = useRouter()
-
-const animatedWaitDeal = useCountUp(() => props.waitDealCount)
-const animatedUnread = useCountUp(() => props.unreadCount)
-const animatedNotice = useCountUp(() => props.noticeCount)
+const { favoriteFlows, launchFavoriteFlow } = useHomeFavoriteFlows()
 
 function navigate(path: string): void {
   void router.push(path)
@@ -159,6 +165,12 @@ function handleOpenNotices(): void {
     void router.push('/info/index')
   }
 }
+
+function handleFavoritesCardClick(): void {
+  if (favoriteFlows.value.length === 0) {
+    navigate('/flow/new')
+  }
+}
 </script>
 
 <style scoped lang="scss">
@@ -166,7 +178,7 @@ function handleOpenNotices(): void {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .kpi-card {
@@ -178,12 +190,13 @@ function handleOpenNotices(): void {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 18px 20px 15px;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 104px;
+  padding: 13px 16px;
   border-radius: var(--radius-card);
   background: var(--card);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-base);
   cursor: pointer;
   outline: none;
   transition:
@@ -193,29 +206,36 @@ function handleOpenNotices(): void {
 
   &:hover,
   &:focus-visible {
-    transform: translateY(-3px);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-2);
     border-color: var(--kpi-line);
 
     .kpi-icon {
-      transform: scale(1.08) rotate(-5deg);
       background: var(--kpi-accent);
       color: var(--on-primary);
     }
 
     .action-arrow {
-      transform: translateX(4px);
+      transform: translateX(3px);
     }
   }
 
   &:focus-visible {
     box-shadow:
-      0 0 0 4px var(--focus-ring),
+      0 0 0 3px var(--focus-ring),
       var(--shadow-2);
   }
 
   &:active {
-    transform: translateY(0) scale(0.99);
+    transform: scale(0.99);
+  }
+}
+
+.kpi-card--favorites {
+  cursor: default;
+
+  &[role='button'] {
+    cursor: pointer;
   }
 }
 
@@ -246,14 +266,12 @@ function handleOpenNotices(): void {
 .kpi-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  position: relative;
-  z-index: 1;
+  gap: 8px;
 }
 
 .kpi-icon {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--radius-button);
   display: grid;
   place-items: center;
@@ -261,14 +279,13 @@ function handleOpenNotices(): void {
   color: var(--kpi-accent);
   flex-shrink: 0;
   transition:
-    transform var(--motion-slow) var(--ease-spring),
     background-color var(--motion-base) var(--ease-standard),
     color var(--motion-base) var(--ease-standard);
 }
 
 .kpi-svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
@@ -283,9 +300,7 @@ function handleOpenNotices(): void {
 }
 
 .kpi-value {
-  position: relative;
-  z-index: 1;
-  font-size: 34px;
+  font-size: 28px;
   line-height: 1.1;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -293,30 +308,17 @@ function handleOpenNotices(): void {
 
   small {
     font-family: var(--font-family-base);
-    font-size: var(--font-size-caption);
+    font-size: var(--font-size-mini);
     font-weight: 500;
     color: var(--muted);
     margin-left: 4px;
   }
 }
 
-.action-title {
-  position: relative;
-  z-index: 1;
-  font-family: var(--font-family-head);
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.35;
-  padding: 5px 0 3px;
-  color: var(--text);
-}
-
 .kpi-foot {
-  position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: var(--font-size-mini);
   color: var(--muted);
   white-space: nowrap;
@@ -333,9 +335,74 @@ function handleOpenNotices(): void {
   }
 }
 
+.favorites-hall-link {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    color: var(--kpi-accent);
+    background: var(--kpi-soft);
+  }
+}
+
+.favorites-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.favorite-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--font-size-mini);
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    border-color: var(--kpi-line);
+    background: var(--kpi-soft);
+    color: var(--kpi-accent);
+
+    .chip-arrow {
+      transform: translateX(2px);
+    }
+  }
+}
+
+.favorite-chip-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip-arrow,
 .action-arrow {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -345,27 +412,16 @@ function handleOpenNotices(): void {
   transition: transform var(--motion-base) var(--ease-out);
 }
 
-.kpi-wave {
-  position: absolute;
-  right: 12px;
-  bottom: 10px;
-  width: 42%;
-  height: 38px;
-  pointer-events: none;
+.favorites-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.wave-area {
-  fill: var(--kpi-accent);
-  opacity: 0.08;
-}
-
-.wave-line {
-  fill: none;
-  stroke: var(--kpi-accent);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  opacity: 0.55;
-  vector-effect: non-scaling-stroke;
+.favorites-empty-title {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--text);
 }
 
 @media (max-width: 1240px) {
@@ -381,20 +437,11 @@ function handleOpenNotices(): void {
   }
 
   .kpi-card {
-    padding: 14px;
+    padding: 12px 13px;
   }
 
   .kpi-value {
-    font-size: 26px;
-  }
-
-  .action-title {
-    font-size: 16px;
-  }
-
-  .kpi-wave {
-    width: 38%;
-    height: 30px;
+    font-size: 24px;
   }
 }
 </style>

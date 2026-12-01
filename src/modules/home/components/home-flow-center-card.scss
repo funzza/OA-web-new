@@ -282,14 +282,35 @@
 }
 
 .wait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: var(--font-size-mini);
   color: var(--muted);
   white-space: nowrap;
 
+  &.wait-muted {
+    color: var(--muted);
+  }
+
+  &.wait-warn {
+    color: var(--warn-dark-2);
+    font-weight: 500;
+  }
+
+  &.wait-danger,
   &.is-overdue {
     color: var(--red);
     font-weight: 600;
   }
+}
+
+.wait-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  flex-shrink: 0;
 }
 
 .done-chip {

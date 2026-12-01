@@ -1,6 +1,6 @@
 /**
- * 登录页「澄空」基础布局与表单卡片样式（断点与关键帧见 ./login-view-responsive.scss）
- * 依据：opus-design-system-spec.md §5.1、§4
+ * 登录页「澄空 / 星夜」基础布局与表单卡片样式（断点与关键帧见 ./login-view-responsive.scss）
+ * 依据：D28 体验跃迁裁决（T-0105）
  * 约束：零硬编码色值、零 color-mix()、支持 360 极速模式实色回退
  */
 
@@ -12,7 +12,7 @@
   background: var(--login-page-bg);
 }
 
-.brand-logo-svg,
+.theme-icon,
 .field-prefix-icon,
 .caps-icon,
 .submit-arrow,
@@ -24,144 +24,7 @@
   flex-shrink: 0;
 }
 
-/* ================= 左侧：矢量双塔斜拉桥光影视觉区 ================= */
-.login-visual {
-  position: relative;
-  overflow: hidden;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(24px, 3.6vw, 48px) clamp(24px, 4vw, 56px);
-}
-
-.login-art {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  animation: login-art-enter calc(var(--motion-enter) * 2.2) var(--ease-out) both;
-}
-
-.login-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: var(--login-scrim);
-  pointer-events: none;
-}
-
-.login-top {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  animation: oa-fade var(--motion-enter) var(--ease-standard) both;
-}
-
-.login-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 30px;
-  padding: 0 13px;
-  border-radius: 999px;
-  font-size: var(--font-size-mini);
-  font-weight: 500;
-  color: var(--login-brand-text);
-  background: var(--login-pill-bg);
-  border: 1px solid var(--login-pill-border);
-
-  @supports (backdrop-filter: blur(8px)) {
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-}
-
-.pill-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green);
-  flex-shrink: 0;
-  animation: oa-pulse-green 2.2s infinite;
-}
-
-.login-brand {
-  position: relative;
-  z-index: 2;
-  color: var(--login-brand-text);
-  max-width: 680px;
-}
-
-.brand-logo-badge {
-  width: 56px;
-  height: 56px;
-  border-radius: 15px;
-  display: grid;
-  place-items: center;
-  background: var(--nav-logo-bg);
-  color: var(--on-primary);
-  box-shadow: var(--nav-logo-shadow);
-  border: 1px solid var(--login-pill-border);
-  margin-bottom: 22px;
-  animation: oa-scale-in var(--motion-enter) var(--ease-out) both;
-}
-
-.brand-logo-svg {
-  width: 32px;
-  height: 32px;
-  stroke-width: 1.8;
-}
-
-.brand-title {
-  margin: 0;
-  font-family: var(--font-family-head);
-  font-size: clamp(22px, 2.2vw, 30px);
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  line-height: 1.35;
-  color: var(--login-brand-text);
-  animation: oa-rise var(--motion-enter) var(--ease-out) both;
-  animation-delay: 80ms;
-}
-
-.brand-slogan {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 14px 0 12px;
-  font-family: var(--font-family-serif);
-  font-size: clamp(28px, 3.3vw, 46px);
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  line-height: 1.22;
-  color: var(--login-brand-text);
-}
-
-.slogan-char {
-  --char-idx: 0;
-  display: inline-block;
-  animation: login-char-in calc(var(--motion-enter) * 1.4) var(--ease-out) both;
-  animation-delay: calc(var(--char-idx) * 69ms + 160ms);
-
-  &.is-sep {
-    width: 0.55em;
-  }
-}
-
-.brand-en {
-  margin: 0;
-  font-family: var(--font-family-num);
-  font-size: 11.5px;
-  letter-spacing: 0.3em;
-  color: var(--login-brand-muted);
-  animation: oa-fade var(--motion-enter) var(--ease-standard) both;
-  animation-delay: 520ms;
-}
-
-/* ================= 右侧：高质感登录表单面板 ================= */
+/* ================= 右侧：登录表单面板与主题切换 ================= */
 .login-panel {
   position: relative;
   display: flex;
@@ -169,9 +32,48 @@
   align-items: center;
   justify-content: center;
   gap: 20px;
-  padding: 36px 32px;
+  padding: 56px 32px 36px;
   background: var(--login-panel-bg);
   overflow-y: auto;
+}
+
+.login-theme-toggle {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text-2);
+  font-size: var(--font-size-mini);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-press) var(--ease-out);
+
+  &:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+    background: var(--blue-pale);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.theme-icon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
 }
 
 .login-container {
@@ -190,7 +92,7 @@
   border: 1px solid var(--login-card-border);
   box-shadow: var(--login-shadow);
   animation: login-card-slide var(--motion-enter) var(--ease-out) both;
-  animation-delay: 100ms;
+  animation-delay: 80ms;
 
   &.is-shaking {
     animation: oa-shake 460ms var(--ease-standard);
@@ -315,15 +217,18 @@
   font-size: var(--font-size-base);
   font-weight: 600;
   letter-spacing: 0.14em;
-  background: var(--primary-gradient);
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-text);
   border-color: transparent;
   box-shadow: var(--shadow-primary);
   transition:
-    transform var(--motion-fast) var(--ease-out),
+    transform var(--motion-press) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-standard),
     filter var(--motion-fast) var(--ease-standard);
 
   &:hover:not(:disabled) {
-    filter: brightness(1.06);
+    background: var(--primary-btn-hover-bg);
+    filter: brightness(1.04);
 
     .submit-arrow {
       transform: translateX(4px);
@@ -331,7 +236,8 @@
   }
 
   &:active:not(:disabled) {
-    transform: translateY(1px) scale(0.985);
+    background: var(--primary-btn-active-bg);
+    transform: scale(0.98);
   }
 }
 

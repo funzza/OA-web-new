@@ -52,12 +52,14 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
   })
 
   describe('homePresentation 纯函数计算与空串守卫', () => {
-    it('按时段输出准确问候语并格式化等宽横幅日期', () => {
-      expect(getTimeGreeting(new Date(2026, 9, 10, 4, 0))).toBe('凌晨好')
-      expect(getTimeGreeting(new Date(2026, 9, 10, 9, 0))).toBe('早上好')
+    it('按 6 档时段输出准确问候语并格式化等宽横幅日期', () => {
+      expect(getTimeGreeting(new Date(2026, 9, 10, 4, 0))).toBe('夜深了，注意休息')
+      expect(getTimeGreeting(new Date(2026, 9, 10, 7, 30))).toBe('早上好')
+      expect(getTimeGreeting(new Date(2026, 9, 10, 10, 0))).toBe('上午好')
       expect(getTimeGreeting(new Date(2026, 9, 10, 12, 0))).toBe('中午好')
       expect(getTimeGreeting(new Date(2026, 9, 10, 15, 0))).toBe('下午好')
       expect(getTimeGreeting(new Date(2026, 9, 10, 20, 0))).toBe('晚上好')
+      expect(getTimeGreeting(new Date(2026, 9, 10, 23, 15))).toBe('夜深了，注意休息')
       expect(formatHeroDate(new Date(2026, 9, 10))).toBe('2026 年 10 月 10 日 · 星期六')
     })
 
@@ -67,18 +69,26 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
       expect(parseMonthDayParts('invalid')).toEqual({ month: '公文', day: '--' })
     })
 
-    it('formatWaitDuration 计算等待时长并识别 ≥48 小时超时', () => {
+    it('formatWaitDuration 按 <1天灰 / 1~3天琥珀 / >3天红 三级降噪并去掉冗余小时', () => {
       const now = new Date('2026/10/10 12:00:00')
       expect(formatWaitDuration('2026-10-10 11:30:00', now)).toEqual({
         label: '刚刚到达',
+        tone: 'muted',
         isOverdue: false
       })
       expect(formatWaitDuration('2026-10-10 06:00:00', now)).toEqual({
         label: '已等待 6 小时',
+        tone: 'muted',
         isOverdue: false
       })
       expect(formatWaitDuration('2026-10-08 10:00:00', now)).toEqual({
-        label: '已等待 2 天 2 时',
+        label: '已等待 2 天',
+        tone: 'warn',
+        isOverdue: false
+      })
+      expect(formatWaitDuration('2026-10-06 10:00:00', now)).toEqual({
+        label: '已等待 4 天',
+        tone: 'danger',
         isOverdue: true
       })
       expect(formatWaitDuration('', now)).toBeNull()
@@ -112,7 +122,7 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
   })
 
   describe('HomeHeroBanner 欢迎横幅', () => {
-    it('展示正确口号、同源矢量桥画与双动作按钮跳转', async () => {
+    it('展示双色调蓝条图、竖排口号、真实待办文案与双动作按钮跳转', async () => {
       const authStore = useAuthStore()
       authStore.userInfo = {
         userId: 1,
@@ -126,10 +136,13 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
         global: { stubs: commonStubs }
       })
 
-      expect(wrapper.find('.bridge-art-stub').attributes('data-variant')).toBe('hero')
-      expect(wrapper.text()).toContain('取精用宏，踔厉奋发')
+      expect(wrapper.find('.hero-backdrop-img').exists()).toBe(true)
+      expect(wrapper.find('.bridge-art-stub').exists()).toBe(false)
+      expect(wrapper.text()).toContain('取精用宏，')
+      expect(wrapper.text()).toContain('踔厉奋发')
       expect(wrapper.text()).not.toContain('笃行实干')
       expect(wrapper.text()).toContain('张建国')
+      expect(wrapper.text()).toContain('有 7 项待办等您处理')
       expect(wrapper.find('.hero-badge').text()).toBe('7')
 
       await wrapper.find('.hero-btn--primary').trigger('click')
@@ -140,8 +153,8 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
     })
   })
 
-  describe('HomeQuickEntries 4 张 KPI / 快捷入口卡', () => {
-    it('仅展示真实接口数据，第 4 卡为无假数字入口卡，点击正确跳转', async () => {
+  describe('HomeQuickEntries 4 张 KPI / 我的常用卡', () => {
+    it('删除假波浪 SVG，仅展示真实接口数据，第 4 卡无收藏时引导前往新建流程标星', async () => {
       const wrapper = mount(HomeQuickEntries, {
         props: {
           waitDealCount: 5,
@@ -154,11 +167,13 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
 
       const cards = wrapper.findAll('.kpi-card')
       expect(cards).toHaveLength(4)
+      expect(wrapper.findAll('.kpi-wave')).toHaveLength(0)
       expect(cards[0].text()).toContain('5')
       expect(cards[1].text()).toContain('3')
       expect(cards[2].text()).toContain('8')
       expect(cards[3].find('.kpi-value').exists()).toBe(false)
-      expect(cards[3].text()).toContain('新建流程大厅')
+      expect(cards[3].text()).toContain('我的常用')
+      expect(cards[3].text()).toContain('去新建流程标星常用表单')
 
       await cards[0].trigger('click')
       expect(pushMock).toHaveBeenLastCalledWith('/flow/waitdeal')
@@ -172,7 +187,7 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
   })
 
   describe('HomeFlowCenterCard / HomeNoticeCard / HomeScheduleCard 交互', () => {
-    it('流程中心展示优先级条、分类标签、超时标红与滑动页签切换', async () => {
+    it('流程中心展示优先级条、分类标签、超时红点与滑动页签切换', async () => {
       const task = {
         taskId: 88,
         wfInstId: 99,
@@ -190,7 +205,8 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
 
       expect(wrapper.find('.queue-pri.pri-urgent').exists()).toBe(true)
       expect(wrapper.find('.queue-tag.cat-tone-1').text()).toBe('公章证照')
-      expect(wrapper.find('.wait-chip.is-overdue').exists()).toBe(true)
+      expect(wrapper.find('.wait-chip.wait-danger.is-overdue').exists()).toBe(true)
+      expect(wrapper.find('.wait-chip .wait-dot').exists()).toBe(true)
 
       await wrapper.find('.queue-action-btn').trigger('click')
       expect(wrapper.emitted('select')?.[0]).toEqual([task])

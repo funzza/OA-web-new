@@ -1,9 +1,9 @@
 <template>
   <div class="portal-home-page">
-    <!-- 品牌欢迎横幅（同源矢量斜拉桥光影 + 口号「取精用宏，踔厉奋发」） -->
+    <!-- 品牌欢迎横幅（离线双色调蓝条 + 施工节气问候 + 竖排企业口号） -->
     <HomeHeroBanner :wait-deal-count="waitDealTotal" />
 
-    <!-- 核心 KPI 统计与快捷入口行（仅真实接口数据 + 快捷入口卡） -->
+    <!-- 核心 KPI 统计与我的常用入口行 -->
     <HomeQuickEntries
       :wait-deal-count="waitDealTotal"
       :unread-count="unreadCount"
@@ -113,7 +113,7 @@ onMounted(() => {
   grid-template-areas:
     'main notice'
     'main rail';
-  gap: 18px;
+  gap: 16px;
   align-items: start;
 
   &.no-notice {
@@ -127,7 +127,7 @@ onMounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 .portal-area-notice {
@@ -140,7 +140,7 @@ onMounted(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 
 /* 超宽屏 ≥1800px：流体三栏（主队列 + 公告红头 + 日程/通讯录/文件） */

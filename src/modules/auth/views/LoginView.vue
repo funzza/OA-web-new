@@ -1,46 +1,29 @@
 <template>
   <div class="login-page">
-    <!-- 左侧品牌视觉区：高精矢量双塔斜拉桥光影与光轨 -->
-    <section class="login-visual" aria-label="企业形象">
-      <div class="login-art">
-        <BrandBridgeArt variant="login" id-prefix="login-hero" />
-      </div>
-      <div class="login-scrim" aria-hidden="true" />
-
-      <div class="login-top">
-        <span class="login-pill">
-          <i class="pill-dot" aria-hidden="true" />
-          <span>协同办公平台 · /next/ 新版</span>
-        </span>
-      </div>
-
-      <div class="login-brand">
-        <div class="brand-logo-badge" aria-hidden="true">
-          <svg class="brand-logo-svg" viewBox="0 0 24 24">
-            <path d="M7.5 4.5v15M16.5 4.5v15" />
-            <path d="M7.5 11.6c1.4-1.5 2.9-2.3 4.5-2.3s3.1.8 4.5 2.3" />
-            <path d="M3.5 19.5h17" />
-            <path d="M7.5 7 4 11.5M16.5 7 20 11.5" opacity="0.55" />
-          </svg>
-        </div>
-        <h1 class="brand-title">宏发路桥 · 协同办公平台</h1>
-        <p class="brand-slogan" :aria-label="BRAND_SLOGAN">
-          <span
-            v-for="(ch, idx) in sloganChars"
-            :key="idx"
-            class="slogan-char"
-            :class="{ 'is-sep': ch === '，' }"
-            :style="{ '--char-idx': idx }"
-          >
-            {{ ch }}
-          </span>
-        </p>
-        <p class="brand-en">HONGFA ROAD &amp; BRIDGE · COLLABORATIVE OFFICE</p>
-      </div>
-    </section>
+    <!-- 左侧品牌视觉区：每日一景工程实景展示（含 LQIP、避瑕裁切与加载失败矢量兜底） -->
+    <LoginPhotoShowcase />
 
     <!-- 右侧登录表单面板 -->
     <div class="login-panel">
+      <button
+        type="button"
+        class="login-theme-toggle"
+        :aria-label="themeToggleLabel"
+        :title="themeToggleLabel"
+        @click="handleToggleTheme"
+      >
+        <svg v-if="settingStore.isDark" class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2" />
+          <path
+            d="M12 2.8v2.2M12 19v2.2M4.8 4.8l1.6 1.6M17.6 17.6l1.6 1.6M2.8 12H5M19 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"
+          />
+        </svg>
+        <svg v-else class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.2 14.8A8.2 8.2 0 1 1 9.2 3.8a6.4 6.4 0 0 0 11 11z" />
+        </svg>
+        <span>{{ settingStore.isDark ? '澄空浅色' : '星夜深色' }}</span>
+      </button>
+
       <div class="login-container">
         <div class="login-card" :class="{ 'is-shaking': formShake }">
           <div class="card-eyebrow">Welcome back</div>
@@ -146,23 +129,22 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { StaffPartTimeJob } from '@/api'
-import BrandBridgeArt from '@/components/brand/BrandBridgeArt.vue'
 import { setPageTitle } from '@/core/platform'
 import { swStorage } from '@/core/storage'
 import { sanitizeRedirect } from '@/core/utils/safeRedirect'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingStore } from '@/stores/setting'
+import LoginPhotoShowcase from '../components/LoginPhotoShowcase.vue'
 import PartTimeJobDialog from '../components/PartTimeJobDialog.vue'
-
-const BRAND_SLOGAN = '取精用宏，踔厉奋发'
-const sloganChars = [...BRAND_SLOGAN]
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
 
 const formRef = ref<FormInstance>()
 const loading = ref<boolean>(false)
@@ -184,6 +166,39 @@ const rules: FormRules = {
 // 兼职多岗位选岗状态
 const partTimeDialogVisible = ref<boolean>(false)
 const partTimeJobs = ref<StaffPartTimeJob[]>([])
+
+const themeToggleLabel = computed<string>(() =>
+  settingStore.isDark ? '切换为澄空浅色主题' : '切换为星夜深色主题'
+)
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function handleToggleTheme(): void {
+  const applyToggle = (): void => {
+    settingStore.toggleTheme()
+  }
+
+  if (typeof document === 'undefined' || prefersReducedMotion()) {
+    applyToggle()
+    return
+  }
+
+  if (typeof document.startViewTransition === 'function') {
+    try {
+      document.startViewTransition(applyToggle)
+      return
+    } catch {
+      // 浏览器异常降级瞬切
+    }
+  }
+
+  applyToggle()
+}
 
 onMounted(() => {
   const status = swStorage.get<string>('rememberStatus')

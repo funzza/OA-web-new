@@ -1,36 +1,11 @@
 /**
- * 登录页「澄空」入场关键帧、响应式断点与减弱动效兜底
- * 由 ./login-view.scss 通过 @use 引入
+ * 登录页入场关键帧、响应式断点与减弱动效兜底
  */
-
-@keyframes login-art-enter {
-  from {
-    opacity: 0;
-    transform: scale(1.05);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes login-char-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.48em);
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
 
 @keyframes login-card-slide {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(20px);
   }
   to {
     opacity: 1;
@@ -41,66 +16,29 @@
 @media (max-width: 1080px) {
   .login-page {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(260px, 38vh) 1fr;
-    grid-template-rows: minmax(260px, 38dvh) 1fr;
-  }
-
-  .login-visual {
-    padding: calc(24px + var(--oa-safe-area-top)) calc(24px + var(--oa-safe-area-right)) 28px
-      calc(24px + var(--oa-safe-area-left));
-  }
-
-  .brand-logo-badge {
-    width: 46px;
-    height: 46px;
-    margin-bottom: 14px;
-  }
-
-  .brand-logo-svg {
-    width: 26px;
-    height: 26px;
+    grid-template-rows: minmax(240px, 34vh) 1fr;
+    grid-template-rows: minmax(240px, 34dvh) 1fr;
   }
 
   .login-panel {
     justify-content: flex-start;
-    padding: 28px calc(22px + var(--oa-safe-area-right)) calc(36px + var(--oa-safe-area-bottom))
+    padding: 52px calc(22px + var(--oa-safe-area-right)) calc(36px + var(--oa-safe-area-bottom))
       calc(22px + var(--oa-safe-area-left));
+  }
+
+  .login-theme-toggle {
+    top: 14px;
+    right: calc(18px + var(--oa-safe-area-right));
   }
 }
 
 @media (max-width: 540px) {
   .login-page {
-    grid-template-rows: 220px 1fr;
-  }
-
-  .login-visual {
-    padding: calc(16px + var(--oa-safe-area-top)) calc(18px + var(--oa-safe-area-right)) 20px
-      calc(18px + var(--oa-safe-area-left));
-  }
-
-  .brand-logo-badge {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    margin-bottom: 10px;
-  }
-
-  .brand-title {
-    font-size: 17px;
-  }
-
-  .brand-slogan {
-    font-size: 24px;
-    margin: 8px 0 6px;
-    letter-spacing: 0.18em;
-  }
-
-  .brand-en {
-    display: none;
+    grid-template-rows: 208px 1fr;
   }
 
   .login-panel {
-    padding: 18px calc(16px + var(--oa-safe-area-right)) calc(28px + var(--oa-safe-area-bottom))
+    padding: 48px calc(16px + var(--oa-safe-area-right)) calc(28px + var(--oa-safe-area-bottom))
       calc(16px + var(--oa-safe-area-left));
   }
 
@@ -115,13 +53,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .login-art,
-  .login-top,
-  .pill-dot,
-  .brand-logo-badge,
-  .brand-title,
-  .slogan-char,
-  .brand-en,
   .login-card {
     animation: none !important;
   }
