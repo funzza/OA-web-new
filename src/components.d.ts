@@ -77,6 +77,7 @@ declare module 'vue' {
     OaCheckCardGroup: typeof import('./components/form/OaCheckCardGroup.vue')['default']
     OaDialog: typeof import('./components/dialog/OaDialog.vue')['default']
     OaDictSelect: typeof import('./components/dict/OaDictSelect.vue')['default']
+    OaErrorState: typeof import('./components/error-state/OaErrorState.vue')['default']
     OaOrgSelectDialog: typeof import('./components/org/OaOrgSelectDialog.vue')['default']
     OaOrgTree: typeof import('./components/org/OaOrgTree.vue')['default']
     OaSearchBar: typeof import('./components/search-bar/OaSearchBar.vue')['default']

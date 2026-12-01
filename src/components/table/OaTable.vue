@@ -1,13 +1,21 @@
 <script setup lang="ts">
 /**
- * 标准业务数据表格与分页器封装（方向 ① 澄空视觉升级）
- * 依据：PageResult<T> 规范 (list, total, pageNo, pageSize) 及 opus-design-system-spec.md §5.7
- * 约束：行数据不做入场动画；新增可选 density ('comfortable' | 'compact')，100% 向后兼容。
+ * 标准业务数据表格与分页器封装（D28 / T-0102 升级）
+ * 依据：PageResult<T> 规范 (list, total, pageNo, pageSize) 及 D28 体验裁决
+ * 约束：
+ * - 表头防孤字折行 + 左右固定列滚动态柔和投影；
+ * - error 异常降级态委托 OaErrorState，严禁将后端异常伪装为“暂无数据”假空态；
+ * - 首次加载延迟 300ms 后显示轻量骨架屏（卸载/完成必清 timer）；翻页加载保留旧数据并展示顶部 2px 细进度条；
+ * - 行数据不做错峰入场动画；100% 向后兼容既有调用方。
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { TableInstance, TableProps } from 'element-plus'
+import OaErrorState from '@/components/error-state/OaErrorState.vue'
 
 export type OaTableDensity = 'comfortable' | 'compact'
+
+const SKELETON_DELAY_MS = 300
+const SKELETON_ROW_COUNT = 5
 
 const props = withDefaults(
   defineProps<{
@@ -15,6 +23,12 @@ const props = withDefaults(
     data?: unknown[]
     total?: number
     loading?: boolean
+    /** 接口异常态：传 true 使用默认说明，传非空字符串则展示该错误说明并渲染 OaErrorState */
+    error?: string | boolean
+    /** 异常态标题 */
+    errorTitle?: string
+    /** 透传给 OaErrorState 一键报错的上下文摘要 */
+    errorContextHint?: string
     pageNo?: number
     pageSize?: number
     pageSizes?: number[]
@@ -33,6 +47,9 @@ const props = withDefaults(
     data: undefined,
     total: 0,
     loading: false,
+    error: false,
+    errorTitle: '数据加载失败',
+    errorContextHint: '',
     pageNo: 1,
     pageSize: 10,
     pageSizes: () => [10, 20, 50, 100],
@@ -53,13 +70,59 @@ const emit = defineEmits<{
   (e: 'pagination-change', params: { pageNo: number; pageSize: number }): void
   (e: 'selection-change', selection: unknown[]): void
   (e: 'row-click', row: unknown, column: unknown, event: Event): void
+  (e: 'retry'): void
 }>()
 
 const elTableRef = ref<TableInstance | null>(null)
+const showSkeleton = ref<boolean>(false)
+let skeletonTimer: ReturnType<typeof setTimeout> | null = null
 
 const tableData = computed<NonNullable<TableProps['data']>>(() => {
   if (Array.isArray(props.data)) return props.data as NonNullable<TableProps['data']>
   return Array.isArray(props.list) ? (props.list as NonNullable<TableProps['data']>) : []
+})
+
+const hasError = computed<boolean>(() => Boolean(props.error) && !props.loading)
+
+const errorDescription = computed<string | undefined>(() => {
+  if (typeof props.error === 'string' && props.error.trim() !== '') {
+    return props.error.trim()
+  }
+  return undefined
+})
+
+const resolvedErrorContextHint = computed<string>(() => {
+  return props.errorContextHint.trim() || errorDescription.value || ''
+})
+
+const isInitialLoading = computed<boolean>(() => props.loading && tableData.value.length === 0)
+const isRefreshLoading = computed<boolean>(() => props.loading && tableData.value.length > 0)
+
+function clearSkeletonTimer(): void {
+  if (skeletonTimer !== null) {
+    clearTimeout(skeletonTimer)
+    skeletonTimer = null
+  }
+}
+
+watch(
+  isInitialLoading,
+  (active) => {
+    clearSkeletonTimer()
+    if (!active) {
+      showSkeleton.value = false
+      return
+    }
+    skeletonTimer = setTimeout(() => {
+      showSkeleton.value = true
+      skeletonTimer = null
+    }, SKELETON_DELAY_MS)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  clearSkeletonTimer()
 })
 
 const resolvedRowKey = computed<TableProps['rowKey']>(() => {
@@ -70,22 +133,26 @@ const resolvedRowKey = computed<TableProps['rowKey']>(() => {
   return props.rowKey
 })
 
-function onCurrentPageChange(val: number) {
+function onCurrentPageChange(val: number): void {
   emit('update:pageNo', val)
   emit('pagination-change', { pageNo: val, pageSize: props.pageSize })
 }
 
-function onPageSizeChange(val: number) {
+function onPageSizeChange(val: number): void {
   emit('update:pageSize', val)
   emit('pagination-change', { pageNo: props.pageNo, pageSize: val })
 }
 
-function onSelectionChange(selection: unknown[]) {
+function onSelectionChange(selection: unknown[]): void {
   emit('selection-change', selection)
 }
 
-function onRowClick(row: unknown, column: unknown, event: Event) {
+function onRowClick(row: unknown, column: unknown, event: Event): void {
   emit('row-click', row, column, event)
+}
+
+function onRetry(): void {
+  emit('retry')
 }
 
 defineExpose({
@@ -111,10 +178,45 @@ defineExpose({
       </div>
     </div>
 
-    <div class="table-body">
+    <div class="table-body" :aria-busy="props.loading">
+      <div
+        v-if="isRefreshLoading"
+        class="oa-table-progress"
+        role="progressbar"
+        aria-label="列表数据加载中"
+      >
+        <span class="oa-table-progress-bar" />
+      </div>
+
+      <OaErrorState
+        v-if="hasError"
+        variant="error"
+        :title="props.errorTitle"
+        :description="errorDescription"
+        :context-hint="resolvedErrorContextHint"
+        @retry="onRetry"
+      />
+
+      <div v-else-if="showSkeleton" class="oa-table-skeleton" role="status" aria-label="数据加载中">
+        <div class="skeleton-header">
+          <span class="skeleton-bar is-short" />
+          <span class="skeleton-bar is-wide" />
+          <span class="skeleton-bar" />
+          <span class="skeleton-bar is-short" />
+          <span class="skeleton-bar is-short" />
+        </div>
+        <div v-for="idx in SKELETON_ROW_COUNT" :key="idx" class="skeleton-row">
+          <span class="skeleton-bar is-short" />
+          <span class="skeleton-bar is-wide" />
+          <span class="skeleton-bar" />
+          <span class="skeleton-bar is-short" />
+          <span class="skeleton-bar is-short" />
+        </div>
+      </div>
+
       <el-table
+        v-else
         ref="elTableRef"
-        v-loading="props.loading"
         :data="tableData"
         :row-key="resolvedRowKey"
         :stripe="props.stripe"
@@ -126,7 +228,8 @@ defineExpose({
         @row-click="onRowClick"
       >
         <template #empty>
-          <slot name="empty">
+          <div v-if="isInitialLoading" class="oa-table-loading-hold" />
+          <slot v-else name="empty">
             <div class="oa-table-empty">
               <div class="empty-illustration" aria-hidden="true">
                 <svg viewBox="0 0 64 52" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -144,7 +247,7 @@ defineExpose({
       </el-table>
     </div>
 
-    <div v-if="props.showPagination && props.total > 0" class="table-pagination">
+    <div v-if="props.showPagination && props.total > 0 && !hasError" class="table-pagination">
       <el-pagination
         :current-page="props.pageNo"
         :page-size="props.pageSize"
@@ -160,6 +263,8 @@ defineExpose({
 </template>
 
 <style scoped lang="scss">
+@use './oa-table.scss';
+
 .oa-table {
   /* DEF-P3-004：宽表仅在 .table-body 内独立横向滚动，不撑破父级布局与主文档 */
   min-width: 0;
@@ -188,109 +293,16 @@ defineExpose({
 }
 
 .table-body {
+  position: relative;
   width: 100%;
   min-width: 0;
   max-width: 100%;
   overflow-x: auto;
-  animation: oa-fade var(--motion-fast) var(--ease-standard) both;
 }
 
 .oa-el-table {
   width: 100%;
   border-radius: var(--radius-button);
   overflow: hidden;
-
-  :deep(.el-table__header-wrapper) {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-  }
-
-  :deep(.el-table__header-wrapper th) {
-    background-color: var(--table-header-bg);
-    color: var(--text-2);
-    font-weight: 600;
-    font-size: var(--font-size-caption);
-    border-bottom: 1px solid var(--line);
-  }
-
-  :deep(.el-table__row) {
-    font-size: var(--font-size-small);
-    color: var(--text);
-    transition: background-color var(--motion-fast) var(--ease-standard);
-
-    &:hover > td.el-table__cell {
-      background-color: var(--table-hover-bg);
-    }
-
-    .el-button.is-link {
-      opacity: 0.84;
-      transition: opacity var(--motion-fast) var(--ease-standard);
-    }
-
-    &:hover .el-button.is-link {
-      opacity: 1;
-    }
-  }
-
-  :deep(.el-table__cell) {
-    border-bottom: 1px solid var(--table-border);
-    border-right: 1px solid var(--table-border);
-  }
-}
-
-.density-comfortable {
-  .oa-el-table :deep(.el-table__body td.el-table__cell) {
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-}
-
-.density-compact {
-  .oa-el-table :deep(.el-table__body td.el-table__cell) {
-    padding-top: 7px;
-    padding-bottom: 7px;
-  }
-}
-
-.oa-table-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 40px 16px;
-  text-align: center;
-  color: var(--muted);
-
-  .empty-illustration {
-    width: 64px;
-    height: 52px;
-    color: var(--dot-color);
-
-    svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-  }
-
-  .empty-title {
-    font-size: var(--font-size-caption);
-    color: var(--muted);
-  }
-}
-
-.table-pagination {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--table-border);
-
-  :deep(.el-pagination) {
-    font-size: var(--font-size-caption);
-    font-variant-numeric: tabular-nums;
-  }
 }
 </style>

@@ -286,9 +286,9 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
     if (listBody.code !== 0) {
       // 数据前置受限（隔离库真实数据问题，非新前端缺陷，见文件头说明）：
       // `stm_conbook` 既有行 `contract_price` 为自由文本，后端 BigDecimal 映射失败，
-      // 写库闭环在本环境无法执行。如实断言前端真实降级行为（异常提示由 http 拦截器
-      // 统一弹出 + 空态渲染 + 零未捕获 pageerror），严禁伪造闭环成功。
-      await expect(page.locator('.el-message')).toContainText('未知错误')
+      // 写库闭环在本环境无法执行。如实断言前端真实降级行为（后端 -1 "未知错误" 由 http
+      // 拦截器收敛为友好提示 + 空态渲染 + 零未捕获 pageerror），严禁伪造闭环成功。
+      await expect(page.locator('.el-message')).toContainText('服务暂时开小差，请稍后重试')
       await expect(page.locator('.conbook-view .toolbar')).toContainText('新增')
       await expect(page.locator('.conbook-view .oa-search-bar')).toContainText('合同名称')
       await probe.expectClean(ISOLATED_CONBOOK_DATA_EXEMPT)

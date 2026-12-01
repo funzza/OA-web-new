@@ -434,9 +434,9 @@ test.describe('阶段 3 第三层业务台账巡检（layer3-business-ledgers-pa
     if (listBody.code !== 0) {
       // 数据前置受限（隔离栈 schema 缺口，非新前端缺陷）：隔离库缺 `material_suppliers`
       // 表，后端抛 BadSqlGrammarException，写库闭环在本环境无法执行。
-      // 此处如实断言前端的真实降级行为（异常提示由 http 拦截器统一弹出 + 空态渲染 +
-      // 零未捕获 pageerror），严禁伪造闭环成功；补表后本分支自动走完整闭环。
-      await expect(page.locator('.el-message')).toContainText('未知错误')
+      // 此处如实断言前端的真实降级行为（后端 -1 "未知错误" 由 http 拦截器收敛为友好提示 +
+      // 空态渲染 + 零未捕获 pageerror），严禁伪造闭环成功；补表后本分支自动走完整闭环。
+      await expect(page.locator('.el-message')).toContainText('服务暂时开小差，请稍后重试')
       await expect(page.locator('.material-suppliers-view .el-table')).toContainText('暂无数据')
       await expect(page.locator('.material-suppliers-view .page-toolbar')).toContainText(
         '添加供应商'

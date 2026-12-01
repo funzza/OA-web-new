@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
- * PC 端零改后端「双模式一键报错 + 优化建议」弹窗（T-0074）
- * 1:1 复刻宏发 OA 小程序 T-0062：
- * - 问题报错模式：6 枚快捷标签免手打一键上报 + 可视化开关展示脱敏现场诊断上下文
- * - 优化建议模式：独立轻松通道，默认不附带报错诊断栈
- * - 弹窗重开通过 createInitialForm() 全字段重置，内置防重提交锁
+ * PC 端零改后端「双模式一键报错 + 优化建议」弹窗（T-0074 / T-0102 去工单化精修）
+ * - 顶部亲和副标题 + 3×2 匀称快捷标签网格；
+ * - 工程字数指标折叠收进「查看诊断详情」展开区内，保持 1800 字符硬截断与脱敏零回退；
+ * - 支持 initialMode / contextHint / flowContext（含 flowName / nodeName）自动编入脱敏诊断预览。
  */
 
 import { computed, getCurrentInstance, watch } from 'vue'
@@ -12,24 +11,24 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import OaDialog from '@/components/dialog/OaDialog.vue'
 import { submitFeedbackApi } from '@/api/msg'
-import {
-  formatDiagnosticErrorLine,
-  type FeedbackFlowContext,
-  type FeedbackMode
-} from '@/core/feedback'
+import { formatDiagnosticErrorLine, type FeedbackMode } from '@/core/feedback'
 import { getCurrentPathname } from '@/core/platform/navigation'
-import { useFeedbackForm } from './useFeedbackForm'
+import { useFeedbackForm, type FeedbackDialogFlowContext } from './useFeedbackForm'
 
 const props = withDefaults(
   defineProps<{
     modelValue: boolean
     initialMode?: FeedbackMode
     routePath?: string
-    flowContext?: FeedbackFlowContext
+    /** 异常或页面上下文提示（如 OaErrorState 透传的错误摘要） */
+    contextHint?: string
+    /** 流程上下文（兼容 flowTitle 与 flowName / nodeName） */
+    flowContext?: FeedbackDialogFlowContext
   }>(),
   {
     initialMode: 'bug',
     routePath: '',
+    contextHint: '',
     flowContext: undefined
   }
 )
@@ -60,8 +59,7 @@ const resolvedRoutePath = computed<string>(() => {
   if (globalRoute) {
     return globalRoute
   }
-  // T-0082 收口：兜底路径经平台导航桥解析（优先读当前路由，阻断 file:// 等受限
-  // 运行环境下本地磁盘绝对路径被上报进诊断上下文）
+  // T-0082 收口：兜底路径经平台导航桥解析，阻断受限运行环境下的本地物理路径泄露
   return getCurrentPathname(router)
 })
 
@@ -72,6 +70,7 @@ const {
   submitting,
   showDiagnosticsDetail,
   environmentSnapshot,
+  sanitizedContextHint,
   isBugMode,
   canSubmit,
   flowContextSummary,
@@ -88,7 +87,8 @@ watch(
     if (visible) {
       resetForm(props.initialMode, {
         routePath: resolvedRoutePath.value,
-        flowContext: props.flowContext
+        flowContext: props.flowContext,
+        contextHint: props.contextHint
       })
     }
   },
@@ -96,7 +96,14 @@ watch(
 )
 
 const dialogTitle = computed<string>(() => {
-  return isBugMode.value ? '问题报错与优化建议' : '提交优化建议'
+  return isBugMode.value ? '反馈与建议' : '提交优化建议'
+})
+
+const dialogSubtitle = computed<string>(() => {
+  if (isBugMode.value) {
+    return '遇到异常可直接点选下方标签，系统将附带脱敏现场信息协助快速排查'
+  }
+  return '欢迎分享使用体验与改进想法，帮助我们把系统打磨得更顺手'
 })
 
 const confirmButtonText = computed<string>(() => {
@@ -108,9 +115,9 @@ const confirmButtonText = computed<string>(() => {
 
 const textareaPlaceholder = computed<string>(() => {
   if (isBugMode.value) {
-    return '可选：补充您遇到的异常现象或操作步骤（仅勾选上方标签即可直接提交）'
+    return '可选：补充异常现象或操作步骤（仅勾选上方标签即可直接上报）'
   }
-  return '请输入您对新版本页面、功能或操作体验的优化建议...'
+  return '请输入您对页面布局、操作流程或功能的优化建议...'
 })
 
 function isBusinessError(err: unknown): boolean {
@@ -164,7 +171,8 @@ function handleCancel(): void {
   <OaDialog
     :model-value="props.modelValue"
     :title="dialogTitle"
-    width="560px"
+    :subtitle="dialogSubtitle"
+    size="md"
     :confirm-text="confirmButtonText"
     cancel-text="取消"
     :confirm-loading="submitting"
@@ -199,21 +207,11 @@ function handleCancel(): void {
         </button>
       </div>
 
-      <!-- 模式引导提示 -->
-      <div class="mode-banner" :class="{ 'is-suggestion': !isBugMode }">
-        <template v-if="isBugMode">
-          遇到页面异常、按钮无响应或提交失败？直接点选下方快捷标签即可一键上报，系统会自动附带脱敏后的现场诊断信息帮助快速排查。
-        </template>
-        <template v-else>
-          欢迎分享您对新版本界面布局、操作顺手度或功能改进的建议！优化建议通道默认不附带报错诊断栈，畅所欲言即可。
-        </template>
-      </div>
-
-      <!-- 问题报错模式：6 枚快捷标签（支持免手打一键提交） -->
+      <!-- 问题报错模式：3×2 匀称网格快捷标签 -->
       <div v-if="isBugMode" class="field-group">
         <div class="field-label">
-          <span>快捷问题标签</span>
-          <span class="field-hint">可多选，仅勾选标签也可直接上报</span>
+          <span>常见问题</span>
+          <span class="field-hint">可多选，直接点选即可上报</span>
         </div>
         <div class="tag-list">
           <button
@@ -230,11 +228,15 @@ function handleCancel(): void {
         </div>
       </div>
 
-      <!-- 正文描述输入 -->
+      <!-- 正文描述输入（主界面隐藏工程字数压迫感，保留安全输入上限与提交脱敏截断） -->
       <div class="field-group">
         <label for="feedback-content-input" class="field-label">
-          <span>{{ isBugMode ? '补充描述（选填）' : '建议内容（必填）' }}</span>
-          <span class="field-hint">提交内容自动脱敏并限制在 {{ maxLength }} 字以内</span>
+          <span>{{ isBugMode ? '补充说明（选填）' : '建议内容（必填）' }}</span>
+          <span class="field-hint">
+            {{
+              isBugMode ? '提交内容将自动脱敏并直达管理员' : '默认不附带报错诊断栈，畅所欲言即可'
+            }}
+          </span>
         </label>
         <el-input
           id="feedback-content-input"
@@ -242,12 +244,12 @@ function handleCancel(): void {
           type="textarea"
           :rows="4"
           :maxlength="1000"
-          show-word-limit
+          :show-word-limit="form.content.length >= 800"
           :placeholder="textareaPlaceholder"
         />
       </div>
 
-      <!-- 问题报错模式：可视化脱敏现场诊断开关与预览 -->
+      <!-- 问题报错模式：可视化脱敏现场诊断开关与折叠详情 -->
       <div v-if="isBugMode" class="diagnostics-card">
         <div class="diagnostics-header">
           <div class="diagnostics-toggle">
@@ -256,7 +258,7 @@ function handleCancel(): void {
               size="small"
               aria-label="附带脱敏现场诊断上下文"
             />
-            <span>附带脱敏现场诊断信息（默认开启，不含密码与令牌）</span>
+            <span>附带脱敏现场诊断信息（不含密码与令牌）</span>
           </div>
           <el-button
             v-if="form.includeDiagnostics"
@@ -266,7 +268,7 @@ function handleCancel(): void {
             class="toggle-diag-detail-btn"
             @click="showDiagnosticsDetail = !showDiagnosticsDetail"
           >
-            {{ showDiagnosticsDetail ? '收起详情' : '查看详情' }}
+            {{ showDiagnosticsDetail ? '收起诊断详情' : '查看诊断详情' }}
           </el-button>
         </div>
 
@@ -291,6 +293,10 @@ function handleCancel(): void {
             <span class="diag-key">流程上下文：</span>
             <span class="diag-val">{{ flowContextSummary }}</span>
           </div>
+          <div v-if="sanitizedContextHint" class="diag-row">
+            <span class="diag-key">异常上下文：</span>
+            <span class="diag-val">{{ sanitizedContextHint }}</span>
+          </div>
           <div class="diag-row">
             <span class="diag-key">近期报错：</span>
             <div class="diag-val">
@@ -305,12 +311,11 @@ function handleCancel(): void {
               </ul>
             </div>
           </div>
+          <div class="diag-row diag-meta-row">
+            <span class="diag-key">预计上报长度：</span>
+            <span class="diag-val">{{ payloadLength }} / {{ maxLength }}</span>
+          </div>
         </div>
-      </div>
-
-      <div class="payload-meta">
-        <span>发送通道：站内反馈（直达管理员）</span>
-        <span>预计上报长度：{{ payloadLength }} / {{ maxLength }}</span>
       </div>
     </div>
   </OaDialog>

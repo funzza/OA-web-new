@@ -37,6 +37,17 @@ declare module 'axios' {
   }
 }
 
+/** 后端未提供明确业务提示或返回 ResultStatus.UNKNOW_ERROR("未知错误") 时的友好兜底文案（D28 / P0-8） */
+const DEFAULT_BIZ_ERROR_MESSAGE = '服务暂时开小差，请稍后重试'
+
+function resolveBizErrorMessage(rawMessage?: string, rawMsg?: string): string {
+  const candidate = (rawMessage || rawMsg || '').trim()
+  if (!candidate || candidate === '未知错误') {
+    return DEFAULT_BIZ_ERROR_MESSAGE
+  }
+  return candidate
+}
+
 /** 并发 401 / code=1 防重入标志，避免瞬间多次触发登出弹窗或重定向 */
 let isHandlingUnauthorized = false
 
@@ -147,16 +158,18 @@ export function createHttpClient(): AxiosInstance {
         }
 
         const hooks = getHttpHooks()
-        const errMsg = resData.message || resData.msg || '请求出错了'
+        const rawBizMsg = (resData.message || resData.msg || '').trim()
+        const errMsg = resolveBizErrorMessage(resData.message, resData.msg)
+        const diagnosticMsg = rawBizMsg || '(空)'
 
-        // 记录脱敏后的业务错误到纯内存环形缓存（内部自动跳过 /msg/feedBack 并剥离 query，绝不记录 body/header/token）
+        // 记录脱敏后的原始业务错误到纯内存环形缓存（保留原始报错便于排障；内部自动跳过 /msg/feedBack 并剥离 query）
         recordDiagnosticError({
           source: 'http',
           method: (config.method || 'GET').toUpperCase(),
           pathname: config.url || '',
           statusCode: response.status,
           bizCode: code,
-          message: errMsg
+          message: diagnosticMsg
         })
 
         if (code === CODE_UNAUTHORIZED) {

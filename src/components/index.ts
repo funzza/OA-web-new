@@ -30,3 +30,7 @@ export * from './FeedbackDialog/useFeedbackForm'
 export { default as BrandBridgeArt } from './brand/BrandBridgeArt.vue'
 export { default as OaCheckCardGroup } from './form/OaCheckCardGroup.vue'
 export * from './form/sealShape'
+
+// 通用错误与缺参引导态组件（T-0102 / P0-8）
+export { default as OaErrorState } from './error-state/OaErrorState.vue'
+export type { OaErrorStateVariant, OaOpenFeedbackEventDetail } from './error-state/OaErrorState.vue'
