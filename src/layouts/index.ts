@@ -4,3 +4,4 @@
 
 export { default as AppShell } from './AppShell.vue'
 export * from './composables/useNavTree'
+export * from './composables/useFeedbackBridge'

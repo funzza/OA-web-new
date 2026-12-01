@@ -50,9 +50,9 @@
         </svg>
       </el-button>
 
-      <!-- 动态面包屑（末级切换微上浮淡入） -->
+      <!-- 动态面包屑（根项统一「工作台」，自动过滤 /index/mfindex 消除 首页/主页 重复） -->
       <el-breadcrumb separator="/" class="topbar-breadcrumb">
-        <el-breadcrumb-item :to="{ path: '/index/mfindex' }">首页</el-breadcrumb-item>
+        <el-breadcrumb-item :to="{ path: '/index/mfindex' }">工作台</el-breadcrumb-item>
         <template v-if="breadcrumbs.length > 0">
           <el-breadcrumb-item
             v-for="(item, idx) in breadcrumbs"
@@ -62,19 +62,20 @@
             <span :class="{ 'crumb-leaf': idx === breadcrumbs.length - 1 }">{{ item.name }}</span>
           </el-breadcrumb-item>
         </template>
-        <el-breadcrumb-item v-else-if="currentTitle && currentTitle !== '首页'">
+        <el-breadcrumb-item v-else-if="showFallbackTitle">
           <span :key="currentTitle" class="crumb-leaf">{{ currentTitle }}</span>
         </el-breadcrumb-item>
       </el-breadcrumb>
     </div>
 
     <div class="topbar-right">
-      <!-- 快捷流程检索胶囊（点击或按 / 跳转并聚焦 /flow/new 搜索框） -->
+      <!-- 全局命令面板入口（点击或 Ctrl+K 唤起） -->
       <button
         type="button"
         class="topbar-search-btn"
-        aria-label="快速检索流程，快捷键斜杠"
-        @click="handleQuickSearch"
+        data-tour-target="command-palette"
+        aria-label="打开命令面板，快捷键 Ctrl K"
+        @click="openPalette"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -89,40 +90,47 @@
           <circle cx="11" cy="11" r="7" />
           <line x1="20" y1="20" x2="16.2" y2="16.2" />
         </svg>
-        <span class="search-placeholder">快速发起或搜索流程…</span>
-        <kbd class="search-kbd">/</kbd>
+        <span class="search-placeholder">搜索流程、菜单、功能</span>
+        <kbd class="search-kbd">Ctrl K</kbd>
       </button>
 
-      <!-- 双模式问题报错 / 优化建议入口（T-0074） -->
+      <!-- 醒目「问题反馈」轻胶囊（28px 高、品牌浅底、无呼吸灯、灰度 14 天一次性小点、<=540px 纯图标态） -->
       <el-tooltip content="问题报错 / 优化建议" placement="bottom">
-        <el-button
-          circle
-          size="default"
+        <button
+          type="button"
           class="feedback-trigger-btn"
+          data-tour-target="feedback"
           aria-label="问题报错 / 优化建议"
-          @click="openFeedbackDialog"
+          @click="handleTopbarFeedbackClick"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            stroke-width="1.8"
+            stroke-width="1.9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
             class="feedback-icon"
           >
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
             <line x1="12" y1="8" x2="12" y2="12" />
             <line x1="12" y1="15" x2="12.01" y2="15" />
           </svg>
-        </el-button>
+          <span class="feedback-pill-label">问题反馈</span>
+          <span v-if="showFeedbackNewDot" class="feedback-new-dot" aria-hidden="true" />
+        </button>
       </el-tooltip>
 
-      <!-- 一键切换企业主题（澄空浅色 ↔ 星夜深色，T-0084） -->
+      <div class="topbar-divider" />
+
+      <!-- 一键切换企业主题（32px，支持 View Transitions 240ms 平滑淡化，删冗余 Toast） -->
       <el-tooltip :content="themeToggleTooltip" placement="bottom">
         <el-button
           circle
           size="default"
           class="theme-toggle-btn"
+          data-tour-target="theme"
           :aria-label="themeToggleTooltip"
           :aria-pressed="settingStore.isDark"
           @click="handleToggleTheme"
@@ -159,77 +167,66 @@
         </el-button>
       </el-tooltip>
 
-      <!-- 未读站内消息下拉 -->
+      <!-- 未读站内消息下拉（32px） -->
       <TopbarMessagePopover ref="messagePopoverRef" />
 
-      <div class="topbar-divider" />
-
-      <!-- 用户信息与偏好设置下拉 -->
-      <el-dropdown trigger="click" @command="handleUserCommand">
-        <div class="user-trigger" role="button" tabindex="0">
-          <img
-            v-if="avatarUrl"
-            :src="avatarUrl"
-            class="user-avatar-img"
-            alt="用户头像"
-            @error="avatarLoadError = true"
-          />
-          <div v-else class="user-avatar-fallback">
-            <span class="avatar-initial">{{ userInitial }}</span>
-          </div>
-          <div class="user-text-group">
-            <span class="user-display-name">{{ userName }}</span>
-            <small v-if="orgName" class="user-org-name">{{ orgName }}</small>
-          </div>
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            class="caret-svg"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </div>
-
-        <template #dropdown>
-          <el-dropdown-menu class="user-menu">
-            <el-dropdown-item command="toggleMsgWin">
-              <span class="menu-check">{{ settingStore.msgWinAllowed ? '✓' : '' }}</span>
-              <span>消息弹窗提示</span>
-            </el-dropdown-item>
-            <el-dropdown-item command="toggleVoice">
-              <span class="menu-check">{{ settingStore.voiceStatus ? '✓' : '' }}</span>
-              <span>消息提示音</span>
-            </el-dropdown-item>
-            <el-dropdown-item divided command="toProfile"> 个人信息 </el-dropdown-item>
-            <el-dropdown-item command="toChangePwd"> 修改密码 </el-dropdown-item>
-            <el-dropdown-item divided command="logout" class="danger-item">
-              退出系统
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <!-- 右上角用户头像与兼职切岗/导览/返回旧版菜单 -->
+      <TopbarUserDropdown @start-tour="handleReplayTour" />
     </div>
 
-    <!-- 全局双模式问题报错 / 优化建议弹窗 -->
-    <FeedbackDialog v-model="feedbackDialogVisible" :route-path="route.path" />
+    <!-- 全局双模式问题报错 / 优化建议弹窗（接管 oa:open-feedback 与流程上下文） -->
+    <FeedbackDialog
+      v-model="feedbackDialogVisible"
+      :initial-mode="feedbackInitialMode"
+      :route-path="feedbackRoutePath || route.path"
+      :context-hint="feedbackContextHint"
+      :flow-context="feedbackFlowContext"
+    />
+
+    <!-- 全局 Ctrl+K 命令面板 -->
+    <CommandPaletteDialog
+      :visible="paletteVisible"
+      :query="paletteQuery"
+      :active-index="paletteActiveIndex"
+      :groups="paletteGroups"
+      :flat-items="paletteFlatItems"
+      @close="closePalette"
+      @update:query="(val) => (paletteQuery = val)"
+      @update:active-index="(val) => (paletteActiveIndex = val)"
+      @select="executePaletteItem"
+    />
+
+    <!-- 轻量 3 步聚光灯导览 -->
+    <OnboardingTour
+      :visible="tourVisible"
+      :step="tourStep"
+      :step-index="tourStepIndex"
+      :total-steps="tourSteps.length"
+      :is-last-step="tourIsLastStep"
+      :can-defer="tourCanDefer"
+      @next="nextTourStep"
+      @complete="completeTour"
+      @skip="skipTour"
+      @defer="deferTour"
+    />
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { useProtectedFileObjectUrl } from '@/core/platform/protectedMedia'
-import { useAuthStore } from '@/stores/auth'
-import { DARK_THEME, useSettingStore } from '@/stores/setting'
-import { useNavTree } from '../composables/useNavTree'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useSettingStore } from '@/stores/setting'
 import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
+import { useCommandPalette } from '../composables/useCommandPalette'
+import { useFeedbackBridge } from '../composables/useFeedbackBridge'
+import { useNavTree } from '../composables/useNavTree'
+import { useOnboardingTour } from '../composables/useOnboardingTour'
+import CommandPaletteDialog from './CommandPaletteDialog.vue'
+import OnboardingTour from './OnboardingTour.vue'
 import TopbarMessagePopover from './TopbarMessagePopover.vue'
+import TopbarUserDropdown from './TopbarUserDropdown.vue'
+
+const ROOT_BREADCRUMB_TITLES: ReadonlySet<string> = new Set(['首页', '主页', '工作台'])
 
 const props = withDefaults(
   defineProps<{
@@ -245,150 +242,136 @@ const emit = defineEmits<{
   (e: 'toggleCollapse'): void
 }>()
 
-const router = useRouter()
 const route = useRoute()
-const authStore = useAuthStore()
 const settingStore = useSettingStore()
 const { currentAncestors } = useNavTree()
 
 const messagePopoverRef = ref<InstanceType<typeof TopbarMessagePopover>>()
-const avatarLoadError = ref<boolean>(false)
-const feedbackDialogVisible = ref<boolean>(false)
 
-function openFeedbackDialog(): void {
-  feedbackDialogVisible.value = true
-}
+const {
+  feedbackDialogVisible,
+  feedbackInitialMode,
+  feedbackContextHint,
+  feedbackRoutePath,
+  feedbackFlowContext,
+  showFeedbackNewDot,
+  openFeedbackDialog
+} = useFeedbackBridge()
 
-const themeToggleTooltip = computed(() => {
+const {
+  steps: tourSteps,
+  visible: tourVisible,
+  currentStepIndex: tourStepIndex,
+  currentStep: tourStep,
+  isLastStep: tourIsLastStep,
+  canDefer: tourCanDefer,
+  startTour,
+  nextStep: nextTourStep,
+  completeTour,
+  skipTour,
+  deferTour,
+  dismissTour
+} = useOnboardingTour()
+
+const themeToggleTooltip = computed<string>(() => {
   return settingStore.isDark ? '切换为澄空浅色主题' : '切换为星夜深色主题'
 })
 
-function handleToggleTheme(): void {
-  const next = settingStore.toggleTheme()
-  ElMessage.success(next === DARK_THEME ? '已切换至星夜深色主题' : '已切换至澄空浅色主题')
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-const userName = computed(() => {
-  return authStore.userInfo?.userName || '用户'
+/** 切换主题：支持 View Transitions API 且非减弱动效时做 240ms 平滑淡化，否则瞬切（无冗余 Toast） */
+function handleToggleTheme(): void {
+  const applyToggle = (): void => {
+    settingStore.toggleTheme()
+  }
+
+  if (typeof document === 'undefined' || prefersReducedMotion()) {
+    applyToggle()
+    return
+  }
+
+  if (typeof document.startViewTransition === 'function') {
+    try {
+      document.startViewTransition(applyToggle)
+      return
+    } catch {
+      // 浏览器异常降级瞬切
+    }
+  }
+
+  applyToggle()
+}
+
+function handleTopbarFeedbackClick(): void {
+  openFeedbackDialog()
+}
+
+function handleReplayTour(): void {
+  startTour({ manual: true })
+}
+
+const {
+  visible: paletteVisible,
+  query: paletteQuery,
+  activeIndex: paletteActiveIndex,
+  groupedResults: paletteGroups,
+  flatResults: paletteFlatItems,
+  openPalette,
+  closePalette,
+  executeItem: executePaletteItem
+} = useCommandPalette({
+  onToggleTheme: handleToggleTheme,
+  onOpenFeedback: handleTopbarFeedbackClick,
+  onStartTour: handleReplayTour
 })
 
-const userInitial = computed(() => {
-  const name = userName.value.trim()
-  return name ? name.slice(-1) : '用'
-})
-
-const orgName = computed(() => {
-  return authStore.userInfo?.orgName || ''
-})
-
-// 顶栏头像：改经受保护媒体 Blob 桥拉取（Header 带 token，DOM 零 ?token= 暴露）；
-// 无 avatarId 时不发请求且 url 保持空串，显示首字字标兜底（原语义平移）
-const { url: protectedAvatarUrl } = useProtectedFileObjectUrl(() => authStore.userInfo?.avatarId)
-
-// 切换账号或更新头像地址时复位失败标记，避免新头像永久停留在首字字标兜底（对齐 BrandMark.vue）
-watch(protectedAvatarUrl, () => {
-  avatarLoadError.value = false
-})
-
-const avatarUrl = computed(() => {
-  if (avatarLoadError.value) return ''
-  return protectedAvatarUrl.value
+// 浮层互斥：打开命令面板或反馈弹窗时立即收起导览，防止双层遮罩叠压
+watch([paletteVisible, feedbackDialogVisible], ([paletteOpen, feedbackOpen]) => {
+  if ((paletteOpen || feedbackOpen) && tourVisible.value) {
+    dismissTour()
+  }
 })
 
 const breadcrumbs = computed(() => {
-  return currentAncestors.value.map((item) => ({
-    name: item.name,
-    path: item.isExternal ? '' : item.path
-  }))
+  return currentAncestors.value
+    .filter((item) => item.path.toLowerCase() !== '/index/mfindex')
+    .map((item) => ({
+      name: item.name,
+      path: item.isExternal ? '' : item.path
+    }))
 })
 
-const currentTitle = computed(() => {
-  return (route.meta.title as string) || ''
+const currentTitle = computed<string>(() => {
+  return typeof route.meta?.title === 'string' ? route.meta.title.trim() : ''
 })
 
-/** 聚焦新建流程页搜索框；未在目标页时先路由跳转并通知聚焦 */
-function focusFlowSearchInput(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return
-  window.dispatchEvent(new CustomEvent('oa:focus-flow-search'))
-  const searchInput = document.querySelector<HTMLInputElement>(
-    '[data-flow-search], #flow-hall-search'
-  )
-  if (searchInput) {
-    searchInput.focus()
-  }
-}
-
-async function handleQuickSearch(): Promise<void> {
-  if (route.path === '/flow/new') {
-    focusFlowSearchInput()
-    return
-  }
-  await router.push({ path: '/flow/new', query: { focusSearch: '1' } })
-  focusFlowSearchInput()
-}
-
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
-  return target.isContentEditable
-}
-
-function handleGlobalShortcut(e: KeyboardEvent): void {
-  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
-  if (isEditableElement(e.target)) return
-  e.preventDefault()
-  void handleQuickSearch()
-}
-
-onMounted(() => {
-  if (typeof window !== 'undefined') {
-    window.addEventListener('keydown', handleGlobalShortcut)
-  }
+const showFallbackTitle = computed<boolean>(() => {
+  return Boolean(currentTitle.value && !ROOT_BREADCRUMB_TITLES.has(currentTitle.value))
 })
-
-onUnmounted(() => {
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('keydown', handleGlobalShortcut)
-  }
-})
-
-async function handleUserCommand(command: string): Promise<void> {
-  switch (command) {
-    case 'toggleMsgWin':
-      settingStore.toggleMsgWin()
-      ElMessage.success(settingStore.msgWinAllowed ? '已开启消息弹窗' : '已关闭消息弹窗')
-      break
-    case 'toggleVoice':
-      settingStore.toggleVoice()
-      ElMessage.success(settingStore.voiceStatus ? '已开启消息提示音' : '已关闭消息提示音')
-      break
-    case 'toProfile':
-      void router.push('/personal/curruser?navIndex=1')
-      break
-    case 'toChangePwd':
-      void router.push('/system/change')
-      break
-    case 'logout':
-      await confirmLogout()
-      break
-  }
-}
-
-async function confirmLogout(): Promise<void> {
-  try {
-    await ElMessageBox.confirm('确定要退出协同办公平台吗？', '退出确认', {
-      confirmButtonText: '确定退出',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-    await authStore.logout(true)
-    ElMessage.success('已安全退出')
-    await router.push('/auth/login')
-  } catch {
-    // 取消
-  }
-}
 </script>
 
 <style scoped lang="scss" src="./app-topbar.scss"></style>
+
+<style lang="scss">
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* 非 scoped 穿透规则：确保拆入子组件的 .message-badge-btn 与 .user-trigger 在桌面壳 overlay 模式下同样免除拖拽吞噬 */
+html[data-shell-titlebar='overlay'] .app-topbar {
+  button,
+  a,
+  input,
+  .message-badge-btn,
+  .user-trigger {
+    -webkit-app-region: no-drag;
+  }
+}
+</style>

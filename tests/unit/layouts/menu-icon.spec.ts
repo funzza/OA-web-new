@@ -7,6 +7,7 @@ import {
   House,
   Money,
   OfficeBuilding,
+  Operation,
   Setting,
   Stamp,
   Tools,
@@ -36,8 +37,11 @@ describe('侧栏一级菜单图标映射 (menu-icon.spec.ts)', () => {
     expect(resolveMenuIcon('投标项目管理')).toBe(Trophy)
   })
 
-  it('“工作流”与“流程”同属流程图标', () => {
-    expect(resolveMenuIcon('工作流管理')).toBe(Connection)
+  it('“工作流”与“流程”使用各自独立图标，避免侧栏重图标', () => {
+    expect(resolveMenuIcon('工作流管理')).toBe(Operation)
+    expect(resolveMenuIcon('工作流')).toBe(Operation)
+    expect(resolveMenuIcon('流程')).toBe(Connection)
+    expect(resolveMenuIcon('工作流')).not.toBe(resolveMenuIcon('流程'))
   })
 
   it('未命中关键字、空值、纯空白均返回统一默认图标', () => {

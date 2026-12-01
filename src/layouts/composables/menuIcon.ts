@@ -21,6 +21,7 @@ import {
   Message,
   Money,
   OfficeBuilding,
+  Operation,
   Postcard,
   Setting,
   Stamp,
@@ -42,7 +43,8 @@ export const DEFAULT_MENU_ICON: Component = Menu
 const MENU_ICON_RULES: ReadonlyArray<readonly [readonly string[], Component]> = [
   [['首页', '主页', '工作台'], House],
   [['签章', '印章', '用印'], Stamp],
-  [['工作流', '流程'], Connection],
+  [['工作流'], Operation],
+  [['流程'], Connection],
   [['考勤', '请假', '日程'], Calendar],
   [['绩效', '考核'], TrendCharts],
   [['证照', '证书', '资质'], Postcard],

@@ -1,6 +1,6 @@
 /**
  * 方向 ① 澄空浅色可折叠侧栏与 Element Plus el-menu 样式
- * 依据：opus-design-system-spec.md §3.3、§4.3
+ * 依据：opus-design-system-spec.md §3.3、§4.3 & D28 T-0103 侧栏瘦身
  * el-menu 的子节点不带 scoped 标记，统一使用 .app-sidebar 前缀限定作用域。
  */
 
@@ -81,70 +81,6 @@
     white-space: nowrap;
   }
 
-  .sidebar-user-section {
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--nav-line);
-    flex-shrink: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: padding var(--motion-slow) var(--ease-out);
-  }
-
-  .user-brief {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .user-avatar {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--primary-gradient);
-    color: var(--on-primary);
-    box-shadow: var(--nav-logo-shadow);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .avatar-svg {
-    width: 18px;
-    height: 18px;
-  }
-
-  .user-meta {
-    min-width: 0;
-    transition: opacity var(--motion-base) var(--ease-standard);
-  }
-
-  .user-name {
-    display: block;
-    font-size: var(--font-size-caption);
-    color: var(--nav-strong);
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .user-org {
-    display: block;
-    font-size: var(--font-size-mini);
-    color: var(--nav-caption-text);
-    margin-top: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .part-time-switcher,
-  .job-select {
-    width: 100%;
-  }
-
   .sidebar-menu-wrapper {
     flex: 1;
     min-height: 0;
@@ -154,7 +90,7 @@
     font-size: 11px;
     letter-spacing: 0.16em;
     color: var(--nav-caption-text);
-    padding: 14px 20px 6px;
+    padding: 14px 20px 0;
     white-space: nowrap;
     transition: opacity var(--motion-base) var(--ease-standard);
   }
@@ -169,7 +105,8 @@
     --el-menu-hover-bg-color: var(--nav-hover-bg);
 
     border-right: none;
-    padding: 0 10px 14px;
+    /* 底部内边距叠加安全区，防 iPhone Home 横条与末项菜单重叠（T-0082 / T-0083 / T-0103） */
+    padding: 10px 10px calc(12px + var(--oa-safe-area-bottom));
     width: 100%;
   }
 
@@ -283,53 +220,6 @@
     font-size: var(--font-size-caption);
   }
 
-  /* 底部灰度版本状态卡（底部内边距叠加安全区，防 iPhone Home 横条重叠） */
-  .sidebar-footer {
-    flex-shrink: 0;
-    padding: 10px 10px calc(12px + var(--oa-safe-area-bottom));
-    border-top: 1px solid var(--nav-line);
-  }
-
-  .gray-status-card {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: var(--nav-item-radius);
-    background: var(--nav-hover-bg);
-    white-space: nowrap;
-    overflow: hidden;
-  }
-
-  .live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--green);
-    flex-shrink: 0;
-    margin: 0 4px;
-    animation: oa-pulse-green 2.2s infinite;
-  }
-
-  .gray-status-text {
-    min-width: 0;
-    line-height: 1.35;
-    transition: opacity var(--motion-base) var(--ease-standard);
-
-    strong {
-      display: block;
-      font-size: var(--font-size-mini);
-      font-weight: 600;
-      color: var(--nav-strong);
-    }
-
-    small {
-      display: block;
-      font-size: 11px;
-      color: var(--nav-caption-text);
-    }
-  }
-
   /* ================= 桌面端折叠态（72px + 左侧安全区补偿） ================= */
   &.is-collapsed {
     width: calc(var(--sidebar-width-collapsed) + var(--oa-safe-area-left));
@@ -339,19 +229,8 @@
       padding: 0 12px;
     }
 
-    .sidebar-user-section {
-      padding: 12px 0;
-      align-items: center;
-    }
-
-    .user-brief {
-      justify-content: center;
-    }
-
     .brand-info,
-    .user-meta,
-    .nav-caption,
-    .gray-status-text {
+    .nav-caption {
       opacity: 0;
       width: 0;
       overflow: hidden;
@@ -364,7 +243,7 @@
     }
 
     .sidebar-nav-menu {
-      padding: 0 8px 14px;
+      padding: 0 8px calc(14px + var(--oa-safe-area-bottom));
     }
 
     .el-menu-item,
@@ -380,11 +259,6 @@
 
     .menu-icon {
       margin-right: 0;
-    }
-
-    .gray-status-card {
-      justify-content: center;
-      padding: 10px 0;
     }
   }
 }

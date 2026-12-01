@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -44,13 +46,18 @@ describe('Wave 1 布局折叠、快捷搜索、进度导航与表格密度回归
     expect(swStorage.get<boolean>('sidebarCollapsed')).toBe(false)
   })
 
-  it('AppTopbar 支持侧栏折叠事件、点击检索胶囊及 / 快捷键跳转 /flow/new', async () => {
+  it('AppTopbar 支持侧栏折叠事件、点击命令面板入口与 / 快捷键唤起命令面板，且 AppShell 已移除 mode="out-in"', async () => {
+    const shellSource = readFileSync(resolve(process.cwd(), 'src/layouts/AppShell.vue'), 'utf-8')
+    expect(shellSource).toContain('<Transition name="oa-page" appear>')
+    expect(shellSource).not.toContain('mode="out-in"')
+
     const wrapper = mount(AppTopbar, {
       props: { collapsed: false },
       global: {
         plugins: [createPinia(), ElementPlus],
         stubs: {
-          TopbarMessagePopover: { template: '<div class="stub-msg" />' }
+          TopbarMessagePopover: { template: '<div class="stub-msg" />' },
+          FeedbackDialog: { template: '<div class="stub-feedback" />' }
         }
       }
     })
@@ -61,15 +68,20 @@ describe('Wave 1 布局折叠、快捷搜索、进度导航与表格密度回归
     await wrapper.find('.sidebar-collapse-btn').trigger('click')
     expect(wrapper.emitted('toggleCollapse')).toHaveLength(1)
 
-    // 点击检索胶囊跳转 /flow/new
+    // 点击命令面板入口展示全局命令面板
     await wrapper.find('.topbar-search-btn').trigger('click')
-    expect(mockPush).toHaveBeenCalledWith({ path: '/flow/new', query: { focusSearch: '1' } })
+    await flushPromises()
+    expect(document.body.querySelector('.command-palette-backdrop')).not.toBeNull()
 
-    mockPush.mockClear()
-    // 全局按下 / 键跳转 /flow/new
+    // 按 Esc 关闭命令面板
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.body.querySelector('.command-palette-backdrop')).toBeNull()
+
+    // 无页内搜索框时按下 / 键唤起命令面板
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }))
     await flushPromises()
-    expect(mockPush).toHaveBeenCalledWith({ path: '/flow/new', query: { focusSearch: '1' } })
+    expect(document.body.querySelector('.command-palette-backdrop')).not.toBeNull()
 
     wrapper.unmount()
   })

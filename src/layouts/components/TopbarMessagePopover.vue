@@ -180,6 +180,9 @@ async function handleMessageClick(msg: MsgItem): Promise<void> {
 }
 
 .icon-circle-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border-color: var(--line);
   color: var(--muted);
 
@@ -191,8 +194,8 @@ async function handleMessageClick(msg: MsgItem): Promise<void> {
 }
 
 .bell-icon {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 .message-box {

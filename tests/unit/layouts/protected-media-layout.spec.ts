@@ -93,6 +93,9 @@ describe('AppSidebar 企业 Logo 经受保护媒体 Blob 桥渲染（M1）', () 
 
     expect(wrapper.find('.brand-logo-img').exists()).toBe(false)
     expect(wrapper.find('.brand-letter').exists()).toBe(true)
+    // T-0103：侧栏已移除重复用户卡与底部 /next/ 灰度状态卡
+    expect(wrapper.find('.sidebar-user-section').exists()).toBe(false)
+    expect(wrapper.find('.gray-status-card').exists()).toBe(false)
 
     wrapper.unmount()
   })
@@ -119,6 +122,7 @@ describe('AppTopbar 顶栏头像经受保护媒体 Blob 桥渲染（M2）', () =
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuthStore.userInfo = null
+    vi.spyOn(sysAuthApi, 'getAvailablePartTimeJobsApi').mockResolvedValue([])
   })
 
   function mountTopbar() {
