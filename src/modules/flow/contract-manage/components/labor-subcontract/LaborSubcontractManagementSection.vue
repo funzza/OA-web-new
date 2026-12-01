@@ -27,10 +27,12 @@ const props = withDefaults(
     form: LaborSubcontractFormState
     isFormEdit: boolean
     status?: FlowSectionStatus
+    pendingCount?: number
     fieldErrors?: LaborSubcontractFieldErrors
   }>(),
   {
     status: undefined,
+    pendingCount: undefined,
     fieldErrors: undefined
   }
 )
@@ -77,6 +79,7 @@ function handleQualityUpdate(next: LaborSubcontractFormState): void {
     title="质量、进度、安全、人员与物资管理"
     subtitle="验收质量标准、工期违约、安全员配备、计日工及物资设备约定"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <div class="labor-section-stack">
       <div class="labor-subsection">

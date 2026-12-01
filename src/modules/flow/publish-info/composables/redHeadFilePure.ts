@@ -37,6 +37,7 @@ export function createInitialRedHeadForm(): PublishInfoFormModel {
     fullWord: '',
     wfInstId: '',
     wfId: '',
+    wfTitle: '',
     infoId: '',
     entId: '',
     bigCate: '',

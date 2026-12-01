@@ -7,7 +7,7 @@
       v-model:show-sel-deal-man-dialog="actionController.selDealManVisible.value"
       v-model:show-rela-proc-dialog="actionController.relaProcVisible.value"
       title="费用报销审批"
-      eyebrow="FINANCE & REIMBURSEMENT"
+      eyebrow="财务报销 · 费用报销审批"
       :state="flowState"
       :actions="shellActions"
       :sections="sections"

@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
-import type { FlowFieldSchema, FlowSectionStatusMap } from '@/flow/types'
+import type { FlowFieldSchema, FlowSectionPendingMap, FlowSectionStatusMap } from '@/flow/types'
 import type { ContractDictOption, ProjectBillMaterialRow } from '../../types'
 import { hasNonEmptyValue } from '../../utils/contractManagePure'
 import type { ContractCachetNewFormState } from './contractCachetNewFormPure'
@@ -20,8 +20,9 @@ import {
 const props = defineProps<{
   form: ContractCachetNewFormState
   isFormEdit: boolean
-  defaultWfTitle: string
+  defaultWfTitle?: string
   sectionStatus: FlowSectionStatusMap
+  sectionPendingCounts?: FlowSectionPendingMap
   contractTypeOptions: ContractDictOption[]
   showMaterialSelect: boolean
   materielList: ProjectBillMaterialRow[]
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 }>()
 
 const baseFields = computed<FlowFieldSchema[]>(() =>
-  buildContractCachetBaseFields(props.form.isProject, props.defaultWfTitle)
+  buildContractCachetBaseFields(props.form.isProject)
 )
 
 const costFields = computed<FlowFieldSchema[]>(() =>
@@ -62,8 +63,9 @@ function handleMaterialSelectChange(val: string): void {
     id="section-base"
     number="01"
     title="基础与项目关联"
-    subtitle="流程标题与工程项目"
+    subtitle="项目关联与工程造价"
     :status="props.sectionStatus['section-base']"
+    :pending-count="props.sectionPendingCounts?.['section-base']"
   >
     <FlowFieldGrid
       :model-value="props.form"
@@ -71,10 +73,6 @@ function handleMaterialSelectChange(val: string): void {
       :is-form-edit="props.isFormEdit"
       @update:model-value="(val) => emit('update-form', val)"
     >
-      <template #field-wfTitle-readonly>
-        <span>{{ props.form.wfTitle || props.defaultWfTitle || '—' }}</span>
-      </template>
-
       <template #field-projectName>
         <div class="project-picker-row sel-input">
           <el-input
@@ -124,6 +122,7 @@ function handleMaterialSelectChange(val: string): void {
     title="成本归集与合同主体"
     subtitle="类别、编号与金额"
     :status="props.sectionStatus['section-cost']"
+    :pending-count="props.sectionPendingCounts?.['section-cost']"
   >
     <FlowFieldGrid
       :model-value="props.form"
@@ -179,6 +178,7 @@ function handleMaterialSelectChange(val: string): void {
     title="签约方与履约约定"
     subtitle="税务、日期与承包人"
     :status="props.sectionStatus['section-sign']"
+    :pending-count="props.sectionPendingCounts?.['section-sign']"
   >
     <FlowFieldGrid
       :model-value="props.form"

@@ -104,7 +104,7 @@ defineExpose({ form, contractInfos, settingEnableStatus, signFlowDialogVisible, 
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="员工合同签署"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事管理 · 劳动合同签署"
     :state="flowState"
     :actions="shellActions"
     :sections="sections"

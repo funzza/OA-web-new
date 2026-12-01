@@ -10,6 +10,8 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import OaBuildProjectSelectDialog from '@/components/project/OaBuildProjectSelectDialog.vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
+import type { FlowMetaStripItem } from '@/flow/types'
+import { formatDisplayWfTitle } from '@/flow/utils/flowProgress'
 import { ContractFlowSessionGuard } from '../components/shared'
 import {
   LaborSubcontractAttachmentSection,
@@ -33,6 +35,9 @@ const {
   fieldErrors,
   sections,
   sectionStatus,
+  sectionPendingCounts,
+  filledRequired,
+  totalRequired,
   saveHint,
   defaultWfTitle,
   zdhtzjCn,
@@ -74,6 +79,19 @@ const taskIdProp = computed(() =>
   typeof route.query.taskId === 'string' ? route.query.taskId : ''
 )
 
+const metaItems = computed<FlowMetaStripItem[]>(() => [
+  {
+    label: '流程标题',
+    value: formatDisplayWfTitle(
+      isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value,
+      ''
+    )
+  },
+  { label: '编辑人', value: form.applyManName },
+  { label: '编辑部门', value: form.orgName },
+  { label: '编辑日期', value: form.applyDate }
+])
+
 defineExpose({
   form,
   opinion,
@@ -109,11 +127,15 @@ defineExpose({
       :show-sel-deal-man-dialog="actionController.selDealManVisible.value"
       :show-rela-proc-dialog="actionController.relaProcVisible.value"
       title="劳务分包合同"
-      eyebrow="CONTRACT MANAGEMENT · 合同编辑"
+      eyebrow="合同管理 · 劳务分包合同"
+      :meta-items="metaItems"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
       :section-status="sectionStatus"
+      :section-pending-counts="sectionPendingCounts"
+      :filled-required="filledRequired"
+      :total-required="totalRequired"
       :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
@@ -137,8 +159,7 @@ defineExpose({
     >
       <template #action-extra-left>
         <el-button
-          type="primary"
-          plain
+          text
           class="action-btn-export-word print-none"
           :loading="wordExporting"
           :disabled="wordExporting || !isDetailConfirmed"
@@ -154,6 +175,7 @@ defineExpose({
         :is-form-edit="isFormEdit"
         :default-wf-title="defaultWfTitle"
         :status="sectionStatus['section-base']"
+        :pending-count="sectionPendingCounts['section-base']"
         :field-errors="fieldErrors"
         @update-form="(patch) => handleFormUpdate(patch, boundSession)"
         @pick-project="() => openProjectModal(boundSession)"
@@ -165,6 +187,7 @@ defineExpose({
         :is-form-edit="isFormEdit"
         :zdhtzj-cn="zdhtzjCn"
         :status="sectionStatus['section-price-period']"
+        :pending-count="sectionPendingCounts['section-price-period']"
         :field-errors="fieldErrors"
         @update-form="(patch) => handleFormUpdate(patch, boundSession)"
       />
@@ -174,6 +197,7 @@ defineExpose({
         :form="form"
         :is-form-edit="isFormEdit"
         :status="sectionStatus['section-management']"
+        :pending-count="sectionPendingCounts['section-management']"
         :field-errors="fieldErrors"
         @update-form="(patch) => handleFormUpdate(patch, boundSession)"
       />
@@ -184,6 +208,7 @@ defineExpose({
         :is-form-edit="isFormEdit"
         :lybzj-amount="lybzjAmount"
         :status="sectionStatus['section-deposit-settlement']"
+        :pending-count="sectionPendingCounts['section-deposit-settlement']"
         :field-errors="fieldErrors"
         @update-form="(patch) => handleFormUpdate(patch, boundSession)"
       />
@@ -193,6 +218,7 @@ defineExpose({
         :form="form"
         :is-form-edit="isFormEdit"
         :status="sectionStatus['section-parties']"
+        :pending-count="sectionPendingCounts['section-parties']"
         :field-errors="fieldErrors"
         @update-form="(patch) => handleFormUpdate(patch, boundSession)"
       />
@@ -202,6 +228,7 @@ defineExpose({
         :form="form"
         :is-form-edit="isFormEdit"
         :status="sectionStatus['section-schedules']"
+        :pending-count="sectionPendingCounts['section-schedules']"
         :field-errors="fieldErrors"
         @update-form="(patch) => handleFormUpdate(patch, boundSession)"
       />
@@ -212,6 +239,7 @@ defineExpose({
         :is-form-edit="isFormEdit"
         :session-key="formSessionKey"
         :status="sectionStatus['section-attachments']"
+        :pending-count="sectionPendingCounts['section-attachments']"
         @update:model-value="(list) => handleAttachesUpdate(list, boundSession)"
       />
     </FlowShell>
@@ -230,9 +258,15 @@ defineExpose({
 
 <style scoped lang="scss">
 .action-btn-export-word {
-  min-height: var(--nav-item-min-height);
-  padding-inline: var(--nav-item-pad-x);
+  height: 36px;
+  padding: 0 12px;
   border-radius: var(--radius-button);
+  color: var(--muted);
+
+  &:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+  }
 }
 
 @media print {

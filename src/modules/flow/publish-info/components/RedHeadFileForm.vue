@@ -15,7 +15,8 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
 import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
-import type { FlowFieldSchema } from '@/flow/types'
+import type { FlowFieldSchema, FlowMetaStripItem } from '@/flow/types'
+import { formatDisplayWfTitle } from '@/flow/utils/flowProgress'
 import RedHeadFileOrgModal from './RedHeadFileOrgModal.vue'
 import RedHeadFileScopeSection from './RedHeadFileScopeSection.vue'
 import { useRedHeadFileForm } from '../composables/useRedHeadFileForm'
@@ -58,22 +59,26 @@ const {
 const isFormEdit = computed(() => flowState.value.isFormEdit)
 
 const sections = [
-  { id: 'section-base', number: '01', title: '流程信息', subtitle: '流程标题与文件标题' },
+  { id: 'section-base', number: '01', title: '文件标题', subtitle: '红头文件名称与主题' },
   { id: 'section-scope', number: '02', title: '发布范围', subtitle: '选择发布的部门与接收人员' },
   { id: 'section-redhead', number: '03', title: '红头信息', subtitle: '机关代字与发文字号' },
   { id: 'section-attach', number: '04', title: '附件与模板', subtitle: '附件上传与标准模板下载' },
   { id: 'section-spec', number: '05', title: '红头文件发布规范', subtitle: '发布规范正文（只读）' }
 ]
 
-const baseFields = computed<FlowFieldSchema[]>(() => [
+const metaItems = computed<FlowMetaStripItem[]>(() => [
   {
-    key: 'wfTitle',
     label: '流程标题',
-    type: 'text',
-    span: 2,
-    readonly: true,
-    placeholder: defWfTitle.value
+    value: formatDisplayWfTitle(
+      isFormEdit.value ? defWfTitle.value : form.wfTitle || defWfTitle.value,
+      ''
+    )
   },
+  { label: '申请人', value: form.applyManName },
+  { label: '申请日期', value: form.applyDate }
+])
+
+const baseFields = computed<FlowFieldSchema[]>(() => [
   {
     key: 'infoTitle',
     label: '文件标题',
@@ -110,11 +115,15 @@ defineExpose({
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="红头文件"
-    eyebrow="INFORMATION PUBLISH"
+    eyebrow="行政办公 · 红头文件"
+    :meta-items="metaItems"
     :state="flowState"
     :actions="actions"
     :sections="sections"
     :section-status="sectionStatus"
+    :section-pending-counts="{ 'section-base': basePendingCount }"
+    :filled-required="basePendingCount > 0 ? 0 : 1"
+    :total-required="1"
     :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
@@ -137,19 +146,16 @@ defineExpose({
     @cancel="handleCancel"
     @print="handlePrint"
   >
-    <!-- 区块 01: 流程信息 -->
+    <!-- 区块 01: 文件标题 -->
     <FlowSection
       id="section-base"
       number="01"
-      title="流程信息"
-      subtitle="流程标题与文件标题"
+      title="文件标题"
+      subtitle="红头文件名称与主题"
       :status="sectionStatus['section-base']"
-      :status-text="basePendingCount > 0 ? '待填 1 项' : undefined"
+      :pending-count="basePendingCount"
     >
       <FlowFieldGrid :model-value="form" :fields="baseFields" :is-form-edit="isFormEdit">
-        <template #field-wfTitle-readonly>
-          <span>{{ defWfTitle }}</span>
-        </template>
         <template #field-infoTitle>
           <el-input v-model="form.infoTitle" placeholder="请输入标题" maxlength="256" clearable />
         </template>

@@ -8,7 +8,7 @@
  */
 
 import type { UploadedFileItem } from '@/api/file'
-import type { FlowSectionStatusMap, FlowState } from '@/flow/types'
+import type { FlowSectionPendingMap, FlowSectionStatusMap, FlowState } from '@/flow/types'
 import {
   formatDisplayWfTitle,
   hasFlowFieldValue,
@@ -34,6 +34,9 @@ export const hasNonEmptyValue = hasFlowFieldValue
 /** 表单分节进度与底部提示汇总 */
 export interface BidBailProgressState {
   sectionStatus: FlowSectionStatusMap
+  sectionPendingCounts?: FlowSectionPendingMap
+  filledRequired?: number
+  totalRequired?: number
   saveHint: string
 }
 
@@ -128,8 +131,15 @@ export function computeBidProjectProgress(params: {
     'section-aptitude': requiredStatus(state.isFormEdit, aptitudeMissing.length),
     'section-attach': requiredStatus(state.isFormEdit, attachMissing.length)
   }
+  const sectionPendingCounts: FlowSectionPendingMap = {
+    'section-base': baseMissing.length,
+    'section-project': projectMissing.length,
+    'section-aptitude': aptitudeMissing.length,
+    'section-attach': attachMissing.length
+  }
   if (isHeadOffice) {
     sectionStatus['section-outfee'] = requiredStatus(state.isFormEdit, outfeeMissing.length)
+    sectionPendingCounts['section-outfee'] = outfeeMissing.length
   }
 
   const allMissing = [
@@ -139,8 +149,12 @@ export function computeBidProjectProgress(params: {
     ...attachMissing,
     ...outfeeMissing
   ]
+  const totalRequired = 2 + (8 + (isOtherProject ? 1 : 0)) + 1 + 3 + (isHeadOffice ? 6 : 0)
   return {
     sectionStatus,
+    sectionPendingCounts,
+    totalRequired,
+    filledRequired: Math.max(0, totalRequired - allMissing.length),
     saveHint: resolveBidBailSaveHint(state, allMissing)
   }
 }

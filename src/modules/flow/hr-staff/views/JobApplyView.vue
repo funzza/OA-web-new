@@ -62,7 +62,7 @@ defineExpose({ form, actionController, handleProjectConfirm })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="求职申请"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事管理 · 求职申请"
     :state="flowState"
     :actions="shellActions"
     :sections="sections"

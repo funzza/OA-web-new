@@ -3,7 +3,12 @@
  */
 import { computed, watch, type ComputedRef, type Ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import type { FlowSectionItem, FlowSectionStatusMap, FlowState } from '@/flow/types'
+import type {
+  FlowSectionItem,
+  FlowSectionPendingMap,
+  FlowSectionStatusMap,
+  FlowState
+} from '@/flow/types'
 import type { ContractDictOption, ContractSignAttachItem } from '../../types'
 import {
   getContractBigCategoryLabel,
@@ -14,7 +19,7 @@ import {
 import type { ContractCachetNewFormState } from './contractCachetNewFormPure'
 
 export const CONTRACT_CACHET_NEW_SECTIONS: FlowSectionItem[] = [
-  { id: 'section-base', number: '01', title: '基础与项目关联', subtitle: '流程标题与工程项目' },
+  { id: 'section-base', number: '01', title: '基础与项目关联', subtitle: '项目关联与工程造价' },
   { id: 'section-cost', number: '02', title: '成本归集与合同主体', subtitle: '类别、编号与金额' },
   { id: 'section-sign', number: '03', title: '签约方与履约约定', subtitle: '税务、日期与承包人' },
   { id: 'section-attach', number: '04', title: '附件与电子签章', subtitle: '上传、用印与进度' }
@@ -24,34 +29,62 @@ export function useContractCachetNewProgress(
   form: ContractCachetNewFormState,
   flowState: ComputedRef<FlowState>
 ) {
-  const sectionStatus = computed<FlowSectionStatusMap>(() => {
-    const baseDone =
-      hasNonEmptyValue(form.isProject) &&
-      (String(form.isProject) !== '1' || hasNonEmptyValue(form.projectName))
-    const costDone =
-      hasNonEmptyValue(form.contractBigCategory) &&
-      hasNonEmptyValue(form.contractCategory) &&
-      hasNonEmptyValue(form.contractNum) &&
-      hasNonEmptyValue(form.contractName) &&
-      hasNonEmptyValue(form.isContractModel)
-    const signDone =
-      hasNonEmptyValue(form.taxTax) &&
-      hasNonEmptyValue(form.numTentative) &&
-      hasNonEmptyValue(form.signatoryPrincipal) &&
-      hasNonEmptyValue(form.signatoryPhone) &&
-      hasNonEmptyValue(form.contractSingnDate) &&
-      hasNonEmptyValue(form.contractOperantDate) &&
-      hasNonEmptyValue(form.contractPeriod) &&
-      hasNonEmptyValue(form.contractState) &&
-      hasNonEmptyValue(form.contractAppoint) &&
-      hasNonEmptyValue(form.contractor)
+  const progressCounts = computed(() => {
+    const needProject = String(form.isProject) === '1'
+    const baseTotal = needProject ? 2 : 1
+    let basePending = hasNonEmptyValue(form.isProject) ? 0 : 1
+    if (needProject && !hasNonEmptyValue(form.projectName)) basePending += 1
+
+    const costValues = [
+      form.contractBigCategory,
+      form.contractCategory,
+      form.contractNum,
+      form.contractName,
+      form.isContractModel
+    ]
+    const costPending = costValues.filter((val) => !hasNonEmptyValue(val)).length
+
+    const signValues = [
+      form.taxTax,
+      form.numTentative,
+      form.signatoryPrincipal,
+      form.signatoryPhone,
+      form.contractSingnDate,
+      form.contractOperantDate,
+      form.contractPeriod,
+      form.contractState,
+      form.contractAppoint,
+      form.contractor
+    ]
+    const signPending = signValues.filter((val) => !hasNonEmptyValue(val)).length
+
+    const totalRequired = baseTotal + costValues.length + signValues.length
+    const totalPending = basePending + costPending + signPending
     return {
-      'section-base': baseDone ? 'done' : 'todo',
-      'section-cost': costDone ? 'done' : 'todo',
-      'section-sign': signDone ? 'done' : 'todo',
-      'section-attach': 'optional'
+      basePending,
+      costPending,
+      signPending,
+      totalRequired,
+      filledRequired: Math.max(0, totalRequired - totalPending)
     }
   })
+
+  const sectionStatus = computed<FlowSectionStatusMap>(() => ({
+    'section-base': progressCounts.value.basePending === 0 ? 'done' : 'todo',
+    'section-cost': progressCounts.value.costPending === 0 ? 'done' : 'todo',
+    'section-sign': progressCounts.value.signPending === 0 ? 'done' : 'todo',
+    'section-attach': 'optional'
+  }))
+
+  const sectionPendingCounts = computed<FlowSectionPendingMap>(() => ({
+    'section-base': progressCounts.value.basePending,
+    'section-cost': progressCounts.value.costPending,
+    'section-sign': progressCounts.value.signPending,
+    'section-attach': 0
+  }))
+
+  const filledRequired = computed(() => progressCounts.value.filledRequired)
+  const totalRequired = computed(() => progressCounts.value.totalRequired)
 
   const saveHint = computed(() => {
     if (flowState.value.isH) return '该流程已归档，当前处于只读查看模式。'
@@ -60,7 +93,14 @@ export function useContractCachetNewProgress(
     return '填写完整合同信息与附件用印配置后，可保存草稿或直接提交审批。'
   })
 
-  return { sections: CONTRACT_CACHET_NEW_SECTIONS, sectionStatus, saveHint }
+  return {
+    sections: CONTRACT_CACHET_NEW_SECTIONS,
+    sectionStatus,
+    sectionPendingCounts,
+    filledRequired,
+    totalRequired,
+    saveHint
+  }
 }
 
 export interface ContractCachetWatcherDeps {

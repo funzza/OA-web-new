@@ -19,10 +19,12 @@ const props = withDefaults(
     form: LaborSubcontractFormState
     isFormEdit: boolean
     status?: FlowSectionStatus
+    pendingCount?: number
     fieldErrors?: LaborSubcontractFieldErrors
   }>(),
   {
     status: undefined,
+    pendingCount: undefined,
     fieldErrors: undefined
   }
 )
@@ -46,6 +48,7 @@ const partyBFields = computed<FlowFieldSchema[]>(() =>
     title="甲乙方法人信息"
     subtitle="签约双方法定代表人、纳税、开户行及通讯信息"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <div class="labor-section-stack">
       <div class="labor-subsection">

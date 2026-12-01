@@ -158,6 +158,9 @@ export function useLaborSubcontractForm() {
   const sections: FlowSectionItem[] = [...LABOR_SUBCONTRACT_SECTIONS]
   const sectionProgress = computed(() => computeLaborSectionProgress(form))
   const sectionStatus = computed(() => sectionProgress.value.status)
+  const sectionPendingCounts = computed(() => sectionProgress.value.pendingCounts)
+  const filledRequired = computed(() => sectionProgress.value.filledRequired)
+  const totalRequired = computed(() => sectionProgress.value.totalRequired)
 
   const saveHint = computed(() => {
     if (detailLoadState.value === 'loading') return '正在加载合同详情，请稍候...'
@@ -350,6 +353,9 @@ export function useLaborSubcontractForm() {
     fieldErrors,
     sections,
     sectionStatus,
+    sectionPendingCounts,
+    filledRequired,
+    totalRequired,
     saveHint,
     defaultWfTitle,
     zdhtzjCn,

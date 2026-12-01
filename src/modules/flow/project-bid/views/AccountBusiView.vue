@@ -73,7 +73,7 @@ defineExpose({ form, projectSelectVisible })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="项目开销续户申请"
-    eyebrow="PROJECT MANAGEMENT"
+    eyebrow="项目管理 · 外经证业务账户"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"

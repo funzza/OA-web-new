@@ -10,20 +10,8 @@ import {
   type ContractDictOption
 } from '../../types'
 
-export function buildContractCachetBaseFields(
-  isProject: string | number,
-  defaultWfTitle: string
-): FlowFieldSchema[] {
+export function buildContractCachetBaseFields(isProject: string | number): FlowFieldSchema[] {
   const fields: FlowFieldSchema[] = [
-    {
-      key: 'wfTitle',
-      label: '流程标题',
-      type: 'textarea',
-      span: 2,
-      readonly: true,
-      rows: 1,
-      placeholder: defaultWfTitle
-    },
     {
       key: 'isProject',
       label: '是否与项目关联',
@@ -34,10 +22,10 @@ export function buildContractCachetBaseFields(
     },
     {
       key: 'projectPrice',
-      label: '工程造价(万元)',
+      label: '工程造价',
       type: 'number',
       unit: '万元',
-      placeholder: '请输入工程造价(万元)'
+      placeholder: '请输入工程造价'
     }
   ]
 
@@ -121,10 +109,10 @@ export function buildContractCachetCostFields(params: {
     },
     {
       key: 'contractPrice',
-      label: '合同暂估含税总价(元)',
+      label: '合同暂估含税总价',
       type: 'number',
       unit: '元',
-      placeholder: '请输入含税总价(元)'
+      placeholder: '请输入含税总价'
     },
     {
       key: 'isContractModel',

@@ -18,6 +18,7 @@ import OaAttachmentUpload from '@/components/attachment/OaAttachmentUpload.vue'
 import { useProtectedRichHtmlHydrator } from '@/components/rich-text/useProtectedRichHtmlHydrator'
 import { sanitizeHtml } from '@/core/utils/sanitizeHtml'
 import type { FlowFieldSchema } from '@/flow/types'
+import { formatDisplayWfTitle } from '@/flow/utils/flowProgress'
 import '@/modules/info/components/quill-compat.css'
 import PublishInfoScopeSection from './PublishInfoScopeSection.vue'
 import PublishInfoModDialog from './PublishInfoModDialog.vue'
@@ -117,7 +118,7 @@ defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, chan
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     :title="title"
-    eyebrow="INFORMATION PUBLISH"
+    :eyebrow="`信息发布 · ${title}`"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
@@ -165,7 +166,9 @@ defineExpose({ form, defWfTitle, selPlatforms, showTplModal, sectionStatus, chan
         @change="onFieldChange"
       >
         <template #field-wfTitle-readonly>
-          <span>{{ defWfTitle }}</span>
+          <span>{{
+            formatDisplayWfTitle(isFormEdit ? defWfTitle : form.wfTitle || defWfTitle, '—')
+          }}</span>
         </template>
         <template #field-newsType>
           <el-select v-model="form.newsType" placeholder="请选择" clearable class="oa-w-full">

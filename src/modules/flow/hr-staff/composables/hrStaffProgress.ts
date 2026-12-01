@@ -6,7 +6,12 @@
  */
 
 import type { UploadedFileItem } from '@/api/file'
-import type { FlowFieldSchema, FlowSectionStatusMap, FlowState } from '@/flow/types'
+import type {
+  FlowFieldSchema,
+  FlowSectionPendingMap,
+  FlowSectionStatusMap,
+  FlowState
+} from '@/flow/types'
 import {
   formatDisplayWfTitle,
   hasFlowFieldValue,
@@ -34,6 +39,9 @@ export const HR_STAFF_IMPORTANCE_OPTIONS: Array<{ label: string; value: string }
 /** 通用表单进度计算输出 */
 export interface HrStaffProgressState {
   sectionStatus: FlowSectionStatusMap
+  sectionPendingCounts?: FlowSectionPendingMap
+  filledRequired?: number
+  totalRequired?: number
   saveHint: string
 }
 
@@ -175,6 +183,9 @@ export function computeStaffEntryProgress(params: {
   ])
   const contractValid = validateContractRows(contractInfos, { requireNonEmptyRows: true }).valid
   const contractMissing = contractValid ? [] : ['入职合同/协议']
+  const totalRequired = 1 + 11 + 8 + 1
+  const totalMissing =
+    baseMissing.length + staffMissing.length + contactMissing.length + contractMissing.length
   return {
     sectionStatus: {
       'section-base': requiredStatus(state.isFormEdit, baseMissing.length),
@@ -182,6 +193,14 @@ export function computeStaffEntryProgress(params: {
       'section-contact': requiredStatus(state.isFormEdit, contactMissing.length),
       'section-contract': requiredStatus(state.isFormEdit, contractMissing.length)
     },
+    sectionPendingCounts: {
+      'section-base': baseMissing.length,
+      'section-staff': staffMissing.length,
+      'section-contact': contactMissing.length,
+      'section-contract': contractMissing.length
+    },
+    totalRequired,
+    filledRequired: Math.max(0, totalRequired - totalMissing),
     saveHint: resolveHrStaffSaveHint(state, [
       ...baseMissing,
       ...staffMissing,

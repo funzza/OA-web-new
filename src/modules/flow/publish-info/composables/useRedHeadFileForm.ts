@@ -174,6 +174,7 @@ export function useRedHeadFileForm() {
       form.orgs = orgs
       form.applyMan = info.issueMan
       form.applyManName = info.issueManName
+      form.applyDate = formatDateYmd(info.issueDate) || formatDateYmd(info.createTime)
       initSelPlatforms.value = parseInitSelPlatforms(info.promPlatform)
       await loadData(orgs)
     } catch {

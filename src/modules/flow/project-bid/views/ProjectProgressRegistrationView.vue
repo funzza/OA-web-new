@@ -105,7 +105,7 @@ defineExpose({ form, projectSelectVisible })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="项目进度登记"
-    eyebrow="PROJECT MANAGEMENT"
+    eyebrow="项目管理 · 项目进度登记"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"

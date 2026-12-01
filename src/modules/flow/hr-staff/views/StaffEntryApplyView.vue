@@ -7,14 +7,20 @@
  */
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { Search } from '@element-plus/icons-vue'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
 import OaOrgSelectDialog from '@/components/org/OaOrgSelectDialog.vue'
 import OaStaffPickerDialog from '@/components/staff/OaStaffPickerDialog.vue'
-import type { FlowFieldSchema, FlowSectionItem } from '@/flow/types'
-import { HR_STAFF_STAFF_ENTRY_SEX_OPTIONS, HR_STAFF_JOB_LEVEL_OPTIONS } from '../types'
+import type { FlowMetaStripItem } from '@/flow/types'
 import { formatDisplayWfTitle } from '../composables/hrStaffProgress'
+import {
+  STAFF_ENTRY_BASE_FIELDS,
+  STAFF_ENTRY_CONTACT_FIELDS,
+  STAFF_ENTRY_SECTIONS,
+  STAFF_ENTRY_STAFF_FIELDS
+} from '../composables/staffEntryHelpers'
 import { useStaffEntryForm } from '../composables/useStaffEntryForm'
 import ContractRowsSection from '../components/entry-contract-sign/ContractRowsSection.vue'
 import SealSelectDialog from '../components/entry-contract-sign/SealSelectDialog.vue'
@@ -25,6 +31,9 @@ const {
   defWfTitle,
   isFormEdit,
   sectionStatus,
+  sectionPendingCounts,
+  filledRequired,
+  totalRequired,
   saveHint,
   flowState,
   shellActions,
@@ -62,85 +71,16 @@ const {
   handlePrint
 } = useStaffEntryForm()
 
-const sections = computed<FlowSectionItem[]>(() => [
-  {
-    id: 'section-base',
-    number: '01',
-    title: '流程基础信息',
-    subtitle: '流程标题、申请人与员工状态'
-  },
-  {
-    id: 'section-staff',
-    number: '02',
-    title: '员工基本信息',
-    subtitle: '员工档案、机构上级与职务岗位'
-  },
-  {
-    id: 'section-contact',
-    number: '03',
-    title: '联系与户籍信息',
-    subtitle: '联系方式、户籍与证件信息'
-  },
-  {
-    id: 'section-contract',
-    number: '04',
-    title: '入职签署合同/协议',
-    subtitle: '合同有效期、类别与附件用印'
-  }
-])
+const sections = STAFF_ENTRY_SECTIONS
+const baseFields = STAFF_ENTRY_BASE_FIELDS
+const staffFields = STAFF_ENTRY_STAFF_FIELDS
+const contactFields = STAFF_ENTRY_CONTACT_FIELDS
 
-const baseFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'wfTitle', label: '流程标题', readonly: true, span: 2 },
-  { key: 'applyManName', label: '申请人', readonly: true },
-  { key: 'createOrgName', label: '申请部门', readonly: true },
-  { key: 'applyDate', label: '申请时间', readonly: true },
-  { key: 'staffState', label: '员工状态', required: true, slotName: 'field-staffState' }
-])
-
-const staffFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'staffName', label: '员工姓名', required: true },
-  {
-    key: 'sex',
-    label: '性别',
-    required: true,
-    type: 'select',
-    // 旧 StaffEntryApply.vue:669-678 口径：男 0 / 女 1 / 保密 2（数值，提交载荷取值不可改动）
-    options: [...HR_STAFF_STAFF_ENTRY_SEX_OPTIONS]
-  },
-  { key: 'orgName', label: '员工机构', required: true, slotName: 'field-orgName' },
-  { key: 'superior', label: '员工上级', required: true, slotName: 'field-superior' },
-  { key: 'postId', label: '职务', required: true, slotName: 'field-postId' },
-  { key: 'stationId', label: '岗位', required: true, slotName: 'field-stationId' },
-  { key: 'company', label: '所在公司', required: true },
-  { key: 'project', label: '所在项目', required: true },
-  {
-    key: 'jobLevel',
-    label: '员工职级',
-    required: true,
-    type: 'select',
-    // 旧 StaffEntryApply.vue:680-686 levelOptions：基层员工 0 / 管理层员工 1
-    options: [...HR_STAFF_JOB_LEVEL_OPTIONS]
-  },
-  { key: 'officeDate', label: '入职日期', required: true, type: 'date' },
-  {
-    key: 'birthday',
-    label: '出生日期',
-    required: true,
-    type: 'date',
-    placeholder: '可通过填写身份证号自动计算填充'
-  },
-  { key: 'age', label: '年龄', placeholder: '可通过填写身份证号自动计算填充' }
-])
-
-const contactFields = computed<FlowFieldSchema[]>(() => [
-  { key: 'mobile', label: '移动电话', required: true, sensitiveType: 'phone' },
-  { key: 'email', label: '电子邮箱', required: true },
-  { key: 'emergency', label: '紧急联系人', required: true },
-  { key: 'emergencyPhone', label: '紧急联系人电话', required: true, sensitiveType: 'phone' },
-  { key: 'province', label: '户籍省份', required: true },
-  { key: 'county', label: '户籍县市', required: true },
-  { key: 'idCard', label: '身份证号', required: true, sensitiveType: 'idCard' },
-  { key: 'address', label: '现居地', required: true }
+const metaItems = computed<FlowMetaStripItem[]>(() => [
+  { label: '流程标题', value: formatDisplayWfTitle(form.wfTitle || defWfTitle.value, '') },
+  { label: '申请人', value: form.applyManName },
+  { label: '申请部门', value: form.createOrgName },
+  { label: '申请时间', value: form.applyDate }
 ])
 
 /** 只读态名称解析（旧模板直接渲染 shortName/stateName 下拉项） */
@@ -186,11 +126,15 @@ defineExpose({
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="员工入职流程"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事管理 · 员工入职"
+    :meta-items="metaItems"
     :state="flowState"
     :actions="shellActions"
     :sections="sections"
     :section-status="sectionStatus"
+    :section-pending-counts="sectionPendingCounts"
+    :filled-required="filledRequired"
+    :total-required="totalRequired"
     :save-hint="saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="form.wfId"
@@ -213,13 +157,14 @@ defineExpose({
     @cancel="handleCancel"
     @print="handlePrint"
   >
-    <!-- 区块 01: 流程基础信息 -->
+    <!-- 区块 01: 入职状态 -->
     <FlowSection
       id="section-base"
       number="01"
-      title="流程基础信息"
-      subtitle="流程标题、申请人与员工状态"
+      title="入职状态"
+      subtitle="选择员工入职状态"
       :status="sectionStatus['section-base']"
+      :pending-count="sectionPendingCounts?.['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -227,9 +172,6 @@ defineExpose({
         :is-form-edit="isFormEdit"
         @change="onFieldChange"
       >
-        <template #field-wfTitle-readonly>
-          <span>{{ formatDisplayWfTitle(form.wfTitle || defWfTitle) }}</span>
-        </template>
         <template #field-staffState>
           <el-select
             v-model="form.staffState"
@@ -258,6 +200,7 @@ defineExpose({
       title="员工基本信息"
       subtitle="员工档案、机构上级与职务岗位"
       :status="sectionStatus['section-staff']"
+      :pending-count="sectionPendingCounts?.['section-staff']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -267,16 +210,44 @@ defineExpose({
       >
         <template #field-orgName>
           <div class="picker-group">
-            <el-input :model-value="form.orgName" readonly placeholder="请选择机构" />
-            <el-button :disabled="!isFormEdit" @click="orgDialogVisible = true">选择机构</el-button>
+            <el-input
+              :model-value="form.orgName"
+              readonly
+              placeholder="请选择机构"
+              class="picker-input"
+              @click="isFormEdit && (orgDialogVisible = true)"
+            />
+            <el-button
+              type="primary"
+              plain
+              :disabled="!isFormEdit"
+              class="print-none"
+              @click="orgDialogVisible = true"
+            >
+              <el-icon aria-hidden="true"><Search /></el-icon>
+              <span>选择机构</span>
+            </el-button>
           </div>
         </template>
         <template #field-superior>
           <div class="picker-group">
-            <el-input :model-value="form.superior" readonly placeholder="请选择员工上级" />
-            <el-button :disabled="!isFormEdit" @click="staffPickerVisible = true"
-              >选择上级</el-button
+            <el-input
+              :model-value="form.superior"
+              readonly
+              placeholder="请选择员工上级"
+              class="picker-input"
+              @click="isFormEdit && (staffPickerVisible = true)"
+            />
+            <el-button
+              type="primary"
+              plain
+              :disabled="!isFormEdit"
+              class="print-none"
+              @click="staffPickerVisible = true"
             >
+              <el-icon aria-hidden="true"><Search /></el-icon>
+              <span>选择上级</span>
+            </el-button>
           </div>
         </template>
         <template #field-postId>
@@ -321,6 +292,7 @@ defineExpose({
       title="联系与户籍信息"
       subtitle="联系方式、户籍与证件信息"
       :status="sectionStatus['section-contact']"
+      :pending-count="sectionPendingCounts?.['section-contact']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -337,6 +309,7 @@ defineExpose({
       title="入职签署合同/协议"
       subtitle="合同有效期、类别与附件用印"
       :status="sectionStatus['section-contract']"
+      :pending-count="sectionPendingCounts?.['section-contract']"
     >
       <ContractRowsSection
         :rows="contractInfos"
@@ -381,5 +354,16 @@ defineExpose({
   align-items: center;
   gap: 8px;
   width: 100%;
+
+  .picker-input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media print {
+  .print-none {
+    display: none !important;
+  }
 }
 </style>

@@ -118,10 +118,9 @@ export function useContractCachetApplyNewForm() {
     })
   )
 
-  const formEyebrow = computed(() => {
-    const label = workflowMeta.value.wfName || '合同管理'
-    return form.entName ? `${label} · ${form.entName}` : label
-  })
+  const formEyebrow = computed(() =>
+    form.entName ? `合同管理 · 合同用章申报 · ${form.entName}` : '合同管理 · 合同用章申报'
+  )
 
   const formTitle = computed(() => {
     const prefix = workflowMeta.value.wfName
@@ -181,7 +180,8 @@ export function useContractCachetApplyNewForm() {
     getTaskId: () => readQueryString(route.query.taskId)
   })
 
-  const { sections, sectionStatus, saveHint } = useContractCachetNewProgress(form, flowState)
+  const { sections, sectionStatus, sectionPendingCounts, filledRequired, totalRequired, saveHint } =
+    useContractCachetNewProgress(form, flowState)
 
   bindContractCachetNewWatchers({
     form,
@@ -361,6 +361,9 @@ export function useContractCachetApplyNewForm() {
     canShowFlowSignDetail,
     sections,
     sectionStatus,
+    sectionPendingCounts,
+    filledRequired,
+    totalRequired,
     saveHint,
     initForm,
     handleFormUpdate,

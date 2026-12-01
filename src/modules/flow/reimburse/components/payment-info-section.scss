@@ -18,9 +18,10 @@
     color: var(--text);
     font-weight: 500;
 
-    &.required::before {
-      content: '* ';
+    &.required::after {
+      content: ' *';
       color: var(--red);
+      font-weight: 700;
     }
   }
 }

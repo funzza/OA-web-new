@@ -127,7 +127,7 @@ defineExpose({ form })
       v-model:opinion="opinion"
       v-model:switch-type="switchType"
       title="自营项目月底资金使用计划申请表"
-      eyebrow="MONTHLY FUNDS PLAN"
+      eyebrow="项目资金 · 月度资金计划"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"

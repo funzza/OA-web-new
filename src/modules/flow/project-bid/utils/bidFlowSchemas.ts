@@ -138,7 +138,7 @@ export const BID_PROJECT_BASE_FIELDS: FlowFieldSchema[] = [
 export const BID_PROJECT_INFO_FIELDS: FlowFieldSchema[] = [
   { key: 'projectName', label: '项目名称', required: true, span: 2 },
   { key: 'projectCate', label: '项目类别', required: true, slotName: 'field-projectCate' },
-  { key: 'projectCost', label: '项目造价（万元）', type: 'number', required: true, unit: '万元' },
+  { key: 'projectCost', label: '项目造价', type: 'number', required: true, unit: '万元' },
   { key: 'tenderMethod', label: '招标方式', required: true, slotName: 'field-tenderMethod' },
   { key: 'tenderee', label: '招标人', required: true },
   { key: 'bidOpenDate', label: '开标时间', required: true, slotName: 'field-bidOpenDate' },
@@ -155,7 +155,7 @@ export const BID_PROJECT_INFO_FIELDS: FlowFieldSchema[] = [
 
 export const BID_PROJECT_OUTFEE_FIELDS: FlowFieldSchema[] = [
   { key: 'ohterFee', label: '其他费用', required: true, maxlength: 30 },
-  { key: 'costIncome', label: '费用收入（万元）', type: 'number', required: true, unit: '万元' },
+  { key: 'costIncome', label: '费用收入', type: 'number', required: true, unit: '万元' },
   {
     key: 'partnerType',
     label: '合作方类型',
@@ -220,12 +220,12 @@ export const BID_RESULT_BID_FIELDS: FlowFieldSchema[] = [
     displayKey: 'isBidedName'
   },
   { key: 'bidedOrg', label: '中标单位', required: true },
-  { key: 'bidPrice', label: '中标价格（万元）', type: 'number', required: true, unit: '万元' },
-  { key: 'controlPrice', label: '控制价（万元）', type: 'number', readonly: true, unit: '万元' },
+  { key: 'bidPrice', label: '中标价格', type: 'number', required: true, unit: '万元' },
+  { key: 'controlPrice', label: '控制价', type: 'number', readonly: true, unit: '万元' },
   { key: 'LowerRate', label: '中标下浮率', type: 'number', readonly: true },
   {
     key: 'companyBidPrice',
-    label: '本公司投标报价（万元）',
+    label: '本公司投标报价',
     type: 'number',
     required: true,
     unit: '万元'
@@ -243,7 +243,7 @@ export const BID_RESULT_DEPOSIT_FIELDS: FlowFieldSchema[] = [
     slotName: 'field-depositType',
     displayKey: 'depositTypeName'
   },
-  { key: 'backAmount', label: '返还金额（万元）', type: 'number', required: true, unit: '万元' },
+  { key: 'backAmount', label: '返还金额', type: 'number', required: true, unit: '万元' },
   { key: 'backDate', label: '返还日期', required: true, slotName: 'field-backDate' },
   { key: 'remark', label: '备注', type: 'textarea', rows: 2, maxlength: 256 }
 ]

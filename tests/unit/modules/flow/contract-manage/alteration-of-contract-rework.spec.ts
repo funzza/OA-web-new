@@ -1098,11 +1098,11 @@ describe('AlterationOfContractView 返工缺陷专项回归（#1/#2/#3/#4/#5）'
     expect(wrapper.vm.form.paidAmount).toBe('')
     expect(wrapper.vm.form.receivedInvoiceAmount).toBe('')
     expect(wrapper.vm.form.settlementAmount).toBe('')
-    expect(wrapper.text()).toContain('原合同金额(元)')
-    expect(wrapper.text()).toContain('变更后金额(元)')
-    expect(wrapper.text()).not.toContain('已付金额(元)')
-    expect(wrapper.text()).not.toContain('已收发票(元)')
-    expect(wrapper.text()).not.toContain('结算金额(元)')
+    expect(wrapper.text()).toContain('原合同金额')
+    expect(wrapper.text()).toContain('变更后金额')
+    expect(wrapper.text()).not.toContain('已付金额')
+    expect(wrapper.text()).not.toContain('已收发票')
+    expect(wrapper.text()).not.toContain('结算金额')
 
     // 4B：解除(2) 只读态
     infoSpy.mockResolvedValueOnce({
@@ -1130,10 +1130,10 @@ describe('AlterationOfContractView 返工缺陷专项回归（#1/#2/#3/#4/#5）'
     expect(wrapper.vm.form.paidAmount).toBe('')
     expect(wrapper.vm.form.receivedInvoiceAmount).toBe('')
     expect(wrapper.vm.form.settlementAmount).toBe('')
-    expect(wrapper.text()).not.toContain('变更后金额(元)')
-    expect(wrapper.text()).not.toContain('已付金额(元)')
-    expect(wrapper.text()).not.toContain('已收发票(元)')
-    expect(wrapper.text()).not.toContain('结算金额(元)')
+    expect(wrapper.text()).not.toContain('变更后金额')
+    expect(wrapper.text()).not.toContain('已付金额')
+    expect(wrapper.text()).not.toContain('已收发票')
+    expect(wrapper.text()).not.toContain('结算金额')
 
     // 4C：中止(3) 只读态
     infoSpy.mockResolvedValueOnce({
@@ -1161,10 +1161,10 @@ describe('AlterationOfContractView 返工缺陷专项回归（#1/#2/#3/#4/#5）'
     expect(wrapper.vm.form.paidAmount).toBe(30000)
     expect(wrapper.vm.form.receivedInvoiceAmount).toBe(20000)
     expect(wrapper.vm.form.settlementAmount).toBe(35000)
-    expect(wrapper.text()).not.toContain('变更后金额(元)')
-    expect(wrapper.text()).toContain('已付金额(元)')
-    expect(wrapper.text()).toContain('已收发票(元)')
-    expect(wrapper.text()).toContain('结算金额(元)')
+    expect(wrapper.text()).not.toContain('变更后金额')
+    expect(wrapper.text()).toContain('已付金额')
+    expect(wrapper.text()).toContain('已收发票')
+    expect(wrapper.text()).toContain('结算金额')
 
     successSpy.mockRestore()
     wrapper.unmount()

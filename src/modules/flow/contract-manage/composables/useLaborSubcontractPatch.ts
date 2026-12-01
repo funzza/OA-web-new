@@ -9,7 +9,7 @@ import type {
   LaborSubcontractPriceMode,
   LaborSubcontractQualityLevel
 } from '@/api/flow/contract-manage/labor-subcontract-types'
-import type { FlowSectionStatusMap } from '@/flow/types'
+import type { FlowSectionPendingMap, FlowSectionStatusMap } from '@/flow/types'
 
 export type LaborStringKey = {
   [K in keyof LaborSubcontractFormState]: LaborSubcontractFormState[K] extends string ? K : never
@@ -140,10 +140,13 @@ function countMissingKeys(
 
 export interface LaborSectionProgress {
   status: FlowSectionStatusMap
+  pendingCounts: FlowSectionPendingMap
+  totalRequired: number
+  filledRequired: number
   totalPending: number
 }
 
-/** 计算劳务分包合同 7 章节完成态与必填项待补总数 */
+/** 计算劳务分包合同 7 章节完成态、各节待填计数与总必填进度 */
 export function computeLaborSectionProgress(form: LaborSubcontractFormState): LaborSectionProgress {
   const basePending = countMissingKeys(form, BASE_REQ_KEYS)
   let pricePending = countMissingKeys(form, PRICE_REQ_KEYS)
@@ -158,6 +161,15 @@ export function computeLaborSectionProgress(form: LaborSubcontractFormState): La
 
   const partiesPending = countMissingKeys(form, PARTIES_REQ_KEYS)
 
+  const totalRequired =
+    BASE_REQ_KEYS.length +
+    (PRICE_REQ_KEYS.length + 1) +
+    (MGMT_REQ_KEYS.length + 2) +
+    (SETTLE_REQ_KEYS.length + 1) +
+    PARTIES_REQ_KEYS.length
+  const totalPending = basePending + pricePending + mgmtPending + settlePending + partiesPending
+  const filledRequired = Math.max(0, totalRequired - totalPending)
+
   return {
     status: {
       'section-base': basePending === 0 ? 'done' : 'todo',
@@ -168,6 +180,17 @@ export function computeLaborSectionProgress(form: LaborSubcontractFormState): La
       'section-schedules': 'optional',
       'section-attachments': 'optional'
     },
-    totalPending: basePending + pricePending + mgmtPending + settlePending + partiesPending
+    pendingCounts: {
+      'section-base': basePending,
+      'section-price-period': pricePending,
+      'section-management': mgmtPending,
+      'section-deposit-settlement': settlePending,
+      'section-parties': partiesPending,
+      'section-schedules': 0,
+      'section-attachments': 0
+    },
+    totalRequired,
+    filledRequired,
+    totalPending
   }
 }

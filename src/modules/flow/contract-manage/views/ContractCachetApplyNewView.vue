@@ -10,6 +10,8 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
+import type { FlowMetaStripItem } from '@/flow/types'
+import { formatDisplayWfTitle } from '@/flow/utils/flowProgress'
 import OaBuildProjectSelectDialog from '@/components/project/OaBuildProjectSelectDialog.vue'
 import { ContractFlowSessionGuard, ContractSignAttachmentSection } from '../components/shared'
 import ContractStatsCard from '../components/contract-cachet-new/ContractStatsCard.vue'
@@ -48,6 +50,9 @@ const {
   canShowFlowSignDetail,
   sections,
   sectionStatus,
+  sectionPendingCounts,
+  filledRequired,
+  totalRequired,
   saveHint,
   handleFormUpdate,
   openProjectModal,
@@ -78,6 +83,18 @@ const taskIdProp = computed(() =>
   typeof route.query.taskId === 'string' ? route.query.taskId : ''
 )
 
+const metaItems = computed<FlowMetaStripItem[]>(() => [
+  {
+    label: '流程标题',
+    value: formatDisplayWfTitle(
+      isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value,
+      ''
+    )
+  },
+  { label: '所属单位', value: form.entName },
+  { label: '报审日期', value: form.recDate }
+])
+
 defineExpose({
   form,
   attachs,
@@ -106,10 +123,14 @@ defineExpose({
       :show-rela-proc-dialog="actionController.relaProcVisible.value"
       :title="formTitle"
       :eyebrow="formEyebrow"
+      :meta-items="metaItems"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
       :section-status="sectionStatus"
+      :section-pending-counts="sectionPendingCounts"
+      :filled-required="filledRequired"
+      :total-required="totalRequired"
       :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
@@ -147,6 +168,7 @@ defineExpose({
         :is-form-edit="isFormEdit"
         :default-wf-title="defaultWfTitle"
         :section-status="sectionStatus"
+        :section-pending-counts="sectionPendingCounts"
         :contract-type-options="contractTypeOptions"
         :show-material-select="showMaterialSelect"
         :materiel-list="materielList"
@@ -162,6 +184,7 @@ defineExpose({
         title="附件与电子签章"
         subtitle="上传、我方用印与签章进度"
         :status="sectionStatus['section-attach']"
+        :pending-count="sectionPendingCounts['section-attach']"
       >
         <ContractSignAttachmentSection
           v-model="attachs"

@@ -21,12 +21,14 @@ const props = withDefaults(
     isFormEdit: boolean
     sessionKey?: number | string | null
     status?: FlowSectionStatus
+    pendingCount?: number
     useExternalUpload?: boolean
     uploading?: boolean
   }>(),
   {
     sessionKey: undefined,
     status: undefined,
+    pendingCount: undefined,
     useExternalUpload: false,
     uploading: false
   }
@@ -154,6 +156,7 @@ async function handleDownload(item: ContractAttachFileItem): Promise<void> {
     title="合同附件"
     subtitle="相关资质、补充协议及其他证明材料"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <div class="labor-attach-section">
       <el-alert

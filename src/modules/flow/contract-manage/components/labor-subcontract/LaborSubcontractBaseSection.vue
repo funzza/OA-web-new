@@ -12,7 +12,6 @@ import type { FlowFieldSchema, FlowSectionStatus } from '@/flow/types'
 import {
   LABOR_CONTRACT_BASE_FIELDS,
   applyLaborFieldErrors,
-  buildLaborFlowMetaFields,
   type LaborSubcontractFieldErrors
 } from './laborSubcontractClausesSchema'
 
@@ -20,13 +19,16 @@ const props = withDefaults(
   defineProps<{
     form: LaborSubcontractFormState
     isFormEdit: boolean
-    defaultWfTitle: string
+    defaultWfTitle?: string
     status?: FlowSectionStatus
+    pendingCount?: number
     fieldErrors?: LaborSubcontractFieldErrors
     showProjectPicker?: boolean
   }>(),
   {
+    defaultWfTitle: '',
     status: undefined,
+    pendingCount: undefined,
     fieldErrors: undefined,
     showProjectPicker: true
   }
@@ -37,15 +39,8 @@ const emit = defineEmits<{
   (e: 'pick-project'): void
 }>()
 
-const metaFields = computed<FlowFieldSchema[]>(() => buildLaborFlowMetaFields(props.defaultWfTitle))
-
 const contractFields = computed<FlowFieldSchema[]>(() =>
   applyLaborFieldErrors(LABOR_CONTRACT_BASE_FIELDS, props.fieldErrors)
-)
-
-const displayWfTitle = computed(
-  () =>
-    (props.isFormEdit ? props.defaultWfTitle : props.form.wfTitle || props.defaultWfTitle) || '—'
 )
 
 function handleContractGridUpdate(val: LaborSubcontractFormState): void {
@@ -61,20 +56,11 @@ function handleContractGridUpdate(val: LaborSubcontractFormState): void {
     id="section-base"
     number="01"
     title="合同概况与工程内容"
-    subtitle="流程信息、项目概况与劳务分包范围"
+    subtitle="项目概况与劳务分包范围"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <div class="labor-section-stack">
-      <FlowFieldGrid :model-value="props.form" :fields="metaFields" :is-form-edit="false">
-        <template #field-wfTitle-readonly>
-          <span>{{ displayWfTitle }}</span>
-        </template>
-      </FlowFieldGrid>
-
-      <div class="sub-group-divider">
-        <span class="labor-subsection-title">合同内容</span>
-      </div>
-
       <FlowFieldGrid
         :model-value="props.form"
         :fields="contractFields"
@@ -113,13 +99,6 @@ function handleContractGridUpdate(val: LaborSubcontractFormState): void {
 
 <style scoped lang="scss">
 @use './laborSubcontractLayout.scss';
-
-.sub-group-divider {
-  display: flex;
-  align-items: center;
-  padding-top: calc(var(--nav-item-pad-x) * 2 / 3);
-  border-top: 1px dashed var(--line);
-}
 
 .xmqc-picker-row {
   display: flex;

@@ -93,7 +93,7 @@ const holidayFields = computed<FlowFieldSchema[]>(() => {
       span: 2,
       required: true,
       maxlength: 256,
-      placeholder: '请输入请假事由..'
+      placeholder: '请输入请假事由'
     }
   )
 
@@ -119,7 +119,7 @@ defineExpose({ form, attachs, switchType, actionController })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="请假申请"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事考勤 · 请假申请"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
@@ -185,7 +185,7 @@ defineExpose({ form, attachs, switchType, actionController })
         <template #field-holidayType>
           <el-select
             v-model="form.holidayType"
-            placeholder="请选择请假类型.."
+            placeholder="请选择请假类型"
             clearable
             class="oa-w-full"
             @change="handleHolidayTypeChange"
@@ -263,7 +263,7 @@ defineExpose({ form, attachs, switchType, actionController })
         <template #field-isExpatriate>
           <el-select
             v-model="form.isExpatriate"
-            placeholder="请选择岗位类别.."
+            placeholder="请选择岗位类别"
             clearable
             class="oa-w-full"
           >

@@ -145,7 +145,7 @@ defineExpose({ form, attachs })
       v-model:opinion="opinion"
       v-model:switch-type="switchType"
       :title="entName ? `${entName} 工程项目请款申请` : '工程项目请款申请'"
-      eyebrow="PROJECT FUNDS"
+      eyebrow="项目资金 · 工程用款申请"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"

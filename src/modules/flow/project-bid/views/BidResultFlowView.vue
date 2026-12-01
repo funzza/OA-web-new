@@ -82,7 +82,7 @@ defineExpose({ form, wfBaseMsg, attachs, projectName, handleIsBidedChange })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="公司中标结果反馈"
-    eyebrow="BID RESULT"
+    eyebrow="投标管理 · 中标结果反馈"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"

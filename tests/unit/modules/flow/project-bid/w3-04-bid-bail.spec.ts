@@ -384,12 +384,12 @@ describe('W3-04 分片 C：投标/检测/保证金/保函 6 视图 P1/P2 修复�
 
     it('6 张视图全部向 FlowShell 传入 sectionStatus/saveHint 并展示右侧进度条', async () => {
       const views = [
-        { comp: BidProjectFlowView, eyebrow: 'BID PROJECT' },
-        { comp: BidResultFlowView, eyebrow: 'BID RESULT' },
-        { comp: DetectionPurchaseView, eyebrow: 'DETECTION PURCHASE' },
-        { comp: BailPayApplyView, eyebrow: 'PROJECT DEPOSIT' },
-        { comp: BailBackApplyView, eyebrow: 'PROJECT DEPOSIT' },
-        { comp: LetterOfGuaranteeApplyView, eyebrow: 'PROJECT GUARANTEE' }
+        { comp: BidProjectFlowView, eyebrow: '投标管理 · 投标项目立项' },
+        { comp: BidResultFlowView, eyebrow: '投标管理 · 中标结果反馈' },
+        { comp: DetectionPurchaseView, eyebrow: '检测采购 · 采购申请' },
+        { comp: BailPayApplyView, eyebrow: '项目保证金 · 保证金支付' },
+        { comp: BailBackApplyView, eyebrow: '项目保证金 · 保证金返还' },
+        { comp: LetterOfGuaranteeApplyView, eyebrow: '项目保函 · 保函开具申请' }
       ]
       for (const item of views) {
         const wrapper = await mountWithUser(item.comp, APPLICANT)

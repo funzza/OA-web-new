@@ -60,7 +60,7 @@ defineExpose({ form, projectSelectVisible, actionController })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="外地经营证明审批申请"
-    eyebrow="PROJECT MANAGEMENT"
+    eyebrow="项目管理 · 外经证开具"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"

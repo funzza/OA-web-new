@@ -6,7 +6,7 @@
     v-model:show-sel-deal-man-dialog="actionController.selDealManVisible.value"
     v-model:show-rela-proc-dialog="actionController.relaProcVisible.value"
     title="离职申请"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事管理 · 离职申请"
     :state="flowState"
     :actions="shellActions"
     :sections="sections"

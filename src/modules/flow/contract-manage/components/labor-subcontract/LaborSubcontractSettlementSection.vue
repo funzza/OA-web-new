@@ -35,11 +35,13 @@ const props = withDefaults(
     isFormEdit: boolean
     lybzjAmount?: string
     status?: FlowSectionStatus
+    pendingCount?: number
     fieldErrors?: LaborSubcontractFieldErrors
   }>(),
   {
     lybzjAmount: '',
     status: undefined,
+    pendingCount: undefined,
     fieldErrors: undefined
   }
 )
@@ -94,6 +96,7 @@ function handlePayMethodChange(raw: string | number | boolean | undefined): void
     title="保证金、结算与支付及其他事项"
     subtitle="履约/质量/安全/农民工工资保证金、结算支付方式与签订约定"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <div class="labor-section-stack">
       <div class="labor-subsection">

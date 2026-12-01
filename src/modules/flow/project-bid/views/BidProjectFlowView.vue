@@ -88,11 +88,14 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="公司投标项目立项"
-    eyebrow="BID PROJECT"
+    eyebrow="投标管理 · 投标项目立项"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"
     :section-status="progress.sectionStatus"
+    :section-pending-counts="progress.sectionPendingCounts"
+    :filled-required="progress.filledRequired"
+    :total-required="progress.totalRequired"
     :save-hint="progress.saveHint"
     :wf-inst-id="form.wfInstId"
     :wf-id="wfBaseMsg.wfId"
@@ -119,6 +122,8 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
       number="01"
       title="流程基础信息"
       subtitle="流程标题、项目编号与登记人"
+      :status="progress.sectionStatus['section-base']"
+      :pending-count="progress.sectionPendingCounts?.['section-base']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -176,6 +181,8 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
       number="02"
       title="项目基本信息"
       subtitle="项目概况、招标信息与开标时间"
+      :status="progress.sectionStatus['section-project']"
+      :pending-count="progress.sectionPendingCounts?.['section-project']"
     >
       <FlowFieldGrid
         :model-value="form"
@@ -263,7 +270,14 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
     </FlowSection>
 
     <!-- 区块 03: 资质信息 -->
-    <FlowSection id="section-aptitude" number="03" title="资质信息" subtitle="投标资质条件">
+    <FlowSection
+      id="section-aptitude"
+      number="03"
+      title="资质信息"
+      subtitle="投标资质条件"
+      :status="progress.sectionStatus['section-aptitude']"
+      :pending-count="progress.sectionPendingCounts?.['section-aptitude']"
+    >
       <BidAptitudeRows
         :rows="info"
         :big-cates="qualBigCate"
@@ -275,7 +289,14 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
     </FlowSection>
 
     <!-- 区块 04: 附件区域 -->
-    <FlowSection id="section-attach" number="04" title="附件区域" subtitle="公告、招标与清单文件">
+    <FlowSection
+      id="section-attach"
+      number="04"
+      title="附件区域"
+      subtitle="公告、招标与清单文件"
+      :status="progress.sectionStatus['section-attach']"
+      :pending-count="progress.sectionPendingCounts?.['section-attach']"
+    >
       <CategorizedAttachGroups v-model="attachs" :groups="attachGroups" :readonly="!isFormEdit" />
     </FlowSection>
 
@@ -286,6 +307,8 @@ defineExpose({ form, attachs, info, otherProjectCate, isOtherProject, handleProv
       number="05"
       title="费用与合作方信息"
       subtitle="费用支出明细与合作方信息"
+      :status="progress.sectionStatus['section-outfee']"
+      :pending-count="progress.sectionPendingCounts?.['section-outfee']"
     >
       <FlowFieldGrid
         :model-value="form"

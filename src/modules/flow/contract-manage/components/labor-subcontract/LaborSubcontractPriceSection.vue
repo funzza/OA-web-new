@@ -26,11 +26,13 @@ const props = withDefaults(
     isFormEdit: boolean
     zdhtzjCn?: string
     status?: FlowSectionStatus
+    pendingCount?: number
     fieldErrors?: LaborSubcontractFieldErrors
   }>(),
   {
     zdhtzjCn: '',
     status: undefined,
+    pendingCount: undefined,
     fieldErrors: undefined
   }
 )
@@ -83,6 +85,7 @@ function handlePriceModeChange(raw: string | number | boolean | undefined): void
     title="工程数量、单价、合同总价、合同工期"
     subtitle="增值税税率、合同价款方式、暂定总价与合同起止期"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <FlowFieldGrid
       :model-value="props.form"

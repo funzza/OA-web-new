@@ -17,7 +17,7 @@ import {
 import type { BuildProjectItem } from '@/api/project/build'
 import { useFlowState } from '@/flow/composables/useFlowState'
 import { resolveFlowActions } from '@/flow/composables/resolveFlowActions'
-import type { FlowSectionStatusMap } from '@/flow/types'
+import type { FlowSectionPendingMap, FlowSectionStatusMap } from '@/flow/types'
 import type {
   ContractAttachFileItem,
   ContractChangeOptionItem,
@@ -44,7 +44,8 @@ import {
 import {
   CONTRACT_ALTERATION_SECTIONS,
   countAlterationBasePending,
-  countAlterationDetailPending
+  countAlterationDetailPending,
+  countAlterationDetailTotal
 } from '../components/contract-alteration/alterationFieldSchema'
 import {
   readAlterationQueryString,
@@ -165,6 +166,16 @@ export function useAlterationOfContractForm() {
   const sections = CONTRACT_ALTERATION_SECTIONS
   const basePendingCount = computed(() => countAlterationBasePending(form))
   const detailPendingCount = computed(() => countAlterationDetailPending(form))
+  const totalRequired = computed(() => 3 + countAlterationDetailTotal(form.changeCategory))
+  const filledRequired = computed(() =>
+    Math.max(0, totalRequired.value - basePendingCount.value - detailPendingCount.value)
+  )
+  const sectionPendingCounts = computed<FlowSectionPendingMap>(() => ({
+    'section-base': basePendingCount.value,
+    'section-detail': detailPendingCount.value,
+    'section-original-files': 0,
+    'section-attach': 0
+  }))
 
   const sectionStatus = computed<FlowSectionStatusMap>(() => ({
     'section-base': basePendingCount.value === 0 ? 'done' : 'todo',
@@ -372,6 +383,9 @@ export function useAlterationOfContractForm() {
     flowFinishState,
     sections,
     sectionStatus,
+    sectionPendingCounts,
+    filledRequired,
+    totalRequired,
     basePendingCount,
     detailPendingCount,
     saveHint,

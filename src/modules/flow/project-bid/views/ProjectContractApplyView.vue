@@ -153,7 +153,7 @@ defineExpose({ form })
       v-model:opinion="opinion"
       v-model:switch-type="switchType"
       title="项目合同担保申请"
-      eyebrow="CONTRACT GUARANTEE"
+      eyebrow="合同管理 · 项目合同担保"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"

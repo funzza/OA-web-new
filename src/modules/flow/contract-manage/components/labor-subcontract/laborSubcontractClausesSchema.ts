@@ -14,7 +14,7 @@ import type {
 export type LaborSubcontractFieldErrors = Partial<Record<keyof LaborSubcontractFormState, string>>
 
 export const LABOR_SUBCONTRACT_SECTIONS: FlowSectionItem[] = [
-  { id: 'section-base', number: '01', title: '合同概况与工程内容', subtitle: '流程信息与合同基础' },
+  { id: 'section-base', number: '01', title: '合同概况与工程内容', subtitle: '项目概况与合同基础' },
   {
     id: 'section-price-period',
     number: '02',

@@ -80,6 +80,9 @@ export function useStaffEntryForm() {
     })
   )
   const sectionStatus = computed(() => progressState.value.sectionStatus)
+  const sectionPendingCounts = computed(() => progressState.value.sectionPendingCounts)
+  const filledRequired = computed(() => progressState.value.filledRequired)
+  const totalRequired = computed(() => progressState.value.totalRequired)
   const saveHint = computed(() => progressState.value.saveHint)
 
   function resolveStationName(): string {
@@ -312,6 +315,9 @@ export function useStaffEntryForm() {
     defWfTitle,
     isFormEdit,
     sectionStatus,
+    sectionPendingCounts,
+    filledRequired,
+    totalRequired,
     saveHint,
     flowState: base.flowState,
     shellActions: base.shellActions,

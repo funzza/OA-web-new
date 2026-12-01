@@ -210,8 +210,8 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
     const formWrapper = wrapper.findComponent(RedHeadFileForm)
     const vm = formWrapper.vm
 
-    // P2-5：与其余 8 视图统一 eyebrow
-    expect(wrapper.text()).toContain('INFORMATION PUBLISH')
+    // P2-5 / T-0107：中文眉标
+    expect(wrapper.text()).toContain('行政办公 · 红头文件')
     // P2-4：新建未填标题无双下划线
     expect(vm.defWfTitle).toBe('张三_红头文件')
     expect(vm.defWfTitle).not.toContain('__')
@@ -221,9 +221,10 @@ describe('W3-02 分片 C：公文信息发布 9 视图 P0/P1/P2 修复回归', (
     expect(wrapper.find('.action-hint').text()).toContain('还差 1 项必填：文件标题')
     expect(wrapper.find('.action-hint').text()).not.toContain('可保存')
 
-    // P1-6：编辑态展示部门名称摘要，未打开时不挂载 OaStaffPickerDialog
+    // P1-6 / T-0107：编辑态展示部门 Tag 摘要，未打开时不挂载 OaStaffPickerDialog
     expect(wrapper.text()).toContain('已选 2 个部门')
-    expect(wrapper.text()).toContain('【宏发集团/总经办】【宏发集团/技术部】')
+    expect(wrapper.text()).toContain('宏发集团/总经办')
+    expect(wrapper.text()).toContain('宏发集团/技术部')
     expect(wrapper.findComponent(OaStaffPickerDialog).exists()).toBe(false)
     expect(staffApi.pageStaffApi).not.toHaveBeenCalled()
 

@@ -113,7 +113,7 @@ defineExpose({ form })
       v-model:opinion="opinion"
       v-model:switch-type="switchType"
       title="工程款支付申请"
-      eyebrow="PROJECT PAYMENT"
+      eyebrow="项目资金 · 工程款支付"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"

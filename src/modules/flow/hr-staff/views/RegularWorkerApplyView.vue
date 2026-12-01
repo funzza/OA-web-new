@@ -140,7 +140,7 @@ defineExpose({ form, attachs, relevanceFlowList, projectDialogVisible })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="员工转正申请"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事管理 · 员工转正"
     :state="flowState"
     :actions="shellActions"
     :sections="sections"

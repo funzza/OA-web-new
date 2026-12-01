@@ -450,22 +450,38 @@ describe('W3-03 分片 C：人事员工异动类 7 视图 P0/P1/P2 修复与进�
     })
 
     it.each([
-      { name: 'JobApplyView', component: JobApplyView },
-      { name: 'RecruitApplyView', component: RecruitApplyView },
-      { name: 'StaffEntryApplyView', component: StaffEntryApplyView },
-      { name: 'StaffContractSignApplyView', component: StaffContractSignApplyView },
-      { name: 'RegularWorkerApplyView', component: RegularWorkerApplyView },
-      { name: 'ResignApplyView', component: ResignApplyView },
-      { name: 'SocialSecurityTransferView', component: SocialSecurityTransferView }
+      { name: 'JobApplyView', component: JobApplyView, eyebrow: '人事管理 · 求职申请' },
+      { name: 'RecruitApplyView', component: RecruitApplyView, eyebrow: '人事管理 · 招聘申请' },
+      {
+        name: 'StaffEntryApplyView',
+        component: StaffEntryApplyView,
+        eyebrow: '人事管理 · 员工入职'
+      },
+      {
+        name: 'StaffContractSignApplyView',
+        component: StaffContractSignApplyView,
+        eyebrow: '人事管理 · 劳动合同签署'
+      },
+      {
+        name: 'RegularWorkerApplyView',
+        component: RegularWorkerApplyView,
+        eyebrow: '人事管理 · 员工转正'
+      },
+      { name: 'ResignApplyView', component: ResignApplyView, eyebrow: '人事管理 · 离职申请' },
+      {
+        name: 'SocialSecurityTransferView',
+        component: SocialSecurityTransferView,
+        eyebrow: '人事管理 · 社保增减员'
+      }
     ])(
-      '$name 接入 FlowShell :section-status、动态分态 :save-hint 与统一 eyebrow="HUMAN RESOURCES"',
-      async ({ component }) => {
+      '$name 接入 FlowShell :section-status、动态分态 :save-hint 与中文眉标',
+      async ({ component, eyebrow }) => {
         // 新建编辑态
         resetRouteQuery()
         const editWrapper = mount(component, { global: { plugins: [ElementPlus] } })
         await flushPromises()
         const editShell = editWrapper.findComponent(FlowShell)
-        expect(editShell.props('eyebrow')).toBe('HUMAN RESOURCES')
+        expect(editShell.props('eyebrow')).toBe(eyebrow)
         expect(editShell.props('sectionStatus')).toBeDefined()
         expect(Object.keys(editShell.props('sectionStatus') ?? {}).length).toBeGreaterThan(0)
         expect(editShell.props('saveHint')).toContain('还差')

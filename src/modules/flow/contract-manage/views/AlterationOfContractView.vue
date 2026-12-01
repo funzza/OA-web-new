@@ -10,6 +10,8 @@ import { useRoute } from 'vue-router'
 import FlowShell from '@/flow/components/FlowShell.vue'
 import FlowSection from '@/flow/components/FlowSection.vue'
 import FlowFieldGrid from '@/flow/components/FlowFieldGrid.vue'
+import type { FlowMetaStripItem } from '@/flow/types'
+import { formatDisplayWfTitle } from '@/flow/utils/flowProgress'
 import OaBuildProjectSelectDialog from '@/components/project/OaBuildProjectSelectDialog.vue'
 import { getChangeCategoryLabel } from '../utils/contractManagePure'
 import {
@@ -41,6 +43,9 @@ const {
   formSessionKey,
   sections,
   sectionStatus,
+  sectionPendingCounts,
+  filledRequired,
+  totalRequired,
   basePendingCount,
   detailPendingCount,
   saveHint,
@@ -72,7 +77,7 @@ const {
   handleOpenRelatedFlow
 } = useAlterationOfContractForm()
 
-const baseFields = computed(() => buildAlterationBaseFields(defaultWfTitle.value))
+const baseFields = buildAlterationBaseFields()
 const detailFields = computed(() => buildAlterationDetailFields(form.changeCategory))
 
 const displayCategoryName = computed(
@@ -85,6 +90,17 @@ const procInstIdProp = computed(() =>
 const taskIdProp = computed(() =>
   typeof route.query.taskId === 'string' ? route.query.taskId : ''
 )
+
+const metaItems = computed<FlowMetaStripItem[]>(() => [
+  {
+    label: '流程标题',
+    value: formatDisplayWfTitle(
+      isFormEdit.value ? defaultWfTitle.value : form.wfTitle || defaultWfTitle.value,
+      ''
+    )
+  },
+  { label: '申请人', value: form.applyManName }
+])
 
 function handleFormUpdate(next: Partial<AlterationOfContractFormData>) {
   Object.assign(form, next)
@@ -111,11 +127,15 @@ defineExpose({
       :show-sel-deal-man-dialog="actionController.selDealManVisible.value"
       :show-rela-proc-dialog="actionController.relaProcVisible.value"
       title="合同变更"
-      eyebrow="CONTRACT MANAGEMENT · 合同变更"
+      eyebrow="合同管理 · 合同变更"
+      :meta-items="metaItems"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
       :section-status="sectionStatus"
+      :section-pending-counts="sectionPendingCounts"
+      :filled-required="filledRequired"
+      :total-required="totalRequired"
       :save-hint="saveHint"
       :wf-inst-id="form.wfInstId"
       :wf-id="form.wfId"
@@ -155,7 +175,7 @@ defineExpose({
         title="流程与合同信息"
         subtitle="项目、合同与变更类别"
         :status="sectionStatus['section-base']"
-        :status-text="basePendingCount > 0 ? `待填 ${basePendingCount} 项` : '已完成'"
+        :pending-count="basePendingCount"
       >
         <FlowFieldGrid
           :model-value="form"
@@ -163,10 +183,6 @@ defineExpose({
           :is-form-edit="isFormEdit"
           @update:model-value="handleFormUpdate"
         >
-          <template #field-wfTitle-readonly>
-            <span>{{ (isFormEdit ? defaultWfTitle : form.wfTitle || defaultWfTitle) || '—' }}</span>
-          </template>
-
           <template #field-projectName>
             <AlterationPickerInput
               :model-value="form.projectName"
@@ -204,7 +220,7 @@ defineExpose({
         title="金额与签约方信息"
         subtitle="变更金额、签约方及说明"
         :status="sectionStatus['section-detail']"
-        :status-text="detailPendingCount > 0 ? `待填 ${detailPendingCount} 项` : '已完成'"
+        :pending-count="detailPendingCount"
       >
         <FlowFieldGrid
           :model-value="form"

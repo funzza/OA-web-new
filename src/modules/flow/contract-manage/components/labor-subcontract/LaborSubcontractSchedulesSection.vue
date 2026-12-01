@@ -22,10 +22,12 @@ const props = withDefaults(
     form: LaborSubcontractFormState
     isFormEdit: boolean
     status?: FlowSectionStatus
+    pendingCount?: number
     fieldErrors?: LaborSubcontractFieldErrors
   }>(),
   {
     status: undefined,
+    pendingCount: undefined,
     fieldErrors: undefined
   }
 )
@@ -46,6 +48,7 @@ const headerFields = computed<FlowFieldSchema[]>(() =>
     title="合同附表基础与动态清单"
     subtitle="附表抬头信息及劳务计价、供材、调拨材料、机械设备与人员清单"
     :status="props.status"
+    :pending-count="props.pendingCount"
   >
     <div class="labor-section-stack">
       <el-alert

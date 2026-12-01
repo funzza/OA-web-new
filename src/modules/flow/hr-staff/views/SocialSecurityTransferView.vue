@@ -171,7 +171,7 @@ defineExpose({ form, attachs, insuranceRows, selected })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="社保增、减员申请"
-    eyebrow="HUMAN RESOURCES"
+    eyebrow="人事管理 · 社保增减员"
     :state="flowState"
     :actions="shellActions"
     :sections="sections"

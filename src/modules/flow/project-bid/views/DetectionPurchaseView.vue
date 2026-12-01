@@ -77,7 +77,7 @@ defineExpose({ form, osList, totalMoney })
     v-model:opinion="opinion"
     v-model:switch-type="switchType"
     title="检测采购申请"
-    eyebrow="DETECTION PURCHASE"
+    eyebrow="检测采购 · 采购申请"
     :state="flowState"
     :actions="flowActions"
     :sections="sections"

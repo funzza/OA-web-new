@@ -83,18 +83,16 @@ export function countAlterationDetailPending(form: AlterationOfContractFormData)
   return missing
 }
 
-/** 构造区块 01 基础字段 Schema */
-export function buildAlterationBaseFields(defaultWfTitle: string): FlowFieldSchema[] {
+/** 统计区块 02 必填项总数（按变更类别动态计算） */
+export function countAlterationDetailTotal(changeCategory: string): number {
+  if (changeCategory === '1') return 2
+  if (changeCategory === '3') return 4
+  return 1
+}
+
+/** 构造区块 01 基础字段 Schema（流程标题已收束至页头 FlowMetaStrip） */
+export function buildAlterationBaseFields(): FlowFieldSchema[] {
   return [
-    {
-      key: 'wfTitle',
-      label: '流程标题',
-      type: 'textarea',
-      span: 2,
-      readonly: true,
-      rows: 1,
-      placeholder: defaultWfTitle
-    },
     {
       key: 'projectName',
       label: '项目名称',
@@ -129,10 +127,10 @@ export function buildAlterationDetailFields(changeCategory: string): FlowFieldSc
   const fields: FlowFieldSchema[] = []
   if (changeCategory === '1') {
     fields.push(
-      { key: 'originalContractAmount', label: '原合同金额(元)', readonly: true, unit: '元' },
+      { key: 'originalContractAmount', label: '原合同金额', readonly: true, unit: '元' },
       {
         key: 'revisedContractAmount',
-        label: '变更后金额(元)',
+        label: '变更后金额',
         type: 'number',
         required: true,
         unit: '元',
@@ -143,7 +141,7 @@ export function buildAlterationDetailFields(changeCategory: string): FlowFieldSc
     fields.push(
       {
         key: 'paidAmount',
-        label: '已付金额(元)',
+        label: '已付金额',
         type: 'number',
         required: true,
         unit: '元',
@@ -151,7 +149,7 @@ export function buildAlterationDetailFields(changeCategory: string): FlowFieldSc
       },
       {
         key: 'receivedInvoiceAmount',
-        label: '已收发票(元)',
+        label: '已收发票',
         type: 'number',
         required: true,
         unit: '元',
@@ -159,7 +157,7 @@ export function buildAlterationDetailFields(changeCategory: string): FlowFieldSc
       },
       {
         key: 'settlementAmount',
-        label: '结算金额(元)',
+        label: '结算金额',
         type: 'number',
         required: true,
         unit: '元',

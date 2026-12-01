@@ -181,9 +181,9 @@ describe('通用信息发布流程表单 (PublishInfoCommonForm · NewsContent �
     const wrapper = mountEditorForm()
     await flushPromises()
 
-    // 页头标题与眉标
+    // 页头标题与中文眉标
     expect(wrapper.text()).toContain('公司新闻')
-    expect(wrapper.text()).toContain('INFORMATION PUBLISH')
+    expect(wrapper.text()).toContain('信息发布 · 公司新闻')
     // 填写中徽标
     expect(wrapper.find('.status-badge').text()).toBe('填写中')
 

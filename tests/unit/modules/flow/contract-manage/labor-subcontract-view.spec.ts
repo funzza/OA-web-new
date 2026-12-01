@@ -235,9 +235,7 @@ describe('LaborSubcontractView 路由接线、初始化、选单与详情回填'
     await flushPromises()
 
     // 1. FlowFieldGrid 清空合同签订/起始日期（null）：归一为空串且保留无关字段报错
-    const baseGrid = wrapper
-      .findComponent(LaborSubcontractBaseSection)
-      .findAllComponents(FlowFieldGrid)[1]
+    const baseGrid = wrapper.findComponent(LaborSubcontractBaseSection).findComponent(FlowFieldGrid)
     const priceSec = wrapper.findComponent(LaborSubcontractPriceSection)
     baseGrid?.vm.$emit('update:modelValue', withRaw(wrapper.vm.form, [['htqdrq', null]]))
     priceSec

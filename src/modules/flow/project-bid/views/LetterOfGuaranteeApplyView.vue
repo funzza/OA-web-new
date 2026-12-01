@@ -74,7 +74,7 @@ defineExpose({ form, attachs })
       v-model:opinion="opinion"
       v-model:switch-type="switchType"
       title="项目保函开具申请"
-      eyebrow="PROJECT GUARANTEE"
+      eyebrow="项目保函 · 保函开具申请"
       :state="flowState"
       :actions="flowActions"
       :sections="sections"
