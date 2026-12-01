@@ -31,6 +31,7 @@ const authStore = useAuthStore()
 const query = reactive({ ...DEFAULT_SIGN_RECORD_QUERY })
 
 const loading = ref(false)
+const loadError = ref('')
 const recordList = ref<SignRecordItem[]>([])
 const total = ref(0)
 const orgList = ref<OrgIdAndNameItem[]>([])
@@ -41,13 +42,23 @@ const signedDialogVisible = ref(false)
 const originalFiles = ref<SignAttachItem[]>([])
 const signedFiles = ref<SignAttachItem[]>([])
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '签章记录加载失败，请稍后重试'
+}
+
 async function loadData() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await pageSignRecordApi(buildSignRecordQuery(query))
     // 铁律④：后端 null→"" 后 list 可能是空串/undefined，Array.isArray 显式守卫后渲染空列表
     recordList.value = Array.isArray(res.list) ? res.list : []
     total.value = res.total || 0
+  } catch (err: unknown) {
+    recordList.value = []
+    total.value = 0
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -124,7 +135,7 @@ onMounted(() => {
 
 <template>
   <div class="sign-record-view">
-    <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
+    <OaSearchBar collapsible :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <el-form-item label="签章申请人：">
         <el-input
           v-model.trim="query.createName"
@@ -158,98 +169,103 @@ onMounted(() => {
           />
         </el-select>
       </el-form-item>
-      <el-form-item label="关联流程名称：">
-        <el-input
-          v-model.trim="query.wfInstName"
-          placeholder="关联流程名称"
-          clearable
-          class="query-input"
-        />
-      </el-form-item>
-      <el-form-item label="关联项目名称：">
-        <el-input
-          v-model.trim="query.projectName"
-          placeholder="关联项目名称"
-          clearable
-          class="query-input"
-        />
-      </el-form-item>
-      <el-form-item label="合同类别：">
-        <el-select
-          v-model="query.contractCategory"
-          placeholder="请选择合同类别"
-          clearable
-          class="query-select"
-        >
-          <el-option
-            v-for="item in CONTRACT_CATEGORY_OPTIONS"
-            :key="item"
-            :label="item"
-            :value="item"
+
+      <template #advanced>
+        <el-form-item label="关联流程名称：">
+          <el-input
+            v-model.trim="query.wfInstName"
+            placeholder="关联流程名称"
+            clearable
+            class="query-input"
           />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="合同名称：">
-        <el-input
-          v-model.trim="query.contractName"
-          placeholder="合同名称"
-          clearable
-          class="query-input"
-        />
-      </el-form-item>
-      <el-form-item label="申请时间：">
-        <el-date-picker
-          v-model="query.startTime"
-          type="date"
-          value-format="YYYY-MM-DD"
-          placeholder="开始日期"
-          clearable
-          class="query-date"
-        />
-      </el-form-item>
-      <el-form-item label="至：">
-        <el-date-picker
-          v-model="query.endTime"
-          type="date"
-          value-format="YYYY-MM-DD"
-          placeholder="结束日期"
-          clearable
-          class="query-date"
-        />
-      </el-form-item>
+        </el-form-item>
+        <el-form-item label="关联项目名称：">
+          <el-input
+            v-model.trim="query.projectName"
+            placeholder="关联项目名称"
+            clearable
+            class="query-input"
+          />
+        </el-form-item>
+        <el-form-item label="合同类别：">
+          <el-select
+            v-model="query.contractCategory"
+            placeholder="请选择合同类别"
+            clearable
+            class="query-select"
+          >
+            <el-option
+              v-for="item in CONTRACT_CATEGORY_OPTIONS"
+              :key="item"
+              :label="item"
+              :value="item"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="合同名称：">
+          <el-input
+            v-model.trim="query.contractName"
+            placeholder="合同名称"
+            clearable
+            class="query-input"
+          />
+        </el-form-item>
+        <el-form-item label="申请时间：">
+          <el-date-picker
+            v-model="query.startTime"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="开始日期"
+            clearable
+            class="query-date"
+          />
+        </el-form-item>
+        <el-form-item label="至：">
+          <el-date-picker
+            v-model="query.endTime"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="结束日期"
+            clearable
+            class="query-date"
+          />
+        </el-form-item>
+      </template>
     </OaSearchBar>
 
     <OaTable
       :list="recordList"
       :total="total"
       :loading="loading"
+      :error="loadError"
       :page-no="query.pageNo"
       :page-size="query.pageSize"
       row-key="wfInstId"
       @pagination-change="handlePaginationChange"
+      @retry="loadData"
     >
-      <el-table-column type="index" label="序号" width="60" align="center" />
+      <el-table-column type="index" label="序号" width="64" align="center" />
       <el-table-column
         prop="createManName"
         label="签章申请人"
-        min-width="100"
+        min-width="110"
         show-overflow-tooltip
       />
       <el-table-column
         prop="createOrgName"
         label="申请部门"
-        min-width="110"
+        min-width="124"
         show-overflow-tooltip
       />
-      <el-table-column prop="wfType" label="关联流程类别" min-width="120" show-overflow-tooltip />
-      <el-table-column label="关联流程名称" min-width="160" show-overflow-tooltip>
+      <el-table-column prop="wfType" label="关联流程类别" min-width="140" show-overflow-tooltip />
+      <el-table-column label="关联流程名称" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           <el-link type="primary" underline="never" @click="handleViewFlow(row)">
             {{ truncateText(row.wfInstName, 12) }}
           </el-link>
         </template>
       </el-table-column>
-      <el-table-column label="关联项目名称" min-width="110" show-overflow-tooltip>
+      <el-table-column label="关联项目名称" min-width="150" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ row.projectName ? truncateText(row.projectName, 12) : '/' }}</span>
         </template>
@@ -257,18 +273,18 @@ onMounted(() => {
       <el-table-column
         prop="contractCategoryName"
         label="合同类别"
-        min-width="95"
+        min-width="112"
         show-overflow-tooltip
       />
-      <el-table-column prop="contractName" label="合同名称" min-width="120" show-overflow-tooltip />
-      <el-table-column prop="createTime" label="申请日期" min-width="155" show-overflow-tooltip />
-      <el-table-column prop="signFileNum" label="签章文件数量" min-width="110" align="center" />
-      <el-table-column label="原件" width="72" align="center" fixed="right">
+      <el-table-column prop="contractName" label="合同名称" min-width="150" show-overflow-tooltip />
+      <el-table-column prop="createTime" label="申请日期" min-width="174" show-overflow-tooltip />
+      <el-table-column prop="signFileNum" label="签章文件数量" min-width="124" align="center" />
+      <el-table-column label="原件" width="76" align="center" fixed="right">
         <template #default="{ row }">
           <el-link type="primary" underline="never" @click="handleViewOriginal(row)">查看</el-link>
         </template>
       </el-table-column>
-      <el-table-column label="已签章文件" width="100" align="center" fixed="right">
+      <el-table-column label="已签章文件" width="112" align="center" fixed="right">
         <template #default="{ row }">
           <el-link type="primary" underline="never" @click="handleViewSigned(row)">查看</el-link>
         </template>

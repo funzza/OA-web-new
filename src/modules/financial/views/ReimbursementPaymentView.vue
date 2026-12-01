@@ -19,6 +19,7 @@ import type { TableInstance } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import OaSearchBar from '@/components/search-bar/OaSearchBar.vue'
 import OaDialog from '@/components/dialog/OaDialog.vue'
+import OaErrorState from '@/components/error-state/OaErrorState.vue'
 import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import {
   finishPaymentTaskApi,
@@ -57,6 +58,7 @@ const query = reactive<{
 }>({ ...DEFAULT_PAYMENT_QUERY })
 
 const loading = ref(false)
+const loadError = ref('')
 const paymentList = ref<ReimbursementPaymentItem[]>([])
 const total = ref(0)
 
@@ -68,17 +70,23 @@ const tableRef = ref<TableInstance | null>(null)
 const dialogVisible = ref(false)
 const currentRow = ref<ReimbursementPaymentItem | null>(null)
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '报销费用付款列表加载失败，请稍后重试'
+}
+
 async function loadData() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await getReimbursementPaymentApi(buildPaymentQuery(query))
     paymentList.value = res.list || []
     total.value = res.total || 0
-  } catch {
-    // DEFECT-02（T-0058）：与 BankAccountsView 同源治理——数据接口业务异常时
-    // 安全置空并交由 http 拦截器统一弹错，避免未捕获 Promise 拒绝成为 pageerror。
+  } catch (err: unknown) {
+    // D28 P0-8：记录异常并展示 OaErrorState（含重试与一键反馈），禁止静默伪装为空态
     paymentList.value = []
     total.value = 0
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -247,106 +255,121 @@ onMounted(() => {
         </div>
       </div>
 
-      <el-table
-        ref="tableRef"
-        v-loading="loading"
-        :data="paymentList"
-        row-key="wfInstId"
-        border
-        stripe
-        class="payment-table"
-        @selection-change="handleSelectionChange"
-        @sort-change="handleSortChange"
-      >
-        <!-- LI-092：仅可付款行可被勾选（含表头全选） -->
-        <el-table-column
-          type="selection"
-          width="55"
-          align="center"
-          :selectable="handleSelectable"
-        />
-        <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column
-          prop="applyManName"
-          label="报销人"
-          min-width="80"
-          align="center"
-          sortable="custom"
-        />
-        <el-table-column
-          prop="applyTime"
-          label="流程提交时间"
-          min-width="150"
-          align="center"
-          sortable="custom"
-        />
-        <el-table-column
-          prop="submitTime"
-          label="单据递交时间"
-          min-width="150"
-          align="center"
-          sortable="custom"
-        />
-        <el-table-column label="相关流程" min-width="200" align="center">
-          <template #default="{ row }">
-            <span class="flow-link" @click="handleShowFlow(row)">{{ row.wfTitle }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="totalAmount"
-          label="报销总金额"
-          min-width="100"
-          align="center"
-          sortable="custom"
-        >
-          <template #default="{ row }">
-            <span>{{ row.totalAmount }}元</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="finishState"
-          label="付款状态"
-          min-width="110"
-          align="center"
-          sortable="custom"
-        >
-          <template #default="{ row }">
-            <el-tag :type="paymentStateTagType(row)" effect="dark">
-              {{ formatPaymentState(row) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="finishTime"
-          label="付款时间"
-          min-width="150"
-          align="center"
-          sortable="custom"
-        />
-        <el-table-column label="操作" width="120" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              :disabled="!isPayablePaymentRow(row, curUserId)"
-              @click="handleEdit(row)"
-            >
-              付款
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <OaErrorState
+        v-if="loadError && !loading"
+        variant="error"
+        title="数据加载失败"
+        :description="loadError"
+        :context-hint="loadError"
+        @retry="loadData"
+      />
 
-      <div class="pagination-bar">
-        <el-pagination
-          :current-page="query.pageNo"
-          :page-size="query.pageSize"
-          :total="total"
-          layout="prev, pager, next, jumper, total"
-          background
-          @current-change="handlePageChange"
-        />
-      </div>
+      <template v-else>
+        <el-table
+          ref="tableRef"
+          v-loading="loading"
+          :data="paymentList"
+          row-key="wfInstId"
+          border
+          stripe
+          class="payment-table"
+          @selection-change="handleSelectionChange"
+          @sort-change="handleSortChange"
+        >
+          <!-- LI-092：仅可付款行可被勾选（含表头全选） -->
+          <el-table-column
+            type="selection"
+            width="55"
+            align="center"
+            :selectable="handleSelectable"
+          />
+          <el-table-column type="index" label="序号" width="64" align="center" />
+          <el-table-column
+            prop="applyManName"
+            label="报销人"
+            min-width="96"
+            align="center"
+            sortable="custom"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            prop="applyTime"
+            label="流程提交时间"
+            min-width="172"
+            align="center"
+            sortable="custom"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            prop="submitTime"
+            label="单据递交时间"
+            min-width="172"
+            align="center"
+            sortable="custom"
+            show-overflow-tooltip
+          />
+          <el-table-column label="相关流程" min-width="220" align="center" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="flow-link" @click="handleShowFlow(row)">{{ row.wfTitle }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="totalAmount"
+            label="报销总金额"
+            min-width="124"
+            align="center"
+            sortable="custom"
+          >
+            <template #default="{ row }">
+              <span>{{ row.totalAmount }}元</span>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="finishState"
+            label="付款状态"
+            min-width="112"
+            align="center"
+            sortable="custom"
+          >
+            <template #default="{ row }">
+              <el-tag :type="paymentStateTagType(row)" effect="dark">
+                {{ formatPaymentState(row) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="finishTime"
+            label="付款时间"
+            min-width="172"
+            align="center"
+            sortable="custom"
+            show-overflow-tooltip
+          />
+          <el-table-column label="操作" width="100" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                :disabled="!isPayablePaymentRow(row, curUserId)"
+                @click="handleEdit(row)"
+              >
+                付款
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div v-if="total > 0" class="pagination-bar">
+          <el-pagination
+            :current-page="query.pageNo"
+            :page-size="query.pageSize"
+            :total="total"
+            layout="prev, pager, next, jumper, total"
+            background
+            @current-change="handlePageChange"
+          />
+        </div>
+      </template>
     </div>
 
     <OaDialog
@@ -377,7 +400,7 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .query-input {
-  width: 240px;
+  width: 276px;
 }
 
 .query-select {
@@ -385,10 +408,15 @@ onMounted(() => {
 }
 
 .table-card {
-  padding: 16px;
+  padding: 18px 20px;
   background-color: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
+}
+
+.payment-table :deep(.el-table__header .cell) {
+  white-space: nowrap;
 }
 
 .table-toolbar {

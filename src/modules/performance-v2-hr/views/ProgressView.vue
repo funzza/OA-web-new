@@ -62,6 +62,8 @@
     </div>
 
     <template v-else>
+      <ProgressOverviewCard :rows="list.rows" :total-count="list.listTotal" />
+
       <ProgressReminderPanel
         v-if="canUrge"
         v-model:event-type="reminder.reminderEventType"
@@ -208,6 +210,7 @@ import {
   useReminderDispatch,
   type ReminderDispatchController
 } from '../composables/useReminderDispatch'
+import ProgressOverviewCard from '../components/ProgressOverviewCard.vue'
 import ProgressReminderPanel from '../components/ProgressReminderPanel.vue'
 import ProgressFilterBar from '../components/ProgressFilterBar.vue'
 import ProgressEmployeeTable from '../components/ProgressEmployeeTable.vue'
@@ -295,21 +298,32 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .progress-page {
-  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 .page-title {
   margin: 0 0 4px;
+  font-size: var(--font-size-medium);
+  font-weight: 600;
+  color: var(--text);
 }
 .page-subtitle {
   display: block;
   color: var(--perf-neutral-text);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-caption);
 }
 .period-selector {
   display: flex;
@@ -321,10 +335,14 @@ onMounted(() => {
 }
 .state-block {
   min-height: 240px;
-  padding: 40px 0;
+  padding: 40px 24px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 .page-alert {
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
 .empty-hint {
   margin: 8px 0 0;

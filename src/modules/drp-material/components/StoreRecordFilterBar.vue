@@ -71,13 +71,27 @@ function switchMode(value: StoreRecordMode) {
 
 <template>
   <div class="store-record-filter">
-    <div class="mode-bar">
-      <el-button :type="mode === 1 ? 'primary' : 'default'" @click="switchMode(1)"
-        >入库记录</el-button
+    <div class="mode-bar" role="tablist" aria-label="记录类型切换">
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mode === 1"
+        class="mode-seg-btn"
+        :class="{ 'is-active': mode === 1 }"
+        @click="switchMode(1)"
       >
-      <el-button :type="mode === 2 ? 'primary' : 'default'" @click="switchMode(2)"
-        >出库记录</el-button
+        入库记录
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="mode === 2"
+        class="mode-seg-btn"
+        :class="{ 'is-active': mode === 2 }"
+        @click="switchMode(2)"
       >
+        出库记录
+      </button>
     </div>
 
     <div class="filter-row">
@@ -136,8 +150,42 @@ function switchMode(value: StoreRecordMode) {
 }
 
 .mode-bar {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius-button);
+  background-color: var(--seg-bg);
+  border: 1px solid var(--line-soft);
+}
+
+.mode-seg-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 6px 16px;
+  border-radius: calc(var(--radius-button) - 2px);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    color: var(--blue);
+  }
+
+  &.is-active {
+    background-color: var(--seg-active);
+    color: var(--blue);
+    font-weight: 600;
+    box-shadow: var(--segmented-active-shadow);
+  }
 }
 
 .filter-row {

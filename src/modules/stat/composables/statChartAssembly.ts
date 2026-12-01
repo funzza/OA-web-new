@@ -154,6 +154,63 @@ export function buildStatPieOption(
   }
 }
 
+/** 统计占比明细总次数（空串/非数字安全忽略） */
+export function sumStatPieTimes<T extends object>(
+  items: ChartAssemblyItems<T>,
+  valueField: keyof T & string
+): number {
+  const rows: T[] = Array.isArray(items) ? items : []
+  return rows.reduce((sum, item) => {
+    const num = toNumberOrNull(item[valueField])
+    return num !== null ? sum + num : sum
+  }, 0)
+}
+
+/**
+ * 后端计数安全解析：Jackson2Object 会把 null 序列化为 ""，空串/null/非数字/负数一律返回 null，
+ * 由调用方决定兜底（严禁 Number("") 误算为 0）
+ */
+export function parseStatCount(raw: unknown): number | null {
+  if (raw === '' || raw == null) return null
+  const num = Number(raw)
+  return Number.isFinite(num) && num >= 0 ? num : null
+}
+
+/** 印章统计占比环图 option（留宽滚动图例边距防末项 2px 裁切、防标签指引线重叠） */
+export function buildSealStatDonutOption(input: StatPieInput): EChartsOption {
+  const base = buildStatPieOption(input, ['46%', '68%'])
+  const baseSeries = Array.isArray(base.series) ? base.series : base.series ? [base.series] : []
+  const pieSeries: PieSeriesOption =
+    baseSeries[0] && baseSeries[0].type === 'pie' ? baseSeries[0] : { type: 'pie', data: [] }
+  return {
+    ...base,
+    legend: {
+      type: 'scroll',
+      top: 4,
+      left: 16,
+      right: 16,
+      itemGap: 12,
+      pageButtonItemGap: 6
+    },
+    series: [
+      {
+        ...pieSeries,
+        center: ['50%', '58%'],
+        avoidLabelOverlap: true,
+        labelLayout: { hideOverlap: true },
+        label: {
+          overflow: 'truncate',
+          width: 92
+        },
+        labelLine: {
+          length: 10,
+          length2: 8
+        }
+      }
+    ]
+  }
+}
+
 /**
  * 分类统计响应 → 表格/下拉可直接消费的 `{label, value}` 选项列表
  * （供 statType 维度切换、休假日类别统计表等场景复用；纯形状转换）

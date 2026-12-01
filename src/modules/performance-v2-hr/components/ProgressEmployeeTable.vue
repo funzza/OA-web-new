@@ -1,6 +1,13 @@
 <template>
   <div class="result-panel">
-    <el-table :data="rows" border size="small" empty-text="当前周期暂无员工考核进度">
+    <el-table
+      :data="rows"
+      border
+      size="small"
+      class="progress-table"
+      :row-class-name="resolveRowClassName"
+      empty-text="当前周期暂无员工考核进度"
+    >
       <el-table-column type="expand">
         <template #default="scope">
           <ProgressRowDetail
@@ -9,46 +16,50 @@
           />
         </template>
       </el-table-column>
-      <el-table-column label="员工" min-width="140">
+      <el-table-column label="员工" min-width="120" show-overflow-tooltip>
         <template #default="scope">{{ staffDisplay(scope.row as EmployeeProgressRow) }}</template>
       </el-table-column>
-      <el-table-column label="当前部门" min-width="130">
+      <el-table-column label="当前部门" min-width="136" show-overflow-tooltip>
         <template #default="scope">{{
           currentOrgDisplay(scope.row as EmployeeProgressRow)
         }}</template>
       </el-table-column>
-      <el-table-column label="考核进度" min-width="150">
+      <el-table-column label="考核进度" min-width="160">
         <template #default="scope">
-          <el-tag
-            :type="employeeProgressStatusTagType(scope.row.progressStatus)"
+          <span
+            class="status-dot-badge progress-status-tag"
             :class="[
-              employeeProgressStatusTagClass(scope.row.progressStatus),
-              'progress-status-tag'
+              `is-${employeeProgressStatusTagType(scope.row.progressStatus)}`,
+              employeeProgressStatusTagClass(scope.row.progressStatus)
             ]"
-            :effect="employeeProgressStatusTagEffect(scope.row.progressStatus)"
-            size="small"
-            >{{ employeeProgressStatusLabel(scope.row.progressStatus) }}</el-tag
           >
+            <span class="status-dot" aria-hidden="true" />
+            <span class="status-label">{{
+              employeeProgressStatusLabel(scope.row.progressStatus)
+            }}</span>
+          </span>
         </template>
       </el-table-column>
-      <el-table-column label="自评提交情况" min-width="170">
+      <el-table-column label="自评提交情况" min-width="180">
         <template #default="scope">
-          <el-tag
-            :type="selfAssessmentStateTagType(scope.row.selfAssessmentState)"
+          <span
+            class="status-dot-badge self-assessment-tag"
             :class="[
-              selfAssessmentStateTagClass(scope.row.selfAssessmentState),
-              'self-assessment-tag'
+              `is-${selfAssessmentStateTagType(scope.row.selfAssessmentState)}`,
+              selfAssessmentStateTagClass(scope.row.selfAssessmentState)
             ]"
-            :effect="selfAssessmentStateTagEffect(scope.row.selfAssessmentState)"
-            size="small"
-            >{{ selfAssessmentStateLabel(scope.row.selfAssessmentState) }}</el-tag
           >
+            <span class="status-dot" aria-hidden="true" />
+            <span class="status-label">{{
+              selfAssessmentStateLabel(scope.row.selfAssessmentState)
+            }}</span>
+          </span>
           <span v-if="scope.row.selfScore" class="score-note">{{
             scoreTotalText(scope.row.selfScore)
           }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="考核人评分情况" min-width="300">
+      <el-table-column label="考核人评分情况" min-width="310">
         <template #default="scope">
           <div class="evaluator-cell">
             <span
@@ -58,24 +69,26 @@
                 'evaluator-chip',
                 { 'active-evaluator': isSelectedEvaluator(ep.evaluatorId) }
               ]"
-              ><span class="evaluator-chip-name">{{ evaluatorNameDisplay(ep) }}：</span
-              ><el-tag
-                :type="evaluatorStateTagType(ep.state)"
-                :class="evaluatorStateTagClass(ep.state)"
-                :effect="evaluatorStateTagEffect(ep.state)"
-                size="small"
-                >{{ evaluatorStateLabel(ep.state) }}</el-tag
-              ><span v-if="ep.score" class="evaluator-chip-score"
-                >{{ scoreTotalText(ep.score) }}（{{ evaluatorSubmittedLabel(ep.score) }}）</span
-              ></span
             >
+              <span class="evaluator-chip-name">{{ evaluatorNameDisplay(ep) }}：</span>
+              <span
+                class="status-dot-badge is-inline"
+                :class="[`is-${evaluatorStateTagType(ep.state)}`, evaluatorStateTagClass(ep.state)]"
+              >
+                <span class="status-dot" aria-hidden="true" />
+                <span class="status-label">{{ evaluatorStateLabel(ep.state) }}</span>
+              </span>
+              <span v-if="ep.score" class="evaluator-chip-score"
+                >{{ scoreTotalText(ep.score) }}（{{ evaluatorSubmittedLabel(ep.score) }}）</span
+              >
+            </span>
             <span v-if="scope.row.evaluatorProgress.length === 0" class="empty-hint"
               >暂无考核人评分明细</span
             >
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="尚欠事项" min-width="200">
+      <el-table-column label="尚欠事项" min-width="200" show-overflow-tooltip>
         <template #default="scope">{{ missingReasonsDisplay(scope.row.pendingReasons) }}</template>
       </el-table-column>
     </el-table>
@@ -94,20 +107,14 @@
 
 <script setup lang="ts">
 /**
- * 员工考核进度主表（T-0040，旧 Progress.vue:279-419 模板移植）
- *
- * 展开列 + 员工/当前部门/考核进度(tag)/自评提交情况/考核人评分情况（chip 流）/
- * 尚欠事项；分页 total/prev/pager/next。选中考核人仅高亮（chip/明细行白底
- * 内嵌条 + 「当前筛选考核人」标签），员工整体进度与全部明细保持不变。
+ * 员工考核进度主表（T-0040；D28 收敛三列大胶囊为柔和色点+文字并突出滞后异常行）
  */
 import {
   employeeProgressStatusLabel,
   employeeProgressStatusTagClass,
-  employeeProgressStatusTagEffect,
   employeeProgressStatusTagType,
   evaluatorStateLabel,
   evaluatorStateTagClass,
-  evaluatorStateTagEffect,
   evaluatorStateTagType,
   evaluatorSubmittedLabel,
   formatMissingReasons,
@@ -115,7 +122,6 @@ import {
   scoreTotalText,
   selfAssessmentStateLabel,
   selfAssessmentStateTagClass,
-  selfAssessmentStateTagEffect,
   selfAssessmentStateTagType
 } from '../composables/progressLabels'
 import type { EmployeeProgressRow, EvaluatorProgressEntry } from '../composables/progressParse'
@@ -133,6 +139,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'page-change', page: number): void
 }>()
+
+function resolveRowClassName(payload: { row: EmployeeProgressRow }): string {
+  const status = payload.row?.progressStatus
+  if (status === 'CONFIG_INCOMPLETE') return 'progress-row--blocked'
+  if (status === 'SELF_PENDING') return 'progress-row--lagging'
+  return ''
+}
 
 /** 员工单元格（R01：员工名不带工号，旧 :627-633） */
 function staffDisplay(row: EmployeeProgressRow): string {
@@ -182,54 +195,135 @@ function isSelectedEvaluator(evaluatorId: number | null): boolean {
 
 <style scoped lang="scss">
 .result-panel {
-  background: var(--card);
+  padding: 18px 20px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
-/* 草稿令牌：元素级选择器压过 .el-tag--warning，草稿保持靛紫；
-   该样式丢失时退化为 warning 橙，绝不退化为已提交的 success 绿
-   （旧 Progress.vue:1153-1160；紫值以新仓既有靛紫设计令牌落地）。 */
-:deep(.el-tag.progress-tag--draft) {
-  color: var(--icon-indigo-text);
-  background-color: var(--icon-indigo-bg);
-  border-color: var(--icon-indigo-text);
+
+.progress-table {
+  :deep(.el-table__header .cell) {
+    white-space: nowrap;
+  }
+
+  :deep(tr.progress-row--blocked > td) {
+    background-color: var(--red-soft);
+  }
+
+  :deep(tr.progress-row--lagging > td) {
+    background-color: var(--warn-soft);
+  }
 }
-.evaluator-cell {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-}
-.evaluator-chip {
+
+.status-dot-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 1px 6px;
+  font-size: var(--font-size-caption);
+  line-height: 1.4;
+  color: var(--text-2);
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background-color: var(--muted);
+  }
+
+  &.is-success {
+    color: var(--text-2);
+
+    .status-dot {
+      background-color: var(--green);
+    }
+  }
+
+  &.is-primary {
+    color: var(--blue);
+
+    .status-dot {
+      background-color: var(--blue);
+    }
+  }
+
+  &.is-warning {
+    color: var(--warn-dark-2);
+    font-weight: 500;
+
+    .status-dot {
+      background-color: var(--warn);
+    }
+  }
+
+  &.is-danger {
+    color: var(--red);
+    font-weight: 600;
+
+    .status-dot {
+      background-color: var(--red);
+    }
+  }
+
+  &.is-info {
+    color: var(--muted);
+  }
+
+  &.progress-tag--draft {
+    color: var(--icon-indigo-text);
+    font-weight: 500;
+
+    .status-dot {
+      background-color: var(--icon-indigo-text);
+    }
+  }
+}
+
+.evaluator-cell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.evaluator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
   border-radius: var(--radius-button);
-  background: var(--table-header-bg);
+  background: var(--surface-2);
   color: var(--perf-muted-title);
   font-size: var(--font-size-mini);
   white-space: nowrap;
 }
+
 .evaluator-chip-score,
 .score-note {
-  color: var(--text);
+  color: var(--muted);
 }
+
 .score-note {
   margin-left: 6px;
   font-size: var(--font-size-mini);
 }
+
 .evaluator-chip.active-evaluator {
   background: var(--card);
   color: var(--text);
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--blue);
 }
+
 .empty-hint {
   margin: 8px 0 0;
   color: var(--perf-neutral-text);
   font-size: var(--font-size-small);
 }
+
 .pager-bar {
   display: flex;
   justify-content: flex-end;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 </style>

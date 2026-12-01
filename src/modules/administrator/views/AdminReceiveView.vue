@@ -54,6 +54,7 @@ const outDateEnd = ref('')
 const query = reactive<ParcelPageQueryState>({ ...DEFAULT_PARCEL_PAGE_QUERY })
 
 const loading = ref(false)
+const loadError = ref('')
 const exporting = ref(false)
 const parcelList = ref<ParcelReceiveItem[]>([])
 const total = ref(0)
@@ -64,12 +65,22 @@ const entryDialogVisible = ref(false)
 const takeOutDialogVisible = ref(false)
 const takeOutRow = ref<ParcelReceiveItem | null>(null)
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '行政收件列表加载失败，请稍后重试'
+}
+
 async function loadData() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await fetchReceivePageApi(buildParcelPageQuery(query))
     parcelList.value = assignSerialNumbers(res?.list)
     total.value = res?.total ?? 0
+  } catch (err: unknown) {
+    parcelList.value = []
+    total.value = 0
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -158,13 +169,7 @@ onMounted(loadData)
 
 <template>
   <div class="admin-receive-view">
-    <OaSearchBar :search-loading="loading" @search="handleSearch" @reset="handleReset">
-      <template #extra>
-        <el-button type="primary" @click="handleAdd">添加</el-button>
-        <el-button :icon="Download" :loading="exporting" @click="handleExport">
-          导出记录
-        </el-button>
-      </template>
+    <OaSearchBar collapsible :search-loading="loading" @search="handleSearch" @reset="handleReset">
       <el-form-item label="单号：">
         <el-input
           v-model="expressNumber"
@@ -192,125 +197,136 @@ onMounted(loadData)
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="类型：">
-        <el-select v-model="type" placeholder="请选择包裹类型" clearable class="query-select">
-          <el-option
-            v-for="item in PARCEL_TYPE_OPTIONS"
-            :key="String(item.value)"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="状态：">
-        <el-select v-model="state" placeholder="请选择包裹状态" clearable class="query-select">
-          <el-option
-            v-for="item in RECEIVE_STATE_OPTIONS"
-            :key="String(item.value)"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="录入时间范围：">
-        <div class="date-range">
-          <el-date-picker
-            v-model="inDateStart"
-            type="date"
-            placeholder="起始日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="query-date"
-          />
-          <span class="date-sep">至</span>
-          <el-date-picker
-            v-model="inDateEnd"
-            type="date"
-            placeholder="结束日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="query-date"
-          />
-        </div>
-      </el-form-item>
-      <el-form-item label="取出时间范围：">
-        <div class="date-range">
-          <el-date-picker
-            v-model="outDateStart"
-            type="date"
-            placeholder="起始日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="query-date"
-          />
-          <span class="date-sep">至</span>
-          <el-date-picker
-            v-model="outDateEnd"
-            type="date"
-            placeholder="结束日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            clearable
-            class="query-date"
-          />
-        </div>
-      </el-form-item>
+
+      <template #advanced>
+        <el-form-item label="类型：">
+          <el-select v-model="type" placeholder="请选择包裹类型" clearable class="query-select">
+            <el-option
+              v-for="item in PARCEL_TYPE_OPTIONS"
+              :key="String(item.value)"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态：">
+          <el-select v-model="state" placeholder="请选择包裹状态" clearable class="query-select">
+            <el-option
+              v-for="item in RECEIVE_STATE_OPTIONS"
+              :key="String(item.value)"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="录入时间范围：">
+          <div class="date-range">
+            <el-date-picker
+              v-model="inDateStart"
+              type="date"
+              placeholder="起始日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              clearable
+              class="query-date"
+            />
+            <span class="date-sep">至</span>
+            <el-date-picker
+              v-model="inDateEnd"
+              type="date"
+              placeholder="结束日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              clearable
+              class="query-date"
+            />
+          </div>
+        </el-form-item>
+        <el-form-item label="取出时间范围：">
+          <div class="date-range">
+            <el-date-picker
+              v-model="outDateStart"
+              type="date"
+              placeholder="起始日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              clearable
+              class="query-date"
+            />
+            <span class="date-sep">至</span>
+            <el-date-picker
+              v-model="outDateEnd"
+              type="date"
+              placeholder="结束日期"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              clearable
+              class="query-date"
+            />
+          </div>
+        </el-form-item>
+      </template>
     </OaSearchBar>
 
     <OaTable
       :list="parcelList"
       :total="total"
       :loading="loading"
+      :error="loadError"
       :page-no="query.pageNo"
       :page-size="query.pageSize"
       row-key="parcelId"
       @pagination-change="handlePaginationChange"
+      @retry="loadData"
     >
-      <el-table-column prop="serialNumber" label="序号" width="70" align="center" />
-      <el-table-column prop="department" label="部门" min-width="130" show-overflow-tooltip />
-      <el-table-column prop="owner" label="姓名" min-width="90" show-overflow-tooltip />
+      <template #toolbar-left>
+        <el-button type="primary" plain @click="handleAdd">添加</el-button>
+        <el-button :icon="Download" :loading="exporting" @click="handleExport">
+          导出记录
+        </el-button>
+      </template>
+      <el-table-column prop="serialNumber" label="序号" width="68" align="center" />
+      <el-table-column prop="department" label="部门" min-width="140" show-overflow-tooltip />
+      <el-table-column prop="owner" label="姓名" min-width="96" show-overflow-tooltip />
       <el-table-column
         prop="expressNumber"
         label="快递单号"
-        min-width="130"
+        min-width="184"
         show-overflow-tooltip
       />
-      <el-table-column label="包裹类型" min-width="95">
+      <el-table-column label="包裹类型" min-width="104">
         <template #default="{ row }">
           <span>{{ formatParcelTypeText(row.type) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="inMan" label="录入人" min-width="95" show-overflow-tooltip />
-      <el-table-column prop="inDate" label="录入时间" min-width="155" show-overflow-tooltip />
-      <el-table-column label="包裹状态" min-width="95">
+      <el-table-column prop="inMan" label="录入人" min-width="96" show-overflow-tooltip />
+      <el-table-column prop="inDate" label="录入时间" min-width="174" show-overflow-tooltip />
+      <el-table-column label="包裹状态" min-width="104">
         <template #default="{ row }">
           <span>{{ formatReceiveStateText(row.state) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="取件人" min-width="90">
+      <el-table-column label="取件人" min-width="96" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.outMan) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="取件时间" min-width="155">
+      <el-table-column label="取件时间" min-width="174" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.outDate) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="寄付/到付" min-width="100">
+      <el-table-column label="寄付/到付" min-width="108">
         <template #default="{ row }">
           <span>{{ formatPayTypeText(row.payType) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="费用归属" min-width="100">
+      <el-table-column label="费用归属" min-width="108" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.payer) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="备注(寄件目的地)" min-width="150" show-overflow-tooltip>
+      <el-table-column label="备注(寄件目的地)" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           <span>{{ formatCellText(row.remark) }}</span>
         </template>

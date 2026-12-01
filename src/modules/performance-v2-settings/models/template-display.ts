@@ -48,6 +48,12 @@ export function evaluationTypeLabel(evaluationType: unknown): string {
   return evaluationType === 'SCORE' ? '打分制' : String(evaluationType || '-')
 }
 
+/** 判断是否为 10 位及以上雪花长数字 ID */
+export function isSnowflakePrimaryId(value: unknown): boolean {
+  if (!isPresentValue(value)) return false
+  return /^\d{10,}$/.test(String(value).trim())
+}
+
 /** 审计人（旧 :906-909；后端真实返回 userId，兼容旧测试 staffId） */
 export function formatAuditPerson(person: unknown): string {
   if (!person || typeof person !== 'object') return ''
@@ -56,6 +62,32 @@ export function formatAuditPerson(person: unknown): string {
   if (isPresentValue(record.userId)) return String(record.userId)
   if (isPresentValue(record.staffId)) return String(record.staffId)
   return ''
+}
+
+/** 审计人展示结构：15 位雪花主键不直白裸露，收进 tooltip 提示 */
+export function formatAuditPersonDisplay(person: unknown): { text: string; tooltip: string } {
+  const raw = formatAuditPerson(person)
+  if (!raw) return { text: '', tooltip: '' }
+  if (isSnowflakePrimaryId(raw)) {
+    return { text: '系统用户', tooltip: `操作人编号：${raw}` }
+  }
+  return { text: raw, tooltip: '' }
+}
+
+/** 关联员工展示结构：缺失姓名且仅有雪花 ID 时不直白裸露 ID */
+export function formatAssociatedStaffDisplay(staff: { staffId?: unknown; staffName?: string }): {
+  text: string
+  tooltip: string
+} {
+  if (staff.staffName && staff.staffName.trim() !== '') {
+    const idText = isPresentValue(staff.staffId) ? `员工编号：${String(staff.staffId)}` : ''
+    return { text: staff.staffName, tooltip: idText }
+  }
+  const rawId = isPresentValue(staff.staffId) ? String(staff.staffId) : ''
+  if (isSnowflakePrimaryId(rawId)) {
+    return { text: '未维护姓名', tooltip: `员工编号：${rawId}` }
+  }
+  return { text: rawId || '未维护姓名', tooltip: '' }
 }
 
 /** 审计时间（旧 :910-913） */

@@ -48,7 +48,7 @@ void stat.loadDicts()
       <el-form-item label="姓名：">
         <el-input
           v-model="stat.filter.ownerName"
-          placeholder="请输入.."
+          placeholder="请输入姓名"
           clearable
           class="licence-back-filter-input"
           @keyup.enter="stat.onSearch()"
@@ -58,7 +58,7 @@ void stat.loadDicts()
       <el-form-item label="专业名词：">
         <el-input
           v-model="stat.filter.professionalName"
-          placeholder="请输入.."
+          placeholder="请输入专业名词"
           clearable
           class="licence-back-filter-input"
           @keyup.enter="stat.onSearch()"
@@ -139,42 +139,44 @@ void stat.loadDicts()
       :list="stat.page.value.list"
       :total="stat.page.value.total"
       :loading="stat.loading.value"
+      :error="stat.loadError.value"
       :page-no="stat.pageNo.value"
       :page-size="stat.pageSize.value"
       :page-sizes="[stat.pageSize.value]"
       row-key="seqId"
       @row-click="onRowClick"
       @pagination-change="stat.changePage"
+      @retry="stat.getPageInfo()"
     >
-      <el-table-column prop="applyManName" label="申请人" min-width="90" show-overflow-tooltip />
-      <el-table-column label="申请日期" min-width="105" align="center">
+      <el-table-column prop="applyManName" label="申请人" min-width="96" show-overflow-tooltip />
+      <el-table-column label="申请日期" min-width="120" align="center">
         <template #default="{ row }">
           <span>{{ formatStatCellDate(row.applyDate) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="ownerName" label="姓名" min-width="90" show-overflow-tooltip />
-      <el-table-column prop="cateName" label="证照类型" min-width="110" show-overflow-tooltip />
+      <el-table-column prop="ownerName" label="姓名" min-width="96" show-overflow-tooltip />
+      <el-table-column prop="cateName" label="证照类型" min-width="124" show-overflow-tooltip />
       <el-table-column
         prop="professionalName"
         label="专业名词"
-        min-width="100"
+        min-width="120"
         show-overflow-tooltip
       />
-      <el-table-column prop="useDesc" label="用途" min-width="120" show-overflow-tooltip />
-      <el-table-column label="用证时间" min-width="105" align="center">
+      <el-table-column prop="useDesc" label="用途" min-width="140" show-overflow-tooltip />
+      <el-table-column label="用证时间" min-width="120" align="center">
         <template #default="{ row }">
           <span>{{ formatStatCellDate(row.useTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="预计还证时间" min-width="115" align="center">
+      <el-table-column label="预计还证时间" min-width="132" align="center">
         <template #default="{ row }">
           <span>{{ formatStatCellDate(row.backTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column prop="dayFee" label="日费用（元）" min-width="105" align="right" />
-      <el-table-column prop="useDay" label="天数（天）" min-width="90" align="right" />
-      <el-table-column prop="totalFee" label="总费用（元）" min-width="110" align="right" />
-      <el-table-column label="完成时间" min-width="105" align="center">
+      <el-table-column prop="dayFee" label="日费用（元）" min-width="124" align="right" />
+      <el-table-column prop="useDay" label="天数（天）" min-width="110" align="right" />
+      <el-table-column prop="totalFee" label="总费用（元）" min-width="128" align="right" />
+      <el-table-column label="完成时间" min-width="120" align="center">
         <template #default="{ row }">
           <span>{{ formatStatCellDate(row.finishTime) }}</span>
         </template>
@@ -185,14 +187,14 @@ void stat.loadDicts()
 
 <style scoped lang="scss">
 .licence-back-filter-input {
-  width: 170px;
+  width: 184px;
 }
 
 .licence-back-filter-select {
-  width: 170px;
+  width: 184px;
 }
 
 .licence-back-filter-date {
-  width: 160px;
+  width: 172px;
 }
 </style>

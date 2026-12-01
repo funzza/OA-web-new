@@ -12,6 +12,7 @@
  * - 图表页签三图（旧①:120-138），经 OaChart + 令牌色盘渲染（LI-118④）
  * 状态与请求链路全部在 useSealUseStat（只读复用骨架 useStatDateRange）。
  */
+import { computed } from 'vue'
 import { usePermission } from '@/core/permission'
 import OaChart from '@/components/charts/OaChart.vue'
 import OaTable from '@/components/table/OaTable.vue'
@@ -34,6 +35,10 @@ const isDownLoad = hasPermission('rpt:sealUse:export')
 
 const stat = useSealUseStat(props.wfCode)
 
+const panelTitle = computed(() =>
+  props.wfCode === 'projectSealUse' ? '项目章使用统计' : '公章使用统计'
+)
+
 /** 是否关联项目列（旧①:89-91：==1 ? '是' : '否'） */
 function isProjectText(row: SealUseStatItem): string {
   return Number(row.isProject) === 1 ? '是' : '否'
@@ -51,6 +56,30 @@ void stat.loadDicts()
 
 <template>
   <div class="seal-use-stat-panel">
+    <section class="seal-use-summary-head">
+      <div class="summary-heading">
+        <h2 class="summary-title">{{ panelTitle }}</h2>
+        <span class="summary-desc">支持按公章、部门与时间范围统计用印频次及占比分布</span>
+      </div>
+      <div class="summary-kpis">
+        <div class="summary-kpi">
+          <span class="kpi-label">总用印次数</span>
+          <strong class="kpi-value">{{ stat.totalSealTimes.value }}</strong>
+          <span class="kpi-unit">次</span>
+        </div>
+        <div class="summary-kpi">
+          <span class="kpi-label">涉及部门</span>
+          <strong class="kpi-value">{{ stat.orgCount.value }}</strong>
+          <span class="kpi-unit">个</span>
+        </div>
+        <div class="summary-kpi">
+          <span class="kpi-label">涉及印章</span>
+          <strong class="kpi-value">{{ stat.sealCount.value }}</strong>
+          <span class="kpi-unit">枚</span>
+        </div>
+      </div>
+    </section>
+
     <StatFilterCard>
       <template #actions>
         <!-- 旧①②:10-13 明细/图表切换（仅本地切换，不发请求） -->
@@ -79,7 +108,7 @@ void stat.loadDicts()
       <el-form-item label="部门名称：">
         <el-input
           v-model="stat.filter.orgName"
-          placeholder="请输入.."
+          placeholder="请输入部门名称"
           clearable
           class="seal-use-filter-input"
           @keyup.enter="stat.onSearch()"
@@ -160,11 +189,13 @@ void stat.loadDicts()
       :list="stat.page.value.list"
       :total="stat.page.value.total"
       :loading="stat.loading.value"
+      :error="stat.loadError.value"
       :page-no="stat.pageNo.value"
       :page-size="stat.pageSize.value"
       :page-sizes="[stat.pageSize.value]"
       row-key="seqId"
       @pagination-change="stat.changePage"
+      @retry="stat.getPageInfo()"
     >
       <el-table-column prop="applyManName" label="申请人" min-width="90" show-overflow-tooltip />
       <el-table-column prop="orgName" label="公章申请部门" min-width="120" show-overflow-tooltip />
@@ -207,20 +238,32 @@ void stat.loadDicts()
         </el-col>
         <el-col :span="12">
           <el-card header="部门用章占比图(次)" :body-style="{ padding: '16px' }">
-            <OaChart
-              :option="stat.orgPieOption.value"
-              :empty="stat.orgEmpty.value"
-              height="300px"
-            />
+            <div class="seal-pie-stage">
+              <OaChart
+                :option="stat.orgPieOption.value"
+                :empty="stat.orgEmpty.value"
+                height="320px"
+              />
+              <div v-if="!stat.orgEmpty.value" class="seal-pie-center" aria-label="部门总用印次数">
+                <strong class="pie-center-value">{{ stat.totalSealTimes.value }}</strong>
+                <span class="pie-center-label">总用印(次)</span>
+              </div>
+            </div>
           </el-card>
         </el-col>
         <el-col :span="12">
           <el-card header="公章占比图(次)" :body-style="{ padding: '16px' }">
-            <OaChart
-              :option="stat.sealPieOption.value"
-              :empty="stat.sealEmpty.value"
-              height="300px"
-            />
+            <div class="seal-pie-stage">
+              <OaChart
+                :option="stat.sealPieOption.value"
+                :empty="stat.sealEmpty.value"
+                height="320px"
+              />
+              <div v-if="!stat.sealEmpty.value" class="seal-pie-center" aria-label="公章总用印次数">
+                <strong class="pie-center-value">{{ stat.totalSealTimes.value }}</strong>
+                <span class="pie-center-label">总用印(次)</span>
+              </div>
+            </div>
           </el-card>
         </el-col>
       </el-row>
@@ -229,21 +272,120 @@ void stat.loadDicts()
 </template>
 
 <style scoped lang="scss">
+.seal-use-summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
+}
+
+.summary-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.summary-title {
+  margin: 0;
+  font-size: var(--font-size-medium);
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.summary-desc {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+
+.summary-kpis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.summary-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 14px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-button);
+}
+
+.kpi-label {
+  font-size: var(--font-size-caption);
+  color: var(--muted);
+}
+
+.kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--blue);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.kpi-unit {
+  font-size: var(--font-size-mini);
+  color: var(--muted);
+}
+
 .seal-use-filter-select {
-  width: 170px;
+  width: 180px;
 }
 
 .seal-use-filter-input {
-  width: 170px;
+  width: 180px;
 }
 
 .seal-use-filter-date {
-  width: 160px;
+  width: 170px;
 }
 
 .seal-use-charts {
   :deep(.el-col) {
     margin-bottom: 16px;
   }
+}
+
+.seal-pie-stage {
+  position: relative;
+}
+
+.seal-pie-center {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+}
+
+.pie-center-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.pie-center-label {
+  margin-top: 2px;
+  font-size: var(--font-size-mini);
+  color: var(--muted);
 }
 </style>

@@ -407,11 +407,11 @@ describe('W3-10B P1-2 / P1-3 / P2-1：GroupChecksBand 网格滚动、空态分�
       path.join(MODULE_ROOT, 'components/templates/TemplateTable.vue'),
       'utf-8'
     )
-    expect(tableSource).toContain('label="版本" width="148"')
-    expect(tableSource).toContain('label="内容类型" width="96"')
-    expect(tableSource).toContain('label="评价方式" width="96"')
-    expect(tableSource).toContain('label="KPI满分" width="84"')
-    expect(tableSource).toContain('label="适用周期" width="108"')
-    expect(tableSource).toContain('label="操作" width="165"')
+    expect(tableSource).toContain('label="版本" min-width="156"')
+    expect(tableSource).toContain('label="内容类型" width="100"')
+    expect(tableSource).toContain('label="评价方式" width="100"')
+    expect(tableSource).toContain('label="KPI满分" width="90"')
+    expect(tableSource).toContain('label="适用周期" min-width="144"')
+    expect(tableSource).toContain('label="操作" width="176"')
   })
 })

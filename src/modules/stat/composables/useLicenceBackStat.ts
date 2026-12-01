@@ -170,6 +170,7 @@ export function useLicenceBackStat() {
   const pageNo = ref(1)
   const pageSize = ref(LICENCE_BACK_PAGE_SIZE)
   const loading = ref(false)
+  const loadError = ref('')
   const exporting = ref(false)
   const page = ref<PageResult<LicenceBackStatItem>>({
     list: [],
@@ -184,9 +185,15 @@ export function useLicenceBackStat() {
   /** 统计年份仅 dateMod==365 时显示（旧③:49） */
   const isByYear = computed(() => Number(range.dateMod.value) === DATE_MOD_BY_YEAR)
 
+  function resolveLoadError(err: unknown): string {
+    const message = err instanceof Error ? err.message.trim() : ''
+    return message && !/^-?\d+$/.test(message) ? message : '证照返还统计加载失败，请稍后重试'
+  }
+
   /** 查询（旧③:372-393 getPageInfo：单发 pageLicenceBack；走势死代码不承接） */
   async function getPageInfo() {
     loading.value = true
+    loadError.value = ''
     try {
       const res = await pageLicenceBackApi(
         buildLicenceBackQuery(
@@ -212,17 +219,15 @@ export function useLicenceBackStat() {
       ) {
         pageNo.value = Number(rawPageNum)
       }
-    } catch {
-      // DEFECT-06（T-0057）：旧实现仅 try/finally，业务错误（如隔离库 stm_licence_back_list
-      // 缺 sll.ent_id 列致后端 SQL 报错，LI-171）经 void getPageInfo() 成为未捕获
-      // pageerror 并反复触发。此处失败即落安全空列表并落定 loading（错误提示由 HTTP
-      // 拦截器统一弹出，业务层不再向上抛未处理的 Promise rejection）
+    } catch (err: unknown) {
+      // D28 P0-8 / DEFECT-06：记录脱敏异常透传给 OaTable 渲染错误态与重试入口，禁止伪装成假空态
       page.value = {
         list: [],
         total: 0,
         pageSize: LICENCE_BACK_PAGE_SIZE,
         pages: 0
       }
+      loadError.value = resolveLoadError(err)
     } finally {
       loading.value = false
     }
@@ -320,6 +325,7 @@ export function useLicenceBackStat() {
     pageNo,
     pageSize,
     loading,
+    loadError,
     exporting,
     page,
     dateTypeList,

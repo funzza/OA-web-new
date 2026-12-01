@@ -99,11 +99,15 @@ export type ReturnEditMode = 'in' | 'out'
 /** 物资新增/编辑/盘点弹窗模式 */
 export type GoodsEditDialogMode = 'add' | 'edit' | 'check'
 
-/** 表格列定义（对齐旧 b-table fields 的 key/label/sortable） */
+/** 表格列定义（对齐旧 b-table fields 的 key/label/sortable，D28 补分级 minWidth） */
 export interface TableColumnDef {
   key: string
   label: string
   sortable?: boolean
+  width?: number
+  minWidth?: number
+  align?: 'left' | 'center' | 'right'
+  fixed?: 'left' | 'right'
 }
 
 /** 物资台账表列定义（旧 GoodsMaintain.vue:161-178） */
@@ -136,31 +140,31 @@ export const GOODS_SEARCH_COLUMNS: TableColumnDef[] = [
   { key: 'remark', label: '备注' }
 ]
 
-/** 入库记录表列定义（旧 StoreRecord.vue:231-244） */
+/** 入库记录表列定义（旧 StoreRecord.vue:231-244；D28 分级 minWidth 消除竖缝与孤字折行） */
 export const IN_STORE_RECORD_COLUMNS: TableColumnDef[] = [
-  { key: 'goodsName', label: '商品名称' },
-  { key: 'price', label: '单价', sortable: true },
-  { key: 'unit', label: '单位' },
-  { key: 'num', label: '入库数量' },
-  { key: 'allNum', label: '余量' },
-  { key: 'entrepotName', label: '仓库名称' },
-  { key: 'entrepotDate', label: '入库时间' },
-  { key: 'userName', label: '入库人' },
-  { key: 'remark', label: '备注' },
-  { key: 'opertor', label: '操作' }
+  { key: 'goodsName', label: '商品名称', minWidth: 180 },
+  { key: 'price', label: '单价', sortable: true, minWidth: 96, align: 'right' },
+  { key: 'unit', label: '单位', minWidth: 80, align: 'center' },
+  { key: 'num', label: '入库数量', minWidth: 110, align: 'right' },
+  { key: 'allNum', label: '余量', minWidth: 88, align: 'right' },
+  { key: 'entrepotName', label: '仓库名称', minWidth: 132 },
+  { key: 'entrepotDate', label: '入库时间', minWidth: 172, align: 'center' },
+  { key: 'userName', label: '入库人', minWidth: 96 },
+  { key: 'remark', label: '备注', minWidth: 180 },
+  { key: 'opertor', label: '操作', width: 168, align: 'center', fixed: 'right' }
 ]
 
-/** 出库记录表列定义（旧 StoreRecord.vue:246-259） */
+/** 出库记录表列定义（旧 StoreRecord.vue:246-259；D28 分级 minWidth 消除竖缝与孤字折行） */
 export const OUT_STORE_RECORD_COLUMNS: TableColumnDef[] = [
-  { key: 'goodsName', label: '商品名称' },
-  { key: 'price', label: '单价', sortable: true },
-  { key: 'unit', label: '单位' },
-  { key: 'neckNum', label: '领用数量' },
-  { key: 'allNum', label: '余量' },
-  { key: 'outStoreTime', label: '出库时间' },
-  { key: 'entrepotName', label: '仓库名称' },
-  { key: 'receiverDept', label: '领用部门' },
-  { key: 'opertor', label: '操作' }
+  { key: 'goodsName', label: '商品名称', minWidth: 180 },
+  { key: 'price', label: '单价', sortable: true, minWidth: 96, align: 'right' },
+  { key: 'unit', label: '单位', minWidth: 80, align: 'center' },
+  { key: 'neckNum', label: '领用数量', minWidth: 110, align: 'right' },
+  { key: 'allNum', label: '余量', minWidth: 88, align: 'right' },
+  { key: 'outStoreTime', label: '出库时间', minWidth: 172, align: 'center' },
+  { key: 'entrepotName', label: '仓库名称', minWidth: 132 },
+  { key: 'receiverDept', label: '领用部门', minWidth: 148 },
+  { key: 'opertor', label: '操作', width: 168, align: 'center', fixed: 'right' }
 ]
 
 /** 退货信息详情表列定义（旧 StoreRecord.vue:261-267） */

@@ -32,7 +32,6 @@ afterEach(() => {
 describe('W3-08 分片 C：左栏分页防裁切样式护栏（P1-2）', () => {
   it.each([
     'src/modules/system/role-auth/components/UserSelectGrid.vue',
-    'src/modules/system/role-auth/components/RoleSelectGrid.vue',
     'src/modules/system/role-auth/components/RoleAssignDialog.vue'
   ])('%s 分页区启用换行右对齐与容器溢出防御', (file) => {
     const content = readSource(file)
@@ -40,6 +39,15 @@ describe('W3-08 分片 C：左栏分页防裁切样式护栏（P1-2）', () => {
     expect(content).toContain('flex-wrap: wrap;')
     expect(content).toContain('justify-content: flex-end;')
     expect(content).toContain('gap: 6px 0;')
+    expect(content).toContain('min-width: 0;')
+    expect(content).toContain('overflow: hidden;')
+  })
+
+  it('RoleSelectGrid.vue 采用精简单行分页防折行与容器溢出防御（T-0109）', () => {
+    const content = readSource('src/modules/system/role-auth/components/RoleSelectGrid.vue')
+    expect(content).toContain('layout="total, prev, pager, next"')
+    expect(content).toContain('.compact-pagination')
+    expect(content).toContain('justify-content: flex-end;')
     expect(content).toContain('min-width: 0;')
     expect(content).toContain('overflow: hidden;')
   })
@@ -194,7 +202,7 @@ describe('W3-08 分片 C：按钮澄空统一与彩虹批处理降噪（P1-4）'
     wrapper.unmount()
   })
 
-  it('SystemUserView 6 颗批处理钮统一 plain，保留添加主钮、行内启用绿与空串兜底', async () => {
+  it('SystemUserView 未勾选时 6 颗批处理钮统一中性灰、勾选后呈语义 plain，保留添加主钮、行内操作收纳与空串兜底', async () => {
     const wrapper = mount(SystemUserView, { global: { plugins: [ElementPlus] } })
     await flushPromises()
 
@@ -214,14 +222,35 @@ describe('W3-08 分片 C：按钮澄空统一与彩虹批处理降噪（P1-4）'
     for (const [label, typeClass] of expectedBatch) {
       const btn = toolbarBtns.find((b) => b.text().includes(label))
       expect(btn).toBeDefined()
+      expect(btn!.classes()).toContain('is-disabled')
+      expect(btn!.classes()).not.toContain(typeClass)
+    }
+
+    // 勾选一行后恢复语义化 plain 样式
+    wrapper.findComponent({ name: 'OaTable' }).vm.$emit('selection-change', [
+      {
+        userId: 1,
+        staffId: 10,
+        userName: '管理员甲',
+        loginCode: 'admin1',
+        userType: '',
+        orgName: '综合部',
+        lockState: 1,
+        state: 0
+      }
+    ])
+    await flushPromises()
+    for (const [label, typeClass] of expectedBatch) {
+      const btn = toolbarBtns.find((b) => b.text().includes(label))
       expect(btn!.classes()).toContain(typeClass)
       expect(btn!.classes()).toContain('is-plain')
     }
 
-    const rowEnableBtn = wrapper.findAll('.row-actions button').find((b) => b.text() === '启用')
-    expect(rowEnableBtn).toBeDefined()
-    expect(rowEnableBtn!.classes()).toContain('is-link')
-    expect(rowEnableBtn!.classes()).toContain('el-button--success')
+    // 行内操作收敛为「编辑 + 角色 + 更多」
+    const rowBtns = wrapper.findAll('.row-actions button').map((b) => b.text().trim())
+    expect(rowBtns).toContain('编辑')
+    expect(rowBtns).toContain('角色')
+    expect(rowBtns.some((text) => text.startsWith('更多'))).toBe(true)
 
     // Jackson null -> "" 时 userType 兜底显示 '-'
     expect(wrapper.text()).toContain('-')

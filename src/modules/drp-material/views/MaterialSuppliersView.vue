@@ -33,6 +33,7 @@ import {
   type MaterialSupplierItem
 } from '@/api/drp-material'
 import { resolvePageCount } from '../composables/drpMaterialPure'
+import OaErrorState from '@/components/error-state/OaErrorState.vue'
 import OaSensitiveText from '@/components/sensitive/OaSensitiveText.vue'
 import MaterialSupplierExpandPanel from '../components/MaterialSupplierExpandPanel.vue'
 
@@ -66,6 +67,7 @@ function snapshotKey(row: SupplierEditRow): string {
 }
 
 const loading = ref(false)
+const loadError = ref('')
 const list = ref<SupplierEditRow[]>([])
 const total = ref(0)
 const pageNo = ref(1)
@@ -74,17 +76,24 @@ const addRowIndex = ref(0)
 /** 单行展开 keys（旧 expandedRowKeys，进入编辑态自动展开该行；键取 rowKey 字符串形式） */
 const expandedRowKeys = ref<string[]>([])
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '供应商目录加载失败，请稍后重试'
+}
+
 async function loadData() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await pageMaterialSuppliersApi({ pageNo: pageNo.value, pageSize: pageSize.value })
     list.value = Array.isArray(res?.list) ? res.list : []
     // 必查④：后端 Jackson null -> ""，空串不触发 ?? 且 Number("") 为 0，统一走判空助手
     total.value = resolvePageCount(res?.total, 0)
-  } catch {
-    // LI-172：后端缺表等异常走空态降级，严禁白屏
+  } catch (err: unknown) {
+    // D28 P0-8 / LI-172：记录脱敏异常并展示错误态与重试入口，避免把接口异常伪装为假空态
     list.value = []
     total.value = 0
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -249,106 +258,123 @@ onMounted(() => {
         <el-button type="primary" @click="addSupplier">添加供应商</el-button>
       </div>
 
-      <el-table
-        v-loading="loading"
-        :data="list"
-        border
-        size="small"
-        row-key="id"
-        :expand-row-keys="expandedRowKeys"
-        @expand-change="onExpandChange"
-      >
-        <el-table-column type="expand" label="业务信息" width="90">
-          <template #default="{ row }">
-            <MaterialSupplierExpandPanel
-              :row="row"
-              :editing="Boolean(row.editing)"
-              @update:row="onRowUpdate"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" align="center">
-          <template #default="{ row, $index }">
-            <div class="row-actions">
-              <el-button
-                v-if="!row.editing"
-                link
-                type="primary"
-                size="small"
-                @click="toggleEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button v-if="row.editing" link type="primary" size="small" @click="saveEdit(row)">
-                完成
-              </el-button>
-              <el-button v-if="row.editing" link size="small" @click="cancelEdit(row, $index)">
-                取消
-              </el-button>
-              <el-button link type="danger" size="small" @click="deleteRow(row)">删除</el-button>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="公司名称" min-width="200">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.companyName }}</span>
-            <el-input v-else v-model="row.companyName" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="联系人姓名" min-width="110">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.contractName }}</span>
-            <el-input v-else v-model="row.contractName" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="职位" min-width="100">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.contractTitle }}</span>
-            <el-input v-else v-model="row.contractTitle" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="联系电话" min-width="145">
-          <template #default="{ row }">
-            <OaSensitiveText v-if="!row.editing" :value="row.contractPhone" type="phone" />
-            <el-input v-else v-model="row.contractPhone" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="省份" min-width="100">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.province }}</span>
-            <el-input v-else v-model="row.province" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="城市" min-width="100">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.city }}</span>
-            <el-input v-else v-model="row.city" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="详细地址" min-width="160">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.detailedAddress }}</span>
-            <el-input v-else v-model="row.detailedAddress" size="small" />
-          </template>
-        </el-table-column>
-        <el-table-column label="电子邮件" min-width="180">
-          <template #default="{ row }">
-            <span v-if="!row.editing">{{ row.email }}</span>
-            <el-input v-else v-model="row.email" size="small" />
-          </template>
-        </el-table-column>
-      </el-table>
+      <OaErrorState
+        v-if="loadError && !loading"
+        variant="error"
+        title="数据加载失败"
+        :description="loadError"
+        :context-hint="loadError"
+        @retry="loadData"
+      />
 
-      <div v-if="total > 0" class="table-pagination">
-        <el-pagination
-          :current-page="pageNo"
-          :page-size="pageSize"
-          :total="total"
-          layout="total, prev, pager, next, jumper"
-          background
-          @current-change="onPageChange"
-        />
-      </div>
+      <template v-else>
+        <el-table
+          v-loading="loading"
+          :data="list"
+          border
+          size="small"
+          row-key="id"
+          :expand-row-keys="expandedRowKeys"
+          @expand-change="onExpandChange"
+        >
+          <el-table-column type="expand" label="业务信息" width="90">
+            <template #default="{ row }">
+              <MaterialSupplierExpandPanel
+                :row="row"
+                :editing="Boolean(row.editing)"
+                @update:row="onRowUpdate"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" align="center">
+            <template #default="{ row, $index }">
+              <div class="row-actions">
+                <el-button
+                  v-if="!row.editing"
+                  link
+                  type="primary"
+                  size="small"
+                  @click="toggleEdit(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  v-if="row.editing"
+                  link
+                  type="primary"
+                  size="small"
+                  @click="saveEdit(row)"
+                >
+                  完成
+                </el-button>
+                <el-button v-if="row.editing" link size="small" @click="cancelEdit(row, $index)">
+                  取消
+                </el-button>
+                <el-button link type="danger" size="small" @click="deleteRow(row)">删除</el-button>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="公司名称" min-width="200">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.companyName }}</span>
+              <el-input v-else v-model="row.companyName" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="联系人姓名" min-width="110">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.contractName }}</span>
+              <el-input v-else v-model="row.contractName" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="职位" min-width="100">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.contractTitle }}</span>
+              <el-input v-else v-model="row.contractTitle" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="联系电话" min-width="145">
+            <template #default="{ row }">
+              <OaSensitiveText v-if="!row.editing" :value="row.contractPhone" type="phone" />
+              <el-input v-else v-model="row.contractPhone" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="省份" min-width="100">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.province }}</span>
+              <el-input v-else v-model="row.province" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="城市" min-width="100">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.city }}</span>
+              <el-input v-else v-model="row.city" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="详细地址" min-width="160">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.detailedAddress }}</span>
+              <el-input v-else v-model="row.detailedAddress" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="电子邮件" min-width="180">
+            <template #default="{ row }">
+              <span v-if="!row.editing">{{ row.email }}</span>
+              <el-input v-else v-model="row.email" size="small" />
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div v-if="total > 0" class="table-pagination">
+          <el-pagination
+            :current-page="pageNo"
+            :page-size="pageSize"
+            :total="total"
+            layout="total, prev, pager, next, jumper"
+            background
+            @current-change="onPageChange"
+          />
+        </div>
+      </template>
     </div>
   </div>
 </template>

@@ -284,7 +284,7 @@ function setActionSpacerRef(el: Element | ComponentPublicInstance | null): void 
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 1010;
+  z-index: 35;
   box-sizing: border-box;
   display: flex;
   gap: 8px;

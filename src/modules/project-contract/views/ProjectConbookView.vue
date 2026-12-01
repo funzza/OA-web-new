@@ -37,6 +37,7 @@ const total = ref(0)
 const pageNo = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
+const loadError = ref('')
 const exporting = ref(false)
 const importing = ref(false)
 const selectedRows = ref<ConbookRowItem[]>([])
@@ -51,8 +52,14 @@ function routeQuery(): ContractRouteQuery {
   }
 }
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '合同台账加载失败，请稍后重试'
+}
+
 async function loadList() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await pageConbookApi(
       buildConbookQueryParams(queryForm.value, pageNo.value, pageSize.value, routeQuery())
@@ -63,12 +70,12 @@ async function loadList() {
       pageSize.value
     )
     total.value = toNumber(res?.total)
-  } catch {
-    // LI-172：隔离库 stm_conbook.contract_price 含非数值自由文本时后端 BigDecimal 映射抛异常，
-    // 全局 http 拦截器（src/core/http/instance.ts）已统一弹出后端错误提示，此处仅做稳健空态降级，
-    // 避免重复弹出第二条 ElMessage.error，同时防止白屏或未捕获异常
+  } catch (err: unknown) {
+    // D28 P0-8 / LI-172：记录脱敏异常透传给 OaTable 渲染错误态与重试入口，
+    // 仍不额外调用 ElMessage.error（由 http 拦截器统一负责）
     list.value = []
     total.value = 0
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -195,21 +202,13 @@ onMounted(() => {
 <template>
   <div class="conbook-view">
     <ConbookFilterBar v-model="queryForm" @search="onSearch" @reset="onReset" />
-    <div class="toolbar">
-      <el-button :loading="exporting" @click="onExport">导出</el-button>
-      <el-button type="primary" @click="openAdd">新增</el-button>
-      <el-button type="danger" :disabled="selectedRows.length === 0" @click="onDelete(null)">
-        批量删除
-      </el-button>
-      <el-button @click="onDownloadTemplate">下载模板</el-button>
-      <ExcelImportButton :loading="importing" @select="onImport" />
-    </div>
     <ConbookTable
       :list="list"
       :total="total"
       :page-no="pageNo"
       :page-size="pageSize"
       :loading="loading"
+      :error="loadError"
       @update:page-no="onPageChange"
       @update:page-size="onPageSizeChange"
       @selection-change="selectedRows = $event"
@@ -218,7 +217,25 @@ onMounted(() => {
       @open-ticket="openTicket"
       @edit="openEdit"
       @delete="onDelete"
-    />
+      @retry="loadList"
+    >
+      <template #toolbar-left>
+        <div class="toolbar">
+          <el-button type="primary" plain @click="openAdd">新增</el-button>
+          <el-button :loading="exporting" @click="onExport">导出</el-button>
+          <el-button
+            type="danger"
+            plain
+            :disabled="selectedRows.length === 0"
+            @click="onDelete(null)"
+          >
+            批量删除
+          </el-button>
+          <el-button @click="onDownloadTemplate">下载模板</el-button>
+          <ExcelImportButton :loading="importing" @select="onImport" />
+        </div>
+      </template>
+    </ConbookTable>
     <ConbookEditDialog
       v-model="dialogVisible"
       :row="editingRow"

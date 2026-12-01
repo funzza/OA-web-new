@@ -130,10 +130,12 @@ const progressFilterOptions: { value: EmployeeProgressStatus; label: string }[] 
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-  padding: 10px 12px;
-  background: var(--card);
+  gap: 8px 12px;
+  padding: 14px 20px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 .filter-label {
   color: var(--perf-muted-title);

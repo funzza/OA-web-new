@@ -49,9 +49,15 @@
       <el-button size="small" @click="page.retryDiscovery()">重试</el-button>
     </el-alert>
 
-    <div v-else-if="page.noPeriodsAvailable" class="state-block">
+    <div v-else-if="page.noPeriodsAvailable" class="state-block empty-card">
       <el-empty description="当前没有可办理的评分周期">
         <p class="empty-hint">仅显示已分配给您的评分周期，不会按当前日期推断。</p>
+        <div class="empty-actions">
+          <el-button type="primary" plain size="small" @click="goToHistoryResults">
+            查看历史考核结果
+          </el-button>
+          <el-button size="small" @click="page.retryDiscovery()">重新刷新周期</el-button>
+        </div>
       </el-empty>
     </div>
 
@@ -132,9 +138,26 @@
         <el-button size="small" @click="page.loadAssignments()">重试</el-button>
       </el-alert>
 
-      <div v-else-if="!page.assignments || page.assignments.items.length === 0" class="state-block">
-        <el-empty description="当前周期没有分配给您评分任务">
-          <p class="empty-hint">这里只显示分配给您的评分任务。</p>
+      <div
+        v-else-if="!page.assignments || page.assignments.items.length === 0"
+        class="state-block empty-card"
+      >
+        <el-empty description="当前周期没有分配给您的评分任务">
+          <p class="empty-hint">可切换其他考核周期，或前往查看历史考核结果。</p>
+          <div class="empty-actions">
+            <el-button
+              v-if="alternateHandlingType"
+              type="primary"
+              plain
+              size="small"
+              @click="switchToAlternateHandlingType"
+            >
+              切换至{{ alternateHandlingType === 'QUARTERLY' ? '季度' : '月度' }}周期
+            </el-button>
+            <el-button type="primary" plain size="small" @click="goToHistoryResults">
+              查看历史考核结果
+            </el-button>
+          </div>
         </el-empty>
       </div>
 
@@ -210,7 +233,9 @@
  * 与 reviewRequired 冻结条 → 任务三态 → 列表/详情互斥 + 三类服务端校验条
  * → 驳回/报送弹窗。状态编排全部经 useEvaluatorScore 装配层（provide 注入）。
  */
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { usePermission } from '@/core/permission'
 import { formatHandlingPeriodLabel, HandlingPeriodTypeSwitch } from '@/modules/performance-shared'
 import { provideEvaluatorScorePage, useEvaluatorScore } from '../composables/useEvaluatorScore'
 import EvaluatorScoreAssignmentsPanel from '../components/evaluatorScore/EvaluatorScoreAssignmentsPanel.vue'
@@ -219,8 +244,26 @@ import EvaluatorScoreRejectDialog from '../components/evaluatorScore/EvaluatorSc
 import EvaluatorScoreSubmitDialog from '../components/evaluatorScore/EvaluatorScoreSubmitDialog.vue'
 
 const router = useRouter()
+const { hasPermission } = usePermission()
 const page = useEvaluatorScore()
 provideEvaluatorScorePage(page)
+
+const alternateHandlingType = computed<'MONTHLY' | 'QUARTERLY' | null>(() => {
+  const nextType = page.activeHandlingType === 'QUARTERLY' ? 'MONTHLY' : 'QUARTERLY'
+  return page.handlingTypeAvailable(nextType) ? nextType : null
+})
+
+function switchToAlternateHandlingType(): void {
+  if (!alternateHandlingType.value) return
+  page.onHandlingTypeSwitch(alternateHandlingType.value)
+}
+
+function goToHistoryResults(): void {
+  const target = hasPermission('perf:result:read')
+    ? '/performance/results'
+    : '/performance/my/result'
+  void router.push(target)
+}
 
 // 测试接缝（兄弟页同款）：单测经 wrapper.vm.page 直读页面 API
 defineExpose({ page })
@@ -228,16 +271,27 @@ defineExpose({ page })
 
 <style scoped lang="scss">
 .evaluator-score-page {
-  padding: 16px 20px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
 }
 .page-title {
   margin: 0 0 4px;
+  font-size: var(--font-size-medium);
+  font-weight: 600;
+  color: var(--text);
 }
 .page-subtitle {
   color: var(--perf-neutral-text);
@@ -252,7 +306,19 @@ defineExpose({ page })
 }
 .state-block {
   min-height: 240px;
-  padding: 40px 0;
+  padding: 40px 24px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
+}
+.empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
 }
 .page-alert {
   margin-bottom: 16px;

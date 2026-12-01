@@ -51,6 +51,23 @@ const {
 } = useLicenceSearch()
 const { preview, download } = useLicenceFileActions()
 
+function resolveLicenceColMinWidth(key: string, hasSensitive: boolean): number {
+  if (hasSensitive) return 188
+  const widths: Record<string, number> = {
+    professionalName: 184,
+    licenceNo: 184,
+    cateByCompanyName: 168,
+    cateName: 132,
+    remark: 168,
+    dayFee: 120,
+    warningDays: 132,
+    issuing: 124,
+    yearlyInspection: 124,
+    ssId: 140
+  }
+  return widths[key] ?? 112
+}
+
 onMounted(init)
 </script>
 
@@ -86,31 +103,35 @@ onMounted(init)
               <el-input
                 v-if="isHolderViewType"
                 v-model="personLicenceParams.ownerName"
-                placeholder=""
+                placeholder="请输入持证人姓名"
                 clearable
+                class="licence-query-input"
                 @keyup.enter="handleSearch"
               />
               <el-input
                 v-else
                 v-model="param.ownerName"
-                placeholder=""
+                placeholder="请输入持证人姓名"
                 clearable
+                class="licence-query-input"
                 @keyup.enter="handleSearch"
               />
             </el-form-item>
             <el-form-item v-if="licenceType == 2 && !isHolderViewType" label="专业名词：">
               <el-input
                 v-model="param.professionalName"
-                placeholder=""
+                placeholder="请输入专业名词"
                 clearable
+                class="licence-query-input"
                 @keyup.enter="handleSearch"
               />
             </el-form-item>
             <el-form-item v-if="licenceType == 1" label="证书编号/名称：">
               <el-input
                 v-model="param.keyword"
-                placeholder=""
+                placeholder="请输入证书编号或名称"
                 clearable
+                class="licence-query-input licence-query-input--wide"
                 @keyup.enter="handleSearch"
               />
             </el-form-item>
@@ -165,7 +186,11 @@ onMounted(init)
               :label="field.label"
               :fixed="field.key === 'attach' ? 'right' : false"
               :width="field.key === 'attach' ? 100 : undefined"
-              :min-width="field.key === 'attach' ? undefined : field.sensitiveType ? 180 : 110"
+              :min-width="
+                field.key === 'attach'
+                  ? undefined
+                  : resolveLicenceColMinWidth(field.key, Boolean(field.sensitiveType))
+              "
               :align="field.key === 'attach' ? 'center' : undefined"
               :show-overflow-tooltip="field.key !== 'attach' && !field.sensitiveType"
             >
@@ -206,7 +231,11 @@ onMounted(init)
               :label="field.label"
               :fixed="field.key === 'attach' ? 'right' : false"
               :width="field.key === 'attach' ? 100 : undefined"
-              :min-width="field.key === 'attach' ? undefined : field.sensitiveType ? 180 : 110"
+              :min-width="
+                field.key === 'attach'
+                  ? undefined
+                  : resolveLicenceColMinWidth(field.key, Boolean(field.sensitiveType))
+              "
               :align="field.key === 'attach' ? 'center' : undefined"
               :show-overflow-tooltip="field.key !== 'attach' && !field.sensitiveType"
             >
@@ -290,5 +319,13 @@ onMounted(init)
   border-radius: var(--radius-card);
   padding: 16px 20px;
   margin-bottom: 16px;
+}
+
+.licence-query-input {
+  width: 200px;
+}
+
+.licence-query-input--wide {
+  width: 240px;
 }
 </style>

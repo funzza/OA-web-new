@@ -20,6 +20,7 @@ import {
 } from '../composables/menuPure'
 import type { MenuTreeNodeView } from '../types'
 import MenuEditDialog from '../components/MenuEditDialog.vue'
+import MenuDetailPanel from '../components/MenuDetailPanel.vue'
 
 /**
  * el-tree 内部 store 访问形状
@@ -196,27 +197,34 @@ onMounted(() => {
       </div>
     </div>
 
-    <el-tree
-      v-if="displayTree.length"
-      ref="treeRef"
-      :data="displayTree"
-      node-key="menuId"
-      :props="{ children: 'children', label: 'title' }"
-      default-expand-all
-      @node-click="handleNodeClick"
-    >
-      <template #default="{ data }">
-        <span class="menu-node">
-          <i v-if="nodeStateClass(data)" class="menu-node-dot" :class="nodeStateClass(data)" />
-          <i :class="Number(data.menuType) === 2 ? 'icon-shield' : data.menuIcon" />
-          <span class="menu-node-title" :class="{ 'menu-node-hit': data.searched }">
-            {{ data.title }}
-          </span>
-        </span>
-      </template>
-    </el-tree>
-    <div v-else class="menu-tree-empty">
-      {{ filterKeyword ? '暂无符合条件的菜单' : '暂无菜单数据' }}
+    <div class="menu-split-layout">
+      <div class="menu-tree-card">
+        <el-tree
+          v-if="displayTree.length"
+          ref="treeRef"
+          :data="displayTree"
+          node-key="menuId"
+          highlight-current
+          :props="{ children: 'children', label: 'title' }"
+          default-expand-all
+          @node-click="handleNodeClick"
+        >
+          <template #default="{ data }">
+            <span class="menu-node">
+              <i v-if="nodeStateClass(data)" class="menu-node-dot" :class="nodeStateClass(data)" />
+              <i :class="Number(data.menuType) === 2 ? 'icon-shield' : data.menuIcon" />
+              <span class="menu-node-title" :class="{ 'menu-node-hit': data.searched }">
+                {{ data.title }}
+              </span>
+            </span>
+          </template>
+        </el-tree>
+        <div v-else class="menu-tree-empty">
+          {{ filterKeyword ? '暂无符合条件的菜单' : '暂无菜单数据' }}
+        </div>
+      </div>
+
+      <MenuDetailPanel :menu="selectedMenu" @add-sub="handleAddSub" @edit="handleEdit" />
     </div>
 
     <MenuEditDialog
@@ -232,11 +240,9 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .system-menu-view {
-  height: 100%;
-  padding: 16px;
-  background-color: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .menu-toolbar {
@@ -244,7 +250,31 @@ onMounted(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  padding: 14px 18px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
+}
+
+.menu-split-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.15fr) minmax(360px, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  @media (max-width: 992px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.menu-tree-card {
+  padding: 16px 18px;
+  background-color: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
+  min-height: 360px;
 }
 
 .menu-search {

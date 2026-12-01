@@ -20,6 +20,7 @@
  * 白名单收敛，彻底移除原先的索引签名敞口强转写法。
  */
 import { onMounted } from 'vue'
+import OaTable from '@/components/table/OaTable.vue'
 import DrpGoodsTypeTreePanel from '../components/DrpGoodsTypeTreePanel.vue'
 import StoreRecordFilterBar from '../components/StoreRecordFilterBar.vue'
 import StoreRecordReturnDialog from '../components/StoreRecordReturnDialog.vue'
@@ -28,6 +29,7 @@ import { useStoreRecord } from '../composables/useStoreRecord'
 
 const {
   loading,
+  loadError,
   treeLoading,
   treeData,
   list,
@@ -44,7 +46,7 @@ const {
   loadData,
   onSearch,
   onReset,
-  onPageChange,
+  onPaginationChange,
   onNodeClick,
   onModeUpdate,
   onFieldUpdate,
@@ -98,52 +100,54 @@ onMounted(() => {
       </div>
 
       <div class="content-col">
-        <div class="page-card">
-          <el-table v-loading="loading" :data="list" border size="small">
-            <el-table-column
-              v-for="col in columns"
-              :key="col.key"
-              :prop="col.key"
-              :label="col.label"
-              :sortable="col.sortable ? 'custom' : false"
-              :min-width="col.key === 'opertor' ? 170 : 100"
-            >
-              <template v-if="col.key === 'num' || col.key === 'neckNum'" #default="{ row }">
-                <span
-                  v-if="numCell(row).clickable"
-                  class="return-link"
-                  @click="onShowReturnInfo(row)"
-                >
-                  {{ numCell(row).text }}
-                </span>
-                <span v-else>{{ numCell(row).text }}</span>
-              </template>
-              <template
-                v-else-if="col.key === 'entrepotDate' || col.key === 'outStoreTime'"
-                #default="{ row }"
+        <OaTable
+          :list="list"
+          :total="total"
+          :loading="loading"
+          :error="loadError"
+          :page-no="Number(param.pageNo)"
+          :page-size="Number(param.pageSize)"
+          :row-key="isInMode ? 'inStoreId' : 'outStoreId'"
+          density="compact"
+          @pagination-change="onPaginationChange"
+          @retry="loadData"
+        >
+          <el-table-column
+            v-for="col in columns"
+            :key="col.key"
+            :prop="col.key"
+            :label="col.label"
+            :sortable="col.sortable ? 'custom' : false"
+            :width="col.width"
+            :min-width="col.minWidth ?? 110"
+            :align="col.align"
+            :fixed="col.fixed"
+            :show-overflow-tooltip="col.key !== 'opertor'"
+          >
+            <template v-if="col.key === 'num' || col.key === 'neckNum'" #default="{ row }">
+              <span
+                v-if="numCell(row).clickable"
+                class="return-link"
+                @click="onShowReturnInfo(row)"
               >
-                {{ formatDateTime(row[col.key]) }}
-              </template>
-              <template v-else-if="col.key === 'opertor'" #default="{ row }">
-                <el-button link type="danger" size="small" @click="onDelete(row)">删除</el-button>
-                <el-button link type="primary" size="small" @click="onReturnEdit(row)">
-                  {{ isInMode ? '入库退货' : '出库退货' }}
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-
-          <div v-if="total > 0" class="table-pagination">
-            <el-pagination
-              :current-page="Number(param.pageNo)"
-              :page-size="Number(param.pageSize)"
-              :total="total"
-              layout="total, prev, pager, next, jumper"
-              background
-              @current-change="onPageChange"
-            />
-          </div>
-        </div>
+                {{ numCell(row).text }}
+              </span>
+              <span v-else>{{ numCell(row).text }}</span>
+            </template>
+            <template
+              v-else-if="col.key === 'entrepotDate' || col.key === 'outStoreTime'"
+              #default="{ row }"
+            >
+              {{ formatDateTime(row[col.key]) }}
+            </template>
+            <template v-else-if="col.key === 'opertor'" #default="{ row }">
+              <el-button link type="danger" size="small" @click="onDelete(row)">删除</el-button>
+              <el-button link type="primary" size="small" @click="onReturnEdit(row)">
+                {{ isInMode ? '入库退货' : '出库退货' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </OaTable>
       </div>
     </div>
 

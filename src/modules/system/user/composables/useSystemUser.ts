@@ -64,6 +64,7 @@ export function useSystemUser() {
 
   /** 表格状态与数据 */
   const loading = ref(false)
+  const loadError = ref('')
   const userList = ref<SystemUserItem[]>([])
   const total = ref(0)
   const selectedRows = ref<SystemUserItem[]>([])
@@ -76,6 +77,7 @@ export function useSystemUser() {
   /** 加载用户分页列表 */
   async function loadUserData() {
     loading.value = true
+    loadError.value = ''
     try {
       const params: UserPageQueryParams = {
         ...query,
@@ -84,6 +86,12 @@ export function useSystemUser() {
       const res = await pageUserApi(params)
       userList.value = res.list || []
       total.value = res.total || 0
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message.trim() : ''
+      userList.value = []
+      total.value = 0
+      loadError.value =
+        message && !/^-?\d+$/.test(message) ? message : '用户列表加载失败，请稍后重试'
     } finally {
       loading.value = false
     }
@@ -295,6 +303,7 @@ export function useSystemUser() {
     query,
     stateOptions,
     loading,
+    loadError,
     userList,
     total,
     selectedRows,

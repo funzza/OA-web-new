@@ -30,6 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const loading = ref(false)
+const loadError = ref('')
 const roleList = ref<RoleItem[]>([])
 const total = ref(0)
 /** 当前选中行（仅用于装饰性勾选列） */
@@ -55,10 +56,16 @@ function buildQuery() {
 
 async function loadData() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await pageRoleApi(buildQuery())
     roleList.value = res.list || []
     total.value = res.total || 0
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message.trim() : ''
+    roleList.value = []
+    total.value = 0
+    loadError.value = message && !/^-?\d+$/.test(message) ? message : '角色列表加载失败，请稍后重试'
   } finally {
     loading.value = false
   }
@@ -82,6 +89,10 @@ function handlePaginationChange(params: { pageNo: number; pageSize: number }) {
   query.pageNo = params.pageSize !== query.pageSize ? 1 : params.pageNo
   query.pageSize = params.pageSize
   loadData()
+}
+
+function handleCurrentPageChange(pageNo: number) {
+  handlePaginationChange({ pageNo, pageSize: query.pageSize })
 }
 
 function handleRowClick(row: unknown) {
@@ -124,11 +135,14 @@ onMounted(() => {
       :list="roleList"
       :total="total"
       :loading="loading"
+      :error="loadError"
       :page-no="query.pageNo"
       :page-size="query.pageSize"
+      :show-pagination="false"
       row-key="roleId"
       @pagination-change="handlePaginationChange"
       @row-click="handleRowClick"
+      @retry="loadData"
     >
       <el-table-column label="勾选" width="60" align="center">
         <template #default="{ row }">
@@ -136,7 +150,7 @@ onMounted(() => {
         </template>
       </el-table-column>
       <el-table-column prop="roleName" label="角色名称" min-width="120" show-overflow-tooltip />
-      <el-table-column label="状态" min-width="90">
+      <el-table-column label="状态" min-width="90" align="center">
         <template #default="{ row }">
           <!-- toStateFlag 防 Jackson null→"" 空串误判：空态走 '-' 分支而非误显已停用 -->
           <el-tag v-if="toStateFlag(row.state) === 0" type="danger">已停用</el-tag>
@@ -145,6 +159,19 @@ onMounted(() => {
         </template>
       </el-table-column>
     </OaTable>
+
+    <div v-if="total > 0 && !loadError" class="compact-pagination">
+      <el-pagination
+        :current-page="query.pageNo"
+        :page-size="query.pageSize"
+        :total="total"
+        layout="total, prev, pager, next"
+        :pager-count="5"
+        size="small"
+        background
+        @current-change="handleCurrentPageChange"
+      />
+    </div>
   </div>
 </template>
 
@@ -155,23 +182,27 @@ onMounted(() => {
   background-color: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-base);
   padding: 16px;
 
   :deep(.oa-table) {
     min-width: 0;
-    overflow: hidden;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    background-color: transparent;
   }
+}
 
-  :deep(.table-pagination) {
-    max-width: 100%;
-    overflow: hidden;
-  }
+.compact-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
 
-  :deep(.table-pagination .el-pagination) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px 0;
-    max-width: 100%;
+  :deep(.el-pagination) {
+    flex-wrap: nowrap;
   }
 }
 

@@ -74,9 +74,10 @@ test.describe('T-0074 14930 真后端：双模式反馈（优化建议 + 问题�
 
     await expect(activeFeedbackDialog).toHaveCount(0)
 
-    // 2. 流程页 FlowShell 入口提交「问题报错」
+    // 2. 流程页经顶栏 AppTopbar 入口提交「问题报错」（T-0104 已撤除桌面流程页头重复按钮，由 FlowShell 自动注入流程上下文）
     await page.goto('/#/flow/holiday')
-    const flowFeedbackBtn = page.locator('button[aria-label="流程问题报错或优化建议"]')
+    await expect(page.locator('.flow-shell')).toBeVisible()
+    const flowFeedbackBtn = page.locator('button[aria-label="问题报错 / 优化建议"]')
     await expect(flowFeedbackBtn).toBeVisible()
     await flowFeedbackBtn.click()
     await expect(activeFeedbackDialog).toBeVisible()

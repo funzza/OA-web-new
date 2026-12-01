@@ -16,8 +16,9 @@ const props = withDefaults(
     pageNo?: number
     pageSize?: number
     loading?: boolean
+    error?: string | boolean
   }>(),
-  { total: 0, pageNo: 1, pageSize: 10, loading: false }
+  { total: 0, pageNo: 1, pageSize: 10, loading: false, error: false }
 )
 
 const emit = defineEmits<{
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   (e: 'open-attach', row: ContractRowItem): void
   (e: 'open-invoice', row: ContractRowItem): void
   (e: 'open-ticket', row: ContractRowItem): void
+  (e: 'retry'): void
 }>()
 
 // el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 ContractRowItem 必填主键）；
@@ -81,13 +83,40 @@ function cellText(prop: keyof ContractRowItem, row: unknown): string {
     :page-no="props.pageNo"
     :page-size="props.pageSize"
     :loading="props.loading"
+    :error="props.error"
     row-key="contractId"
     @update:page-no="emit('update:pageNo', $event)"
     @update:page-size="emit('update:pageSize', $event)"
     @selection-change="emit('selection-change', $event as ContractRowItem[])"
+    @retry="emit('retry')"
   >
+    <template v-if="$slots['toolbar-left']" #toolbar-left>
+      <slot name="toolbar-left" />
+    </template>
+    <template v-if="$slots['toolbar-right']" #toolbar-right>
+      <slot name="toolbar-right" />
+    </template>
     <el-table-column type="selection" width="46" />
-    <el-table-column label="操作" width="240" fixed="left">
+    <el-table-column
+      v-for="col in CONTRACT_STANDING_COLUMNS"
+      :key="col.prop"
+      :prop="col.prop"
+      :label="col.label"
+      :width="col.width"
+      :min-width="col.minWidth"
+      show-overflow-tooltip
+    >
+      <template #default="{ row }">
+        <span v-if="col.prop === 'projectName'" class="link-text" @click="emitOpenProject(row)">
+          {{ row.projectName }}
+        </span>
+        <span v-else-if="col.prop === 'contractName'" class="link-text" @click="emitDetail(row)">
+          {{ row.contractName }}
+        </span>
+        <span v-else>{{ cellText(col.prop, row) }}</span>
+      </template>
+    </el-table-column>
+    <el-table-column label="操作" width="240" fixed="right" align="center">
       <template #default="{ row }">
         <el-button link type="primary" @click="emitEdit(row)">修改</el-button>
         <el-button link type="danger" @click="emitDelete(row)">删除</el-button>
@@ -101,24 +130,6 @@ function cellText(prop: keyof ContractRowItem, row: unknown): string {
         </el-button>
         <el-button link type="primary" @click="emitOpenInvoice(row)">开票</el-button>
         <el-button link type="primary" @click="emitOpenTicket(row)">付款</el-button>
-      </template>
-    </el-table-column>
-    <el-table-column
-      v-for="col in CONTRACT_STANDING_COLUMNS"
-      :key="col.prop"
-      :prop="col.prop"
-      :label="col.label"
-      :width="col.width"
-      :min-width="col.minWidth"
-    >
-      <template #default="{ row }">
-        <span v-if="col.prop === 'projectName'" class="link-text" @click="emitOpenProject(row)">
-          {{ row.projectName }}
-        </span>
-        <span v-else-if="col.prop === 'contractName'" class="link-text" @click="emitDetail(row)">
-          {{ row.contractName }}
-        </span>
-        <span v-else>{{ cellText(col.prop, row) }}</span>
       </template>
     </el-table-column>
   </OaTable>

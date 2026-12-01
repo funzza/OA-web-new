@@ -48,10 +48,10 @@ function handleExport() {
 
     <OaSearchBar @search="handleSearch" @reset="handleReset">
       <el-form-item label="专业：">
-        <el-input v-model="search.key4" placeholder="请输入.." clearable class="query-input" />
+        <el-input v-model="search.key4" placeholder="请输入专业" clearable class="query-input" />
       </el-form-item>
       <el-form-item label="姓名：">
-        <el-input v-model="search.key1" placeholder="请输入.." clearable class="query-input" />
+        <el-input v-model="search.key1" placeholder="请输入姓名" clearable class="query-input" />
       </el-form-item>
       <el-form-item label="办理状态：">
         <el-select v-model="search.keyCode" placeholder="请选择" clearable class="query-select">

@@ -15,8 +15,9 @@ const props = withDefaults(
     pageNo?: number
     pageSize?: number
     loading?: boolean
+    error?: string | boolean
   }>(),
-  { total: 0, pageNo: 1, pageSize: 10, loading: false }
+  { total: 0, pageNo: 1, pageSize: 10, loading: false, error: false }
 )
 
 const emit = defineEmits<{
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   (e: 'open-ticket', row: ConbookRowItem): void
   (e: 'edit', row: ConbookRowItem): void
   (e: 'delete', row: ConbookRowItem): void
+  (e: 'retry'): void
 }>()
 
 // el-table 作用域插槽的 row 为宽类型（DefaultRow，Record<PropertyKey, any>，缺 ConbookRowItem 必填主键）；
@@ -68,11 +70,19 @@ function cellText(prop: keyof ConbookRowItem, row: unknown): string {
     :page-no="props.pageNo"
     :page-size="props.pageSize"
     :loading="props.loading"
+    :error="props.error"
     row-key="conbookId"
     @update:page-no="emit('update:pageNo', $event)"
     @update:page-size="emit('update:pageSize', $event)"
     @selection-change="emit('selection-change', $event as ConbookRowItem[])"
+    @retry="emit('retry')"
   >
+    <template v-if="$slots['toolbar-left']" #toolbar-left>
+      <slot name="toolbar-left" />
+    </template>
+    <template v-if="$slots['toolbar-right']" #toolbar-right>
+      <slot name="toolbar-right" />
+    </template>
     <el-table-column type="selection" width="46" />
     <el-table-column
       v-for="col in CONBOOK_COLUMNS"
@@ -81,6 +91,7 @@ function cellText(prop: keyof ConbookRowItem, row: unknown): string {
       :label="col.label"
       :width="col.width"
       :min-width="col.minWidth"
+      show-overflow-tooltip
     >
       <template #default="{ row }">
         <span v-if="col.prop === 'projectName'" class="link-text" @click="emitOpenProject(row)">

@@ -279,7 +279,7 @@ describe('T-0026 路由与 LI-101 回归', () => {
     expect(administratorRoutes[6].alias).toEqual(['/administrator/MyExpress'])
   })
 
-  it('LI-101-③：全部日期筛选均使用 el-date-picker 而非原生 date 输入', () => {
+  it('LI-101-③：全部日期筛选均使用 el-date-picker 而非原生 date 输入', async () => {
     const views = [
       VegetableEditView,
       MyParcelView,
@@ -288,12 +288,16 @@ describe('T-0026 路由与 LI-101 回归', () => {
       MyReceiveView,
       MyExpressView
     ]
-    views.forEach((view) => {
+    for (const view of views) {
       const wrapper = mount(view, mountOptions())
+      const toggleBtn = wrapper.find('.collapse-toggle-btn')
+      if (toggleBtn.exists()) {
+        await toggleBtn.trigger('click')
+      }
       expect(wrapper.find('input[type="date"]').exists()).toBe(false)
       expect(wrapper.findComponent({ name: 'ElDatePicker' }).exists()).toBe(true)
       wrapper.unmount()
-    })
+    }
   })
 })
 

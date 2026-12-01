@@ -422,46 +422,6 @@ const displayedPeriodLabel = computed(() => {
 })
 </script>
 
-<style scoped>
-.templates-page {
-  padding: 16px 24px;
-}
-.period-select {
-  width: 200px;
-  max-width: 100%;
-}
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 16px;
-}
-.page-header-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.page-mode-switch {
-  flex-shrink: 0;
-}
-.page-title {
-  margin: 0;
-  font-weight: 600;
-}
-.state-block {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 300px;
-}
-.error-alert {
-  margin-bottom: 16px;
-}
-.empty-hint {
-  color: var(--el-text-color-secondary);
-  margin-top: 8px;
-}
-.period-label {
-  color: var(--el-text-color-regular);
-}
+<style scoped lang="scss">
+@use './templates-page.scss';
 </style>

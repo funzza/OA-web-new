@@ -47,6 +47,7 @@ const total = ref(0)
 const pageNo = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
+const loadError = ref('')
 const exporting = ref(false)
 const selectedRows = ref<ContractRowItem[]>([])
 const summaryItems = ref<ContractSummaryItem[]>([])
@@ -70,8 +71,14 @@ const categoryDicts = computed<ContractCategoryDicts>(() => ({
 const summary = computed(() => summarizeContractByBigCategory(summaryItems.value))
 const registerName = computed(() => String(authStore.userInfo?.userName ?? ''))
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '合同台账加载失败，请稍后重试'
+}
+
 async function loadList() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await pageContractApi(
       buildContractQueryParams(queryForm.value, pageNo.value, pageSize.value, {
@@ -86,12 +93,12 @@ async function loadList() {
     )
     total.value = toNumber(pageInfo?.total)
     summaryItems.value = Array.isArray(res?.sunContractData) ? res.sunContractData : []
-  } catch {
-    // LI-172：stm_project_contract 金额列异常时后端映射抛异常，必须稳健空态降级 + 错误提示
+  } catch (err: unknown) {
+    // D28 P0-8 / LI-172：记录脱敏异常透传 OaTable 错误态并提供重试入口
     list.value = []
     total.value = 0
     summaryItems.value = []
-    ElMessage.error('合同台账加载失败，请稍后重试')
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -235,19 +242,13 @@ watch(
       :active-big-category="queryForm.contractBigCategory"
       @select="onSummarySelect"
     />
-    <div class="toolbar">
-      <el-button type="primary" @click="openAdd">新增</el-button>
-      <el-button type="danger" :disabled="selectedRows.length === 0" @click="onDelete(null)">
-        批量删除
-      </el-button>
-      <el-button :loading="exporting" @click="onExport">导出</el-button>
-    </div>
     <ContractStandingTable
       :list="list"
       :total="total"
       :page-no="pageNo"
       :page-size="pageSize"
       :loading="loading"
+      :error="loadError"
       @update:page-no="onPageChange"
       @update:page-size="onPageSizeChange"
       @selection-change="selectedRows = $event"
@@ -258,7 +259,23 @@ watch(
       @open-attach="openAttach"
       @open-invoice="openInvoice"
       @open-ticket="openTicket"
-    />
+      @retry="loadList"
+    >
+      <template #toolbar-left>
+        <div class="toolbar">
+          <el-button type="primary" plain @click="openAdd">新增</el-button>
+          <el-button
+            type="danger"
+            plain
+            :disabled="selectedRows.length === 0"
+            @click="onDelete(null)"
+          >
+            批量删除
+          </el-button>
+          <el-button :loading="exporting" @click="onExport">导出</el-button>
+        </div>
+      </template>
+    </ContractStandingTable>
     <ContractStandingEditDialog
       v-model="dialogVisible"
       :row="editingRow"

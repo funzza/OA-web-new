@@ -32,7 +32,13 @@ import {
   type SealUseTrendItem
 } from '@/api/stat'
 import { DATE_MOD_BY_YEAR, formatStatDate, useStatDateRange } from './useStatDateRange'
-import { buildStatPieInput, buildStatPieOption, buildTrendBarInput } from './statChartAssembly'
+import {
+  buildSealStatDonutOption,
+  buildStatPieInput,
+  buildTrendBarInput,
+  parseStatCount,
+  sumStatPieTimes
+} from './statChartAssembly'
 
 /** 两页唯一实质差异（旧①:163 / 旧②:163） */
 export type SealUseWfCode = 'projectSealUse' | 'sealUse'
@@ -171,14 +177,19 @@ export function buildSealUseTrendOption(rows: SealUseTrendItem[] | null): EChart
   )
 }
 
+/** 统计占比明细总用印次数（空串/非数字安全忽略） */
+export function sumSealUseTimes(rows: SealUseTimesItem[] | null | undefined): number {
+  return sumStatPieTimes(rows, 'times')
+}
+
 /** 部门用章占比饼图 option（旧①:127-131,336-340：orgName||'未知' + times） */
 export function buildSealUseOrgPieOption(rows: SealUseTimesItem[] | null): EChartsOption {
-  return buildStatPieOption(buildStatPieInput(rows, 'orgName', 'times'))
+  return buildSealStatDonutOption(buildStatPieInput(rows, 'orgName', 'times'))
 }
 
 /** 公章占比饼图 option（旧①:132-136,344-348：sealName||'未知' + times） */
 export function buildSealUseSealPieOption(rows: SealUseTimesItem[] | null): EChartsOption {
-  return buildStatPieOption(buildStatPieInput(rows, 'sealName', 'times'))
+  return buildSealStatDonutOption(buildStatPieInput(rows, 'sealName', 'times'))
 }
 
 /**
@@ -194,6 +205,7 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
   const pageNo = ref(1)
   const pageSize = ref(SEAL_USE_PAGE_SIZE)
   const loading = ref(false)
+  const loadError = ref('')
   const exporting = ref(false)
 
   const page = ref<PageResult<SealUseStatItem>>(emptySealUsePage())
@@ -208,6 +220,27 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
   const trendOption = computed(() => buildSealUseTrendOption(trendRows.value))
   const orgPieOption = computed(() => buildSealUseOrgPieOption(orgRows.value))
   const sealPieOption = computed(() => buildSealUseSealPieOption(sealRows.value))
+  const orgTotalTimes = computed(() => sumSealUseTimes(orgRows.value))
+  const sealTotalTimes = computed(() => sumSealUseTimes(sealRows.value))
+  /** 占比接口 statTimes 经 PageHelper 分页（Top 页），后端返回的分组总数（total）才是全量口径 */
+  const orgGroupTotal = ref<number | null>(null)
+  const sealGroupTotal = ref<number | null>(null)
+  /** 总用印次数取明细全量 total（不随翻页变化），缺失/非法时才退回占比分页求和 */
+  const totalSealTimes = computed(() => {
+    const total = parseStatCount(page.value.total)
+    if (total !== null && total > 0) return total
+    if (orgTotalTimes.value > 0) return orgTotalTimes.value
+    if (sealTotalTimes.value > 0) return sealTotalTimes.value
+    return 0
+  })
+  const orgCount = computed(() => {
+    const total = orgGroupTotal.value
+    return total !== null && total >= orgRows.value.length ? total : orgRows.value.length
+  })
+  const sealCount = computed(() => {
+    const total = sealGroupTotal.value
+    return total !== null && total >= sealRows.value.length ? total : sealRows.value.length
+  })
   /** 空数组不渲染（旧①:124,129,134 v-if 长度判断 → OaChart 空数据态） */
   const trendEmpty = computed(() => trendRows.value.length === 0)
   const orgEmpty = computed(() => orgRows.value.length === 0)
@@ -220,11 +253,14 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
     trendRows.value = []
     orgRows.value = []
     sealRows.value = []
+    orgGroupTotal.value = null
+    sealGroupTotal.value = null
   }
 
   /** 查询链路（旧①:312-354 串行 Promise 链） */
   async function getPageInfo() {
     loading.value = true
+    loadError.value = ''
     initData()
     try {
       const base = buildSealUseQuery(
@@ -256,14 +292,18 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
       const trend = await sealStatTrendApi(base)
       trendRows.value = Array.isArray(trend) ? trend : []
       // 占比一鱼两吃：statType=1 按部门、=2 按公章（旧①:334-348）
-      const orgRes = await sealStatTimesApi({ ...base, statType: 1 })
+      // statTimes 后端先 PageHelper.startPage 再分组，占比固定取第 1 页（Top 页），
+      // 避免明细翻页后 startPage(N,10) 返回空 list 使 KPI 与饼图塌零
+      const orgRes = await sealStatTimesApi({ ...base, statType: 1, pageNo: 1 })
       orgRows.value = Array.isArray(orgRes?.list) ? orgRes.list : []
-      const sealRes = await sealStatTimesApi({ ...base, statType: 2 })
+      orgGroupTotal.value = parseStatCount(orgRes?.total)
+      const sealRes = await sealStatTimesApi({ ...base, statType: 2, pageNo: 1 })
       sealRows.value = Array.isArray(sealRes?.list) ? sealRes.list : []
-    } catch {
-      // DEFECT-06（T-0057）：任一环失败即保持 initData 已落定的安全空态并收 loading，
-      // 绝不向上抛未处理的 Promise rejection（void getPageInfo() 会变成 pageerror）；
-      // 错误提示由 HTTP 拦截器统一弹出（旧 catch 亦仅收 loading）
+      sealGroupTotal.value = parseStatCount(sealRes?.total)
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message.trim() : ''
+      loadError.value =
+        message && !/^-?\d+$/.test(message) ? message : '用章统计加载失败，请稍后重试'
     } finally {
       loading.value = false
     }
@@ -356,6 +396,7 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
     pageNo,
     pageSize,
     loading,
+    loadError,
     exporting,
     page,
     dateTypeList,
@@ -363,6 +404,11 @@ export function useSealUseStat(wfCode: SealUseWfCode) {
     trendOption,
     orgPieOption,
     sealPieOption,
+    orgTotalTimes,
+    sealTotalTimes,
+    totalSealTimes,
+    orgCount,
+    sealCount,
     trendEmpty,
     orgEmpty,
     sealEmpty,

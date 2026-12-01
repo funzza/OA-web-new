@@ -34,6 +34,7 @@ const search = reactive({ ...DEFAULT_BANK_ACCOUNT_SEARCH })
 const page = reactive({ ...DEFAULT_BANK_ACCOUNT_QUERY })
 
 const loading = ref(false)
+const loadError = ref('')
 const bankAccountList = ref<BankAccountItem[]>([])
 const total = ref(0)
 
@@ -41,18 +42,23 @@ const total = ref(0)
 const dialogVisible = ref(false)
 const editingAccount = ref<BankAccountItem | null>(null)
 
+function resolveLoadError(err: unknown): string {
+  const message = err instanceof Error ? err.message.trim() : ''
+  return message && !/^-?\d+$/.test(message) ? message : '银行账户列表加载失败，请稍后重试'
+}
+
 async function loadData() {
   loading.value = true
+  loadError.value = ''
   try {
     const res = await pageBankAccountsApi(buildBankAccountsQuery(search, page))
     bankAccountList.value = res.list || []
     total.value = res.total || 0
-  } catch {
-    // DEFECT-02（T-0058）：数据接口业务异常（如后端解密失败返回非 0 code 被拦截器
-    // 转成 BusinessError）时安全降级为空列表。错误提示由 http 拦截器统一弹出，
-    // 此处不再向外抛出，避免 void loadData() 产生未捕获 Promise 拒绝成为 pageerror。
+  } catch (err: unknown) {
+    // D28 P0-8：记录脱敏异常透传给 OaTable 渲染错误态与重试入口，避免把接口异常伪装成假空态
     bankAccountList.value = []
     total.value = 0
+    loadError.value = resolveLoadError(err)
   } finally {
     loading.value = false
   }
@@ -146,9 +152,9 @@ onMounted(() => {
       <el-form-item label="银行账号：">
         <el-input
           v-model="search.accountNumber"
-          placeholder="请输入银行账号(不支持模糊查询 需要完整账号)"
+          placeholder="请输入完整银行账号（不支持模糊查询）"
           clearable
-          class="query-input"
+          class="query-input query-input--wide"
           @keyup.enter="handleSearch"
         />
       </el-form-item>
@@ -158,19 +164,21 @@ onMounted(() => {
       :list="bankAccountList"
       :total="total"
       :loading="loading"
+      :error="loadError"
       :page-no="page.pageNo"
       :page-size="page.pageSize"
       row-key="accountId"
       @pagination-change="handlePaginationChange"
+      @retry="loadData"
     >
       <template #toolbar-left>
         <div class="toolbar-actions">
-          <el-button type="primary" @click="handleAdd">新增</el-button>
+          <el-button type="primary" plain @click="handleAdd">新增</el-button>
         </div>
       </template>
 
-      <el-table-column type="index" label="序号" width="60" align="center" />
-      <el-table-column label="是否对公账户" width="120" align="center">
+      <el-table-column type="index" label="序号" width="64" align="center" />
+      <el-table-column label="是否对公账户" min-width="124" align="center">
         <template #default="{ row }">
           <span>{{ formatAccountType(row.isCorporateAccount) }}</span>
         </template>
@@ -217,7 +225,11 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .query-input {
-  width: 240px;
+  width: 220px;
+}
+
+.query-input--wide {
+  width: 310px;
 }
 
 .query-select {

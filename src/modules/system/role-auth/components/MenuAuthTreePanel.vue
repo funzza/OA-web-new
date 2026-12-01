@@ -225,19 +225,31 @@ async function handleClear() {
     </div>
 
     <div class="panel-toolbar">
-      <el-button type="primary" :disabled="!hasSubject" @click="handleSave">保存</el-button>
-      <el-button type="danger" :disabled="!hasSubject" @click="handleClear">清除权限</el-button>
-      <el-button @click="handleExpandAll">全部展开</el-button>
-      <el-button @click="handleCollapseAll">全部折叠</el-button>
-      <el-button @click="loadData">刷新</el-button>
-      <el-input
-        v-model="keyword"
-        class="tree-search-input"
-        placeholder="搜索菜单"
-        clearable
-        @input="handleSearch"
-        @clear="handleSearch"
-      />
+      <div class="toolbar-primary-group">
+        <el-button type="primary" :disabled="!hasSubject" @click="handleSave">保存</el-button>
+        <el-button @click="handleExpandAll">全部展开</el-button>
+        <el-button @click="handleCollapseAll">全部折叠</el-button>
+        <el-button @click="loadData">刷新</el-button>
+      </div>
+      <div class="toolbar-right-group">
+        <el-input
+          v-model="keyword"
+          class="tree-search-input"
+          placeholder="搜索菜单"
+          clearable
+          @input="handleSearch"
+          @clear="handleSearch"
+        />
+        <el-button
+          type="danger"
+          plain
+          class="clear-auth-btn"
+          :disabled="!hasSubject"
+          @click="handleClear"
+        >
+          清除权限
+        </el-button>
+      </div>
     </div>
 
     <el-tree
@@ -290,21 +302,40 @@ async function handleClear() {
 }
 
 .panel-subject {
-  font-size: var(--font-size-small);
-  color: var(--red);
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background-color: var(--blue-pale);
+  border: 1px solid var(--blue-light-8);
+  color: var(--blue);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
 }
 
 .panel-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 8px 12px;
   margin-bottom: 12px;
+}
+
+.toolbar-primary-group,
+.toolbar-right-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-right-group {
+  margin-left: auto;
 }
 
 .tree-search-input {
   width: 160px;
-  margin-left: auto;
 }
 
 .tree-node-highlight {

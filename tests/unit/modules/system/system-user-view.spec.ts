@@ -164,26 +164,27 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     )
   })
 
-  it('行内操作：编辑、停用/启用、解锁/锁定、删除、重置密码与配置权限跳转', async () => {
+  it('行内操作：编辑、角色（配置权限）及更多下拉（停用/启用、解锁/锁定、重置密码、删除）', async () => {
     const wrapper = mount(SystemUserView, {
       global: { plugins: [ElementPlus] }
     })
     await flushPromises()
 
-    // 1. 配置权限跳转
-    const authBtn = wrapper
-      .findAll('.row-actions button')
-      .find((b) => b.text().includes('配置权限'))
+    // 1. 角色按钮（跳转 /system/authmanage 配置权限）
+    const authBtn = wrapper.findAll('.row-actions button').find((b) => b.text().trim() === '角色')
     expect(authBtn).toBeTruthy()
     await authBtn!.trigger('click')
     expect(pushMock).toHaveBeenCalledWith({
       path: '/system/authmanage'
     })
 
+    // 行内收纳为「编辑 + 角色 + 更多」三项，通过下拉 command 触发其余操作
+    const dropdowns = wrapper.findAllComponents({ name: 'ElDropdown' })
+    expect(dropdowns).toHaveLength(2)
+
     // 2. 停用第 1 行（当前 state=1）
-    const disableBtn = wrapper.findAll('.row-actions button').find((b) => b.text().includes('停用'))
-    expect(disableBtn).toBeTruthy()
-    await disableBtn!.trigger('click')
+    dropdowns[0].vm.$emit('command', 'toggleEnable')
+    await flushPromises()
     expect(ElMessageBox.confirm).toHaveBeenCalledWith(
       '您确定停用【管理员甲】用户吗？',
       '提示',
@@ -193,39 +194,32 @@ describe('系统用户管理模块 (system-user-view.spec.ts)', () => {
     expect(ElMessage.success).toHaveBeenCalledWith('已停用！')
 
     // 3. 启用第 2 行（当前 state=0）
-    const enableBtn = wrapper.findAll('.row-actions button').find((b) => b.text().includes('启用'))
-    expect(enableBtn).toBeTruthy()
-    await enableBtn!.trigger('click')
+    dropdowns[1].vm.$emit('command', 'toggleEnable')
+    await flushPromises()
     expect(userApi.enableUserApi).toHaveBeenCalledWith(2)
     expect(ElMessage.success).toHaveBeenCalledWith('已启用！')
 
     // 4. 锁定第 1 行（当前 lockState=0）
-    const lockBtn = wrapper.findAll('.row-actions button').find((b) => b.text().includes('锁定'))
-    expect(lockBtn).toBeTruthy()
-    await lockBtn!.trigger('click')
+    dropdowns[0].vm.$emit('command', 'toggleLock')
+    await flushPromises()
     expect(userApi.lockUserApi).toHaveBeenCalledWith(1)
     expect(ElMessage.success).toHaveBeenCalledWith('已锁定！')
 
     // 5. 解锁第 2 行（当前 lockState=1）
-    const unlockBtn = wrapper.findAll('.row-actions button').find((b) => b.text().includes('解锁'))
-    expect(unlockBtn).toBeTruthy()
-    await unlockBtn!.trigger('click')
+    dropdowns[1].vm.$emit('command', 'toggleLock')
+    await flushPromises()
     expect(userApi.unlockUserApi).toHaveBeenCalledWith(2)
     expect(ElMessage.success).toHaveBeenCalledWith('已解锁！')
 
     // 6. 重置密码
-    const resetPwdBtn = wrapper
-      .findAll('.row-actions button')
-      .find((b) => b.text().includes('重置密码'))
-    expect(resetPwdBtn).toBeTruthy()
-    await resetPwdBtn!.trigger('click')
+    dropdowns[0].vm.$emit('command', 'resetPwd')
+    await flushPromises()
     expect(userApi.resetPwdApi).toHaveBeenCalledWith(1)
     expect(ElMessage.success).toHaveBeenCalledWith('密码重置成功！')
 
     // 7. 删除
-    const deleteBtn = wrapper.findAll('.row-actions button').find((b) => b.text().includes('删除'))
-    expect(deleteBtn).toBeTruthy()
-    await deleteBtn!.trigger('click')
+    dropdowns[0].vm.$emit('command', 'delete')
+    await flushPromises()
     expect(userApi.deleteUserApi).toHaveBeenCalledWith(1)
     expect(ElMessage.success).toHaveBeenCalledWith('删除成功！')
   })

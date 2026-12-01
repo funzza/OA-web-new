@@ -206,7 +206,7 @@ function handleDialogUpdate(val: boolean) {
   <OaDialog
     :model-value="props.modelValue"
     title="用户编辑"
-    width="780px"
+    :size="activeTab === 'staff' ? 'lg' : 'sm'"
     :confirm-loading="saveLoading"
     @update:model-value="handleDialogUpdate"
     @confirm="handleSubmit"
@@ -214,7 +214,7 @@ function handleDialogUpdate(val: boolean) {
   >
     <el-tabs v-model="activeTab" class="user-edit-tabs">
       <el-tab-pane label="信息编辑" name="info">
-        <el-form label-width="100px" class="user-form">
+        <el-form label-width="88px" class="user-form">
           <el-form-item label="选择员工：" required>
             <div class="staff-picker-input">
               <el-input
@@ -223,16 +223,20 @@ function handleDialogUpdate(val: boolean) {
                 placeholder="请选择员工"
                 class="staff-input"
               />
-              <el-button type="primary" @click="switchToStaffTab">选择员工</el-button>
+              <el-button @click="switchToStaffTab">选择员工</el-button>
             </div>
           </el-form-item>
 
           <el-form-item label="登录账号：" required>
-            <el-input v-model="form.loginCode" placeholder="设置登录账号,初始密码默认【000000】" />
+            <el-input v-model="form.loginCode" placeholder="设置登录账号，初始密码默认【000000】" />
           </el-form-item>
 
           <el-form-item label="账号类型：" required>
-            <el-select v-model="form.userType" placeholder="请选择账号类型...">
+            <el-select
+              v-model="form.userType"
+              placeholder="请选择账号类型"
+              class="user-type-select"
+            >
               <el-option
                 v-for="item in userTypeOptions"
                 :key="item.value"
@@ -296,6 +300,10 @@ function handleDialogUpdate(val: boolean) {
 
 .staff-input {
   flex: 1;
+}
+
+.user-type-select {
+  width: 100%;
 }
 
 .staff-search-wrapper {

@@ -112,6 +112,7 @@ function formatDateTime(value: string | number | null | undefined): string {
 export function useStoreRecord() {
   /* ------------------------------------------------ 查询与表格状态 */
   const loading = ref(false)
+  const loadError = ref('')
   const treeLoading = ref(false)
   const treeData = ref<GoodsTypeNode[]>([])
   const list = ref<StoreRecordTableRow[]>([])
@@ -147,6 +148,7 @@ export function useStoreRecord() {
 
   async function loadData() {
     loading.value = true
+    loadError.value = ''
     try {
       const query = buildStoreRecordQueryParams(param.value)
       const res = isInMode.value
@@ -154,9 +156,12 @@ export function useStoreRecord() {
         : await pageOutStoreRecordApi(query)
       list.value = Array.isArray(res?.list) ? res.list : []
       total.value = toCount(res?.total)
-    } catch {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message.trim() : ''
       list.value = []
       total.value = 0
+      loadError.value =
+        message && !/^-?\d+$/.test(message) ? message : '出入库记录加载失败，请稍后重试'
     } finally {
       loading.value = false
     }
@@ -170,6 +175,12 @@ export function useStoreRecord() {
 
   function onReset() {
     param.value = createStoreRecordPageParams()
+    void loadData()
+  }
+
+  function onPaginationChange(next: { pageNo: number; pageSize: number }) {
+    param.value.pageNo = next.pageNo
+    param.value.pageSize = next.pageSize
     void loadData()
   }
 
@@ -344,6 +355,7 @@ export function useStoreRecord() {
 
   return {
     loading,
+    loadError,
     treeLoading,
     treeData,
     list,
@@ -361,6 +373,7 @@ export function useStoreRecord() {
     onSearch,
     onReset,
     onPageChange,
+    onPaginationChange,
     onNodeClick,
     onModeUpdate,
     onFieldUpdate,
