@@ -214,7 +214,7 @@ function handleDialogUpdate(val: boolean) {
   >
     <el-tabs v-model="activeTab" class="user-edit-tabs">
       <el-tab-pane label="信息编辑" name="info">
-        <el-form label-width="88px" class="user-form">
+        <el-form label-width="100px" class="user-form">
           <el-form-item label="选择员工：" required>
             <div class="staff-picker-input">
               <el-input

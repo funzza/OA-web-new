@@ -507,6 +507,10 @@ describe('T-0109 系统管理三页体验精修', () => {
     })
     await flushPromises()
     expect(dialogWrapper.findComponent({ name: 'OaDialog' }).props('size')).toBe('sm')
+    const userForm = dialogWrapper.findComponent({ name: 'ElForm' })
+    expect(userForm.exists()).toBe(true)
+    expect(userForm.props('labelWidth')).toBe('100px')
+    expect(Number.parseInt(String(userForm.props('labelWidth')), 10)).toBeGreaterThanOrEqual(96)
     const pickBtn = Array.from(document.body.querySelectorAll('button')).find(
       (b) => b.textContent?.trim() === '选择员工'
     )
