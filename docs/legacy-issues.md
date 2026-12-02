@@ -589,6 +589,12 @@ T-0043 合入汇报（squash `057f523697316d24a03ba51f9aad8892635833c8`，父提
 |---|---|---|---|
 | **LI-197** | 考勤管理月度查询后端模糊分支参数判空、不分页与虚报 `totalCount` 缺陷（`crm-attendance`，`T-0108`） | `D:\hf-project\oa\backend\src\main\java\com\hongfa\oa\app\modules\attendance\controller\AttendanceHandle.java:340-368,623-636` 与 `DefStaffBaseMapper.xml:552-570`：① `getStaffIds` 误读取 `params.get("userName")` 而非 MyBatis 使用的 `staffName`；② `else if (userName != null \|\| orgName != null)` 仅判 `!= null` 未判空串 `""`，导致前端若无条件传 `orgName=""` 即误入模糊分支全表扫出全企 123 名在职员工；③ 模糊分支查 Redis 无月度归集记录返回空列表时，仍强行执行 `zSetSize = (long) staffIds.size()` 返回 `total = 123`（前端呈现“暂无相关数据”却显示“共 123 条 / 13 页”），且命中超 `pageSize` 时未做分页切片一次性返回全量列表；④ 模糊查询无匹配员工返回空 `staffIds` 时 `:361` 退化返回全员 ZSet 数据而非空表 | **已裁定（D17 前端三方对齐兼容 + 后端缺陷备案，随 `T-0108` `c3d9f0a` 落地）**：前端 `monthAttendancePure.ts` / `useMonthAttendance.ts` 在双空筛选时省略 `staffName`/`orgName` 键对齐旧页恢复走后端原生 Redis ZSet 分页，仅填姓名时保留 `orgName: ""` 命中模糊分支并做超页安全切片与空列表 `total=0` 归零兜底；后端入参判空与模糊分页逻辑待服务端独立排期修复 |
 
+## `D29` 实机验收精修与体验二期备案（`T-0110` ～ `T-0115`，2026-12-02）
+
+| 新编号 | 所属范围 | 证据与现象 | 处置结论 |
+|---|---|---|---|
+| **LI-198** | 问题反馈与优化建议投递通道硬编码及邮件服务停用（`msg/feedBack`，关联 `BD-171`） | 后端 `D:\hf-project\oa\backend\src\main\java\com\hongfa\oa\app\modules\msg\controller\MsgController.java:151-176`（`POST /oa/msg/feedBack`）写死 `entId=10L`、`toUserId=1L` 与固定标题「小程序问题反馈」；普通 `POST /oa/msg/sendMsg` 受 `@RequiresPermissions("msg:sendMsg")` 与自发消息过滤限制无法作为全员通用兜底投递；`MailUtil` / `MailScheduled` 历史发信代码已注释停用 | **已备案（`D29` 2026-12-02 Owner 裁定暂缓）**：本轮纯前端六卡闭环严守零跨仓改后端底线，暂不改动 `MsgController` 与发信配置，预留 **`T-0116`** 待后续后端联动排期微改投递至 `syshfadmin` 账号及/或异步邮件通知 |
+
 
 
 
