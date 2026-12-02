@@ -12,11 +12,14 @@ export * from './composables/resolveFlowActions'
 export * from './composables/useFlowActionController'
 export * from './composables/useFlowFeedbackContext'
 export * from './composables/useFlowScrollspy'
+export * from './composables/useFlowLogs'
+export * from './composables/useFlowViewMode'
 
-// 公共纯函数工具导出（T-0104）
+// 公共纯函数工具导出（T-0104 / T-0112）
 export * from './utils/flowProgress'
 export * from './utils/fieldDisplayPure'
 export * from './utils/flowLogPure'
+export * from './utils/flowShellPure'
 export * from './utils/locateNextRequired'
 
 // 流程图模型、纯函数转换与画布导出（T-0008）
@@ -33,6 +36,8 @@ export { default as FlowSection } from './components/FlowSection.vue'
 export { default as FlowFieldGrid } from './components/FlowFieldGrid.vue'
 export { default as FlowActionBar } from './components/FlowActionBar.vue'
 export { default as FlowNavRail } from './components/FlowNavRail.vue'
+export { default as FlowRailLogCard } from './components/FlowRailLogCard.vue'
+export { default as FlowPrintLogSection } from './components/FlowPrintLogSection.vue'
 export { default as FlowInstructions } from './components/FlowInstructions.vue'
 export { default as FlowLogPanel } from './components/FlowLogPanel.vue'
 export { default as TaskLogDialog } from './components/TaskLogDialog.vue'

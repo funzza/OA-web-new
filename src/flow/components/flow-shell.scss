@@ -2,6 +2,7 @@
  * FlowShell 方向 ① 澄空视觉与阅读宽度护栏样式
  * 依据：opus-design-system-spec.md §3.2、§4.4、§5.5
  */
+@use './flow-shell-glance.scss';
 
 .flow-shell {
   min-width: 0;

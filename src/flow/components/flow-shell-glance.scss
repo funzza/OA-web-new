@@ -1,0 +1,300 @@
+/**
+ * 流程表单「速览模式（.flow-shell.is-glance）」高密度排版与右栏协同样式（T-0112 / D29 #6 #7）
+ * 约束：
+ * - 零硬编码色值，零 color-mix()，零 @container，零 :has()（兼容 360 极速模式）；
+ * - 全部子组件样式通过 :deep(...) 精准穿透，严禁在容器祖先引入 transform / filter / will-change（DEF-P3-004）。
+ */
+
+/* 右侧粘性堆叠栏（上 FlowNavRail + 下 FlowRailLogCard） */
+.form-rail-stack {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+
+  :deep(.form-rail) {
+    position: static;
+    top: auto;
+  }
+}
+
+/* 当右栏同时挂载审批日志时，自动收紧导航卡间距把视口让位给下方审批日志 */
+.form-rail-stack.has-rail-logs,
+.flow-shell.is-glance .form-rail-stack {
+  :deep(.form-rail .form-index) {
+    padding: 10px 10px;
+  }
+
+  :deep(.form-rail .progress-header) {
+    padding: 2px 2px 8px;
+  }
+
+  :deep(.form-rail .form-index-title.simple-title) {
+    padding: 0 4px 6px;
+    font-size: var(--font-size-caption);
+  }
+
+  :deep(.form-rail .step-link) {
+    padding: 5px 8px 5px 10px;
+    gap: 8px;
+    font-size: var(--font-size-mini);
+  }
+
+  :deep(.form-rail .step-link:not(:last-child)::after) {
+    left: 19px;
+    top: 24px;
+    height: 8px;
+  }
+
+  :deep(.form-rail .step-dot) {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+
+  :deep(.form-rail .form-index-note) {
+    padding: 8px 4px 0;
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+}
+
+/* ================= 速览模式（.flow-shell.is-glance）高密度排版 ================= */
+.flow-shell.is-glance {
+  padding-bottom: calc(82px + var(--oa-safe-area-bottom));
+
+  /* 1. 页头与页签紧凑化 */
+  .form-heading {
+    margin-bottom: 10px;
+    gap: 8px 14px;
+
+    h1 {
+      font-size: 20px;
+      line-height: 1.25;
+      gap: 8px;
+    }
+  }
+
+  .eyebrow {
+    display: none;
+  }
+
+  .status-badge {
+    height: 22px;
+    padding: 0 9px;
+  }
+
+  .flow-meta-strip-wrap {
+    margin-bottom: 8px;
+  }
+
+  :deep(.form-tabbar-row) {
+    margin-bottom: 12px;
+  }
+
+  :deep(.form-tabbar button) {
+    padding: 8px 2px 9px;
+    font-size: var(--font-size-caption);
+  }
+
+  /* 2. 章节瘦身 */
+  .form-section,
+  :deep(.form-section) {
+    padding: 12px 18px;
+  }
+
+  .section-heading,
+  :deep(.section-heading) {
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .section-number,
+  :deep(.section-number) {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+
+  .heading-content h2,
+  :deep(.heading-content h2) {
+    font-size: var(--font-size-small);
+    line-height: 1.3;
+  }
+
+  .heading-content p,
+  :deep(.heading-content p) {
+    display: none;
+  }
+
+  /* 3. 字段水平键值高密度网格（桌面默认 2 列，>=1440px 自动升 3 列） */
+  :deep(.field-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+  }
+
+  :deep(.field) {
+    display: grid;
+    grid-template-columns: 98px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 8px;
+    row-gap: 2px;
+
+    > label {
+      grid-column: 1;
+      min-height: 30px;
+      padding-top: 5px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 2px;
+      font-size: var(--font-size-mini);
+      line-height: 1.35;
+      color: var(--readonly-label);
+    }
+
+    > :not(label) {
+      grid-column: 2;
+      min-width: 0;
+    }
+  }
+
+  /* FlowShell 内置「您的意见」分节无 label，保持全宽展示 */
+  #section-opinion .field {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 只读态：隐藏「系统生成」噪音角标，弱化厚灰壳为瓷白细线/微底格 */
+  :deep(.field-readonly .readonly-label) {
+    display: none;
+  }
+
+  :deep(.field-readonly .readonly-value),
+  :deep(.field-readonly .ro-val) {
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--fill-extra-light);
+    border: 1px solid var(--line-soft);
+    font-size: var(--font-size-caption);
+    line-height: 1.45;
+  }
+
+  /* 编辑态手动切速览：紧凑水平控件不破版 */
+  :deep(.field .el-input__wrapper),
+  :deep(.field .el-select__wrapper) {
+    min-height: 30px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+    font-size: var(--font-size-caption);
+  }
+
+  :deep(.field .el-input__inner) {
+    height: 28px;
+    line-height: 28px;
+    font-size: var(--font-size-caption);
+  }
+
+  :deep(.field .el-textarea__inner) {
+    padding: 5px 10px;
+    font-size: var(--font-size-caption);
+    line-height: 1.45;
+  }
+
+  :deep(.field .el-input-group__append) {
+    padding: 0 8px;
+    font-size: var(--font-size-mini);
+  }
+
+  /* 兼容少量基于 el-form-item 的流程表单 */
+  :deep(.leave-form .el-form-item) {
+    margin-bottom: 8px;
+  }
+
+  /* 附件列表收紧为单行紧凑条 */
+  :deep(.oa-attachment-container .attachment-area) {
+    padding: 8px 12px;
+    gap: 8px;
+    border-radius: var(--radius-button);
+  }
+
+  :deep(.oa-attachment-container .attachment-copy p) {
+    display: none;
+  }
+
+  :deep(.oa-attachment-container .attachment-list-wrapper) {
+    margin-top: 6px;
+  }
+
+  :deep(.oa-attachment-container .attachment-list li) {
+    padding: 4px 8px;
+    font-size: var(--font-size-caption);
+  }
+
+  /* 明细表格适度收紧行高 */
+  :deep(.leave-form .el-table) {
+    font-size: var(--font-size-caption);
+  }
+
+  :deep(.leave-form .el-table th.el-table__cell),
+  :deep(.leave-form .el-table td.el-table__cell) {
+    padding: 5px 0;
+  }
+
+  /* 填表说明区紧凑化 */
+  :deep(.form-instructions) {
+    padding: 10px 18px;
+  }
+}
+
+/* 桌面宽屏 >= 1440px：速览态双列自动提升为 3 列网格（.field-wide 仍跨满整行） */
+@media (min-width: 1440px) {
+  .flow-shell.is-glance {
+    :deep(.field-grid) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px 14px;
+    }
+  }
+}
+
+@media (max-width: 1080px) {
+  .form-rail-stack {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .flow-shell.is-glance {
+    .form-section,
+    :deep(.form-section) {
+      padding: 12px 14px;
+    }
+
+    :deep(.field-grid) {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .flow-shell.is-glance {
+    :deep(.field) {
+      grid-template-columns: 1fr;
+      row-gap: 4px;
+
+      > label {
+        min-height: 0;
+        padding-top: 0;
+      }
+
+      > :not(label) {
+        grid-column: 1;
+      }
+    }
+  }
+}

@@ -228,9 +228,10 @@ function handleLocateNextRequired(): void {
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .form-actionbar {
-    background: var(--form-actionbar-bg);
-    backdrop-filter: blur(16px) saturate(1.5);
-    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    background: var(--glass-shell-bg);
+    border-top-color: var(--glass-shell-border);
+    backdrop-filter: var(--glass-blur-shell);
+    -webkit-backdrop-filter: var(--glass-blur-shell);
   }
 }
 

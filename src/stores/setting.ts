@@ -50,6 +50,28 @@ function normalizeThemeName(value: unknown): ThemePresetId {
   return isThemePreset(trimmed) ? trimmed : DEFAULT_THEME
 }
 
+/** 流程表单阅读密度模式：standard 标准模式 | glance 速览模式（T-0112 / D29 #6 拍板 4A） */
+export type FlowViewMode = 'standard' | 'glance'
+
+/** 流程表单双场景：edit 填报态 | review 审阅态 */
+export type FlowViewScene = 'edit' | 'review'
+
+export const FLOW_VIEW_MODE_EDIT_KEY = 'flowViewModeEdit' as const
+export const FLOW_VIEW_MODE_REVIEW_KEY = 'flowViewModeReview' as const
+export const DEFAULT_FLOW_VIEW_MODE_EDIT: FlowViewMode = 'standard'
+export const DEFAULT_FLOW_VIEW_MODE_REVIEW: FlowViewMode = 'glance'
+
+/** 类型守卫：判定值是否为合法的流程视图密度模式 */
+export function isFlowViewMode(value: unknown): value is FlowViewMode {
+  return value === 'standard' || value === 'glance'
+}
+
+export function normalizeFlowViewMode(value: unknown, fallback: FlowViewMode): FlowViewMode {
+  if (typeof value !== 'string') return fallback
+  const trimmed = value.trim()
+  return isFlowViewMode(trimmed) ? trimmed : fallback
+}
+
 /** 同步主题属性至 <html>（document.documentElement.dataset.theme），与 :root:root 特异度对齐 */
 function applyThemeToDocument(themeName: ThemePresetId): void {
   if (typeof document === 'undefined') return
@@ -62,6 +84,18 @@ export const useSettingStore = defineStore('setting', () => {
   const sidebarCollapsed = ref<boolean>(swStorage.get<boolean>('sidebarCollapsed') ?? false)
   const theme = ref<ThemePresetId>(normalizeThemeName(swStorage.get<string>('theme')))
   const isDark = computed<boolean>(() => theme.value === DARK_THEME)
+  const flowViewModeEdit = ref<FlowViewMode>(
+    normalizeFlowViewMode(
+      swStorage.get<string>(FLOW_VIEW_MODE_EDIT_KEY),
+      DEFAULT_FLOW_VIEW_MODE_EDIT
+    )
+  )
+  const flowViewModeReview = ref<FlowViewMode>(
+    normalizeFlowViewMode(
+      swStorage.get<string>(FLOW_VIEW_MODE_REVIEW_KEY),
+      DEFAULT_FLOW_VIEW_MODE_REVIEW
+    )
+  )
 
   applyThemeToDocument(theme.value)
 
@@ -106,6 +140,23 @@ export const useSettingStore = defineStore('setting', () => {
     return next
   }
 
+  function getFlowViewMode(scene: FlowViewScene): FlowViewMode {
+    return scene === 'edit' ? flowViewModeEdit.value : flowViewModeReview.value
+  }
+
+  function setFlowViewMode(scene: FlowViewScene, next: FlowViewMode | string): FlowViewMode {
+    if (scene === 'edit') {
+      const normalized = normalizeFlowViewMode(next, DEFAULT_FLOW_VIEW_MODE_EDIT)
+      flowViewModeEdit.value = normalized
+      swStorage.set(FLOW_VIEW_MODE_EDIT_KEY, normalized)
+      return normalized
+    }
+    const normalized = normalizeFlowViewMode(next, DEFAULT_FLOW_VIEW_MODE_REVIEW)
+    flowViewModeReview.value = normalized
+    swStorage.set(FLOW_VIEW_MODE_REVIEW_KEY, normalized)
+    return normalized
+  }
+
   /**
    * 登出/切岗时重置内存偏好态与 DOM 主题属性（SEC-032）：
    * 仅复位内存 ref 与 documentElement.dataset.theme，不主动写 localStorage，
@@ -117,6 +168,8 @@ export const useSettingStore = defineStore('setting', () => {
     msgWinAllowed.value = true
     sidebarCollapsed.value = false
     theme.value = DEFAULT_THEME
+    flowViewModeEdit.value = DEFAULT_FLOW_VIEW_MODE_EDIT
+    flowViewModeReview.value = DEFAULT_FLOW_VIEW_MODE_REVIEW
   }
 
   return {
@@ -125,6 +178,8 @@ export const useSettingStore = defineStore('setting', () => {
     sidebarCollapsed,
     theme,
     isDark,
+    flowViewModeEdit,
+    flowViewModeReview,
     setVoice,
     toggleVoice,
     setMsgWin,
@@ -133,6 +188,8 @@ export const useSettingStore = defineStore('setting', () => {
     toggleSidebarCollapsed,
     setTheme,
     toggleTheme,
+    getFlowViewMode,
+    setFlowViewMode,
     resetToDefault
   }
 })

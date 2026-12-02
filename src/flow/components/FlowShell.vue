@@ -1,11 +1,10 @@
 <script setup lang="ts">
 /**
- * 流程表单统一三页签外壳容器（T-0104 / D28 标杆升级）
+ * 流程表单统一三页签外壳容器（T-0104 / T-0112 升级）
  * 职责：
- * - 标题区 + 紧凑单行元信息头条（#meta-strip / metaItems）+ 三页签滑动指示条；
- * - 右侧必填计数导航与 Scrollspy 联动、吸底玻璃操作栏（定位下一项必填 + 按钮主次安全隔离）；
- * - 撤除桌面端页头重复反馈按钮，自动通过 oa:flow-context-change 向顶栏全局反馈胶囊上报上下文，
- *   H5 窄屏在操作区保留轻量反馈入口经 oa:open-feedback 唤起全局弹窗。
+ * - 标题区 + 紧凑单行元信息头条 + 三页签与「速览 / 标准」双场景独立偏好切换（4A）；
+ * - 单次共享流程日志源（useFlowLogs）：供给右栏审批日志卡、页签 3 完整日志、底部打印审批表；
+ * - 右侧必填计数导航与 Scrollspy 联动、吸底玻璃操作栏及自动顶栏反馈上下文上报。
  */
 
 import { computed, getCurrentInstance, provide, ref, watch } from 'vue'
@@ -13,6 +12,8 @@ import FlowActionBar from './FlowActionBar.vue'
 import FlowLogPanel from './FlowLogPanel.vue'
 import FlowMetaStrip from './FlowMetaStrip.vue'
 import FlowNavRail from './FlowNavRail.vue'
+import FlowPrintLogSection from './FlowPrintLogSection.vue'
+import FlowRailLogCard from './FlowRailLogCard.vue'
 import FlowTabBar from './FlowTabBar.vue'
 import FlowInstructions from './FlowInstructions.vue'
 import BackDirectDialog from './BackDirectDialog.vue'
@@ -22,6 +23,14 @@ import WfInstShow from './WfInstShow.vue'
 import WfModShow from './WfModShow.vue'
 import { FLOW_READONLY_KEY } from './flowReadonlyContext'
 import { useFlowFeedbackContext } from '../composables/useFlowFeedbackContext'
+import { useFlowLogs } from '../composables/useFlowLogs'
+import { useFlowViewMode } from '../composables/useFlowViewMode'
+import {
+  DEFAULT_FLOW_ACTIONS,
+  buildFlowSectionsWithOpinion,
+  computeFlowMobileProgress,
+  scrollToFlowSection
+} from '../utils/flowShellPure'
 import type {
   FlowActionVisibility,
   FlowMetaStripItem,
@@ -138,6 +147,9 @@ function setTab(tab: number): void {
 
 const activeSectionId = ref(props.sections[0]?.id || '')
 const statusBadgeText = computed(() => props.state?.statusBadgeText || '查看中')
+const isProcessingBadge = computed(
+  () => statusBadgeText.value === '待办理' || statusBadgeText.value === '审批中'
+)
 
 const { openGlobalFeedback } = useFlowFeedbackContext(() => ({
   title: props.title,
@@ -148,88 +160,47 @@ const { openGlobalFeedback } = useFlowFeedbackContext(() => ({
   nodeName: props.currentNodeName || props.state?.statusBadgeText
 }))
 
-const isProcessingBadge = computed(() => {
-  const text = statusBadgeText.value
-  return text === '待办理' || text === '审批中'
-})
-
-const showOpinionBox = computed(() => Boolean(props.state?.showOpinionBox))
-
-const opinionSectionNumber = computed(() => {
-  const count = (props.sections?.length || 0) + 1
-  return String(count).padStart(2, '0')
-})
-
-const allSections = computed<FlowSectionItem[]>(() => {
-  const base = props.sections ? [...props.sections] : []
-  if (showOpinionBox.value) {
-    base.push({
-      id: 'section-opinion',
-      number: opinionSectionNumber.value,
-      title: '您的意见'
-    })
-  }
-  return base
-})
+/** 单次共享流程日志源：同时供给右栏审批日志卡、页签 3 与打印审批表 */
+const flowLogs = useFlowLogs(() => props.procInstId)
+const hasRailLogs = computed(() => flowLogs.hasValidProcInstId.value)
 
 /** 非编辑态（isFormEdit === false）统一切换为清爽的「章节导航」模式，不展示假填写进度 */
 const isReadonlyMode = computed(() => props.state?.isFormEdit === false)
 provide(FLOW_READONLY_KEY, isReadonlyMode)
 
+/** 4A 双场景独立记忆：填报态默认标准模式，审阅态默认速览模式 */
+const { viewMode, isGlance, setViewMode } = useFlowViewMode(() => props.state?.isFormEdit)
+
+const showOpinionBox = computed(() => Boolean(props.state?.showOpinionBox))
+const sectionMeta = computed(() =>
+  buildFlowSectionsWithOpinion(props.sections, showOpinionBox.value)
+)
+const allSections = computed(() => sectionMeta.value.allSections)
+const opinionSectionNumber = computed(() => sectionMeta.value.opinionSectionNumber)
+
 const effectiveSectionStatus = computed<FlowSectionStatusMap | undefined>(() =>
   isReadonlyMode.value ? undefined : props.sectionStatus
 )
-
 const effectivePendingCounts = computed<FlowSectionPendingMap | undefined>(() =>
   isReadonlyMode.value ? undefined : props.sectionPendingCounts
 )
 
-const mobileProgress = computed<{ label: string; percent: number } | null>(() => {
-  if (isReadonlyMode.value) return null
-  if (
-    typeof props.totalRequired === 'number' &&
-    Number.isFinite(props.totalRequired) &&
-    props.totalRequired > 0
-  ) {
-    const total = Math.floor(props.totalRequired)
-    const filled = Math.min(
-      total,
-      Math.max(0, typeof props.filledRequired === 'number' ? Math.floor(props.filledRequired) : 0)
-    )
-    return { label: `${filled} / ${total} 必填`, percent: Math.round((filled / total) * 100) }
-  }
-  const statusMap = effectiveSectionStatus.value
-  if (!statusMap || allSections.value.length === 0) return null
-  const tracked = allSections.value.filter((sec) => {
-    const st = statusMap[sec.id]
-    return st === 'done' || st === 'todo'
+const mobileProgress = computed(() =>
+  computeFlowMobileProgress({
+    isReadonlyMode: isReadonlyMode.value,
+    filledRequired: props.filledRequired,
+    totalRequired: props.totalRequired,
+    sectionStatus: effectiveSectionStatus.value,
+    allSections: allSections.value
   })
-  if (tracked.length === 0) return null
-  const doneCount = tracked.filter((sec) => statusMap[sec.id] === 'done').length
-  return {
-    label: `${doneCount} / ${tracked.length} 必填`,
-    percent: Math.round((doneCount / tracked.length) * 100)
-  }
-})
+)
 
 const opinionModel = computed({
   get: () => props.opinion,
   set: (val: string) => emit('update:opinion', val)
 })
 
-const resolvedActions = computed<FlowActionVisibility>(() => {
-  return (
-    props.actions ?? {
-      showSave: false,
-      showSubmit: false,
-      showFinishProc: false,
-      showBackDirect: false,
-      showRecall: false,
-      showCancel: false,
-      showPrint: false
-    }
-  )
-})
+const resolvedActions = computed<FlowActionVisibility>(() => props.actions ?? DEFAULT_FLOW_ACTIONS)
 
 const locateNextRequiredListener = computed<(() => void) | undefined>(() => {
   const vnodeProps = instance?.vnode.props
@@ -243,21 +214,19 @@ const locateNextRequiredListener = computed<(() => void) | undefined>(() => {
 
 function scrollToSection(id: string): void {
   activeSectionId.value = id
-  if (typeof document !== 'undefined') {
-    const el = document.getElementById(id)
-    if (el) {
-      const reduced =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
-    }
-  }
+  scrollToFlowSection(id)
 }
+
+defineExpose({
+  viewMode,
+  isGlance,
+  setViewMode,
+  refreshLogs: flowLogs.refresh
+})
 </script>
 
 <template>
-  <div class="flow-shell">
+  <div class="flow-shell" :class="{ 'is-glance': isGlance }">
     <!-- 页头标题与状态徽标 -->
     <div class="form-heading">
       <div class="heading-left">
@@ -285,12 +254,16 @@ function scrollToSection(id: string): void {
       </slot>
     </div>
 
-    <!-- 三页签切换栏（带通用滑动指示条） -->
-    <FlowTabBar :active-tab="innerSwitchType" @select="setTab" />
+    <!-- 三页签切换栏 + 右侧 [速览 | 标准] 切换胶囊 -->
+    <FlowTabBar
+      :active-tab="innerSwitchType"
+      :view-mode="viewMode"
+      @select="setTab"
+      @update:view-mode="setViewMode"
+    />
 
     <!-- 页签 1: 流程表单 -->
     <div v-show="innerSwitchType === 1" class="form-tabpanel">
-      <!-- 小桌面 / 平板 / H5 顶部紧凑进度条（友好「已填 / 总必填」） -->
       <div v-if="mobileProgress !== null" class="card form-mobile-progress no-print">
         <span class="mobile-progress-label">填写进度</span>
         <div class="mobile-progress-track">
@@ -330,20 +303,36 @@ function scrollToSection(id: string): void {
           <FlowInstructions v-if="$slots.instructions">
             <slot name="instructions" />
           </FlowInstructions>
+
+          <!-- 打印专用底部审批记录表（屏幕态隐藏，@media print 展示） -->
+          <FlowPrintLogSection :logs="flowLogs.sortedLogs.value" />
         </div>
 
-        <!-- 右侧粘性填写导航（<= 1080px 自动隐藏；只读态自动退化为章节导航） -->
-        <FlowNavRail
-          :sections="allSections"
-          :active-id="activeSectionId"
-          :section-status="effectiveSectionStatus"
-          :section-pending-counts="effectivePendingCounts"
-          :filled-required="props.filledRequired"
-          :total-required="props.totalRequired"
-          :readonly="isReadonlyMode"
-          @select="scrollToSection"
-          @active-change="(id) => (activeSectionId = id)"
-        />
+        <!-- 右侧粘性栏：上章节导航 + 下内嵌审批日志（新建草稿无 procInstId 不渲染日志卡） -->
+        <div
+          v-if="allSections.length > 0 || hasRailLogs"
+          class="form-rail-stack no-print"
+          :class="{ 'has-rail-logs': hasRailLogs }"
+        >
+          <FlowNavRail
+            :sections="allSections"
+            :active-id="activeSectionId"
+            :section-status="effectiveSectionStatus"
+            :section-pending-counts="effectivePendingCounts"
+            :filled-required="props.filledRequired"
+            :total-required="props.totalRequired"
+            :readonly="isReadonlyMode"
+            @select="scrollToSection"
+            @active-change="(id) => (activeSectionId = id)"
+          />
+          <FlowRailLogCard
+            v-if="hasRailLogs"
+            :logs="flowLogs.sortedLogs.value"
+            :loading="flowLogs.loading.value"
+            :total="flowLogs.total.value"
+            @open-full-logs="setTab(3)"
+          />
+        </div>
       </div>
     </div>
 
@@ -382,7 +371,7 @@ function scrollToSection(id: string): void {
       </slot>
     </div>
 
-    <!-- 页签 3: 流程日志 -->
+    <!-- 页签 3: 流程日志（自动消费 FlowShell 共享日志源，零重复请求） -->
     <div v-show="innerSwitchType === 3" class="card process-panel">
       <h2>流程日志</h2>
       <slot name="logs">
@@ -416,7 +405,7 @@ function scrollToSection(id: string): void {
       </template>
     </FlowActionBar>
 
-    <!-- 流程回退公共弹窗 -->
+    <!-- 流程三大公共弹窗 -->
     <BackDirectDialog
       :model-value="props.showBackDialog ?? false"
       :task-id="props.taskId"
@@ -424,16 +413,12 @@ function scrollToSection(id: string): void {
       @success="emit('backSuccess')"
       @cancel="emit('update:showBackDialog', false)"
     />
-
-    <!-- 选下一环节处理人公共弹窗 -->
     <SelDealManDialog
       :model-value="props.showSelDealManDialog ?? false"
       @update:model-value="(val) => emit('update:showSelDealManDialog', val)"
       @confirm="(staff) => emit('confirmDealMan', staff)"
       @cancel="emit('cancelDealMan')"
     />
-
-    <!-- 关联流程公共弹窗 -->
     <RelaProcDialog
       :model-value="props.showRelaProcDialog ?? false"
       :bid-id="props.bidId"

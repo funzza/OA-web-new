@@ -314,12 +314,14 @@ describe('T-0104 流程公共框架体验标杆升级', () => {
       expect(bubbles).toHaveLength(1)
       expect(bubbles[0].text()).toBe('同意按预算执行')
 
-      // 姓名首字头像 + 悬浮提示含接收时间与耗时
+      // 姓名首字头像 + 内联流转耗时 + bottom-start 接收时间轻提示（移除重复原生 title，T-0112）
       expect(items[0].find('.operator-avatar').text()).toBe('张')
-      expect(items[0].find('.timeline-row-meta').attributes('title')).toContain(
-        '接收时间：2026-10-13 09:00:00'
-      )
-      expect(items[0].find('.timeline-row-meta').attributes('title')).toContain('耗时：5分钟')
+      expect(items[0].find('.timeline-row-meta').attributes('title')).toBeUndefined()
+      expect(items[0].find('.deal-duration').text()).toBe('耗时 5分钟')
+      const tooltips = wrapper.findAllComponents({ name: 'ElTooltip' })
+      expect(tooltips[0].props('placement')).toBe('bottom-start')
+      expect(tooltips[0].props('showAfter')).toBe(350)
+      expect(tooltips[0].props('content')).toBe('接收时间：2026-10-13 09:00:00')
 
       // 流转概要展示
       expect(wrapper.find('.log-summary-card').text()).toContain('流转概要')

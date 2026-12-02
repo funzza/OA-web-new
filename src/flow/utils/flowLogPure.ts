@@ -23,6 +23,23 @@ function isBlank(val: unknown): boolean {
   return val === undefined || val === null || String(val).trim() === ''
 }
 
+/**
+ * 校验流程实例 ID 是否有效（防御后端 Jackson2Object null -> "" / '0' / 0 / NaN 陷阱）
+ */
+export function isValidProcInstId(pid: number | string | null | undefined): boolean {
+  if (pid === undefined || pid === null) return false
+  const text = String(pid).trim()
+  if (text === '') return false
+  const numeric = Number(text)
+  return Number.isFinite(numeric) && numeric > 0
+}
+
+/** 归一化流程实例 ID 为去空白字符串，便于共享源身份比对 */
+export function normalizeProcInstId(pid: number | string | null | undefined): string {
+  if (pid === undefined || pid === null) return ''
+  return String(pid).trim()
+}
+
 function parseTimestamp(raw?: string | null): number | null {
   if (isBlank(raw)) return null
   const normalized = String(raw).trim().replace(/-/g, '/')
@@ -172,7 +189,45 @@ export function buildFlowLogSummary(
   }
 }
 
-/** 构造单节点悬浮提示文本（承载接收时间与耗时，避免挤压时间轴主视觉） */
+/** 统一解析日志节点展示状态文案（兼顾时间轴、右栏日志卡与打印审批表） */
+export function resolveLogStatusText(
+  item: FlowTaskLogItem,
+  variant: TimelineNodeVariant = classifyLogNodeVariant(item)
+): string {
+  const actionName = String(item.actionName ?? '').trim()
+  if (actionName) return actionName
+  if (variant === 'pending') return '待办理'
+  if (variant === 'returned') return '已退回'
+  if (variant === 'recalled') return '已撤回'
+  return '已完成'
+}
+
+/** 提取日志流转耗时文本（供时间轴免悬停内联展示，防御空串/null） */
+export function formatLogUseTime(item: FlowTaskLogItem): string {
+  return isBlank(item.useTime) ? '' : String(item.useTime).trim()
+}
+
+/** 构造接收时间轻提示文案（供 bottom-start Tooltip 展示，避免与内联耗时重复） */
+export function formatLogReceiveTooltip(item: FlowTaskLogItem): string {
+  if (isBlank(item.createTime)) return ''
+  return `接收时间：${String(item.createTime).trim()}`
+}
+
+/**
+ * 精简审批时间（供右栏紧凑审批日志卡展示）：
+ * 标准 "YYYY-MM-DD HH:mm:ss" / "YYYY-MM-DD HH:mm" 压缩为 "MM-DD HH:mm"，其余格式原样保留。
+ */
+export function formatCompactLogTime(raw?: string | null): string {
+  if (isBlank(raw)) return '—'
+  const text = String(raw).trim()
+  const match = text.match(/^\d{4}-(\d{2}-\d{2})\s+(\d{2}:\d{2})(?::\d{2})?$/)
+  if (match) {
+    return `${match[1]} ${match[2]}`
+  }
+  return text
+}
+
+/** 构造单节点悬浮提示文本（承载接收时间与耗时，保留兼容导出） */
 export function formatLogTooltip(item: FlowTaskLogItem): string {
   const segments: string[] = []
   if (!isBlank(item.createTime)) {

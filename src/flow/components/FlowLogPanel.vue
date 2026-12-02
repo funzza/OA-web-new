@@ -1,22 +1,27 @@
 <script setup lang="ts">
 /**
- * 流程审批日志面板（T-0104 / D28 升级：竖向审批时间轴 + 流转概要 + 表格轻切换）
- * - 默认按时间正序展示竖向审批时间轴；
- * - 意见为空、全空白或字面 "无" 时整块隐藏灰底意见气泡；
- * - 总记录数 <= pageSize 时自动隐藏分页栏；
- * - 保留「时间轴 / 表格」轻切换按钮，确保复杂排障零信息损失。
+ * 流程审批日志面板（T-0104 / T-0112 升级：共享日志源复用 + Tooltip 防遮挡 + 内联耗时）
+ * - 在 FlowShell 内挂载时优先消费上层 useFlowLogs 单次共享首页数据（pageSize=50），根绝重复请求；
+ *   用户主动翻页或切换每页条数时仍按需分页拉取；
+ * - 脱离 FlowShell 独立挂载时保持原有自主 loadData()（默认 pageSize=10）100% 兼容；
+ * - 移除重复原生 :title，耗时直接内联展示，接收时间以 bottom-start + show-after=350 轻提示呈现。
  */
 
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import OaTable from '@/components/table/OaTable.vue'
 import { ensureArray } from '@/core/utils/safeArray'
 import { pageProcTaskLogApi, type FlowTaskLogItem } from '@/api/flow/inst'
+import { FLOW_LOGS_CONTEXT_KEY, type FlowLogsContext } from '../composables/useFlowLogs'
 import {
   buildFlowLogSummary,
   classifyLogNodeVariant,
-  formatLogTooltip,
+  formatLogReceiveTooltip,
+  formatLogUseTime,
   getAvatarInitial,
+  isValidProcInstId,
   normalizeLogSuggest,
+  normalizeProcInstId,
+  resolveLogStatusText,
   sortLogsChronologically,
   type TimelineNodeVariant
 } from '../utils/flowLogPure'
@@ -26,20 +31,48 @@ type LogViewMode = 'timeline' | 'table'
 const props = withDefaults(
   defineProps<{
     procInstId?: number | string | null
+    /** 可选显式传入上层共享日志源；不传时自动尝试 inject FlowShell 注入的共享源 */
+    sharedLogs?: FlowLogsContext | null
   }>(),
   {
-    procInstId: undefined
+    procInstId: undefined,
+    sharedLogs: undefined
   }
 )
 
-const loading = ref(false)
-const list = ref<FlowTaskLogItem[]>([])
-const total = ref(0)
+const injectedLogs = inject(FLOW_LOGS_CONTEXT_KEY, null)
+
+const activeSharedLogs = computed<FlowLogsContext | null>(() => {
+  const source = props.sharedLogs ?? injectedLogs
+  if (!source) return null
+  return normalizeProcInstId(props.procInstId) === source.procInstKey.value ? source : null
+})
+
+const localLoading = ref(false)
+const localList = ref<FlowTaskLogItem[]>([])
+const localTotal = ref(0)
 const pageNo = ref(1)
-const pageSize = ref(10)
+const pageSize = ref(activeSharedLogs.value ? activeSharedLogs.value.sharedPageSize : 10)
+const usingCustomPagination = ref(false)
 const viewMode = ref<LogViewMode>('timeline')
 /** 缓存第 1 页首条流程日志，确保翻至第 2+ 页时流转概要发起人与总耗时起点不跳变 */
 const firstPageAnchorLog = ref<FlowTaskLogItem | null>(null)
+
+const isUsingSharedSource = computed(
+  () => activeSharedLogs.value !== null && !usingCustomPagination.value
+)
+
+const loading = computed(() =>
+  isUsingSharedSource.value ? activeSharedLogs.value!.loading.value : localLoading.value
+)
+
+const list = computed<FlowTaskLogItem[]>(() =>
+  isUsingSharedSource.value ? activeSharedLogs.value!.list.value : localList.value
+)
+
+const total = computed<number>(() =>
+  isUsingSharedSource.value ? activeSharedLogs.value!.total.value : localTotal.value
+)
 
 interface TimelineViewItem {
   key: string
@@ -50,25 +83,20 @@ interface TimelineViewItem {
   userName: string
   avatarInitial: string
   dealTime: string
-  tooltipText: string
+  useTimeText: string
+  receiveTooltip: string
   suggestText: string | null
 }
 
-const sortedLogs = computed<FlowTaskLogItem[]>(() => sortLogsChronologically(list.value))
+const sortedLogs = computed<FlowTaskLogItem[]>(() =>
+  isUsingSharedSource.value
+    ? activeSharedLogs.value!.sortedLogs.value
+    : sortLogsChronologically(localList.value)
+)
 
 const timelineItems = computed<TimelineViewItem[]>(() =>
   sortedLogs.value.map((item, idx) => {
     const variant = classifyLogNodeVariant(item)
-    const actionName = String(item.actionName ?? '').trim()
-    const statusText =
-      actionName ||
-      (variant === 'pending'
-        ? '待办理'
-        : variant === 'returned'
-          ? '已退回'
-          : variant === 'recalled'
-            ? '已撤回'
-            : '已完成')
     const dealTime =
       String(item.dealTime ?? '').trim() || String(item.createTime ?? '').trim() || '—'
     return {
@@ -76,73 +104,109 @@ const timelineItems = computed<TimelineViewItem[]>(() =>
       raw: item,
       variant,
       actName: String(item.actName ?? '').trim() || '审批节点',
-      statusText,
+      statusText: resolveLogStatusText(item, variant),
       userName: String(item.dealUserName ?? '').trim() || '系统',
       avatarInitial: getAvatarInitial(item.dealUserName),
       dealTime,
-      tooltipText: formatLogTooltip(item),
+      useTimeText: formatLogUseTime(item),
+      receiveTooltip: formatLogReceiveTooltip(item),
       suggestText: normalizeLogSuggest(item.suggest)
     }
   })
 )
 
-const summary = computed(() =>
-  buildFlowLogSummary(sortedLogs.value, pageNo.value > 1 ? firstPageAnchorLog.value : null)
-)
+const summary = computed(() => {
+  const anchor =
+    pageNo.value > 1
+      ? (firstPageAnchorLog.value ?? activeSharedLogs.value?.firstPageAnchorLog.value ?? null)
+      : null
+  return buildFlowLogSummary(sortedLogs.value, anchor)
+})
+
 const showPagination = computed(() => total.value > pageSize.value)
 
-async function loadData(): Promise<void> {
+async function fetchStandalone(): Promise<void> {
   const pid = props.procInstId
-  if (pid === undefined || pid === null || String(pid).trim() === '' || Number(pid) <= 0) {
-    list.value = []
-    total.value = 0
+  if (!isValidProcInstId(pid)) {
+    localList.value = []
+    localTotal.value = 0
     firstPageAnchorLog.value = null
     return
   }
 
-  loading.value = true
+  localLoading.value = true
   try {
     const res = await pageProcTaskLogApi({
-      procInstId: pid,
+      procInstId: pid!,
       pageNo: pageNo.value,
       pageSize: pageSize.value
     })
     const rows = ensureArray<FlowTaskLogItem>(res?.list)
-    list.value = rows
-    total.value = res?.total ?? 0
+    localList.value = rows
+    localTotal.value = res?.total ?? 0
     if (pageNo.value === 1) {
       firstPageAnchorLog.value = sortLogsChronologically(rows)[0] ?? null
     }
   } catch {
-    list.value = []
-    total.value = 0
+    localList.value = []
+    localTotal.value = 0
   } finally {
-    loading.value = false
+    localLoading.value = false
   }
+}
+
+async function loadData(): Promise<void> {
+  if (isUsingSharedSource.value) {
+    await activeSharedLogs.value!.refresh()
+    return
+  }
+  await fetchStandalone()
+}
+
+function syncPaginationModeAndLoad(): void {
+  const shared = activeSharedLogs.value
+  if (shared && pageNo.value === 1 && pageSize.value === shared.sharedPageSize) {
+    usingCustomPagination.value = false
+    return
+  }
+  if (shared && !firstPageAnchorLog.value) {
+    firstPageAnchorLog.value = shared.firstPageAnchorLog.value
+  }
+  usingCustomPagination.value = true
+  void fetchStandalone()
 }
 
 function handlePageChange(nextPage: number): void {
   pageNo.value = nextPage
-  loadData()
+  syncPaginationModeAndLoad()
 }
 
 function handleSizeChange(nextSize: number): void {
   pageSize.value = nextSize
   pageNo.value = 1
-  loadData()
+  syncPaginationModeAndLoad()
 }
 
 watch(
   () => props.procInstId,
   () => {
     pageNo.value = 1
+    usingCustomPagination.value = false
     firstPageAnchorLog.value = null
-    loadData()
+    if (activeSharedLogs.value) {
+      pageSize.value = activeSharedLogs.value.sharedPageSize
+      return
+    }
+    void fetchStandalone()
   }
 )
 
 onMounted(() => {
-  loadData()
+  if (activeSharedLogs.value) {
+    pageSize.value = activeSharedLogs.value.sharedPageSize
+    return
+  }
+  void fetchStandalone()
 })
 
 defineExpose({
@@ -221,15 +285,20 @@ defineExpose({
               </div>
 
               <el-tooltip
-                :content="item.tooltipText"
-                :disabled="!item.tooltipText"
-                placement="top-start"
+                :content="item.receiveTooltip"
+                :disabled="!item.receiveTooltip"
+                placement="bottom-start"
+                :show-after="350"
               >
-                <div class="timeline-row-meta" :title="item.tooltipText || undefined">
+                <div class="timeline-row-meta">
                   <span class="operator-avatar" aria-hidden="true">{{ item.avatarInitial }}</span>
                   <span class="operator-name">{{ item.userName }}</span>
                   <span class="meta-dot" aria-hidden="true">·</span>
                   <time class="deal-time oa-num">{{ item.dealTime }}</time>
+                  <template v-if="item.useTimeText">
+                    <span class="meta-dot" aria-hidden="true">·</span>
+                    <span class="deal-duration oa-num">耗时 {{ item.useTimeText }}</span>
+                  </template>
                 </div>
               </el-tooltip>
 
@@ -287,7 +356,7 @@ defineExpose({
       :loading="loading"
       :show-pagination="showPagination"
       empty-text="暂无流程日志"
-      @pagination-change="loadData"
+      @pagination-change="syncPaginationModeAndLoad"
     >
       <el-table-column prop="actName" label="活动节点" min-width="140" />
       <el-table-column prop="dealUserName" label="操作人" min-width="110" />

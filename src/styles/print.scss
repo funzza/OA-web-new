@@ -1,9 +1,73 @@
 /**
- * 打印样式令牌与重置
- * 参考样板 styles.css:21、D14 及 opus-design-system-spec.md §7 规范
+ * 全站统一 A4 一页精简打印样式（T-0112 / D29 #9）
+ * 依据：D14、opus-design-system-spec.md §7 与 D29 #9 规范
+ * 约束：
+ * 1. 声明 @page A4 竖向窄边距，星夜深色模式打印强制覆写为纯白纸底 + 高对比墨黑字 + 细灰格线（零硬编码色值）；
+ * 2. 跨页签打印保真：无论停留在表单 / 流程图 / 流程日志哪个页签，均强制打出「主表单 + 底部精简审批日志表」；
+ * 3. 彻底移除 .form-section { break-inside: avoid } 消灭首屏 60% 大空白，仅锁定标题与表头不孤悬；
+ * 4. 清除全部编辑态打印噪音，表单区转为 11.5px 公文审批单合并细线紧凑网格。
  */
 
+@page {
+  size: A4 portrait;
+  margin: 10mm 12mm;
+}
+
 @media print {
+  /* 亮色与基础打印表面归白，避免浅冷底色浪费墨粉 */
+  :root {
+    color-scheme: light;
+    --bg: var(--on-primary);
+    --card: var(--on-primary);
+    --bg-overlay: var(--on-primary);
+    --fill-blank: var(--on-primary);
+    --input-readonly-bg: var(--on-primary);
+  }
+
+  /* 星夜深色模式打印时，无循环覆写全部语义令牌为纯白纸底 + 墨黑文字 + 清晰细灰格线（全量引用 tokens.scss 已定义令牌） */
+  html[data-theme='dark']:root {
+    color-scheme: light;
+    --bg: var(--on-primary);
+    --card: var(--on-primary);
+    --bg-overlay: var(--on-primary);
+    --fill-blank: var(--on-primary);
+    --input-readonly-bg: var(--on-primary);
+    --surface-2: var(--toast-text);
+    --fill-light: var(--toast-text);
+    --fill-lighter: var(--toast-text);
+    --fill-extra-light: var(--on-primary);
+    --table-header-bg: var(--toast-text);
+    --text: var(--art-road);
+    --text-2: var(--nav-solid);
+    --readonly-text: var(--art-road);
+    --input-readonly-text: var(--art-road);
+    --readonly-label: var(--nav-solid);
+    --muted: var(--info-light-5);
+    --text-disabled: var(--info-light-5);
+    --line: var(--nav-text);
+    --line-soft: var(--nav-text);
+    --line-strong: var(--info-dark-2);
+    --table-border: var(--info-dark-2);
+    --form-table-border: var(--info-dark-2);
+    --status-badge-text: var(--nav-solid);
+    --status-badge-bg: var(--toast-text);
+    --status-badge-border: var(--info-dark-2);
+    --section-number: var(--art-road);
+    --blue-pale: var(--toast-text);
+    --el-bg-color: var(--on-primary);
+    --el-bg-color-page: var(--on-primary);
+    --el-bg-color-overlay: var(--on-primary);
+    --el-fill-color-blank: var(--on-primary);
+    --el-fill-color-light: var(--toast-text);
+    --el-text-color-primary: var(--art-road);
+    --el-text-color-regular: var(--nav-solid);
+    --el-text-color-secondary: var(--info-light-5);
+    --el-border-color: var(--info-dark-2);
+    --el-border-color-light: var(--nav-text);
+    --el-border-color-lighter: var(--nav-text);
+  }
+
+  /* 隐藏壳层、导航、页签、右栏、工具与交互噪音 */
   .no-print,
   .print-none,
   .preview-bar,
@@ -13,14 +77,19 @@
   .topbar,
   .app-topbar,
   .form-tabbar,
+  .form-tabbar-row,
+  .flow-view-mode-switch,
   .form-rail,
+  .form-rail-stack,
+  .rail-log-card,
   .form-mobile-progress,
   .form-actionbar,
   .form-instructions,
   .toast-region,
   .file-button,
   .phone-demo-dialog,
-  .oa-sensitive-toggle {
+  .oa-sensitive-toggle,
+  .flow-shell .process-panel {
     display: none !important;
   }
 
@@ -37,12 +106,17 @@
     min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
+    box-shadow: none !important;
   }
 
   body,
-  .content-area {
+  .content-area,
+  .flow-shell,
+  .leave-form {
     background: var(--card) !important;
     color: var(--text) !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .app-topbar,
@@ -56,11 +130,22 @@
   .flow-shell {
     margin: 0 !important;
     padding: 0 !important;
+    max-width: none !important;
   }
 
   .content {
     max-width: none !important;
     padding: 0 !important;
+  }
+
+  /* 跨页签打印保真：无论当前切至流程图或流程日志，均强制展开主表单与底部审批记录表 */
+  .flow-shell .form-tabpanel {
+    display: block !important;
+    animation: none !important;
+  }
+
+  .flow-shell .flow-print-log-section {
+    display: block !important;
   }
 
   .form-layout {
@@ -70,11 +155,256 @@
 
   .leave-form {
     border: 0 !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
   }
 
-  .form-section {
-    padding: 15px 0 !important;
+  /* 公文抬头紧凑居中 */
+  .flow-shell .form-heading {
+    margin: 0 0 8px !important;
+    padding: 0 0 6px !important;
+    border-bottom: 1.5px solid var(--text) !important;
+    justify-content: center !important;
+    gap: 6px !important;
+
+    .eyebrow,
+    .heading-right {
+      display: none !important;
+    }
+
+    h1 {
+      font-size: 16px !important;
+      line-height: 1.3 !important;
+      justify-content: center !important;
+      gap: 8px !important;
+      color: var(--text) !important;
+    }
+
+    .status-badge {
+      height: 18px !important;
+      padding: 0 6px !important;
+      font-size: 10.5px !important;
+      border: 1px solid var(--line-strong) !important;
+      background: var(--surface-2) !important;
+      color: var(--text) !important;
+
+      .status-dot {
+        display: none !important;
+      }
+    }
+  }
+
+  .flow-shell .flow-meta-strip-wrap {
+    margin: 0 0 6px !important;
+
+    .flow-meta-strip {
+      min-height: 0 !important;
+      padding: 3px 8px !important;
+      font-size: 11px !important;
+      border-radius: 0 !important;
+      border-color: var(--line-strong) !important;
+      background: var(--surface-2) !important;
+      color: var(--text) !important;
+    }
+  }
+
+  /* 彻底消灭首屏大空白：不给 .form-section 加 break-inside: avoid，仅锁标题防孤悬 */
+  .flow-shell .form-section {
+    padding: 5px 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  .flow-shell .section-heading {
+    margin: 0 0 4px !important;
+    gap: 6px !important;
+    align-items: center !important;
+    break-after: avoid;
+    page-break-after: avoid;
+
+    .section-number {
+      width: 18px !important;
+      height: 18px !important;
+      border-radius: 3px !important;
+      font-size: 10px !important;
+      background: var(--surface-2) !important;
+      color: var(--text) !important;
+      border: 1px solid var(--line-strong) !important;
+    }
+
+    .heading-content {
+      h2 {
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        line-height: 1.3 !important;
+        color: var(--text) !important;
+      }
+
+      p {
+        display: none !important;
+      }
+    }
+  }
+
+  /* 清除编辑态打印噪音（待填胶囊、系统生成、必填红星、下拉箭头、字数统计、上传按钮、占位符） */
+  .flow-shell .section-status,
+  .flow-shell .readonly-label,
+  .flow-shell .required,
+  .flow-shell .field-hint,
+  .flow-shell .character-count,
+  .flow-shell .field-error,
+  .flow-shell .el-select__suffix,
+  .flow-shell .el-input__suffix,
+  .flow-shell .el-input__prefix,
+  .flow-shell .el-input__count,
+  .flow-shell .el-input__clear,
+  .flow-shell .el-upload,
+  .flow-shell .attachment-area,
+  .flow-shell .file-actions,
+  .flow-shell .el-select__placeholder.is-transparent {
+    display: none !important;
+  }
+
+  .flow-shell input::placeholder,
+  .flow-shell textarea::placeholder {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+  }
+
+  /* 公文审批单合并细线紧凑网格（左标签 | 右正文值，单行约 26px~28px 高） */
+  .flow-shell .field-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    border-top: 1px solid var(--line-strong) !important;
+    border-left: 1px solid var(--line-strong) !important;
+  }
+
+  .flow-shell .field {
+    display: grid !important;
+    grid-template-columns: 92px minmax(0, 1fr) !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+    min-height: 26px !important;
+    border-right: 1px solid var(--line-strong) !important;
+    border-bottom: 1px solid var(--line-strong) !important;
     break-inside: avoid;
+    page-break-inside: avoid;
+
+    &.field-wide {
+      grid-column: 1 / -1 !important;
+    }
+
+    > label {
+      grid-column: 1 !important;
+      margin: 0 !important;
+      padding: 4px 6px !important;
+      min-height: 26px !important;
+      display: flex !important;
+      align-items: center !important;
+      font-size: 11.5px !important;
+      font-weight: 600 !important;
+      line-height: 1.35 !important;
+      color: var(--text) !important;
+      background: var(--surface-2) !important;
+      border-right: 1px solid var(--line-strong) !important;
+    }
+
+    > :not(label) {
+      grid-column: 2 !important;
+      min-width: 0 !important;
+    }
+  }
+
+  .flow-shell .field-readonly .readonly-value,
+  .flow-shell .field-readonly .ro-val {
+    min-height: 26px !important;
+    padding: 4px 8px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    font-size: 11.5px !important;
+    line-height: 1.4 !important;
+    color: var(--text) !important;
+  }
+
+  /* 剥离编辑态输入框厚边框与内边距，保留已填值墨黑输出 */
+  .flow-shell .el-input__wrapper,
+  .flow-shell .el-select__wrapper,
+  .flow-shell .el-textarea__inner {
+    box-shadow: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    padding: 2px 8px !important;
+    min-height: 26px !important;
+    font-size: 11.5px !important;
+    line-height: 1.4 !important;
+    color: var(--text) !important;
+  }
+
+  .flow-shell .el-input__inner,
+  .flow-shell .el-select__selected-item {
+    height: auto !important;
+    min-height: 22px !important;
+    line-height: 1.4 !important;
+    font-size: 11.5px !important;
+    color: var(--text) !important;
+    -webkit-text-fill-color: var(--text) !important;
+  }
+
+  .flow-shell .el-textarea__inner {
+    resize: none !important;
+    overflow: visible !important;
+  }
+
+  .flow-shell .el-input-group__append {
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 6px 0 2px !important;
+    font-size: 11.5px !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+  }
+
+  /* 附件列表与明细表紧凑公文印刷排版 */
+  .flow-shell .oa-attachment-container {
+    .attachment-list-wrapper {
+      margin-top: 0 !important;
+    }
+
+    .attachment-list li {
+      padding: 2px 6px !important;
+      font-size: 11px !important;
+      border-bottom: 0 !important;
+      color: var(--text) !important;
+    }
+
+    .file-name {
+      color: var(--text) !important;
+    }
+  }
+
+  .flow-shell .el-table {
+    font-size: 11.5px !important;
+    color: var(--text) !important;
+    border: 1px solid var(--line-strong) !important;
+
+    th.el-table__cell,
+    td.el-table__cell {
+      padding: 3px 6px !important;
+      line-height: 1.35 !important;
+      border-color: var(--line-strong) !important;
+      color: var(--text) !important;
+    }
+
+    th.el-table__cell {
+      background: var(--surface-2) !important;
+      font-weight: 600 !important;
+    }
+
+    .cell {
+      padding: 0 4px !important;
+      line-height: 1.35 !important;
+    }
   }
 }
