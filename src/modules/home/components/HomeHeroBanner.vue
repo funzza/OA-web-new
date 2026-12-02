@@ -90,7 +90,9 @@ const settingStore = useSettingStore()
 
 const currentNow = computed<Date>(() => props.now ?? new Date())
 const heroDateText = computed(() => formatHeroDate(currentNow.value))
-const entLabel = computed(() => authStore.userInfo?.entShortName || '宏发路桥建设有限公司')
+const entLabel = computed(
+  () => authStore.userInfo?.entShortName || '江西省宏发路桥建筑工程有限公司'
+)
 const greetingLine = computed(() =>
   formatGreetingLine(authStore.userInfo?.userName, currentNow.value)
 )

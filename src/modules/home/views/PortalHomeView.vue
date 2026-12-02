@@ -11,9 +11,9 @@
       :notice-big-cate="firstNoticeBigCate"
     />
 
-    <!-- 宽屏流体 2/3 栏自适应工作台网格（≥1800 三栏 / 1081~1799 两栏 / ≤1080 单列） -->
-    <div class="portal-dashboard-grid" :class="{ 'no-notice': noticeGroups.length === 0 }">
-      <!-- 主栏：流程待办优先队列 + 常规信息栏目 -->
+    <!-- 黄金双栏工作台（≥1081px 双栏 / ≤1080px 单列） -->
+    <div class="portal-dashboard-grid">
+      <!-- 左主栏：首屏流程中心 + 2×2 对称资讯四宫格（公告与红头文件 + 常规核心资讯） -->
       <section class="portal-area-main">
         <HomeFlowCenterCard
           :active-type="flowTabType"
@@ -24,15 +24,14 @@
           @select="handleJumpFlowDetail"
         />
 
-        <HomeInfoGrid :groups="normalInfoGroups" />
+        <HomeInfoGrid :groups="normalInfoGroups" :has-lead="noticeGroups.length > 0">
+          <template v-if="noticeGroups.length > 0" #lead>
+            <HomeNoticeCard :groups="noticeGroups" />
+          </template>
+        </HomeInfoGrid>
       </section>
 
-      <!-- 公告红头文件区（宽屏独立第二栏，中屏位列右栏顶部） -->
-      <section v-if="noticeGroups.length > 0" class="portal-area-notice">
-        <HomeNoticeCard :groups="noticeGroups" />
-      </section>
-
-      <!-- 辅助栏：7 日日程时间轴 + 通讯录速查 + 共享文件资料 -->
+      <!-- 右工具栏：7 日日程时间轴 + 通讯录速查 -->
       <aside class="portal-area-rail">
         <HomeScheduleCard
           :selected-day="selectedDay"
@@ -51,8 +50,6 @@
           @switch-tab="fetchContactList"
           @query="fetchContactList(contactTab)"
         />
-
-        <HomeFileCard :files="fileList" />
       </aside>
     </div>
   </div>
@@ -62,7 +59,6 @@
 import { onMounted } from 'vue'
 import { usePortalHome } from '../composables/usePortalHome'
 import HomeContactCard from '../components/HomeContactCard.vue'
-import HomeFileCard from '../components/HomeFileCard.vue'
 import HomeFlowCenterCard from '../components/HomeFlowCenterCard.vue'
 import HomeHeroBanner from '../components/HomeHeroBanner.vue'
 import HomeInfoGrid from '../components/HomeInfoGrid.vue'
@@ -87,7 +83,6 @@ const {
   contactKeyword,
   contactList,
   contactLoading,
-  fileList,
   fetchFlowList,
   fetchScheduleList,
   fetchContactList,
@@ -105,70 +100,33 @@ onMounted(() => {
   width: 100%;
 }
 
-/* 默认桌面 1081~1799px：流体两栏（左主栏 1.65fr + 右辅助栏 minmax(320px, 1fr)） */
+/* 全桌面统一黄金双栏（≥1081px：左主栏 1.7fr + 右工具栏 minmax(340px, 0.95fr)） */
 .portal-dashboard-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas:
-    'main notice'
-    'main rail';
+  grid-template-columns: minmax(0, 1.7fr) minmax(340px, 0.95fr);
   gap: 16px;
   align-items: start;
-
-  &.no-notice {
-    grid-template-rows: auto;
-    grid-template-areas: 'main rail';
-  }
 }
 
 .portal-area-main {
-  grid-area: main;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.portal-area-notice {
-  grid-area: notice;
-  min-width: 0;
 }
 
 .portal-area-rail {
-  grid-area: rail;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-/* 超宽屏 ≥1800px：流体三栏（主队列 + 公告红头 + 日程/通讯录/文件） */
-@media (min-width: 1800px) {
-  .portal-dashboard-grid:not(.no-notice) {
-    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr) minmax(310px, 0.85fr);
-    grid-template-rows: auto;
-    grid-template-areas: 'main notice rail';
-  }
 }
 
 /* 小桌面 / 平板 / H5 ≤1080px：单列流畅排布 */
 @media (max-width: 1080px) {
-  .portal-dashboard-grid,
-  .portal-dashboard-grid.no-notice {
+  .portal-dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    grid-template-areas:
-      'main'
-      'notice'
-      'rail';
     gap: 16px;
-  }
-
-  .portal-dashboard-grid.no-notice {
-    grid-template-areas:
-      'main'
-      'rail';
   }
 }
 </style>

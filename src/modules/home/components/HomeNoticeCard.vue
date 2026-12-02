@@ -107,7 +107,7 @@ watch(
 )
 
 const activeGroup = computed<InfoCategoryGroup | undefined>(() => props.groups[activeIndex.value])
-const activeKey = computed(() => String(activeGroup.value?.bigCate ?? activeIndex.value))
+const activeKey = computed(() => `${activeIndex.value}:${activeGroup.value?.bigCate ?? ''}`)
 const headerTitle = computed(() =>
   props.groups.length === 1 ? props.groups[0]?.bigCateName || '通知公告' : '公告与红头文件'
 )
@@ -131,19 +131,30 @@ function handleItemClick(wfInstId?: number | string): void {
 
 <style scoped lang="scss">
 .notice-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
   background: var(--card);
   box-shadow: var(--shadow-base);
   overflow: hidden;
+  transition:
+    box-shadow var(--motion-base) var(--ease-out),
+    border-color var(--motion-base) var(--ease-standard);
+
+  &:hover {
+    box-shadow: var(--shadow-2);
+    border-color: var(--line-strong);
+  }
 }
 
 .card-header-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 10px;
-  padding: 15px 18px 12px;
+  gap: 8px;
+  padding: 14px 18px 12px;
 }
 
 .notice-tabs {
@@ -151,10 +162,17 @@ function handleItemClick(wfInstId?: number | string): void {
   display: inline-flex;
   align-items: center;
   margin-left: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 2px;
   border-radius: var(--radius-button);
   background: var(--seg-bg);
   border: 1px solid var(--line);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
   &.ind-ready > .seg-ind {
     transition:
@@ -181,11 +199,12 @@ function handleItemClick(wfInstId?: number | string): void {
   z-index: 1;
   border: 0;
   background: transparent;
-  padding: 4px 10px;
+  padding: 3px 8px;
   font-size: var(--font-size-mini);
   color: var(--muted);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: color var(--motion-base) var(--ease-standard);
 
   &:hover {
@@ -200,6 +219,8 @@ function handleItemClick(wfInstId?: number | string): void {
 
 .card-more-link {
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   border: 0;
   background: transparent;
   padding: 4px 6px;
@@ -227,7 +248,10 @@ function handleItemClick(wfInstId?: number | string): void {
 }
 
 .notice-list-container {
-  min-height: 112px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
 }
 
 .notice-list {
@@ -240,8 +264,8 @@ function handleItemClick(wfInstId?: number | string): void {
 .notice-item {
   display: flex;
   align-items: flex-start;
-  gap: 13px;
-  padding: 13px 18px;
+  gap: 12px;
+  padding: 10px 18px;
   border-top: 1px solid var(--line-soft);
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-standard);
@@ -261,7 +285,7 @@ function handleItemClick(wfInstId?: number | string): void {
 
 .notice-cal {
   flex: none;
-  width: 48px;
+  width: 44px;
   text-align: center;
   border-radius: var(--radius-button);
   overflow: hidden;
@@ -272,8 +296,8 @@ function handleItemClick(wfInstId?: number | string): void {
   small {
     display: block;
     font-size: 10.5px;
-    line-height: 1.5;
-    padding: 2px 0;
+    line-height: 1.45;
+    padding: 1px 0;
     color: var(--muted);
     background: transparent;
     border-bottom: 1px solid var(--line-soft);
@@ -282,8 +306,8 @@ function handleItemClick(wfInstId?: number | string): void {
 
   b {
     display: block;
-    font-size: 18px;
-    line-height: 29px;
+    font-size: 16px;
+    line-height: 24px;
     font-weight: 700;
     color: var(--text);
   }
@@ -360,6 +384,10 @@ function handleItemClick(wfInstId?: number | string): void {
 }
 
 .empty-tip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 28px 18px;
   text-align: center;
   color: var(--muted);

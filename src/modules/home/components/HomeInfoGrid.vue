@@ -1,5 +1,10 @@
 <template>
-  <div v-if="groups.length > 0" class="information-grid">
+  <div
+    v-if="hasLead || groups.length > 0"
+    class="information-grid"
+    :class="{ 'is-three-up': !hasLead && groups.length === 3 }"
+  >
+    <slot name="lead" />
     <section v-for="group in groups" :key="String(group.bigCate)" class="info-card">
       <header class="card-header-row">
         <HomeCardTitle :icon="groupIcon(group.bigCateName)">
@@ -44,9 +49,11 @@ import HomeCardTitle from './HomeCardTitle.vue'
 withDefaults(
   defineProps<{
     groups?: InfoCategoryGroup[]
+    hasLead?: boolean
   }>(),
   {
-    groups: () => []
+    groups: () => [],
+    hasLead: false
   }
 )
 
@@ -76,11 +83,19 @@ function handleItemClick(wfInstId?: number | string): void {
 <style scoped lang="scss">
 .information-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: stretch;
+
+  &.is-three-up {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .info-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   border-radius: var(--radius-card);
   border: 1px solid var(--line);
   background: var(--card);
@@ -121,7 +136,10 @@ function handleItemClick(wfInstId?: number | string): void {
 }
 
 .info-list-container {
-  min-height: 132px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
   padding: 4px 0 8px;
 }
 
@@ -205,15 +223,26 @@ function handleItemClick(wfInstId?: number | string): void {
 }
 
 .empty-tip {
-  padding: 32px 18px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 18px;
   text-align: center;
   color: var(--muted);
   font-size: var(--font-size-mini);
 }
 
-@media (max-width: 640px) {
-  .information-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 1199px) {
+  .information-grid.is-three-up {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .information-grid,
+  .information-grid.is-three-up {
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 }

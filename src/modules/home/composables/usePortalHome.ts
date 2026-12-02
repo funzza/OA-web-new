@@ -7,7 +7,6 @@ import { useRouter } from 'vue-router'
 import { formatDateYmd } from '@/core/utils/dateFormat'
 import { sanitizeInternalRoutePath } from '@/core/utils/safeRedirect'
 import {
-  filedownListApi,
   getSmDictValByKeyCodeApi,
   listContactApi,
   listInfoByBigCatesApi,
@@ -18,7 +17,6 @@ import {
   pageDealedTaskApi,
   pageWaitDealTaskApi,
   type ContactItem,
-  type FileDocItem,
   type FlowTaskItem,
   type FlowTaskQueryParams,
   type InfoCategoryGroup,
@@ -55,6 +53,28 @@ export function toSafeNumber(val: number | string | null | undefined): number | 
   return Number.isNaN(num) ? null : num
 }
 
+const HOME_HIDDEN_INFO_KEYWORDS = ['会议记录', '收文'] as const
+
+/**
+ * 判定信息分组是否归入首页「公告与红头文件」聚合卡：
+ * - bigCate === 2（通知）或 bigCate === 3（公告），经 toSafeNumber 空串守卫防御 null -> ""
+ * - 或 bigCateName 包含「红头」（归并字典中的真实红头文件栏目，消除首页重名双卡）
+ */
+export function isNoticeCategoryGroup(group: InfoCategoryGroup): boolean {
+  const cate = toSafeNumber(group.bigCate)
+  if (cate === 2 || cate === 3) return true
+  return String(group.bigCateName ?? '').includes('红头')
+}
+
+/**
+ * 判定首页是否隐藏该低频冗余信息栏目（会议记录、收文/收文流程）
+ * 严格保持后端 POST /busi/index/listInfoByBigCates 原请求契约不变，仅在首页展示层精简过滤
+ */
+export function isHiddenHomeInfoCategory(group: InfoCategoryGroup): boolean {
+  const name = String(group.bigCateName ?? '')
+  return HOME_HIDDEN_INFO_KEYWORDS.some((keyword) => name.includes(keyword))
+}
+
 export function usePortalHome() {
   const router = useRouter()
 
@@ -79,28 +99,18 @@ export function usePortalHome() {
   const contactList = ref<ContactItem[]>([])
   const contactLoading = ref<boolean>(false)
 
-  // 5. 文件资料状态
-  const fileList = ref<FileDocItem[]>([])
-  const fileLoading = ref<boolean>(false)
-
-  // 6. 未读消息数（复用已有 /msg/listUnreadMsg 接口，不新增后端调用）
+  // 5. 未读消息数（复用已有 /msg/listUnreadMsg 接口，不新增后端调用）
   const unreadCount = ref<number>(0)
 
-  // 计算属性：常规信息栏目（非 2 通知、非 3 公告；空串按空值处理，与旧前端 loose == 行为一致）
-  const normalInfoGroups = computed(() => {
-    return infoGroups.value.filter((g) => {
-      const cate = toSafeNumber(g.bigCate)
-      return cate !== 2 && cate !== 3
-    })
-  })
+  // 计算属性：常规核心资讯栏目（剔除已归并的公告/红头文件及首页精简的会议记录、收文栏目）
+  const normalInfoGroups = computed(() =>
+    infoGroups.value.filter(
+      (group) => !isNoticeCategoryGroup(group) && !isHiddenHomeInfoCategory(group)
+    )
+  )
 
-  // 计算属性：通知与公告栏目（大类 2 或 3）
-  const noticeGroups = computed(() => {
-    return infoGroups.value.filter((g) => {
-      const cate = toSafeNumber(g.bigCate)
-      return cate === 2 || cate === 3
-    })
-  })
+  // 计算属性：通知、公告与红头文件聚合栏目（大类 2/3 或栏目名含「红头」）
+  const noticeGroups = computed(() => infoGroups.value.filter(isNoticeCategoryGroup))
 
   // 计算属性：通知公告总条目数（取自已有 noticeGroups 真实数据）
   const noticeTotalCount = computed(() => {
@@ -201,19 +211,6 @@ export function usePortalHome() {
     }
   }
 
-  // 加载文件资料列表
-  async function fetchFileList(): Promise<void> {
-    fileLoading.value = true
-    try {
-      const res = await filedownListApi(0)
-      fileList.value = res || []
-    } catch {
-      fileList.value = []
-    } finally {
-      fileLoading.value = false
-    }
-  }
-
   // 加载未读消息计数（复用已有 /msg/listUnreadMsg 接口）
   async function fetchUnreadCount(): Promise<void> {
     try {
@@ -232,14 +229,13 @@ export function usePortalHome() {
     }
   }
 
-  // 初始化加载全量数据
+  // 初始化加载全量数据（不再发起首页已移除的 filedownListApi 请求）
   async function initAll(): Promise<void> {
     await Promise.all([
       fetchFlowList(1),
       fetchInfoGroups(),
       fetchScheduleList(),
       fetchContactList(1),
-      fetchFileList(),
       fetchUnreadCount()
     ])
   }
@@ -262,13 +258,10 @@ export function usePortalHome() {
     contactKeyword,
     contactList,
     contactLoading,
-    fileList,
-    fileLoading,
     fetchFlowList,
     fetchInfoGroups,
     fetchScheduleList,
     fetchContactList,
-    fetchFileList,
     fetchUnreadCount,
     handleJumpFlowDetail,
     initAll
