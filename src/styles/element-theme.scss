@@ -95,7 +95,18 @@
   --el-border-radius-small: var(--radius-checkbox);
   --el-border-radius-round: 20px;
   --el-font-family: var(--font-family-base);
+
+  /* 字号与控件尺寸全链路映射（T-0119：随 html[data-scale] 四档等比联动） */
+  --el-font-size-extra-small: var(--font-size-mini);
+  --el-font-size-small: var(--font-size-caption);
   --el-font-size-base: var(--font-size-small);
+  --el-font-size-medium: var(--font-size-base);
+  --el-font-size-large: var(--font-size-medium);
+  --el-font-size-extra-large: var(--font-size-section);
+  --el-component-size: var(--ui-comp-size);
+  --el-component-size-small: var(--ui-comp-size-small);
+  --el-component-size-large: var(--ui-comp-size-large);
+
   --el-box-shadow-light: var(--shadow-2);
   --el-box-shadow: var(--shadow-3);
   --el-transition-duration: var(--motion-base);
@@ -103,6 +114,106 @@
 
   /* 弹层基础圆角 */
   --el-dialog-border-radius: var(--radius-dialog);
+}
+
+/* T-0119：补齐 Element Plus 内置写死像素的控件高度与字号，保障 95%~120% 四档等比舒展不夹字 */
+.el-button--small {
+  --el-button-size: var(--el-component-size-small);
+  font-size: var(--el-font-size-extra-small);
+}
+
+.el-button--large {
+  --el-button-size: var(--el-component-size-large);
+  font-size: var(--el-font-size-medium);
+}
+
+.el-input--small {
+  font-size: var(--el-font-size-extra-small);
+}
+
+.el-input--large {
+  font-size: var(--el-font-size-medium);
+}
+
+.el-select__wrapper {
+  min-height: var(--el-component-size);
+  font-size: var(--el-font-size-base);
+}
+
+.el-select--small .el-select__wrapper {
+  min-height: var(--el-component-size-small);
+  font-size: var(--el-font-size-extra-small);
+}
+
+.el-select--large .el-select__wrapper {
+  min-height: var(--el-component-size-large);
+  font-size: var(--el-font-size-medium);
+}
+
+.el-select-dropdown__item {
+  min-height: var(--el-component-size);
+  height: auto;
+  line-height: var(--el-component-size);
+}
+
+.el-form-item,
+.el-form-item--default {
+  --font-size: var(--el-font-size-base);
+  --el-form-label-font-size: var(--el-font-size-base);
+
+  .el-form-item__label {
+    min-height: var(--el-component-size);
+    height: auto;
+    line-height: var(--el-component-size);
+  }
+
+  .el-form-item__content {
+    line-height: var(--el-component-size);
+  }
+}
+
+.el-form-item--small {
+  --font-size: var(--el-font-size-extra-small);
+  --el-form-label-font-size: var(--el-font-size-extra-small);
+
+  .el-form-item__label {
+    min-height: var(--el-component-size-small);
+    height: auto;
+    line-height: var(--el-component-size-small);
+  }
+
+  .el-form-item__content {
+    line-height: var(--el-component-size-small);
+  }
+}
+
+.el-form-item--large {
+  --font-size: var(--el-font-size-medium);
+  --el-form-label-font-size: var(--el-font-size-medium);
+
+  .el-form-item__label {
+    min-height: var(--el-component-size-large);
+    height: auto;
+    line-height: var(--el-component-size-large);
+  }
+
+  .el-form-item__content {
+    line-height: var(--el-component-size-large);
+  }
+}
+
+.el-form-item--label-top .el-form-item__label {
+  min-height: 0;
+  line-height: 1.45;
+}
+
+.el-pagination {
+  --el-pagination-font-size: var(--el-font-size-base);
+  --el-pagination-font-size-small: var(--el-font-size-extra-small);
+  --el-pagination-button-height: var(--el-component-size);
+  --el-pagination-button-width: var(--el-component-size);
+  --el-pagination-button-height-small: var(--el-component-size-small);
+  --el-pagination-button-width-small: var(--el-component-size-small);
 }
 
 /* 全局按钮轻快按压回弹（仅作用按钮本体，80ms，严守 DEF-P3-004 与 prefers-reduced-motion） */

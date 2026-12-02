@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * 个人中心快捷偏好卡片：安全设置（修改密码）与外观主题偏好（D28 / T-0105 / T-0117 7 主题色卡网格）
- * 约束：零硬编码色值、零裸调 localStorage、主题切换与顶栏共用 useSettingStore
+ * 个人中心快捷偏好卡片：安全设置（修改密码）、四档界面字号比例选择卡与 7 套外观主题色卡网格
+ * 依据：D28 / T-0105 / T-0117 / T-0119
+ * 约束：零硬编码色值、零裸调 localStorage、主题与比例切换与顶栏共用 useSettingStore
  */
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
@@ -10,8 +11,10 @@ import { applyThemeWithTransition } from '@/core/utils/themeTransition'
 import {
   DARK_THEME_PRESETS,
   LIGHT_THEME_PRESETS,
+  UI_SCALE_PRESETS,
   useSettingStore,
-  type ThemePresetId
+  type ThemePresetId,
+  type UiScalePresetId
 } from '@/stores/setting'
 
 const router = useRouter()
@@ -19,6 +22,12 @@ const settingStore = useSettingStore()
 
 const isDark = computed(() => settingStore.isDark)
 const currentThemeLabel = computed(() => settingStore.currentThemeMeta.label)
+const currentUiScaleMeta = computed(() => settingStore.currentUiScaleMeta)
+
+function handleSelectScale(nextScale: UiScalePresetId): void {
+  if (settingStore.uiScale === nextScale) return
+  settingStore.setUiScale(nextScale)
+}
 
 function handleSelectTheme(nextTheme: ThemePresetId): void {
   if (settingStore.theme === nextTheme) return
@@ -54,7 +63,7 @@ function handleGoChangePwd(): void {
       </div>
     </section>
 
-    <!-- 外观偏好快捷卡片（7 套浅/深主题紧凑色卡网格） -->
+    <!-- 外观偏好快捷卡片（上方四档字号比例选择卡 + 下方 7 套浅/深主题色卡网格） -->
     <section class="pref-card">
       <div class="pref-card-head">
         <span class="pref-icon pref-icon--appearance" aria-hidden="true">
@@ -68,7 +77,42 @@ function handleGoChangePwd(): void {
             <h4 class="pref-title">外观偏好</h4>
             <span class="pref-current-tag">{{ currentThemeLabel }}</span>
           </div>
-          <p class="pref-desc">即时切换 7 套纸墨与经典主题，设置自动保存至当前浏览器</p>
+          <p class="pref-desc">
+            自由调节界面字号与显示比例，并即时切换 7 套纸墨与经典主题，设置自动保存至当前浏览器
+          </p>
+        </div>
+      </div>
+
+      <!-- 界面字号与显示比例四档选择卡 -->
+      <div class="pref-scale-switcher" role="radiogroup" aria-label="界面字号与显示比例">
+        <div class="scale-group-head">
+          <span class="scale-group-label-wrap">
+            <span class="scale-group-aa" aria-hidden="true">Aa</span>
+            <span class="theme-group-label">界面字号与显示比例</span>
+          </span>
+          <span class="scale-current-hint oa-num">
+            {{ currentUiScaleMeta.ratioLabel }} {{ currentUiScaleMeta.label }}
+          </span>
+        </div>
+
+        <div class="scale-card-grid">
+          <button
+            v-for="preset in UI_SCALE_PRESETS"
+            :key="preset.id"
+            type="button"
+            role="radio"
+            class="scale-option-card"
+            :class="{ 'is-active': settingStore.uiScale === preset.id }"
+            :aria-checked="settingStore.uiScale === preset.id"
+            :data-scale-id="preset.id"
+            @click="handleSelectScale(preset.id)"
+          >
+            <span class="scale-card-top">
+              <span class="scale-card-ratio oa-num">{{ preset.ratioLabel }}</span>
+              <span class="scale-card-label">{{ preset.label }}</span>
+            </span>
+            <span class="scale-card-desc">{{ preset.description }}</span>
+          </button>
         </div>
       </div>
 
@@ -129,207 +173,4 @@ function handleGoChangePwd(): void {
   </div>
 </template>
 
-<style scoped lang="scss">
-.quick-prefs-grid {
-  display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(340px, 1.35fr);
-  gap: 14px;
-  margin-top: 18px;
-
-  @media (max-width: 960px) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.pref-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: var(--radius-tile);
-  background: var(--surface-2);
-  border: 1px solid var(--line-soft);
-}
-
-.pref-card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.pref-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-button);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  font-size: 17px;
-
-  &--security {
-    background: var(--icon-blue-bg);
-    color: var(--blue);
-  }
-
-  &--appearance {
-    background: var(--icon-indigo-bg);
-    color: var(--icon-indigo-text);
-  }
-}
-
-.pref-title-group {
-  flex: 1;
-  min-width: 0;
-}
-
-.pref-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.pref-title {
-  margin: 0 0 4px;
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  color: var(--text);
-
-  .pref-title-row & {
-    margin-bottom: 0;
-  }
-}
-
-.pref-current-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--blue-pale);
-  color: var(--nav-active-text);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.pref-desc {
-  margin: 0;
-  font-size: var(--font-size-mini);
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.pref-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.pref-status-text {
-  font-size: var(--font-size-mini);
-  color: var(--green-dark-2);
-}
-
-.pref-theme-switcher {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.theme-group-row {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.theme-group-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.theme-swatch-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 6px;
-}
-
-.theme-option-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-button);
-  background: var(--card);
-  color: var(--text-2);
-  font-size: var(--font-size-mini);
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard),
-    box-shadow var(--motion-fast) var(--ease-standard);
-
-  &:hover {
-    border-color: var(--blue-light-5);
-    color: var(--text);
-  }
-
-  &.is-active {
-    background: var(--blue-pale);
-    border-color: var(--blue);
-    color: var(--nav-active-text);
-    font-weight: 600;
-    box-shadow: var(--segmented-active-shadow);
-  }
-}
-
-.option-swatch {
-  position: relative;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong);
-  overflow: hidden;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.swatch-bg {
-  position: absolute;
-  inset: 0;
-}
-
-.swatch-accent {
-  position: relative;
-  z-index: 1;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid var(--card);
-}
-
-.option-label {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pref-font-license {
-  margin: 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line-soft);
-  font-size: var(--font-size-mini);
-  line-height: 1.5;
-  color: var(--muted);
-}
-</style>
+<style scoped lang="scss" src="./curr-user-quick-prefs.scss"></style>

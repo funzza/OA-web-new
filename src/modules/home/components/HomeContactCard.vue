@@ -251,7 +251,7 @@ const { indicatorStyle, isReady } = useSlidingIndicator(tabsRef, () => props.act
 
 .staff-org {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: var(--font-size-mini);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

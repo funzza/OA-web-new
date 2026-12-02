@@ -105,13 +105,14 @@
   flex-shrink: 0;
 }
 
-/* 全局命令面板入口（~260px） */
+/* 全局命令面板入口（~260px，高度随四档比例自适应且封顶 40px 保持顶栏呼吸感） */
 .topbar-search-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   width: clamp(200px, 20vw, 260px);
-  height: 34px;
+  height: var(--ui-comp-size);
+  max-height: 40px;
   padding: 0 8px 0 12px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -175,8 +176,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 28px;
-  padding: 0 11px;
+  min-height: 30px;
+  padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid var(--warn-line);
   background: var(--warn-soft);
@@ -219,8 +220,8 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 28px;
-  padding: 0 11px;
+  min-height: 30px;
+  padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid var(--blue-light-8);
   background: var(--blue-pale);

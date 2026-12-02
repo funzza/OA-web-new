@@ -1,0 +1,335 @@
+/**
+ * 个人中心快捷偏好卡片样式：安全设置、四档界面字号比例选择卡与 7 套主题色卡网格（T-0117 / T-0119）
+ * 约束：零硬编码色值、零 color-mix()、零 CSS zoom / transform: scale()，全量消费 tokens.scss。
+ */
+
+.quick-prefs-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(360px, 1.4fr);
+  gap: 14px;
+  margin-top: 18px;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pref-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-tile);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+}
+
+.pref-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pref-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-button);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 17px;
+
+  &--security {
+    background: var(--icon-blue-bg);
+    color: var(--blue);
+  }
+
+  &--appearance {
+    background: var(--icon-indigo-bg);
+    color: var(--icon-indigo-text);
+  }
+}
+
+.pref-title-group {
+  flex: 1;
+  min-width: 0;
+}
+
+.pref-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.pref-title {
+  margin: 0 0 4px;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--text);
+
+  .pref-title-row & {
+    margin-bottom: 0;
+  }
+}
+
+.pref-current-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--blue-pale);
+  color: var(--nav-active-text);
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.pref-desc {
+  margin: 0;
+  font-size: var(--font-size-mini);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pref-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.pref-status-text {
+  font-size: var(--font-size-mini);
+  color: var(--green-dark-2);
+}
+
+/* 四档界面字号与显示比例选择卡 */
+.pref-scale-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.scale-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scale-group-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scale-group-aa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--blue);
+  font-family: var(--font-family-num);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.scale-current-hint {
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  color: var(--nav-active-text);
+}
+
+.scale-card-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.scale-option-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--card);
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    border-color: var(--blue-light-5);
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  &.is-active {
+    background: var(--blue-pale);
+    border-color: var(--blue);
+    color: var(--nav-active-text);
+    box-shadow: var(--segmented-active-shadow);
+
+    .scale-card-ratio {
+      color: var(--nav-active-text);
+    }
+
+    .scale-card-desc {
+      color: var(--text-2);
+    }
+  }
+}
+
+.scale-card-top {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.scale-card-ratio {
+  font-size: var(--font-size-small);
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.scale-card-label {
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.scale-card-desc {
+  font-size: var(--font-size-mini);
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* 7 套主题色卡网格 */
+.pref-theme-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.theme-group-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.theme-group-label {
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.theme-swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.theme-option-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--card);
+  color: var(--text-2);
+  font-size: var(--font-size-mini);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    border-color: var(--blue-light-5);
+    color: var(--text);
+  }
+
+  &.is-active {
+    background: var(--blue-pale);
+    border-color: var(--blue);
+    color: var(--nav-active-text);
+    font-weight: 600;
+    box-shadow: var(--segmented-active-shadow);
+  }
+}
+
+.option-swatch {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.swatch-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.swatch-accent {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--card);
+}
+
+.option-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pref-font-license {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--font-size-mini);
+  line-height: 1.5;
+  color: var(--muted);
+}

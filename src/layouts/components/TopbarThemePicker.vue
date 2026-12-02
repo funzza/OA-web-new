@@ -1,10 +1,12 @@
 <template>
   <el-popover
-    v-model:visible="popoverVisible"
+    ref="popoverRef"
     trigger="click"
     placement="bottom-end"
-    :width="288"
+    :width="316"
     popper-class="theme-picker-popper"
+    @before-enter="popoverVisible = true"
+    @after-leave="popoverVisible = false"
   >
     <template #reference>
       <el-button
@@ -13,6 +15,7 @@
         class="theme-toggle-btn"
         data-tour-target="theme"
         :data-theme-mode="settingStore.isDark ? 'dark' : 'light'"
+        :data-ui-scale="settingStore.uiScale"
         :title="triggerLabel"
         :aria-label="triggerLabel"
         :aria-expanded="popoverVisible"
@@ -40,7 +43,37 @@
       </el-button>
     </template>
 
-    <div class="theme-picker-panel" role="menu" aria-label="选择工作台主题">
+    <div class="theme-picker-panel" role="menu" aria-label="选择界面字号与外观主题">
+      <!-- 顶部：四档无损界面字号比例分段胶囊（点击实时缩放且保留弹层便于连点对比） -->
+      <section class="scale-picker-section" aria-label="界面字号比例">
+        <div class="scale-picker-header">
+          <span class="scale-title-wrap">
+            <span class="scale-aa-badge" aria-hidden="true">Aa</span>
+            <span class="theme-picker-title">界面字号比例</span>
+          </span>
+          <span class="theme-picker-current oa-num">
+            {{ currentUiScaleMeta.ratioLabel }} {{ currentUiScaleMeta.label }}
+          </span>
+        </div>
+
+        <div class="scale-segmented" role="radiogroup" aria-label="切换界面字号比例">
+          <button
+            v-for="preset in UI_SCALE_PRESETS"
+            :key="preset.id"
+            type="button"
+            role="radio"
+            class="scale-seg-btn"
+            :class="{ 'is-active': settingStore.uiScale === preset.id }"
+            :aria-checked="settingStore.uiScale === preset.id"
+            :data-scale-id="preset.id"
+            :title="`${preset.ratioLabel} ${preset.label} · ${preset.description}`"
+            @click="handleSelectScale(preset.id)"
+          >
+            {{ preset.pillLabel }}
+          </button>
+        </div>
+      </section>
+
       <div class="theme-picker-header">
         <span class="theme-picker-title">外观主题</span>
         <span class="theme-picker-current">{{ currentThemeMeta.label }}</span>
@@ -117,10 +150,10 @@
 
 <script setup lang="ts">
 /**
- * 顶栏 7 套企业主题一键调色盘切换器（T-0117）
- * - 默认 teleported / append-to-body 挂载，支持浅色雅韵（4）与深色护眼（3）清晰分组；
- * - 每项双色预览圆点严格引用 tokens.scss 预定义令牌（零硬编码色值）；
- * - 切换时优先走 View Transitions 240ms 平滑淡化，减弱动效或不支持环境自动瞬切，零冗余 Toast。
+ * 顶栏「主题与字号」一体化调色盘切换器（T-0117 / T-0119）
+ * - 默认 teleported / append-to-body 挂载，上方四档界面字号比例分段胶囊，下方 7 套浅/深主题分组；
+ * - 点击字号比例即时写入 html[data-scale] 并保持弹层展开，方便用户连点对比手感；
+ * - 切换主题优先走 View Transitions 240ms 平滑淡化，减弱动效或不支持环境自动瞬切，零冗余 Toast。
  */
 
 import { computed, ref } from 'vue'
@@ -128,18 +161,35 @@ import { applyThemeWithTransition } from '@/core/utils/themeTransition'
 import {
   DARK_THEME_PRESETS,
   LIGHT_THEME_PRESETS,
+  UI_SCALE_PRESETS,
   useSettingStore,
-  type ThemePresetId
+  type ThemePresetId,
+  type UiScalePresetId
 } from '@/stores/setting'
 
+interface PopoverExpose {
+  hide?: () => void
+}
+
 const settingStore = useSettingStore()
+const popoverRef = ref<PopoverExpose | null>(null)
 const popoverVisible = ref<boolean>(false)
 
 const currentThemeMeta = computed(() => settingStore.currentThemeMeta)
+const currentUiScaleMeta = computed(() => settingStore.currentUiScaleMeta)
 
-const triggerLabel = computed<string>(() => `切换外观主题（当前：${currentThemeMeta.value.label}）`)
+const triggerLabel = computed<string>(
+  () =>
+    `切换外观主题与字号（当前：${currentThemeMeta.value.label} · ${currentUiScaleMeta.value.ratioLabel}）`
+)
+
+function handleSelectScale(id: UiScalePresetId): void {
+  if (settingStore.uiScale === id) return
+  settingStore.setUiScale(id)
+}
 
 function handleSelectTheme(id: ThemePresetId): void {
+  popoverRef.value?.hide?.()
   popoverVisible.value = false
   if (settingStore.theme === id) return
   applyThemeWithTransition(() => {
@@ -170,163 +220,4 @@ function handleSelectTheme(id: ThemePresetId): void {
 }
 </style>
 
-<style lang="scss">
-.theme-picker-popper.el-popover.el-popper {
-  padding: 12px;
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-3);
-}
-
-.theme-picker-popper {
-  .theme-picker-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .theme-picker-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 4px 6px;
-    border-bottom: 1px solid var(--line-soft);
-  }
-
-  .theme-picker-title {
-    font-size: var(--font-size-caption);
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .theme-picker-current {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--blue-pale);
-    color: var(--nav-active-text);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.4;
-  }
-
-  .theme-picker-group {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-
-    &.is-divided {
-      padding-top: 8px;
-      border-top: 1px solid var(--line-soft);
-    }
-  }
-
-  .theme-group-title {
-    padding: 0 6px 2px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-  }
-
-  .theme-option-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .theme-picker-item {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 8px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-button);
-    background: transparent;
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background-color var(--motion-fast) var(--ease-standard),
-      border-color var(--motion-fast) var(--ease-standard),
-      color var(--motion-fast) var(--ease-standard);
-
-    &:hover {
-      background: var(--nav-hover-bg);
-    }
-
-    &:focus-visible {
-      outline: none;
-      border-color: var(--blue);
-      box-shadow: 0 0 0 3px var(--focus-ring);
-    }
-
-    &.is-active {
-      background: var(--blue-pale);
-      border-color: var(--blue-light-7);
-
-      .theme-item-name {
-        color: var(--nav-active-text);
-      }
-    }
-  }
-
-  .theme-swatch {
-    position: relative;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1px solid var(--line-strong);
-    overflow: hidden;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .swatch-bg {
-    position: absolute;
-    inset: 0;
-  }
-
-  .swatch-accent {
-    position: relative;
-    z-index: 1;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    border: 1.5px solid var(--card);
-    box-shadow: var(--shadow-base);
-  }
-
-  .theme-item-copy {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .theme-item-name {
-    font-size: var(--font-size-caption);
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--text);
-  }
-
-  .theme-item-desc {
-    font-size: 11px;
-    line-height: 1.3;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .theme-item-check {
-    flex-shrink: 0;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--blue);
-  }
-}
-</style>
+<style lang="scss" src="./topbar-theme-picker.scss"></style>

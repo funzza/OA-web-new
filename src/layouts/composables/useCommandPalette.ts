@@ -10,9 +10,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { openExternalUrl } from '@/core/platform/navigation'
 import { applyThemeWithTransition } from '@/core/utils/themeTransition'
 import { useAuthStore } from '@/stores/auth'
-import { useSettingStore, type ThemePresetId } from '@/stores/setting'
+import { useSettingStore, type ThemePresetId, type UiScalePresetId } from '@/stores/setting'
 import {
   buildThemeCommandItems,
+  buildUiScaleCommandItems,
   IGNORED_RECENT_PATHS,
   isEditableTarget,
   MAX_RECENT_VISITS,
@@ -41,6 +42,7 @@ export {
 export interface UseCommandPaletteOptions {
   onToggleTheme: () => void
   onSelectTheme?: (themeId: ThemePresetId) => void
+  onSelectUiScale?: (scaleId: UiScalePresetId) => void
   onOpenFeedback: () => void
   onStartTour: () => void
 }
@@ -121,7 +123,8 @@ export function useCommandPalette(options: UseCommandPaletteOptions) {
       actionId: 'start-tour',
       keywords: ['新版导览', '导览', '引导', '帮助', 'tour', 'guide']
     },
-    ...buildThemeCommandItems(settingStore.theme)
+    ...buildThemeCommandItems(settingStore.theme),
+    ...buildUiScaleCommandItems(settingStore.uiScale)
   ])
 
   const authorizedMenuItems = computed<CommandPaletteItem[]>(() =>
@@ -226,6 +229,15 @@ export function useCommandPalette(options: UseCommandPaletteOptions) {
         applyThemeWithTransition(() => {
           settingStore.setTheme(targetTheme)
         })
+      }
+      return
+    }
+    if (item.actionId === 'set-ui-scale' && item.uiScaleId) {
+      const targetScale = item.uiScaleId
+      if (options.onSelectUiScale) {
+        options.onSelectUiScale(targetScale)
+      } else {
+        settingStore.setUiScale(targetScale)
       }
       return
     }

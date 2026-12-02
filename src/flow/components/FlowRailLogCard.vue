@@ -159,14 +159,15 @@ const hasMoreHidden = computed(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--blue-pale);
   color: var(--blue);
-  font-size: 11px;
+  font-size: var(--font-size-mini);
   font-weight: 600;
+  line-height: 1.2;
 }
 
 .rail-log-more-btn {
@@ -280,11 +281,12 @@ const hasMoreHidden = computed(
 .rail-log-status {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
+  min-height: 20px;
+  padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: var(--font-size-mini);
   font-weight: 600;
+  line-height: 1.25;
   white-space: nowrap;
   flex-shrink: 0;
 
@@ -314,7 +316,7 @@ const hasMoreHidden = computed(
   align-items: center;
   gap: 4px;
   margin-top: 2px;
-  font-size: 11.5px;
+  font-size: var(--font-size-mini);
   color: var(--muted);
   line-height: 1.4;
 }
@@ -344,7 +346,7 @@ const hasMoreHidden = computed(
   border-radius: 6px;
   background: var(--surface-2);
   border: 1px solid var(--line-soft);
-  font-size: 11.5px;
+  font-size: var(--font-size-mini);
   line-height: 1.45;
   color: var(--text-2);
   word-break: break-word;
@@ -355,7 +357,7 @@ const hasMoreHidden = computed(
   margin-top: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--line-soft);
-  font-size: 11px;
+  font-size: var(--font-size-mini);
   color: var(--muted);
   text-align: center;
 }

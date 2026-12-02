@@ -149,8 +149,8 @@
   --cat-8-soft: #efece0;
   --cat-8-line: #b7b5ac;
 
-  /* ================= 布局尺寸、宽屏流体与间距 ================= */
-  --sidebar-width: 236px;
+  /* ================= 布局尺寸、宽屏流体与间距（默认对齐 comfortable 110% 档） ================= */
+  --sidebar-width: 248px;
   --sidebar-width-collapsed: 72px;
   --sidebar-width-tablet: 194px;
   --sidebar-current-width: var(--sidebar-width);
@@ -159,6 +159,12 @@
   --content-max: 2200px;
   --page-pad: 28px;
   --page-pad-y: 24px;
+  --glance-label-width: 112px;
+
+  /* 控件尺寸标尺（随 html[data-scale] 四档等比缩放，桥接 Element Plus --el-component-size*） */
+  --ui-comp-size: 36px;
+  --ui-comp-size-small: 28px;
+  --ui-comp-size-large: 42px;
 
   /* ================= 异形屏安全区与桌面壳标题栏避让（T-0082 §2.6.2） ================= */
   --oa-safe-area-top: env(safe-area-inset-top, 0px);
@@ -246,7 +252,7 @@
   --nav-drawer-backdrop: rgba(16, 15, 15, 0.4);
   --nav-logo-bg: linear-gradient(140deg, var(--blue), var(--primary-light-2));
   --nav-logo-shadow: 0 6px 16px -6px rgba(32, 94, 166, 0.45);
-  --nav-item-min-height: 40px;
+  --nav-item-min-height: 42px;
   --nav-item-radius: 8px;
   --nav-item-pad-x: 12px;
   --nav-brand-height: 64px;
@@ -484,7 +490,7 @@
   --print-line: #878580;
   --print-line-soft: #b7b5ac;
 
-  /* ================= 字体栈与排印（T-0118 华为 HarmonyOS Sans SC 内置分片优先） ================= */
+  /* ================= 字体栈与排印（T-0118 HarmonyOS Sans SC + T-0119 默认 110% 舒适档） ================= */
   --font-family-base:
     'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
     system-ui, sans-serif;
@@ -492,15 +498,89 @@
   --font-family-serif:
     'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
   --font-family-num: 'HarmonyOS Sans SC', 'Segoe UI', sans-serif;
-  --font-size-display: 26px;
-  --font-size-section: 16.5px;
-  --font-size-medium: 16px;
-  --font-size-base: 15px;
+  --font-size-display: 28px;
+  --font-size-section: 18px;
+  --font-size-medium: 17.5px;
+  --font-size-base: 16.5px;
   --font-size-base-fixed: 15px;
-  --font-size-small: 14px;
-  --font-size-caption: 13px;
-  --font-size-mini: 12px;
+  --font-size-small: 15.5px;
+  --font-size-caption: 14.5px;
+  --font-size-mini: 13.5px;
   --line-height-base: 1.65;
+}
+
+/**
+ * ================= 全站四档无损字号与界面比例自适应体系（T-0119） =================
+ * 严禁使用 CSS zoom 或 transform: scale()，通过 html[data-scale="..."] 驱动全链路排印、
+ * Element Plus 控件高度与侧栏/速览容器宽度同步等比缩放。
+ */
+
+/* 95% 紧凑档（高密度宽表视图） */
+html[data-scale='compact'] {
+  --font-size-mini: 11.5px;
+  --font-size-caption: 12.5px;
+  --font-size-small: 13px;
+  --font-size-base: 14px;
+  --font-size-medium: 15px;
+  --font-size-section: 15.5px;
+  --font-size-display: 24px;
+  --ui-comp-size: 30px;
+  --ui-comp-size-small: 24px;
+  --ui-comp-size-large: 38px;
+  --sidebar-width: 228px;
+  --nav-item-min-height: 38px;
+  --glance-label-width: 94px;
+}
+
+/* 100% 标准档（常规办公排印） */
+html[data-scale='standard'] {
+  --font-size-mini: 12px;
+  --font-size-caption: 13px;
+  --font-size-small: 14px;
+  --font-size-base: 15px;
+  --font-size-medium: 16px;
+  --font-size-section: 16.5px;
+  --font-size-display: 26px;
+  --ui-comp-size: 32px;
+  --ui-comp-size-small: 24px;
+  --ui-comp-size-large: 40px;
+  --sidebar-width: 236px;
+  --nav-item-min-height: 40px;
+  --glance-label-width: 100px;
+}
+
+/* 110% 舒适档（新默认推荐 · 舒展清晰，与 :root 严格对齐） */
+html[data-scale='comfortable'] {
+  --font-size-mini: 13.5px;
+  --font-size-caption: 14.5px;
+  --font-size-small: 15.5px;
+  --font-size-base: 16.5px;
+  --font-size-medium: 17.5px;
+  --font-size-section: 18px;
+  --font-size-display: 28px;
+  --ui-comp-size: 36px;
+  --ui-comp-size-small: 28px;
+  --ui-comp-size-large: 42px;
+  --sidebar-width: 248px;
+  --nav-item-min-height: 42px;
+  --glance-label-width: 112px;
+}
+
+/* 120% 特大档（大字关怀 · 远距护眼） */
+html[data-scale='large'] {
+  --font-size-mini: 14.5px;
+  --font-size-caption: 15.5px;
+  --font-size-small: 17px;
+  --font-size-base: 18px;
+  --font-size-medium: 19px;
+  --font-size-section: 20px;
+  --font-size-display: 30px;
+  --ui-comp-size: 40px;
+  --ui-comp-size-small: 30px;
+  --ui-comp-size-large: 46px;
+  --sidebar-width: 264px;
+  --nav-item-min-height: 44px;
+  --glance-label-width: 126px;
 }
 
 /* 超宽屏 2560+ */
@@ -536,13 +616,34 @@
   }
 }
 
-/* H5 手机端 */
+/* H5 手机端（<=540px 安全收束四档字号与控件上限，确保 375px 视口在任何 data-scale 下零横向越界） */
 @media (max-width: 540px) {
-  :root {
+  :root,
+  html[data-scale='compact'],
+  html[data-scale='standard'],
+  html[data-scale='comfortable'],
+  html[data-scale='large'] {
     --page-pad: 14px;
     --page-pad-y: 16px;
-    --font-size-base: 16px;
     --font-size-input: 16px;
+  }
+
+  :root,
+  html[data-scale='comfortable'],
+  html[data-scale='large'] {
+    --font-size-mini: 12.5px;
+    --font-size-caption: 13.5px;
+    --font-size-small: 14.5px;
+    --font-size-base: 16px;
+    --font-size-medium: 17px;
+    --font-size-section: 17.5px;
+    --font-size-display: 24px;
+    --ui-comp-size: 34px;
+    --ui-comp-size-small: 26px;
+    --ui-comp-size-large: 40px;
+    --sidebar-width: 240px;
+    --nav-item-min-height: 40px;
+    --glance-label-width: 96px;
   }
 }
 

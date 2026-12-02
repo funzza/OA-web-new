@@ -249,12 +249,12 @@ function handleScheduleCreated(): void {
 }
 
 .day-week {
-  font-size: 11px;
+  font-size: var(--font-size-mini);
   line-height: 1.2;
 }
 
 .day-num {
-  font-size: 15px;
+  font-size: var(--font-size-base);
   line-height: 1.3;
   font-weight: 600;
   color: var(--text);
@@ -296,7 +296,7 @@ function handleScheduleCreated(): void {
 
 .timeline-item {
   display: grid;
-  grid-template-columns: 48px 3px minmax(0, 1fr);
+  grid-template-columns: 56px 3px minmax(0, 1fr);
   gap: 12px;
   padding: 9px 0;
   border-top: 1px solid var(--line-soft);
@@ -314,7 +314,7 @@ function handleScheduleCreated(): void {
 
   small {
     display: block;
-    font-size: 11px;
+    font-size: var(--font-size-mini);
     font-weight: 400;
     color: var(--muted);
   }
@@ -359,11 +359,11 @@ function handleScheduleCreated(): void {
 
 .type-pill {
   flex-shrink: 0;
-  padding: 0 6px;
+  padding: 1px 6px;
   border-radius: 4px;
   background: var(--surface-2);
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--font-size-mini);
 }
 
 .record-text {

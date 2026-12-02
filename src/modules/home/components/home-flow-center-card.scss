@@ -82,15 +82,15 @@
 .seg-cnt {
   display: inline-grid;
   place-items: center;
-  min-width: 19px;
-  height: 17px;
-  padding: 0 5px;
+  min-width: 20px;
+  min-height: 19px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--blue-pale);
   color: var(--blue);
-  font-size: 11px;
+  font-size: var(--font-size-mini);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
 }
 
 .card-more-link {
@@ -200,14 +200,15 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 8px;
+  min-height: 24px;
+  padding: 2px 8px;
   border-radius: 6px;
   font-size: var(--font-size-mini);
   font-weight: 600;
+  line-height: 1.25;
   color: var(--tag-color);
   background: var(--tag-bg);
-  max-width: 132px;
+  max-width: 148px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -316,19 +317,20 @@
 .done-chip {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 9px;
+  min-height: 24px;
+  padding: 2px 9px;
   border-radius: 999px;
   font-size: var(--font-size-mini);
   font-weight: 600;
+  line-height: 1.25;
   color: var(--green-dark-2);
   background: var(--green-soft);
   white-space: nowrap;
 }
 
 .queue-action-btn {
-  height: 30px;
-  padding: 0 12px;
+  min-height: 30px;
+  padding: 4px 12px;
   border-radius: var(--radius-button);
   border: 0;
   background: var(--primary-gradient);

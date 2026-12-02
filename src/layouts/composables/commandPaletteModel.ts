@@ -1,9 +1,14 @@
 /**
- * 命令面板纯函数模型、模糊评分、最近访问存储与 7 主题命令构造器（T-0103 / T-0117）
+ * 命令面板纯函数模型、模糊评分、最近访问存储、7 主题与 4 档字号比例命令构造器（T-0103 / T-0117 / T-0119）
  */
 
 import { swStorage } from '@/core/storage'
-import { THEME_PRESETS, type ThemePresetId } from '@/stores/setting'
+import {
+  THEME_PRESETS,
+  UI_SCALE_PRESETS,
+  type ThemePresetId,
+  type UiScalePresetId
+} from '@/stores/setting'
 
 export type CommandItemCategory = 'recent' | 'action' | 'menu'
 
@@ -15,8 +20,16 @@ export interface CommandPaletteItem {
   path?: string
   isExternal?: boolean
   keywords?: readonly string[]
-  actionId?: 'new-flow' | 'toggle-theme' | 'set-theme' | 'open-feedback' | 'profile' | 'start-tour'
+  actionId?:
+    | 'new-flow'
+    | 'toggle-theme'
+    | 'set-theme'
+    | 'set-ui-scale'
+    | 'open-feedback'
+    | 'profile'
+    | 'start-tour'
   themeId?: ThemePresetId
+  uiScaleId?: UiScalePresetId
 }
 
 export interface CommandPaletteGroup {
@@ -137,6 +150,33 @@ export function buildThemeCommandItems(currentTheme: ThemePresetId): CommandPale
       preset.description,
       preset.isDark ? '深色' : '浅色',
       preset.isDark ? 'dark' : 'light',
+      ...preset.keywords
+    ]
+  }))
+}
+
+/** 自动遍历 UI_SCALE_PRESETS 生成 4 档界面字号与显示比例一键直达命令（T-0119） */
+export function buildUiScaleCommandItems(currentScale: UiScalePresetId): CommandPaletteItem[] {
+  return UI_SCALE_PRESETS.map((preset) => ({
+    id: `action:scale:${preset.id}`,
+    category: 'action',
+    title: `界面字号比例：${preset.ratioLabel} ${preset.label}${currentScale === preset.id ? '（当前）' : ''}`,
+    subtitle: `无损排印缩放 · ${preset.description}`,
+    actionId: 'set-ui-scale',
+    uiScaleId: preset.id,
+    keywords: [
+      '字号',
+      '字体',
+      '比例',
+      '显示比例',
+      '缩放',
+      'scale',
+      'font',
+      preset.id,
+      preset.label,
+      preset.ratioLabel,
+      preset.ratioLabel.replace('%', ''),
+      preset.description,
       ...preset.keywords
     ]
   }))

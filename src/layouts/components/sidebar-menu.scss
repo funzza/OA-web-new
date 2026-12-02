@@ -97,7 +97,7 @@
 
   .sidebar-nav-menu {
     --el-menu-item-height: var(--nav-item-min-height);
-    --el-menu-sub-item-height: 36px;
+    --el-menu-sub-item-height: var(--ui-comp-size);
     --el-menu-base-level-padding: var(--nav-item-pad-x);
     --el-menu-level-padding: 0px;
     --el-menu-icon-width: 18px;
@@ -180,11 +180,11 @@
   }
 
   .el-sub-menu .el-menu .el-menu-item {
-    min-height: 36px;
+    min-height: var(--ui-comp-size);
     height: auto;
     margin: 1px 0;
     padding: 0 10px 0 14px !important;
-    line-height: 36px;
+    line-height: var(--ui-comp-size);
     border-radius: 0 var(--nav-item-radius) var(--nav-item-radius) 0;
     border-left: 1px solid var(--nav-sub-border);
     color: var(--nav-sub-text);
@@ -211,9 +211,9 @@
   }
 
   .el-sub-menu .el-sub-menu .el-sub-menu__title {
-    min-height: 36px;
+    min-height: var(--ui-comp-size);
     padding: 0 10px 0 14px !important;
-    line-height: 36px;
+    line-height: var(--ui-comp-size);
     border-radius: 0 var(--nav-item-radius) var(--nav-item-radius) 0;
     border-left: 1px solid var(--nav-sub-border);
     color: var(--nav-sub-text);

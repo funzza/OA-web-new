@@ -5,79 +5,7 @@
 
     <!-- 右侧登录表单面板 -->
     <div class="login-panel">
-      <el-dropdown
-        class="login-theme-dropdown"
-        trigger="click"
-        placement="bottom-end"
-        popper-class="login-theme-dropdown-popper"
-        @command="handleSelectTheme"
-      >
-        <button
-          type="button"
-          class="login-theme-toggle"
-          :aria-label="themeToggleLabel"
-          :title="themeToggleLabel"
-        >
-          <span class="login-theme-swatch" aria-hidden="true">
-            <span class="swatch-base" :style="{ background: currentThemeMeta.swatches[0] }" />
-            <span class="swatch-accent" :style="{ background: currentThemeMeta.swatches[1] }" />
-          </span>
-          <span class="login-theme-label">{{ currentThemeMeta.label }}</span>
-          <svg class="theme-caret" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path
-              fill-rule="evenodd"
-              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </button>
-
-        <template #dropdown>
-          <el-dropdown-menu class="login-theme-menu">
-            <div class="login-theme-group-label">浅色雅韵（{{ LIGHT_THEME_PRESETS.length }}）</div>
-            <el-dropdown-item
-              v-for="preset in LIGHT_THEME_PRESETS"
-              :key="preset.id"
-              :command="preset.id"
-              :class="{ 'is-active': settingStore.theme === preset.id }"
-            >
-              <span class="dropdown-theme-row">
-                <span class="dropdown-swatch" aria-hidden="true">
-                  <span class="swatch-base" :style="{ background: preset.swatches[0] }" />
-                  <span class="swatch-accent" :style="{ background: preset.swatches[1] }" />
-                </span>
-                <span class="dropdown-theme-text">
-                  <span class="dropdown-theme-name">{{ preset.label }}</span>
-                  <span class="dropdown-theme-desc">{{ preset.description }}</span>
-                </span>
-                <span v-if="settingStore.theme === preset.id" class="dropdown-theme-check">✓</span>
-              </span>
-            </el-dropdown-item>
-
-            <div class="login-theme-group-label is-divided">
-              深色护眼（{{ DARK_THEME_PRESETS.length }}）
-            </div>
-            <el-dropdown-item
-              v-for="preset in DARK_THEME_PRESETS"
-              :key="preset.id"
-              :command="preset.id"
-              :class="{ 'is-active': settingStore.theme === preset.id }"
-            >
-              <span class="dropdown-theme-row">
-                <span class="dropdown-swatch" aria-hidden="true">
-                  <span class="swatch-base" :style="{ background: preset.swatches[0] }" />
-                  <span class="swatch-accent" :style="{ background: preset.swatches[1] }" />
-                </span>
-                <span class="dropdown-theme-text">
-                  <span class="dropdown-theme-name">{{ preset.label }}</span>
-                  <span class="dropdown-theme-desc">{{ preset.description }}</span>
-                </span>
-                <span v-if="settingStore.theme === preset.id" class="dropdown-theme-check">✓</span>
-              </span>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <LoginAppearanceMenu />
 
       <div class="login-container">
         <div class="login-card" :class="{ 'is-shaking': formShake }">
@@ -184,28 +112,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { StaffPartTimeJob } from '@/api'
 import { setPageTitle } from '@/core/platform'
 import { swStorage } from '@/core/storage'
 import { sanitizeRedirect } from '@/core/utils/safeRedirect'
-import { applyThemeWithTransition } from '@/core/utils/themeTransition'
 import { useAuthStore } from '@/stores/auth'
-import {
-  DARK_THEME_PRESETS,
-  isThemePreset,
-  LIGHT_THEME_PRESETS,
-  useSettingStore
-} from '@/stores/setting'
+import LoginAppearanceMenu from '../components/LoginAppearanceMenu.vue'
 import LoginPhotoShowcase from '../components/LoginPhotoShowcase.vue'
 import PartTimeJobDialog from '../components/PartTimeJobDialog.vue'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
-const settingStore = useSettingStore()
 
 const formRef = ref<FormInstance>()
 const loading = ref<boolean>(false)
@@ -227,20 +148,6 @@ const rules: FormRules = {
 // 兼职多岗位选岗状态
 const partTimeDialogVisible = ref<boolean>(false)
 const partTimeJobs = ref<StaffPartTimeJob[]>([])
-
-const currentThemeMeta = computed(() => settingStore.currentThemeMeta)
-
-const themeToggleLabel = computed<string>(
-  () => `切换外观主题（当前：${currentThemeMeta.value.label}）`
-)
-
-function handleSelectTheme(command: string | number | object): void {
-  if (typeof command !== 'string' || !isThemePreset(command)) return
-  if (settingStore.theme === command) return
-  applyThemeWithTransition(() => {
-    settingStore.setTheme(command)
-  })
-}
 
 onMounted(() => {
   const status = swStorage.get<string>('rememberStatus')

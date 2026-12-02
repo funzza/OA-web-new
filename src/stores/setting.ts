@@ -1,11 +1,35 @@
 /**
  * 用户偏好与系统设置状态 Store
- * 依据：旧前端 src/store/modules/frame/setting/index.js、opus-design-system-spec.md §3.2 与 T-0117 7 主题体系
+ * 依据：旧前端 src/store/modules/frame/setting/index.js、opus-design-system-spec.md §3.2、
+ * T-0117 7 主题体系与 T-0119 四档无损字号比例自适应体系
  */
 
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { swStorage } from '@/core/storage'
+import {
+  DEFAULT_UI_SCALE,
+  getUiScalePreset,
+  normalizeUiScale,
+  UI_SCALE_STORAGE_KEY,
+  type UiScalePresetId,
+  type UiScalePresetMeta
+} from './uiScalePresets'
+
+export {
+  COMFORTABLE_UI_SCALE,
+  COMPACT_UI_SCALE,
+  DEFAULT_UI_SCALE,
+  getUiScalePreset,
+  isUiScalePreset,
+  LARGE_UI_SCALE,
+  normalizeUiScale,
+  STANDARD_UI_SCALE,
+  UI_SCALE_PRESETS,
+  UI_SCALE_STORAGE_KEY,
+  type UiScalePresetId,
+  type UiScalePresetMeta
+} from './uiScalePresets'
 
 /** 浅色方案 A：象牙清朗（轻暖象牙 · 清爽平衡，与 :root 默认令牌完全一致） */
 export const IVORY_BLUE_THEME = 'ivory-blue' as const
@@ -200,6 +224,12 @@ function applyThemeToDocument(themeName: ThemePresetId): void {
   document.documentElement.dataset.theme = themeName
 }
 
+/** 同步界面显示比例属性至 <html>（document.documentElement.dataset.scale），驱动全站排印与控件尺寸令牌 */
+function applyUiScaleToDocument(scale: UiScalePresetId): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.dataset.scale = scale
+}
+
 export const useSettingStore = defineStore('setting', () => {
   const voiceStatus = ref<boolean>(swStorage.get<boolean>('voiceStatus') ?? true)
   const msgWinAllowed = ref<boolean>(swStorage.get<boolean>('msgWinAllowed') ?? true)
@@ -207,6 +237,10 @@ export const useSettingStore = defineStore('setting', () => {
   const theme = ref<ThemePresetId>(normalizeThemeName(swStorage.get<string>('theme')))
   const isDark = computed<boolean>(() => isDarkTheme(theme.value))
   const currentThemeMeta = computed<ThemePresetMeta>(() => getThemePreset(theme.value))
+  const uiScale = ref<UiScalePresetId>(
+    normalizeUiScale(swStorage.get<string>(UI_SCALE_STORAGE_KEY))
+  )
+  const currentUiScaleMeta = computed<UiScalePresetMeta>(() => getUiScalePreset(uiScale.value))
 
   // 记忆最近一次浅/深主题以供快捷深浅切换，首次缺省分别指向 DEFAULT_THEME 与 DARK_THEME 保持契约兼容
   let lastLightTheme: ThemePresetId = isDarkTheme(theme.value) ? DEFAULT_THEME : theme.value
@@ -226,6 +260,7 @@ export const useSettingStore = defineStore('setting', () => {
   )
 
   applyThemeToDocument(theme.value)
+  applyUiScaleToDocument(uiScale.value)
 
   function setVoice(status: boolean): void {
     voiceStatus.value = status
@@ -273,6 +308,15 @@ export const useSettingStore = defineStore('setting', () => {
     return next
   }
 
+  function setUiScale(next: UiScalePresetId | string): UiScalePresetId {
+    const normalized = normalizeUiScale(next)
+    // 先落 DOM data-scale 再更新响应式 ref，确保同步 watcher 读取计算样式时新比例令牌已就位
+    applyUiScaleToDocument(normalized)
+    uiScale.value = normalized
+    swStorage.set(UI_SCALE_STORAGE_KEY, normalized)
+    return normalized
+  }
+
   function getFlowViewMode(scene: FlowViewScene): FlowViewMode {
     return scene === 'edit' ? flowViewModeEdit.value : flowViewModeReview.value
   }
@@ -291,18 +335,20 @@ export const useSettingStore = defineStore('setting', () => {
   }
 
   /**
-   * 登出/切岗时重置内存偏好态与 DOM 主题属性（SEC-032）：
-   * 仅复位内存 ref 与 documentElement.dataset.theme，不主动写 localStorage，
+   * 登出/切岗时重置内存偏好态与 DOM 主题/比例属性（SEC-032）：
+   * 仅复位内存 ref 与 documentElement.dataset.theme / dataset.scale，不主动写 localStorage，
    * 避免被动跨标签登出时重复污染磁盘存储。
    */
   function resetToDefault(): void {
     lastLightTheme = DEFAULT_THEME
     lastDarkTheme = DARK_THEME
     applyThemeToDocument(DEFAULT_THEME)
+    applyUiScaleToDocument(DEFAULT_UI_SCALE)
     voiceStatus.value = true
     msgWinAllowed.value = true
     sidebarCollapsed.value = false
     theme.value = DEFAULT_THEME
+    uiScale.value = DEFAULT_UI_SCALE
     flowViewModeEdit.value = DEFAULT_FLOW_VIEW_MODE_EDIT
     flowViewModeReview.value = DEFAULT_FLOW_VIEW_MODE_REVIEW
   }
@@ -314,6 +360,8 @@ export const useSettingStore = defineStore('setting', () => {
     theme,
     isDark,
     currentThemeMeta,
+    uiScale,
+    currentUiScaleMeta,
     flowViewModeEdit,
     flowViewModeReview,
     setVoice,
@@ -324,6 +372,7 @@ export const useSettingStore = defineStore('setting', () => {
     toggleSidebarCollapsed,
     setTheme,
     toggleTheme,
+    setUiScale,
     getFlowViewMode,
     setFlowViewMode,
     resetToDefault

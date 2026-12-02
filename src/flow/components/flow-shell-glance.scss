@@ -139,15 +139,15 @@
 
   :deep(.field) {
     display: grid;
-    grid-template-columns: 98px minmax(0, 1fr);
+    grid-template-columns: var(--glance-label-width, 112px) minmax(0, 1fr);
     align-items: start;
     column-gap: 8px;
     row-gap: 2px;
 
     > label {
       grid-column: 1;
-      min-height: 30px;
-      padding-top: 5px;
+      min-height: var(--ui-comp-size, 36px);
+      padding-top: 6px;
       align-items: flex-start;
       flex-wrap: wrap;
       gap: 2px;
@@ -175,8 +175,8 @@
 
   :deep(.field-readonly .readonly-value),
   :deep(.field-readonly .ro-val) {
-    min-height: 30px;
-    padding: 4px 10px;
+    min-height: var(--ui-comp-size, 36px);
+    padding: 5px 10px;
     border-radius: 6px;
     background: var(--fill-extra-light);
     border: 1px solid var(--line-soft);
@@ -184,18 +184,18 @@
     line-height: 1.45;
   }
 
-  /* 编辑态手动切速览：紧凑水平控件不破版 */
+  /* 编辑态手动切速览：紧凑水平控件随四档比例自适应不夹字 */
   :deep(.field .el-input__wrapper),
   :deep(.field .el-select__wrapper) {
-    min-height: 30px;
+    min-height: var(--ui-comp-size, 36px);
     padding-top: 1px;
     padding-bottom: 1px;
     font-size: var(--font-size-caption);
   }
 
   :deep(.field .el-input__inner) {
-    height: 28px;
-    line-height: 28px;
+    height: calc(var(--ui-comp-size, 36px) - 2px);
+    line-height: calc(var(--ui-comp-size, 36px) - 2px);
     font-size: var(--font-size-caption);
   }
 

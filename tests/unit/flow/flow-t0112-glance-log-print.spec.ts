@@ -561,7 +561,9 @@ describe('T-0112 全站流程速览模式、右栏审批日志与 A4 打印底�
       expect(compiled.errors).toEqual([])
       expect(compiled.code).toContain('min-width: 1440px')
       expect(compiled.code).toContain('repeat(3, minmax(0, 1fr))')
-      expect(compiled.code).toContain('grid-template-columns: 98px minmax(0, 1fr)')
+      expect(compiled.code).toContain(
+        'grid-template-columns: var(--glance-label-width, 112px) minmax(0, 1fr)'
+      )
     })
 
     it('FlowActionBar 吸底栏对齐消费 T-0110 毛玻璃令牌并保留 @supports 实色回退', () => {

@@ -1,12 +1,114 @@
 /**
- * 登录页右上角 7 主题下拉菜单浮层样式（teleported 挂载至 body）
+ * 登录页右上角四档字号比例与 7 主题下拉菜单浮层样式（teleported 挂载至 body）
  * 约束：全部色值引用 tokens.scss，零硬编码色值
  */
 
 .login-theme-dropdown-popper {
   .login-theme-menu {
-    min-width: 248px;
+    min-width: 288px;
     padding: 8px;
+  }
+
+  .login-scale-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 4px 8px;
+  }
+
+  .login-scale-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 4px;
+  }
+
+  .login-scale-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .login-scale-aa {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--blue);
+    font-family: var(--font-family-num);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .login-scale-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .login-scale-current {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--nav-active-text);
+  }
+
+  .login-scale-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: var(--radius-button);
+    background: var(--seg-bg);
+    border: 1px solid var(--line);
+  }
+
+  .login-scale-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 5px 2px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition:
+      background-color var(--motion-fast) var(--ease-standard),
+      border-color var(--motion-fast) var(--ease-standard),
+      color var(--motion-fast) var(--ease-standard);
+
+    &:hover:not(.is-active) {
+      color: var(--text);
+      background: var(--nav-hover-bg);
+    }
+
+    &.is-active {
+      background: var(--seg-active);
+      border-color: var(--blue-light-7);
+      color: var(--nav-active-text);
+      box-shadow: var(--segmented-active-shadow);
+    }
+  }
+
+  .scale-btn-ratio {
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .scale-btn-label {
+    font-size: 10.5px;
+    line-height: 1.2;
   }
 
   .login-theme-group-label {
