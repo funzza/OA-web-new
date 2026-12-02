@@ -374,4 +374,13 @@
   3. **四处一键实时切换入口**：新建 `TopbarThemePicker.vue` 替换顶栏单按钮（双分组毛玻璃下拉 + 双色圆点 + 240ms View Transitions + 桌面壳 overlay `no-drag` 豁免），同步升级 `LoginView.vue` 右上角 7 主题下拉、`useCommandPalette.ts` 自动遍历 `THEME_PRESETS` 注册 7 主题直达命令与 `CurrUserQuickPrefs.vue` 7 主题紧凑色卡网格。
 - 状态：已定（`T-0117` 合入并通过 `pnpm verify` 与 `pnpm build:gray` 终验，2026-12-02）
 
+### D31 全站内置自托管华为 `HarmonyOS Sans SC` 分片屏显字体、设「象牙清朗」为默认主题并落盘字体合规声明（`T-0118`）
+- 日期：2026-12-02
+- 背景/依据：为消除全站中西文与数字字体混排割裂（`Segoe UI` / `Bahnschrift` 与汉字字高粗细不齐）并解决纯白与过暖纸底的折中问题，批准 `T-0118` 在零外部 CDN 依赖前提下内置自托管华为 `HarmonyOS Sans SC` 按需分片 WebFont，同时将全站默认主题切换为「象牙清朗（`ivory-blue`）」并落实软件内与构建产物的版权合规声明。
+- 决策结论：
+  1. **内置自托管 `HarmonyOS Sans SC` 按需分片 WebFont**：引入 `harmonyos-sans-sc-webfont-splitted@1.1.0`，通过 `src/styles/harmonyos-font.scss` 仅按需加载 `400/500/600/700` 四档常用字重（328 片本地 `.woff2`、`unicode-range` 分片、`font-display: swap`，统一映射为 `font-family: "HarmonyOS Sans SC"`，零外部 CDN 地址，兼容 `/` 与 `/next/` 灰度路径）；`src/styles/tokens.scss` 将 `--font-family-base` 与 `--font-family-num` 均调整为 `'HarmonyOS Sans SC'` 领衔，移除 `Segoe UI` 首位与 `Bahnschrift`。
+  2. **默认主题切为「象牙清朗（`ivory-blue`）」与速览对比度收深**：`src/stores/setting.ts` 将 `DEFAULT_THEME` 改为 `'ivory-blue'`，浅色组首位排 `ivory-blue`「象牙清朗」、次位排 `xuanzhi-blue`「宣纸墨蓝」；`src/styles/tokens.scss` 将 `:root` 默认令牌对齐 `ivory-blue`，独立保留 `html[data-theme='xuanzhi-blue']` 与 `html[data-theme='xuanzhi-copper']` 原味宣纸块，并将暖浅色三套（`:root`/`xuanzhi-blue`/`xuanzhi-copper`）`--readonly-label` 收深至 `#474642`。
+  3. **华为字体许可协议合规声明**：落盘 `public/fonts/HARMONYOS-SANS-LICENSE.txt`（随 Vite `dist/` 打包发布），并在 `src/modules/personal/components/CurrUserQuickPrefs.vue` 色卡网格下方增加浅灰小字署名说明（`var(--font-size-mini)` / `var(--muted)`）。
+- 状态：已定（`T-0118` 合入并通过门禁与 `pnpm build:gray` 终验，2026-12-02）
+
 > 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
