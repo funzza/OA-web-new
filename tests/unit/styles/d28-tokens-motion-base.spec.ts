@@ -86,7 +86,8 @@ describe('T-0101 D28：星夜 4 级明度阶梯、AA 主按钮、暗色空态与
     expect(darkBlock).toMatch(/--bg:\s*#0b1220\s*;/)
     expect(darkBlock).toMatch(/--nav-solid:\s*#111a2e\s*;/)
     expect(darkBlock).toMatch(/--topbar-bg-fallback:\s*#111a2e\s*;/)
-    expect(darkBlock).toMatch(/--topbar-backdrop:\s*rgba\(17,\s*26,\s*46,\s*0\.84\)\s*;/)
+    expect(darkBlock).toMatch(/--glass-shell-bg:\s*rgba\(17,\s*26,\s*46,\s*0\.82\)\s*;/)
+    expect(darkBlock).toMatch(/--topbar-backdrop:\s*var\(--glass-shell-bg\)\s*;/)
     expect(darkBlock).toMatch(/--card:\s*#162238\s*;/)
     expect(darkBlock).toMatch(/--bg-overlay:\s*#1c2a44\s*;/)
     expect(darkBlock).toMatch(/--nav-active-bg:\s*#16264a\s*;/)
@@ -237,7 +238,14 @@ describe('T-0101 D28：克制微动效底座与 prefers-reduced-motion 保护', 
     expect(elementThemeContent).toMatch(
       /\.dialog-fade-enter-active\s+\.el-dialog\s*\{\s*animation:\s*oa-scale-in var\(--motion-base\) var\(--ease-out\) both;/
     )
-    expect(stripComments(elementThemeContent)).not.toContain('backdrop-filter')
+    const cleanElementTheme = stripComments(elementThemeContent)
+    expect(extractBlock(cleanElementTheme, /\.el-dialog\s*\{([\s\S]*?)\}/)).not.toContain(
+      'backdrop-filter'
+    )
+    expect(extractBlock(cleanElementTheme, /\.el-message-box\s*\{([\s\S]*?)\}/)).not.toContain(
+      'backdrop-filter'
+    )
+    expect(cleanElementTheme).not.toMatch(/\.el-overlay[^{]*\{[^}]*backdrop-filter/)
     expect(elementThemeContent).toMatch(/\.el-button:not\(\.is-disabled\)[\s\S]*scale\(0\.98\)/)
   })
 })

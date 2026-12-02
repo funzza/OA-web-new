@@ -36,8 +36,8 @@
   --accent-soft: #e6f6f5;
   --mark-highlight-bg: rgba(10, 165, 160, 0.22);
 
-  /* ================= 表面、背景、填充与分割线 ================= */
-  --bg: #f2f5fa;
+  /* ================= 表面、背景、填充与分割线（D29 第 1 层微冷底板 + 第 3 层瓷白实体卡） ================= */
+  --bg: #eef2f8;
   --bg-ambient:
     radial-gradient(1100px 460px at 8% -12%, rgba(64, 132, 255, 0.1), transparent 62%),
     radial-gradient(900px 420px at 100% -6%, rgba(0, 180, 170, 0.06), transparent 60%), var(--bg);
@@ -53,16 +53,16 @@
   --fill-darker: #e6e8eb;
   --mask-bg: rgba(255, 255, 255, 0.9);
   --mask-bg-extra-light: rgba(255, 255, 255, 0.3);
-  --line: #e3e9f2;
+  --line: #dce4f0;
   --line-soft: #edf1f7;
   --line-strong: #d2dbe8;
   --divider-color: #edf1f7;
 
-  /* ================= 文本与图标色阶 ================= */
-  --text: #14213a;
-  --text-2: #3a4a63;
-  --muted: #6c7c93;
-  --text-disabled: #c0c4cc;
+  /* ================= 文本与图标色阶（D29 提浓墨色阶梯） ================= */
+  --text: #0f172a;
+  --text-2: #1e293b;
+  --muted: #526277;
+  --text-disabled: #78879c;
   --icon-tertiary: #7d8da6;
 
   /* ================= 语义色：成功 / 警示 / 危险 / 信息 / 印章 / 红头 / 星标 ================= */
@@ -252,9 +252,15 @@
   --nav-item-pad-x: 12px;
   --nav-brand-height: 64px;
 
-  /* ================= 玻璃顶栏、浮层与分段控件 ================= */
+  /* ================= 玻璃顶栏、浮层与分段控件（D29 第 2 层轻盈毛玻璃令牌） ================= */
+  --glass-shell-bg: rgba(255, 255, 255, 0.78);
+  --glass-shell-border: rgba(220, 228, 240, 0.85);
+  --glass-float-bg: rgba(255, 255, 255, 0.86);
+  --glass-float-border: rgba(210, 222, 238, 0.9);
+  --glass-blur-shell: blur(16px) saturate(160%);
+  --glass-blur-float: blur(20px) saturate(180%);
   --topbar-bg-fallback: var(--card);
-  --topbar-backdrop: rgba(255, 255, 255, 0.72);
+  --topbar-backdrop: var(--glass-shell-bg);
   --topbar-border: rgba(210, 220, 235, 0.75);
   --topbar-badge-red: #e0483d;
   --dialog-backdrop: rgba(11, 22, 44, 0.45);
@@ -355,7 +361,7 @@
 
   /* ================= 只读字段、输入框与表单 ================= */
   --input-readonly-bg: #f6f8fc;
-  --input-readonly-text: #3a4a63;
+  --input-readonly-text: #0f172a;
   --input-readonly-border: #e6ecf3;
   --input-border: #d9e1ec;
   --input-border-hover: #b5cff8;
@@ -381,8 +387,8 @@
 
   --section-number: #1668e3;
 
-  --readonly-text: #14213a;
-  --readonly-label: #6c7c93;
+  --readonly-text: #0f172a;
+  --readonly-label: #475569;
   --readonly-focus-outline: #d9e5f4;
 
   --form-actionbar-bg-fallback: #ffffff;
@@ -454,10 +460,10 @@
   --chart-color-7: #d9467a;
   --chart-color-8: #5b6b84;
 
-  /* ================= 字体栈与排印 ================= */
+  /* ================= 字体栈与排印（D29 饱满标准微软雅黑优先） ================= */
   --font-family-base:
-    'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
-    'Noto Sans CJK SC', system-ui, sans-serif;
+    'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui,
+    sans-serif;
   --font-family-head: var(--font-family-base);
   --font-family-serif:
     'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
@@ -590,11 +596,11 @@ html[data-theme='dark'] {
   --line-strong: #354a6e;
   --divider-color: #1d2b44;
 
-  /* ================= 文本与图标色阶 ================= */
-  --text: #e6eefc;
-  --text-2: #b8c6de;
-  --muted: #8495b3;
-  --text-disabled: #556580;
+  /* ================= 文本与图标色阶（D29 星夜高可读墨色） ================= */
+  --text: #f1f5f9;
+  --text-2: #d8e2f0;
+  --muted: #94a3b8;
+  --text-disabled: #64748b;
   --icon-tertiary: #7b8aa5;
 
   /* ================= 语义色：低饱和着色浅底 + 高对比浅色字 ================= */
@@ -723,9 +729,15 @@ html[data-theme='dark'] {
   --nav-drawer-backdrop: rgba(4, 9, 18, 0.65);
   --nav-logo-shadow: 0 6px 18px -6px rgba(37, 99, 235, 0.52);
 
-  /* ================= 玻璃顶栏（第 2 级面 #111a2e）、浮层与分段控件 ================= */
+  /* ================= 玻璃顶栏（第 2 级面 #111a2e）、浮层与分段控件（D29 成对深色玻璃令牌） ================= */
+  --glass-shell-bg: rgba(17, 26, 46, 0.82);
+  --glass-shell-border: rgba(51, 68, 99, 0.72);
+  --glass-float-bg: rgba(28, 42, 68, 0.88);
+  --glass-float-border: rgba(62, 84, 122, 0.78);
+  --glass-blur-shell: blur(16px) saturate(160%);
+  --glass-blur-float: blur(20px) saturate(180%);
   --topbar-bg-fallback: #111a2e;
-  --topbar-backdrop: rgba(17, 26, 46, 0.84);
+  --topbar-backdrop: var(--glass-shell-bg);
   --topbar-border: rgba(55, 74, 107, 0.48);
   --topbar-badge-red: #f0655b;
   --dialog-backdrop: rgba(4, 9, 18, 0.65);
@@ -799,7 +811,7 @@ html[data-theme='dark'] {
   --attachment-del-hover-bg: #3a1d24;
 
   --input-readonly-bg: #19263e;
-  --input-readonly-text: #b8c6de;
+  --input-readonly-text: #f1f5f9;
   --input-readonly-border: #24344f;
   --input-border: #304263;
   --input-border-hover: #60a5fa;
@@ -824,8 +836,8 @@ html[data-theme='dark'] {
 
   --section-number: #60a5fa;
 
-  --readonly-text: #e6eefc;
-  --readonly-label: #8495b3;
+  --readonly-text: #f1f5f9;
+  --readonly-label: #94a3b8;
   --readonly-focus-outline: #2d4469;
 
   --form-actionbar-bg-fallback: #162238;

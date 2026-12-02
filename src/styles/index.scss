@@ -16,8 +16,14 @@ body {
   line-height: var(--line-height-base);
   color: var(--text);
   background-color: var(--bg);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+}
+
+/* D29：按屏幕 DPI 分级抗锯齿，常规 100%~125% Windows 显示器恢复原生 ClearType 亚像素饱满渲染，仅 2x/192dpi+ 高分屏开启灰度抗锯齿 */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 }
 
 button,

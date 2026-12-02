@@ -262,6 +262,22 @@ html[data-theme='dark'] {
     0 0 0 4px var(--focus-ring) !important;
 }
 
+/* D29：提升禁用态已填值可读性（解决业务表单以 disabled 展示只读值时银灰发虚，占位符保持浅色） */
+.el-input.is-disabled .el-input__inner,
+.el-textarea.is-disabled .el-textarea__inner {
+  color: var(--text-2);
+  -webkit-text-fill-color: var(--text-2);
+
+  &::placeholder {
+    color: var(--input-placeholder);
+    -webkit-text-fill-color: var(--input-placeholder);
+  }
+}
+
+.el-select .el-select__wrapper.is-disabled .el-select__selected-item:not(.is-transparent) {
+  color: var(--text-2);
+}
+
 /* 复选框微圆角与清晰边框（W3-01 P0-4：防止 14px 复选框被压圆或浅灰描边难以辨认） */
 :root .el-checkbox {
   --el-checkbox-border-radius: var(--radius-checkbox);
@@ -326,6 +342,35 @@ html[data-theme='dark'] {
 
   &.el-message--info .el-message__icon {
     color: var(--primary-light-2) !important;
+  }
+}
+
+/* D29：浮动弹层第 2 层轻盈毛玻璃（实色回退优先兼容 360 极速模式；弹窗与遮罩保持零 backdrop-filter） */
+.el-popper.is-light,
+.el-dropdown__popper,
+.el-dropdown__popper.el-popper,
+.el-picker__popper,
+.el-picker__popper.el-popper {
+  background: var(--bg-overlay);
+  border-color: var(--line);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .el-popper.is-light,
+  .el-dropdown__popper,
+  .el-dropdown__popper.el-popper,
+  .el-picker__popper,
+  .el-picker__popper.el-popper {
+    background: var(--glass-float-bg);
+    border-color: var(--glass-float-border);
+    backdrop-filter: var(--glass-blur-float);
+    -webkit-backdrop-filter: var(--glass-blur-float);
+  }
+
+  .el-dropdown__popper .el-dropdown-menu,
+  .el-picker__popper .el-picker-panel,
+  .el-picker__popper .el-picker-panel__footer {
+    background: transparent;
   }
 }
 
