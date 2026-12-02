@@ -16,20 +16,29 @@ const props = withDefaults(
     totalWorkflowCount: number
     personalCommonCount: number
     isCrossCategorySearching?: boolean
+    activeHoverCategoryKey?: string | null
   }>(),
   {
-    isCrossCategorySearching: false
+    isCrossCategorySearching: false,
+    activeHoverCategoryKey: null
   }
 )
 
 const emit = defineEmits<{
   (e: 'select-type', typeNum: number): void
   (e: 'select-category', cateKey: string): void
+  (e: 'hover-category', cateKey: string, triggerEl: HTMLElement | null): void
+  (e: 'leave-category', cateKey: string): void
 }>()
 
 const isAllActive = computed(
   () => props.scope === 'all' && props.selectedCategoryKey === ALL_CATEGORY_KEY
 )
+
+function handleCategoryMouseEnter(cateKey: string, event: MouseEvent) {
+  const triggerEl = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  emit('hover-category', cateKey, triggerEl)
+}
 </script>
 
 <template>
@@ -77,13 +86,17 @@ const isAllActive = computed(
           group.visual.toneClass,
           {
             'is-active': props.scope === 'all' && props.selectedCategoryKey === group.key,
+            'is-hover-open': props.activeHoverCategoryKey === group.key,
             'is-dimmed': props.isCrossCategorySearching
           }
         ]"
         :aria-current="
           props.scope === 'all' && props.selectedCategoryKey === group.key ? 'true' : undefined
         "
+        :aria-expanded="props.activeHoverCategoryKey === group.key ? 'true' : undefined"
         @click="emit('select-category', group.key)"
+        @mouseenter="handleCategoryMouseEnter(group.key, $event)"
+        @mouseleave="emit('leave-category', group.key)"
       >
         <span class="side-cat-icon" aria-hidden="true">
           <FlowCategoryIcon :icon="group.visual.icon" />
@@ -153,7 +166,8 @@ $cat-tones:
     color var(--motion-fast) var(--ease-standard),
     opacity var(--motion-fast) var(--ease-standard);
 
-  &:hover {
+  &:hover,
+  &.is-hover-open {
     background: var(--nav-hover-bg);
     color: var(--text);
   }

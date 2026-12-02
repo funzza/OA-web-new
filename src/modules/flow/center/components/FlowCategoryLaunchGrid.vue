@@ -4,6 +4,7 @@
  * 职责：双栏工作台、跨分类聚焦检索与 Esc 恢复、去外框分组与零缩略独立宽卡
  */
 import { computed, h } from 'vue'
+import FlowCategoryHoverPopover from './FlowCategoryHoverPopover.vue'
 import FlowCategoryIcon from './FlowCategoryIcon.vue'
 import FlowCategorySideNav from './FlowCategorySideNav.vue'
 import FlowHallFilterBar from './FlowHallFilterBar.vue'
@@ -15,6 +16,7 @@ import {
   type HallWorkflowEntry,
   type HallWorkflowRaw
 } from '../utils/flowHallPure'
+import { useCategoryHoverPopover } from '../composables/useCategoryHoverPopover'
 import { useFlowLaunchFilter } from '../composables/useFlowLaunchFilter'
 import { useFlowHallStarTip } from '../composables/useFlowHallStarTip'
 
@@ -89,6 +91,13 @@ const starTip = useFlowHallStarTip({
   getIsAllScope: () => scope.value === 'all'
 })
 
+const hoverPopover = useCategoryHoverPopover({
+  getGroups: () => filter.normalizedGroups.value,
+  getScope: () => scope.value,
+  getSelectedCategoryKey: () => filter.selectedCategoryKey.value,
+  getIsCrossCategorySearching: () => filter.isCrossCategorySearching.value
+})
+
 function handleToggleFavorite(flowId: string) {
   const starred = filter.toggleFavorite(flowId)
   if (starred) {
@@ -149,8 +158,11 @@ defineExpose({ focusSearch: filter.focusSearch })
       <FlowCategorySideNav
         v-bind="navProps"
         :is-cross-category-searching="filter.isCrossCategorySearching.value"
-        @select-type="filter.onSelectType"
-        @select-category="filter.selectCategory"
+        :active-hover-category-key="hoverPopover.activeCategoryKey.value"
+        @select-type="(n) => (hoverPopover.closeImmediately(), filter.onSelectType(n))"
+        @select-category="(k) => (hoverPopover.closeImmediately(), filter.selectCategory(k))"
+        @hover-category="hoverPopover.handleCategoryEnter"
+        @leave-category="hoverPopover.handleCategoryLeave"
       />
 
       <div v-loading="props.loading" class="hall-main">
@@ -386,6 +398,16 @@ defineExpose({ focusSearch: filter.focusSearch })
         </div>
       </div>
     </div>
+
+    <FlowCategoryHoverPopover
+      v-bind="hoverPopover.popoverProps.value"
+      :is-favorite="filter.isFavorite"
+      @launch="(item) => (hoverPopover.closeImmediately(), filter.onLaunch(item))"
+      @toggle-favorite="handleToggleFavorite"
+      @popover-enter="hoverPopover.handlePopoverEnter"
+      @popover-leave="hoverPopover.handlePopoverLeave"
+      @panel-el-change="hoverPopover.setPopoverEl"
+    />
   </div>
 </template>
 

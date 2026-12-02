@@ -1,0 +1,236 @@
+/* 新建流程大厅左侧分类毛玻璃悬浮快选面板样式（T-0115，零硬编码色值、零 color-mix、实色回退优先） */
+
+@mixin flyout-cat-tone-variants {
+  &.cat-tone-1 {
+    --cat-accent: var(--cat-1);
+    --cat-accent-soft: var(--cat-1-soft);
+  }
+  &.cat-tone-2 {
+    --cat-accent: var(--cat-2);
+    --cat-accent-soft: var(--cat-2-soft);
+  }
+  &.cat-tone-3 {
+    --cat-accent: var(--cat-3);
+    --cat-accent-soft: var(--cat-3-soft);
+  }
+  &.cat-tone-4 {
+    --cat-accent: var(--cat-4);
+    --cat-accent-soft: var(--cat-4-soft);
+  }
+  &.cat-tone-5 {
+    --cat-accent: var(--cat-5);
+    --cat-accent-soft: var(--cat-5-soft);
+  }
+  &.cat-tone-6 {
+    --cat-accent: var(--cat-6);
+    --cat-accent-soft: var(--cat-6-soft);
+  }
+  &.cat-tone-7 {
+    --cat-accent: var(--cat-7);
+    --cat-accent-soft: var(--cat-7-soft);
+  }
+  &.cat-tone-8 {
+    --cat-accent: var(--cat-8);
+    --cat-accent-soft: var(--cat-8-soft);
+  }
+}
+
+.flow-category-hover-popover {
+  --cat-accent: var(--cat-6);
+  --cat-accent-soft: var(--cat-6-soft);
+
+  @include flyout-cat-tone-variants;
+
+  position: fixed;
+  z-index: 1050;
+  max-height: calc(100vh - var(--topbar-effective-height) - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-3);
+  color: var(--text);
+
+  /* 12px 透明悬停桥接带：覆盖左侧按钮与面板右缘缝隙，保证斜向滑入不掉焦闪烁 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -12px;
+    width: 12px;
+    background: transparent;
+  }
+
+  /* 现代浏览器启用 D29 第 2 层毛玻璃质感，低内核 360 极速自动维持 var(--card) 实色回退 */
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background: var(--glass-float-bg);
+    border-color: var(--glass-float-border);
+    backdrop-filter: var(--glass-blur-float);
+    -webkit-backdrop-filter: var(--glass-blur-float);
+  }
+}
+
+.flyout-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.flyout-cat-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: var(--radius-button);
+  background: var(--cat-accent-soft);
+  color: var(--cat-accent);
+  display: inline-grid;
+  place-items: center;
+
+  :deep(.hall-svg-icon) {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.flyout-title {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-family-head);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flyout-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--cat-accent-soft);
+  color: var(--cat-accent);
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.flyout-hint {
+  margin-left: auto;
+  flex: none;
+  font-size: var(--font-size-mini);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.flyout-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px 12px;
+}
+
+.flyout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px 8px;
+}
+
+.flow-category-hover-popover.is-double-col .flyout-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.flyout-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 8px 6px 10px;
+  border-radius: var(--radius-button);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background: var(--blue-pale);
+    border-color: var(--blue-light-7);
+
+    .flyout-item-name {
+      color: var(--blue);
+    }
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+}
+
+.flyout-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.flyout-item-name {
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text);
+  white-space: normal;
+  word-break: break-word;
+  transition: color var(--motion-fast) var(--ease-standard);
+}
+
+.flyout-legacy-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--warn-dark-2);
+  font-size: var(--font-size-mini);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+/* 悬浮面板柔和进出过渡（仅作用于独立 fixed Teleport 节点，不碰 .route-stage 祖先链） */
+.flow-flyout-enter-active,
+.flow-flyout-leave-active {
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+
+.flow-flyout-enter-from,
+.flow-flyout-leave-to {
+  opacity: 0;
+  transform: translateX(-4px);
+}
