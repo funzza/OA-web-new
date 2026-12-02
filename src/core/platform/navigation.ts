@@ -26,8 +26,13 @@ export interface OpenAppRouteOptions {
   replace?: boolean
 }
 
+export interface OpenExternalUrlOptions {
+  /** 外链打开目标：默认 '_blank' 新标签页，'_self' 当前标签页直接跳转（原生壳下安全拦截） */
+  target?: '_blank' | '_self'
+}
+
 export interface NavigationAdapter {
-  openExternalUrl(safeUrl: string): Promise<boolean>
+  openExternalUrl(safeUrl: string, options?: OpenExternalUrlOptions): Promise<boolean>
   openAppRoute(routeLocation: RouteLocationRaw, options: OpenAppRouteOptions): Promise<void>
   navigateBack(router: Router, fallback: RouteLocationRaw): Promise<void>
   getCurrentPathname(router?: Router): string
@@ -53,8 +58,13 @@ export function normalizeAllowedExternalUrl(rawUrl: string): string | null {
 
 export function createWebNavigationAdapter(): NavigationAdapter {
   return {
-    async openExternalUrl(safeUrl: string): Promise<boolean> {
+    async openExternalUrl(safeUrl: string, options?: OpenExternalUrlOptions): Promise<boolean> {
       if (typeof window === 'undefined') return false
+      if (options?.target === '_self') {
+        if (isNativeShellRuntime()) return false
+        window.location.assign(safeUrl)
+        return true
+      }
       window.open(safeUrl, '_blank', 'noopener,noreferrer')
       return true
     },
@@ -101,11 +111,24 @@ export function createWebNavigationAdapter(): NavigationAdapter {
   }
 }
 
-/** 协议白名单外链出口（公共层唯一 window.open 收口） */
-export async function openExternalUrl(url: string): Promise<boolean> {
+/** 协议白名单外链出口（公共层唯一 window.open / window.location.assign 收口） */
+export async function openExternalUrl(
+  url: string,
+  options?: OpenExternalUrlOptions
+): Promise<boolean> {
   const safeUrl = normalizeAllowedExternalUrl(url)
   if (!safeUrl) return false
-  return getPlatformAdapters().navigation.openExternalUrl(safeUrl)
+  if (options?.target === '_self' && isNativeShellRuntime()) return false
+  const navigation = getPlatformAdapters().navigation
+  if (options) {
+    return navigation.openExternalUrl(safeUrl, options)
+  }
+  return navigation.openExternalUrl(safeUrl)
+}
+
+/** 协议白名单当前标签页外跳（原生壳下安全拦截，Web 端走 window.location.assign） */
+export async function replaceExternalUrl(url: string): Promise<boolean> {
+  return openExternalUrl(url, { target: '_self' })
 }
 
 export function openAppRoute(

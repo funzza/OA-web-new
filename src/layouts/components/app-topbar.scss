@@ -12,7 +12,7 @@
   top: 0;
   z-index: 50;
   background: var(--topbar-bg-fallback);
-  border-bottom: 1px solid var(--topbar-border);
+  border-bottom: 1px solid var(--glass-shell-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -26,9 +26,9 @@
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .app-topbar {
-    background: var(--topbar-backdrop);
-    backdrop-filter: saturate(1.6) blur(16px);
-    -webkit-backdrop-filter: saturate(1.6) blur(16px);
+    background: var(--glass-shell-bg);
+    backdrop-filter: var(--glass-blur-shell);
+    -webkit-backdrop-filter: var(--glass-blur-shell);
   }
 }
 
@@ -169,6 +169,49 @@
   white-space: nowrap;
 }
 
+/* 显眼「切回旧版」柔和琥珀描边轻胶囊（Owner 拍板 2A：当前标签页切回；<=640px 隐入头像下拉） */
+.legacy-return-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--warn-dark-2);
+  font-size: var(--font-size-mini);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-press) var(--ease-out);
+
+  &:hover {
+    border-color: var(--warn);
+    background: var(--warn-light-8);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 4px var(--focus-ring);
+  }
+}
+
+.legacy-return-arrow {
+  font-size: 13px;
+  line-height: 1;
+}
+
 /* 醒目「问题反馈」轻胶囊：28px 高、品牌浅底、600 字重、无呼吸灯、灰度 14 天一次性小点 */
 .feedback-trigger-btn {
   position: relative;
@@ -272,6 +315,12 @@
   }
 }
 
+@media (max-width: 640px) {
+  .legacy-return-btn {
+    display: none;
+  }
+}
+
 @media (max-width: 540px) {
   /* DEF-P3-004：375px 超窄屏收紧间距与装饰占位，反馈胶囊收敛纯图标态，保证全部关键操作可见可点 */
   .app-topbar {
@@ -320,6 +369,7 @@ html[data-shell-titlebar='overlay'] .app-topbar .topbar-icon-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .mobile-menu-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .topbar-breadcrumb,
 html[data-shell-titlebar='overlay'] .app-topbar .topbar-search-btn,
+html[data-shell-titlebar='overlay'] .app-topbar .legacy-return-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .feedback-trigger-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .theme-toggle-btn,
 html[data-shell-titlebar='overlay'] .app-topbar .message-badge-btn,

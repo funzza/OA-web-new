@@ -204,22 +204,25 @@ export function useCommandPalette(options: UseCommandPaletteOptions) {
       id: 'action:start-tour',
       category: 'action',
       title: '重看新版导览',
-      subtitle: '3 步快速了解顶栏快捷功能',
+      subtitle: '4 步快速了解走流程与批流程',
       actionId: 'start-tour',
       keywords: ['新版导览', '导览', '引导', '帮助', 'tour', 'guide']
     }
   ])
 
   const authorizedMenuItems = computed<CommandPaletteItem[]>(() =>
-    flattenedMenus.value.map((menu) => ({
-      id: `menu:${String(menu.id)}:${menu.path}`,
-      category: 'menu',
-      title: menu.name,
-      subtitle: menu.groupPath.join(' / '),
-      path: menu.path,
-      isExternal: menu.isExternal,
-      keywords: [menu.path, ...menu.groupPath]
-    }))
+    flattenedMenus.value.map((menu) => {
+      const navTarget = menu.target || menu.path
+      return {
+        id: `menu:${String(menu.id)}:${navTarget}`,
+        category: 'menu',
+        title: menu.name,
+        subtitle: menu.groupPath.join(' / '),
+        path: navTarget,
+        isExternal: menu.isExternal,
+        keywords: [menu.path, navTarget, ...menu.groupPath]
+      }
+    })
   )
 
   const recentItems = computed<CommandPaletteItem[]>(() =>

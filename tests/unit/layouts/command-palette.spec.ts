@@ -54,7 +54,8 @@ const TEST_MENUS: MenuNode[] = [
     state: 1,
     subMenus: [
       { menuId: 201, menuName: '报销付款', menuUrl: '#/financial/reimbursement', state: 1 },
-      { menuId: 202, menuName: '外部知识库', menuUrl: 'https://docs.example.com', state: 1 }
+      { menuId: 202, menuName: '外部知识库', menuUrl: 'https://docs.example.com', state: 1 },
+      { menuId: 203, menuName: '通知公告栏', menuUrl: '#/info/index?bigCate=2', state: 1 }
     ]
   }
 ]
@@ -231,6 +232,13 @@ describe('T-0103 全局 Ctrl+K 命令面板 (command-palette.spec.ts)', () => {
     await flushPromises()
     await wrapper.vm.palette.executeActive()
     expect(openExternalMock).toHaveBeenCalledWith('https://docs.example.com/')
+
+    // 检索带 ?query 的站内菜单并执行：保留完整 target 查询串（不丢参）
+    wrapper.vm.palette.openPalette()
+    wrapper.vm.palette.query.value = '通知公告栏'
+    await flushPromises()
+    await wrapper.vm.palette.executeActive()
+    expect(mockPush).toHaveBeenCalledWith('/info/index?bigCate=2')
 
     wrapper.unmount()
   })

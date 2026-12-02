@@ -12,7 +12,10 @@ import { useAuthStore } from '@/stores/auth'
 export interface NavMenuItem {
   id: string | number
   name: string
+  /** 剥离 ?query 后的规范化路径（供鉴权与祖先链匹配） */
   path: string
+  /** 保留原始 ?query 查询串的完整跳转目标（如 /info/index?bigCate=2） */
+  target: string
   isExternal: boolean
   icon?: string
   children?: NavMenuItem[]
@@ -22,9 +25,16 @@ export interface FlattenedNavMenuItem {
   id: string | number
   name: string
   path: string
+  target: string
   isExternal: boolean
   /** 父级目录链路，例如 ['流程', '新建流程'] */
   groupPath: string[]
+}
+
+export interface NormalizedMenuPath {
+  path: string
+  target: string
+  isExternal: boolean
 }
 
 export type NavQueryValue =
@@ -38,20 +48,20 @@ export interface NavMatchResult {
 }
 
 /**
- * 规范化 menuUrl 为 Vue Router 路径
+ * 规范化 menuUrl 为 Vue Router 路径与完整跳转目标
  * 1. 外链（http:// 或 https://）保持原样并标记 isExternal
  * 2. 移除前导 #/ 或 #
- * 3. 剥离 ?query 参数
- * 4. 确保以 / 开头，无多余尾部 /
+ * 3. path 剥离 ?query 供鉴权与祖先链匹配；target 保留规范化路径 + 原始 ?query 供导航不丢参
+ * 4. 确保路径以 / 开头，无多余尾部 /
  */
-export function normalizeMenuPath(url?: string | null): { path: string; isExternal: boolean } {
+export function normalizeMenuPath(url?: string | null): NormalizedMenuPath {
   if (!url || !url.trim() || url.trim() === '#') {
-    return { path: '', isExternal: false }
+    return { path: '', target: '', isExternal: false }
   }
 
   const trimmed = url.trim()
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return { path: trimmed, isExternal: true }
+    return { path: trimmed, target: trimmed, isExternal: true }
   }
 
   let clean = trimmed
@@ -62,19 +72,31 @@ export function normalizeMenuPath(url?: string | null): { path: string; isExtern
   }
 
   const queryIdx = clean.indexOf('?')
+  let rawPath = clean
+  let rawQuery = ''
   if (queryIdx !== -1) {
-    clean = clean.slice(0, queryIdx)
+    rawPath = clean.slice(0, queryIdx)
+    const suffix = clean.slice(queryIdx)
+    rawQuery = suffix.length > 1 ? suffix : ''
   }
 
-  if (!clean.startsWith('/')) {
-    clean = `/${clean}`
+  if (!rawPath) {
+    return { path: '', target: '', isExternal: false }
   }
 
-  if (clean.length > 1 && clean.endsWith('/')) {
-    clean = clean.slice(0, -1)
+  if (!rawPath.startsWith('/')) {
+    rawPath = `/${rawPath}`
   }
 
-  return { path: clean, isExternal: false }
+  if (rawPath.length > 1 && rawPath.endsWith('/')) {
+    rawPath = rawPath.slice(0, -1)
+  }
+
+  return {
+    path: rawPath,
+    target: rawQuery ? `${rawPath}${rawQuery}` : rawPath,
+    isExternal: false
+  }
 }
 
 /**
@@ -88,7 +110,7 @@ export function transformMenuTree(nodes: MenuNode[]): NavMenuItem[] {
       continue
     }
 
-    const { path, isExternal } = normalizeMenuPath(node.menuUrl)
+    const { path, target, isExternal } = normalizeMenuPath(node.menuUrl)
     let children: NavMenuItem[] | undefined
 
     if (node.subMenus && node.subMenus.length > 0) {
@@ -102,6 +124,7 @@ export function transformMenuTree(nodes: MenuNode[]): NavMenuItem[] {
       id: node.menuId ?? path,
       name: node.menuName ?? '',
       path,
+      target,
       isExternal,
       icon: node.menuIcon,
       children
@@ -129,6 +152,7 @@ export function flattenNavMenuItems(
         id: item.id,
         name: item.name,
         path: item.path,
+        target: item.target || item.path,
         isExternal: item.isExternal,
         groupPath: [...parentNames]
       })
@@ -281,6 +305,7 @@ export function resolveNavMatch(
           id: routePath,
           name: cleanTitle,
           path: '',
+          target: '',
           isExternal: false
         })
       }

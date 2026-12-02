@@ -18,6 +18,7 @@ import { isNativeShellRuntime } from '@/core/platform/runtime'
 import { setPageTitle } from '@/core/platform/navigation'
 import { useAuthStore } from '@/stores/auth'
 import AppShell from '@/layouts/AppShell.vue'
+import { attachRouterProgressHooks } from '@/layouts/composables/useRouteProgress'
 import LoginView from '@/modules/auth/views/LoginView.vue'
 import NoAuthView from '@/modules/auth/views/NoAuthView.vue'
 import Page404View from '@/modules/auth/views/Page404View.vue'
@@ -424,6 +425,7 @@ export const router = createRouter({
   routes
 })
 
+attachRouterProgressHooks(router)
 router.afterEach(routerScrollHandlers.onAfterEach)
 
 router.afterEach((to) => {

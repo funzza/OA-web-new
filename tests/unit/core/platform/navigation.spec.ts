@@ -13,6 +13,7 @@ import {
   normalizeAllowedExternalUrl,
   navigateBack,
   openExternalUrl,
+  replaceExternalUrl,
   setPageTitle,
   resetPlatformAdaptersForTest,
   configurePlatformAdapters
@@ -41,6 +42,7 @@ describe('平台导航适配器 (platform/navigation.spec.ts)', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
 
@@ -84,6 +86,50 @@ describe('平台导航适配器 (platform/navigation.spec.ts)', () => {
       const allowed = await openExternalUrl('https://ok.example.com/path')
       expect(allowed).toBe(true)
       expect(spies.navigation.openExternalUrl).toHaveBeenCalledWith('https://ok.example.com/path')
+    })
+
+    it('replaceExternalUrl 与 target="_self" 同窗口外跳：Web 走 window.location.assign，原生壳与危险协议安全拦截', async () => {
+      // 1. 危险协议在进入适配器前即被拒绝
+      const spies = setupPlatformTestSpies()
+      expect(await replaceExternalUrl('javascript:alert(1)')).toBe(false)
+      expect(await openExternalUrl('file:///C:/Windows/System32', { target: '_self' })).toBe(false)
+      expect(spies.navigation.openExternalUrl).not.toHaveBeenCalled()
+
+      // 2. 原生壳运行时严禁当前窗口外跳，直接拦截返回 false
+      configurePlatformAdapters({ runtime: { shell: 'tauri' } })
+      expect(await replaceExternalUrl('http://127.0.0.1:18096/')).toBe(false)
+      expect(spies.navigation.openExternalUrl).not.toHaveBeenCalled()
+
+      // 3. Web 环境下默认适配器调用 window.location.assign（不新开标签页）
+      resetPlatformAdaptersForTest()
+      const assignMock = vi.fn<(url: string | URL) => void>()
+      const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+      const originalLocation = window.location
+      const fakeWindow = Object.create(window, {
+        location: {
+          value: {
+            protocol: 'http:',
+            origin: 'http://localhost:5174',
+            pathname: '/next/',
+            assign: assignMock
+          },
+          configurable: true
+        }
+      })
+      vi.stubGlobal('window', fakeWindow)
+
+      try {
+        const ok = await createWebNavigationAdapter().openExternalUrl('http://127.0.0.1:18096/', {
+          target: '_self'
+        })
+        expect(ok).toBe(true)
+        expect(assignMock).toHaveBeenCalledTimes(1)
+        expect(assignMock).toHaveBeenCalledWith('http://127.0.0.1:18096/')
+        expect(openSpy).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllGlobals()
+        expect(window.location).toBe(originalLocation)
+      }
     })
   })
 

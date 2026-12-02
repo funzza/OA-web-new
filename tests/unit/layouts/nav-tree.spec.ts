@@ -15,85 +15,134 @@ const FULL_NAV_TREE: NavMenuItem[] = [
     id: 1,
     name: '主页',
     path: '/index/mfindex',
+    target: '/index/mfindex',
     isExternal: false
   },
   {
     id: 10,
     name: '流程',
     path: '',
+    target: '',
     isExternal: false,
     children: [
-      { id: 101, name: '新建流程', path: '/flow/new', isExternal: false },
-      { id: 102, name: '待办事项', path: '/flow/waitdeal', isExternal: false },
-      { id: 103, name: '已办事项', path: '/flow/dealed', isExternal: false },
-      { id: 104, name: '我的请求', path: '/flow/index', isExternal: false }
+      { id: 101, name: '新建流程', path: '/flow/new', target: '/flow/new', isExternal: false },
+      {
+        id: 102,
+        name: '待办事项',
+        path: '/flow/waitdeal',
+        target: '/flow/waitdeal',
+        isExternal: false
+      },
+      {
+        id: 103,
+        name: '已办事项',
+        path: '/flow/dealed',
+        target: '/flow/dealed',
+        isExternal: false
+      },
+      { id: 104, name: '我的请求', path: '/flow/index', target: '/flow/index', isExternal: false }
     ]
   },
   {
     id: 20,
     name: '项目管理',
     path: '',
+    target: '',
     isExternal: false,
-    children: [{ id: 201, name: '项目列表', path: '/project/index', isExternal: false }]
+    children: [
+      {
+        id: 201,
+        name: '项目列表',
+        path: '/project/index',
+        target: '/project/index',
+        isExternal: false
+      }
+    ]
   },
   {
     id: 30,
     name: '投标管理',
     path: '',
+    target: '',
     isExternal: false,
-    children: [{ id: 301, name: '投标列表', path: '/bid/index', isExternal: false }]
+    children: [
+      { id: 301, name: '投标列表', path: '/bid/index', target: '/bid/index', isExternal: false }
+    ]
   },
   {
     id: 40,
     name: '信息管理',
     path: '',
+    target: '',
     isExternal: false,
-    children: [{ id: 401, name: '信息列表', path: '/info/index', isExternal: false }]
+    children: [
+      { id: 401, name: '信息列表', path: '/info/index', target: '/info/index', isExternal: false }
+    ]
   }
 ]
 
 describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
   describe('normalizeMenuPath', () => {
-    it('空或仅 # 返回空路径', () => {
-      expect(normalizeMenuPath(null)).toEqual({ path: '', isExternal: false })
-      expect(normalizeMenuPath('')).toEqual({ path: '', isExternal: false })
-      expect(normalizeMenuPath('#')).toEqual({ path: '', isExternal: false })
+    it('空或仅 # 返回空路径与空 target', () => {
+      expect(normalizeMenuPath(null)).toEqual({ path: '', target: '', isExternal: false })
+      expect(normalizeMenuPath('')).toEqual({ path: '', target: '', isExternal: false })
+      expect(normalizeMenuPath('#')).toEqual({ path: '', target: '', isExternal: false })
+      expect(normalizeMenuPath('?onlyQuery=1')).toEqual({
+        path: '',
+        target: '',
+        isExternal: false
+      })
     })
 
-    it('正确识别 http/https 外链并标记 isExternal', () => {
-      expect(normalizeMenuPath('https://oa.jxhflq.com/docs')).toEqual({
-        path: 'https://oa.jxhflq.com/docs',
+    it('正确识别 http/https 外链并保留完整 target', () => {
+      expect(normalizeMenuPath('https://oa.jxhflq.com/docs?v=2')).toEqual({
+        path: 'https://oa.jxhflq.com/docs?v=2',
+        target: 'https://oa.jxhflq.com/docs?v=2',
         isExternal: true
       })
       expect(normalizeMenuPath('http://192.168.1.1:8080')).toEqual({
         path: 'http://192.168.1.1:8080',
+        target: 'http://192.168.1.1:8080',
         isExternal: true
       })
     })
 
-    it('将 #/ 规范化为 Vue Router 路径并剥离 query 参数', () => {
+    it('将 #/ 规范化为纯 path（供鉴权/祖先匹配）同时在 target 保留完整 ?query 参数', () => {
       expect(normalizeMenuPath('#/flow/holiday')).toEqual({
         path: '/flow/holiday',
+        target: '/flow/holiday',
         isExternal: false
       })
       expect(normalizeMenuPath('#/personal/curruser?navIndex=1')).toEqual({
         path: '/personal/curruser',
+        target: '/personal/curruser?navIndex=1',
+        isExternal: false
+      })
+      expect(normalizeMenuPath('#/info/index?bigCate=2&tab=notice')).toEqual({
+        path: '/info/index',
+        target: '/info/index?bigCate=2&tab=notice',
         isExternal: false
       })
       expect(normalizeMenuPath('system/user/')).toEqual({
         path: '/system/user',
+        target: '/system/user',
+        isExternal: false
+      })
+      expect(normalizeMenuPath('info/index/?')).toEqual({
+        path: '/info/index',
+        target: '/info/index',
         isExternal: false
       })
     })
   })
 
   describe('transformMenuTree & flattenNavMenuItems', () => {
-    it('只保留 state === 1 的菜单节点，剔除停用项', () => {
+    it('只保留 state === 1 的菜单节点，剔除停用项，且保留带参 target', () => {
       const mockMenus: MenuNode[] = [
         {
           menuId: 1,
-          menuName: '我的待办',
-          menuUrl: '#/flow/waitdeal',
+          menuName: '通知公告',
+          menuUrl: '#/info/index?bigCate=2',
           state: 1
         },
         {
@@ -106,11 +155,12 @@ describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
 
       const tree = transformMenuTree(mockMenus)
       expect(tree).toHaveLength(1)
-      expect(tree[0].name).toBe('我的待办')
-      expect(tree[0].path).toBe('/flow/waitdeal')
+      expect(tree[0].name).toBe('通知公告')
+      expect(tree[0].path).toBe('/info/index')
+      expect(tree[0].target).toBe('/info/index?bigCate=2')
     })
 
-    it('支持三级递归菜单树转换与扁平化导出', () => {
+    it('支持三级递归菜单树转换与扁平化导出（透传 target 查询参数）', () => {
       const mockMenus: MenuNode[] = [
         {
           menuId: 10,
@@ -127,7 +177,7 @@ describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
                 {
                   menuId: 1011,
                   menuName: '三级页面',
-                  menuUrl: '#/flow/holiday',
+                  menuUrl: '#/flow/holiday?from=menu',
                   state: 1
                 }
               ]
@@ -148,6 +198,7 @@ describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
           id: 1011,
           name: '三级页面',
           path: '/flow/holiday',
+          target: '/flow/holiday?from=menu',
           isExternal: false,
           groupPath: ['一级目录', '二级目录']
         }
@@ -157,23 +208,26 @@ describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
 
   describe('findMenuAncestors', () => {
     it('能在多层菜单树中匹配目标路径并返回完整祖先链', () => {
-      const tree = [
+      const tree: NavMenuItem[] = [
         {
           id: 1,
           name: '流程管理',
           path: '',
+          target: '',
           isExternal: false,
           children: [
             {
               id: 2,
               name: '人事流程',
               path: '',
+              target: '',
               isExternal: false,
               children: [
                 {
                   id: 3,
                   name: '请假申请',
                   path: '/flow/holiday',
+                  target: '/flow/holiday',
                   isExternal: false
                 }
               ]
@@ -189,7 +243,9 @@ describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
     })
 
     it('未命中路径时返回 null', () => {
-      const tree = [{ id: 1, name: '首页', path: '/index/mfindex', isExternal: false }]
+      const tree: NavMenuItem[] = [
+        { id: 1, name: '首页', path: '/index/mfindex', target: '/index/mfindex', isExternal: false }
+      ]
       expect(findMenuAncestors(tree, '/nonexistent/page')).toBeNull()
     })
   })
@@ -228,8 +284,17 @@ describe('侧栏动态菜单树与路径转换 (nav-tree.spec.ts)', () => {
           id: 10,
           name: '流程',
           path: '',
+          target: '',
           isExternal: false,
-          children: [{ id: 104, name: '我的请求', path: '/flow/index', isExternal: false }]
+          children: [
+            {
+              id: 104,
+              name: '我的请求',
+              path: '/flow/index',
+              target: '/flow/index',
+              isExternal: false
+            }
+          ]
         }
       ]
       const fallbackMatch = resolveNavMatch(

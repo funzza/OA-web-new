@@ -226,7 +226,7 @@
 
     .sidebar-brand {
       justify-content: center;
-      padding: 0 12px;
+      padding: 0 10px;
     }
 
     .brand-info,
@@ -275,5 +275,15 @@
   .app-sidebar.drawer-open {
     transform: translateX(0);
     visibility: visible;
+  }
+}
+
+/* D29 第 2 层壳层轻盈毛玻璃（带 @supports 实色回退，严禁作用于 .app-layout / .workspace / .content-area） */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .app-sidebar {
+    background: var(--glass-shell-bg);
+    border-right-color: var(--glass-shell-border);
+    backdrop-filter: var(--glass-blur-shell);
+    -webkit-backdrop-filter: var(--glass-blur-shell);
   }
 }

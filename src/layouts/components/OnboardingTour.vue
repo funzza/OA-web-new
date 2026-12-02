@@ -13,6 +13,7 @@
 
         <!-- 导览气泡卡（仅本卡接收指针交互，底层页面操作畅通不阻塞） -->
         <div
+          ref="popoverRef"
           class="tour-popover"
           role="dialog"
           :aria-label="`新版导览：${props.step.title}`"
@@ -67,16 +68,22 @@
 
 <script setup lang="ts">
 /**
- * 顶栏 3 步聚光灯导览视图组件（T-0103）
+ * 流程核心 4 步聚光灯导览视图组件（T-0103 / D29 #3）
  * - 纯色遮罩（var(--dialog-backdrop)）+ 10px 圆角聚光灯切口，零 backdrop-filter、零硬编码色；
+ * - 支持候选选择器回退定位、左侧栏目标右侧安全展开与水平/垂直双轴视口边界防溢出夹紧；
  * - 监听窗口缩放与滚动自动重新贴合目标元素，卸载彻底清理监听。
  */
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import type { OnboardingTourStep } from '../composables/useOnboardingTour'
+import {
+  computeTourPopoverPosition,
+  resolveTourTargetElement,
+  TOUR_ESTIMATED_POPOVER_HEIGHT,
+  TOUR_POPOVER_WIDTH,
+  type OnboardingTourStep,
+  type TourTargetRect
+} from '../composables/useOnboardingTour'
 
-const POPOVER_WIDTH = 304
-const VIEWPORT_PADDING = 12
 const SPOTLIGHT_PADDING = 4
 
 const props = defineProps<{
@@ -95,14 +102,10 @@ const emit = defineEmits<{
   (e: 'defer'): void
 }>()
 
-interface TargetRect {
-  top: number
-  left: number
-  width: number
-  height: number
-}
-
-const targetRect = ref<TargetRect | null>(null)
+const popoverRef = ref<HTMLElement | null>(null)
+const targetRect = ref<TourTargetRect | null>(null)
+const targetInSidebar = ref<boolean>(false)
+const measuredPopoverHeight = ref<number>(TOUR_ESTIMATED_POPOVER_HEIGHT)
 
 const hasSpotlightRect = computed<boolean>(
   () => targetRect.value !== null && targetRect.value.width > 0 && targetRect.value.height > 0
@@ -121,34 +124,32 @@ const spotlightStyle = computed(() => {
 
 const popoverStyle = computed(() => {
   const winWidth = typeof window !== 'undefined' ? window.innerWidth : 1280
-  const rect = targetRect.value
-  if (!rect || (rect.width === 0 && rect.height === 0)) {
-    const centeredLeft = Math.max(VIEWPORT_PADDING, (winWidth - POPOVER_WIDTH) / 2)
-    return {
-      top: '72px',
-      left: `${centeredLeft}px`
-    }
-  }
-
-  const desiredTop = rect.top + rect.height + 14
-  const desiredLeft = rect.left + rect.width / 2 - POPOVER_WIDTH / 2
-  const maxLeft = Math.max(VIEWPORT_PADDING, winWidth - POPOVER_WIDTH - VIEWPORT_PADDING)
-  const clampedLeft = Math.min(Math.max(desiredLeft, VIEWPORT_PADDING), maxLeft)
+  const winHeight = typeof window !== 'undefined' ? window.innerHeight : 800
+  const pos = computeTourPopoverPosition({
+    rect: targetRect.value,
+    viewportWidth: winWidth,
+    viewportHeight: winHeight,
+    popoverWidth: TOUR_POPOVER_WIDTH,
+    popoverHeight: measuredPopoverHeight.value,
+    placeRight: targetInSidebar.value || props.step.preferredPlacement === 'right'
+  })
 
   return {
-    top: `${desiredTop}px`,
-    left: `${clampedLeft}px`
+    top: `${pos.top}px`,
+    left: `${pos.left}px`
   }
 })
 
 function measureTarget(): void {
   if (!props.visible || typeof document === 'undefined') {
     targetRect.value = null
+    targetInSidebar.value = false
     return
   }
-  const el = document.querySelector<HTMLElement>(props.step.selector)
+  const el = resolveTourTargetElement(props.step)
   if (!el) {
     targetRect.value = null
+    targetInSidebar.value = false
     return
   }
   const box = el.getBoundingClientRect()
@@ -158,13 +159,19 @@ function measureTarget(): void {
     width: box.width,
     height: box.height
   }
+  targetInSidebar.value = Boolean(el.closest('.app-sidebar'))
+  const popHeight = popoverRef.value?.offsetHeight ?? 0
+  if (popHeight > 0) {
+    measuredPopoverHeight.value = popHeight
+  }
 }
 
 watch(
-  [() => props.visible, () => props.step.selector],
+  [() => props.visible, () => props.step.id, () => props.step.selector],
   async ([open]) => {
     if (!open) {
       targetRect.value = null
+      targetInSidebar.value = false
       return
     }
     await nextTick()

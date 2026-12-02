@@ -20,7 +20,7 @@
       <div ref="contentAreaRef" class="content-area">
         <main class="content">
           <router-view v-slot="{ Component, route: currentRoute }">
-            <Transition name="oa-page" appear>
+            <Transition name="oa-page" mode="out-in" appear>
               <!-- 单根 div 以 sessionScopeKey + route.path 为 key（严禁 fullPath，保护既有 watch(route.query) 重置时序；
                    staffId/entId 兼职切岗时重建当前路由组件树，确保 v-permission 与页面状态同步刷新，SEC-029） -->
               <div

@@ -1,5 +1,8 @@
 <template>
   <header class="app-topbar no-print">
+    <!-- 顶部 2px 品牌蓝路由加载进度条（耗时超 80ms 展示） -->
+    <TopbarRouteProgress />
+
     <div class="topbar-left">
       <!-- 桌面端侧栏折叠/展开按钮 -->
       <el-tooltip :content="props.collapsed ? '展开侧边栏' : '收起侧边栏'" placement="bottom">
@@ -93,6 +96,20 @@
         <span class="search-placeholder">搜索流程、菜单、功能</span>
         <kbd class="search-kbd">Ctrl K</kbd>
       </button>
+
+      <!-- 显眼「切回旧版」柔和描边轻胶囊（Owner 拍板 2A：当前标签页直接切回；<=640px 收拢至头像下拉） -->
+      <el-tooltip v-if="showReturnLegacy" content="当前标签页切回旧版 OA" placement="bottom">
+        <button
+          type="button"
+          class="legacy-return-btn"
+          data-tour-target="return-legacy"
+          aria-label="切回旧版 OA"
+          @click="handleReturnLegacy"
+        >
+          <span class="legacy-return-arrow" aria-hidden="true">↩</span>
+          <span class="legacy-return-label">切回旧版</span>
+        </button>
+      </el-tooltip>
 
       <!-- 醒目「问题反馈」轻胶囊（28px 高、品牌浅底、无呼吸灯、灰度 14 天一次性小点、<=540px 纯图标态） -->
       <el-tooltip content="问题报错 / 优化建议" placement="bottom">
@@ -196,7 +213,7 @@
       @select="executePaletteItem"
     />
 
-    <!-- 轻量 3 步聚光灯导览 -->
+    <!-- 流程核心 4 步聚光灯导览 -->
     <OnboardingTour
       :visible="tourVisible"
       :step="tourStep"
@@ -219,11 +236,13 @@ import { useSettingStore } from '@/stores/setting'
 import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
 import { useCommandPalette } from '../composables/useCommandPalette'
 import { useFeedbackBridge } from '../composables/useFeedbackBridge'
+import { navigateToLegacyWeb, shouldShowReturnLegacy } from '../composables/useGrayNavigation'
 import { useNavTree } from '../composables/useNavTree'
 import { useOnboardingTour } from '../composables/useOnboardingTour'
 import CommandPaletteDialog from './CommandPaletteDialog.vue'
 import OnboardingTour from './OnboardingTour.vue'
 import TopbarMessagePopover from './TopbarMessagePopover.vue'
+import TopbarRouteProgress from './TopbarRouteProgress.vue'
 import TopbarUserDropdown from './TopbarUserDropdown.vue'
 
 const ROOT_BREADCRUMB_TITLES: ReadonlySet<string> = new Set(['首页', '主页', '工作台'])
@@ -305,6 +324,12 @@ function handleToggleTheme(): void {
   }
 
   applyToggle()
+}
+
+const showReturnLegacy = computed<boolean>(() => shouldShowReturnLegacy())
+
+async function handleReturnLegacy(): Promise<void> {
+  await navigateToLegacyWeb()
 }
 
 function handleTopbarFeedbackClick(): void {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { mount } from '@vue/test-utils'
+import { ElMessage } from 'element-plus'
 import { createMemoryHistory, createRouter, type RouteLocationNormalized } from 'vue-router'
 import {
   createRouterScrollHandlers,
@@ -10,6 +11,15 @@ import {
   router as appRouter
 } from '@/app/router'
 import { configurePlatformAdapters, resetPlatformAdaptersForTest } from '@/core/platform'
+import TopbarRouteProgress from '@/layouts/components/TopbarRouteProgress.vue'
+import {
+  attachRouterProgressHooks,
+  createRouteProgressController,
+  isRouteChunkLoadError,
+  ROUTE_PROGRESS_DELAY_MS,
+  ROUTE_PROGRESS_HIDE_MS,
+  routeProgress
+} from '@/layouts/composables/useRouteProgress'
 
 function createMockRoute(
   path: string,
@@ -345,5 +355,107 @@ describe('路由历史模式动态解析 (router.spec.ts · T-0082 resolveRouter
     expect(grayHashRouter.currentRoute.value.path).toBe('/auth/login')
     expect(window.location.pathname).toBe('/next/')
     expect(window.location.hash).toBe('#/auth/login')
+  })
+})
+
+describe('顶栏 2px 路由加载进度条与 router.onError 懒加载分包兜底 (router.spec.ts · D29 #12)', () => {
+  const Dummy = { template: '<div />' }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    routeProgress.reset()
+  })
+
+  afterEach(() => {
+    routeProgress.reset()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('路由切换小于 80ms 时不闪烁展示；超过 80ms 展示进度并推进，结束后置 100% 收尾隐藏', async () => {
+    const controller = createRouteProgressController()
+
+    // 1. 快速切换（50ms < 80ms）：保持隐藏零闪烁
+    controller.start()
+    vi.advanceTimersByTime(ROUTE_PROGRESS_DELAY_MS - 30)
+    expect(controller.visible.value).toBe(false)
+    controller.finish()
+    expect(controller.visible.value).toBe(false)
+    expect(controller.percent.value).toBe(0)
+
+    // 2. 慢速切换（> 80ms）：展现并缓慢推进，finish 后拉满 100% 再收尾隐藏
+    controller.start()
+    vi.advanceTimersByTime(ROUTE_PROGRESS_DELAY_MS + 10)
+    expect(controller.visible.value).toBe(true)
+    const initialPercent = controller.percent.value
+    expect(initialPercent).toBeGreaterThan(0)
+
+    vi.advanceTimersByTime(360)
+    expect(controller.percent.value).toBeGreaterThan(initialPercent)
+    expect(controller.percent.value).toBeLessThanOrEqual(88)
+
+    controller.finish()
+    expect(controller.percent.value).toBe(100)
+    expect(controller.visible.value).toBe(true)
+
+    vi.advanceTimersByTime(ROUTE_PROGRESS_HIDE_MS + 10)
+    expect(controller.visible.value).toBe(false)
+    expect(controller.percent.value).toBe(0)
+  })
+
+  it('TopbarRouteProgress 组件响应全局 routeProgress 状态切换 .is-visible 与 aria-valuenow', async () => {
+    const wrapper = mount(TopbarRouteProgress)
+    expect(wrapper.find('.topbar-route-progress').classes()).not.toContain('is-visible')
+
+    routeProgress.start()
+    vi.advanceTimersByTime(ROUTE_PROGRESS_DELAY_MS + 10)
+    await nextTick()
+
+    expect(wrapper.find('.topbar-route-progress').classes()).toContain('is-visible')
+    expect(
+      Number(wrapper.find('.topbar-route-progress').attributes('aria-valuenow'))
+    ).toBeGreaterThan(0)
+
+    routeProgress.finish()
+    await nextTick()
+    expect(wrapper.find('.topbar-route-progress').attributes('aria-valuenow')).toBe('100')
+
+    vi.advanceTimersByTime(ROUTE_PROGRESS_HIDE_MS + 10)
+    await nextTick()
+    expect(wrapper.find('.topbar-route-progress').classes()).not.toContain('is-visible')
+
+    wrapper.unmount()
+  })
+
+  it('attachRouterProgressHooks 捕获懒加载分包异常并立即收尾进度条与轻提示', async () => {
+    expect(
+      isRouteChunkLoadError(new TypeError('Failed to fetch dynamically imported module'))
+    ).toBe(true)
+    expect(isRouteChunkLoadError(new Error('Loading chunk 42 failed'))).toBe(true)
+    expect(isRouteChunkLoadError(new Error('ordinary runtime error'))).toBe(false)
+
+    const warnSpy = vi.spyOn(ElMessage, 'warning').mockImplementation(() => ({ close: vi.fn() }))
+    const controller = createRouteProgressController()
+    const testRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: Dummy },
+        {
+          path: '/broken-chunk',
+          component: () =>
+            Promise.reject(new TypeError('Failed to fetch dynamically imported module: /chunk.js'))
+        }
+      ]
+    })
+
+    const detach = attachRouterProgressHooks(testRouter, controller)
+    await testRouter.push('/')
+    await testRouter.isReady()
+
+    await expect(testRouter.push('/broken-chunk')).rejects.toThrow()
+    expect(warnSpy).toHaveBeenCalledWith('页面资源加载失败，请检查网络或刷新页面重试')
+    expect(controller.visible.value).toBe(false)
+
+    detach()
   })
 })

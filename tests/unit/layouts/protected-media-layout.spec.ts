@@ -80,7 +80,7 @@ describe('AppSidebar 企业 Logo 经受保护媒体 Blob 桥渲染（M1）', () 
     vi.spyOn(sysAuthApi, 'getAvailablePartTimeJobsApi').mockResolvedValue([])
   })
 
-  it('userInfo 为空时 getter 返回空值（不发请求），BrandMark 回退 HF 字标', () => {
+  it('userInfo 为空时 getter 返回空值（不发请求），BrandMark 回退真实红标瓷白托盘', () => {
     mockProtectedMediaUrl('')
     const wrapper = mount(AppSidebar, {
       global: { plugins: [ElementPlus] }
@@ -92,7 +92,8 @@ describe('AppSidebar 企业 Logo 经受保护媒体 Blob 桥渲染（M1）', () 
     expect(mediaGetter?.()).toBeUndefined()
 
     expect(wrapper.find('.brand-logo-img').exists()).toBe(false)
-    expect(wrapper.find('.brand-letter').exists()).toBe(true)
+    expect(wrapper.find('.brand-letter').exists()).toBe(false)
+    expect(wrapper.find('.brand-default-plate .brand-default-mark').exists()).toBe(true)
     // T-0103：侧栏已移除重复用户卡与底部 /next/ 灰度状态卡
     expect(wrapper.find('.sidebar-user-section').exists()).toBe(false)
     expect(wrapper.find('.gray-status-card').exists()).toBe(false)

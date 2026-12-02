@@ -90,7 +90,7 @@ import { useProtectedFileObjectUrl } from '@/core/platform/protectedMedia'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingStore } from '@/stores/setting'
 import { normalizePartTimeJobId } from '../composables/partTimeJob'
-import { isGrayNextRuntime, navigateToLegacyWeb } from '../composables/useGrayNavigation'
+import { navigateToLegacyWeb, shouldShowReturnLegacy } from '../composables/useGrayNavigation'
 
 const emit = defineEmits<{
   (e: 'startTour'): void
@@ -116,7 +116,7 @@ const orgName = computed<string>(() => authStore.userInfo?.orgName || '')
 
 const hasPartTimeJobs = computed<boolean>(() => partTimeJobs.value.length > 0)
 
-const showReturnLegacy = computed<boolean>(() => isGrayNextRuntime())
+const showReturnLegacy = computed<boolean>(() => shouldShowReturnLegacy())
 
 // 顶栏头像经受保护媒体 Blob 桥拉取（Header 带 token，DOM 零 ?token= 暴露）
 const { url: protectedAvatarUrl } = useProtectedFileObjectUrl(() => authStore.userInfo?.avatarId)

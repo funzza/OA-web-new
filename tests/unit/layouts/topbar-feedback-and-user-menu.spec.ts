@@ -11,11 +11,20 @@ import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import * as sysAuthApi from '@/api/sys/auth'
 import type { MenuNode, StaffPartTimeJob } from '@/api'
-import { configurePlatformAdapters, resetPlatformAdaptersForTest } from '@/core/platform'
+import {
+  configurePlatformAdapters,
+  resetPlatformAdaptersForTest,
+  type OpenExternalUrlOptions
+} from '@/core/platform'
 import { swStorage } from '@/core/storage'
 import AppTopbar from '@/layouts/components/AppTopbar.vue'
 import TopbarUserDropdown from '@/layouts/components/TopbarUserDropdown.vue'
 import { normalizePartTimeJobId } from '@/layouts/composables/partTimeJob'
+import {
+  navigateToLegacyWeb,
+  resolveLegacyWebUrl,
+  shouldShowReturnLegacy
+} from '@/layouts/composables/useGrayNavigation'
 import {
   clearActiveFlowFeedbackContext,
   FEEDBACK_PILL_DOT_WINDOW_MS,
@@ -273,7 +282,9 @@ describe('T-0103 TopbarUserDropdown 兼职切岗（含 Jackson2Object 空串主�
     ]
     vi.spyOn(sysAuthApi, 'getAvailablePartTimeJobsApi').mockResolvedValue(backendJobs)
     const msgSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => ({ close: vi.fn() }))
-    const openExternalMock = vi.fn<(url: string) => Promise<boolean>>(async () => true)
+    const openExternalMock = vi.fn<
+      (url: string, options?: OpenExternalUrlOptions) => Promise<boolean>
+    >(async () => true)
 
     configurePlatformAdapters({
       runtime: { shell: 'web', getPublicBaseUrl: () => '/next/' },
@@ -332,6 +343,7 @@ describe('T-0103 TopbarUserDropdown 兼职切岗（含 Jackson2Object 空串主�
     await flushPromises()
     expect(openExternalMock).toHaveBeenCalledTimes(1)
     expect(openExternalMock.mock.calls[0]?.[0]).toMatch(/\/$/)
+    expect(openExternalMock.mock.calls[0]?.[1]).toEqual({ target: '_self' })
     wrapperA.unmount()
 
     // 场景 B：已切回主岗（lastLoginPartTimeJob === 0），选项值同样归一为 0 与末尾主岗精准匹配
@@ -376,5 +388,122 @@ describe('T-0103 TopbarUserDropdown 兼职切岗（含 Jackson2Object 空串主�
     expect(document.body.textContent).not.toContain('返回旧版')
 
     wrapper.unmount()
+  })
+})
+
+describe('D29 #10 顶栏显眼「切回旧版」轻胶囊与 2A 当前标签页直接切回', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    resetPlatformAdaptersForTest()
+    vi.spyOn(sysAuthApi, 'getAvailablePartTimeJobsApi').mockResolvedValue([])
+  })
+
+  afterEach(() => {
+    resetPlatformAdaptersForTest()
+  })
+
+  it('useGrayNavigation 准确判定显隐规则与 VITE_LEGACY_WEB_URL 优先级，且以 target="_self" 同窗切回', async () => {
+    const openExternalMock = vi.fn<
+      (url: string, options?: OpenExternalUrlOptions) => Promise<boolean>
+    >(async () => true)
+    configurePlatformAdapters({
+      runtime: { shell: 'web', getPublicBaseUrl: () => '/' },
+      navigation: { openExternalUrl: openExternalMock, getCurrentPathname: () => '/index/mfindex' }
+    })
+
+    // 生产非灰度且未配变量 → 隐藏
+    expect(shouldShowReturnLegacy({ isDev: false })).toBe(false)
+    // 本地开发态 → 显示
+    expect(shouldShowReturnLegacy({ isDev: true })).toBe(true)
+    // 显式 false → 即使开发态或配了 URL 也隐藏
+    expect(
+      shouldShowReturnLegacy({
+        isDev: true,
+        legacyWebUrl: 'http://127.0.0.1:18096/',
+        showReturnLegacy: 'false'
+      })
+    ).toBe(false)
+    // 显式 true 或非空 VITE_LEGACY_WEB_URL → 显示
+    expect(shouldShowReturnLegacy({ isDev: false, showReturnLegacy: 'true' })).toBe(true)
+    expect(shouldShowReturnLegacy({ isDev: false, legacyWebUrl: 'http://127.0.0.1:18096/' })).toBe(
+      true
+    )
+
+    // URL 解析优先级：非空 VITE_LEGACY_WEB_URL > 同域根路径
+    expect(resolveLegacyWebUrl({ legacyWebUrl: 'http://127.0.0.1:18096/' })).toBe(
+      'http://127.0.0.1:18096/'
+    )
+    expect(resolveLegacyWebUrl({ legacyWebUrl: '' })).toMatch(/\/$/)
+
+    // 2A 同窗口切回
+    const ok = await navigateToLegacyWeb({ legacyWebUrl: 'http://127.0.0.1:18096/' })
+    expect(ok).toBe(true)
+    expect(openExternalMock).toHaveBeenCalledWith('http://127.0.0.1:18096/', { target: '_self' })
+
+    // 原生壳下恒隐藏且同窗外跳拦截
+    configurePlatformAdapters({ runtime: { shell: 'electron', getPublicBaseUrl: () => '/next/' } })
+    expect(shouldShowReturnLegacy({ isDev: true, showReturnLegacy: 'true' })).toBe(false)
+    expect(await navigateToLegacyWeb({ legacyWebUrl: 'http://127.0.0.1:18096/' })).toBe(false)
+  })
+
+  it('AppTopbar 渲染「切回旧版」轻胶囊并支持点击当前标签页切回；原生壳下自动隐藏；≤640px 样式隐藏保障 375px 零溢出', async () => {
+    const openExternalMock = vi.fn<
+      (url: string, options?: OpenExternalUrlOptions) => Promise<boolean>
+    >(async () => true)
+    configurePlatformAdapters({
+      runtime: { shell: 'web', getPublicBaseUrl: () => '/next/' },
+      navigation: { openExternalUrl: openExternalMock, getCurrentPathname: () => '/next/' }
+    })
+
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(AppTopbar, {
+      props: { collapsed: false },
+      global: {
+        plugins: [pinia, ElementPlus],
+        stubs: {
+          TopbarMessagePopover: { template: '<div />' },
+          FeedbackDialog: { template: '<div />' }
+        }
+      }
+    })
+    await flushPromises()
+
+    const legacyBtn = wrapper.find('.legacy-return-btn')
+    expect(legacyBtn.exists()).toBe(true)
+    expect(legacyBtn.text()).toContain('切回旧版')
+
+    await legacyBtn.trigger('click')
+    await flushPromises()
+    expect(openExternalMock).toHaveBeenCalledTimes(1)
+    expect(openExternalMock.mock.calls[0]?.[1]).toEqual({ target: '_self' })
+    wrapper.unmount()
+
+    // 原生壳：隐藏顶栏「切回旧版」胶囊
+    configurePlatformAdapters({ runtime: { shell: 'tauri', getPublicBaseUrl: () => '/next/' } })
+    const piniaNative = createPinia()
+    setActivePinia(piniaNative)
+    const wrapperNative = mount(AppTopbar, {
+      props: { collapsed: false },
+      global: {
+        plugins: [piniaNative, ElementPlus],
+        stubs: {
+          TopbarMessagePopover: { template: '<div />' },
+          FeedbackDialog: { template: '<div />' }
+        }
+      }
+    })
+    await flushPromises()
+    expect(wrapperNative.find('.legacy-return-btn').exists()).toBe(false)
+    wrapperNative.unmount()
+
+    // 样式契约：<=640px 隐藏顶栏切回旧版胶囊，确保 375px 零溢出
+    const scss = readFileSync(
+      resolve(process.cwd(), 'src/layouts/components/app-topbar.scss'),
+      'utf-8'
+    )
+    expect(scss).toMatch(
+      /@media\s*\(max-width:\s*640px\)\s*\{[^}]*\.legacy-return-btn[^}]*display:\s*none/
+    )
   })
 })

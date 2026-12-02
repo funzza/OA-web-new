@@ -46,10 +46,13 @@ describe('Wave 1 布局折叠、快捷搜索、进度导航与表格密度回归
     expect(swStorage.get<boolean>('sidebarCollapsed')).toBe(false)
   })
 
-  it('AppTopbar 支持侧栏折叠事件、点击命令面板入口与 / 快捷键唤起命令面板，且 AppShell 已移除 mode="out-in"', async () => {
+  it('AppTopbar 支持侧栏折叠事件、点击命令面板入口与 / 快捷键唤起命令面板，且 AppShell 采用 mode="out-in" 纯透明度快出柔入过渡', async () => {
     const shellSource = readFileSync(resolve(process.cwd(), 'src/layouts/AppShell.vue'), 'utf-8')
-    expect(shellSource).toContain('<Transition name="oa-page" appear>')
-    expect(shellSource).not.toContain('mode="out-in"')
+    expect(shellSource).toContain('<Transition name="oa-page" mode="out-in" appear>')
+
+    const indexScss = readFileSync(resolve(process.cwd(), 'src/styles/index.scss'), 'utf-8')
+    expect(indexScss).toContain('transition: opacity 90ms var(--ease-standard);')
+    expect(indexScss).toContain('transition: opacity var(--motion-page) var(--ease-out);')
 
     const wrapper = mount(AppTopbar, {
       props: { collapsed: false },

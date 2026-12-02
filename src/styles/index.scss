@@ -166,7 +166,7 @@ a {
 }
 
 .oa-page-leave-active {
-  transition: opacity 0ms;
+  transition: opacity 90ms var(--ease-standard);
 }
 
 .oa-page-enter-from {

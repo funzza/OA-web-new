@@ -7,7 +7,7 @@
     popper-class="message-popover"
   >
     <template #reference>
-      <div class="message-badge-btn" role="button" tabindex="0">
+      <div class="message-badge-btn" data-tour-target="topbar-messages" role="button" tabindex="0">
         <el-badge :value="totalUnread" :hidden="totalUnread === 0" :max="99">
           <el-button circle size="default" class="icon-circle-btn">
             <svg
