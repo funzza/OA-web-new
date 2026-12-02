@@ -149,10 +149,38 @@ describe('T-0084 双企业主题：html[data-theme="dark"] 正式生效与令牌
     expect(darkBlock).toMatch(/--art-stars-opacity:\s*1\s*;/)
   })
 
-  it('html[data-theme="dark"] 不引入 :root 中未声明的游离变量名，且零 color-mix()/@container', () => {
-    const strayTokens = [...darkTokens].filter((token) => !rootTokens.has(token))
-    expect(strayTokens).toEqual([])
+  it('全部 7 套主题覆写块均不引入 :root 未声明的游离变量名，且零 color-mix()/@container', () => {
+    const themeSelectors: Array<[string, RegExp]> = [
+      ['ivory-blue', /html\[data-theme=['"]ivory-blue['"]\]\s*\{([\s\S]*?)\}/],
+      ['xuanzhi-copper', /html\[data-theme=['"]xuanzhi-copper['"]\]\s*\{([\s\S]*?)\}/],
+      ['chengkong', /html\[data-theme=['"]chengkong['"]\]\s*\{([\s\S]*?)\}/],
+      [
+        'obsidian-base',
+        /html\[data-theme=['"]obsidian-blue['"]\],\s*html\[data-theme=['"]obsidian-copper['"]\]\s*\{([\s\S]*?)\}/
+      ],
+      ['obsidian-blue', /html\[data-theme=['"]obsidian-blue['"]\]\s*\{([\s\S]*?)\}/],
+      ['obsidian-copper', /html\[data-theme=['"]obsidian-copper['"]\]\s*\{([\s\S]*?)\}/],
+      ['dark', /html\[data-theme=['"]dark['"]\]\s*\{([\s\S]*?)\}/]
+    ]
+
+    for (const [label, regex] of themeSelectors) {
+      const block = extractCssBlock(tokensContent, regex)
+      expect(block.trim().length, `缺少主题块 ${label}`).toBeGreaterThan(100)
+      const tokens = extractCustomPropertyNames(block)
+      const strayTokens = [...tokens].filter((token) => !rootTokens.has(token))
+      expect(strayTokens, `主题块 ${label} 存在游离变量`).toEqual([])
+    }
+
+    expect(rootTokens.has('--hero-photo-filter')).toBe(true)
     expect(scanUnsupportedCssSyntax(tokensContent, 'src/styles/tokens.scss')).toEqual([])
+
+    // 核验 HomeHeroBanner 仅在叶子装饰图 .hero-backdrop-img 绑定 --hero-photo-filter（严守 DEF-P3-004）
+    const heroVue = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/modules/home/components/HomeHeroBanner.vue'),
+      'utf-8'
+    )
+    const imgBlock = extractCssBlock(heroVue, /\.hero-backdrop-img\s*\{([\s\S]*?)\}/)
+    expect(imgBlock).toContain('filter: var(--hero-photo-filter, none);')
   })
 })
 

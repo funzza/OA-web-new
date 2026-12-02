@@ -1,47 +1,166 @@
 /**
  * 用户偏好与系统设置状态 Store
- * 依据：旧前端 src/store/modules/frame/setting/index.js 及 opus-design-system-spec.md §3.2
+ * 依据：旧前端 src/store/modules/frame/setting/index.js、opus-design-system-spec.md §3.2 与 T-0117 7 主题体系
  */
 
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { swStorage } from '@/core/storage'
 
-/** 默认主题标识（方向 ① 澄空 · 云端清朗，与 :root 默认令牌完全一致） */
-export const DEFAULT_THEME = 'chengkong' as const
+/** 默认主题标识（浅色方案 A：宣纸墨蓝，与 :root 默认令牌完全一致） */
+export const DEFAULT_THEME = 'xuanzhi-blue' as const
 
-/** 第二套企业主题标识（星夜深色，对应 html[data-theme="dark"]） */
+/** 浅色方案 B：象牙清朗（轻暖象牙 · 清爽平衡） */
+export const IVORY_BLUE_THEME = 'ivory-blue' as const
+
+/** 浅色方案 C：书卷暖铜（原味宣纸 · 暖铜人文） */
+export const XUANZHI_COPPER_THEME = 'xuanzhi-copper' as const
+
+/** 经典浅色主题标识：澄空浅色（明亮瓷白 · 经典蓝调） */
+export const CHENGKONG_THEME = 'chengkong' as const
+
+/** 深色方案 D1：曜墨深色（温润炭墨 · 墨水蓝调） */
+export const OBSIDIAN_BLUE_THEME = 'obsidian-blue' as const
+
+/** 深色方案 D2：曜墨鎏金（炭墨暖光 · 深夜护眼） */
+export const OBSIDIAN_COPPER_THEME = 'obsidian-copper' as const
+
+/** 经典深色主题标识：星夜深色（深海石板 · 低眩光蓝，保留 DARK_THEME 常量名兼容既有引用） */
 export const DARK_THEME = 'dark' as const
 
-/** 受控企业主题预设 ID 联合类型 */
-export type ThemePresetId = typeof DEFAULT_THEME | typeof DARK_THEME
+/** 受控企业主题分组 */
+export type ThemeGroup = 'light' | 'dark'
+
+/** 受控企业主题预设 ID 联合类型（浅色 4 套 + 深色 3 套） */
+export type ThemePresetId =
+  | typeof DEFAULT_THEME
+  | typeof IVORY_BLUE_THEME
+  | typeof XUANZHI_COPPER_THEME
+  | typeof CHENGKONG_THEME
+  | typeof OBSIDIAN_BLUE_THEME
+  | typeof OBSIDIAN_COPPER_THEME
+  | typeof DARK_THEME
 
 /** 受控企业主题预设元信息 */
 export interface ThemePresetMeta {
   readonly id: ThemePresetId
   readonly label: string
   readonly description: string
+  readonly isDark: boolean
+  readonly group: ThemeGroup
+  /** 预览双色 CSS 变量引用 [纸面底色, 强调墨色]，均定义于 src/styles/tokens.scss（零硬编码色值） */
+  readonly swatches: readonly [string, string]
+  /** 命令面板检索别名关键词 */
+  readonly keywords: readonly string[]
 }
 
-/** 全站注册的受控企业主题清单 */
+/** 全站注册的 7 套受控企业主题清单（浅色 4 套 + 深色 3 套） */
 export const THEME_PRESETS: readonly ThemePresetMeta[] = [
   {
     id: DEFAULT_THEME,
+    label: '宣纸墨蓝',
+    description: '温润宣纸 · 钢笔墨蓝',
+    isDark: false,
+    group: 'light',
+    swatches: ['var(--theme-swatch-xuanzhi-blue-bg)', 'var(--theme-swatch-xuanzhi-blue-accent)'],
+    keywords: ['宣纸', '墨蓝', '纸墨', '默认', 'flexoki', 'paper']
+  },
+  {
+    id: IVORY_BLUE_THEME,
+    label: '象牙清朗',
+    description: '轻暖象牙 · 清爽平衡',
+    isDark: false,
+    group: 'light',
+    swatches: ['var(--theme-swatch-ivory-blue-bg)', 'var(--theme-swatch-ivory-blue-accent)'],
+    keywords: ['象牙', '清朗', '浅暖', 'flexoki', 'ivory']
+  },
+  {
+    id: XUANZHI_COPPER_THEME,
+    label: '书卷暖铜',
+    description: '原味宣纸 · 暖铜人文',
+    isDark: false,
+    group: 'light',
+    swatches: [
+      'var(--theme-swatch-xuanzhi-copper-bg)',
+      'var(--theme-swatch-xuanzhi-copper-accent)'
+    ],
+    keywords: ['书卷', '暖铜', '宣纸', '铜橙', 'flexoki', 'copper']
+  },
+  {
+    id: CHENGKONG_THEME,
     label: '澄空浅色',
-    description: '云端清朗明亮办公主题'
+    description: '明亮瓷白 · 经典蓝调',
+    isDark: false,
+    group: 'light',
+    swatches: ['var(--theme-swatch-chengkong-bg)', 'var(--theme-swatch-chengkong-accent)'],
+    keywords: ['澄空', '瓷白', '经典', '冷白', 'chengkong']
+  },
+  {
+    id: OBSIDIAN_BLUE_THEME,
+    label: '曜墨深色',
+    description: '温润炭墨 · 墨水蓝调',
+    isDark: true,
+    group: 'dark',
+    swatches: ['var(--theme-swatch-obsidian-blue-bg)', 'var(--theme-swatch-obsidian-blue-accent)'],
+    keywords: ['曜墨', '炭墨', '墨蓝', '护眼', 'flexoki', 'obsidian']
+  },
+  {
+    id: OBSIDIAN_COPPER_THEME,
+    label: '曜墨鎏金',
+    description: '炭墨暖光 · 深夜护眼',
+    isDark: true,
+    group: 'dark',
+    swatches: [
+      'var(--theme-swatch-obsidian-copper-bg)',
+      'var(--theme-swatch-obsidian-copper-accent)'
+    ],
+    keywords: ['曜墨', '鎏金', '暖铜', '深夜', '暖光', 'flexoki', 'obsidian', 'copper']
   },
   {
     id: DARK_THEME,
     label: '星夜深色',
-    description: '低眩光深蓝石板护眼主题'
+    description: '深海石板 · 低眩光蓝',
+    isDark: true,
+    group: 'dark',
+    swatches: ['var(--theme-swatch-dark-bg)', 'var(--theme-swatch-dark-accent)'],
+    keywords: ['星夜', '石板', '经典深色', 'dark']
   }
 ] as const
 
+/** 浅色主题分组清单（4 套） */
+export const LIGHT_THEME_PRESETS: readonly ThemePresetMeta[] = THEME_PRESETS.filter(
+  (item) => item.group === 'light'
+)
+
+/** 深色主题分组清单（3 套） */
+export const DARK_THEME_PRESETS: readonly ThemePresetMeta[] = THEME_PRESETS.filter(
+  (item) => item.group === 'dark'
+)
+
 const REGISTERED_THEME_IDS: ReadonlySet<string> = new Set(THEME_PRESETS.map((item) => item.id))
+
+/** 全部暗色主题 ID 集合（obsidian-blue / obsidian-copper / dark） */
+export const DARK_THEME_IDS: ReadonlySet<string> = new Set(
+  THEME_PRESETS.filter((item) => item.isDark).map((item) => item.id)
+)
+
+const THEME_PRESET_MAP: ReadonlyMap<ThemePresetId, ThemePresetMeta> = new Map(
+  THEME_PRESETS.map((item) => [item.id, item])
+)
 
 /** 类型守卫：判定值是否为已注册的受控主题 ID */
 export function isThemePreset(value: unknown): value is ThemePresetId {
   return typeof value === 'string' && REGISTERED_THEME_IDS.has(value)
+}
+
+/** 判定指定主题标识是否属于深色组（曜墨深色 / 曜墨鎏金 / 星夜深色） */
+export function isDarkTheme(value: unknown): boolean {
+  return typeof value === 'string' && DARK_THEME_IDS.has(value.trim())
+}
+
+/** 根据主题 ID 获取注册元信息（缺省回退默认主题） */
+export function getThemePreset(id: ThemePresetId): ThemePresetMeta {
+  return THEME_PRESET_MAP.get(id) ?? THEME_PRESETS[0]
 }
 
 function normalizeThemeName(value: unknown): ThemePresetId {
@@ -83,7 +202,13 @@ export const useSettingStore = defineStore('setting', () => {
   const msgWinAllowed = ref<boolean>(swStorage.get<boolean>('msgWinAllowed') ?? true)
   const sidebarCollapsed = ref<boolean>(swStorage.get<boolean>('sidebarCollapsed') ?? false)
   const theme = ref<ThemePresetId>(normalizeThemeName(swStorage.get<string>('theme')))
-  const isDark = computed<boolean>(() => theme.value === DARK_THEME)
+  const isDark = computed<boolean>(() => isDarkTheme(theme.value))
+  const currentThemeMeta = computed<ThemePresetMeta>(() => getThemePreset(theme.value))
+
+  // 记忆最近一次浅/深主题以供快捷深浅切换，首次缺省分别指向 DEFAULT_THEME 与 DARK_THEME 保持契约兼容
+  let lastLightTheme: ThemePresetId = isDarkTheme(theme.value) ? DEFAULT_THEME : theme.value
+  let lastDarkTheme: ThemePresetId = isDarkTheme(theme.value) ? theme.value : DARK_THEME
+
   const flowViewModeEdit = ref<FlowViewMode>(
     normalizeFlowViewMode(
       swStorage.get<string>(FLOW_VIEW_MODE_EDIT_KEY),
@@ -128,6 +253,11 @@ export const useSettingStore = defineStore('setting', () => {
 
   function setTheme(next: ThemePresetId | string): void {
     const normalized = normalizeThemeName(next)
+    if (isDarkTheme(normalized)) {
+      lastDarkTheme = normalized
+    } else {
+      lastLightTheme = normalized
+    }
     // 先落 DOM data-theme 再更新响应式 ref，确保同步/异步 watcher 读取计算样式时新令牌已就位
     applyThemeToDocument(normalized)
     theme.value = normalized
@@ -135,7 +265,7 @@ export const useSettingStore = defineStore('setting', () => {
   }
 
   function toggleTheme(): ThemePresetId {
-    const next: ThemePresetId = theme.value === DARK_THEME ? DEFAULT_THEME : DARK_THEME
+    const next: ThemePresetId = isDark.value ? lastLightTheme : lastDarkTheme
     setTheme(next)
     return next
   }
@@ -163,6 +293,8 @@ export const useSettingStore = defineStore('setting', () => {
    * 避免被动跨标签登出时重复污染磁盘存储。
    */
   function resetToDefault(): void {
+    lastLightTheme = DEFAULT_THEME
+    lastDarkTheme = DARK_THEME
     applyThemeToDocument(DEFAULT_THEME)
     voiceStatus.value = true
     msgWinAllowed.value = true
@@ -178,6 +310,7 @@ export const useSettingStore = defineStore('setting', () => {
     sidebarCollapsed,
     theme,
     isDark,
+    currentThemeMeta,
     flowViewModeEdit,
     flowViewModeReview,
     setVoice,

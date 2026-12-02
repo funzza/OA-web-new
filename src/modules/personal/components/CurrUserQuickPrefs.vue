@@ -1,47 +1,30 @@
 <script setup lang="ts">
 /**
- * 个人中心快捷偏好卡片：安全设置（修改密码）与外观/消息提醒偏好（D28 / T-0105）
+ * 个人中心快捷偏好卡片：安全设置（修改密码）与外观主题偏好（D28 / T-0105 / T-0117 7 主题色卡网格）
  * 约束：零硬编码色值、零裸调 localStorage、主题切换与顶栏共用 useSettingStore
  */
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { Lock, Sunny, Moon } from '@element-plus/icons-vue'
-import { DARK_THEME, DEFAULT_THEME, useSettingStore, type ThemePresetId } from '@/stores/setting'
+import { applyThemeWithTransition } from '@/core/utils/themeTransition'
+import {
+  DARK_THEME_PRESETS,
+  LIGHT_THEME_PRESETS,
+  useSettingStore,
+  type ThemePresetId
+} from '@/stores/setting'
 
 const router = useRouter()
 const settingStore = useSettingStore()
 
 const isDark = computed(() => settingStore.isDark)
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
+const currentThemeLabel = computed(() => settingStore.currentThemeMeta.label)
 
 function handleSelectTheme(nextTheme: ThemePresetId): void {
   if (settingStore.theme === nextTheme) return
-
-  const applyTheme = (): void => {
+  applyThemeWithTransition(() => {
     settingStore.setTheme(nextTheme)
-  }
-
-  if (typeof document === 'undefined' || prefersReducedMotion()) {
-    applyTheme()
-    return
-  }
-
-  if (typeof document.startViewTransition === 'function') {
-    try {
-      document.startViewTransition(applyTheme)
-      return
-    } catch {
-      // 异常降级瞬切
-    }
-  }
-
-  applyTheme()
+  })
 }
 
 function handleGoChangePwd(): void {
@@ -71,7 +54,7 @@ function handleGoChangePwd(): void {
       </div>
     </section>
 
-    <!-- 外观偏好快捷卡片 -->
+    <!-- 外观偏好快捷卡片（7 套浅/深主题紧凑色卡网格） -->
     <section class="pref-card">
       <div class="pref-card-head">
         <span class="pref-icon pref-icon--appearance" aria-hidden="true">
@@ -81,34 +64,62 @@ function handleGoChangePwd(): void {
           </el-icon>
         </span>
         <div class="pref-title-group">
-          <h4 class="pref-title">外观偏好</h4>
-          <p class="pref-desc">即时切换工作台主题，设置将自动保存至当前浏览器</p>
+          <div class="pref-title-row">
+            <h4 class="pref-title">外观偏好</h4>
+            <span class="pref-current-tag">{{ currentThemeLabel }}</span>
+          </div>
+          <p class="pref-desc">即时切换 7 套纸墨与经典主题，设置自动保存至当前浏览器</p>
         </div>
       </div>
 
       <div class="pref-theme-switcher" role="radiogroup" aria-label="界面主题选择">
-        <button
-          type="button"
-          role="radio"
-          class="theme-option-btn"
-          :class="{ 'is-active': !isDark }"
-          :aria-checked="!isDark"
-          @click="handleSelectTheme(DEFAULT_THEME)"
-        >
-          <el-icon><Sunny /></el-icon>
-          <span>澄空浅色</span>
-        </button>
-        <button
-          type="button"
-          role="radio"
-          class="theme-option-btn"
-          :class="{ 'is-active': isDark }"
-          :aria-checked="isDark"
-          @click="handleSelectTheme(DARK_THEME)"
-        >
-          <el-icon><Moon /></el-icon>
-          <span>星夜深色</span>
-        </button>
+        <div class="theme-group-row">
+          <span class="theme-group-label">浅色雅韵</span>
+          <div class="theme-swatch-grid">
+            <button
+              v-for="preset in LIGHT_THEME_PRESETS"
+              :key="preset.id"
+              type="button"
+              role="radio"
+              class="theme-option-btn"
+              :class="{ 'is-active': settingStore.theme === preset.id }"
+              :aria-checked="settingStore.theme === preset.id"
+              :data-theme-id="preset.id"
+              :title="`${preset.label}：${preset.description}`"
+              @click="handleSelectTheme(preset.id)"
+            >
+              <span class="option-swatch" aria-hidden="true">
+                <span class="swatch-bg" :style="{ background: preset.swatches[0] }" />
+                <span class="swatch-accent" :style="{ background: preset.swatches[1] }" />
+              </span>
+              <span class="option-label">{{ preset.label }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="theme-group-row">
+          <span class="theme-group-label">深色护眼</span>
+          <div class="theme-swatch-grid">
+            <button
+              v-for="preset in DARK_THEME_PRESETS"
+              :key="preset.id"
+              type="button"
+              role="radio"
+              class="theme-option-btn"
+              :class="{ 'is-active': settingStore.theme === preset.id }"
+              :aria-checked="settingStore.theme === preset.id"
+              :data-theme-id="preset.id"
+              :title="`${preset.label}：${preset.description}`"
+              @click="handleSelectTheme(preset.id)"
+            >
+              <span class="option-swatch" aria-hidden="true">
+                <span class="swatch-bg" :style="{ background: preset.swatches[0] }" />
+                <span class="swatch-accent" :style="{ background: preset.swatches[1] }" />
+              </span>
+              <span class="option-label">{{ preset.label }}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   </div>
@@ -117,11 +128,11 @@ function handleGoChangePwd(): void {
 <style scoped lang="scss">
 .quick-prefs-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(260px, 0.9fr) minmax(340px, 1.35fr);
   gap: 14px;
   margin-top: 18px;
 
-  @media (max-width: 900px) {
+  @media (max-width: 960px) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -164,7 +175,16 @@ function handleGoChangePwd(): void {
 }
 
 .pref-title-group {
+  flex: 1;
   min-width: 0;
+}
+
+.pref-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 
 .pref-title {
@@ -172,6 +192,21 @@ function handleGoChangePwd(): void {
   font-size: var(--font-size-small);
   font-weight: 600;
   color: var(--text);
+
+  .pref-title-row & {
+    margin-bottom: 0;
+  }
+}
+
+.pref-current-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--blue-pale);
+  color: var(--nav-active-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .pref-desc {
@@ -196,43 +231,92 @@ function handleGoChangePwd(): void {
 }
 
 .pref-theme-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.theme-group-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.theme-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.theme-swatch-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 6px;
-  padding: 3px;
-  border-radius: var(--radius-button);
-  background: var(--seg-bg);
-  border: 1px solid var(--line);
 }
 
 .theme-option-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 7px;
   height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  background: var(--card);
+  color: var(--text-2);
   font-size: var(--font-size-mini);
   font-weight: 500;
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 
   &:hover {
+    border-color: var(--blue-light-5);
     color: var(--text);
   }
 
   &.is-active {
-    background: var(--seg-active);
-    color: var(--blue);
+    background: var(--blue-pale);
+    border-color: var(--blue);
+    color: var(--nav-active-text);
     font-weight: 600;
     box-shadow: var(--segmented-active-shadow);
   }
+}
+
+.option-swatch {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.swatch-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.swatch-accent {
+  position: relative;
+  z-index: 1;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--card);
+}
+
+.option-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

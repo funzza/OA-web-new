@@ -9,7 +9,15 @@ import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import CurrUserView from '@/modules/personal/views/CurrUserView.vue'
 import { useAuthStore } from '@/stores/auth'
-import { DARK_THEME, DEFAULT_THEME, useSettingStore } from '@/stores/setting'
+import {
+  DARK_THEME,
+  DEFAULT_THEME,
+  OBSIDIAN_BLUE_THEME,
+  OBSIDIAN_COPPER_THEME,
+  THEME_PRESETS,
+  useSettingStore,
+  XUANZHI_COPPER_THEME
+} from '@/stores/setting'
 
 const routerPushMock = vi.fn()
 const routerReplaceMock = vi.fn()
@@ -91,15 +99,40 @@ describe('CurrUserView 个人中心精修 (curr-user-t0105.spec.ts)', () => {
     await pwdBtn?.trigger('click')
     expect(routerPushMock).toHaveBeenCalledWith('/system/change')
 
-    // 点击「星夜深色」与「澄空浅色」切换主题
+    // 展示全部 7 套主题紧凑色卡网格，并支持一键点选实时切换
     const themeBtns = wrapper.findAll('.theme-option-btn')
-    expect(themeBtns).toHaveLength(2)
-    await themeBtns[1].trigger('click')
+    expect(themeBtns).toHaveLength(THEME_PRESETS.length)
+    expect(wrapper.find('.pref-current-tag').text()).toBe('宣纸墨蓝')
+
+    const obsidianBtn = wrapper.find(`.theme-option-btn[data-theme-id="${OBSIDIAN_BLUE_THEME}"]`)
+    await obsidianBtn.trigger('click')
+    expect(settingStore.theme).toBe(OBSIDIAN_BLUE_THEME)
+    expect(settingStore.isDark).toBe(true)
+    expect(wrapper.find('.pref-current-tag').text()).toBe('曜墨深色')
+
+    const copperDarkBtn = wrapper.find(
+      `.theme-option-btn[data-theme-id="${OBSIDIAN_COPPER_THEME}"]`
+    )
+    await copperDarkBtn.trigger('click')
+    expect(settingStore.theme).toBe(OBSIDIAN_COPPER_THEME)
+    expect(settingStore.isDark).toBe(true)
+
+    const starryBtn = wrapper.find(`.theme-option-btn[data-theme-id="${DARK_THEME}"]`)
+    await starryBtn.trigger('click')
     expect(settingStore.theme).toBe(DARK_THEME)
     expect(settingStore.isDark).toBe(true)
 
-    await themeBtns[0].trigger('click')
+    const copperLightBtn = wrapper.find(
+      `.theme-option-btn[data-theme-id="${XUANZHI_COPPER_THEME}"]`
+    )
+    await copperLightBtn.trigger('click')
+    expect(settingStore.theme).toBe(XUANZHI_COPPER_THEME)
+    expect(settingStore.isDark).toBe(false)
+
+    const defaultBtn = wrapper.find(`.theme-option-btn[data-theme-id="${DEFAULT_THEME}"]`)
+    await defaultBtn.trigger('click')
     expect(settingStore.theme).toBe(DEFAULT_THEME)
     expect(settingStore.isDark).toBe(false)
+    expect(wrapper.find('.pref-current-tag').text()).toBe('宣纸墨蓝')
   })
 })

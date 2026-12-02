@@ -37,15 +37,18 @@
   overflow-y: auto;
 }
 
-.login-theme-toggle {
+.login-theme-dropdown {
   position: absolute;
   top: 20px;
   right: 24px;
+}
+
+.login-theme-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   height: 32px;
-  padding: 0 12px;
+  padding: 0 11px 0 9px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
@@ -70,10 +73,38 @@
   }
 }
 
-.theme-icon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.8;
+.login-theme-swatch {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  .swatch-base {
+    position: absolute;
+    inset: 0;
+  }
+
+  .swatch-accent {
+    position: relative;
+    z-index: 1;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1px solid var(--card);
+  }
+}
+
+.theme-caret {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  flex-shrink: 0;
 }
 
 .login-container {

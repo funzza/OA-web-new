@@ -83,21 +83,37 @@ describe('T-0112 D29 #9：全站统一 A4 一页精简打印契约 (src/styles/p
     expect(cleanPrint).toContain('.rail-log-card')
   })
 
-  it('星夜深色模式打印强制无循环覆写为白底黑字与细灰边框令牌', () => {
-    const darkPrintBlock = extractBraceBlockAfter(printContent, "html[data-theme='dark']:root")
-    expect(darkPrintBlock).toContain('color-scheme: light;')
-    expect(darkPrintBlock).toContain('--card: var(--on-primary);')
-    expect(darkPrintBlock).toContain('--bg: var(--on-primary);')
-    expect(darkPrintBlock).toContain('--text: var(--art-road);')
-    expect(darkPrintBlock).toContain('--text-2: var(--nav-solid);')
-    expect(darkPrintBlock).toContain('--line-strong: var(--info-dark-2);')
-    expect(darkPrintBlock).toContain('--el-bg-color: var(--on-primary);')
-    expect(darkPrintBlock).toContain('--el-text-color-primary: var(--art-road);')
+  it('全部 7 套浅/深主题打印均强制无循环覆写为纯白纸底与墨黑文字令牌', () => {
+    const printMediaBlock = extractBraceBlockAfter(printContent, '@media print')
+    for (const themeSelector of [
+      'html[data-theme]:root',
+      "html[data-theme='xuanzhi-blue']:root",
+      "html[data-theme='ivory-blue']:root",
+      "html[data-theme='xuanzhi-copper']:root",
+      "html[data-theme='chengkong']:root",
+      "html[data-theme='obsidian-blue']:root",
+      "html[data-theme='obsidian-copper']:root",
+      "html[data-theme='dark']:root"
+    ]) {
+      expect(printMediaBlock, `print.scss 缺少主题打印覆写选择器：${themeSelector}`).toContain(
+        themeSelector
+      )
+    }
+
+    const printResetBlock = extractBraceBlockAfter(printContent, "html[data-theme='dark']:root")
+    expect(printResetBlock).toContain('color-scheme: light;')
+    expect(printResetBlock).toContain('--card: var(--print-paper);')
+    expect(printResetBlock).toContain('--bg: var(--print-paper);')
+    expect(printResetBlock).toContain('--text: var(--print-ink);')
+    expect(printResetBlock).toContain('--text-2: var(--print-ink-2);')
+    expect(printResetBlock).toContain('--line-strong: var(--print-line);')
+    expect(printResetBlock).toContain('--el-bg-color: var(--print-paper);')
+    expect(printResetBlock).toContain('--el-text-color-primary: var(--print-ink);')
 
     // 断言该块内所有自定义属性赋值零循环引用（右侧 var(--x) 不能命中同块左侧声明的 --x）
     const declared = new Set<string>()
     const referenced = new Set<string>()
-    for (const line of darkPrintBlock.split('\n')) {
+    for (const line of printResetBlock.split('\n')) {
       const m = line.match(/^\s*(--[a-z0-9-]+)\s*:\s*var\((--[a-z0-9-]+)\)/i)
       if (m) {
         declared.add(m[1])
@@ -106,8 +122,15 @@ describe('T-0112 D29 #9：全站统一 A4 一页精简打印契约 (src/styles/p
     }
     expect(declared.size).toBeGreaterThanOrEqual(20)
     for (const refVar of referenced) {
-      expect(declared.has(refVar), `检测到暗色打印令牌循环引用：${refVar}`).toBe(false)
+      expect(declared.has(refVar), `检测到打印令牌循环引用：${refVar}`).toBe(false)
     }
+
+    // 恒定 --print-* 令牌仅在 :root 声明，严禁在任何子主题块覆写
+    const themeBlocksStart = tokensContent.indexOf("html[data-theme='")
+    const subThemesSlice = tokensContent.slice(themeBlocksStart)
+    expect(subThemesSlice).not.toMatch(/--print-[a-z0-9-]+\s*:/)
+    expect(tokensContent).toMatch(/--print-paper:\s*#ffffff\s*;/)
+    expect(tokensContent).toMatch(/--print-ink:\s*#100f0f\s*;/)
   })
 
   it('清除全部编辑态打印噪音并将表单区收敛为合并细线紧凑公文格', () => {

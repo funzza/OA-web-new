@@ -76,9 +76,19 @@ describe('T-0101 D28：星夜 4 级明度阶梯、AA 主按钮、暗色空态与
   const rootBlock = extractBlock(tokensContent, /:root\s*\{([\s\S]*?)\}/)
   const darkBlock = extractBlock(tokensContent, /html\[data-theme=['"]dark['"]\]\s*\{([\s\S]*?)\}/)
 
-  it('保留 P0-2 方案 A 水印顶层 --z-watermark: 9000 与浅 0.045 / 深 0.055 淡化色值', () => {
+  it('保留 P0-2 方案 A 水印顶层 --z-watermark: 9000 与浅/深多主题淡化色值', () => {
+    const chengkongBlock = extractBlock(
+      tokensContent,
+      /html\[data-theme=['"]chengkong['"]\]\s*\{([\s\S]*?)\}/
+    )
+    const obsidianBaseBlock = extractBlock(
+      tokensContent,
+      /html\[data-theme=['"]obsidian-blue['"]\],\s*html\[data-theme=['"]obsidian-copper['"]\]\s*\{([\s\S]*?)\}/
+    )
     expect(rootBlock).toMatch(/--z-watermark:\s*9000\s*;/)
-    expect(rootBlock).toMatch(/--watermark-color:\s*rgba\(140,\s*152,\s*172,\s*0\.045\)\s*;/)
+    expect(rootBlock).toMatch(/--watermark-color:\s*rgba\(111,\s*110,\s*105,\s*0\.048\)\s*;/)
+    expect(chengkongBlock).toMatch(/--watermark-color:\s*rgba\(140,\s*152,\s*172,\s*0\.045\)\s*;/)
+    expect(obsidianBaseBlock).toMatch(/--watermark-color:\s*rgba\(230,\s*228,\s*217,\s*0\.05\)\s*;/)
     expect(darkBlock).toMatch(/--watermark-color:\s*rgba\(200,\s*215,\s*240,\s*0\.055\)\s*;/)
   })
 
@@ -145,24 +155,41 @@ describe('T-0101 D28：星夜 4 级明度阶梯、AA 主按钮、暗色空态与
     for (const [label, pattern] of darkPrimaryFillExpectations) {
       expect(cleanTheme, `深色实底白字组件缺失 --primary-btn-bg 映射：${label}`).toMatch(pattern)
     }
+
+    // 曜墨深色（D1）与曜墨鎏金（D2）实底主按钮同样满足 WCAG AA ≥ 4.5:1，且 element-theme.scss 全覆盖 3 套暗色
+    expect(contrastRatio('#ffffff', '#3171b2')).toBeGreaterThanOrEqual(5.0)
+    expect(contrastRatio('#ffffff', '#bc5215')).toBeGreaterThanOrEqual(4.5)
+    expect(cleanTheme).toContain("html[data-theme='obsidian-blue'] .el-popper.is-dark")
+    expect(cleanTheme).toContain("html[data-theme='obsidian-copper'] .el-popper.is-dark")
+    expect(cleanTheme).toContain("html[data-theme='obsidian-blue'] .el-empty")
+    expect(cleanTheme).toContain("html[data-theme='obsidian-copper'] .el-empty")
   })
 
-  it('声明首页蓝条 CTA、--icon-tertiary（浅/深均 ≥3:1）、海军蓝遮罩、四向登录遮罩与暗色语义浅底', () => {
-    expect(rootBlock).toMatch(/--hero-cta-bg:\s*#ffffff\s*;/)
-    expect(rootBlock).toMatch(/--hero-cta-text:\s*#1849a9\s*;/)
+  it('声明首页横幅 CTA、--icon-tertiary（浅/深均 ≥3:1）、遮罩、四向登录遮罩与暗色语义浅底', () => {
+    const chengkongBlock = extractBlock(
+      tokensContent,
+      /html\[data-theme=['"]chengkong['"]\]\s*\{([\s\S]*?)\}/
+    )
+    expect(rootBlock).toMatch(/--hero-cta-bg:\s*#fffcf0\s*;/)
+    expect(rootBlock).toMatch(/--hero-cta-text:\s*#163b66\s*;/)
+    expect(chengkongBlock).toMatch(/--hero-cta-bg:\s*#ffffff\s*;/)
+    expect(chengkongBlock).toMatch(/--hero-cta-text:\s*#1849a9\s*;/)
     expect(darkBlock).toMatch(
       /--hero-bg:\s*linear-gradient\(118deg,\s*#0f1e3d 0%,\s*#142a57 52%,\s*#1b3872 100%\)\s*;/
     )
     expect(darkBlock).toMatch(/--hero-cta-bg:\s*#2563eb\s*;/)
     expect(darkBlock).toMatch(/--hero-cta-text:\s*#ffffff\s*;/)
 
-    expect(rootBlock).toMatch(/--icon-tertiary:\s*#7d8da6\s*;/)
+    expect(rootBlock).toMatch(/--icon-tertiary:\s*#878580\s*;/)
+    expect(contrastRatio('#878580', '#fffcf0')).toBeGreaterThanOrEqual(3.0)
+    expect(contrastRatio('#878580', '#f2f0e5')).toBeGreaterThanOrEqual(3.0)
+    expect(chengkongBlock).toMatch(/--icon-tertiary:\s*#7d8da6\s*;/)
     expect(contrastRatio('#7d8da6', '#ffffff')).toBeGreaterThanOrEqual(3.0)
-    expect(contrastRatio('#7d8da6', '#f2f5fa')).toBeGreaterThanOrEqual(3.0)
     expect(darkBlock).toMatch(/--icon-tertiary:\s*#7b8aa5\s*;/)
     expect(contrastRatio('#7b8aa5', '#162238')).toBeGreaterThanOrEqual(4.5)
 
-    expect(rootBlock).toMatch(/--dialog-backdrop:\s*rgba\(11,\s*22,\s*44,\s*0\.45\)\s*;/)
+    expect(rootBlock).toMatch(/--dialog-backdrop:\s*rgba\(16,\s*15,\s*15,\s*0\.45\)\s*;/)
+    expect(chengkongBlock).toMatch(/--dialog-backdrop:\s*rgba\(11,\s*22,\s*44,\s*0\.45\)\s*;/)
     expect(darkBlock).toMatch(/--dialog-backdrop:\s*rgba\(4,\s*9,\s*18,\s*0\.65\)\s*;/)
 
     for (const scrimToken of [

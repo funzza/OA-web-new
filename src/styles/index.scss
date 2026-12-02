@@ -197,6 +197,13 @@ a {
   opacity: 0;
 }
 
+/* 主题切换 View Transitions 240ms 平滑淡化（覆盖登录页与工作台全路由） */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--motion-slow);
+  animation-timing-function: var(--ease-standard);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

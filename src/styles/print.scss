@@ -14,57 +14,56 @@
 }
 
 @media print {
-  /* 亮色与基础打印表面归白，避免浅冷底色浪费墨粉 */
-  :root {
-    color-scheme: light;
-    --bg: var(--on-primary);
-    --card: var(--on-primary);
-    --bg-overlay: var(--on-primary);
-    --fill-blank: var(--on-primary);
-    --input-readonly-bg: var(--on-primary);
-  }
-
-  /* 星夜深色模式打印时，无循环覆写全部语义令牌为纯白纸底 + 墨黑文字 + 清晰细灰格线（全量引用 tokens.scss 已定义令牌） */
+  /* 全 7 套浅/深主题打印统一无循环覆写为纯白纸底 + 墨黑文字 + 清晰细灰格线（全量引用 tokens.scss 恒定 --print-* 令牌） */
+  :root,
+  html[data-theme]:root,
+  html[data-theme='xuanzhi-blue']:root,
+  html[data-theme='ivory-blue']:root,
+  html[data-theme='xuanzhi-copper']:root,
+  html[data-theme='chengkong']:root,
+  html[data-theme='obsidian-blue']:root,
+  html[data-theme='obsidian-copper']:root,
   html[data-theme='dark']:root {
     color-scheme: light;
-    --bg: var(--on-primary);
-    --card: var(--on-primary);
-    --bg-overlay: var(--on-primary);
-    --fill-blank: var(--on-primary);
-    --input-readonly-bg: var(--on-primary);
-    --surface-2: var(--toast-text);
-    --fill-light: var(--toast-text);
-    --fill-lighter: var(--toast-text);
-    --fill-extra-light: var(--on-primary);
-    --table-header-bg: var(--toast-text);
-    --text: var(--art-road);
-    --text-2: var(--nav-solid);
-    --readonly-text: var(--art-road);
-    --input-readonly-text: var(--art-road);
-    --readonly-label: var(--nav-solid);
-    --muted: var(--info-light-5);
-    --text-disabled: var(--info-light-5);
-    --line: var(--nav-text);
-    --line-soft: var(--nav-text);
-    --line-strong: var(--info-dark-2);
-    --table-border: var(--info-dark-2);
-    --form-table-border: var(--info-dark-2);
-    --status-badge-text: var(--nav-solid);
-    --status-badge-bg: var(--toast-text);
-    --status-badge-border: var(--info-dark-2);
-    --section-number: var(--art-road);
-    --blue-pale: var(--toast-text);
-    --el-bg-color: var(--on-primary);
-    --el-bg-color-page: var(--on-primary);
-    --el-bg-color-overlay: var(--on-primary);
-    --el-fill-color-blank: var(--on-primary);
-    --el-fill-color-light: var(--toast-text);
-    --el-text-color-primary: var(--art-road);
-    --el-text-color-regular: var(--nav-solid);
-    --el-text-color-secondary: var(--info-light-5);
-    --el-border-color: var(--info-dark-2);
-    --el-border-color-light: var(--nav-text);
-    --el-border-color-lighter: var(--nav-text);
+    --bg: var(--print-paper);
+    --bg-ambient: var(--print-paper);
+    --card: var(--print-paper);
+    --bg-overlay: var(--print-paper);
+    --fill-blank: var(--print-paper);
+    --input-readonly-bg: var(--print-paper);
+    --surface-2: var(--print-surface);
+    --fill-light: var(--print-surface);
+    --fill-lighter: var(--print-surface);
+    --fill-extra-light: var(--print-paper);
+    --table-header-bg: var(--print-surface);
+    --text: var(--print-ink);
+    --text-2: var(--print-ink-2);
+    --readonly-text: var(--print-ink);
+    --input-readonly-text: var(--print-ink);
+    --readonly-label: var(--print-ink-2);
+    --muted: var(--print-muted);
+    --text-disabled: var(--print-muted);
+    --line: var(--print-line-soft);
+    --line-soft: var(--print-line-soft);
+    --line-strong: var(--print-line);
+    --table-border: var(--print-line);
+    --form-table-border: var(--print-line);
+    --status-badge-text: var(--print-ink-2);
+    --status-badge-bg: var(--print-surface);
+    --status-badge-border: var(--print-line);
+    --section-number: var(--print-ink);
+    --blue-pale: var(--print-surface);
+    --el-bg-color: var(--print-paper);
+    --el-bg-color-page: var(--print-paper);
+    --el-bg-color-overlay: var(--print-paper);
+    --el-fill-color-blank: var(--print-paper);
+    --el-fill-color-light: var(--print-surface);
+    --el-text-color-primary: var(--print-ink);
+    --el-text-color-regular: var(--print-ink-2);
+    --el-text-color-secondary: var(--print-muted);
+    --el-border-color: var(--print-line);
+    --el-border-color-light: var(--print-line-soft);
+    --el-border-color-lighter: var(--print-line-soft);
   }
 
   /* 隐藏壳层、导航、页签、右栏、工具与交互噪音 */

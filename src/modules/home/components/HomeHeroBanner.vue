@@ -1,6 +1,6 @@
 <template>
   <section class="home-hero-banner" aria-label="工作台欢迎横幅">
-    <!-- 右侧 55% 离线预烘焙双色调工程实景图（零运行时 CSS filter，左侧平滑羽化溶入） -->
+    <!-- 右侧 55% 离线预烘焙双色调工程实景图（仅叶子 img 绑定 --hero-photo-filter 适配 7 主题，左侧平滑羽化溶入） -->
     <div class="hero-backdrop" aria-hidden="true">
       <img :src="heroArtworkUrl" alt="" class="hero-backdrop-img" decoding="async" />
     </div>
@@ -148,6 +148,8 @@ function handleDealTodo(): void {
   object-fit: cover;
   object-position: center;
   display: block;
+  /* 仅作用背景装饰叶子 img，严禁挂在 .route-stage 等祖先链（DEF-P3-004） */
+  filter: var(--hero-photo-filter, none);
 }
 
 .hero-scrim {

@@ -5,24 +5,79 @@
 
     <!-- 右侧登录表单面板 -->
     <div class="login-panel">
-      <button
-        type="button"
-        class="login-theme-toggle"
-        :aria-label="themeToggleLabel"
-        :title="themeToggleLabel"
-        @click="handleToggleTheme"
+      <el-dropdown
+        class="login-theme-dropdown"
+        trigger="click"
+        placement="bottom-end"
+        popper-class="login-theme-dropdown-popper"
+        @command="handleSelectTheme"
       >
-        <svg v-if="settingStore.isDark" class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.2" />
-          <path
-            d="M12 2.8v2.2M12 19v2.2M4.8 4.8l1.6 1.6M17.6 17.6l1.6 1.6M2.8 12H5M19 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"
-          />
-        </svg>
-        <svg v-else class="theme-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20.2 14.8A8.2 8.2 0 1 1 9.2 3.8a6.4 6.4 0 0 0 11 11z" />
-        </svg>
-        <span>{{ settingStore.isDark ? '澄空浅色' : '星夜深色' }}</span>
-      </button>
+        <button
+          type="button"
+          class="login-theme-toggle"
+          :aria-label="themeToggleLabel"
+          :title="themeToggleLabel"
+        >
+          <span class="login-theme-swatch" aria-hidden="true">
+            <span class="swatch-base" :style="{ background: currentThemeMeta.swatches[0] }" />
+            <span class="swatch-accent" :style="{ background: currentThemeMeta.swatches[1] }" />
+          </span>
+          <span class="login-theme-label">{{ currentThemeMeta.label }}</span>
+          <svg class="theme-caret" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </button>
+
+        <template #dropdown>
+          <el-dropdown-menu class="login-theme-menu">
+            <div class="login-theme-group-label">浅色雅韵（{{ LIGHT_THEME_PRESETS.length }}）</div>
+            <el-dropdown-item
+              v-for="preset in LIGHT_THEME_PRESETS"
+              :key="preset.id"
+              :command="preset.id"
+              :class="{ 'is-active': settingStore.theme === preset.id }"
+            >
+              <span class="dropdown-theme-row">
+                <span class="dropdown-swatch" aria-hidden="true">
+                  <span class="swatch-base" :style="{ background: preset.swatches[0] }" />
+                  <span class="swatch-accent" :style="{ background: preset.swatches[1] }" />
+                </span>
+                <span class="dropdown-theme-text">
+                  <span class="dropdown-theme-name">{{ preset.label }}</span>
+                  <span class="dropdown-theme-desc">{{ preset.description }}</span>
+                </span>
+                <span v-if="settingStore.theme === preset.id" class="dropdown-theme-check">✓</span>
+              </span>
+            </el-dropdown-item>
+
+            <div class="login-theme-group-label is-divided">
+              深色护眼（{{ DARK_THEME_PRESETS.length }}）
+            </div>
+            <el-dropdown-item
+              v-for="preset in DARK_THEME_PRESETS"
+              :key="preset.id"
+              :command="preset.id"
+              :class="{ 'is-active': settingStore.theme === preset.id }"
+            >
+              <span class="dropdown-theme-row">
+                <span class="dropdown-swatch" aria-hidden="true">
+                  <span class="swatch-base" :style="{ background: preset.swatches[0] }" />
+                  <span class="swatch-accent" :style="{ background: preset.swatches[1] }" />
+                </span>
+                <span class="dropdown-theme-text">
+                  <span class="dropdown-theme-name">{{ preset.label }}</span>
+                  <span class="dropdown-theme-desc">{{ preset.description }}</span>
+                </span>
+                <span v-if="settingStore.theme === preset.id" class="dropdown-theme-check">✓</span>
+              </span>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
 
       <div class="login-container">
         <div class="login-card" :class="{ 'is-shaking': formShake }">
@@ -136,8 +191,14 @@ import type { StaffPartTimeJob } from '@/api'
 import { setPageTitle } from '@/core/platform'
 import { swStorage } from '@/core/storage'
 import { sanitizeRedirect } from '@/core/utils/safeRedirect'
+import { applyThemeWithTransition } from '@/core/utils/themeTransition'
 import { useAuthStore } from '@/stores/auth'
-import { useSettingStore } from '@/stores/setting'
+import {
+  DARK_THEME_PRESETS,
+  isThemePreset,
+  LIGHT_THEME_PRESETS,
+  useSettingStore
+} from '@/stores/setting'
 import LoginPhotoShowcase from '../components/LoginPhotoShowcase.vue'
 import PartTimeJobDialog from '../components/PartTimeJobDialog.vue'
 
@@ -167,37 +228,18 @@ const rules: FormRules = {
 const partTimeDialogVisible = ref<boolean>(false)
 const partTimeJobs = ref<StaffPartTimeJob[]>([])
 
-const themeToggleLabel = computed<string>(() =>
-  settingStore.isDark ? '切换为澄空浅色主题' : '切换为星夜深色主题'
+const currentThemeMeta = computed(() => settingStore.currentThemeMeta)
+
+const themeToggleLabel = computed<string>(
+  () => `切换外观主题（当前：${currentThemeMeta.value.label}）`
 )
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function handleToggleTheme(): void {
-  const applyToggle = (): void => {
-    settingStore.toggleTheme()
-  }
-
-  if (typeof document === 'undefined' || prefersReducedMotion()) {
-    applyToggle()
-    return
-  }
-
-  if (typeof document.startViewTransition === 'function') {
-    try {
-      document.startViewTransition(applyToggle)
-      return
-    } catch {
-      // 浏览器异常降级瞬切
-    }
-  }
-
-  applyToggle()
+function handleSelectTheme(command: string | number | object): void {
+  if (typeof command !== 'string' || !isThemePreset(command)) return
+  if (settingStore.theme === command) return
+  applyThemeWithTransition(() => {
+    settingStore.setTheme(command)
+  })
 }
 
 onMounted(() => {
@@ -343,3 +385,4 @@ function handlePreviewRedirect(): void {
 
 <style scoped lang="scss" src="./login-view.scss"></style>
 <style scoped lang="scss" src="./login-view-responsive.scss"></style>
+<style lang="scss" src="./login-theme-popper.scss"></style>

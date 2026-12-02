@@ -18,6 +18,16 @@ import {
   useCommandPalette
 } from '@/layouts/composables/useCommandPalette'
 import { useAuthStore } from '@/stores/auth'
+import {
+  CHENGKONG_THEME,
+  DARK_THEME,
+  IVORY_BLUE_THEME,
+  OBSIDIAN_BLUE_THEME,
+  OBSIDIAN_COPPER_THEME,
+  THEME_PRESETS,
+  useSettingStore,
+  XUANZHI_COPPER_THEME
+} from '@/stores/setting'
 
 const mockPush = vi.fn(async () => undefined)
 const mockRoute = reactive<{
@@ -157,6 +167,41 @@ describe('T-0103 全局 Ctrl+K 命令面板 (command-palette.spec.ts)', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()
     expect(document.body.querySelector('.command-palette-backdrop')).toBeNull()
+
+    wrapper.unmount()
+  })
+
+  it('T-0117：命令面板自动注册全部 7 套主题切换命令，按关键词检索并一键直达切换', async () => {
+    const { wrapper } = mountPaletteHost()
+    const settingStore = useSettingStore()
+    await flushPromises()
+
+    // 搜索「主题」命中全部 7 套注册主题
+    wrapper.vm.palette.openPalette()
+    wrapper.vm.palette.query.value = '主题'
+    await flushPromises()
+    const themeCommands = wrapper.vm.palette.flatResults.value.filter(
+      (item) => item.actionId === 'set-theme'
+    )
+    expect(themeCommands).toHaveLength(THEME_PRESETS.length)
+
+    // 关键词逐一精准命中并回车切换
+    const keywordCases: Array<[string, string]> = [
+      ['象牙', IVORY_BLUE_THEME],
+      ['暖铜', XUANZHI_COPPER_THEME],
+      ['澄空', CHENGKONG_THEME],
+      ['曜墨深色', OBSIDIAN_BLUE_THEME],
+      ['鎏金', OBSIDIAN_COPPER_THEME],
+      ['星夜', DARK_THEME]
+    ]
+    for (const [keyword, expectedTheme] of keywordCases) {
+      wrapper.vm.palette.openPalette()
+      wrapper.vm.palette.query.value = keyword
+      await flushPromises()
+      await wrapper.vm.palette.executeActive()
+      expect(settingStore.theme).toBe(expectedTheme)
+      expect(document.documentElement.dataset.theme).toBe(expectedTheme)
+    }
 
     wrapper.unmount()
   })

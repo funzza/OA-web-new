@@ -101,14 +101,23 @@ describe('applyChartThemeDefaults 饼图标签：暗色主题注入令牌色并�
 })
 
 describe('readChartThemeTokens isDark 标识', () => {
-  it('html[data-theme="dark"] 返回 isDark: true', () => {
-    document.documentElement.dataset.theme = 'dark'
-    expect(readChartThemeTokens().isDark).toBe(true)
-  })
+  it.each(['dark', 'obsidian-blue', 'obsidian-copper'])(
+    'html[data-theme="%s"] 返回 isDark: true',
+    (themeId) => {
+      document.documentElement.dataset.theme = themeId
+      expect(readChartThemeTokens().isDark).toBe(true)
+    }
+  )
 
-  it('chengkong 与未设置主题返回 isDark: false', () => {
-    document.documentElement.dataset.theme = 'chengkong'
-    expect(readChartThemeTokens().isDark).toBe(false)
+  it.each(['xuanzhi-blue', 'ivory-blue', 'xuanzhi-copper', 'chengkong'])(
+    '浅色主题 html[data-theme="%s"] 返回 isDark: false',
+    (themeId) => {
+      document.documentElement.dataset.theme = themeId
+      expect(readChartThemeTokens().isDark).toBe(false)
+    }
+  )
+
+  it('未设置主题时返回 isDark: false', () => {
     delete document.documentElement.dataset.theme
     expect(readChartThemeTokens().isDark).toBe(false)
   })

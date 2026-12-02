@@ -1,135 +1,48 @@
 /**
- * 全局 Ctrl+K 命令面板 Composable（T-0103）
+ * 全局 Ctrl+K 命令面板 Composable（T-0103 / T-0117）
  * - Ctrl+K / Meta+K 全局唤起；`/` 在页面存在 `[data-flow-search], #flow-hall-search` 且非编辑态时聚焦页内搜索，否则唤起命令面板；
- * - 模糊检索：① 最近访问（swStorage 按 userId 持久化最近 5 条）；② 快捷操作；③ 当前用户全部已授权菜单项；
+ * - 模糊检索：① 最近访问（swStorage 按 userId 持久化最近 5 条）；② 快捷操作（含 7 套主题一键直达）；③ 当前用户全部已授权菜单项；
  * - 键盘 ↑ / ↓ / Enter / Esc 全流程可控；外链统一经 @/core/platform/navigation 打开。
  */
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { openExternalUrl } from '@/core/platform/navigation'
-import { swStorage } from '@/core/storage'
+import { applyThemeWithTransition } from '@/core/utils/themeTransition'
 import { useAuthStore } from '@/stores/auth'
-import { useSettingStore } from '@/stores/setting'
+import { useSettingStore, type ThemePresetId } from '@/stores/setting'
+import {
+  buildThemeCommandItems,
+  IGNORED_RECENT_PATHS,
+  isEditableTarget,
+  MAX_RECENT_VISITS,
+  readStoredRecents,
+  resolvePaletteUserKey,
+  scoreFuzzyMatch,
+  writeStoredRecents,
+  type CommandItemCategory,
+  type CommandPaletteGroup,
+  type CommandPaletteItem,
+  type RecentVisitRecord
+} from './commandPaletteModel'
 import { useNavTree } from './useNavTree'
 import { hasVisibleModalOverlay } from './useOnboardingTour'
 
-export type CommandItemCategory = 'recent' | 'action' | 'menu'
-
-export interface CommandPaletteItem {
-  id: string
-  category: CommandItemCategory
-  title: string
-  subtitle?: string
-  path?: string
-  isExternal?: boolean
-  keywords?: readonly string[]
-  actionId?: 'new-flow' | 'toggle-theme' | 'open-feedback' | 'profile' | 'start-tour'
-}
-
-export interface CommandPaletteGroup {
-  category: CommandItemCategory
-  label: string
-  items: CommandPaletteItem[]
-}
-
-export interface RecentVisitRecord {
-  path: string
-  title: string
-  subtitle?: string
-  visitedAt: number
+export {
+  isEditableTarget,
+  MAX_RECENT_VISITS,
+  scoreFuzzyMatch,
+  type CommandItemCategory,
+  type CommandPaletteGroup,
+  type CommandPaletteItem,
+  type RecentVisitRecord
 }
 
 export interface UseCommandPaletteOptions {
   onToggleTheme: () => void
+  onSelectTheme?: (themeId: ThemePresetId) => void
   onOpenFeedback: () => void
   onStartTour: () => void
-}
-
-const RECENT_STORAGE_PREFIX = 'oa_cmd_recent_v1:'
-export const MAX_RECENT_VISITS = 5
-
-const IGNORED_RECENT_PATHS: ReadonlySet<string> = new Set([
-  '/auth/login',
-  '/auth/noauth',
-  '/auth/404'
-])
-
-function resolvePaletteUserKey(
-  userInfo: {
-    userId?: number | string
-    staffId?: number | string
-    loginCode?: string
-  } | null
-): string {
-  const id = userInfo?.userId ?? userInfo?.staffId ?? userInfo?.loginCode
-  const text = id !== undefined && id !== null ? String(id).trim() : ''
-  return text || 'guest'
-}
-
-export function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
-  return target.isContentEditable
-}
-
-/**
- * 模糊匹配评分：前缀命中 > 连续子串命中 > 顺序子序列命中；返回 0 表示不命中
- */
-export function scoreFuzzyMatch(query: string, candidates: readonly string[]): number {
-  const normalizedQuery = query.trim().toLowerCase()
-  if (!normalizedQuery) return 1
-
-  const tokens = normalizedQuery.split(/\s+/).filter(Boolean)
-  let totalScore = 0
-
-  for (const token of tokens) {
-    let bestTokenScore = 0
-    for (const raw of candidates) {
-      const text = raw.toLowerCase()
-      if (!text) continue
-      if (text === token) {
-        bestTokenScore = Math.max(bestTokenScore, 100)
-      } else if (text.startsWith(token)) {
-        bestTokenScore = Math.max(bestTokenScore, 80)
-      } else if (text.includes(token)) {
-        bestTokenScore = Math.max(bestTokenScore, 60)
-      } else {
-        // 子序列模糊匹配（如“请申”命中“请假申请”）
-        let qi = 0
-        for (let ti = 0; ti < text.length && qi < token.length; ti += 1) {
-          if (text[ti] === token[qi]) qi += 1
-        }
-        if (qi === token.length) {
-          bestTokenScore = Math.max(bestTokenScore, 30)
-        }
-      }
-    }
-    if (bestTokenScore === 0) return 0
-    totalScore += bestTokenScore
-  }
-
-  return totalScore
-}
-
-function readStoredRecents(userKey: string): RecentVisitRecord[] {
-  const raw = swStorage.get<RecentVisitRecord[]>(`${RECENT_STORAGE_PREFIX}${userKey}`)
-  if (!Array.isArray(raw)) return []
-  return raw
-    .filter(
-      (item): item is RecentVisitRecord =>
-        Boolean(item) &&
-        typeof item.path === 'string' &&
-        item.path.trim() !== '' &&
-        typeof item.title === 'string' &&
-        item.title.trim() !== ''
-    )
-    .slice(0, MAX_RECENT_VISITS)
-}
-
-function writeStoredRecents(userKey: string, records: RecentVisitRecord[]): void {
-  swStorage.set(`${RECENT_STORAGE_PREFIX}${userKey}`, records.slice(0, MAX_RECENT_VISITS))
 }
 
 export function useCommandPalette(options: UseCommandPaletteOptions) {
@@ -178,10 +91,10 @@ export function useCommandPalette(options: UseCommandPaletteOptions) {
     {
       id: 'action:toggle-theme',
       category: 'action',
-      title: settingStore.isDark ? '切换为澄空浅色主题' : '切换为星夜深色主题',
-      subtitle: '切换深浅主题外观',
+      title: settingStore.isDark ? '切换为浅色主题' : '切换为深色主题',
+      subtitle: '在浅色与深色外观间快速切换',
       actionId: 'toggle-theme',
-      keywords: ['切换深浅主题', '主题', '深色', '浅色', '星夜', '澄空', 'theme', 'dark']
+      keywords: ['切换深浅主题', '深浅主题', '主题', '深色', '浅色', 'theme', 'dark']
     },
     {
       id: 'action:open-feedback',
@@ -207,7 +120,8 @@ export function useCommandPalette(options: UseCommandPaletteOptions) {
       subtitle: '4 步快速了解走流程与批流程',
       actionId: 'start-tour',
       keywords: ['新版导览', '导览', '引导', '帮助', 'tour', 'guide']
-    }
+    },
+    ...buildThemeCommandItems(settingStore.theme)
   ])
 
   const authorizedMenuItems = computed<CommandPaletteItem[]>(() =>
@@ -302,6 +216,17 @@ export function useCommandPalette(options: UseCommandPaletteOptions) {
 
     if (item.actionId === 'toggle-theme') {
       options.onToggleTheme()
+      return
+    }
+    if (item.actionId === 'set-theme' && item.themeId) {
+      const targetTheme = item.themeId
+      if (options.onSelectTheme) {
+        options.onSelectTheme(targetTheme)
+      } else {
+        applyThemeWithTransition(() => {
+          settingStore.setTheme(targetTheme)
+        })
+      }
       return
     }
     if (item.actionId === 'open-feedback') {

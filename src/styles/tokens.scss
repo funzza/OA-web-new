@@ -1,151 +1,153 @@
 /**
- * 宏发路桥 OA 网页前端设计令牌（Tokens · 方向 ① 澄空 · 云端清朗）
- * 依据：opus-design-system-spec.md §2 与 §4（Owner 拍板首发方向 ①）
- * 约束：全仓色值仅允许声明于本文件；所有新增语义令牌均须先在此声明再引用；
+ * 宏发路桥 OA 网页前端设计令牌（Tokens · T-0117 7 套浅/深纸墨与经典企业主题体系）
+ * 主题清单：
+ *   - 浅色组（4 套）：xuanzhi-blue（宣纸墨蓝 · 默认 :root）、ivory-blue（象牙清朗）、
+ *                     xuanzhi-copper（书卷暖铜）、chengkong（澄空浅色 · 经典冷瓷白）
+ *   - 深色组（3 套）：obsidian-blue（曜墨深色）、obsidian-copper（曜墨鎏金）、
+ *                     dark（星夜深色 · 经典深海石板）
+ * 约束：全仓色值仅允许声明于本文件；所有新增语义令牌均须先在 :root 声明再引用或覆写；
  *       严禁依赖 color-mix() 或容器查询（兼容 Chrome/Edge 新版与 360 极速模式）。
  */
 
 :root {
   color-scheme: light;
 
-  /* ================= 品牌与主操作色 ================= */
-  --blue: #1668e3;
-  --blue-hover: #0f57c8;
-  --blue-pale: #ecf3ff;
-  --pale: #ecf3ff;
+  /* ================= 品牌与主操作色（宣纸墨蓝 · 钢笔墨水蓝） ================= */
+  --blue: #205ea6;
+  --blue-hover: #1a4f8c;
+  --blue-pale: #e1eceb;
+  --pale: #e1eceb;
 
   /* 主操作蓝色阶（供 Element Plus 组件交互状态使用） */
-  --blue-light-3: #5490ec;
-  --blue-light-5: #83b0f2;
-  --blue-light-7: #b5cff8;
-  --blue-light-8: #cee0fb;
-  --blue-light-9: #ecf3ff;
-  --blue-dark-2: #0f57c8;
+  --blue-light-3: #4385be;
+  --blue-light-5: #66a0c8;
+  --blue-light-7: #92bfdb;
+  --blue-light-8: #bcd8e9;
+  --blue-light-9: #e1eceb;
+  --blue-dark-2: #163b66;
 
-  --primary-light-2: #3d8bff;
+  --primary-light-2: #3171b2;
   --primary-gradient: linear-gradient(135deg, var(--blue), var(--primary-light-2));
   --primary-btn-bg: var(--primary-gradient);
   --primary-btn-hover-bg: var(--primary-gradient);
   --primary-btn-active-bg: var(--blue-hover);
   --primary-btn-text: var(--on-primary);
   --on-primary: #ffffff;
-  --focus-ring: rgba(22, 104, 227, 0.14);
+  --focus-ring: rgba(32, 94, 166, 0.16);
 
-  /* 点睛色与高亮色 */
-  --accent: #0aa5a0;
-  --accent-soft: #e6f6f5;
-  --mark-highlight-bg: rgba(10, 165, 160, 0.22);
+  /* 点睛色与高亮色（Flexoki 清透青） */
+  --accent: #24837b;
+  --accent-soft: #ddf1e4;
+  --mark-highlight-bg: rgba(36, 131, 123, 0.2);
 
-  /* ================= 表面、背景、填充与分割线（D29 第 1 层微冷底板 + 第 3 层瓷白实体卡） ================= */
-  --bg: #eef2f8;
-  --bg-ambient:
-    radial-gradient(1100px 460px at 8% -12%, rgba(64, 132, 255, 0.1), transparent 62%),
-    radial-gradient(900px 420px at 100% -6%, rgba(0, 180, 170, 0.06), transparent 60%), var(--bg);
-  --card: #ffffff;
-  --bg-overlay: #ffffff;
-  --surface-2: #f6f8fc;
-  --fill-blank: #ffffff;
-  --fill: #f0f2f5;
-  --fill-light: var(--surface-2);
-  --fill-lighter: #fafafa;
-  --fill-extra-light: #fafcff;
-  --fill-dark: #ebedf0;
-  --fill-darker: #e6e8eb;
-  --mask-bg: rgba(255, 255, 255, 0.9);
-  --mask-bg-extra-light: rgba(255, 255, 255, 0.3);
-  --line: #dce4f0;
-  --line-soft: #edf1f7;
-  --line-strong: #d2dbe8;
-  --divider-color: #edf1f7;
+  /* ================= 表面、背景、填充与分割线（Flexoki 01 Paper 温润宣纸） ================= */
+  --bg: #f2f0e5;
+  --bg-ambient: radial-gradient(ellipse at top, rgba(255, 252, 240, 0.92), #f2f0e5 75%);
+  --card: #fffcf0;
+  --bg-overlay: #fffcf0;
+  --surface-2: #f6f4e9;
+  --fill-blank: #fffcf0;
+  --fill: #f2f0e5;
+  --fill-light: #f6f4e9;
+  --fill-lighter: #faf8ef;
+  --fill-extra-light: #fcfaf2;
+  --fill-dark: #e6e4d9;
+  --fill-darker: #dad8ce;
+  --mask-bg: rgba(255, 252, 240, 0.88);
+  --mask-bg-extra-light: rgba(255, 252, 240, 0.35);
+  --line: #e6e4d9;
+  --line-soft: #efece0;
+  --line-strong: #dad8ce;
+  --divider-color: #efece0;
 
-  /* ================= 文本与图标色阶（D29 提浓墨色阶梯） ================= */
-  --text: #0f172a;
-  --text-2: #1e293b;
-  --muted: #526277;
-  --text-disabled: #78879c;
-  --icon-tertiary: #7d8da6;
+  /* ================= 文本与图标色阶（Flexoki 浓墨阶梯） ================= */
+  --text: #100f0f;
+  --text-2: #282726;
+  --muted: #6f6e69;
+  --text-disabled: #878580;
+  --icon-tertiary: #878580;
 
   /* ================= 语义色：成功 / 警示 / 危险 / 信息 / 印章 / 红头 / 星标 ================= */
-  --green: #13a07a;
-  --green-light-3: #4eb99c;
-  --green-light-5: #7fcfb8;
-  --green-light-7: #b2e2d5;
-  --green-light-8: #ccece3;
-  --green-light-9: #e8f6f1;
-  --green-dark-2: #0e7e60;
-  --green-soft: #e8f6f1;
+  --green: #24837b;
+  --green-light-3: #3aa99f;
+  --green-light-5: #5abdac;
+  --green-light-7: #87d3c3;
+  --green-light-8: #b5e3d8;
+  --green-light-9: #ddf1e4;
+  --green-dark-2: #1c6c66;
+  --green-soft: #ddf1e4;
 
-  --warn: #e8912d;
-  --warn-light-3: #efae63;
-  --warn-light-5: #f3c691;
-  --warn-light-7: #f8debe;
-  --warn-light-8: #fae9d4;
-  --warn-light-9: #fdf4e7;
-  --warn-dark-2: #ba7321;
-  --warn-soft: #fdf4e7;
-  --warn-line: #f5d2a4;
+  --warn: #bc5215;
+  --warn-light-3: #da702c;
+  --warn-light-5: #ec8b49;
+  --warn-light-7: #f9ae77;
+  --warn-light-8: #fcc192;
+  --warn-light-9: #faeec6;
+  --warn-dark-2: #9d4310;
+  --warn-soft: #faeec6;
+  --warn-line: #eccb60;
 
-  --red: #e0483d;
-  --red-light-3: #e87a72;
-  --red-light-5: #efa09a;
-  --red-light-7: #f6c7c4;
-  --red-light-8: #f9dad8;
-  --red-light-9: #fff6f5;
-  --red-dark-2: #b6362d;
-  --red-soft: #fff6f5;
+  --red: #af3029;
+  --red-light-3: #d14d41;
+  --red-light-5: #e8705f;
+  --red-light-7: #f89a8a;
+  --red-light-8: #ffcabb;
+  --red-light-9: #ffe1d5;
+  --red-dark-2: #942822;
+  --red-soft: #ffe1d5;
 
-  --info: #909399;
-  --info-light-3: #b1b3b8;
-  --info-light-5: #c8c9cc;
-  --info-light-7: #dedfe0;
-  --info-light-8: #e9e9eb;
-  --info-light-9: #f4f4f5;
-  --info-dark-2: #73767a;
+  --info: #878580;
+  --info-light-3: #9f9d96;
+  --info-light-5: #b7b5ac;
+  --info-light-7: #cecdc3;
+  --info-light-8: #e6e4d9;
+  --info-light-9: #f2f0e5;
+  --info-dark-2: #6f6e69;
 
-  --seal: #d93a2f;
-  --seal-soft: #fff4f2;
-  --seal-line: #f0a8a3;
-  --seal-muted: #c3ccd8;
-  --redhead: #d0302a;
-  --star: #f5a524;
+  --seal: #af3029;
+  --seal-soft: #ffe1d5;
+  --seal-line: #f89a8a;
+  --seal-muted: #cecdc3;
+  --redhead: #af3029;
+  --star: #d0a215;
 
   /* 呼吸光环辅助令牌（避免在组件内联 rgba） */
-  --pulse-green-ring: rgba(19, 160, 122, 0.45);
-  --pulse-warn-ring: rgba(232, 145, 45, 0.45);
-  --pulse-ring-clear: rgba(255, 255, 255, 0);
+  --pulse-green-ring: rgba(36, 131, 123, 0.42);
+  --pulse-warn-ring: rgba(188, 82, 21, 0.42);
+  --pulse-ring-clear: rgba(255, 252, 240, 0);
 
-  /* ================= 8 组业务分类色（含预计算 12% 浅底与 45% 描边，零 color-mix） ================= */
-  --cat-1: #e2483d;
-  --cat-1-soft: #fce9e8;
-  --cat-1-line: #f2ada8;
+  /* ================= 8 组业务分类色（含预计算浅底与描边，零 color-mix） ================= */
+  --cat-1: #af3029;
+  --cat-1-soft: #ffe1d5;
+  --cat-1-line: #f89a8a;
 
-  --cat-2: #0ea5a0;
-  --cat-2-soft: #e2f4f4;
-  --cat-2-line: #93d6d4;
+  --cat-2: #24837b;
+  --cat-2-soft: #ddf1e4;
+  --cat-2-line: #87d3c3;
 
-  --cat-3: #7a5af5;
-  --cat-3-soft: #efebfe;
-  --cat-3-line: #c3b5fa;
+  --cat-3: #5e409d;
+  --cat-3-soft: #f0eaec;
+  --cat-3-line: #c4b9e0;
 
-  --cat-4: #d9467a;
-  --cat-4-soft: #fae9ef;
-  --cat-4-line: #eeacc3;
+  --cat-4: #a02f6f;
+  --cat-4-soft: #fee4e5;
+  --cat-4-line: #f4a4c2;
 
-  --cat-5: #e8912d;
-  --cat-5-soft: #fcf2e6;
-  --cat-5-line: #f5cda0;
+  --cat-5: #bc5215;
+  --cat-5-soft: #ffe7ce;
+  --cat-5-line: #f9ae77;
 
-  --cat-6: #1668e3;
-  --cat-6-soft: #e3edfc;
-  --cat-6-line: #96bbf2;
+  --cat-6: #205ea6;
+  --cat-6-soft: #e1eceb;
+  --cat-6-line: #92bfdb;
 
-  --cat-7: #0e8fc2;
-  --cat-7-soft: #e2f2f8;
-  --cat-7-line: #93cde3;
+  --cat-7: #66800b;
+  --cat-7-soft: #edeecf;
+  --cat-7-line: #bec97e;
 
-  --cat-8: #5b6b84;
-  --cat-8-soft: #ebedf0;
-  --cat-8-line: #b5bcc8;
+  --cat-8: #575653;
+  --cat-8-soft: #efece0;
+  --cat-8-line: #b7b5ac;
 
   /* ================= 布局尺寸、宽屏流体与间距 ================= */
   --sidebar-width: 236px;
@@ -159,19 +161,15 @@
   --page-pad-y: 24px;
 
   /* ================= 异形屏安全区与桌面壳标题栏避让（T-0082 §2.6.2） ================= */
-  /* 异形屏四向安全区：桌面浏览器自动求值 0px，零视觉干扰；须先声明再引用 */
   --oa-safe-area-top: env(safe-area-inset-top, 0px);
   --oa-safe-area-right: env(safe-area-inset-right, 0px);
   --oa-safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --oa-safe-area-left: env(safe-area-inset-left, 0px);
 
-  /* 桌面壳（Tauri 2 / Electron）Overlay 自定义标题栏避让预留（Web 默认 0px） */
   --oa-titlebar-inset-top: 0px;
   --oa-titlebar-inset-left: 0px;
   --oa-titlebar-inset-right: 0px;
 
-  /* 顶栏有效总高度（统一供给顶栏高度、水印 stickyTop、流程大厅吸顶栏与全屏减法；
-     --topbar-height 在移动断点被重定义时本令牌自动跟随） */
   --topbar-effective-height: calc(
     var(--topbar-height) + var(--oa-safe-area-top) + var(--oa-titlebar-inset-top)
   );
@@ -185,11 +183,11 @@
   --radius-dialog: 18px;
   --radius-hero: 18px;
 
-  /* ================= 蓝调层次阴影 ================= */
-  --shadow-base: 0 1px 2px rgba(16, 36, 77, 0.04), 0 1px 1px rgba(16, 36, 77, 0.02);
-  --shadow-2: 0 2px 4px rgba(16, 36, 77, 0.04), 0 14px 30px -16px rgba(16, 52, 120, 0.22);
-  --shadow-3: 0 28px 64px -22px rgba(16, 40, 90, 0.34), 0 2px 6px rgba(16, 36, 77, 0.06);
-  --shadow-primary: 0 8px 18px -8px rgba(22, 104, 227, 0.6);
+  /* ================= 暖炭墨层次阴影 ================= */
+  --shadow-base: 0 1px 2px rgba(16, 15, 15, 0.04), 0 1px 1px rgba(16, 15, 15, 0.02);
+  --shadow-2: 0 2px 5px rgba(16, 15, 15, 0.05), 0 12px 28px -16px rgba(16, 15, 15, 0.12);
+  --shadow-3: 0 24px 56px -22px rgba(16, 15, 15, 0.24), 0 2px 6px rgba(16, 15, 15, 0.06);
+  --shadow-primary: 0 8px 18px -8px rgba(32, 94, 166, 0.45);
 
   /* ================= 动效时长与缓动曲线（D28 克制微动效） ================= */
   --motion-press: 80ms;
@@ -205,233 +203,234 @@
 
   /* ================= 水印层级与颜色（D23 / D28 方案 A / LI-007） ================= */
   --z-watermark: 9000;
-  --watermark-color: rgba(140, 152, 172, 0.045);
+  --watermark-color: rgba(111, 110, 105, 0.048);
 
   /* ================= 首页横幅与大厅头部 ================= */
-  --hero-bg: linear-gradient(118deg, #0c3fb0 0%, #1462e6 44%, #3c8dff 100%);
-  --hero-text: #ffffff;
-  --hero-muted: rgba(255, 255, 255, 0.78);
-  --hero-cta-bg: #ffffff;
-  --hero-cta-text: #1849a9;
-  --hero-badge-bg: #ffffff;
-  --hero-badge-text: #1849a9;
+  --hero-bg: linear-gradient(118deg, #12253b 0%, #163b66 48%, #205ea6 100%);
+  --hero-text: #fffcf0;
+  --hero-muted: rgba(255, 252, 240, 0.8);
+  --hero-cta-bg: #fffcf0;
+  --hero-cta-text: #163b66;
+  --hero-badge-bg: #fffcf0;
+  --hero-badge-text: #163b66;
   --hero-overlay-gradient: linear-gradient(
     90deg,
-    rgba(12, 63, 176, 0.92) 0%,
-    rgba(20, 98, 230, 0.56) 48%,
-    rgba(20, 98, 230, 0.08) 100%
+    rgba(18, 37, 59, 0.92) 0%,
+    rgba(22, 59, 102, 0.56) 48%,
+    rgba(32, 94, 166, 0.1) 100%
   );
-  --hero-lines-color: rgba(255, 255, 255, 0.17);
+  --hero-lines-color: rgba(255, 252, 240, 0.16);
+  --hero-photo-filter: saturate(0.72) contrast(0.96);
   --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
 
-  /* ================= 侧栏导航（方向 ① 澄空浅色精致侧栏） ================= */
-  --nav: linear-gradient(180deg, var(--card) 0%, var(--surface-2) 100%);
-  --nav-solid: var(--card);
-  --nav-text: #41516a;
-  --nav-strong: #14213a;
-  --nav-icon: #6c7c93;
-  --nav-brand-sub: #8796ab;
-  --nav-caption-text: #8796ab;
-  --nav-brand-border: #e9eef5;
-  --nav-line: #e9eef5;
-  --nav-hover-bg: #f2f6fc;
-  --nav-active-bg: linear-gradient(90deg, var(--blue-pale) 0%, var(--surface-2) 100%);
-  --nav-active-text: var(--blue);
-  --nav-active-bar: var(--blue);
-  --nav-active-shadow: 0 2px 8px rgba(22, 104, 227, 0.08);
-  --nav-sub-border: #e3e9f2;
+  /* ================= 侧栏导航（宣纸墨蓝浅暖侧栏） ================= */
+  --nav: #f7f5ea;
+  --nav-solid: #f7f5ea;
+  --nav-text: #403e3c;
+  --nav-strong: #100f0f;
+  --nav-icon: #6f6e69;
+  --nav-brand-sub: #878580;
+  --nav-caption-text: #878580;
+  --nav-brand-border: #ebe8dc;
+  --nav-line: #e6e4d9;
+  --nav-hover-bg: #efece0;
+  --nav-active-bg: #e1eceb;
+  --nav-active-text: #1a4f8c;
+  --nav-active-bar: #205ea6;
+  --nav-active-shadow: 0 2px 8px rgba(32, 94, 166, 0.08);
+  --nav-sub-border: #e6e4d9;
   --nav-sub-border-active: var(--blue);
-  --nav-sub-text: #6c7c93;
+  --nav-sub-text: #6f6e69;
   --nav-sub-text-hover: var(--blue);
-  --nav-brand-red: #e0483d;
-  --nav-drawer-backdrop: rgba(15, 28, 50, 0.38);
+  --nav-brand-red: #af3029;
+  --nav-drawer-backdrop: rgba(16, 15, 15, 0.4);
   --nav-logo-bg: linear-gradient(140deg, var(--blue), var(--primary-light-2));
-  --nav-logo-shadow: 0 6px 16px -6px rgba(22, 104, 227, 0.55);
+  --nav-logo-shadow: 0 6px 16px -6px rgba(32, 94, 166, 0.45);
   --nav-item-min-height: 40px;
   --nav-item-radius: 8px;
   --nav-item-pad-x: 12px;
   --nav-brand-height: 64px;
 
-  /* ================= 玻璃顶栏、浮层与分段控件（D29 第 2 层轻盈毛玻璃令牌） ================= */
-  --glass-shell-bg: rgba(255, 255, 255, 0.78);
-  --glass-shell-border: rgba(220, 228, 240, 0.85);
-  --glass-float-bg: rgba(255, 255, 255, 0.86);
-  --glass-float-border: rgba(210, 222, 238, 0.9);
+  /* ================= 玻璃顶栏、浮层与分段控件（宣纸暖玻璃令牌） ================= */
+  --glass-shell-bg: rgba(255, 252, 240, 0.85);
+  --glass-shell-border: rgba(218, 216, 206, 0.85);
+  --glass-float-bg: rgba(255, 252, 240, 0.9);
+  --glass-float-border: rgba(218, 216, 206, 0.92);
   --glass-blur-shell: blur(16px) saturate(160%);
   --glass-blur-float: blur(20px) saturate(180%);
   --topbar-bg-fallback: var(--card);
   --topbar-backdrop: var(--glass-shell-bg);
-  --topbar-border: rgba(210, 220, 235, 0.75);
-  --topbar-badge-red: #e0483d;
-  --dialog-backdrop: rgba(11, 22, 44, 0.45);
-  --dialog-border: #dce6f3;
-  --seg-bg: #eef2f8;
+  --topbar-border: rgba(218, 216, 206, 0.78);
+  --topbar-badge-red: #af3029;
+  --dialog-backdrop: rgba(16, 15, 15, 0.45);
+  --dialog-border: #dad8ce;
+  --seg-bg: #f2f0e5;
   --seg-active: var(--card);
-  --segmented-active-shadow: 0 2px 4px rgba(16, 36, 77, 0.06);
-  --toast-bg: #14213a;
-  --toast-text: #ffffff;
+  --segmented-active-shadow: 0 2px 4px rgba(16, 15, 15, 0.06);
+  --toast-bg: #1c1b1a;
+  --toast-text: #fffcf0;
 
-  /* ================= 登录页视觉质感与四向实景遮罩（D28） ================= */
-  --login-bg: linear-gradient(135deg, #19283d 0%, #0d1724 100%);
-  --login-page-bg: #eef3fb;
-  --login-panel-bg: linear-gradient(180deg, #f8fafd, #edf2f9);
+  /* ================= 登录页视觉质感与四向实景遮罩 ================= */
+  --login-bg: linear-gradient(135deg, #1c1b1a 0%, #100f0f 100%);
+  --login-page-bg: #f2f0e5;
+  --login-panel-bg: linear-gradient(180deg, #faf8ef, #f2f0e5);
   --login-card-bg: var(--card);
   --login-card-border: var(--line);
-  --login-shadow: 0 32px 70px -32px rgba(16, 40, 90, 0.38);
-  --login-scrim: linear-gradient(180deg, rgba(8, 26, 60, 0) 38%, rgba(8, 26, 60, 0.66) 100%);
+  --login-shadow: 0 28px 64px -28px rgba(16, 15, 15, 0.24);
+  --login-scrim: linear-gradient(180deg, rgba(16, 15, 15, 0) 38%, rgba(16, 15, 15, 0.66) 100%);
   --login-scrim-bottom: linear-gradient(
     to top,
-    rgba(8, 22, 48, 0.78) 0%,
-    rgba(8, 22, 48, 0.45) 35%,
-    rgba(8, 22, 48, 0) 60%
+    rgba(16, 15, 15, 0.78) 0%,
+    rgba(16, 15, 15, 0.45) 35%,
+    rgba(16, 15, 15, 0) 60%
   );
-  --login-scrim-left: linear-gradient(to right, rgba(8, 22, 48, 0.35) 0%, rgba(8, 22, 48, 0) 45%);
-  --login-scrim-top: linear-gradient(to bottom, rgba(8, 22, 48, 0.25) 0%, rgba(8, 22, 48, 0) 18%);
+  --login-scrim-left: linear-gradient(to right, rgba(16, 15, 15, 0.35) 0%, rgba(16, 15, 15, 0) 45%);
+  --login-scrim-top: linear-gradient(to bottom, rgba(16, 15, 15, 0.25) 0%, rgba(16, 15, 15, 0) 18%);
   --login-scrim-right: linear-gradient(
     to left,
-    rgba(238, 243, 251, 0.15) 0%,
-    rgba(238, 243, 251, 0) 12%
+    rgba(242, 240, 229, 0.16) 0%,
+    rgba(242, 240, 229, 0) 12%
   );
-  --login-scrim-dark-veil: rgba(8, 22, 48, 0);
+  --login-scrim-dark-veil: rgba(16, 15, 15, 0);
   --login-visual-overlay: linear-gradient(
     90deg,
-    rgba(17, 43, 72, 0.88) 0%,
-    rgba(23, 46, 72, 0.5) 55%,
-    rgba(14, 34, 48, 0.12) 100%
+    rgba(18, 37, 59, 0.88) 0%,
+    rgba(22, 46, 72, 0.5) 55%,
+    rgba(16, 32, 48, 0.12) 100%
   );
-  --login-brand-text: #ffffff;
-  --login-brand-muted: rgba(255, 255, 255, 0.8);
-  --login-subtitle-text: #dce6f2;
-  --login-pill-bg: rgba(255, 255, 255, 0.14);
-  --login-pill-border: rgba(255, 255, 255, 0.26);
+  --login-brand-text: #fffcf0;
+  --login-brand-muted: rgba(255, 252, 240, 0.82);
+  --login-subtitle-text: #e6e4d9;
+  --login-pill-bg: rgba(255, 252, 240, 0.14);
+  --login-pill-border: rgba(255, 252, 240, 0.28);
 
   /* ================= 矢量斜拉桥光影插画令牌（BrandBridgeArt） ================= */
-  --art-sky-1: #6ea6ff;
-  --art-sky-2: #bcd6fb;
-  --art-sky-3: #fde7cc;
-  --art-glow: #fff1d2;
-  --art-mtn-1: #a5bee0;
-  --art-mtn-2: #86a3cf;
-  --art-struct: #1d3f74;
-  --art-cable: rgba(29, 63, 116, 0.5);
-  --art-water-1: #7aa0d6;
-  --art-water-2: #22498a;
-  --art-road: #173562;
-  --art-lane: rgba(255, 255, 255, 0.55);
-  --art-streak-1: #ffffff;
-  --art-streak-2: #ffcf7a;
+  --art-sky-1: #66a0c8;
+  --art-sky-2: #bcd8e9;
+  --art-sky-3: #faeec6;
+  --art-glow: #fffcf0;
+  --art-mtn-1: #a4b9c8;
+  --art-mtn-2: #7e98ad;
+  --art-struct: #163b66;
+  --art-cable: rgba(22, 59, 102, 0.5);
+  --art-water-1: #769cb8;
+  --art-water-2: #1c4a7d;
+  --art-road: #12253b;
+  --art-lane: rgba(255, 252, 240, 0.55);
+  --art-streak-1: #fffcf0;
+  --art-streak-2: #f9ae77;
   --art-stars-opacity: 0;
-  --art-star-fill: #ffffff;
-  --art-grid: rgba(255, 255, 255, 0.14);
-  --art-mask-stop: #ffffff;
+  --art-star-fill: #fffcf0;
+  --art-grid: rgba(255, 252, 240, 0.14);
+  --art-mask-stop: #fffcf0;
 
   /* ================= 快捷入口与卡片标识色 ================= */
-  --badge-hot-bg: #e0483d;
-  --icon-blue-bg: #ecf3ff;
-  --icon-green-bg: #e8f6f1;
-  --icon-green-text: #13a07a;
-  --icon-indigo-bg: #efebfe;
-  --icon-indigo-text: #7a5af5;
-  --icon-amber-bg: #fdf4e7;
-  --icon-amber-text: #e8912d;
-  --empty-icon-bg: #eff7f4;
-  --empty-icon-color: #7eae9f;
-  --dot-color: #acbfda;
+  --badge-hot-bg: #af3029;
+  --icon-blue-bg: #e1eceb;
+  --icon-green-bg: #ddf1e4;
+  --icon-green-text: #24837b;
+  --icon-indigo-bg: #f0eaec;
+  --icon-indigo-text: #5e409d;
+  --icon-amber-bg: #faeec6;
+  --icon-amber-text: #bc5215;
+  --empty-icon-bg: #eef4f3;
+  --empty-icon-color: #5a948e;
+  --dot-color: #b7b5ac;
 
-  /* Element Plus 空态插画阶梯（P0-7 双主题联动） */
-  --empty-fill-0: #ffffff;
-  --empty-fill-1: #fcfcfd;
-  --empty-fill-2: #f8f9fb;
-  --empty-fill-3: #f7f8fc;
-  --empty-fill-4: #eeeff3;
-  --empty-fill-5: #edeef2;
-  --empty-fill-6: #e9ebef;
-  --empty-fill-7: #e5e7e9;
-  --empty-fill-8: #e0e3e9;
-  --empty-fill-9: #d5d7de;
+  /* Element Plus 空态插画阶梯（宣纸暖灰阶） */
+  --empty-fill-0: #fffcf0;
+  --empty-fill-1: #faf8ef;
+  --empty-fill-2: #f6f4e9;
+  --empty-fill-3: #f2f0e5;
+  --empty-fill-4: #efece0;
+  --empty-fill-5: #eae7db;
+  --empty-fill-6: #e6e4d9;
+  --empty-fill-7: #dfddd2;
+  --empty-fill-8: #dad8ce;
+  --empty-fill-9: #cecdc3;
 
   /* ================= 通用组件与附件上传区域 ================= */
-  --attachment-border: #d2dbe8;
-  --attachment-bg: #f6f8fc;
-  --attachment-icon: #86a0c0;
-  --attachment-title: #3a4a63;
-  --attachment-item-icon: #7798bf;
-  --attachment-del-color: #aa7e7e;
-  --attachment-del-hover-bg: #fff6f5;
+  --attachment-border: #dad8ce;
+  --attachment-bg: #f6f4e9;
+  --attachment-icon: #878580;
+  --attachment-title: #403e3c;
+  --attachment-item-icon: #66a0c8;
+  --attachment-del-color: #a46862;
+  --attachment-del-hover-bg: #ffe1d5;
 
   /* ================= 只读字段、输入框与表单 ================= */
-  --input-readonly-bg: #f6f8fc;
-  --input-readonly-text: #0f172a;
-  --input-readonly-border: #e6ecf3;
-  --input-border: #d9e1ec;
-  --input-border-hover: #b5cff8;
-  --input-focus-border: #1668e3;
-  --input-placeholder: #99a6b9;
+  --input-readonly-bg: #f6f4e9;
+  --input-readonly-text: #100f0f;
+  --input-readonly-border: #e6e4d9;
+  --input-border: #dad8ce;
+  --input-border-hover: #92bfdb;
+  --input-focus-border: var(--blue);
+  --input-placeholder: #878580;
 
   /* ================= 表格与树形控件 ================= */
-  --table-header-bg: #f6f8fc;
-  --table-border: #edf1f7;
-  --table-hover-bg: #f2f6fc;
-  --tree-hover-bg: #f2f6fc;
-  --tree-selected-bg: #ecf3ff;
-  --tree-selected-text: #1668e3;
+  --table-header-bg: #f6f4e9;
+  --table-border: #efece0;
+  --table-hover-bg: #f2f0e5;
+  --tree-hover-bg: #efece0;
+  --tree-selected-bg: var(--blue-pale);
+  --tree-selected-text: var(--nav-active-text);
 
   /* ================= 流程表单公共框架 ================= */
-  --status-badge-text: #3a4a63;
-  --status-badge-bg: #f6f8fc;
-  --status-badge-border: #e3e9f2;
+  --status-badge-text: #403e3c;
+  --status-badge-bg: #f6f4e9;
+  --status-badge-border: #e6e4d9;
 
-  --tabbar-border: #e3e9f2;
-  --tabbar-text: #6c7c93;
-  --tabbar-active: #1668e3;
+  --tabbar-border: #e6e4d9;
+  --tabbar-text: #6f6e69;
+  --tabbar-active: var(--blue);
 
-  --section-number: #1668e3;
+  --section-number: var(--blue);
 
-  --readonly-text: #0f172a;
-  --readonly-label: #475569;
-  --readonly-focus-outline: #d9e5f4;
+  --readonly-text: #100f0f;
+  --readonly-label: #575653;
+  --readonly-focus-outline: #bcd8e9;
 
-  --form-actionbar-bg-fallback: #ffffff;
-  --form-actionbar-bg: rgba(255, 255, 255, 0.82);
-  --form-actionbar-border: #e3e9f2;
-  --form-actionbar-shadow: 0 -12px 30px -18px rgba(16, 40, 90, 0.28);
-  --action-hint-text: #3a4a63;
-  --action-hint-icon: #6c7c93;
+  --form-actionbar-bg-fallback: #fffcf0;
+  --form-actionbar-bg: rgba(255, 252, 240, 0.88);
+  --form-actionbar-border: #e6e4d9;
+  --form-actionbar-shadow: 0 -12px 28px -18px rgba(16, 15, 15, 0.18);
+  --action-hint-text: #403e3c;
+  --action-hint-icon: #6f6e69;
 
-  --form-index-title: #14213a;
-  --form-index-text: #3a4a63;
-  --form-index-hover-bg: #f6f8fc;
-  --form-index-active-bg: #ecf3ff;
-  --form-index-active-text: #1668e3;
-  --form-index-active-sub: #5490ec;
-  --form-index-note: #6c7c93;
+  --form-index-title: #100f0f;
+  --form-index-text: #403e3c;
+  --form-index-hover-bg: #f6f4e9;
+  --form-index-active-bg: var(--blue-pale);
+  --form-index-active-text: var(--nav-active-text);
+  --form-index-active-sub: var(--blue);
+  --form-index-note: #6f6e69;
 
-  --form-instructions-bg: #fafcfe;
-  --form-instructions-text: #3a4a63;
-  --form-instructions-icon: #1668e3;
-  --form-instructions-title: #14213a;
+  --form-instructions-bg: #faf8ef;
+  --form-instructions-text: #403e3c;
+  --form-instructions-icon: var(--blue);
+  --form-instructions-title: #100f0f;
 
-  --process-panel-bg: #f2f7ff;
-  --process-panel-border: #dbe8fa;
-  --process-panel-text: #537db4;
-  --process-panel-arrow: #afc3db;
-  --process-empty-text: #99a6b9;
+  --process-panel-bg: #eef4f3;
+  --process-panel-border: #cfe0df;
+  --process-panel-text: #1a4f8c;
+  --process-panel-arrow: #92bfdb;
+  --process-empty-text: #878580;
 
-  --field-error-border: #e0483d;
-  --field-error-bg: #fff6f5;
-  --field-error-text: #e0483d;
+  --field-error-border: var(--red);
+  --field-error-bg: var(--red-soft);
+  --field-error-text: var(--red);
 
-  --date-range-sep: #a1afbf;
-  --date-endpoint-label: #6c7c93;
+  --date-range-sep: #9f9d96;
+  --date-endpoint-label: #6f6e69;
 
   /* 动态表单渲染层（T-0035） */
-  --form-table-border: #dcdfe6;
+  --form-table-border: #dad8ce;
 
   /* 绩效共享小部件（T-0035） */
-  --perf-muted-title: #606266;
-  --perf-neutral-text: #909399;
-  --perf-empty-icon: #c0c4cc;
-  --perf-warning-hint: #e8912d;
+  --perf-muted-title: #575653;
+  --perf-neutral-text: #878580;
+  --perf-empty-icon: #b7b5ac;
+  --perf-warning-hint: var(--warn);
 
   /* 流程图节点与模板图专用色彩令牌（T-0008 / LI-028，保持业务语义色不变） */
   --flow-node-passed: #4fba4f;
@@ -450,15 +449,40 @@
   --flow-edge-stroke: #8a8a8a;
   --flow-edge-text: #555555;
 
-  /* ECharts 图表色盘（T-0035，OaChart 专用） */
-  --chart-color-1: #1668e3;
-  --chart-color-2: #13a07a;
-  --chart-color-3: #e8912d;
-  --chart-color-4: #7a5af5;
-  --chart-color-5: #0ea5a0;
-  --chart-color-6: #e0483d;
-  --chart-color-7: #d9467a;
-  --chart-color-8: #5b6b84;
+  /* ECharts 图表色盘（Flexoki 印墨八色） */
+  --chart-color-1: #205ea6;
+  --chart-color-2: #24837b;
+  --chart-color-3: #bc5215;
+  --chart-color-4: #5e409d;
+  --chart-color-5: #66800b;
+  --chart-color-6: #af3029;
+  --chart-color-7: #a02f6f;
+  --chart-color-8: #575653;
+
+  /* ================= 7 套主题预览双色圆点令牌（恒定真色，严禁在子主题块覆写） ================= */
+  --theme-swatch-xuanzhi-blue-bg: #fffcf0;
+  --theme-swatch-xuanzhi-blue-accent: #205ea6;
+  --theme-swatch-ivory-blue-bg: #fcfbf6;
+  --theme-swatch-ivory-blue-accent: #205ea6;
+  --theme-swatch-xuanzhi-copper-bg: #fffcf0;
+  --theme-swatch-xuanzhi-copper-accent: #bc5215;
+  --theme-swatch-chengkong-bg: #ffffff;
+  --theme-swatch-chengkong-accent: #1668e3;
+  --theme-swatch-obsidian-blue-bg: #1c1b1a;
+  --theme-swatch-obsidian-blue-accent: #4385be;
+  --theme-swatch-obsidian-copper-bg: #1c1b1a;
+  --theme-swatch-obsidian-copper-accent: #da702c;
+  --theme-swatch-dark-bg: #162238;
+  --theme-swatch-dark-accent: #60a5fa;
+
+  /* ================= A4 打印恒定白纸墨黑令牌（全 7 主题打印均强制白底黑字，严禁在子主题块覆写） ================= */
+  --print-paper: #ffffff;
+  --print-surface: #f4f5f7;
+  --print-ink: #100f0f;
+  --print-ink-2: #282726;
+  --print-muted: #575653;
+  --print-line: #878580;
+  --print-line-soft: #b7b5ac;
 
   /* ================= 字体栈与排印（D29 饱满标准微软雅黑优先） ================= */
   --font-family-base:
@@ -536,7 +560,918 @@
 }
 
 /**
- * ================= 第二套企业主题：星夜深色（html[data-theme="dark"]） =================
+ * ================= 浅色方案 B：象牙清朗（html[data-theme="ivory-blue"]） =================
+ * 继承 :root 钢笔墨水蓝与浓墨文字，将纸面暖黄度收敛 40%，适配偏黄办公屏。
+ */
+html[data-theme='ivory-blue'] {
+  color-scheme: light;
+
+  --bg: #f5f3ec;
+  --bg-ambient: radial-gradient(ellipse at top, rgba(252, 251, 246, 0.94), #f5f3ec 75%);
+  --card: #fcfbf6;
+  --bg-overlay: #fcfbf6;
+  --surface-2: #f7f6f0;
+  --fill-blank: #fcfbf6;
+  --fill: #f2f0e8;
+  --fill-light: #f7f6f0;
+  --fill-lighter: #faf9f3;
+  --fill-extra-light: #fdfcf8;
+  --fill-dark: #e6e4dc;
+  --fill-darker: #dad8cf;
+  --mask-bg: rgba(252, 251, 246, 0.88);
+  --mask-bg-extra-light: rgba(252, 251, 246, 0.35);
+  --line: #e6e4dc;
+  --line-soft: #efede6;
+  --line-strong: #dad8cf;
+  --divider-color: #efede6;
+
+  --nav: #f9f8f2;
+  --nav-solid: #f9f8f2;
+  --nav-line: #e6e4dc;
+  --nav-brand-border: #eceae2;
+  --nav-hover-bg: #efede6;
+  --nav-sub-border: #e6e4dc;
+
+  --glass-shell-bg: rgba(252, 251, 246, 0.86);
+  --glass-shell-border: rgba(218, 216, 207, 0.86);
+  --glass-float-bg: rgba(252, 251, 246, 0.92);
+  --glass-float-border: rgba(218, 216, 207, 0.92);
+  --topbar-bg-fallback: var(--card);
+  --topbar-backdrop: var(--glass-shell-bg);
+  --topbar-border: rgba(218, 216, 207, 0.78);
+  --dialog-border: #dad8cf;
+  --seg-bg: #f2f0e8;
+
+  --login-page-bg: #f5f3ec;
+  --login-panel-bg: linear-gradient(180deg, #faf9f3, #f2f0e8);
+  --login-scrim-right: linear-gradient(
+    to left,
+    rgba(245, 243, 236, 0.16) 0%,
+    rgba(245, 243, 236, 0) 12%
+  );
+
+  --attachment-border: #dad8cf;
+  --attachment-bg: #f7f6f0;
+  --input-readonly-bg: #f7f6f0;
+  --input-readonly-border: #e6e4dc;
+  --input-border: #dad8cf;
+  --table-header-bg: #f7f6f0;
+  --table-border: #efede6;
+  --table-hover-bg: #f2f0e8;
+  --tree-hover-bg: #efede6;
+  --status-badge-bg: #f7f6f0;
+  --status-badge-border: #e6e4dc;
+  --tabbar-border: #e6e4dc;
+  --form-actionbar-bg-fallback: #fcfbf6;
+  --form-actionbar-bg: rgba(252, 251, 246, 0.88);
+  --form-actionbar-border: #e6e4dc;
+  --form-index-hover-bg: #f7f6f0;
+  --form-instructions-bg: #faf9f3;
+  --form-table-border: #dad8cf;
+
+  --empty-fill-0: #fcfbf6;
+  --empty-fill-1: #faf9f3;
+  --empty-fill-2: #f7f6f0;
+  --empty-fill-3: #f2f0e8;
+  --empty-fill-4: #efede6;
+  --empty-fill-5: #eae8e0;
+  --empty-fill-6: #e6e4dc;
+  --empty-fill-7: #dfddd5;
+  --empty-fill-8: #dad8cf;
+  --empty-fill-9: #cecdc4;
+}
+
+/**
+ * ================= 浅色方案 C：书卷暖铜（html[data-theme="xuanzhi-copper"]） =================
+ * 继承宣纸底板与浓墨文字，主操作色与侧栏激活态切至 Flexoki 暖铜橙 #bc5215，横幅切为深暖曜石炭墨。
+ */
+html[data-theme='xuanzhi-copper'] {
+  color-scheme: light;
+
+  --blue: #bc5215;
+  --blue-hover: #cb6120;
+  --blue-pale: #ffe7ce;
+  --pale: #ffe7ce;
+
+  --blue-light-3: #da702c;
+  --blue-light-5: #ec8b49;
+  --blue-light-7: #f9ae77;
+  --blue-light-8: #fcc192;
+  --blue-light-9: #ffe7ce;
+  --blue-dark-2: #9d4310;
+
+  --primary-light-2: #da702c;
+  --primary-gradient: linear-gradient(135deg, var(--blue), var(--primary-light-2));
+  --primary-btn-bg: linear-gradient(135deg, #bc5215, #cb6120);
+  --primary-btn-hover-bg: linear-gradient(135deg, #cb6120, #da702c);
+  --primary-btn-active-bg: #9d4310;
+  --focus-ring: rgba(188, 82, 21, 0.16);
+  --shadow-primary: 0 8px 18px -8px rgba(188, 82, 21, 0.45);
+
+  --nav-active-bg: #ffe7ce;
+  --nav-active-text: #9d4310;
+  --nav-active-bar: #bc5215;
+  --nav-active-shadow: 0 2px 8px rgba(188, 82, 21, 0.1);
+  --nav-logo-shadow: 0 6px 16px -6px rgba(188, 82, 21, 0.45);
+
+  --hero-bg: linear-gradient(118deg, #1c1b1a 0%, #282726 52%, #3a322b 100%);
+  --hero-cta-bg: #bc5215;
+  --hero-cta-text: #fffcf0;
+  --hero-badge-bg: #fffcf0;
+  --hero-badge-text: #9d4310;
+  --hero-overlay-gradient: linear-gradient(
+    90deg,
+    rgba(28, 27, 26, 0.92) 0%,
+    rgba(40, 39, 38, 0.58) 50%,
+    rgba(58, 50, 43, 0.12) 100%
+  );
+  --hero-photo-filter: sepia(0.55) saturate(0.75) hue-rotate(-8deg) brightness(0.82);
+
+  --icon-blue-bg: #ffe7ce;
+  --input-border-hover: #f9ae77;
+  --readonly-focus-outline: #fcc192;
+  --process-panel-bg: #fdf3e7;
+  --process-panel-border: #f5d2b3;
+  --process-panel-text: #9d4310;
+  --process-panel-arrow: #ec8b49;
+  --chart-color-1: #bc5215;
+}
+
+/**
+ * ================= 经典浅色主题：澄空浅色（html[data-theme="chengkong"]） =================
+ * 完整保留 T-0110 冷瓷白与电光蓝设计令牌体系，保障习惯经典蓝白的员工零落差切回。
+ */
+html[data-theme='chengkong'] {
+  color-scheme: light;
+
+  --blue: #1668e3;
+  --blue-hover: #0f57c8;
+  --blue-pale: #ecf3ff;
+  --pale: #ecf3ff;
+
+  --blue-light-3: #5490ec;
+  --blue-light-5: #83b0f2;
+  --blue-light-7: #b5cff8;
+  --blue-light-8: #cee0fb;
+  --blue-light-9: #ecf3ff;
+  --blue-dark-2: #0f57c8;
+
+  --primary-light-2: #3d8bff;
+  --primary-gradient: linear-gradient(135deg, var(--blue), var(--primary-light-2));
+  --primary-btn-bg: var(--primary-gradient);
+  --primary-btn-hover-bg: var(--primary-gradient);
+  --primary-btn-active-bg: var(--blue-hover);
+  --primary-btn-text: var(--on-primary);
+  --on-primary: #ffffff;
+  --focus-ring: rgba(22, 104, 227, 0.14);
+
+  --accent: #0aa5a0;
+  --accent-soft: #e6f6f5;
+  --mark-highlight-bg: rgba(10, 165, 160, 0.22);
+
+  --bg: #eef2f8;
+  --bg-ambient:
+    radial-gradient(1100px 460px at 8% -12%, rgba(64, 132, 255, 0.1), transparent 62%),
+    radial-gradient(900px 420px at 100% -6%, rgba(0, 180, 170, 0.06), transparent 60%), var(--bg);
+  --card: #ffffff;
+  --bg-overlay: #ffffff;
+  --surface-2: #f6f8fc;
+  --fill-blank: #ffffff;
+  --fill: #f0f2f5;
+  --fill-light: var(--surface-2);
+  --fill-lighter: #fafafa;
+  --fill-extra-light: #fafcff;
+  --fill-dark: #ebedf0;
+  --fill-darker: #e6e8eb;
+  --mask-bg: rgba(255, 255, 255, 0.9);
+  --mask-bg-extra-light: rgba(255, 255, 255, 0.3);
+  --line: #dce4f0;
+  --line-soft: #edf1f7;
+  --line-strong: #d2dbe8;
+  --divider-color: #edf1f7;
+
+  --text: #0f172a;
+  --text-2: #1e293b;
+  --muted: #526277;
+  --text-disabled: #78879c;
+  --icon-tertiary: #7d8da6;
+
+  --green: #13a07a;
+  --green-light-3: #4eb99c;
+  --green-light-5: #7fcfb8;
+  --green-light-7: #b2e2d5;
+  --green-light-8: #ccece3;
+  --green-light-9: #e8f6f1;
+  --green-dark-2: #0e7e60;
+  --green-soft: #e8f6f1;
+
+  --warn: #e8912d;
+  --warn-light-3: #efae63;
+  --warn-light-5: #f3c691;
+  --warn-light-7: #f8debe;
+  --warn-light-8: #fae9d4;
+  --warn-light-9: #fdf4e7;
+  --warn-dark-2: #ba7321;
+  --warn-soft: #fdf4e7;
+  --warn-line: #f5d2a4;
+
+  --red: #e0483d;
+  --red-light-3: #e87a72;
+  --red-light-5: #efa09a;
+  --red-light-7: #f6c7c4;
+  --red-light-8: #f9dad8;
+  --red-light-9: #fff6f5;
+  --red-dark-2: #b6362d;
+  --red-soft: #fff6f5;
+
+  --info: #909399;
+  --info-light-3: #b1b3b8;
+  --info-light-5: #c8c9cc;
+  --info-light-7: #dedfe0;
+  --info-light-8: #e9e9eb;
+  --info-light-9: #f4f4f5;
+  --info-dark-2: #73767a;
+
+  --seal: #d93a2f;
+  --seal-soft: #fff4f2;
+  --seal-line: #f0a8a3;
+  --seal-muted: #c3ccd8;
+  --redhead: #d0302a;
+  --star: #f5a524;
+
+  --pulse-green-ring: rgba(19, 160, 122, 0.45);
+  --pulse-warn-ring: rgba(232, 145, 45, 0.45);
+  --pulse-ring-clear: rgba(255, 255, 255, 0);
+
+  --cat-1: #e2483d;
+  --cat-1-soft: #fce9e8;
+  --cat-1-line: #f2ada8;
+
+  --cat-2: #0ea5a0;
+  --cat-2-soft: #e2f4f4;
+  --cat-2-line: #93d6d4;
+
+  --cat-3: #7a5af5;
+  --cat-3-soft: #efebfe;
+  --cat-3-line: #c3b5fa;
+
+  --cat-4: #d9467a;
+  --cat-4-soft: #fae9ef;
+  --cat-4-line: #eeacc3;
+
+  --cat-5: #e8912d;
+  --cat-5-soft: #fcf2e6;
+  --cat-5-line: #f5cda0;
+
+  --cat-6: #1668e3;
+  --cat-6-soft: #e3edfc;
+  --cat-6-line: #96bbf2;
+
+  --cat-7: #0e8fc2;
+  --cat-7-soft: #e2f2f8;
+  --cat-7-line: #93cde3;
+
+  --cat-8: #5b6b84;
+  --cat-8-soft: #ebedf0;
+  --cat-8-line: #b5bcc8;
+
+  --shadow-base: 0 1px 2px rgba(16, 36, 77, 0.04), 0 1px 1px rgba(16, 36, 77, 0.02);
+  --shadow-2: 0 2px 4px rgba(16, 36, 77, 0.04), 0 14px 30px -16px rgba(16, 52, 120, 0.22);
+  --shadow-3: 0 28px 64px -22px rgba(16, 40, 90, 0.34), 0 2px 6px rgba(16, 36, 77, 0.06);
+  --shadow-primary: 0 8px 18px -8px rgba(22, 104, 227, 0.6);
+
+  --watermark-color: rgba(140, 152, 172, 0.045);
+
+  --hero-bg: linear-gradient(118deg, #0c3fb0 0%, #1462e6 44%, #3c8dff 100%);
+  --hero-text: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.78);
+  --hero-cta-bg: #ffffff;
+  --hero-cta-text: #1849a9;
+  --hero-badge-bg: #ffffff;
+  --hero-badge-text: #1849a9;
+  --hero-overlay-gradient: linear-gradient(
+    90deg,
+    rgba(12, 63, 176, 0.92) 0%,
+    rgba(20, 98, 230, 0.56) 48%,
+    rgba(20, 98, 230, 0.08) 100%
+  );
+  --hero-lines-color: rgba(255, 255, 255, 0.17);
+  --hero-photo-filter: none;
+  --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
+
+  --nav: linear-gradient(180deg, var(--card) 0%, var(--surface-2) 100%);
+  --nav-solid: var(--card);
+  --nav-text: #41516a;
+  --nav-strong: #14213a;
+  --nav-icon: #6c7c93;
+  --nav-brand-sub: #8796ab;
+  --nav-caption-text: #8796ab;
+  --nav-brand-border: #e9eef5;
+  --nav-line: #e9eef5;
+  --nav-hover-bg: #f2f6fc;
+  --nav-active-bg: linear-gradient(90deg, var(--blue-pale) 0%, var(--surface-2) 100%);
+  --nav-active-text: var(--blue);
+  --nav-active-bar: var(--blue);
+  --nav-active-shadow: 0 2px 8px rgba(22, 104, 227, 0.08);
+  --nav-sub-border: #e3e9f2;
+  --nav-sub-border-active: var(--blue);
+  --nav-sub-text: #6c7c93;
+  --nav-sub-text-hover: var(--blue);
+  --nav-brand-red: #e0483d;
+  --nav-drawer-backdrop: rgba(15, 28, 50, 0.38);
+  --nav-logo-shadow: 0 6px 16px -6px rgba(22, 104, 227, 0.55);
+
+  --glass-shell-bg: rgba(255, 255, 255, 0.78);
+  --glass-shell-border: rgba(220, 228, 240, 0.85);
+  --glass-float-bg: rgba(255, 255, 255, 0.86);
+  --glass-float-border: rgba(210, 222, 238, 0.9);
+  --glass-blur-shell: blur(16px) saturate(160%);
+  --glass-blur-float: blur(20px) saturate(180%);
+  --topbar-bg-fallback: var(--card);
+  --topbar-backdrop: var(--glass-shell-bg);
+  --topbar-border: rgba(210, 220, 235, 0.75);
+  --topbar-badge-red: #e0483d;
+  --dialog-backdrop: rgba(11, 22, 44, 0.45);
+  --dialog-border: #dce6f3;
+  --seg-bg: #eef2f8;
+  --seg-active: var(--card);
+  --segmented-active-shadow: 0 2px 4px rgba(16, 36, 77, 0.06);
+  --toast-bg: #14213a;
+  --toast-text: #ffffff;
+
+  --login-bg: linear-gradient(135deg, #19283d 0%, #0d1724 100%);
+  --login-page-bg: #eef3fb;
+  --login-panel-bg: linear-gradient(180deg, #f8fafd, #edf2f9);
+  --login-shadow: 0 32px 70px -32px rgba(16, 40, 90, 0.38);
+  --login-scrim: linear-gradient(180deg, rgba(8, 26, 60, 0) 38%, rgba(8, 26, 60, 0.66) 100%);
+  --login-scrim-bottom: linear-gradient(
+    to top,
+    rgba(8, 22, 48, 0.78) 0%,
+    rgba(8, 22, 48, 0.45) 35%,
+    rgba(8, 22, 48, 0) 60%
+  );
+  --login-scrim-left: linear-gradient(to right, rgba(8, 22, 48, 0.35) 0%, rgba(8, 22, 48, 0) 45%);
+  --login-scrim-top: linear-gradient(to bottom, rgba(8, 22, 48, 0.25) 0%, rgba(8, 22, 48, 0) 18%);
+  --login-scrim-right: linear-gradient(
+    to left,
+    rgba(238, 243, 251, 0.15) 0%,
+    rgba(238, 243, 251, 0) 12%
+  );
+  --login-scrim-dark-veil: rgba(8, 22, 48, 0);
+  --login-visual-overlay: linear-gradient(
+    90deg,
+    rgba(17, 43, 72, 0.88) 0%,
+    rgba(23, 46, 72, 0.5) 55%,
+    rgba(14, 34, 48, 0.12) 100%
+  );
+  --login-brand-text: #ffffff;
+  --login-brand-muted: rgba(255, 255, 255, 0.8);
+  --login-subtitle-text: #dce6f2;
+  --login-pill-bg: rgba(255, 255, 255, 0.14);
+  --login-pill-border: rgba(255, 255, 255, 0.26);
+
+  --art-sky-1: #6ea6ff;
+  --art-sky-2: #bcd6fb;
+  --art-sky-3: #fde7cc;
+  --art-glow: #fff1d2;
+  --art-mtn-1: #a5bee0;
+  --art-mtn-2: #86a3cf;
+  --art-struct: #1d3f74;
+  --art-cable: rgba(29, 63, 116, 0.5);
+  --art-water-1: #7aa0d6;
+  --art-water-2: #22498a;
+  --art-road: #173562;
+  --art-lane: rgba(255, 255, 255, 0.55);
+  --art-streak-1: #ffffff;
+  --art-streak-2: #ffcf7a;
+  --art-stars-opacity: 0;
+  --art-star-fill: #ffffff;
+  --art-grid: rgba(255, 255, 255, 0.14);
+  --art-mask-stop: #ffffff;
+
+  --badge-hot-bg: #e0483d;
+  --icon-blue-bg: #ecf3ff;
+  --icon-green-bg: #e8f6f1;
+  --icon-green-text: #13a07a;
+  --icon-indigo-bg: #efebfe;
+  --icon-indigo-text: #7a5af5;
+  --icon-amber-bg: #fdf4e7;
+  --icon-amber-text: #e8912d;
+  --empty-icon-bg: #eff7f4;
+  --empty-icon-color: #7eae9f;
+  --dot-color: #acbfda;
+
+  --empty-fill-0: #ffffff;
+  --empty-fill-1: #fcfcfd;
+  --empty-fill-2: #f8f9fb;
+  --empty-fill-3: #f7f8fc;
+  --empty-fill-4: #eeeff3;
+  --empty-fill-5: #edeef2;
+  --empty-fill-6: #e9ebef;
+  --empty-fill-7: #e5e7e9;
+  --empty-fill-8: #e0e3e9;
+  --empty-fill-9: #d5d7de;
+
+  --attachment-border: #d2dbe8;
+  --attachment-bg: #f6f8fc;
+  --attachment-icon: #86a0c0;
+  --attachment-title: #3a4a63;
+  --attachment-item-icon: #7798bf;
+  --attachment-del-color: #aa7e7e;
+  --attachment-del-hover-bg: #fff6f5;
+
+  --input-readonly-bg: #f6f8fc;
+  --input-readonly-text: #0f172a;
+  --input-readonly-border: #e6ecf3;
+  --input-border: #d9e1ec;
+  --input-border-hover: #b5cff8;
+  --input-focus-border: #1668e3;
+  --input-placeholder: #99a6b9;
+
+  --table-header-bg: #f6f8fc;
+  --table-border: #edf1f7;
+  --table-hover-bg: #f2f6fc;
+  --tree-hover-bg: #f2f6fc;
+  --tree-selected-bg: #ecf3ff;
+  --tree-selected-text: #1668e3;
+
+  --status-badge-text: #3a4a63;
+  --status-badge-bg: #f6f8fc;
+  --status-badge-border: #e3e9f2;
+
+  --tabbar-border: #e3e9f2;
+  --tabbar-text: #6c7c93;
+  --tabbar-active: #1668e3;
+  --section-number: #1668e3;
+
+  --readonly-text: #0f172a;
+  --readonly-label: #475569;
+  --readonly-focus-outline: #d9e5f4;
+
+  --form-actionbar-bg-fallback: #ffffff;
+  --form-actionbar-bg: rgba(255, 255, 255, 0.82);
+  --form-actionbar-border: #e3e9f2;
+  --form-actionbar-shadow: 0 -12px 30px -18px rgba(16, 40, 90, 0.28);
+  --action-hint-text: #3a4a63;
+  --action-hint-icon: #6c7c93;
+
+  --form-index-title: #14213a;
+  --form-index-text: #3a4a63;
+  --form-index-hover-bg: #f6f8fc;
+  --form-index-active-bg: #ecf3ff;
+  --form-index-active-text: #1668e3;
+  --form-index-active-sub: #5490ec;
+  --form-index-note: #6c7c93;
+
+  --form-instructions-bg: #fafcfe;
+  --form-instructions-text: #3a4a63;
+  --form-instructions-icon: #1668e3;
+  --form-instructions-title: #14213a;
+
+  --process-panel-bg: #f2f7ff;
+  --process-panel-border: #dbe8fa;
+  --process-panel-text: #537db4;
+  --process-panel-arrow: #afc3db;
+  --process-empty-text: #99a6b9;
+
+  --field-error-border: #e0483d;
+  --field-error-bg: #fff6f5;
+  --field-error-text: #e0483d;
+
+  --date-range-sep: #a1afbf;
+  --date-endpoint-label: #6c7c93;
+  --form-table-border: #dcdfe6;
+
+  --perf-muted-title: #606266;
+  --perf-neutral-text: #909399;
+  --perf-empty-icon: #c0c4cc;
+  --perf-warning-hint: #e8912d;
+
+  --chart-color-1: #1668e3;
+  --chart-color-2: #13a07a;
+  --chart-color-3: #e8912d;
+  --chart-color-4: #7a5af5;
+  --chart-color-5: #0ea5a0;
+  --chart-color-6: #e0483d;
+  --chart-color-7: #d9467a;
+  --chart-color-8: #5b6b84;
+}
+
+/**
+ * ================= 深色方案 D1 & D2 公共温润炭墨底座（Flexoki 02 Black 四级阶梯） =================
+ * 页面 #100f0f ｜ 侧栏/顶栏 #161514 ｜ 卡片 #1c1b1a ｜ 浮层/弹窗/悬停 #282726
+ */
+html[data-theme='obsidian-blue'],
+html[data-theme='obsidian-copper'] {
+  color-scheme: dark;
+
+  --accent: #3aa99f;
+  --accent-soft: #132c2a;
+  --mark-highlight-bg: rgba(58, 169, 159, 0.24);
+
+  --bg: #100f0f;
+  --bg-ambient: radial-gradient(ellipse at top, #181716 0%, #100f0f 75%);
+  --card: #1c1b1a;
+  --bg-overlay: #282726;
+  --surface-2: #242321;
+  --fill-blank: #1c1b1a;
+  --fill: #282726;
+  --fill-light: #242321;
+  --fill-lighter: #201f1e;
+  --fill-extra-light: #181716;
+  --fill-dark: #2f2e2c;
+  --fill-darker: #343331;
+  --mask-bg: rgba(16, 15, 15, 0.86);
+  --mask-bg-extra-light: rgba(16, 15, 15, 0.48);
+  --line: #282726;
+  --line-soft: #222120;
+  --line-strong: #343331;
+  --divider-color: #222120;
+
+  --text: #e6e4d9;
+  --text-2: #cecdc3;
+  --muted: #878580;
+  --text-disabled: #575653;
+  --icon-tertiary: #878580;
+
+  --green: #879a39;
+  --green-light-3: #6e7e2d;
+  --green-light-5: #525e23;
+  --green-light-7: #39421a;
+  --green-light-8: #2c3316;
+  --green-light-9: #232914;
+  --green-dark-2: #a0af54;
+  --green-soft: #232914;
+
+  --warn: #da702c;
+  --warn-light-3: #b15b24;
+  --warn-light-5: #82441c;
+  --warn-light-7: #552e16;
+  --warn-light-8: #402414;
+  --warn-light-9: #311d12;
+  --warn-dark-2: #f9ae77;
+  --warn-soft: #311d12;
+  --warn-line: #663b1e;
+
+  --red: #d14d41;
+  --red-light-3: #aa3f36;
+  --red-light-5: #7d302a;
+  --red-light-7: #52221f;
+  --red-light-8: #401c1a;
+  --red-light-9: #321817;
+  --red-dark-2: #f89a8a;
+  --red-soft: #321817;
+
+  --info: #878580;
+  --info-light-3: #6f6e69;
+  --info-light-5: #575653;
+  --info-light-7: #403e3c;
+  --info-light-8: #343331;
+  --info-light-9: #282726;
+  --info-dark-2: #b7b5ac;
+
+  --seal: #d14d41;
+  --seal-soft: #321817;
+  --seal-line: #6b2b27;
+  --seal-muted: #575653;
+  --redhead: #d14d41;
+  --star: #d0a215;
+
+  --pulse-green-ring: rgba(135, 154, 57, 0.45);
+  --pulse-warn-ring: rgba(218, 112, 44, 0.45);
+  --pulse-ring-clear: rgba(28, 27, 26, 0);
+
+  --cat-1: #d14d41;
+  --cat-1-soft: #321817;
+  --cat-1-line: #6b2b27;
+
+  --cat-2: #3aa99f;
+  --cat-2-soft: #132c2a;
+  --cat-2-line: #235c57;
+
+  --cat-3: #8b7ec8;
+  --cat-3-soft: #242033;
+  --cat-3-line: #4d4275;
+
+  --cat-4: #ce5d97;
+  --cat-4-soft: #301b27;
+  --cat-4-line: #6b3152;
+
+  --cat-5: #da702c;
+  --cat-5-soft: #311d12;
+  --cat-5-line: #663b1e;
+
+  --cat-6: #4385be;
+  --cat-6-soft: #162638;
+  --cat-6-line: #294c6e;
+
+  --cat-7: #879a39;
+  --cat-7-soft: #232914;
+  --cat-7-line: #4c5821;
+
+  --cat-8: #9f9d96;
+  --cat-8-soft: #282726;
+  --cat-8-line: #575653;
+
+  --shadow-base: 0 1px 2px rgba(0, 0, 0, 0.36), 0 1px 1px rgba(0, 0, 0, 0.24);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 14px 30px -14px rgba(0, 0, 0, 0.68);
+  --shadow-3: 0 28px 64px -20px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.46);
+
+  --watermark-color: rgba(230, 228, 217, 0.05);
+
+  --hero-text: #e6e4d9;
+  --hero-muted: rgba(230, 228, 217, 0.78);
+  --hero-lines-color: rgba(230, 228, 217, 0.14);
+  --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
+
+  --nav-solid: #161514;
+  --nav: #161514;
+  --nav-text: #cecdc3;
+  --nav-strong: #e6e4d9;
+  --nav-icon: #878580;
+  --nav-brand-sub: #878580;
+  --nav-caption-text: #878580;
+  --nav-brand-border: #282726;
+  --nav-line: #282726;
+  --nav-hover-bg: #242321;
+  --nav-sub-border: #343331;
+  --nav-sub-text: #878580;
+  --nav-brand-red: #d14d41;
+  --nav-drawer-backdrop: rgba(8, 8, 8, 0.68);
+
+  --glass-shell-bg: rgba(22, 21, 20, 0.85);
+  --glass-shell-border: rgba(52, 51, 49, 0.8);
+  --glass-float-bg: rgba(40, 39, 38, 0.9);
+  --glass-float-border: rgba(64, 62, 60, 0.85);
+  --glass-blur-shell: blur(16px) saturate(160%);
+  --glass-blur-float: blur(20px) saturate(180%);
+  --topbar-bg-fallback: #161514;
+  --topbar-backdrop: var(--glass-shell-bg);
+  --topbar-border: rgba(52, 51, 49, 0.65);
+  --topbar-badge-red: #d14d41;
+  --dialog-backdrop: rgba(8, 8, 8, 0.68);
+  --dialog-border: #343331;
+  --seg-bg: #161514;
+  --seg-active: var(--card);
+  --segmented-active-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --toast-bg: #282726;
+  --toast-text: #e6e4d9;
+
+  --login-bg: linear-gradient(135deg, #161514 0%, #0b0a0a 100%);
+  --login-page-bg: #100f0f;
+  --login-panel-bg: linear-gradient(180deg, #161514, #100f0f);
+  --login-shadow: 0 32px 72px -28px rgba(0, 0, 0, 0.8);
+  --login-scrim-bottom: linear-gradient(
+    to top,
+    rgba(16, 15, 15, 0.88) 0%,
+    rgba(16, 15, 15, 0.55) 35%,
+    rgba(16, 15, 15, 0) 60%
+  );
+  --login-scrim-left: linear-gradient(to right, rgba(16, 15, 15, 0.45) 0%, rgba(16, 15, 15, 0) 45%);
+  --login-scrim-top: linear-gradient(to bottom, rgba(16, 15, 15, 0.35) 0%, rgba(16, 15, 15, 0) 18%);
+  --login-scrim-right: linear-gradient(to left, rgba(16, 15, 15, 0.25) 0%, rgba(16, 15, 15, 0) 12%);
+  --login-scrim-dark-veil: rgba(16, 15, 15, 0.35);
+
+  --art-sky-1: #161514;
+  --art-sky-2: #242321;
+  --art-sky-3: #343331;
+  --art-glow: #575653;
+  --art-mtn-1: #282726;
+  --art-mtn-2: #1c1b1a;
+  --art-struct: #100f0f;
+  --art-cable: rgba(206, 205, 195, 0.32);
+  --art-water-1: #222120;
+  --art-water-2: #141312;
+  --art-road: #100f0f;
+  --art-stars-opacity: 1;
+  --art-mask-stop: #1c1b1a;
+
+  --badge-hot-bg: #d14d41;
+  --icon-green-bg: #232914;
+  --icon-green-text: #879a39;
+  --icon-indigo-bg: #242033;
+  --icon-indigo-text: #8b7ec8;
+  --icon-amber-bg: #311d12;
+  --icon-amber-text: #da702c;
+  --empty-icon-bg: #242321;
+  --empty-icon-color: #878580;
+  --dot-color: #575653;
+
+  --empty-fill-0: #161514;
+  --empty-fill-1: #403e3c;
+  --empty-fill-2: #343331;
+  --empty-fill-3: #242321;
+  --empty-fill-4: #2d2c2a;
+  --empty-fill-5: #282726;
+  --empty-fill-6: #2a2927;
+  --empty-fill-7: #222120;
+  --empty-fill-8: #242321;
+  --empty-fill-9: #1a1918;
+
+  --attachment-border: #343331;
+  --attachment-bg: #242321;
+  --attachment-icon: #878580;
+  --attachment-title: #cecdc3;
+  --attachment-item-icon: #9f9d96;
+  --attachment-del-color: #f89a8a;
+  --attachment-del-hover-bg: #321817;
+
+  --input-readonly-bg: #242321;
+  --input-readonly-text: #e6e4d9;
+  --input-readonly-border: #282726;
+  --input-border: #343331;
+  --input-border-hover: var(--blue);
+  --input-focus-border: var(--blue);
+  --input-placeholder: #6f6e69;
+
+  --table-header-bg: #242321;
+  --table-border: #282726;
+  --table-hover-bg: #282726;
+  --tree-hover-bg: #282726;
+
+  --status-badge-text: #cecdc3;
+  --status-badge-bg: #242321;
+  --status-badge-border: #343331;
+
+  --tabbar-border: #282726;
+  --tabbar-text: #878580;
+  --tabbar-active: var(--blue);
+  --section-number: var(--blue);
+
+  --readonly-text: #e6e4d9;
+  --readonly-label: #878580;
+  --readonly-focus-outline: #403e3c;
+
+  --form-actionbar-bg-fallback: #1c1b1a;
+  --form-actionbar-bg: rgba(28, 27, 26, 0.9);
+  --form-actionbar-border: #282726;
+  --form-actionbar-shadow: 0 -12px 30px -16px rgba(0, 0, 0, 0.72);
+  --action-hint-text: #cecdc3;
+  --action-hint-icon: #878580;
+
+  --form-index-title: #e6e4d9;
+  --form-index-text: #cecdc3;
+  --form-index-hover-bg: #282726;
+  --form-index-note: #878580;
+
+  --form-instructions-bg: #201f1e;
+  --form-instructions-text: #cecdc3;
+  --form-instructions-icon: var(--blue);
+  --form-instructions-title: #e6e4d9;
+
+  --process-empty-text: #6f6e69;
+
+  --field-error-border: #d14d41;
+  --field-error-bg: #321817;
+  --field-error-text: #f89a8a;
+
+  --date-range-sep: #6f6e69;
+  --date-endpoint-label: #878580;
+  --form-table-border: #343331;
+
+  --perf-muted-title: #cecdc3;
+  --perf-neutral-text: #878580;
+  --perf-empty-icon: #575653;
+  --perf-warning-hint: #da702c;
+
+  --flow-node-freeed-bg: #282726;
+  --flow-node-stroke: #575653;
+  --flow-edge-stroke: #878580;
+  --flow-edge-text: #cecdc3;
+
+  --chart-color-1: #4385be;
+  --chart-color-2: #3aa99f;
+  --chart-color-3: #da702c;
+  --chart-color-4: #8b7ec8;
+  --chart-color-5: #879a39;
+  --chart-color-6: #d14d41;
+  --chart-color-7: #ce5d97;
+  --chart-color-8: #9f9d96;
+}
+
+/**
+ * ================= 深色方案 D1：曜墨深色（html[data-theme="obsidian-blue"]） =================
+ * 温润炭墨四级阶梯 + Flexoki 钢笔墨水蓝（#4385be 高可读链接/高亮，#3171b2 AA 5.10:1 实底主按钮）。
+ */
+html[data-theme='obsidian-blue'] {
+  --blue: #4385be;
+  --blue-hover: #66a0c8;
+  --blue-pale: rgba(67, 133, 190, 0.16);
+  --pale: rgba(67, 133, 190, 0.16);
+
+  --blue-light-3: #3171b2;
+  --blue-light-5: #24507a;
+  --blue-light-7: #1c3a57;
+  --blue-light-8: #182f46;
+  --blue-light-9: #142537;
+  --blue-dark-2: #66a0c8;
+
+  --primary-light-2: #66a0c8;
+  --primary-gradient: linear-gradient(135deg, #3171b2, #205ea6);
+  --primary-btn-bg: #3171b2;
+  --primary-btn-hover-bg: #3b7ec0;
+  --primary-btn-active-bg: #205ea6;
+  --primary-btn-text: var(--on-primary);
+  --on-primary: #ffffff;
+  --focus-ring: rgba(67, 133, 190, 0.28);
+  --shadow-primary: 0 8px 20px -8px rgba(49, 113, 178, 0.52);
+
+  --nav-active-bg: rgba(67, 133, 190, 0.16);
+  --nav-active-text: #92bfdb;
+  --nav-active-bar: #4385be;
+  --nav-active-shadow: 0 2px 10px rgba(49, 113, 178, 0.22);
+  --nav-sub-border-active: #4385be;
+  --nav-sub-text-hover: #92bfdb;
+  --nav-logo-shadow: 0 6px 18px -6px rgba(49, 113, 178, 0.5);
+
+  --hero-bg: linear-gradient(118deg, #141923 0%, #16283e 52%, #1c3552 100%);
+  --hero-cta-bg: #3171b2;
+  --hero-cta-text: #ffffff;
+  --hero-badge-bg: rgba(230, 228, 217, 0.18);
+  --hero-badge-text: #e6e4d9;
+  --hero-overlay-gradient: linear-gradient(
+    90deg,
+    rgba(20, 25, 35, 0.94) 0%,
+    rgba(22, 40, 62, 0.62) 48%,
+    rgba(28, 53, 82, 0.14) 100%
+  );
+  --hero-photo-filter: brightness(0.68) saturate(0.75);
+
+  --icon-blue-bg: rgba(67, 133, 190, 0.16);
+  --tree-selected-bg: rgba(67, 133, 190, 0.16);
+  --tree-selected-text: #92bfdb;
+  --form-index-active-bg: rgba(67, 133, 190, 0.16);
+  --form-index-active-text: #92bfdb;
+  --form-index-active-sub: #66a0c8;
+  --process-panel-bg: #172330;
+  --process-panel-border: #26425d;
+  --process-panel-text: #92bfdb;
+  --process-panel-arrow: #4385be;
+}
+
+/**
+ * ================= 深色方案 D2：曜墨鎏金（html[data-theme="obsidian-copper"]） =================
+ * 温润炭墨四级阶梯 + Flexoki 暖铜金橙（#da702c 高可读链接/高亮，#bc5215 AA 4.81:1 实底主按钮），深夜护眼零蓝光感。
+ */
+html[data-theme='obsidian-copper'] {
+  --blue: #da702c;
+  --blue-hover: #ec8b49;
+  --blue-pale: rgba(218, 112, 44, 0.16);
+  --pale: rgba(218, 112, 44, 0.16);
+
+  --blue-light-3: #cb6120;
+  --blue-light-5: #8a4317;
+  --blue-light-7: #592e14;
+  --blue-light-8: #422413;
+  --blue-light-9: #311c11;
+  --blue-dark-2: #f9ae77;
+
+  --primary-light-2: #ec8b49;
+  --primary-gradient: linear-gradient(135deg, #bc5215, #cb6120);
+  --primary-btn-bg: #bc5215;
+  --primary-btn-hover-bg: #cb6120;
+  --primary-btn-active-bg: #9d4310;
+  --primary-btn-text: var(--on-primary);
+  --on-primary: #ffffff;
+  --focus-ring: rgba(218, 112, 44, 0.28);
+  --shadow-primary: 0 8px 20px -8px rgba(188, 82, 21, 0.55);
+
+  --nav-active-bg: rgba(218, 112, 44, 0.16);
+  --nav-active-text: #f9ae77;
+  --nav-active-bar: #da702c;
+  --nav-active-shadow: 0 2px 10px rgba(218, 112, 44, 0.2);
+  --nav-sub-border-active: #da702c;
+  --nav-sub-text-hover: #f9ae77;
+  --nav-logo-shadow: 0 6px 18px -6px rgba(188, 82, 21, 0.52);
+
+  --hero-bg: linear-gradient(118deg, #161514 0%, #221e1b 55%, #2c241d 100%);
+  --hero-cta-bg: #cb6120;
+  --hero-cta-text: #fffcf0;
+  --hero-badge-bg: rgba(249, 174, 119, 0.18);
+  --hero-badge-text: #fffcf0;
+  --hero-overlay-gradient: linear-gradient(
+    90deg,
+    rgba(22, 21, 20, 0.94) 0%,
+    rgba(34, 30, 27, 0.62) 52%,
+    rgba(44, 36, 29, 0.14) 100%
+  );
+  --hero-photo-filter: sepia(0.65) saturate(0.7) hue-rotate(-10deg) brightness(0.58);
+
+  --icon-blue-bg: rgba(218, 112, 44, 0.16);
+  --tree-selected-bg: rgba(218, 112, 44, 0.16);
+  --tree-selected-text: #f9ae77;
+  --form-index-active-bg: rgba(218, 112, 44, 0.16);
+  --form-index-active-text: #f9ae77;
+  --form-index-active-sub: #ec8b49;
+  --process-panel-bg: #261d17;
+  --process-panel-border: #523522;
+  --process-panel-text: #f9ae77;
+  --process-panel-arrow: #ad5d2b;
+  --chart-color-1: #da702c;
+}
+
+/**
+ * ================= 经典深色主题：星夜深色（html[data-theme="dark"]） =================
  * 约束：
  * 1. 主题属性挂载于 <html>（document.documentElement.dataset.theme），与 :root:root 特异度映射对齐；
  * 2. 所有语义浅底、描边、分类色与阴影均采用预计算高对比 hex / rgba，严禁使用 color-mix() 或 @container；
@@ -693,6 +1628,8 @@ html[data-theme='dark'] {
   --watermark-color: rgba(200, 215, 240, 0.055);
 
   --hero-bg: linear-gradient(118deg, #0f1e3d 0%, #142a57 52%, #1b3872 100%);
+  --hero-text: #ffffff;
+  --hero-muted: rgba(255, 255, 255, 0.78);
   --hero-cta-bg: #2563eb;
   --hero-cta-text: #ffffff;
   --hero-badge-bg: rgba(255, 255, 255, 0.18);
@@ -704,6 +1641,7 @@ html[data-theme='dark'] {
     rgba(20, 62, 142, 0.14) 100%
   );
   --hero-lines-color: rgba(180, 210, 255, 0.14);
+  --hero-photo-filter: none;
   --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
 
   /* ================= 侧栏导航（星夜深色第 2 级面 #111a2e） ================= */

@@ -5,6 +5,15 @@ import { createPinia, setActivePinia } from 'pinia'
 import type { StaffPartTimeJob } from '@/api'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
+import {
+  CHENGKONG_THEME,
+  DARK_THEME,
+  DEFAULT_THEME,
+  OBSIDIAN_BLUE_THEME,
+  OBSIDIAN_COPPER_THEME,
+  THEME_PRESETS,
+  useSettingStore
+} from '@/stores/setting'
 import LoginView from '@/modules/auth/views/LoginView.vue'
 import {
   createMockLoginTokenData,
@@ -60,6 +69,30 @@ const ElFormStub = defineComponent({
   }
 })
 
+const ElDropdownStub = defineComponent({
+  name: 'ElDropdown',
+  emits: ['command'],
+  setup(_props, { slots, emit }) {
+    return () =>
+      h('div', { class: 'el-dropdown-stub' }, [
+        slots.default?.(),
+        h(
+          'div',
+          {
+            class: 'el-dropdown-slot',
+            onClick: (event: MouseEvent) => {
+              const target =
+                event.target instanceof HTMLElement ? event.target.closest('[data-command]') : null
+              const cmd = target?.getAttribute('data-command')
+              if (cmd) emit('command', cmd)
+            }
+          },
+          slots.dropdown?.()
+        )
+      ])
+  }
+})
+
 const stubs = {
   'el-card': { template: '<div><slot /></div>' },
   'el-form': ElFormStub,
@@ -77,6 +110,13 @@ const stubs = {
       '<label><input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" /><slot /></label>'
   },
   'el-button': { template: '<button @click="$emit(\'click\')"><slot /></button>' },
+  'el-dropdown': ElDropdownStub,
+  'el-dropdown-menu': { template: '<div class="login-theme-menu-stub"><slot /></div>' },
+  'el-dropdown-item': {
+    props: ['command'],
+    template:
+      '<button type="button" class="login-theme-item-stub" :data-command="command"><slot /></button>'
+  },
   PartTimeJobDialog: PartTimeJobDialogStub
 }
 
@@ -254,12 +294,40 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     expect(wrapper.find('.brand-slogan').attributes('aria-label')).toBe('取精用宏，踔厉奋发')
     expect(wrapper.text()).not.toContain('笃行实干')
 
-    // 右上角主题开关可切换深浅主题
+    // 右上角主题胶囊支持展开点选全部 7 套主题并即时回显当前主题名
+    const settingStore = useSettingStore()
     const themeBtn = wrapper.find('.login-theme-toggle')
     expect(themeBtn.exists()).toBe(true)
-    expect(themeBtn.text()).toContain('星夜深色')
-    await themeBtn.trigger('click')
+    expect(themeBtn.text()).toContain('宣纸墨蓝')
+
+    const themeItems = wrapper.findAll('.login-theme-item-stub')
+    expect(themeItems).toHaveLength(THEME_PRESETS.length)
+
+    await wrapper
+      .find(`.login-theme-item-stub[data-command="${OBSIDIAN_BLUE_THEME}"]`)
+      .trigger('click')
+    expect(settingStore.theme).toBe(OBSIDIAN_BLUE_THEME)
+    expect(settingStore.isDark).toBe(true)
+    expect(themeBtn.text()).toContain('曜墨深色')
+
+    await wrapper
+      .find(`.login-theme-item-stub[data-command="${OBSIDIAN_COPPER_THEME}"]`)
+      .trigger('click')
+    expect(settingStore.theme).toBe(OBSIDIAN_COPPER_THEME)
+    expect(themeBtn.text()).toContain('曜墨鎏金')
+
+    await wrapper.find(`.login-theme-item-stub[data-command="${CHENGKONG_THEME}"]`).trigger('click')
+    expect(settingStore.theme).toBe(CHENGKONG_THEME)
+    expect(settingStore.isDark).toBe(false)
     expect(themeBtn.text()).toContain('澄空浅色')
+
+    await wrapper.find(`.login-theme-item-stub[data-command="${DARK_THEME}"]`).trigger('click')
+    expect(settingStore.theme).toBe(DARK_THEME)
+    expect(themeBtn.text()).toContain('星夜深色')
+
+    await wrapper.find(`.login-theme-item-stub[data-command="${DEFAULT_THEME}"]`).trigger('click')
+    expect(settingStore.theme).toBe(DEFAULT_THEME)
+    expect(themeBtn.text()).toContain('宣纸墨蓝')
   })
 
   it('免登录文件预览入口（LI-043）点击跳转到预览路由', async () => {

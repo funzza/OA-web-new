@@ -45,7 +45,7 @@ export interface ChartThemeTokens {
   loadingMaskColor: string
   /** Loading 指示器主色（--blue） */
   loadingSpinnerColor: string
-  /** 当前是否为暗色主题（html[data-theme="dark"]）；缺省视为浅色 */
+  /** 当前是否为暗色主题（dark / obsidian-blue / obsidian-copper）；缺省视为浅色 */
   isDark?: boolean
 }
 
@@ -71,8 +71,8 @@ const EMPTY_THEME_TOKENS: ChartThemeTokens = {
   isDark: false
 }
 
-/** 暗色主题标识（与 stores/setting 的 DARK_THEME 一致；此处内联常量，避免图表底座依赖 Pinia store） */
-const DARK_THEME_ATTR = 'dark'
+/** 暗色主题标识集合（与 stores/setting 的 DARK_THEME_IDS 一致；此处内联常量，避免图表底座依赖 Pinia store） */
+const DARK_THEME_ATTRS: ReadonlySet<string> = new Set(['dark', 'obsidian-blue', 'obsidian-copper'])
 
 function readCssToken(styles: CSSStyleDeclaration, name: string): string {
   return styles.getPropertyValue(name).trim()
@@ -116,7 +116,7 @@ export function readChartThemeTokens(): ChartThemeTokens {
     tooltipTextColor: readCssToken(styles, '--text'),
     loadingMaskColor: readCssToken(styles, '--mask-bg'),
     loadingSpinnerColor: readCssToken(styles, '--blue'),
-    isDark: document.documentElement.dataset.theme === DARK_THEME_ATTR
+    isDark: DARK_THEME_ATTRS.has((document.documentElement.dataset.theme ?? '').trim())
   }
 }
 

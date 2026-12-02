@@ -1,10 +1,11 @@
 /**
- * T-0084 / T-0103 AppTopbar 一键切换企业主题入口单测
+ * T-0084 / T-0103 / T-0117 AppTopbar 7 套企业主题一键调色盘切换器单测
  * 验证：
- * 1. 默认澄空浅色态下展示月亮图标与正确 ARIA 状态；
- * 2. 点击主题按钮切换至星夜深色主题：同步更新 store、swStorage、html[data-theme]、太阳图标，且不弹冗余 ElMessage Toast；
- * 3. 浏览器支持 document.startViewTransition 且非 reduced-motion 时走 View Transitions 平滑切换，reduced-motion 下瞬切；
- * 4. 登出复位 settingStore.resetToDefault() 后按钮态同步回位。
+ * 1. 触发按钮保留 32px .theme-toggle-btn、data-tour-target="theme" 与当前主题无障碍文案；
+ * 2. 点击展开毛玻璃下拉面板按「浅色雅韵（4）」与「深色护眼（3）」分组展示全部 7 套主题与双色圆点；
+ * 3. 点击任意主题即刻切换并持久化，同步更新 html[data-theme]、isDark 与选中态 ✓，且不弹冗余 ElMessage Toast；
+ * 4. 浏览器支持 document.startViewTransition 且非 reduced-motion 时走平滑过渡，reduced-motion 下瞬切；
+ * 5. 登出复位 settingStore.resetToDefault() 后按钮与当前选中态自动归位至默认宣纸墨蓝。
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,16 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus, { ElMessage } from 'element-plus'
 import AppTopbar from '@/layouts/components/AppTopbar.vue'
-import { DARK_THEME, DEFAULT_THEME, useSettingStore } from '@/stores/setting'
+import {
+  CHENGKONG_THEME,
+  DARK_THEME,
+  DEFAULT_THEME,
+  OBSIDIAN_BLUE_THEME,
+  OBSIDIAN_COPPER_THEME,
+  THEME_PRESETS,
+  useSettingStore,
+  XUANZHI_COPPER_THEME
+} from '@/stores/setting'
 import { swStorage } from '@/core/storage'
 
 vi.mock('vue-router', () => ({
@@ -34,18 +44,20 @@ function setDocumentStartViewTransition(
   }
 }
 
-describe('T-0084 / T-0103 AppTopbar 一键切换企业主题入口', () => {
+describe('T-0117 AppTopbar 7 套主题一键调色盘切换器', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     swStorage.remove('theme')
     delete document.documentElement.dataset.theme
     setDocumentStartViewTransition(undefined)
+    document.body.innerHTML = ''
   })
 
   afterEach(() => {
     swStorage.remove('theme')
     delete document.documentElement.dataset.theme
     setDocumentStartViewTransition(undefined)
+    document.body.innerHTML = ''
   })
 
   function mountTopbar() {
@@ -53,6 +65,7 @@ describe('T-0084 / T-0103 AppTopbar 一键切换企业主题入口', () => {
     setActivePinia(pinia)
     const settingStore = useSettingStore()
     const wrapper = mount(AppTopbar, {
+      attachTo: document.body,
       props: { collapsed: false },
       global: {
         plugins: [pinia, ElementPlus],
@@ -65,7 +78,7 @@ describe('T-0084 / T-0103 AppTopbar 一键切换企业主题入口', () => {
     return { wrapper, settingStore }
   }
 
-  it('点击顶栏主题按钮在澄空浅色与星夜深色间即时切换、持久化且不弹出冗余 Toast', async () => {
+  it('点击调色盘按钮展开 2 分组 7 套主题，点击任意主题即时切换、持久化且不弹出冗余 Toast', async () => {
     const messageSpy = vi.spyOn(ElMessage, 'success').mockImplementation(() => ({
       close: vi.fn()
     }))
@@ -74,36 +87,58 @@ describe('T-0084 / T-0103 AppTopbar 一键切换企业主题入口', () => {
 
     const btn = wrapper.find('.theme-toggle-btn')
     expect(btn.exists()).toBe(true)
-    expect(btn.attributes('aria-pressed')).toBe('false')
-    expect(btn.attributes('aria-label')).toBe('切换为星夜深色主题')
-    expect(wrapper.find('.theme-icon-moon').exists()).toBe(true)
-    expect(wrapper.find('.theme-icon-sun').exists()).toBe(false)
+    expect(btn.attributes('data-tour-target')).toBe('theme')
+    expect(btn.attributes('data-theme-mode')).toBe('light')
+    expect(btn.attributes('aria-label')).toContain('宣纸墨蓝')
 
-    // 首次点击：切至星夜深色（不弹 ElMessage.success）
+    // 展开主题下拉面板（teleported 至 document.body）
     await btn.trigger('click')
     await flushPromises()
 
-    expect(settingStore.theme).toBe(DARK_THEME)
+    const panel = document.body.querySelector('.theme-picker-panel')
+    expect(panel).not.toBeNull()
+    expect(panel?.textContent).toContain('浅色雅韵（4）')
+    expect(panel?.textContent).toContain('深色护眼（3）')
+
+    const items = document.body.querySelectorAll<HTMLButtonElement>('.theme-picker-item')
+    expect(items).toHaveLength(THEME_PRESETS.length)
+
+    // 切换至曜墨深色（D1）
+    const obsidianBtn = document.body.querySelector<HTMLButtonElement>(
+      `.theme-picker-item[data-theme-id="${OBSIDIAN_BLUE_THEME}"]`
+    )
+    expect(obsidianBtn).not.toBeNull()
+    obsidianBtn?.click()
+    await flushPromises()
+
+    expect(settingStore.theme).toBe(OBSIDIAN_BLUE_THEME)
     expect(settingStore.isDark).toBe(true)
-    expect(document.documentElement.dataset.theme).toBe(DARK_THEME)
-    expect(swStorage.get<string>('theme')).toBe(DARK_THEME)
-    expect(btn.attributes('aria-pressed')).toBe('true')
-    expect(btn.attributes('aria-label')).toBe('切换为澄空浅色主题')
-    expect(wrapper.find('.theme-icon-sun').exists()).toBe(true)
-    expect(wrapper.find('.theme-icon-moon').exists()).toBe(false)
+    expect(document.documentElement.dataset.theme).toBe(OBSIDIAN_BLUE_THEME)
+    expect(swStorage.get<string>('theme')).toBe(OBSIDIAN_BLUE_THEME)
+    expect(btn.attributes('data-theme-mode')).toBe('dark')
+    expect(btn.attributes('aria-label')).toContain('曜墨深色')
     expect(messageSpy).not.toHaveBeenCalled()
 
-    // 二次点击：切回澄空浅色（同样不弹 ElMessage.success）
+    // 依次切换至书卷暖铜与澄空浅色
     await btn.trigger('click')
     await flushPromises()
-
-    expect(settingStore.theme).toBe(DEFAULT_THEME)
+    document.body
+      .querySelector<HTMLButtonElement>(
+        `.theme-picker-item[data-theme-id="${XUANZHI_COPPER_THEME}"]`
+      )
+      ?.click()
+    await flushPromises()
+    expect(settingStore.theme).toBe(XUANZHI_COPPER_THEME)
     expect(settingStore.isDark).toBe(false)
-    expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
-    expect(swStorage.get<string>('theme')).toBe(DEFAULT_THEME)
-    expect(btn.attributes('aria-pressed')).toBe('false')
-    expect(btn.attributes('aria-label')).toBe('切换为星夜深色主题')
-    expect(wrapper.find('.theme-icon-moon').exists()).toBe(true)
+
+    await btn.trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>(`.theme-picker-item[data-theme-id="${CHENGKONG_THEME}"]`)
+      ?.click()
+    await flushPromises()
+    expect(settingStore.theme).toBe(CHENGKONG_THEME)
+    expect(settingStore.isDark).toBe(false)
     expect(messageSpy).not.toHaveBeenCalled()
 
     wrapper.unmount()
@@ -143,7 +178,16 @@ describe('T-0084 / T-0103 AppTopbar 一键切换企业主题入口', () => {
     await flushPromises()
 
     await wrapper.find('.theme-toggle-btn').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>(
+        `.theme-picker-item[data-theme-id="${OBSIDIAN_COPPER_THEME}"]`
+      )
+      ?.click()
+    await flushPromises()
+
     expect(startViewTransitionMock).toHaveBeenCalledTimes(1)
+    expect(settingStore.theme).toBe(OBSIDIAN_COPPER_THEME)
     expect(settingStore.isDark).toBe(true)
 
     // 开启 prefers-reduced-motion 后跳过 View Transitions 直接瞬切
@@ -162,28 +206,35 @@ describe('T-0084 / T-0103 AppTopbar 一键切换企业主题入口', () => {
     )
 
     await wrapper.find('.theme-toggle-btn').trigger('click')
+    await flushPromises()
+    document.body
+      .querySelector<HTMLButtonElement>(`.theme-picker-item[data-theme-id="${DEFAULT_THEME}"]`)
+      ?.click()
+    await flushPromises()
+
     expect(startViewTransitionMock).toHaveBeenCalledTimes(1)
+    expect(settingStore.theme).toBe(DEFAULT_THEME)
     expect(settingStore.isDark).toBe(false)
 
     wrapper.unmount()
   })
 
-  it('登出触发 settingStore.resetToDefault() 时按钮图标与 ARIA 状态自动归位', async () => {
+  it('登出触发 settingStore.resetToDefault() 时按钮状态与 ARIA 文案自动归位默认宣纸墨蓝', async () => {
     const { wrapper, settingStore } = mountTopbar()
     await flushPromises()
 
-    await wrapper.find('.theme-toggle-btn').trigger('click')
+    settingStore.setTheme(DARK_THEME)
     await flushPromises()
-    expect(settingStore.isDark).toBe(true)
-    expect(wrapper.find('.theme-icon-sun').exists()).toBe(true)
+    expect(wrapper.find('.theme-toggle-btn').attributes('data-theme-mode')).toBe('dark')
+    expect(wrapper.find('.theme-toggle-btn').attributes('aria-label')).toContain('星夜深色')
 
     settingStore.resetToDefault()
     await flushPromises()
 
     expect(settingStore.theme).toBe(DEFAULT_THEME)
     expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
-    expect(wrapper.find('.theme-toggle-btn').attributes('aria-pressed')).toBe('false')
-    expect(wrapper.find('.theme-icon-moon').exists()).toBe(true)
+    expect(wrapper.find('.theme-toggle-btn').attributes('data-theme-mode')).toBe('light')
+    expect(wrapper.find('.theme-toggle-btn').attributes('aria-label')).toContain('宣纸墨蓝')
 
     wrapper.unmount()
   })

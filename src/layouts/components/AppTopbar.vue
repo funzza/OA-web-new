@@ -141,48 +141,8 @@
 
       <div class="topbar-divider" />
 
-      <!-- 一键切换企业主题（32px，支持 View Transitions 240ms 平滑淡化，删冗余 Toast） -->
-      <el-tooltip :content="themeToggleTooltip" placement="bottom">
-        <el-button
-          circle
-          size="default"
-          class="theme-toggle-btn"
-          data-tour-target="theme"
-          :aria-label="themeToggleTooltip"
-          :aria-pressed="settingStore.isDark"
-          @click="handleToggleTheme"
-        >
-          <svg
-            v-if="settingStore.isDark"
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="theme-toggle-icon theme-icon-sun"
-          >
-            <circle cx="12" cy="12" r="4" />
-            <path
-              d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"
-            />
-          </svg>
-          <svg
-            v-else
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="theme-toggle-icon theme-icon-moon"
-          >
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-        </el-button>
-      </el-tooltip>
+      <!-- 7 套浅/深纸墨与经典主题一键调色盘（32px，支持 View Transitions 240ms 平滑淡化） -->
+      <TopbarThemePicker />
 
       <!-- 未读站内消息下拉（32px） -->
       <TopbarMessagePopover ref="messagePopoverRef" />
@@ -232,7 +192,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useSettingStore } from '@/stores/setting'
+import { applyThemeWithTransition } from '@/core/utils/themeTransition'
+import { useSettingStore, type ThemePresetId } from '@/stores/setting'
 import FeedbackDialog from '@/components/FeedbackDialog/FeedbackDialog.vue'
 import { useCommandPalette } from '../composables/useCommandPalette'
 import { useFeedbackBridge } from '../composables/useFeedbackBridge'
@@ -243,6 +204,7 @@ import CommandPaletteDialog from './CommandPaletteDialog.vue'
 import OnboardingTour from './OnboardingTour.vue'
 import TopbarMessagePopover from './TopbarMessagePopover.vue'
 import TopbarRouteProgress from './TopbarRouteProgress.vue'
+import TopbarThemePicker from './TopbarThemePicker.vue'
 import TopbarUserDropdown from './TopbarUserDropdown.vue'
 
 const ROOT_BREADCRUMB_TITLES: ReadonlySet<string> = new Set(['首页', '主页', '工作台'])
@@ -292,38 +254,19 @@ const {
   dismissTour
 } = useOnboardingTour()
 
-const themeToggleTooltip = computed<string>(() => {
-  return settingStore.isDark ? '切换为澄空浅色主题' : '切换为星夜深色主题'
-})
-
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** 快捷深浅切换（供 Ctrl+K 命令面板调用） */
+function handleToggleTheme(): void {
+  applyThemeWithTransition(() => {
+    settingStore.toggleTheme()
+  })
 }
 
-/** 切换主题：支持 View Transitions API 且非减弱动效时做 240ms 平滑淡化，否则瞬切（无冗余 Toast） */
-function handleToggleTheme(): void {
-  const applyToggle = (): void => {
-    settingStore.toggleTheme()
-  }
-
-  if (typeof document === 'undefined' || prefersReducedMotion()) {
-    applyToggle()
-    return
-  }
-
-  if (typeof document.startViewTransition === 'function') {
-    try {
-      document.startViewTransition(applyToggle)
-      return
-    } catch {
-      // 浏览器异常降级瞬切
-    }
-  }
-
-  applyToggle()
+/** 切换指定受控主题（供 Ctrl+K 命令面板调用） */
+function handleSelectTheme(themeId: ThemePresetId): void {
+  if (settingStore.theme === themeId) return
+  applyThemeWithTransition(() => {
+    settingStore.setTheme(themeId)
+  })
 }
 
 const showReturnLegacy = computed<boolean>(() => shouldShowReturnLegacy())
@@ -351,6 +294,7 @@ const {
   executeItem: executePaletteItem
 } = useCommandPalette({
   onToggleTheme: handleToggleTheme,
+  onSelectTheme: handleSelectTheme,
   onOpenFeedback: handleTopbarFeedbackClick,
   onStartTour: handleReplayTour
 })
@@ -389,11 +333,12 @@ const showFallbackTitle = computed<boolean>(() => {
   animation-timing-function: var(--ease-standard);
 }
 
-/* 非 scoped 穿透规则：确保拆入子组件的 .message-badge-btn 与 .user-trigger 在桌面壳 overlay 模式下同样免除拖拽吞噬 */
+/* 非 scoped 穿透规则：确保拆入子组件的 .theme-toggle-btn、.message-badge-btn 与 .user-trigger 在桌面壳 overlay 模式下同样免除拖拽吞噬 */
 html[data-shell-titlebar='overlay'] .app-topbar {
   button,
   a,
   input,
+  .theme-toggle-btn,
   .message-badge-btn,
   .user-trigger {
     -webkit-app-region: no-drag;

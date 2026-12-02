@@ -145,7 +145,11 @@
   }
 }
 
-/* D28：星夜深色下实底主按钮直接使用 AA 达标色值（#2563eb / 悬停 #3b82f6 配纯白字），不叠 filter 漂色 */
+/* D28 / T-0117：全部 3 套深色主题下实底主按钮直接使用 AA 达标色值，不叠 filter 漂色 */
+html[data-theme='obsidian-blue']
+  .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled),
+html[data-theme='obsidian-copper']
+  .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled),
 html[data-theme='dark']
   .el-button--primary:not(.is-plain):not(.is-link):not(.is-text):not(.is-disabled) {
   --el-button-bg-color: var(--primary-btn-bg);
@@ -169,8 +173,10 @@ html[data-theme='dark']
   }
 }
 
-/* D28：星夜深色下所有“白字压主色实底”组件统一映射到 AA 达标的 --primary-btn-bg（#2563eb，5.17:1），
- * 保持 --el-color-primary（#60a5fa）用于链接/文字/页签高亮而不导致白字实底对比度倒退 */
+/* D28 / T-0117：全部 3 套深色主题下所有“白字压主色实底”组件统一映射到 AA 达标的 --primary-btn-bg，
+ * 保持 --el-color-primary 用于链接/文字/页签高亮而不导致白字实底对比度倒退 */
+html[data-theme='obsidian-blue'],
+html[data-theme='obsidian-copper'],
 html[data-theme='dark'] {
   .el-button--primary.is-plain:not(.is-disabled) {
     --el-button-hover-bg-color: var(--primary-btn-bg);
@@ -374,8 +380,10 @@ html[data-theme='dark'] {
   }
 }
 
-/* DEF-P3-006：星夜深色下 el-tooltip（is-dark）默认以 --el-text-color-primary 反色成浅底，
- * 视觉突兀；统一改用 toast 令牌（深石板底 + 浅字）与描边令牌，浅色主题保持 Element 原生反色深底 */
+/* DEF-P3-006 / T-0117：全部 3 套深色主题下 el-tooltip（is-dark）统一改用 toast 令牌与描边令牌，
+ * 浅色主题保持 Element 原生反色深底 */
+html[data-theme='obsidian-blue'] .el-popper.is-dark,
+html[data-theme='obsidian-copper'] .el-popper.is-dark,
 html[data-theme='dark'] .el-popper.is-dark {
   --el-popper-bg-color-dark: var(--toast-bg);
   --el-fill-color-blank: var(--toast-bg);
@@ -389,7 +397,9 @@ html[data-theme='dark'] .el-popper.is-dark {
   }
 }
 
-/* P0-7：星夜深色下 el-empty 默认插画填充改走深海军蓝阶梯令牌，消除浅色大白纸箱 */
+/* P0-7 / T-0117：全部 3 套深色主题下 el-empty 默认插画填充改走深色阶梯令牌，消除浅色大白纸箱 */
+html[data-theme='obsidian-blue'] .el-empty,
+html[data-theme='obsidian-copper'] .el-empty,
 html[data-theme='dark'] .el-empty {
   --el-empty-fill-color-0: var(--empty-fill-0);
   --el-empty-fill-color-1: var(--empty-fill-1);
