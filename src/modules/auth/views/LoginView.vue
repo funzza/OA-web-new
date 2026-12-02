@@ -112,7 +112,7 @@
         </div>
 
         <footer class="login-footer">
-          <p>© 宏发路桥建设有限公司 版权所有</p>
+          <p>© 江西省宏发路桥建筑工程有限公司 版权所有</p>
           <p>推荐使用 Chrome / Edge 新版或 360 浏览器极速模式</p>
         </footer>
       </div>

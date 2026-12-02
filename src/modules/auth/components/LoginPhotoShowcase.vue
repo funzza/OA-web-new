@@ -32,10 +32,10 @@
     <div class="showcase-scrim-layer showcase-scrim-layer--right" aria-hidden="true" />
     <div class="showcase-scrim-layer showcase-scrim-layer--veil" aria-hidden="true" />
 
-    <!-- 左上角统一红白 BrandMark 品牌组合 -->
+    <!-- 左上角统一红白 BrandMark 品牌组合（单层瓷白托盘承接 1.85:1 真实红标，D29 拍板 3A） -->
     <header class="showcase-brand-header">
       <span class="brand-mark-plate">
-        <BrandMark size="md" />
+        <BrandMark size="lg" />
       </span>
       <div class="brand-name-group">
         <span class="brand-name">宏发路桥</span>
@@ -193,25 +193,15 @@ function handlePhotoError(): void {
 }
 
 .brand-mark-plate {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: var(--on-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: var(--shadow-2);
 
-  :deep(.brand-letter) {
-    font-size: 21px;
-    letter-spacing: -2.5px;
-    padding-right: 3px;
-  }
-
-  :deep(.brand-logo-img) {
-    height: 28px;
-    max-width: 32px;
+  // BrandMark 内置 .brand-default-plate 已提供 42px 高 1.85:1 单层瓷白托盘，外层仅消除暗边并补强天空背景阴影
+  :deep(.brand-default-plate) {
+    border-color: transparent;
+    box-shadow: var(--shadow-2);
   }
 }
 

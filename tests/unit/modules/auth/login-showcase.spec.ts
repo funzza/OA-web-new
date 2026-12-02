@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { swStorage } from '@/core/storage'
@@ -67,6 +69,10 @@ describe('登录页每日一景与实景门面组件 (login-showcase.spec.ts)', 
     })
 
     expect(wrapper.find('.brand-mark-plate .brand-mark').exists()).toBe(true)
+    expect(wrapper.find('.brand-mark-plate .brand-mark--lg').exists()).toBe(true)
+    expect(wrapper.findAll('.brand-default-plate')).toHaveLength(1)
+    expect(wrapper.find('.brand-default-plate .brand-default-mark').attributes('src')).toBeTruthy()
+    expect(wrapper.find('.brand-letter').exists()).toBe(false)
     expect(wrapper.text()).toContain('宏发路桥')
     expect(wrapper.text()).toContain('协同办公平台')
     expect(wrapper.text()).not.toContain('/next/')
@@ -103,5 +109,21 @@ describe('登录页每日一景与实景门面组件 (login-showcase.spec.ts)', 
     expect(wrapper.find('.showcase-caption').exists()).toBe(true)
     expect(wrapper.find('.caption-title').text()).toBe('省道305线黑城至海原公路工程')
     expect(wrapper.find('.caption-subtitle').text()).toBe('宁夏·中卫｜2025')
+  })
+
+  it('T-0113 左上角品牌标识采用 size="lg" 单层瓷白托盘，杜绝 40x40 挤压与双层白底嵌套', () => {
+    const sfcSource = readFileSync(
+      resolve(process.cwd(), 'src/modules/auth/components/LoginPhotoShowcase.vue'),
+      'utf-8'
+    )
+    expect(sfcSource).toContain('<BrandMark size="lg" />')
+
+    const plateRuleMatch = sfcSource.match(/\.brand-mark-plate\s*\{([\s\S]*?)\n\}/)
+    expect(plateRuleMatch).not.toBeNull()
+    const plateBlock = plateRuleMatch?.[1] ?? ''
+    expect(plateBlock).not.toMatch(/\bwidth\s*:\s*40px/)
+    expect(plateBlock).not.toMatch(/\bheight\s*:\s*40px/)
+    expect(plateBlock).not.toMatch(/background\s*:\s*var\(--on-primary\)/)
+    expect(plateBlock).not.toContain('.brand-letter')
   })
 })

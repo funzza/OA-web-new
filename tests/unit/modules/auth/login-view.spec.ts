@@ -241,9 +241,15 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     })
 
     expect(wrapper.find('.showcase-photo').exists()).toBe(true)
-    expect(wrapper.find('.brand-mark-plate .brand-mark').exists()).toBe(true)
+    expect(wrapper.find('.brand-mark-plate .brand-mark--lg').exists()).toBe(true)
+    expect(wrapper.find('.brand-default-plate .brand-default-mark').exists()).toBe(true)
+    expect(wrapper.find('.brand-letter').exists()).toBe(false)
     expect(wrapper.text()).toContain('宏发路桥')
     expect(wrapper.text()).toContain('协同办公平台')
+    expect(wrapper.find('.login-footer').text()).toContain(
+      '© 江西省宏发路桥建筑工程有限公司 版权所有'
+    )
+    expect(wrapper.text()).not.toContain('宏发路桥建设有限公司')
     expect(wrapper.text()).not.toContain('/next/')
     expect(wrapper.find('.brand-slogan').attributes('aria-label')).toBe('取精用宏，踔厉奋发')
     expect(wrapper.text()).not.toContain('笃行实干')
