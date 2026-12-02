@@ -1,7 +1,7 @@
 /**
- * 宏发路桥 OA 网页前端设计令牌（Tokens · T-0117 7 套浅/深纸墨与经典企业主题体系）
+ * 宏发路桥 OA 网页前端设计令牌（Tokens · T-0117 / T-0118 7 套浅/深纸墨与经典企业主题体系）
  * 主题清单：
- *   - 浅色组（4 套）：xuanzhi-blue（宣纸墨蓝 · 默认 :root）、ivory-blue（象牙清朗）、
+ *   - 浅色组（4 套）：ivory-blue（象牙清朗 · 默认 :root）、xuanzhi-blue（宣纸墨蓝）、
  *                     xuanzhi-copper（书卷暖铜）、chengkong（澄空浅色 · 经典冷瓷白）
  *   - 深色组（3 套）：obsidian-blue（曜墨深色）、obsidian-copper（曜墨鎏金）、
  *                     dark（星夜深色 · 经典深海石板）
@@ -12,7 +12,7 @@
 :root {
   color-scheme: light;
 
-  /* ================= 品牌与主操作色（宣纸墨蓝 · 钢笔墨水蓝） ================= */
+  /* ================= 品牌与主操作色（象牙清朗 · 钢笔墨水蓝） ================= */
   --blue: #205ea6;
   --blue-hover: #1a4f8c;
   --blue-pale: #e1eceb;
@@ -40,25 +40,25 @@
   --accent-soft: #ddf1e4;
   --mark-highlight-bg: rgba(36, 131, 123, 0.2);
 
-  /* ================= 表面、背景、填充与分割线（Flexoki 01 Paper 温润宣纸） ================= */
-  --bg: #f2f0e5;
-  --bg-ambient: radial-gradient(ellipse at top, rgba(255, 252, 240, 0.92), #f2f0e5 75%);
-  --card: #fffcf0;
-  --bg-overlay: #fffcf0;
-  --surface-2: #f6f4e9;
-  --fill-blank: #fffcf0;
-  --fill: #f2f0e5;
-  --fill-light: #f6f4e9;
-  --fill-lighter: #faf8ef;
-  --fill-extra-light: #fcfaf2;
-  --fill-dark: #e6e4d9;
-  --fill-darker: #dad8ce;
-  --mask-bg: rgba(255, 252, 240, 0.88);
-  --mask-bg-extra-light: rgba(255, 252, 240, 0.35);
-  --line: #e6e4d9;
-  --line-soft: #efece0;
-  --line-strong: #dad8ce;
-  --divider-color: #efece0;
+  /* ================= 表面、背景、填充与分割线（象牙清朗 · 轻暖象牙纸面） ================= */
+  --bg: #f5f3ec;
+  --bg-ambient: radial-gradient(ellipse at top, rgba(252, 251, 246, 0.94), #f5f3ec 75%);
+  --card: #fcfbf6;
+  --bg-overlay: #fcfbf6;
+  --surface-2: #f7f6f0;
+  --fill-blank: #fcfbf6;
+  --fill: #f2f0e8;
+  --fill-light: #f7f6f0;
+  --fill-lighter: #faf9f3;
+  --fill-extra-light: #fdfcf8;
+  --fill-dark: #e6e4dc;
+  --fill-darker: #dad8cf;
+  --mask-bg: rgba(252, 251, 246, 0.88);
+  --mask-bg-extra-light: rgba(252, 251, 246, 0.35);
+  --line: #e6e4dc;
+  --line-soft: #efede6;
+  --line-strong: #dad8cf;
+  --divider-color: #efede6;
 
   /* ================= 文本与图标色阶（Flexoki 浓墨阶梯） ================= */
   --text: #100f0f;
@@ -114,7 +114,7 @@
   /* 呼吸光环辅助令牌（避免在组件内联 rgba） */
   --pulse-green-ring: rgba(36, 131, 123, 0.42);
   --pulse-warn-ring: rgba(188, 82, 21, 0.42);
-  --pulse-ring-clear: rgba(255, 252, 240, 0);
+  --pulse-ring-clear: rgba(252, 251, 246, 0);
 
   /* ================= 8 组业务分类色（含预计算浅底与描边，零 color-mix） ================= */
   --cat-1: #af3029;
@@ -223,22 +223,22 @@
   --hero-photo-filter: saturate(0.72) contrast(0.96);
   --hall-hd-bg: linear-gradient(135deg, var(--card) 0%, var(--blue-pale) 100%);
 
-  /* ================= 侧栏导航（宣纸墨蓝浅暖侧栏） ================= */
-  --nav: #f7f5ea;
-  --nav-solid: #f7f5ea;
+  /* ================= 侧栏导航（象牙清朗浅暖侧栏） ================= */
+  --nav: #f9f8f2;
+  --nav-solid: #f9f8f2;
   --nav-text: #403e3c;
   --nav-strong: #100f0f;
   --nav-icon: #6f6e69;
   --nav-brand-sub: #878580;
   --nav-caption-text: #878580;
-  --nav-brand-border: #ebe8dc;
-  --nav-line: #e6e4d9;
-  --nav-hover-bg: #efece0;
+  --nav-brand-border: #eceae2;
+  --nav-line: #e6e4dc;
+  --nav-hover-bg: #efede6;
   --nav-active-bg: #e1eceb;
   --nav-active-text: #1a4f8c;
   --nav-active-bar: #205ea6;
   --nav-active-shadow: 0 2px 8px rgba(32, 94, 166, 0.08);
-  --nav-sub-border: #e6e4d9;
+  --nav-sub-border: #e6e4dc;
   --nav-sub-border-active: var(--blue);
   --nav-sub-text: #6f6e69;
   --nav-sub-text-hover: var(--blue);
@@ -251,20 +251,20 @@
   --nav-item-pad-x: 12px;
   --nav-brand-height: 64px;
 
-  /* ================= 玻璃顶栏、浮层与分段控件（宣纸暖玻璃令牌） ================= */
-  --glass-shell-bg: rgba(255, 252, 240, 0.85);
-  --glass-shell-border: rgba(218, 216, 206, 0.85);
-  --glass-float-bg: rgba(255, 252, 240, 0.9);
-  --glass-float-border: rgba(218, 216, 206, 0.92);
+  /* ================= 玻璃顶栏、浮层与分段控件（象牙暖玻璃令牌） ================= */
+  --glass-shell-bg: rgba(252, 251, 246, 0.86);
+  --glass-shell-border: rgba(218, 216, 207, 0.86);
+  --glass-float-bg: rgba(252, 251, 246, 0.92);
+  --glass-float-border: rgba(218, 216, 207, 0.92);
   --glass-blur-shell: blur(16px) saturate(160%);
   --glass-blur-float: blur(20px) saturate(180%);
   --topbar-bg-fallback: var(--card);
   --topbar-backdrop: var(--glass-shell-bg);
-  --topbar-border: rgba(218, 216, 206, 0.78);
+  --topbar-border: rgba(218, 216, 207, 0.78);
   --topbar-badge-red: #af3029;
   --dialog-backdrop: rgba(16, 15, 15, 0.45);
-  --dialog-border: #dad8ce;
-  --seg-bg: #f2f0e5;
+  --dialog-border: #dad8cf;
+  --seg-bg: #f2f0e8;
   --seg-active: var(--card);
   --segmented-active-shadow: 0 2px 4px rgba(16, 15, 15, 0.06);
   --toast-bg: #1c1b1a;
@@ -272,8 +272,8 @@
 
   /* ================= 登录页视觉质感与四向实景遮罩 ================= */
   --login-bg: linear-gradient(135deg, #1c1b1a 0%, #100f0f 100%);
-  --login-page-bg: #f2f0e5;
-  --login-panel-bg: linear-gradient(180deg, #faf8ef, #f2f0e5);
+  --login-page-bg: #f5f3ec;
+  --login-panel-bg: linear-gradient(180deg, #faf9f3, #f2f0e8);
   --login-card-bg: var(--card);
   --login-card-border: var(--line);
   --login-shadow: 0 28px 64px -28px rgba(16, 15, 15, 0.24);
@@ -288,8 +288,8 @@
   --login-scrim-top: linear-gradient(to bottom, rgba(16, 15, 15, 0.25) 0%, rgba(16, 15, 15, 0) 18%);
   --login-scrim-right: linear-gradient(
     to left,
-    rgba(242, 240, 229, 0.16) 0%,
-    rgba(242, 240, 229, 0) 12%
+    rgba(245, 243, 236, 0.16) 0%,
+    rgba(245, 243, 236, 0) 12%
   );
   --login-scrim-dark-veil: rgba(16, 15, 15, 0);
   --login-visual-overlay: linear-gradient(
@@ -337,21 +337,21 @@
   --empty-icon-color: #5a948e;
   --dot-color: #b7b5ac;
 
-  /* Element Plus 空态插画阶梯（宣纸暖灰阶） */
-  --empty-fill-0: #fffcf0;
-  --empty-fill-1: #faf8ef;
-  --empty-fill-2: #f6f4e9;
-  --empty-fill-3: #f2f0e5;
-  --empty-fill-4: #efece0;
-  --empty-fill-5: #eae7db;
-  --empty-fill-6: #e6e4d9;
-  --empty-fill-7: #dfddd2;
-  --empty-fill-8: #dad8ce;
-  --empty-fill-9: #cecdc3;
+  /* Element Plus 空态插画阶梯（象牙暖灰阶） */
+  --empty-fill-0: #fcfbf6;
+  --empty-fill-1: #faf9f3;
+  --empty-fill-2: #f7f6f0;
+  --empty-fill-3: #f2f0e8;
+  --empty-fill-4: #efede6;
+  --empty-fill-5: #eae8e0;
+  --empty-fill-6: #e6e4dc;
+  --empty-fill-7: #dfddd5;
+  --empty-fill-8: #dad8cf;
+  --empty-fill-9: #cecdc4;
 
   /* ================= 通用组件与附件上传区域 ================= */
-  --attachment-border: #dad8ce;
-  --attachment-bg: #f6f4e9;
+  --attachment-border: #dad8cf;
+  --attachment-bg: #f7f6f0;
   --attachment-icon: #878580;
   --attachment-title: #403e3c;
   --attachment-item-icon: #66a0c8;
@@ -359,53 +359,53 @@
   --attachment-del-hover-bg: #ffe1d5;
 
   /* ================= 只读字段、输入框与表单 ================= */
-  --input-readonly-bg: #f6f4e9;
+  --input-readonly-bg: #f7f6f0;
   --input-readonly-text: #100f0f;
-  --input-readonly-border: #e6e4d9;
-  --input-border: #dad8ce;
+  --input-readonly-border: #e6e4dc;
+  --input-border: #dad8cf;
   --input-border-hover: #92bfdb;
   --input-focus-border: var(--blue);
   --input-placeholder: #878580;
 
   /* ================= 表格与树形控件 ================= */
-  --table-header-bg: #f6f4e9;
-  --table-border: #efece0;
-  --table-hover-bg: #f2f0e5;
-  --tree-hover-bg: #efece0;
+  --table-header-bg: #f7f6f0;
+  --table-border: #efede6;
+  --table-hover-bg: #f2f0e8;
+  --tree-hover-bg: #efede6;
   --tree-selected-bg: var(--blue-pale);
   --tree-selected-text: var(--nav-active-text);
 
   /* ================= 流程表单公共框架 ================= */
   --status-badge-text: #403e3c;
-  --status-badge-bg: #f6f4e9;
-  --status-badge-border: #e6e4d9;
+  --status-badge-bg: #f7f6f0;
+  --status-badge-border: #e6e4dc;
 
-  --tabbar-border: #e6e4d9;
+  --tabbar-border: #e6e4dc;
   --tabbar-text: #6f6e69;
   --tabbar-active: var(--blue);
 
   --section-number: var(--blue);
 
   --readonly-text: #100f0f;
-  --readonly-label: #575653;
+  --readonly-label: #474642;
   --readonly-focus-outline: #bcd8e9;
 
-  --form-actionbar-bg-fallback: #fffcf0;
-  --form-actionbar-bg: rgba(255, 252, 240, 0.88);
-  --form-actionbar-border: #e6e4d9;
+  --form-actionbar-bg-fallback: #fcfbf6;
+  --form-actionbar-bg: rgba(252, 251, 246, 0.88);
+  --form-actionbar-border: #e6e4dc;
   --form-actionbar-shadow: 0 -12px 28px -18px rgba(16, 15, 15, 0.18);
   --action-hint-text: #403e3c;
   --action-hint-icon: #6f6e69;
 
   --form-index-title: #100f0f;
   --form-index-text: #403e3c;
-  --form-index-hover-bg: #f6f4e9;
+  --form-index-hover-bg: #f7f6f0;
   --form-index-active-bg: var(--blue-pale);
   --form-index-active-text: var(--nav-active-text);
   --form-index-active-sub: var(--blue);
   --form-index-note: #6f6e69;
 
-  --form-instructions-bg: #faf8ef;
+  --form-instructions-bg: #faf9f3;
   --form-instructions-text: #403e3c;
   --form-instructions-icon: var(--blue);
   --form-instructions-title: #100f0f;
@@ -424,7 +424,7 @@
   --date-endpoint-label: #6f6e69;
 
   /* 动态表单渲染层（T-0035） */
-  --form-table-border: #dad8ce;
+  --form-table-border: #dad8cf;
 
   /* 绩效共享小部件（T-0035） */
   --perf-muted-title: #575653;
@@ -460,10 +460,10 @@
   --chart-color-8: #575653;
 
   /* ================= 7 套主题预览双色圆点令牌（恒定真色，严禁在子主题块覆写） ================= */
-  --theme-swatch-xuanzhi-blue-bg: #fffcf0;
-  --theme-swatch-xuanzhi-blue-accent: #205ea6;
   --theme-swatch-ivory-blue-bg: #fcfbf6;
   --theme-swatch-ivory-blue-accent: #205ea6;
+  --theme-swatch-xuanzhi-blue-bg: #fffcf0;
+  --theme-swatch-xuanzhi-blue-accent: #205ea6;
   --theme-swatch-xuanzhi-copper-bg: #fffcf0;
   --theme-swatch-xuanzhi-copper-accent: #bc5215;
   --theme-swatch-chengkong-bg: #ffffff;
@@ -484,14 +484,14 @@
   --print-line: #878580;
   --print-line-soft: #b7b5ac;
 
-  /* ================= 字体栈与排印（D29 饱满标准微软雅黑优先） ================= */
+  /* ================= 字体栈与排印（T-0118 华为 HarmonyOS Sans SC 内置分片优先） ================= */
   --font-family-base:
-    'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui,
-    sans-serif;
+    'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+    system-ui, sans-serif;
   --font-family-head: var(--font-family-base);
   --font-family-serif:
     'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  --font-family-num: 'Bahnschrift', 'DIN Alternate', 'Segoe UI', sans-serif;
+  --font-family-num: 'HarmonyOS Sans SC', 'Segoe UI', sans-serif;
   --font-size-display: 26px;
   --font-size-section: 16.5px;
   --font-size-medium: 16px;
@@ -560,93 +560,171 @@
 }
 
 /**
- * ================= 浅色方案 B：象牙清朗（html[data-theme="ivory-blue"]） =================
- * 继承 :root 钢笔墨水蓝与浓墨文字，将纸面暖黄度收敛 40%，适配偏黄办公屏。
+ * ================= 浅色方案 B：宣纸墨蓝（html[data-theme="xuanzhi-blue"]） =================
+ * 继承 :root 钢笔墨水蓝与浓墨文字，还原 Flexoki 01 Paper 原味温润宣纸底板。
  */
-html[data-theme='ivory-blue'] {
+html[data-theme='xuanzhi-blue'] {
   color-scheme: light;
 
-  --bg: #f5f3ec;
-  --bg-ambient: radial-gradient(ellipse at top, rgba(252, 251, 246, 0.94), #f5f3ec 75%);
-  --card: #fcfbf6;
-  --bg-overlay: #fcfbf6;
-  --surface-2: #f7f6f0;
-  --fill-blank: #fcfbf6;
-  --fill: #f2f0e8;
-  --fill-light: #f7f6f0;
-  --fill-lighter: #faf9f3;
-  --fill-extra-light: #fdfcf8;
-  --fill-dark: #e6e4dc;
-  --fill-darker: #dad8cf;
-  --mask-bg: rgba(252, 251, 246, 0.88);
-  --mask-bg-extra-light: rgba(252, 251, 246, 0.35);
-  --line: #e6e4dc;
-  --line-soft: #efede6;
-  --line-strong: #dad8cf;
-  --divider-color: #efede6;
+  --bg: #f2f0e5;
+  --bg-ambient: radial-gradient(ellipse at top, rgba(255, 252, 240, 0.92), #f2f0e5 75%);
+  --card: #fffcf0;
+  --bg-overlay: #fffcf0;
+  --surface-2: #f6f4e9;
+  --fill-blank: #fffcf0;
+  --fill: #f2f0e5;
+  --fill-light: #f6f4e9;
+  --fill-lighter: #faf8ef;
+  --fill-extra-light: #fcfaf2;
+  --fill-dark: #e6e4d9;
+  --fill-darker: #dad8ce;
+  --mask-bg: rgba(255, 252, 240, 0.88);
+  --mask-bg-extra-light: rgba(255, 252, 240, 0.35);
+  --line: #e6e4d9;
+  --line-soft: #efece0;
+  --line-strong: #dad8ce;
+  --divider-color: #efece0;
+  --pulse-ring-clear: rgba(255, 252, 240, 0);
 
-  --nav: #f9f8f2;
-  --nav-solid: #f9f8f2;
-  --nav-line: #e6e4dc;
-  --nav-brand-border: #eceae2;
-  --nav-hover-bg: #efede6;
-  --nav-sub-border: #e6e4dc;
+  --nav: #f7f5ea;
+  --nav-solid: #f7f5ea;
+  --nav-line: #e6e4d9;
+  --nav-brand-border: #ebe8dc;
+  --nav-hover-bg: #efece0;
+  --nav-sub-border: #e6e4d9;
 
-  --glass-shell-bg: rgba(252, 251, 246, 0.86);
-  --glass-shell-border: rgba(218, 216, 207, 0.86);
-  --glass-float-bg: rgba(252, 251, 246, 0.92);
-  --glass-float-border: rgba(218, 216, 207, 0.92);
+  --glass-shell-bg: rgba(255, 252, 240, 0.85);
+  --glass-shell-border: rgba(218, 216, 206, 0.85);
+  --glass-float-bg: rgba(255, 252, 240, 0.9);
+  --glass-float-border: rgba(218, 216, 206, 0.92);
   --topbar-bg-fallback: var(--card);
   --topbar-backdrop: var(--glass-shell-bg);
-  --topbar-border: rgba(218, 216, 207, 0.78);
-  --dialog-border: #dad8cf;
-  --seg-bg: #f2f0e8;
+  --topbar-border: rgba(218, 216, 206, 0.78);
+  --dialog-border: #dad8ce;
+  --seg-bg: #f2f0e5;
 
-  --login-page-bg: #f5f3ec;
-  --login-panel-bg: linear-gradient(180deg, #faf9f3, #f2f0e8);
+  --login-page-bg: #f2f0e5;
+  --login-panel-bg: linear-gradient(180deg, #faf8ef, #f2f0e5);
   --login-scrim-right: linear-gradient(
     to left,
-    rgba(245, 243, 236, 0.16) 0%,
-    rgba(245, 243, 236, 0) 12%
+    rgba(242, 240, 229, 0.16) 0%,
+    rgba(242, 240, 229, 0) 12%
   );
 
-  --attachment-border: #dad8cf;
-  --attachment-bg: #f7f6f0;
-  --input-readonly-bg: #f7f6f0;
-  --input-readonly-border: #e6e4dc;
-  --input-border: #dad8cf;
-  --table-header-bg: #f7f6f0;
-  --table-border: #efede6;
-  --table-hover-bg: #f2f0e8;
-  --tree-hover-bg: #efede6;
-  --status-badge-bg: #f7f6f0;
-  --status-badge-border: #e6e4dc;
-  --tabbar-border: #e6e4dc;
-  --form-actionbar-bg-fallback: #fcfbf6;
-  --form-actionbar-bg: rgba(252, 251, 246, 0.88);
-  --form-actionbar-border: #e6e4dc;
-  --form-index-hover-bg: #f7f6f0;
-  --form-instructions-bg: #faf9f3;
-  --form-table-border: #dad8cf;
+  --attachment-border: #dad8ce;
+  --attachment-bg: #f6f4e9;
+  --input-readonly-bg: #f6f4e9;
+  --input-readonly-border: #e6e4d9;
+  --input-border: #dad8ce;
+  --table-header-bg: #f6f4e9;
+  --table-border: #efece0;
+  --table-hover-bg: #f2f0e5;
+  --tree-hover-bg: #efece0;
+  --status-badge-bg: #f6f4e9;
+  --status-badge-border: #e6e4d9;
+  --tabbar-border: #e6e4d9;
+  --readonly-label: #474642;
+  --form-actionbar-bg-fallback: #fffcf0;
+  --form-actionbar-bg: rgba(255, 252, 240, 0.88);
+  --form-actionbar-border: #e6e4d9;
+  --form-index-hover-bg: #f6f4e9;
+  --form-instructions-bg: #faf8ef;
+  --form-table-border: #dad8ce;
 
-  --empty-fill-0: #fcfbf6;
-  --empty-fill-1: #faf9f3;
-  --empty-fill-2: #f7f6f0;
-  --empty-fill-3: #f2f0e8;
-  --empty-fill-4: #efede6;
-  --empty-fill-5: #eae8e0;
-  --empty-fill-6: #e6e4dc;
-  --empty-fill-7: #dfddd5;
-  --empty-fill-8: #dad8cf;
-  --empty-fill-9: #cecdc4;
+  --empty-fill-0: #fffcf0;
+  --empty-fill-1: #faf8ef;
+  --empty-fill-2: #f6f4e9;
+  --empty-fill-3: #f2f0e5;
+  --empty-fill-4: #efece0;
+  --empty-fill-5: #eae7db;
+  --empty-fill-6: #e6e4d9;
+  --empty-fill-7: #dfddd2;
+  --empty-fill-8: #dad8ce;
+  --empty-fill-9: #cecdc3;
 }
 
 /**
  * ================= 浅色方案 C：书卷暖铜（html[data-theme="xuanzhi-copper"]） =================
- * 继承宣纸底板与浓墨文字，主操作色与侧栏激活态切至 Flexoki 暖铜橙 #bc5215，横幅切为深暖曜石炭墨。
+ * 采用 Flexoki 01 Paper 原味宣纸底板与浓墨文字，主操作色与侧栏激活态切至 Flexoki 暖铜橙 #bc5215，横幅切为深暖曜石炭墨。
  */
 html[data-theme='xuanzhi-copper'] {
   color-scheme: light;
+
+  --bg: #f2f0e5;
+  --bg-ambient: radial-gradient(ellipse at top, rgba(255, 252, 240, 0.92), #f2f0e5 75%);
+  --card: #fffcf0;
+  --bg-overlay: #fffcf0;
+  --surface-2: #f6f4e9;
+  --fill-blank: #fffcf0;
+  --fill: #f2f0e5;
+  --fill-light: #f6f4e9;
+  --fill-lighter: #faf8ef;
+  --fill-extra-light: #fcfaf2;
+  --fill-dark: #e6e4d9;
+  --fill-darker: #dad8ce;
+  --mask-bg: rgba(255, 252, 240, 0.88);
+  --mask-bg-extra-light: rgba(255, 252, 240, 0.35);
+  --line: #e6e4d9;
+  --line-soft: #efece0;
+  --line-strong: #dad8ce;
+  --divider-color: #efece0;
+  --pulse-ring-clear: rgba(255, 252, 240, 0);
+
+  --nav: #f7f5ea;
+  --nav-solid: #f7f5ea;
+  --nav-line: #e6e4d9;
+  --nav-brand-border: #ebe8dc;
+  --nav-hover-bg: #efece0;
+  --nav-sub-border: #e6e4d9;
+
+  --glass-shell-bg: rgba(255, 252, 240, 0.85);
+  --glass-shell-border: rgba(218, 216, 206, 0.85);
+  --glass-float-bg: rgba(255, 252, 240, 0.9);
+  --glass-float-border: rgba(218, 216, 206, 0.92);
+  --topbar-bg-fallback: var(--card);
+  --topbar-backdrop: var(--glass-shell-bg);
+  --topbar-border: rgba(218, 216, 206, 0.78);
+  --dialog-border: #dad8ce;
+  --seg-bg: #f2f0e5;
+
+  --login-page-bg: #f2f0e5;
+  --login-panel-bg: linear-gradient(180deg, #faf8ef, #f2f0e5);
+  --login-scrim-right: linear-gradient(
+    to left,
+    rgba(242, 240, 229, 0.16) 0%,
+    rgba(242, 240, 229, 0) 12%
+  );
+
+  --attachment-border: #dad8ce;
+  --attachment-bg: #f6f4e9;
+  --input-readonly-bg: #f6f4e9;
+  --input-readonly-border: #e6e4d9;
+  --input-border: #dad8ce;
+  --table-header-bg: #f6f4e9;
+  --table-border: #efece0;
+  --table-hover-bg: #f2f0e5;
+  --tree-hover-bg: #efece0;
+  --status-badge-bg: #f6f4e9;
+  --status-badge-border: #e6e4d9;
+  --tabbar-border: #e6e4d9;
+  --readonly-label: #474642;
+  --form-actionbar-bg-fallback: #fffcf0;
+  --form-actionbar-bg: rgba(255, 252, 240, 0.88);
+  --form-actionbar-border: #e6e4d9;
+  --form-index-hover-bg: #f6f4e9;
+  --form-instructions-bg: #faf8ef;
+  --form-table-border: #dad8ce;
+
+  --empty-fill-0: #fffcf0;
+  --empty-fill-1: #faf8ef;
+  --empty-fill-2: #f6f4e9;
+  --empty-fill-3: #f2f0e5;
+  --empty-fill-4: #efece0;
+  --empty-fill-5: #eae7db;
+  --empty-fill-6: #e6e4d9;
+  --empty-fill-7: #dfddd2;
+  --empty-fill-8: #dad8ce;
+  --empty-fill-9: #cecdc3;
 
   --blue: #bc5215;
   --blue-hover: #cb6120;

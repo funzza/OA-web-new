@@ -26,6 +26,7 @@ import {
   OBSIDIAN_COPPER_THEME,
   THEME_PRESETS,
   useSettingStore,
+  XUANZHI_BLUE_THEME,
   XUANZHI_COPPER_THEME
 } from '@/stores/setting'
 
@@ -187,6 +188,7 @@ describe('T-0103 全局 Ctrl+K 命令面板 (command-palette.spec.ts)', () => {
 
     // 关键词逐一精准命中并回车切换
     const keywordCases: Array<[string, string]> = [
+      ['宣纸墨蓝', XUANZHI_BLUE_THEME],
       ['象牙', IVORY_BLUE_THEME],
       ['暖铜', XUANZHI_COPPER_THEME],
       ['澄空', CHENGKONG_THEME],

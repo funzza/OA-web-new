@@ -5,7 +5,7 @@
  * 2. 点击展开毛玻璃下拉面板按「浅色雅韵（4）」与「深色护眼（3）」分组展示全部 7 套主题与双色圆点；
  * 3. 点击任意主题即刻切换并持久化，同步更新 html[data-theme]、isDark 与选中态 ✓，且不弹冗余 ElMessage Toast；
  * 4. 浏览器支持 document.startViewTransition 且非 reduced-motion 时走平滑过渡，reduced-motion 下瞬切；
- * 5. 登出复位 settingStore.resetToDefault() 后按钮与当前选中态自动归位至默认宣纸墨蓝。
+ * 5. 登出复位 settingStore.resetToDefault() 后按钮与当前选中态自动归位至默认象牙清朗。
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -89,7 +89,7 @@ describe('T-0117 AppTopbar 7 套主题一键调色盘切换器', () => {
     expect(btn.exists()).toBe(true)
     expect(btn.attributes('data-tour-target')).toBe('theme')
     expect(btn.attributes('data-theme-mode')).toBe('light')
-    expect(btn.attributes('aria-label')).toContain('宣纸墨蓝')
+    expect(btn.attributes('aria-label')).toContain('象牙清朗')
 
     // 展开主题下拉面板（teleported 至 document.body）
     await btn.trigger('click')
@@ -219,7 +219,7 @@ describe('T-0117 AppTopbar 7 套主题一键调色盘切换器', () => {
     wrapper.unmount()
   })
 
-  it('登出触发 settingStore.resetToDefault() 时按钮状态与 ARIA 文案自动归位默认宣纸墨蓝', async () => {
+  it('登出触发 settingStore.resetToDefault() 时按钮状态与 ARIA 文案自动归位默认象牙清朗', async () => {
     const { wrapper, settingStore } = mountTopbar()
     await flushPromises()
 
@@ -234,7 +234,7 @@ describe('T-0117 AppTopbar 7 套主题一键调色盘切换器', () => {
     expect(settingStore.theme).toBe(DEFAULT_THEME)
     expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
     expect(wrapper.find('.theme-toggle-btn').attributes('data-theme-mode')).toBe('light')
-    expect(wrapper.find('.theme-toggle-btn').attributes('aria-label')).toContain('宣纸墨蓝')
+    expect(wrapper.find('.theme-toggle-btn').attributes('aria-label')).toContain('象牙清朗')
 
     wrapper.unmount()
   })

@@ -84,18 +84,33 @@ describe('T-0110 D29：全局字体清晰度重构（DPI 分级抗锯齿 + 字�
     )
   })
 
-  it('tokens.scss 重排 --font-family-base，标准 Microsoft YaHei 优先且移出偏细字体', () => {
+  it('tokens.scss 升级 --font-family-base 与 --font-family-num，以内置 HarmonyOS Sans SC 首位统一排印', () => {
     const fontMatch = rootBlock.match(/--font-family-base:\s*([\s\S]*?);/)
     expect(fontMatch).not.toBeNull()
     const normalizedStack = fontMatch![1].replace(/\s+/g, ' ').trim()
     expect(normalizedStack).toBe(
-      "'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif"
+      "'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif"
     )
     expect(normalizedStack).not.toContain('Segoe UI Variable Text')
     expect(normalizedStack).not.toContain('Microsoft YaHei UI')
+    expect(normalizedStack).not.toContain('Segoe UI')
+
+    const numMatch = rootBlock.match(/--font-family-num:\s*([\s\S]*?);/)
+    expect(numMatch).not.toBeNull()
+    const normalizedNumStack = numMatch![1].replace(/\s+/g, ' ').trim()
+    expect(normalizedNumStack).toBe("'HarmonyOS Sans SC', 'Segoe UI', sans-serif")
+    expect(normalizedNumStack).not.toContain('Bahnschrift')
   })
 
-  it('宣纸墨蓝（默认）、澄空浅色、曜墨双深色与星夜深色墨色阶梯、只读文本令牌全链路提浓且对比度达标', () => {
+  it('象牙清朗（默认）、宣纸墨蓝、澄空浅色、曜墨双深色与星夜深色墨色阶梯、只读文本令牌全链路提浓且对比度达标', () => {
+    const xuanzhiBlock = extractBlock(
+      tokensContent,
+      /html\[data-theme=['"]xuanzhi-blue['"]\]\s*\{([\s\S]*?)\}/
+    )
+    const xuanzhiCopperBlock = extractBlock(
+      tokensContent,
+      /html\[data-theme=['"]xuanzhi-copper['"]\]\s*\{([\s\S]*?)\}/
+    )
     const chengkongBlock = extractBlock(
       tokensContent,
       /html\[data-theme=['"]chengkong['"]\]\s*\{([\s\S]*?)\}/
@@ -105,20 +120,23 @@ describe('T-0110 D29：全局字体清晰度重构（DPI 分级抗锯齿 + 字�
       /html\[data-theme=['"]obsidian-blue['"]\],\s*html\[data-theme=['"]obsidian-copper['"]\]\s*\{([\s\S]*?)\}/
     )
 
-    // 默认宣纸墨蓝（:root）浓墨 + 只读令牌
+    // 默认象牙清朗（:root）浓墨 + 收深后的只读标签令牌（#474642）
     expect(rootBlock).toMatch(/--text:\s*#100f0f\s*;/)
     expect(rootBlock).toMatch(/--text-2:\s*#282726\s*;/)
     expect(rootBlock).toMatch(/--muted:\s*#6f6e69\s*;/)
     expect(rootBlock).toMatch(/--text-disabled:\s*#878580\s*;/)
     expect(rootBlock).toMatch(/--input-readonly-text:\s*#100f0f\s*;/)
     expect(rootBlock).toMatch(/--readonly-text:\s*#100f0f\s*;/)
-    expect(rootBlock).toMatch(/--readonly-label:\s*#575653\s*;/)
+    expect(rootBlock).toMatch(/--readonly-label:\s*#474642\s*;/)
+    expect(xuanzhiBlock).toMatch(/--readonly-label:\s*#474642\s*;/)
+    expect(xuanzhiCopperBlock).toMatch(/--readonly-label:\s*#474642\s*;/)
 
-    expect(contrastRatio('#100f0f', '#fffcf0')).toBeGreaterThanOrEqual(18.0)
-    expect(contrastRatio('#282726', '#fffcf0')).toBeGreaterThanOrEqual(14.0)
-    expect(contrastRatio('#6f6e69', '#fffcf0')).toBeGreaterThanOrEqual(4.5)
-    expect(contrastRatio('#878580', '#fffcf0')).toBeGreaterThanOrEqual(3.5)
-    expect(contrastRatio('#575653', '#fffcf0')).toBeGreaterThanOrEqual(7.0)
+    expect(contrastRatio('#100f0f', '#fcfbf6')).toBeGreaterThanOrEqual(18.0)
+    expect(contrastRatio('#282726', '#fcfbf6')).toBeGreaterThanOrEqual(14.0)
+    expect(contrastRatio('#6f6e69', '#fcfbf6')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio('#878580', '#fcfbf6')).toBeGreaterThanOrEqual(3.5)
+    expect(contrastRatio('#474642', '#fcfbf6')).toBeGreaterThanOrEqual(9.0)
+    expect(contrastRatio('#474642', '#fffcf0')).toBeGreaterThanOrEqual(9.0)
 
     // 经典澄空浅色保留原冷瓷白提浓墨色
     expect(chengkongBlock).toMatch(/--text:\s*#0f172a\s*;/)
@@ -158,12 +176,12 @@ describe('T-0110 D29：全局字体清晰度重构（DPI 分级抗锯齿 + 字�
   })
 })
 
-describe('T-0110 / T-0117：三层表面体系（7 主题底板 + 成对毛玻璃令牌 + 卡片表面）', () => {
+describe('T-0110 / T-0117 / T-0118：三层表面体系（7 主题底板 + 成对毛玻璃令牌 + 卡片表面）', () => {
   const tokensContent = fs.readFileSync(TOKENS_FILE, 'utf-8')
   const rootBlock = extractBlock(tokensContent, /:root\s*\{([\s\S]*?)\}/)
-  const ivoryBlock = extractBlock(
+  const xuanzhiBlock = extractBlock(
     tokensContent,
-    /html\[data-theme=['"]ivory-blue['"]\]\s*\{([\s\S]*?)\}/
+    /html\[data-theme=['"]xuanzhi-blue['"]\]\s*\{([\s\S]*?)\}/
   )
   const chengkongBlock = extractBlock(
     tokensContent,
@@ -176,12 +194,15 @@ describe('T-0110 / T-0117：三层表面体系（7 主题底板 + 成对毛玻�
   const darkBlock = extractBlock(tokensContent, /html\[data-theme=['"]dark['"]\]\s*\{([\s\S]*?)\}/)
 
   it('全 7 主题三层底板与卡片令牌精确落地，零 color-mix() / @container', () => {
-    expect(rootBlock).toMatch(/--bg:\s*#f2f0e5\s*;/)
-    expect(rootBlock).toMatch(/--card:\s*#fffcf0\s*;/)
-    expect(rootBlock).toMatch(/--line:\s*#e6e4d9\s*;/)
+    expect(rootBlock).toMatch(/--bg:\s*#f5f3ec\s*;/)
+    expect(rootBlock).toMatch(/--card:\s*#fcfbf6\s*;/)
+    expect(rootBlock).toMatch(/--nav:\s*#f9f8f2\s*;/)
+    expect(rootBlock).toMatch(/--line:\s*#e6e4dc\s*;/)
 
-    expect(ivoryBlock).toMatch(/--bg:\s*#f5f3ec\s*;/)
-    expect(ivoryBlock).toMatch(/--card:\s*#fcfbf6\s*;/)
+    expect(xuanzhiBlock).toMatch(/--bg:\s*#f2f0e5\s*;/)
+    expect(xuanzhiBlock).toMatch(/--card:\s*#fffcf0\s*;/)
+    expect(xuanzhiBlock).toMatch(/--nav:\s*#f7f5ea\s*;/)
+    expect(xuanzhiBlock).toMatch(/--line:\s*#e6e4d9\s*;/)
 
     expect(chengkongBlock).toMatch(/--bg:\s*#eef2f8\s*;/)
     expect(chengkongBlock).toMatch(/--card:\s*#ffffff\s*;/)
@@ -198,14 +219,18 @@ describe('T-0110 / T-0117：三层表面体系（7 主题底板 + 成对毛玻�
   })
 
   it('浅/深全主题成对声明 6 项 --glass-* 令牌，并对齐 --topbar-backdrop', () => {
-    // 默认宣纸暖玻璃
-    expect(rootBlock).toMatch(/--glass-shell-bg:\s*rgba\(255,\s*252,\s*240,\s*0\.85\)\s*;/)
-    expect(rootBlock).toMatch(/--glass-shell-border:\s*rgba\(218,\s*216,\s*206,\s*0\.85\)\s*;/)
-    expect(rootBlock).toMatch(/--glass-float-bg:\s*rgba\(255,\s*252,\s*240,\s*0\.9\)\s*;/)
-    expect(rootBlock).toMatch(/--glass-float-border:\s*rgba\(218,\s*216,\s*206,\s*0\.92\)\s*;/)
+    // 默认象牙暖玻璃
+    expect(rootBlock).toMatch(/--glass-shell-bg:\s*rgba\(252,\s*251,\s*246,\s*0\.86\)\s*;/)
+    expect(rootBlock).toMatch(/--glass-shell-border:\s*rgba\(218,\s*216,\s*207,\s*0\.86\)\s*;/)
+    expect(rootBlock).toMatch(/--glass-float-bg:\s*rgba\(252,\s*251,\s*246,\s*0\.92\)\s*;/)
+    expect(rootBlock).toMatch(/--glass-float-border:\s*rgba\(218,\s*216,\s*207,\s*0\.92\)\s*;/)
     expect(rootBlock).toMatch(/--glass-blur-shell:\s*blur\(16px\)\s+saturate\(160%\)\s*;/)
     expect(rootBlock).toMatch(/--glass-blur-float:\s*blur\(20px\)\s+saturate\(180%\)\s*;/)
     expect(rootBlock).toMatch(/--topbar-backdrop:\s*var\(--glass-shell-bg\)\s*;/)
+
+    // 原味宣纸暖玻璃
+    expect(xuanzhiBlock).toMatch(/--glass-shell-bg:\s*rgba\(255,\s*252,\s*240,\s*0\.85\)\s*;/)
+    expect(xuanzhiBlock).toMatch(/--glass-float-bg:\s*rgba\(255,\s*252,\s*240,\s*0\.9\)\s*;/)
 
     // 经典澄空冷白玻璃
     expect(chengkongBlock).toMatch(/--glass-shell-bg:\s*rgba\(255,\s*255,\s*255,\s*0\.78\)\s*;/)

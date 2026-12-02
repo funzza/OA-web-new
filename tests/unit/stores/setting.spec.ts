@@ -22,6 +22,7 @@ import {
   OBSIDIAN_COPPER_THEME,
   THEME_PRESETS,
   useSettingStore,
+  XUANZHI_BLUE_THEME,
   XUANZHI_COPPER_THEME
 } from '@/stores/setting'
 
@@ -42,8 +43,9 @@ describe('useSettingStore 7 套受控主题预设、切换与持久化 (setting.
   })
 
   it('导出全部 7 套受控主题清单 THEME_PRESETS、分组清单与类型守卫', () => {
-    expect(DEFAULT_THEME).toBe('xuanzhi-blue')
+    expect(DEFAULT_THEME).toBe('ivory-blue')
     expect(IVORY_BLUE_THEME).toBe('ivory-blue')
+    expect(XUANZHI_BLUE_THEME).toBe('xuanzhi-blue')
     expect(XUANZHI_COPPER_THEME).toBe('xuanzhi-copper')
     expect(CHENGKONG_THEME).toBe('chengkong')
     expect(OBSIDIAN_BLUE_THEME).toBe('obsidian-blue')
@@ -51,8 +53,8 @@ describe('useSettingStore 7 套受控主题预设、切换与持久化 (setting.
     expect(DARK_THEME).toBe('dark')
 
     expect(THEME_PRESETS.map((item) => item.id)).toEqual([
-      DEFAULT_THEME,
       IVORY_BLUE_THEME,
+      XUANZHI_BLUE_THEME,
       XUANZHI_COPPER_THEME,
       CHENGKONG_THEME,
       OBSIDIAN_BLUE_THEME,
@@ -82,11 +84,11 @@ describe('useSettingStore 7 套受控主题预设、切换与持久化 (setting.
     expect(isDarkTheme('warm-sand')).toBe(false)
   })
 
-  it('默认主题为 xuanzhi-blue（宣纸墨蓝）、isDark 为 false，并同步写入 html[data-theme]', () => {
+  it('默认主题为 ivory-blue（象牙清朗）、isDark 为 false，并同步写入 html[data-theme]', () => {
     const store = useSettingStore()
     expect(store.theme).toBe(DEFAULT_THEME)
     expect(store.isDark).toBe(false)
-    expect(store.currentThemeMeta.label).toBe('宣纸墨蓝')
+    expect(store.currentThemeMeta.label).toBe('象牙清朗')
     expect(document.documentElement.dataset.theme).toBe(DEFAULT_THEME)
   })
 
@@ -102,8 +104,8 @@ describe('useSettingStore 7 套受控主题预设、切换与持久化 (setting.
     }
 
     for (const lightId of [
-      DEFAULT_THEME,
       IVORY_BLUE_THEME,
+      XUANZHI_BLUE_THEME,
       XUANZHI_COPPER_THEME,
       CHENGKONG_THEME
     ]) {

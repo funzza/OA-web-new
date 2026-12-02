@@ -102,7 +102,10 @@ describe('CurrUserView 个人中心精修 (curr-user-t0105.spec.ts)', () => {
     // 展示全部 7 套主题紧凑色卡网格，并支持一键点选实时切换
     const themeBtns = wrapper.findAll('.theme-option-btn')
     expect(themeBtns).toHaveLength(THEME_PRESETS.length)
-    expect(wrapper.find('.pref-current-tag').text()).toBe('宣纸墨蓝')
+    expect(wrapper.find('.pref-current-tag').text()).toBe('象牙清朗')
+    expect(wrapper.find('.pref-font-license').text()).toContain(
+      '界面排版采用 HarmonyOS Sans SC 字体（遵循华为 HarmonyOS Sans 字体许可协议）'
+    )
 
     const obsidianBtn = wrapper.find(`.theme-option-btn[data-theme-id="${OBSIDIAN_BLUE_THEME}"]`)
     await obsidianBtn.trigger('click')
@@ -133,6 +136,6 @@ describe('CurrUserView 个人中心精修 (curr-user-t0105.spec.ts)', () => {
     await defaultBtn.trigger('click')
     expect(settingStore.theme).toBe(DEFAULT_THEME)
     expect(settingStore.isDark).toBe(false)
-    expect(wrapper.find('.pref-current-tag').text()).toBe('宣纸墨蓝')
+    expect(wrapper.find('.pref-current-tag').text()).toBe('象牙清朗')
   })
 })

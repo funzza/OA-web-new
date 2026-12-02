@@ -7,11 +7,14 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { swStorage } from '@/core/storage'
 
-/** 默认主题标识（浅色方案 A：宣纸墨蓝，与 :root 默认令牌完全一致） */
-export const DEFAULT_THEME = 'xuanzhi-blue' as const
-
-/** 浅色方案 B：象牙清朗（轻暖象牙 · 清爽平衡） */
+/** 浅色方案 A：象牙清朗（轻暖象牙 · 清爽平衡，与 :root 默认令牌完全一致） */
 export const IVORY_BLUE_THEME = 'ivory-blue' as const
+
+/** 默认主题标识（T-0118 起切换为象牙清朗 ivory-blue，与 :root 默认令牌完全一致） */
+export const DEFAULT_THEME = IVORY_BLUE_THEME
+
+/** 浅色方案 B：宣纸墨蓝（温润宣纸 · 钢笔墨蓝） */
+export const XUANZHI_BLUE_THEME = 'xuanzhi-blue' as const
 
 /** 浅色方案 C：书卷暖铜（原味宣纸 · 暖铜人文） */
 export const XUANZHI_COPPER_THEME = 'xuanzhi-copper' as const
@@ -33,8 +36,8 @@ export type ThemeGroup = 'light' | 'dark'
 
 /** 受控企业主题预设 ID 联合类型（浅色 4 套 + 深色 3 套） */
 export type ThemePresetId =
-  | typeof DEFAULT_THEME
   | typeof IVORY_BLUE_THEME
+  | typeof XUANZHI_BLUE_THEME
   | typeof XUANZHI_COPPER_THEME
   | typeof CHENGKONG_THEME
   | typeof OBSIDIAN_BLUE_THEME
@@ -57,22 +60,22 @@ export interface ThemePresetMeta {
 /** 全站注册的 7 套受控企业主题清单（浅色 4 套 + 深色 3 套） */
 export const THEME_PRESETS: readonly ThemePresetMeta[] = [
   {
-    id: DEFAULT_THEME,
-    label: '宣纸墨蓝',
-    description: '温润宣纸 · 钢笔墨蓝',
-    isDark: false,
-    group: 'light',
-    swatches: ['var(--theme-swatch-xuanzhi-blue-bg)', 'var(--theme-swatch-xuanzhi-blue-accent)'],
-    keywords: ['宣纸', '墨蓝', '纸墨', '默认', 'flexoki', 'paper']
-  },
-  {
     id: IVORY_BLUE_THEME,
     label: '象牙清朗',
     description: '轻暖象牙 · 清爽平衡',
     isDark: false,
     group: 'light',
     swatches: ['var(--theme-swatch-ivory-blue-bg)', 'var(--theme-swatch-ivory-blue-accent)'],
-    keywords: ['象牙', '清朗', '浅暖', 'flexoki', 'ivory']
+    keywords: ['象牙', '清朗', '浅暖', '默认', 'flexoki', 'ivory']
+  },
+  {
+    id: XUANZHI_BLUE_THEME,
+    label: '宣纸墨蓝',
+    description: '温润宣纸 · 钢笔墨蓝',
+    isDark: false,
+    group: 'light',
+    swatches: ['var(--theme-swatch-xuanzhi-blue-bg)', 'var(--theme-swatch-xuanzhi-blue-accent)'],
+    keywords: ['宣纸', '墨蓝', '纸墨', 'flexoki', 'paper']
   },
   {
     id: XUANZHI_COPPER_THEME,

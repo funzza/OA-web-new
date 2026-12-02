@@ -298,7 +298,7 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     const settingStore = useSettingStore()
     const themeBtn = wrapper.find('.login-theme-toggle')
     expect(themeBtn.exists()).toBe(true)
-    expect(themeBtn.text()).toContain('宣纸墨蓝')
+    expect(themeBtn.text()).toContain('象牙清朗')
 
     const themeItems = wrapper.findAll('.login-theme-item-stub')
     expect(themeItems).toHaveLength(THEME_PRESETS.length)
@@ -327,7 +327,7 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
 
     await wrapper.find(`.login-theme-item-stub[data-command="${DEFAULT_THEME}"]`).trigger('click')
     expect(settingStore.theme).toBe(DEFAULT_THEME)
-    expect(themeBtn.text()).toContain('宣纸墨蓝')
+    expect(themeBtn.text()).toContain('象牙清朗')
   })
 
   it('免登录文件预览入口（LI-043）点击跳转到预览路由', async () => {

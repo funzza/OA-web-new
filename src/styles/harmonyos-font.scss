@@ -1,0 +1,12 @@
+/**
+ * 华为 HarmonyOS Sans SC 按需分片 WebFont 入口（T-0118）
+ * 仅按需引入常用四档字重：Regular (400)、Medium (500)、Semibold (600)、Bold (700)，
+ * 排除低频 Thin (100) / Light (300) / Black (900) 以控制静态产物规模；
+ * 同时规避包入口 dist/index.css 末尾全局 :lang(...) 覆写对公文衬线体的干扰。
+ * 全部切片均为本地相对路径 .woff2（零外部 CDN），由 Vite 自动改写为 /assets/ 或 /next/assets/。
+ */
+
+@import '../../node_modules/harmonyos-sans-sc-webfont-splitted/dist/Regular.css';
+@import '../../node_modules/harmonyos-sans-sc-webfont-splitted/dist/Medium.css';
+@import '../../node_modules/harmonyos-sans-sc-webfont-splitted/dist/Semibold.css';
+@import '../../node_modules/harmonyos-sans-sc-webfont-splitted/dist/Bold.css';

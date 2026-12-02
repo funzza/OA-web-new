@@ -1,0 +1,28 @@
+HarmonyOS Sans Fonts License Notice & Attribution
+=================================================
+
+Font Software: HarmonyOS Sans SC (Version 2.400)
+Weights Included: Regular (400), Medium (500), Semibold (600), Bold (700)
+Copyright: Copyright 2021-2025 Huawei Device Co., Ltd. All Rights Reserved.
+Designer: Huawei Device Co., Ltd & Hanyi Fonts
+Manufacturer: Hanyi Fonts
+Webfont Subsetting Package: harmonyos-sans-sc-webfont-splitted (self-hosted WOFF2 subsets)
+Official Source: https://developer.huawei.com/consumer/cn/doc/design-guides/font-0000001828772001
+
+License Summary (HarmonyOS Sans Fonts License Agreement)
+--------------------------------------------------------
+本应用界面排版内置使用华为终端有限公司（Huawei Device Co., Ltd.）发布的 HarmonyOS Sans SC
+字体软件（经按需 Unicode 分片转换为 WOFF2 静态资源随站点本地自托管，不依赖外部 CDN）。
+
+依据《HarmonyOS Sans 字体许可协议》（HarmonyOS Sans Fonts License Agreement）：
+1. 版权归属：HarmonyOS Sans 字体软件的全部知识产权与版权均归华为终端有限公司所有。
+2. 许可授权：允许个人及商业项目免费安装、嵌入、展示与分发本字体软件用于界面排版与文档渲染。
+3. 使用限制：
+   - 不得单独出售、转售或有偿分发本字体软件本身；
+   - 不得修改字体名称或将字体软件以“HarmonyOS”相关商标名义另行注册；
+   - 不得以任何方式明示或暗示本应用获得华为终端有限公司的官方背书或赞助。
+4. 署名义务：随软件或网站分发本字体文件时，须保留原始版权声明及本许可说明文件。
+5. 免责声明：本字体软件按“现状”（AS IS）提供，不附带任何明示或默示担保。
+
+完整官方协议文本以华为开发者联盟发布页面为准：
+https://developer.huawei.com/consumer/cn/doc/design-guides/font-0000001828772001

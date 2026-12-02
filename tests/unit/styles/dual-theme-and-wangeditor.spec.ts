@@ -151,7 +151,7 @@ describe('T-0084 双企业主题：html[data-theme="dark"] 正式生效与令牌
 
   it('全部 7 套主题覆写块均不引入 :root 未声明的游离变量名，且零 color-mix()/@container', () => {
     const themeSelectors: Array<[string, RegExp]> = [
-      ['ivory-blue', /html\[data-theme=['"]ivory-blue['"]\]\s*\{([\s\S]*?)\}/],
+      ['xuanzhi-blue', /html\[data-theme=['"]xuanzhi-blue['"]\]\s*\{([\s\S]*?)\}/],
       ['xuanzhi-copper', /html\[data-theme=['"]xuanzhi-copper['"]\]\s*\{([\s\S]*?)\}/],
       ['chengkong', /html\[data-theme=['"]chengkong['"]\]\s*\{([\s\S]*?)\}/],
       [

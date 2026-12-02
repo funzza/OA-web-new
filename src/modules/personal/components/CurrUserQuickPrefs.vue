@@ -121,6 +121,10 @@ function handleGoChangePwd(): void {
           </div>
         </div>
       </div>
+
+      <p class="pref-font-license">
+        界面排版采用 HarmonyOS Sans SC 字体（遵循华为 HarmonyOS Sans 字体许可协议）
+      </p>
     </section>
   </div>
 </template>
@@ -318,5 +322,14 @@ function handleGoChangePwd(): void {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pref-font-license {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--font-size-mini);
+  line-height: 1.5;
+  color: var(--muted);
 }
 </style>
