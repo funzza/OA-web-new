@@ -143,6 +143,7 @@
 | D30 | 2026-12-02 | 基于 Flexoki 纸墨色系扩展全站 7 套可实时切换企业主题并设「宣纸墨蓝」为默认主题（`T-0117`） | 批准 `T-0117` 将全站主题从原有双主题（`light`/`dark`）扩展为 Flexoki 纸墨色系 7 套受控企业主题（浅色 4 套：默认 `xuanzhi-blue` 宣纸墨蓝、`ivory-blue` 象牙清朗、`xuanzhi-copper` 书卷暖铜、`chengkong` 澄空浅色；深色 3 套：`obsidian-blue` 曜墨深色、`obsidian-copper` 曜墨鎏金、`dark` 星夜深色）；`setting.ts` 注册 `THEME_PRESETS` 并将 `isDark` 扩展至全部 3 套深色、`toggleTheme()` 记忆最近浅/深主题；`tokens.scss` 落地 7 套完整成对令牌（严禁 `color-mix()`，含 14 项恒定双色预览令牌 `--theme-swatch-*` 与 7 项恒定打印白纸墨黑令牌 `--print-*`），`element-theme.scss`、`print.scss`、`chartPalette.ts`、`HomeHeroBanner.vue` 全链路对齐并严守 `DEF-P3-004`；打通顶栏 `TopbarThemePicker.vue`、登录页右上角、命令面板 `Ctrl+K`、个人中心 `CurrUserQuickPrefs.vue` 四处实时切换入口（支持 240ms View Transitions） | 已定 | `T-0117` 全量 `pnpm verify` + `pnpm build:gray` 终验通过（2026-12-02） |
 | D31 | 2026-12-02 | 全站内置自托管华为 `HarmonyOS Sans SC` 分片屏显字体、设「象牙清朗」为默认主题并落盘字体合规声明（`T-0118`） | 批准 `T-0118` 引入自托管 `harmonyos-sans-sc-webfont-splitted@1.1.0`（`400/500/600/700` 四档真字重 328 片本地 `.woff2`、`unicode-range` 按需分片、`font-display: swap`，零外部 CDN），`--font-family-base` 与 `--font-family-num` 统一以 `'HarmonyOS Sans SC'` 领衔；将全站默认主题切换为 `'ivory-blue'`（象牙清朗）并收深暖浅色 `--readonly-label` 至 `#474642`；落盘 `public/fonts/HARMONYOS-SANS-LICENSE.txt` 与个人中心字体许可署名说明 | 已定 | `T-0118` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-02） |
 | D32 | 2026-12-02 | 全站四档无损字号与控件比例自适应体系及默认 `110% 舒适` 档裁定（`T-0119`） | 批准 `T-0119` 落地全站四档纯 CSS 自定义属性无损字号比例自适应体系（`compact` 95% 紧凑、`standard` 100% 标准、默认 `comfortable` 110% 舒适、`large` 120% 大字，严禁 `zoom` 或容器 `transform: scale()`）；`setting.ts` 与 `uiScalePresets.ts` 注册 `DEFAULT_UI_SCALE = 'comfortable'`，以 `swStorage` `'uiScale'` 持久化并写入 `html[data-scale]`；`tokens.scss` 与 `element-theme.scss` 全链路联动 13 项排印/控件/宽度令牌与 9 项 `--el-*` 变量，<=540px 自动收束大字防越界，`print.scss` 打印态锁定紧凑公文字号；打通顶栏、登录页、个人中心、`Ctrl+K` 四处实时切换入口 | 已定 | `T-0119` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-02） |
+| D33 | 2026-12-03 | 宏发路桥品牌 Logo 方案 B 升级（零白框 1:1 矢量高清红标 + 登录页官网同款全称横排，修订 D29 3A，`T-0120`） | 批准 `T-0120` 淘汰 `hongfa-mark.png`（7384B）并新增 1:1 官方几何矢量 `src/assets/brand/hongfa-mark.svg`（`viewBox="0 0 103 55"`、`#C4261D`）；`BrandMark.vue` 彻底去除 `.brand-default-plate` 白色圆角底框与固定内边距改为透明直出（22/28/42px），深色主题通过 `tokens.scss` 新增 `--brand-mark-drop-shadow` 与 `--login-brand-mark-drop-shadow` 仅挂叶子 `<img>` 提供克制微柔影；`LoginPhotoShowcase.vue` 左上角同步落地官网同款横排全称「江西省宏发路桥建筑工程有限公司」+「HONGFA ROAD & BRIDGE · OA 协同办公平台」及 `<=540px` 窄屏收束，保留动态企业 `logoId` 经 `protectedMedia.ts` 渲染与报错回退逻辑 | 已定 | `T-0120` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-03） |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
@@ -393,5 +394,14 @@
   2. **纯 CSS 令牌无损缩放与打印/窄屏防越界**：全仓严禁 `zoom` 或违反 `DEF-P3-004` 的容器 `transform: scale()`；`src/styles/tokens.scss` 在 `:root` 与 `html[data-scale='compact|standard|comfortable|large']` 完整定义 13 项排印、控件与宽度令牌，经 `src/styles/element-theme.scss` 桥接 9 项 `--el-font-size-*`/`--el-component-size*` 并覆写内联像素控件；`<=540px` 窄屏自动收束大字上限保障 `375px` 零横向越界；`src/styles/print.scss` 在 `@media print` 下锁定紧凑公文字号与 `--glance-label-width: 96px` 免疫大字缩放。
   3. **四处实时切换入口齐备**：打通顶栏 `TopbarThemePicker.vue`、登录页 `LoginAppearanceMenu.vue`、个人中心 `CurrUserQuickPrefs.vue` 与命令面板 `Ctrl+K`（`commandPaletteModel.ts` / `useCommandPalette.ts`）四处实时切换入口，全流程组件严格控制在 400 行阈值内。
 - 状态：已定（`T-0119` 合入并通过门禁与 `pnpm build:gray` 终验，2026-12-02）
+
+### D33 宏发路桥品牌 Logo 方案 B 升级（零白框 1:1 矢量高清红标 + 登录页官网同款全称横排，修订 D29 3A，`T-0120`）
+- 日期：2026-12-03
+- 背景/依据：为消除原 `D29` 3A 裁取 `hongfa-mark.png` 位图在高分屏与侧栏缩放下的发糊及白色圆角底框割裂感，同时在登录页落地官网同款公司全称横排视觉识别，批准 `T-0120` 实施品牌 Logo 方案 B 升级。
+- 决策结论：
+  1. **零白框 1:1 官方几何矢量红标**：删除 `src/assets/brand/hongfa-mark.png`，新增纯矢量 `src/assets/brand/hongfa-mark.svg`（`viewBox="0 0 103 55"`、官方红 `#C4261D`，零外部资源依赖）；`src/components/BrandMark.vue` 移除 `.brand-default-plate` 白色圆角底框与固定内边距改为透明直出（22px / 28px / 42px），完整保留动态企业 `logoId` 经 `protectedMedia.ts` 渲染、报错回退与切号复位机制。
+  2. **深色主题微柔影令牌与层叠隔离**：`src/styles/tokens.scss` 在 `:root`（浅色 `none`）、`obsidian-blue` / `obsidian-copper` 公共块与 `dark` 星夜深色块补齐 `--brand-mark-drop-shadow` 与 `--login-brand-mark-drop-shadow`（严禁 `color-mix()`）；`filter` 仅挂载于叶子 `<img>`，严守 `DEF-P3-004` 层叠污染防线。
+  3. **登录页官网同款全称横排与窄屏收束**：`src/modules/auth/components/LoginPhotoShowcase.vue` 左上角品牌区落地「江西省宏发路桥建筑工程有限公司」+「HONGFA ROAD & BRIDGE · OA 协同办公平台」官网同款横排布局，并在 `<=540px` 窄屏收束至 `34px / 15px / 10px` 保障 `375px` 视口零横向溢出。
+- 状态：已定（`T-0120` 合入并通过门禁与 `pnpm build:gray` 终验，2026-12-03）
 
 > 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
