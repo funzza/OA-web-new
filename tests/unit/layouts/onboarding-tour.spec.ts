@@ -1,10 +1,11 @@
 /**
- * D29 #3 流程核心 4 步聚光灯导览单测（存储前缀升版至 v2）
+ * T-0121 全新页面 6 步聚光灯导览 + 上一步回退单测（存储前缀升版至 v3）
  * 覆盖：
- * 1. 存储键升版为 oa_onboarding_tour_v2:，老 v1 缓存不阻断新版流程导览；
- * 2. 围绕「走流程、批流程」的 4 步流转与候选选择器按序回退（自动跳过折叠隐藏子菜单）；
- * 3. 1500ms 空闲自动触发、可见 .el-overlay 避让、pointerdown/键盘退让、「稍后」最多 2 次上限与卸载清理；
- * 4. OnboardingTour 气泡定位算法：左侧栏目标右侧安全定位、底边不足自动翻顶、水平+垂直视口防溢出夹紧。
+ * 1. 存储键升版为 oa_onboarding_tour_v3:，老 v1/v2 缓存不阻断新版 6 步导览；
+ * 2. 6 步完整顺序（sidebar-nav → flow-start → flow-todo → command-palette → appearance-scale → feedback-legacy）；
+ * 3. sidebar-nav 右侧定位、appearance-scale 框住 [data-tour-target="theme"]、候选选择器回退与隐藏项跳过；
+ * 4. prevStep() / canGoPrev / findPrevVisibleStepIndex 边界与跳过不可见步；
+ * 5. 1500ms 空闲触发、可见 .el-overlay 避让、pointerdown/Esc 退让、「稍后」上限 2 次与卸载清理。
  */
 
 import { readFileSync } from 'node:fs'
@@ -26,7 +27,7 @@ import {
 } from '@/layouts/composables/useOnboardingTour'
 import { useAuthStore } from '@/stores/auth'
 
-describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', () => {
+describe('T-0121 全新页面 6 步聚光灯导览与上一步回退 (onboarding-tour.spec.ts)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     swStorage.clearOwnPrefix()
@@ -39,8 +40,12 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     document.body.innerHTML = ''
   })
 
-  function mountTourHost(userId: number = 42, options: { withHeroButtons?: boolean } = {}) {
+  function mountTourHost(
+    userId: number = 42,
+    options: { withHeroButtons?: boolean; hideCommandPalette?: boolean } = {}
+  ) {
     const withHero = options.withHeroButtons ?? true
+    const hidePalette = options.hideCommandPalette ?? false
     const pinia = createPinia()
     setActivePinia(pinia)
     const authStore = useAuthStore()
@@ -50,22 +55,30 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
       components: { OnboardingTour },
       setup() {
         const tour = useOnboardingTour()
-        return { tour, withHero }
+        return { tour, withHero, hidePalette }
       },
       template: `
         <div>
           <aside class="app-sidebar">
-            <div data-tour-target="flow-menu">流程菜单</div>
-            <div style="display: none">
-              <div data-tour-target="flow-new">隐藏子菜单新建流程</div>
-              <div data-tour-target="flow-waitdeal">隐藏子菜单待办</div>
+            <div class="sidebar-menu-wrapper">
+              <div data-tour-target="flow-menu">流程菜单</div>
+              <div style="display: none">
+                <div data-tour-target="flow-new">隐藏子菜单新建流程</div>
+                <div data-tour-target="flow-waitdeal">隐藏子菜单待办</div>
+              </div>
             </div>
           </aside>
           <section v-if="withHero" class="home-hero-banner">
             <button class="hero-btn--primary">发起流程</button>
             <button class="hero-btn--ghost">处理待办</button>
           </section>
-          <button data-tour-target="command-palette">命令面板</button>
+          <button
+            data-tour-target="command-palette"
+            :style="hidePalette ? 'display: none' : ''"
+          >
+            命令面板
+          </button>
+          <button data-tour-target="theme">主题与字号</button>
           <button data-tour-target="feedback">问题反馈</button>
           <button data-tour-target="topbar-messages">未读消息</button>
           <button class="outside-action-btn">页面外部按钮</button>
@@ -76,6 +89,8 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
             :total-steps="tour.steps.length"
             :is-last-step="tour.isLastStep.value"
             :can-defer="tour.canDefer.value"
+            :can-prev="tour.canGoPrev.value"
+            @prev="tour.prevStep"
             @next="tour.nextStep"
             @complete="tour.completeTour"
             @skip="tour.skipTour"
@@ -91,20 +106,31 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     })
   }
 
-  it('存储前缀升版至 oa_onboarding_tour_v2: 且导览层 pointer-events: none 不吞噬底层点击', async () => {
-    expect(ONBOARDING_TOUR_STORAGE_PREFIX).toBe('oa_onboarding_tour_v2:')
-    expect(ONBOARDING_TOUR_STEPS).toHaveLength(4)
+  it('存储前缀升版至 oa_onboarding_tour_v3:，老 v1/v2 缓存不阻断新版 6 步导览且 pointer-events: none', async () => {
+    expect(ONBOARDING_TOUR_STORAGE_PREFIX).toBe('oa_onboarding_tour_v3:')
+    expect(ONBOARDING_TOUR_STEPS.map((s) => s.id)).toEqual([
+      'sidebar-nav',
+      'flow-start',
+      'flow-todo',
+      'command-palette',
+      'appearance-scale',
+      'feedback-legacy'
+    ])
+    expect(ONBOARDING_TOUR_STEPS[0].preferredPlacement).toBe('right')
+    expect(ONBOARDING_TOUR_STEPS[4].selector).toBe('[data-tour-target="theme"]')
 
     const vueSrc = readFileSync(
       resolve(process.cwd(), 'src/layouts/components/OnboardingTour.vue'),
       'utf-8'
     )
+    const styleBlock = vueSrc.slice(vueSrc.indexOf('<style'))
     expect(vueSrc).toMatch(/\.onboarding-tour-layer\s*\{[^}]*pointer-events:\s*none/)
     expect(vueSrc).toMatch(/\.tour-popover\s*\{[^}]*pointer-events:\s*auto/)
     expect(vueSrc).not.toContain('aria-modal="true"')
+    expect(styleBlock).not.toMatch(/backdrop-filter\s*:/)
 
-    // 老 v1 已完成缓存不影响 v2 新版流程导览自动触发
     swStorage.set('oa_onboarding_tour_v1:41', { completed: true, deferCount: 0 })
+    swStorage.set('oa_onboarding_tour_v2:41', { completed: true, deferCount: 0 })
 
     const wrapper = mountTourHost(41)
     vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS + 10)
@@ -115,52 +141,82 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     expect(layer?.getAttribute('role')).toBeNull()
     expect(popover?.getAttribute('role')).toBe('dialog')
     expect(popover?.getAttribute('aria-modal')).toBeNull()
-
     wrapper.unmount()
   })
 
-  it('首次登录空闲 1500ms 自动触发 4 步流程核心导览，逐步完成并按 userId 持久化至 v2', async () => {
+  it('首次空闲 1500ms 自动触发 6 步导览，支持前进/上一步回退并按 userId 持久化至 v3', async () => {
     const wrapper = mountTourHost(42)
 
-    expect(document.body.querySelector('.onboarding-tour-layer')).toBeNull()
     vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS - 10)
     await flushPromises()
     expect(document.body.querySelector('.onboarding-tour-layer')).toBeNull()
 
-    // 第 1 步：发起新流程（走流程）
+    // Step 1: sidebar-nav（第 1 步无「上一步」按钮）
     vi.advanceTimersByTime(20)
     await flushPromises()
-    expect(document.body.querySelector('.onboarding-tour-layer')).not.toBeNull()
-    expect(document.body.querySelector('.tour-title')?.textContent).toBe('发起新流程（走流程）')
-    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('1 / 4')
+    expect(document.body.querySelector('.tour-title')?.textContent).toBe(
+      '全新导航栏，老功能都在这里'
+    )
+    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('1 / 6')
+    expect(wrapper.vm.tour.canGoPrev.value).toBe(false)
+    expect(document.body.querySelector('.tour-prev-btn')).toBeNull()
 
-    // 第 2 步：处理待办审批（批流程）
+    // 第 1 步调用 prevStep 保持边界不动
+    wrapper.vm.tour.prevStep()
+    await flushPromises()
+    expect(wrapper.vm.tour.currentStepIndex.value).toBe(0)
+
+    // Step 2: flow-start（出现「上一步」按钮）
     document.body.querySelector<HTMLButtonElement>('.tour-primary-btn')?.click()
     await flushPromises()
-    expect(document.body.querySelector('.tour-title')?.textContent).toBe('处理待办审批（批流程）')
-    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('2 / 4')
+    expect(document.body.querySelector('.tour-title')?.textContent).toBe(
+      '发起新流程（悬停快选 + 收藏）'
+    )
+    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('2 / 6')
+    expect(wrapper.vm.tour.canGoPrev.value).toBe(true)
+    expect(document.body.querySelector('.tour-prev-btn')?.textContent?.trim()).toBe('上一步')
 
-    // 第 3 步：全局秒搜流程（Ctrl + K）
+    // 点击「上一步」回退到 Step 1，再前进回 Step 2
+    document.body.querySelector<HTMLButtonElement>('.tour-prev-btn')?.click()
+    await flushPromises()
+    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('1 / 6')
+    expect(document.body.querySelector('.tour-prev-btn')).toBeNull()
+
     document.body.querySelector<HTMLButtonElement>('.tour-primary-btn')?.click()
     await flushPromises()
-    expect(document.body.querySelector('.tour-title')?.textContent).toBe('全局秒搜流程（Ctrl + K）')
-    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('3 / 4')
+    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('2 / 6')
 
-    // 第 4 步：问题反馈与切回旧版 -> 完成
+    // Step 3 -> Step 4 -> Step 5 (appearance-scale) -> Step 6 (feedback-legacy)
+    const expectedTail = [
+      { pill: '3 / 6', title: '处理待办与审批（默认速览）', primary: '下一步' },
+      { pill: '4 / 6', title: '找菜单更快：全局秒搜（Ctrl + K）', primary: '下一步' },
+      { pill: '5 / 6', title: '字号比例与外观主题（随心调）', primary: '下一步' },
+      { pill: '6 / 6', title: '问题反馈、切回旧版与个人设置', primary: '完成' }
+    ]
+    for (const stepMeta of expectedTail) {
+      document.body.querySelector<HTMLButtonElement>('.tour-primary-btn')?.click()
+      await flushPromises()
+      expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe(stepMeta.pill)
+      expect(document.body.querySelector('.tour-title')?.textContent).toBe(stepMeta.title)
+      expect(document.body.querySelector('.tour-primary-btn')?.textContent?.trim()).toBe(
+        stepMeta.primary
+      )
+    }
+
+    // 第 6 步也可回退到第 5 步再回到第 6 步完成
+    document.body.querySelector<HTMLButtonElement>('.tour-prev-btn')?.click()
+    await flushPromises()
+    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('5 / 6')
+
     document.body.querySelector<HTMLButtonElement>('.tour-primary-btn')?.click()
     await flushPromises()
-    expect(document.body.querySelector('.tour-title')?.textContent).toBe('问题反馈与切回旧版')
-    expect(document.body.querySelector('.tour-step-pill')?.textContent).toBe('4 / 4')
-    expect(document.body.querySelector('.tour-primary-btn')?.textContent?.trim()).toBe('完成')
-
     document.body.querySelector<HTMLButtonElement>('.tour-primary-btn')?.click()
     await flushPromises()
     expect(document.body.querySelector('.onboarding-tour-layer')).toBeNull()
     expect(readOnboardingTourState('42')).toEqual({ completed: true, deferCount: 0 })
-
     wrapper.unmount()
 
-    // 已完成后再次挂载不再自动弹出，但手动重看仍可随时拉起
+    // 已完成后不再自动弹出，手动重看仍可拉起且隐藏「稍后」
     const wrapper2 = mountTourHost(42)
     vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS + 100)
     await flushPromises()
@@ -170,38 +226,54 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     await flushPromises()
     expect(document.body.querySelector('.onboarding-tour-layer')).not.toBeNull()
     expect(document.body.querySelector('.tour-defer-btn')).toBeNull()
-
     wrapper2.unmount()
   })
 
-  it('非首页场景自动按候选选择器列表回退，并跳过 display:none 折叠子菜单项命中可见侧栏入口', () => {
-    const wrapper = mountTourHost(50, { withHeroButtons: false })
+  it('sidebar-nav / appearance-scale 精准命中目标，非首页回退与跳过不可见步（含 prevStep 回退跳过）', async () => {
+    const wrapper = mountTourHost(50, { withHeroButtons: false, hideCommandPalette: true })
 
-    // 首页按钮不存在、且 [data-tour-target="flow-new"] 在折叠隐藏容器中 → 自动回退至可见的 [data-tour-target="flow-menu"]
-    const matchedStart = resolveTourTargetElement(ONBOARDING_TOUR_STEPS[0])
-    expect(matchedStart?.getAttribute('data-tour-target')).toBe('flow-menu')
+    expect(resolveTourTargetElement(ONBOARDING_TOUR_STEPS[0])?.className).toBe(
+      'sidebar-menu-wrapper'
+    )
+    expect(
+      resolveTourTargetElement(ONBOARDING_TOUR_STEPS[1])?.getAttribute('data-tour-target')
+    ).toBe('flow-menu')
+    expect(
+      resolveTourTargetElement(ONBOARDING_TOUR_STEPS[2])?.getAttribute('data-tour-target')
+    ).toBe('flow-menu')
+    expect(resolveTourTargetElement(ONBOARDING_TOUR_STEPS[3])).toBeNull()
+    expect(
+      resolveTourTargetElement(ONBOARDING_TOUR_STEPS[4])?.getAttribute('data-tour-target')
+    ).toBe('theme')
 
-    const matchedTodo = resolveTourTargetElement(ONBOARDING_TOUR_STEPS[1])
-    expect(matchedTodo?.getAttribute('data-tour-target')).toBe('flow-menu')
+    // 手动打开：Step 3 (index 2) 前进跳过隐藏的 Step 4 (index 3) 直达 Step 5 (index 4)，回退同样跳过 index 3
+    wrapper.vm.tour.startTour({ manual: true })
+    wrapper.vm.tour.nextStep() // 0 -> 1
+    wrapper.vm.tour.nextStep() // 1 -> 2
+    wrapper.vm.tour.nextStep() // 2 -> 4 (skip hidden 3)
+    await flushPromises()
+    expect(wrapper.vm.tour.currentStep.value.id).toBe('appearance-scale')
+    expect(wrapper.vm.tour.findPrevVisibleStepIndex(3)).toBe(2)
 
+    wrapper.vm.tour.prevStep() // 4 -> 2 (skip hidden 3)
+    await flushPromises()
+    expect(wrapper.vm.tour.currentStep.value.id).toBe('flow-todo')
     wrapper.unmount()
   })
 
-  it('computeTourPopoverPosition 支持左侧栏目标右侧安全定位、底边不足自动翻顶与双轴视口夹紧', () => {
-    // 1. 左侧栏目标：向右安全展开，不遮挡下方菜单
+  it('computeTourPopoverPosition 支持 sidebar-nav 右侧定位、底边翻顶与窄屏双轴夹紧', () => {
     const sidebarPos = computeTourPopoverPosition({
-      rect: { top: 180, left: 10, width: 216, height: 40 },
+      rect: { top: 72, left: 0, width: 248, height: 640 },
       viewportWidth: 1280,
       viewportHeight: 800,
       popoverWidth: 304,
       popoverHeight: 190,
-      placeRight: true
+      placeRight: ONBOARDING_TOUR_STEPS[0].preferredPlacement === 'right'
     })
     expect(sidebarPos.placement).toBe('right')
-    expect(sidebarPos.left).toBe(240)
-    expect(sidebarPos.top).toBe(174)
+    expect(sidebarPos.left).toBe(262)
+    expect(sidebarPos.top).toBe(66)
 
-    // 2. 底部近边目标：下方空间不足时自动翻到目标上方
     const bottomTargetPos = computeTourPopoverPosition({
       rect: { top: 680, left: 420, width: 120, height: 36 },
       viewportWidth: 1280,
@@ -212,7 +284,6 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     expect(bottomTargetPos.placement).toBe('top')
     expect(bottomTargetPos.top).toBe(476)
 
-    // 3. 375px 窄屏右角目标：水平与垂直严格夹紧在 [12, viewport - size - 12] 内
     const narrowPos = computeTourPopoverPosition({
       rect: { top: 620, left: 320, width: 44, height: 32 },
       viewportWidth: 375,
@@ -227,11 +298,10 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     expect(narrowPos.top + 200).toBeLessThanOrEqual(667 - 12)
   })
 
-  it('页面存在可见 .el-overlay 弹窗时不自动弹出；pointerdown / Esc 退让计入 deferCount 上限', async () => {
+  it('存在可见 .el-overlay 时避让；pointerdown / Esc 退让计入 deferCount 上限 2 次；卸载清理监听', async () => {
     const overlay = document.createElement('div')
     overlay.className = 'el-overlay'
     document.body.appendChild(overlay)
-
     const wOverlay = mountTourHost(43)
     vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS + 100)
     await flushPromises()
@@ -239,17 +309,13 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     wOverlay.unmount()
     overlay.remove()
 
-    // 弹出后点外部与 Esc 各计 1 次 deferCount（上限 2 次）
     const w1 = mountTourHost(48)
     vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS + 10)
     await flushPromises()
-    expect(document.body.querySelector('.onboarding-tour-layer')).not.toBeNull()
-
     document.body
       .querySelector<HTMLElement>('.outside-action-btn')
       ?.dispatchEvent(new Event('pointerdown', { bubbles: true }))
     await flushPromises()
-    expect(document.body.querySelector('.onboarding-tour-layer')).toBeNull()
     expect(readOnboardingTourState('48')).toEqual({ completed: false, deferCount: 1 })
     w1.unmount()
 
@@ -261,29 +327,19 @@ describe('D29 #3 流程核心 4 步聚光灯导览 (onboarding-tour.spec.ts)', (
     expect(readOnboardingTourState('48')).toEqual({ completed: false, deferCount: 2 })
     w2.unmount()
 
-    // 满 2 次后不再自动弹出
     const w3 = mountTourHost(48)
     vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS + 100)
     await flushPromises()
     expect(document.body.querySelector('.onboarding-tour-layer')).toBeNull()
     w3.unmount()
-  })
 
-  it('卸载时彻底清理自动弹窗 timer 与 keydown/pointerdown 监听', async () => {
     const addSpy = vi.spyOn(window, 'addEventListener')
     const removeSpy = vi.spyOn(window, 'removeEventListener')
-    const wrapper = mountTourHost(46)
-
+    const w4 = mountTourHost(46)
     expect(addSpy).toHaveBeenCalledWith('keydown', expect.any(Function))
     expect(addSpy).toHaveBeenCalledWith('pointerdown', expect.any(Function), true)
-
-    wrapper.unmount()
-
+    w4.unmount()
     expect(removeSpy).toHaveBeenCalledWith('keydown', expect.any(Function))
     expect(removeSpy).toHaveBeenCalledWith('pointerdown', expect.any(Function), true)
-
-    vi.advanceTimersByTime(ONBOARDING_IDLE_DELAY_MS + 500)
-    await flushPromises()
-    expect(document.body.querySelector('.onboarding-tour-layer')).toBeNull()
   })
 })

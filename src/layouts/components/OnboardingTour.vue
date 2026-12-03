@@ -52,13 +52,23 @@
                 跳过
               </button>
             </div>
-            <button
-              type="button"
-              class="tour-primary-btn"
-              @click="props.isLastStep ? emit('complete') : emit('next')"
-            >
-              {{ props.isLastStep ? '完成' : '下一步' }}
-            </button>
+            <div class="tour-actions-right">
+              <button
+                v-if="props.canPrev"
+                type="button"
+                class="tour-secondary-btn tour-prev-btn"
+                @click="emit('prev')"
+              >
+                上一步
+              </button>
+              <button
+                type="button"
+                class="tour-primary-btn"
+                @click="props.isLastStep ? emit('complete') : emit('next')"
+              >
+                {{ props.isLastStep ? '完成' : '下一步' }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -68,9 +78,9 @@
 
 <script setup lang="ts">
 /**
- * 流程核心 4 步聚光灯导览视图组件（T-0103 / D29 #3）
+ * 全新页面 6 步聚光灯导览视图组件（T-0121）
  * - 纯色遮罩（var(--dialog-backdrop)）+ 10px 圆角聚光灯切口，零 backdrop-filter、零硬编码色；
- * - 支持候选选择器回退定位、左侧栏目标右侧安全展开与水平/垂直双轴视口边界防溢出夹紧；
+ * - 支持候选选择器回退定位、左侧栏目标右侧安全展开、上一步回退与水平/垂直双轴视口边界防溢出夹紧；
  * - 监听窗口缩放与滚动自动重新贴合目标元素，卸载彻底清理监听。
  */
 
@@ -86,16 +96,23 @@ import {
 
 const SPOTLIGHT_PADDING = 4
 
-const props = defineProps<{
-  visible: boolean
-  step: OnboardingTourStep
-  stepIndex: number
-  totalSteps: number
-  isLastStep: boolean
-  canDefer: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    visible: boolean
+    step: OnboardingTourStep
+    stepIndex: number
+    totalSteps: number
+    isLastStep: boolean
+    canDefer: boolean
+    canPrev?: boolean
+  }>(),
+  {
+    canPrev: false
+  }
+)
 
 const emit = defineEmits<{
+  (e: 'prev'): void
   (e: 'next'): void
   (e: 'complete'): void
   (e: 'skip'): void
@@ -304,6 +321,12 @@ onUnmounted(() => {
   gap: 6px;
 }
 
+.tour-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .tour-text-btn {
   border: none;
   background: transparent;
@@ -316,6 +339,32 @@ onUnmounted(() => {
   &:hover {
     color: var(--text);
     background: var(--surface-2);
+  }
+}
+
+.tour-secondary-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg-overlay);
+  color: var(--text-2);
+  font-size: var(--font-size-caption);
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-press) var(--ease-out);
+
+  &:hover {
+    background: var(--surface-2);
+    border-color: var(--blue-light-5);
+    color: var(--text);
+  }
+
+  &:active {
+    transform: scale(0.98);
   }
 }
 

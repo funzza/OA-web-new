@@ -8,6 +8,7 @@ import {
   formatWaitDuration,
   getTimeGreeting,
   parseMonthDayParts,
+  resolveDailyWarmCopy,
   resolvePriorityLevel,
   resolveTaskCategoryTone
 } from '@/modules/home/composables/homePresentation'
@@ -131,8 +132,9 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
         entShortName: '宏发路桥'
       }
 
+      const now = new Date(2026, 9, 10, 10, 0)
       const wrapper = mount(HomeHeroBanner, {
-        props: { waitDealCount: 7 },
+        props: { waitDealCount: 7, now },
         global: { stubs: commonStubs }
       })
 
@@ -142,7 +144,7 @@ describe('首页工作台旗舰门面重设计 (home-flagship.spec.ts)', () => {
       expect(wrapper.text()).toContain('踔厉奋发')
       expect(wrapper.text()).not.toContain('笃行实干')
       expect(wrapper.text()).toContain('张建国')
-      expect(wrapper.text()).toContain('有 7 项待办等您处理')
+      expect(wrapper.find('.hero-summary').text()).toBe(resolveDailyWarmCopy(now))
       expect(wrapper.find('.hero-badge').text()).toBe('7')
 
       await wrapper.find('.hero-btn--primary').trigger('click')

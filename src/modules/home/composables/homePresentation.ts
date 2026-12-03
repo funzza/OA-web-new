@@ -5,10 +5,11 @@
 
 import { onBeforeUnmount, ref, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter, Ref } from 'vue'
+import { resolveDailyWarmCopy } from './homeWarmCopy'
 import { resolveHeroCareCapsule } from './solarTerms2026To2030'
 import { formatLocalDate, toSafeNumber } from './usePortalHome'
 
-export { resolveHeroCareCapsule }
+export { resolveDailyWarmCopy, resolveHeroCareCapsule }
 
 const WEEKDAY_CHARS = ['日', '一', '二', '三', '四', '五', '六'] as const
 

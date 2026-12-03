@@ -173,7 +173,7 @@
       @select="executePaletteItem"
     />
 
-    <!-- 流程核心 4 步聚光灯导览 -->
+    <!-- 全新页面 6 步聚光灯导览 -->
     <OnboardingTour
       :visible="tourVisible"
       :step="tourStep"
@@ -181,6 +181,8 @@
       :total-steps="tourSteps.length"
       :is-last-step="tourIsLastStep"
       :can-defer="tourCanDefer"
+      :can-prev="tourCanGoPrev"
+      @prev="prevTourStep"
       @next="nextTourStep"
       @complete="completeTour"
       @skip="skipTour"
@@ -244,9 +246,11 @@ const {
   visible: tourVisible,
   currentStepIndex: tourStepIndex,
   currentStep: tourStep,
+  canGoPrev: tourCanGoPrev,
   isLastStep: tourIsLastStep,
   canDefer: tourCanDefer,
   startTour,
+  prevStep: prevTourStep,
   nextStep: nextTourStep,
   completeTour,
   skipTour,

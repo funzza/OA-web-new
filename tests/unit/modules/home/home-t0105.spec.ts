@@ -9,8 +9,16 @@ import HomeQuickEntries from '@/modules/home/components/HomeQuickEntries.vue'
 import {
   formatGreetingLine,
   formatWaitDealSummary,
+  resolveDailyWarmCopy,
   resolveHeroCareCapsule
 } from '@/modules/home/composables/homePresentation'
+import {
+  buildWarmCopyPool,
+  resolveSeason,
+  resolveWarmTimeSlot,
+  type WarmSeason,
+  type WarmTimeSlot
+} from '@/modules/home/composables/homeWarmCopy'
 import { SOLAR_TERMS_2026_2030 } from '@/modules/home/composables/solarTerms2026To2030'
 import { resolveHomeFavoriteFlows } from '@/modules/home/composables/useHomeFavoriteFlows'
 import { useAuthStore } from '@/stores/auth'
@@ -69,7 +77,86 @@ describe('首页 D28 施工节气关怀、双色调蓝条与我的常用 (home-t
     expect(formatWaitDealSummary(6)).toBe('有 6 项待办等您处理')
   })
 
-  it('HomeHeroBanner 按主题切换离线双色调蓝条图并展示节气胶囊与竖排口号', async () => {
+  it('T-0121 时段×季节暖心话严格分季防错配、11点档隔天偶遇吃什么且同日同时段稳定', () => {
+    // 1. 公历月份严格映射四季
+    for (const m of [11, 12, 1, 2]) expect(resolveSeason(m)).toBe('winter')
+    for (const m of [3, 4, 5]) expect(resolveSeason(m)).toBe('spring')
+    for (const m of [6, 7, 8]) expect(resolveSeason(m)).toBe('summer')
+    for (const m of [9, 10]) expect(resolveSeason(m)).toBe('autumn')
+
+    // 2. 7 个精准时段边界核验
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 4, 59))).toBe('lateNight')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 5, 0))).toBe('earlyMorning')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 8, 59))).toBe('earlyMorning')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 9, 0))).toBe('morning')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 10, 59))).toBe('morning')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 11, 0))).toBe('preLunch')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 11, 59))).toBe('preLunch')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 12, 0))).toBe('noon')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 13, 29))).toBe('noon')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 13, 30))).toBe('afternoon')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 17, 59))).toBe('afternoon')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 18, 0))).toBe('evening')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 22, 59))).toBe('evening')
+    expect(resolveWarmTimeSlot(new Date(2026, 6, 10, 23, 0))).toBe('lateNight')
+
+    // 3. 严格季节隔离：冬无防暑/炎热/凉白开，夏无添衣/保暖/防寒，全池零 emoji
+    const allSlots: WarmTimeSlot[] = [
+      'earlyMorning',
+      'morning',
+      'preLunch',
+      'noon',
+      'afternoon',
+      'evening',
+      'lateNight'
+    ]
+    const allSeasons: WarmSeason[] = ['spring', 'summer', 'autumn', 'winter']
+    const emojiPattern = /\p{Extended_Pictographic}/u
+    for (const slot of allSlots) {
+      for (const season of allSeasons) {
+        const pool = buildWarmCopyPool(slot, season)
+        for (const text of pool) {
+          expect(emojiPattern.test(text)).toBe(false)
+          if (season === 'winter') {
+            expect(text).not.toMatch(/防暑|炎热|盛夏|高温|凉白开/)
+          }
+          if (season === 'summer') {
+            expect(text).not.toMatch(/添衣|保暖|冬日|寒凉|防寒|外套/)
+          }
+        }
+      }
+    }
+
+    // 4. 11:00–11:59 池含 2 句吃什么但非天天必出；12:00 后绝不问「打算吃什么」
+    const preLunchPool = buildWarmCopyPool('preLunch', 'summer')
+    expect(preLunchPool).toHaveLength(5)
+    expect(preLunchPool.filter((line) => line.includes('吃点什么'))).toHaveLength(2)
+
+    const fiveDaysPreLunch = [1, 2, 3, 4, 5].map((day) =>
+      resolveDailyWarmCopy(new Date(2026, 6, day, 11, 25))
+    )
+    const eatTopicCount = fiveDaysPreLunch.filter((line) => line.includes('吃点什么')).length
+    expect(eatTopicCount).toBe(2)
+
+    const afterNoonSlots: WarmTimeSlot[] = ['noon', 'afternoon', 'evening', 'lateNight']
+    for (const slot of afterNoonSlots) {
+      for (const season of allSeasons) {
+        for (const text of buildWarmCopyPool(slot, season)) {
+          expect(text).not.toContain('打算吃什么')
+          expect(text).not.toContain('吃点什么')
+        }
+      }
+    }
+
+    // 5. 同日同时段确定性稳定，跨日自然轮换
+    const morningA = resolveDailyWarmCopy(new Date(2026, 0, 15, 9, 10))
+    const morningB = resolveDailyWarmCopy(new Date(2026, 0, 15, 10, 45))
+    const nextDayMorning = resolveDailyWarmCopy(new Date(2026, 0, 16, 9, 10))
+    expect(morningA).toBe(morningB)
+    expect(nextDayMorning).not.toBe(morningA)
+  })
+
+  it('HomeHeroBanner 展示日常暖心话且按钮保留真实待办数，按主题切换双色调图与节气胶囊', async () => {
     const authStore = useAuthStore()
     const settingStore = useSettingStore()
     authStore.userInfo = {
@@ -79,17 +166,25 @@ describe('首页 D28 施工节气关怀、双色调蓝条与我的常用 (home-t
       entShortName: '宏发路桥'
     }
 
+    const sampleNow = new Date(2026, 6, 23, 10, 0)
     const wrapper = mount(HomeHeroBanner, {
       props: {
-        waitDealCount: 0,
-        now: new Date(2026, 6, 23, 10, 0)
+        waitDealCount: 7,
+        now: sampleNow
       }
     })
 
     expect(wrapper.find('.hero-backdrop-img').attributes('src')).toContain('hero-dongpo-light')
-    expect(wrapper.text()).toContain('待办已清零，辛苦了')
+    expect(wrapper.find('.hero-summary').text()).toBe(resolveDailyWarmCopy(sampleNow))
+    expect(wrapper.text()).not.toContain('待办已清零，辛苦了')
+    expect(wrapper.text()).not.toContain('有 7 项待办等您处理')
+    expect(wrapper.find('.hero-btn--ghost .hero-badge').text()).toBe('7')
     expect(wrapper.find('.hero-care-pill').text()).toContain('大暑')
     expect(wrapper.find('.hero-vertical-slogan').text()).toContain('取精用宏')
+
+    await wrapper.setProps({ waitDealCount: 0 })
+    expect(wrapper.find('.hero-btn--ghost .hero-badge').text()).toBe('0')
+    expect(wrapper.text()).not.toContain('待办已清零，辛苦了')
 
     settingStore.setTheme(DARK_THEME)
     await flushPromises()

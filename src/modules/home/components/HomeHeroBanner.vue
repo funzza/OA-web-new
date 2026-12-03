@@ -24,7 +24,7 @@
       <h1 class="hero-greeting">{{ greetingLine }}</h1>
 
       <div class="hero-subrow">
-        <p class="hero-summary">{{ waitSummaryText }}</p>
+        <p class="hero-summary">{{ warmCopyText }}</p>
         <span v-if="careCapsuleText" class="hero-care-pill">{{ careCapsuleText }}</span>
       </div>
 
@@ -69,7 +69,7 @@ import { useSettingStore } from '@/stores/setting'
 import {
   formatGreetingLine,
   formatHeroDate,
-  formatWaitDealSummary,
+  resolveDailyWarmCopy,
   resolveHeroCareCapsule
 } from '../composables/homePresentation'
 
@@ -96,7 +96,7 @@ const entLabel = computed(
 const greetingLine = computed(() =>
   formatGreetingLine(authStore.userInfo?.userName, currentNow.value)
 )
-const waitSummaryText = computed(() => formatWaitDealSummary(props.waitDealCount))
+const warmCopyText = computed(() => resolveDailyWarmCopy(currentNow.value))
 const careCapsuleText = computed(() => resolveHeroCareCapsule(currentNow.value))
 const heroArtworkUrl = computed(() =>
   settingStore.isDark ? heroDongpoDarkUrl : heroDongpoLightUrl

@@ -1,176 +1,46 @@
 /**
- * 流程核心 4 步聚光灯导览 Composable（D29 #3，存储前缀升版至 v2）
- * - 围绕员工高频日常「走流程、批流程」重构 4 步：
- *   1. 发起新流程（走流程） → 2. 处理待办审批（批流程） → 3. 全局秒搜流程（Ctrl + K） → 4. 问题反馈与切回旧版；
- * - 每步支持候选选择器列表按序回退匹配第一个可见元素，兼容工作台首页、流程内页与折叠侧栏；
+ * 全新页面 6 步聚光灯导览 Composable（T-0121，存储前缀升版至 v3）
+ * - 步骤配置与纯定位/DOM 可见性工具拆至 onboardingTourSteps.ts 并由本模块统一 re-export；
  * - 首次登录空闲 1500ms 自动触发；已有可见弹窗（.el-overlay）时不弹出；用户开始键盘/指针交互立即让路；
- * - 提供「稍后」（最多出现 2 次）与「完成 / 跳过」，状态经 swStorage 按 userId 持久化；
+ * - 支持「上一步」「下一步 / 完成」「稍后（最多 2 次）」「跳过」，状态经 swStorage 按 userId 持久化；
  * - 头像菜单「新版导览」可随时重看；卸载彻底清理 timer 与事件监听。
  */
 
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
+import {
+  hasVisibleModalOverlay,
+  ONBOARDING_IDLE_DELAY_MS,
+  ONBOARDING_MAX_DEFER_COUNT,
+  ONBOARDING_TOUR_STEPS,
+  ONBOARDING_TOUR_STORAGE_PREFIX,
+  resolveTourTargetElement,
+  type OnboardingTourStep,
+  type OnboardingTourStoredState
+} from './onboardingTourSteps'
 
-export type OnboardingTourStepId =
-  'flow-start' | 'flow-todo' | 'command-palette' | 'feedback-legacy'
-
-export type OnboardingTourPlacement = 'bottom' | 'right'
-
-export interface OnboardingTourStep {
-  readonly id: OnboardingTourStepId
-  /** 主选择器（等价于 selectors[0]） */
-  readonly selector: string
-  /** 候选选择器列表：按序回退匹配第一个可见元素 */
-  readonly selectors: readonly string[]
-  /** 期望弹出方向：侧栏目标默认右侧展开，顶栏/主体目标默认下方展开 */
-  readonly preferredPlacement?: OnboardingTourPlacement
-  readonly title: string
-  readonly description: string
-}
-
-export interface OnboardingTourStoredState {
-  completed: boolean
-  deferCount: number
-}
-
-export interface TourTargetRect {
-  top: number
-  left: number
-  width: number
-  height: number
-}
-
-export interface TourPopoverPositionParams {
-  rect: TourTargetRect | null
-  viewportWidth: number
-  viewportHeight: number
-  popoverWidth?: number
-  popoverHeight?: number
-  placeRight?: boolean
-}
-
-export interface TourPopoverPosition {
-  top: number
-  left: number
-  placement: 'center' | 'right' | 'bottom' | 'top'
-}
-
-export const ONBOARDING_TOUR_STORAGE_PREFIX = 'oa_onboarding_tour_v2:'
-export const ONBOARDING_IDLE_DELAY_MS = 1500
-export const ONBOARDING_MAX_DEFER_COUNT = 2
-export const TOUR_POPOVER_WIDTH = 304
-export const TOUR_ESTIMATED_POPOVER_HEIGHT = 192
-export const TOUR_VIEWPORT_PADDING = 12
-export const TOUR_POPOVER_GAP = 14
-
-export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
-  {
-    id: 'flow-start',
-    selector: '.home-hero-banner .hero-btn--primary',
-    selectors: [
-      '.home-hero-banner .hero-btn--primary',
-      '[data-tour-target="flow-new"]',
-      '[data-tour-target="flow-menu"]'
-    ],
-    preferredPlacement: 'bottom',
-    title: '发起新流程（走流程）',
-    description:
-      '点击「发起流程」进入新建流程大厅，悬停左侧分类即可速览并一键发起，常办表单可标星收藏到「我的常用」。'
-  },
-  {
-    id: 'flow-todo',
-    selector: '.home-hero-banner .hero-btn--ghost',
-    selectors: [
-      '.home-hero-banner .hero-btn--ghost',
-      '[data-tour-target="flow-waitdeal"]',
-      '[data-tour-target="flow-menu"]',
-      '[data-tour-target="topbar-messages"]'
-    ],
-    preferredPlacement: 'bottom',
-    title: '处理待办审批（批流程）',
-    description:
-      '待您审批的流程集中在此办理，打开审批单默认进入紧凑「速览模式」，右侧还能直接查看完整审批日志。'
-  },
-  {
-    id: 'command-palette',
-    selector: '[data-tour-target="command-palette"]',
-    selectors: ['[data-tour-target="command-palette"]'],
-    preferredPlacement: 'bottom',
-    title: '全局秒搜流程（Ctrl + K）',
-    description:
-      '随时按 Ctrl+K 或点此搜索框，输入“请假、报销、用章”等关键词，即可一键直达对应流程发起。'
-  },
-  {
-    id: 'feedback-legacy',
-    selector: '[data-tour-target="feedback"]',
-    selectors: ['[data-tour-target="feedback"]', '[data-tour-target="return-legacy"]'],
-    preferredPlacement: 'bottom',
-    title: '问题反馈与切回旧版',
-    description:
-      '遇到异常或建议可点此一键反馈（自动附带脱敏现场），灰度期也可在顶栏或头像菜单随时切回旧版。'
-  }
-] as const
-
-function clampValue(value: number, min: number, max: number): number {
-  if (max < min) return min
-  return Math.min(Math.max(value, min), max)
-}
-
-/**
- * 计算导览气泡安全坐标（支持左侧栏目标右侧安全定位、底边不足自动翻顶、水平+垂直双轴视口夹紧）
- */
-export function computeTourPopoverPosition(params: TourPopoverPositionParams): TourPopoverPosition {
-  const { rect, viewportWidth, viewportHeight, placeRight = false } = params
-  const effectiveWidth = Math.min(
-    params.popoverWidth ?? TOUR_POPOVER_WIDTH,
-    Math.max(200, viewportWidth - TOUR_VIEWPORT_PADDING * 2)
-  )
-  const effectiveHeight = Math.max(120, params.popoverHeight ?? TOUR_ESTIMATED_POPOVER_HEIGHT)
-  const maxLeft = Math.max(
-    TOUR_VIEWPORT_PADDING,
-    viewportWidth - effectiveWidth - TOUR_VIEWPORT_PADDING
-  )
-  const maxTop = Math.max(
-    TOUR_VIEWPORT_PADDING,
-    viewportHeight - effectiveHeight - TOUR_VIEWPORT_PADDING
-  )
-
-  if (!rect || (rect.width === 0 && rect.height === 0)) {
-    return {
-      top: clampValue(72, TOUR_VIEWPORT_PADDING, maxTop),
-      left: clampValue((viewportWidth - effectiveWidth) / 2, TOUR_VIEWPORT_PADDING, maxLeft),
-      placement: 'center'
-    }
-  }
-
-  // 左侧栏目标优先在右侧展开，避开下方菜单遮挡
-  const rightCandidateLeft = rect.left + rect.width + TOUR_POPOVER_GAP
-  if (placeRight && rightCandidateLeft + effectiveWidth + TOUR_VIEWPORT_PADDING <= viewportWidth) {
-    return {
-      top: clampValue(rect.top - 6, TOUR_VIEWPORT_PADDING, maxTop),
-      left: clampValue(rightCandidateLeft, TOUR_VIEWPORT_PADDING, maxLeft),
-      placement: 'right'
-    }
-  }
-
-  const desiredLeft = rect.left + rect.width / 2 - effectiveWidth / 2
-  const clampedLeft = clampValue(desiredLeft, TOUR_VIEWPORT_PADDING, maxLeft)
-  const belowTop = rect.top + rect.height + TOUR_POPOVER_GAP
-  const aboveTop = rect.top - effectiveHeight - TOUR_POPOVER_GAP
-
-  if (belowTop + effectiveHeight + TOUR_VIEWPORT_PADDING <= viewportHeight) {
-    return { top: belowTop, left: clampedLeft, placement: 'bottom' }
-  }
-  if (aboveTop >= TOUR_VIEWPORT_PADDING) {
-    return { top: aboveTop, left: clampedLeft, placement: 'top' }
-  }
-  return {
-    top: clampValue(belowTop, TOUR_VIEWPORT_PADDING, maxTop),
-    left: clampedLeft,
-    placement: 'bottom'
-  }
-}
+export {
+  computeTourPopoverPosition,
+  hasVisibleModalOverlay,
+  isTourElementVisible,
+  ONBOARDING_IDLE_DELAY_MS,
+  ONBOARDING_MAX_DEFER_COUNT,
+  ONBOARDING_TOUR_STEPS,
+  ONBOARDING_TOUR_STORAGE_PREFIX,
+  resolveTourTargetElement,
+  TOUR_ESTIMATED_POPOVER_HEIGHT,
+  TOUR_POPOVER_GAP,
+  TOUR_POPOVER_WIDTH,
+  TOUR_VIEWPORT_PADDING,
+  type OnboardingTourPlacement,
+  type OnboardingTourStep,
+  type OnboardingTourStepId,
+  type OnboardingTourStoredState,
+  type TourPopoverPosition,
+  type TourPopoverPositionParams,
+  type TourTargetRect
+} from './onboardingTourSteps'
 
 function resolveTourUserKey(
   userInfo: {
@@ -208,56 +78,6 @@ export function writeOnboardingTourState(userKey: string, state: OnboardingTourS
   })
 }
 
-/** 检测页面当前是否存在可见的 Element Plus 弹窗遮罩或命令面板遮罩 */
-export function hasVisibleModalOverlay(): boolean {
-  if (typeof document === 'undefined') return false
-  const overlays = document.querySelectorAll<HTMLElement>('.el-overlay, .command-palette-backdrop')
-  for (const el of overlays) {
-    if (el.hidden || el.getAttribute('aria-hidden') === 'true') continue
-    if (el.style.display === 'none' || el.style.visibility === 'hidden') continue
-    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-      const style = window.getComputedStyle(el)
-      if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
-        continue
-      }
-    }
-    return true
-  }
-  return false
-}
-
-/** 校验目标元素及其祖先链（如折叠的子菜单或关闭态移动端抽屉）是否均可见 */
-export function isTourElementVisible(el: HTMLElement): boolean {
-  let current: HTMLElement | null = el
-  while (current && current !== document.body && current !== document.documentElement) {
-    if (current.hidden || current.getAttribute('aria-hidden') === 'true') return false
-    if (current.style.display === 'none' || current.style.visibility === 'hidden') return false
-    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-      const style = window.getComputedStyle(current)
-      if (style.display === 'none' || style.visibility === 'hidden') return false
-    }
-    current = current.parentElement
-  }
-  return true
-}
-
-/** 按候选选择器顺序回退匹配当前页面第一个可见元素 */
-export function resolveTourTargetElement(
-  step: Pick<OnboardingTourStep, 'selector' | 'selectors'>
-): HTMLElement | null {
-  if (typeof document === 'undefined') return null
-  const candidates = step.selectors.length > 0 ? step.selectors : [step.selector]
-  for (const selector of candidates) {
-    const trimmed = selector.trim()
-    if (!trimmed) continue
-    const el = document.querySelector<HTMLElement>(trimmed)
-    if (el && isTourElementVisible(el)) {
-      return el
-    }
-  }
-  return null
-}
-
 function isTypingKey(event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey) return false
   return event.key.length === 1 || event.key === 'Backspace' || event.key === 'Delete'
@@ -282,13 +102,27 @@ export function useOnboardingTour() {
   })
 
   function findFirstVisibleStepIndex(fromIndex: number = 0): number {
-    for (let i = fromIndex; i < steps.length; i += 1) {
+    for (let i = Math.max(0, fromIndex); i < steps.length; i += 1) {
       if (resolveTourTargetElement(steps[i]) !== null) {
         return i
       }
     }
     return -1
   }
+
+  function findPrevVisibleStepIndex(fromIndex: number): number {
+    for (let i = Math.min(fromIndex, steps.length - 1); i >= 0; i -= 1) {
+      if (resolveTourTargetElement(steps[i]) !== null) {
+        return i
+      }
+    }
+    return -1
+  }
+
+  const canGoPrev = computed<boolean>(() => {
+    if (!visible.value || currentStepIndex.value <= 0) return false
+    return findPrevVisibleStepIndex(currentStepIndex.value - 1) !== -1
+  })
 
   const isLastStep = computed<boolean>(() => {
     if (currentStepIndex.value >= steps.length - 1) return true
@@ -324,6 +158,13 @@ export function useOnboardingTour() {
     currentStepIndex.value = firstIdx
     visible.value = true
     return true
+  }
+
+  function prevStep(): void {
+    const prevIdx = findPrevVisibleStepIndex(currentStepIndex.value - 1)
+    if (prevIdx !== -1) {
+      currentStepIndex.value = prevIdx
+    }
   }
 
   function nextStep(): void {
@@ -432,10 +273,13 @@ export function useOnboardingTour() {
     visible,
     currentStepIndex,
     currentStep,
+    canGoPrev,
     isLastStep,
     canDefer,
     storedState,
+    findPrevVisibleStepIndex,
     startTour,
+    prevStep,
     nextStep,
     completeTour,
     skipTour,
