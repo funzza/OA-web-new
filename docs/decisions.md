@@ -144,6 +144,7 @@
 | D31 | 2026-12-02 | 全站内置自托管华为 `HarmonyOS Sans SC` 分片屏显字体、设「象牙清朗」为默认主题并落盘字体合规声明（`T-0118`） | 批准 `T-0118` 引入自托管 `harmonyos-sans-sc-webfont-splitted@1.1.0`（`400/500/600/700` 四档真字重 328 片本地 `.woff2`、`unicode-range` 按需分片、`font-display: swap`，零外部 CDN），`--font-family-base` 与 `--font-family-num` 统一以 `'HarmonyOS Sans SC'` 领衔；将全站默认主题切换为 `'ivory-blue'`（象牙清朗）并收深暖浅色 `--readonly-label` 至 `#474642`；落盘 `public/fonts/HARMONYOS-SANS-LICENSE.txt` 与个人中心字体许可署名说明 | 已定 | `T-0118` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-02） |
 | D32 | 2026-12-02 | 全站四档无损字号与控件比例自适应体系及默认 `110% 舒适` 档裁定（`T-0119`） | 批准 `T-0119` 落地全站四档纯 CSS 自定义属性无损字号比例自适应体系（`compact` 95% 紧凑、`standard` 100% 标准、默认 `comfortable` 110% 舒适、`large` 120% 大字，严禁 `zoom` 或容器 `transform: scale()`）；`setting.ts` 与 `uiScalePresets.ts` 注册 `DEFAULT_UI_SCALE = 'comfortable'`，以 `swStorage` `'uiScale'` 持久化并写入 `html[data-scale]`；`tokens.scss` 与 `element-theme.scss` 全链路联动 13 项排印/控件/宽度令牌与 9 项 `--el-*` 变量，<=540px 自动收束大字防越界，`print.scss` 打印态锁定紧凑公文字号；打通顶栏、登录页、个人中心、`Ctrl+K` 四处实时切换入口 | 已定 | `T-0119` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-02） |
 | D33 | 2026-12-03 | 宏发路桥品牌 Logo 方案 B 升级（零白框 1:1 矢量高清红标 + 登录页官网同款全称横排，修订 D29 3A，`T-0120`） | 批准 `T-0120` 淘汰 `hongfa-mark.png`（7384B）并新增 1:1 官方几何矢量 `src/assets/brand/hongfa-mark.svg`（`viewBox="0 0 103 55"`、`#C4261D`）；`BrandMark.vue` 彻底去除 `.brand-default-plate` 白色圆角底框与固定内边距改为透明直出（22/28/42px），深色主题通过 `tokens.scss` 新增 `--brand-mark-drop-shadow` 与 `--login-brand-mark-drop-shadow` 仅挂叶子 `<img>` 提供克制微柔影；`LoginPhotoShowcase.vue` 左上角同步落地官网同款横排全称「江西省宏发路桥建筑工程有限公司」+「HONGFA ROAD & BRIDGE · OA 协同办公平台」及 `<=540px` 窄屏收束，保留动态企业 `logoId` 经 `protectedMedia.ts` 渲染与报错回退逻辑 | 已定 | `T-0120` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-03） |
+| D34 | 2026-12-03 | 首页横幅全员「时段 × 季节」日常暖心话与全新页面 6 步首次导览升级（`T-0121`） | 批准 `T-0121` 将首页横幅第 2 行从冗余待办提示切换为面向全员的「时段 × 季节」日常暖心话：新增 `homeWarmCopy.ts`（公历四季严格防跨季错配、7 精准时段池、11:00–11:59 独立 5 句隔天偶遇午饭话题且 12:00 后清零、按 `(dayOfYear + slotPrimeOffset) % pool.length` 确定性轮换，零 emoji 与轻浮词），保留下方 `[处理待办]` 真实徽标与第 3 行节气/节日/周五关怀胶囊；同步将全新页面首次导览升级为 6 步（`sidebar-nav` → `flow-start` → `flow-todo` → `command-palette` → `appearance-scale` → `feedback-legacy`），拆出 `onboardingTourSteps.ts`、存储前缀升版至 `oa_onboarding_tour_v3:`，并补齐 `prevStep` 与 `OnboardingTour.vue`「上一步」描边次按钮（纯令牌、零 `backdrop-filter`） | 已定 | `T-0121` 合入并通过门禁与 `pnpm build:gray` 终验（2026-12-03） |
 
 
 ### D13 绩效模板设计器路线与渲染层归属
@@ -403,5 +404,13 @@
   2. **深色主题微柔影令牌与层叠隔离**：`src/styles/tokens.scss` 在 `:root`（浅色 `none`）、`obsidian-blue` / `obsidian-copper` 公共块与 `dark` 星夜深色块补齐 `--brand-mark-drop-shadow` 与 `--login-brand-mark-drop-shadow`（严禁 `color-mix()`）；`filter` 仅挂载于叶子 `<img>`，严守 `DEF-P3-004` 层叠污染防线。
   3. **登录页官网同款全称横排与窄屏收束**：`src/modules/auth/components/LoginPhotoShowcase.vue` 左上角品牌区落地「江西省宏发路桥建筑工程有限公司」+「HONGFA ROAD & BRIDGE · OA 协同办公平台」官网同款横排布局，并在 `<=540px` 窄屏收束至 `34px / 15px / 10px` 保障 `375px` 视口零横向溢出。
 - 状态：已定（`T-0120` 合入并通过门禁与 `pnpm build:gray` 终验，2026-12-03）
+
+### D34 首页横幅全员「时段 × 季节」日常暖心话与全新页面 6 步首次导览升级（`T-0121`）
+- 日期：2026-12-03
+- 背景/依据：首页横幅第 2 行原展示待办汇总文案与下方 `[处理待办]` 按钮徽标重复，且随 `T-0117`～`T-0120` 落地 7 套主题、四档字号比例、切回旧版与意见反馈等新特性，原有 4 步首次导览已无法完整覆盖全新页面核心能力，批准 `T-0121` 同步完成首页横幅文案重构与 6 步聚光灯导览升级。
+- 决策结论：
+  1. **首页横幅全员「时段 × 季节」日常暖心话**：新增 `src/modules/home/composables/homeWarmCopy.ts` 并由 `homePresentation.ts` 统一 re-export `resolveDailyWarmCopy`（保留 `formatWaitDealSummary`），按公历月份严格映射四季防跨季错配，覆盖 7 精准时段池与 `11:00–11:59` 独立 5 句隔天偶遇午饭话题（`12:00` 后清零），按 `(dayOfYear + slotPrimeOffset) % pool.length` 实现同日同时段稳定轮换；`HomeHeroBanner.vue` 第 2 行切换展示暖心话并完整保留下方 `[处理待办]` 真实待办徽标与第 3 行节气/节日/周五关怀胶囊。
+  2. **全新页面 6 步首次导览升级与「上一步」回退**：将 `src/layouts/composables/onboardingTourSteps.ts` 从 `useOnboardingTour.ts` 拆出并统一 re-export（均 ≤400 有效行），存储前缀升版至 `oa_onboarding_tour_v3:`；升级为 6 步导览（`sidebar-nav` 右侧弹出 → `flow-start` → `flow-todo` → `command-palette` → `appearance-scale` 框住 `[data-tour-target="theme"]` 介绍 95%～120% 四档字号与 7 套主题 → `feedback-legacy`），补齐 `findPrevVisibleStepIndex` / `canGoPrev` / `prevStep` 与 `OnboardingTour.vue`「上一步」描边次按钮（纯令牌、零 `backdrop-filter`）及 `AppTopbar.vue` 透传。
+- 状态：已定（`T-0121` 合入并通过门禁与 `pnpm build:gray` 终验，2026-12-03）
 
 > 规则：① 每条新决策从 D26 起先入汇总表再展开详情；② Owner 拍板后状态改「已定」并补日期；③ 本文档由主控维护。
