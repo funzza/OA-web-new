@@ -32,14 +32,14 @@
     <div class="showcase-scrim-layer showcase-scrim-layer--right" aria-hidden="true" />
     <div class="showcase-scrim-layer showcase-scrim-layer--veil" aria-hidden="true" />
 
-    <!-- 左上角统一红白 BrandMark 品牌组合（单层瓷白托盘承接 1.85:1 真实红标，D29 拍板 3A） -->
+    <!-- 左上角统一 1:1 矢量红标 BrandMark 与官网同款公司全称横排（零白框 · T-0120 方案 B） -->
     <header class="showcase-brand-header">
       <span class="brand-mark-plate">
         <BrandMark size="lg" />
       </span>
       <div class="brand-name-group">
-        <span class="brand-name">宏发路桥</span>
-        <span class="brand-sub">协同办公平台</span>
+        <span class="brand-name">江西省宏发路桥建筑工程有限公司</span>
+        <span class="brand-sub">HONGFA ROAD &amp; BRIDGE · OA 协同办公平台</span>
       </div>
     </header>
 
@@ -198,10 +198,9 @@ function handlePhotoError(): void {
   justify-content: center;
   flex-shrink: 0;
 
-  // BrandMark 内置 .brand-default-plate 已提供 42px 高 1.85:1 单层瓷白托盘，外层仅消除暗边并补强天空背景阴影
-  :deep(.brand-default-plate) {
-    border-color: transparent;
-    box-shadow: var(--shadow-2);
+  // 零白框透明矢量红标在实景照片上使用专属高对比投影，避免天空亮区边缘发虚
+  :deep(.brand-default-mark) {
+    filter: var(--login-brand-mark-drop-shadow);
   }
 }
 
@@ -209,21 +208,23 @@ function handlePhotoError(): void {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .brand-name {
   font-family: var(--font-family-head);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.25;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   color: var(--login-brand-text);
 }
 
 .brand-sub {
-  font-size: 12px;
-  line-height: 1.3;
-  letter-spacing: 0.08em;
+  font-family: var(--font-family-num);
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
   color: var(--login-brand-muted);
 }
 
@@ -323,6 +324,18 @@ function handlePhotoError(): void {
   .login-visual {
     padding: calc(14px + var(--oa-safe-area-top)) calc(18px + var(--oa-safe-area-right)) 18px
       calc(18px + var(--oa-safe-area-left));
+  }
+
+  .brand-mark-plate :deep(.brand-mark--lg .brand-default-mark) {
+    height: 34px;
+  }
+
+  .brand-name {
+    font-size: 15px;
+  }
+
+  .brand-sub {
+    font-size: 10px;
   }
 
   .brand-slogan {

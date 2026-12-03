@@ -80,7 +80,7 @@ describe('AppSidebar 企业 Logo 经受保护媒体 Blob 桥渲染（M1）', () 
     vi.spyOn(sysAuthApi, 'getAvailablePartTimeJobsApi').mockResolvedValue([])
   })
 
-  it('userInfo 为空时 getter 返回空值（不发请求），BrandMark 回退真实红标瓷白托盘', () => {
+  it('userInfo 为空时 getter 返回空值（不发请求），BrandMark 回退 1:1 矢量红标', () => {
     mockProtectedMediaUrl('')
     const wrapper = mount(AppSidebar, {
       global: { plugins: [ElementPlus] }

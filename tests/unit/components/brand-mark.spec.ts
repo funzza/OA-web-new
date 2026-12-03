@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import BrandMark from '@/components/BrandMark.vue'
 
-describe('BrandMark 企业真实红标与尺寸适配 (brand-mark.spec.ts · D29 3A)', () => {
-  it('无 logoUrl 时回退渲染裁切真实红标资产入瓷白托盘，彻底淘汰斜体文字 HF', () => {
+describe('BrandMark 企业 1:1 矢量红标与零白框透明直出 (brand-mark.spec.ts · T-0120 方案 B)', () => {
+  it('无 logoUrl 时回退渲染 1:1 矢量红标（.svg / data:image/svg+xml），零 .brand-letter 与零实心白框', () => {
     const wrapper = mount(BrandMark)
 
     expect(wrapper.find('.brand-letter').exists()).toBe(false)
@@ -12,8 +14,17 @@ describe('BrandMark 企业真实红标与尺寸适配 (brand-mark.spec.ts · D29
 
     const defaultImg = wrapper.find('.brand-default-mark')
     expect(defaultImg.exists()).toBe(true)
-    expect(defaultImg.attributes('src')).toBeTruthy()
+    const src = defaultImg.attributes('src') ?? ''
+    expect(src).toMatch(/(hongfa-mark\.svg|^data:image\/svg\+xml)/)
     expect(wrapper.find('.brand-mark').classes()).toContain('brand-mark--md')
+
+    const sfcSource = readFileSync(resolve(process.cwd(), 'src/components/BrandMark.vue'), 'utf-8')
+    expect(sfcSource).toContain("from '@/assets/brand/hongfa-mark.svg'")
+    expect(sfcSource).not.toMatch(/background\s*:\s*var\(--on-primary\)/)
+    expect(sfcSource).toMatch(/\.brand-default-plate\s*\{[\s\S]*?background\s*:\s*transparent/)
+    expect(sfcSource).toMatch(/\.brand-default-plate\s*\{[\s\S]*?border\s*:\s*0/)
+    expect(sfcSource).toMatch(/\.brand-default-plate\s*\{[\s\S]*?box-shadow\s*:\s*none/)
+    expect(sfcSource).toMatch(/filter\s*:\s*var\(--brand-mark-drop-shadow\)/)
 
     wrapper.unmount()
   })
@@ -26,7 +37,7 @@ describe('BrandMark 企业真实红标与尺寸适配 (brand-mark.spec.ts · D29
     }
   })
 
-  it('传入有效 logoUrl 时渲染企业动态图；加载报错自动回退红标托盘，切换新地址后自动复位重试', async () => {
+  it('传入有效 logoUrl 时渲染企业动态图；加载报错自动回退矢量红标，切换新地址后自动复位重试', async () => {
     const wrapper = mount(BrandMark, {
       props: { logoUrl: 'blob:ent-logo-1', size: 'lg' }
     })

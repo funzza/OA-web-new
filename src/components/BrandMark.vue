@@ -15,11 +15,11 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import hongfaMarkUrl from '@/assets/brand/hongfa-mark.png'
+import hongfaMarkUrl from '@/assets/brand/hongfa-mark.svg'
 
 /**
  * 品牌标识：有企业 Logo 地址且加载正常时展示动态企业图；
- * 无地址或加载失败时回退至裁自官方原图的真实红标（内置圆角瓷白托盘，D29 拍板 3A）
+ * 无地址或加载失败时回退至 1:1 几何矢量红标（零白底托盘，支持浅/深主题透明融合）
  */
 const props = withDefaults(
   defineProps<{
@@ -62,9 +62,11 @@ watch(
   align-items: center;
   justify-content: center;
   max-width: 100%;
-  background: var(--on-primary);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-base);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
   box-sizing: border-box;
   flex-shrink: 0;
 }
@@ -74,6 +76,7 @@ watch(
   width: auto;
   max-width: 100%;
   object-fit: contain;
+  filter: var(--brand-mark-drop-shadow);
 }
 
 .brand-mark--sm {
@@ -82,14 +85,8 @@ watch(
     max-width: 44px;
   }
 
-  .brand-default-plate {
-    height: 28px;
-    padding: 3px 5px;
-    border-radius: 7px;
-  }
-
   .brand-default-mark {
-    height: 20px;
+    height: 22px;
   }
 }
 
@@ -99,14 +96,8 @@ watch(
     max-width: 56px;
   }
 
-  .brand-default-plate {
-    height: 34px;
-    padding: 4px 7px;
-    border-radius: 8px;
-  }
-
   .brand-default-mark {
-    height: 24px;
+    height: 28px;
   }
 }
 
@@ -116,14 +107,8 @@ watch(
     max-width: 80px;
   }
 
-  .brand-default-plate {
-    height: 42px;
-    padding: 5px 10px;
-    border-radius: 10px;
-  }
-
   .brand-default-mark {
-    height: 30px;
+    height: 42px;
   }
 }
 </style>

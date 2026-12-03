@@ -249,6 +249,7 @@
   --nav-sub-text: #6f6e69;
   --nav-sub-text-hover: var(--blue);
   --nav-brand-red: #af3029;
+  --brand-mark-drop-shadow: none;
   --nav-drawer-backdrop: rgba(16, 15, 15, 0.4);
   --nav-logo-bg: linear-gradient(140deg, var(--blue), var(--primary-light-2));
   --nav-logo-shadow: 0 6px 16px -6px rgba(32, 94, 166, 0.45);
@@ -306,6 +307,7 @@
   );
   --login-brand-text: #fffcf0;
   --login-brand-muted: rgba(255, 252, 240, 0.82);
+  --login-brand-mark-drop-shadow: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
   --login-subtitle-text: #e6e4d9;
   --login-pill-bg: rgba(255, 252, 240, 0.14);
   --login-pill-border: rgba(255, 252, 240, 0.28);
@@ -1355,6 +1357,7 @@ html[data-theme='obsidian-copper'] {
   --shadow-base: 0 1px 2px rgba(0, 0, 0, 0.36), 0 1px 1px rgba(0, 0, 0, 0.24);
   --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 14px 30px -14px rgba(0, 0, 0, 0.68);
   --shadow-3: 0 28px 64px -20px rgba(0, 0, 0, 0.8), 0 2px 8px rgba(0, 0, 0, 0.46);
+  --brand-mark-drop-shadow: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5));
 
   --watermark-color: rgba(230, 228, 217, 0.05);
 
@@ -1803,6 +1806,7 @@ html[data-theme='dark'] {
   --shadow-2: 0 2px 6px rgba(2, 6, 15, 0.35), 0 14px 30px -14px rgba(2, 8, 22, 0.65);
   --shadow-3: 0 28px 64px -20px rgba(2, 6, 18, 0.78), 0 2px 8px rgba(2, 6, 18, 0.42);
   --shadow-primary: 0 8px 20px -8px rgba(37, 99, 235, 0.55);
+  --brand-mark-drop-shadow: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5));
 
   --watermark-color: rgba(200, 215, 240, 0.055);
 

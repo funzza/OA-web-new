@@ -71,10 +71,12 @@ describe('登录页每日一景与实景门面组件 (login-showcase.spec.ts)', 
     expect(wrapper.find('.brand-mark-plate .brand-mark').exists()).toBe(true)
     expect(wrapper.find('.brand-mark-plate .brand-mark--lg').exists()).toBe(true)
     expect(wrapper.findAll('.brand-default-plate')).toHaveLength(1)
-    expect(wrapper.find('.brand-default-plate .brand-default-mark').attributes('src')).toBeTruthy()
+    expect(wrapper.find('.brand-default-plate .brand-default-mark').attributes('src')).toMatch(
+      /(hongfa-mark\.svg|^data:image\/svg\+xml)/
+    )
     expect(wrapper.find('.brand-letter').exists()).toBe(false)
-    expect(wrapper.text()).toContain('宏发路桥')
-    expect(wrapper.text()).toContain('协同办公平台')
+    expect(wrapper.find('.brand-name').text()).toBe('江西省宏发路桥建筑工程有限公司')
+    expect(wrapper.find('.brand-sub').text()).toBe('HONGFA ROAD & BRIDGE · OA 协同办公平台')
     expect(wrapper.text()).not.toContain('/next/')
     expect(wrapper.find('.brand-slogan').text()).toBe('取精用宏，踔厉奋发')
     expect(wrapper.findAll('.showcase-scrim-layer')).toHaveLength(5)
@@ -111,7 +113,7 @@ describe('登录页每日一景与实景门面组件 (login-showcase.spec.ts)', 
     expect(wrapper.find('.caption-subtitle').text()).toBe('宁夏·中卫｜2025')
   })
 
-  it('T-0113 左上角品牌标识采用 size="lg" 单层瓷白托盘，杜绝 40x40 挤压与双层白底嵌套', () => {
+  it('T-0120 方案 B 左上角品牌标识采用 size="lg" 零白框透明矢量直出并绑定专属投影令牌', () => {
     const sfcSource = readFileSync(
       resolve(process.cwd(), 'src/modules/auth/components/LoginPhotoShowcase.vue'),
       'utf-8'
@@ -121,6 +123,8 @@ describe('登录页每日一景与实景门面组件 (login-showcase.spec.ts)', 
     const plateRuleMatch = sfcSource.match(/\.brand-mark-plate\s*\{([\s\S]*?)\n\}/)
     expect(plateRuleMatch).not.toBeNull()
     const plateBlock = plateRuleMatch?.[1] ?? ''
+    expect(plateBlock).toContain('var(--login-brand-mark-drop-shadow)')
+    expect(plateBlock).not.toContain('.brand-default-plate')
     expect(plateBlock).not.toMatch(/\bwidth\s*:\s*40px/)
     expect(plateBlock).not.toMatch(/\bheight\s*:\s*40px/)
     expect(plateBlock).not.toMatch(/background\s*:\s*var\(--on-primary\)/)
