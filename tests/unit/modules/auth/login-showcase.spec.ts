@@ -1,133 +1,294 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount, type VueWrapper } from '@vue/test-utils'
 import { swStorage } from '@/core/storage'
 import LoginPhotoShowcase from '@/modules/auth/components/LoginPhotoShowcase.vue'
 import {
-  getDayOfYear,
+  LOGIN_CAROUSEL_FADE_MS,
+  LOGIN_CAROUSEL_INTERVAL_MS,
   LOGIN_SHOWCASE_SCENES,
   LOGIN_SHOWCASE_SEEN_KEY,
-  resolveDailyShowcaseScene,
-  type LoginShowcaseScene
+  resolveInitialShowcaseIndex
 } from '@/modules/auth/composables/loginShowcase'
+import { installMatchMediaMock, type MatchMediaMockHandle } from '../../../helpers'
 
-describe('登录页每日一景与实景门面组件 (login-showcase.spec.ts)', () => {
-  beforeEach(() => {
-    swStorage.clearOwnPrefix()
-  })
+const BrandBridgeArtStub = {
+  name: 'BrandBridgeArt',
+  props: ['variant', 'idPrefix'],
+  template: '<svg class="bridge-fallback-stub" :data-variant="variant"></svg>'
+}
 
-  it('首发资产严格锁定 p05(s305) 与 p03(yagen)，避瑕裁切准确且不编造未核实铭牌', () => {
-    expect(LOGIN_SHOWCASE_SCENES).toHaveLength(2)
-    expect(LOGIN_SHOWCASE_SCENES[0]).toMatchObject({
-      id: 's305',
-      objectPosition: '0% 70%',
-      baseScale: 1,
-      targetScale: 1.04
+describe('登录页全屏实景画廊轮播与资产注册表 (login-showcase.spec.ts)', () => {
+  const origVisibilityDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+  const mountedWrappers: VueWrapper[] = []
+  let matchMediaMock: MatchMediaMockHandle | null = null
+
+  function setDocumentVisibility(state: DocumentVisibilityState): void {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: state
     })
-    expect(LOGIN_SHOWCASE_SCENES[0].caption).toBeUndefined()
-    expect(LOGIN_SHOWCASE_SCENES[0].lqip).toMatch(/^data:image\/webp;base64,/)
+  }
 
-    expect(LOGIN_SHOWCASE_SCENES[1]).toMatchObject({
-      id: 'yagen',
-      objectPosition: '100% 0%',
-      baseScale: 1.12,
-      targetScale: 1.16
-    })
-    expect(LOGIN_SHOWCASE_SCENES[1].caption).toBeUndefined()
-    expect(LOGIN_SHOWCASE_SCENES[1].lqip).toMatch(/^data:image\/webp;base64,/)
-  })
+  function restoreDocumentVisibility(): void {
+    if (origVisibilityDesc) {
+      Object.defineProperty(document, 'visibilityState', origVisibilityDesc)
+    } else {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
+  }
 
-  it('首次访问经 swStorage 固定返回 p05(s305)，后续按 dayOfYear % n 稳定切换', () => {
-    // 2026-01-01 为第 1 天（1 % 2 === 1），但首次访问必须固定展示 s305
-    const jan1 = new Date(2026, 0, 1)
-    expect(getDayOfYear(jan1)).toBe(1)
-
-    const first = resolveDailyShowcaseScene(jan1)
-    expect(first.id).toBe('s305')
-    expect(swStorage.get<string>(LOGIN_SHOWCASE_SEEN_KEY)).toBe('1')
-
-    // 非首次访问：第 1 天 -> index 1 (yagen)，第 2 天 -> index 0 (s305)
-    expect(resolveDailyShowcaseScene(new Date(2026, 0, 1)).id).toBe('yagen')
-    expect(resolveDailyShowcaseScene(new Date(2026, 0, 2)).id).toBe('s305')
-  })
-
-  it('LoginPhotoShowcase 渲染红白 BrandMark、全角标语、4 向 Scrim，首发不挂铭牌且加载失败回退矢量桥', async () => {
+  function mountShowcase(): VueWrapper {
     const wrapper = mount(LoginPhotoShowcase, {
-      props: {
-        scene: LOGIN_SHOWCASE_SCENES[1]
-      },
       global: {
         stubs: {
-          BrandBridgeArt: {
-            name: 'BrandBridgeArt',
-            props: ['variant'],
-            template: '<svg class="bridge-fallback-stub" :data-variant="variant"></svg>'
-          }
+          BrandBridgeArt: BrandBridgeArtStub
         }
       }
     })
+    mountedWrappers.push(wrapper)
+    return wrapper
+  }
 
-    expect(wrapper.find('.brand-mark-plate .brand-mark').exists()).toBe(true)
-    expect(wrapper.find('.brand-mark-plate .brand-mark--lg').exists()).toBe(true)
-    expect(wrapper.findAll('.brand-default-plate')).toHaveLength(1)
-    expect(wrapper.find('.brand-default-plate .brand-default-mark').attributes('src')).toMatch(
-      /(hongfa-mark\.svg|^data:image\/svg\+xml)/
-    )
-    expect(wrapper.find('.brand-letter').exists()).toBe(false)
-    expect(wrapper.find('.brand-name').text()).toBe('江西省宏发路桥建筑工程有限公司')
-    expect(wrapper.find('.brand-sub').text()).toBe('HONGFA ROAD & BRIDGE · OA 协同办公平台')
-    expect(wrapper.text()).not.toContain('/next/')
-    expect(wrapper.find('.brand-slogan').text()).toBe('取精用宏，踔厉奋发')
-    expect(wrapper.findAll('.showcase-scrim-layer')).toHaveLength(5)
-    expect(wrapper.find('.showcase-caption').exists()).toBe(false)
+  beforeEach(() => {
+    swStorage.clearOwnPrefix()
+    restoreDocumentVisibility()
+  })
 
+  afterEach(() => {
+    while (mountedWrappers.length > 0) {
+      mountedWrappers.pop()?.unmount()
+    }
+    matchMediaMock?.restore()
+    matchMediaMock = null
+    restoreDocumentVisibility()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('5 帧实景资产注册表：顺序、避瑕裁切、缩放、铭牌、LQIP 与初始索引策略全部精确对齐', () => {
+    expect(LOGIN_CAROUSEL_INTERVAL_MS).toBe(8000)
+    expect(LOGIN_CAROUSEL_FADE_MS).toBe(1200)
+    expect(LOGIN_SHOWCASE_SCENES).toHaveLength(5)
+    expect(LOGIN_SHOWCASE_SCENES.map((scene) => scene.id)).toEqual([
+      'dongpo',
+      's422',
+      'yagen',
+      's305',
+      'qingtongxia'
+    ])
+
+    expect(LOGIN_SHOWCASE_SCENES[0]).toMatchObject({
+      id: 'dongpo',
+      objectPosition: '50% 50%',
+      baseScale: 1,
+      targetScale: 1.035,
+      caption: { title: '工业大道（东坡区南段）新建工程', subtitle: '工程实景' }
+    })
+    expect(LOGIN_SHOWCASE_SCENES[1]).toMatchObject({
+      id: 's422',
+      objectPosition: '50% 50%',
+      baseScale: 1,
+      targetScale: 1.035,
+      caption: { title: 'S422 贵溪公路改建工程', subtitle: '工程实景' }
+    })
+    expect(LOGIN_SHOWCASE_SCENES[2]).toMatchObject({
+      id: 'yagen',
+      objectPosition: '100% 15%',
+      baseScale: 1.1,
+      targetScale: 1.135,
+      caption: { title: '内蒙牙根林间公路工程', subtitle: '工程实景' }
+    })
+    expect(LOGIN_SHOWCASE_SCENES[3]).toMatchObject({
+      id: 's305',
+      objectPosition: '50% 65%',
+      baseScale: 1,
+      targetScale: 1.035,
+      caption: { title: '省道305线黑城至海原公路', subtitle: '工程实景' }
+    })
+    expect(LOGIN_SHOWCASE_SCENES[4]).toMatchObject({
+      id: 'qingtongxia',
+      objectPosition: '50% 50%',
+      baseScale: 1,
+      targetScale: 1.035,
+      caption: { title: '青铜峡至银川正源街快速通道', subtitle: '工程实景' }
+    })
+
+    for (const scene of LOGIN_SHOWCASE_SCENES) {
+      expect(scene.src).toBeTruthy()
+      expect(scene.lqip).toMatch(/^data:image\/webp;base64,/)
+    }
+
+    expect(swStorage.get<string>(LOGIN_SHOWCASE_SEEN_KEY)).toBeNull()
+    expect(resolveInitialShowcaseIndex()).toBe(0)
+    expect(swStorage.get<string>(LOGIN_SHOWCASE_SEEN_KEY)).toBe('1')
+    expect(resolveInitialShowcaseIndex()).toBe(0)
+  })
+
+  it('全屏舞台初始渲染首帧 dongpo、5 层 Scrim、眉标标语铭牌点阵，且加载完成淡入、失败回退矢量桥', async () => {
+    const wrapper = mountShowcase()
+
+    expect(wrapper.findAll('.showcase-slide')).toHaveLength(1)
     const photo = wrapper.find('.showcase-photo')
     expect(photo.exists()).toBe(true)
-    expect(photo.attributes('style')).toContain('object-position: 100% 0%')
+    expect(photo.attributes('src')).toBe(LOGIN_SHOWCASE_SCENES[0].src)
+    expect(photo.attributes('alt')).toBe(LOGIN_SHOWCASE_SCENES[0].alt)
+    expect(photo.attributes('fetchpriority')).toBe('high')
+    expect(photo.attributes('style')).toContain('object-position: 50% 50%')
 
-    // 加载完成触发淡入态
+    expect(wrapper.findAll('.showcase-scrim-layer')).toHaveLength(5)
+    expect(wrapper.find('.showcase-top-eyebrow').text()).toBe(
+      'HONGFA ROAD & BRIDGE · OFFICE AUTOMATION'
+    )
+
+    const slogan = wrapper.find('.brand-slogan')
+    expect(slogan.attributes('aria-label')).toBe('取精用宏，踔厉奋发')
+    expect(slogan.findAll('span').map((node) => node.text())).toEqual(['取精用宏', '踔厉奋发'])
+    expect(wrapper.find('.slogan-accent-bar').exists()).toBe(true)
+    expect(wrapper.findAll('.slogan-subcopy span').map((node) => node.text())).toEqual([
+      '匠心筑就精品路桥工程',
+      '数智赋能高效协同办公'
+    ])
+
+    expect(wrapper.find('.caption-title').text()).toBe('工业大道（东坡区南段）新建工程')
+    expect(wrapper.find('.caption-subtitle').text()).toBe('工程实景')
+
+    const dots = wrapper.findAll('.showcase-dot')
+    expect(dots).toHaveLength(5)
+    expect(dots[0].attributes('data-scene-id')).toBe('dongpo')
+    expect(dots[0].classes()).toContain('is-active')
+    expect(dots[0].attributes('aria-selected')).toBe('true')
+    expect(dots[1].classes()).not.toContain('is-active')
+
     await photo.trigger('load')
     expect(wrapper.find('.showcase-photo.is-loaded').exists()).toBe(true)
+    expect(wrapper.find('.showcase-lqip.is-hidden').exists()).toBe(true)
 
-    // 加载失败时自动兜底矢量斜拉桥
     await photo.trigger('error')
     expect(wrapper.find('.bridge-fallback-stub').exists()).toBe(true)
     expect(wrapper.find('.bridge-fallback-stub').attributes('data-variant')).toBe('login')
   })
 
-  it('传入已核实 caption 时正常渲染右下角工程铭牌', () => {
-    const customScene: LoginShowcaseScene = {
-      ...LOGIN_SHOWCASE_SCENES[0],
-      caption: {
-        title: '省道305线黑城至海原公路工程',
-        subtitle: '宁夏·中卫｜2025'
-      }
-    }
-    const wrapper = mount(LoginPhotoShowcase, {
-      props: { scene: customScene }
-    })
+  it('8000ms 自动轮播、1200ms 交叉淡化卸载 outgoing，点击第 5 枚圆点立即切换并重置计时', async () => {
+    vi.useFakeTimers()
+    matchMediaMock = installMatchMediaMock(false)
+    const wrapper = mountShowcase()
 
-    expect(wrapper.find('.showcase-caption').exists()).toBe(true)
-    expect(wrapper.find('.caption-title').text()).toBe('省道305线黑城至海原公路工程')
-    expect(wrapper.find('.caption-subtitle').text()).toBe('宁夏·中卫｜2025')
+    expect(wrapper.find('.caption-title').text()).toBe('工业大道（东坡区南段）新建工程')
+
+    // 推进 8000ms：切至第 2 帧 s422，同时保留 outgoing 帧 dongpo
+    await vi.advanceTimersByTimeAsync(8000)
+    await nextTick()
+
+    expect(wrapper.find('.caption-title').text()).toBe('S422 贵溪公路改建工程')
+    expect(wrapper.find('.showcase-dot[data-scene-id="s422"]').classes()).toContain('is-active')
+    expect(wrapper.findAll('.showcase-slide')).toHaveLength(2)
+    expect(wrapper.find('.showcase-slide--outgoing .showcase-photo').attributes('src')).toBe(
+      LOGIN_SHOWCASE_SCENES[0].src
+    )
+    expect(wrapper.find('.showcase-slide--active .showcase-photo').attributes('src')).toBe(
+      LOGIN_SHOWCASE_SCENES[1].src
+    )
+    expect(wrapper.find('.showcase-slide--active').classes()).toContain('is-entering')
+
+    // 再推进 1200ms：淡化结束卸载 outgoing，仅留 1 帧
+    await vi.advanceTimersByTimeAsync(1200)
+    await nextTick()
+
+    expect(wrapper.findAll('.showcase-slide')).toHaveLength(1)
+    expect(wrapper.find('.showcase-slide--outgoing').exists()).toBe(false)
+    expect(wrapper.find('.showcase-slide--active .showcase-photo').attributes('src')).toBe(
+      LOGIN_SHOWCASE_SCENES[1].src
+    )
+
+    // 点击第 5 枚圆点立即切至 qingtongxia 并重置 8000ms 计时
+    await wrapper.find('.showcase-dot[data-scene-id="qingtongxia"]').trigger('click')
+    await nextTick()
+
+    expect(wrapper.find('.caption-title').text()).toBe('青铜峡至银川正源街快速通道')
+    expect(wrapper.find('.showcase-dot[data-scene-id="qingtongxia"]').classes()).toContain(
+      'is-active'
+    )
+
+    // 推进 4000ms 仍停留在 qingtongxia
+    await vi.advanceTimersByTimeAsync(4000)
+    await nextTick()
+    expect(wrapper.find('.caption-title').text()).toBe('青铜峡至银川正源街快速通道')
+    expect(wrapper.findAll('.showcase-slide')).toHaveLength(1)
+
+    // 再推进 4000ms 自动循环回首帧 dongpo
+    await vi.advanceTimersByTimeAsync(4000)
+    await nextTick()
+    expect(wrapper.find('.caption-title').text()).toBe('工业大道（东坡区南段）新建工程')
+    expect(wrapper.find('.showcase-dot[data-scene-id="dongpo"]').classes()).toContain('is-active')
   })
 
-  it('T-0120 方案 B 左上角品牌标识采用 size="lg" 零白框透明矢量直出并绑定专属投影令牌', () => {
-    const sfcSource = readFileSync(
-      resolve(process.cwd(), 'src/modules/auth/components/LoginPhotoShowcase.vue'),
-      'utf-8'
-    )
-    expect(sfcSource).toContain('<BrandMark size="lg" />')
+  it('visibilitychange 后台隐藏暂停自动轮播，恢复可见后按 8000ms 正常续播', async () => {
+    vi.useFakeTimers()
+    matchMediaMock = installMatchMediaMock(false)
+    const wrapper = mountShowcase()
 
-    const plateRuleMatch = sfcSource.match(/\.brand-mark-plate\s*\{([\s\S]*?)\n\}/)
-    expect(plateRuleMatch).not.toBeNull()
-    const plateBlock = plateRuleMatch?.[1] ?? ''
-    expect(plateBlock).toContain('var(--login-brand-mark-drop-shadow)')
-    expect(plateBlock).not.toContain('.brand-default-plate')
-    expect(plateBlock).not.toMatch(/\bwidth\s*:\s*40px/)
-    expect(plateBlock).not.toMatch(/\bheight\s*:\s*40px/)
-    expect(plateBlock).not.toMatch(/background\s*:\s*var\(--on-primary\)/)
-    expect(plateBlock).not.toContain('.brand-letter')
+    setDocumentVisibility('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await vi.advanceTimersByTimeAsync(16000)
+    await nextTick()
+    expect(wrapper.find('.caption-title').text()).toBe('工业大道（东坡区南段）新建工程')
+    expect(wrapper.find('.showcase-dot[data-scene-id="dongpo"]').classes()).toContain('is-active')
+
+    setDocumentVisibility('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await vi.advanceTimersByTimeAsync(8000)
+    await nextTick()
+    expect(wrapper.find('.caption-title').text()).toBe('S422 贵溪公路改建工程')
+    expect(wrapper.find('.showcase-dot[data-scene-id="s422"]').classes()).toContain('is-active')
+  })
+
+  it('prefers-reduced-motion: reduce 保持静帧不自动轮播，且保留无淡化圆点手切', async () => {
+    vi.useFakeTimers()
+    matchMediaMock = installMatchMediaMock(true)
+    const wrapper = mountShowcase()
+    await nextTick()
+
+    expect(wrapper.find('.showcase-slide.is-reduced-motion').exists()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(16000)
+    await nextTick()
+    expect(wrapper.find('.caption-title').text()).toBe('工业大道（东坡区南段）新建工程')
+    expect(wrapper.find('.showcase-dot[data-scene-id="dongpo"]').classes()).toContain('is-active')
+
+    await wrapper.find('.showcase-dot[data-scene-id="yagen"]').trigger('click')
+    await nextTick()
+
+    expect(wrapper.find('.caption-title').text()).toBe('内蒙牙根林间公路工程')
+    expect(wrapper.find('.showcase-dot[data-scene-id="yagen"]').classes()).toContain('is-active')
+    expect(wrapper.findAll('.showcase-slide')).toHaveLength(1)
+    expect(wrapper.find('.showcase-slide--outgoing').exists()).toBe(false)
+    expect(wrapper.find('.showcase-slide--active.is-entering').exists()).toBe(false)
+  })
+
+  it('组件卸载时彻底清理定时器与 visibilitychange 监听，卸载后推进定时器不报错', async () => {
+    vi.useFakeTimers()
+    matchMediaMock = installMatchMediaMock(false)
+    const removeEventSpy = vi.spyOn(document, 'removeEventListener')
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout')
+
+    const wrapper = mountShowcase()
+    // 推进至切帧态，确保 advanceTimer 与 fadeTimer 同时处于活动态
+    await vi.advanceTimersByTimeAsync(8000)
+    await nextTick()
+
+    removeEventSpy.mockClear()
+    clearTimeoutSpy.mockClear()
+
+    wrapper.unmount()
+
+    expect(removeEventSpy).toHaveBeenCalledWith('visibilitychange', expect.any(Function))
+    expect(clearTimeoutSpy).toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

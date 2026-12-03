@@ -1,362 +1,173 @@
 <template>
-  <section class="login-visual" aria-label="企业形象">
-    <!-- 实景底图或加载失败矢量兜底 -->
+  <section class="login-showcase" aria-label="企业形象">
+    <!-- 全屏实景舞台：5 帧双层交叉淡化或加载失败矢量斜拉桥兜底 -->
     <div class="showcase-stage" aria-hidden="true">
-      <BrandBridgeArt v-if="photoFailed" variant="login" id-prefix="login-hero" />
+      <BrandBridgeArt v-if="activePhotoFailed" variant="login" id-prefix="login-hero" />
       <template v-else>
-        <img
-          :src="activeScene.lqip"
-          alt=""
-          class="showcase-lqip"
-          :class="{ 'is-hidden': photoLoaded }"
-          :style="photoStyle"
-        />
-        <img
-          :src="activeScene.src"
-          :alt="activeScene.alt"
-          class="showcase-photo"
-          :class="{ 'is-loaded': photoLoaded }"
-          :style="photoStyle"
-          decoding="async"
-          fetchpriority="high"
-          @load="handlePhotoLoad"
-          @error="handlePhotoError"
-        />
+        <div
+          v-for="slide in visibleSlides"
+          :key="slide.key"
+          class="showcase-slide"
+          :class="[
+            `showcase-slide--${slide.role}`,
+            {
+              'is-loaded': isSlideLoaded(slide.scene.id),
+              'is-entering': slide.role === 'active' && !slide.isFirstFrame && !isReducedMotion,
+              'is-reduced-motion': isReducedMotion
+            }
+          ]"
+        >
+          <img
+            :src="slide.scene.lqip"
+            alt=""
+            class="showcase-lqip"
+            :class="{ 'is-hidden': isSlideLoaded(slide.scene.id) }"
+            :style="getPhotoStyle(slide.scene)"
+          />
+          <img
+            :src="slide.scene.src"
+            :alt="slide.scene.alt"
+            class="showcase-photo"
+            :class="{
+              'is-loaded': isSlideLoaded(slide.scene.id),
+              'is-reduced-motion': isReducedMotion
+            }"
+            :style="getPhotoStyle(slide.scene)"
+            decoding="async"
+            :fetchpriority="slide.isFirstFrame ? 'high' : undefined"
+            @load="handleSlideLoad(slide.scene.id)"
+            @error="handleSlideError(slide.scene.id)"
+          />
+        </div>
       </template>
     </div>
 
-    <!-- 4 向 Scrim 遮罩与暗色蓝调面纱（全部绑定 T-0101 tokens） -->
+    <!-- 5 层定向 Scrim 遮罩与暗色面纱 -->
     <div class="showcase-scrim-layer showcase-scrim-layer--bottom" aria-hidden="true" />
     <div class="showcase-scrim-layer showcase-scrim-layer--left" aria-hidden="true" />
     <div class="showcase-scrim-layer showcase-scrim-layer--top" aria-hidden="true" />
     <div class="showcase-scrim-layer showcase-scrim-layer--right" aria-hidden="true" />
     <div class="showcase-scrim-layer showcase-scrim-layer--veil" aria-hidden="true" />
 
-    <!-- 左上角统一 1:1 矢量红标 BrandMark 与官网同款公司全称横排（零白框 · T-0120 方案 B） -->
-    <header class="showcase-brand-header">
-      <span class="brand-mark-plate">
-        <BrandMark size="lg" />
-      </span>
-      <div class="brand-name-group">
-        <span class="brand-name">江西省宏发路桥建筑工程有限公司</span>
-        <span class="brand-sub">HONGFA ROAD &amp; BRIDGE · OA 协同办公平台</span>
-      </div>
-    </header>
+    <!-- 3 行前景内容壳层：顶栏眉标/胶囊 + 中央标语/登录卡 + 底栏铭牌点阵/版权 -->
+    <div class="showcase-overlay">
+      <header class="showcase-topbar">
+        <p class="showcase-top-eyebrow">HONGFA ROAD &amp; BRIDGE · OFFICE AUTOMATION</p>
+        <div class="showcase-topbar-actions">
+          <slot name="topbar-right" />
+        </div>
+      </header>
 
-    <!-- 底部：左下全角逗号标语 + 右下可选工程铭牌（首发置空不编造） -->
-    <div class="showcase-bottom">
-      <div class="showcase-slogan-block">
-        <h1 class="brand-slogan" :aria-label="BRAND_SLOGAN">{{ BRAND_SLOGAN }}</h1>
-        <p class="brand-en">HONGFA ROAD &amp; BRIDGE · COLLABORATIVE OFFICE</p>
+      <div class="showcase-main">
+        <div class="showcase-slogan-block">
+          <p class="slogan-eyebrow">工程之美 · 品质之道</p>
+          <h1 class="brand-slogan" :aria-label="BRAND_SLOGAN">
+            <span>取精用宏</span>
+            <span>踔厉奋发</span>
+          </h1>
+          <span class="slogan-accent-bar" aria-hidden="true" />
+          <p class="slogan-subcopy">
+            <span>匠心筑就精品路桥工程</span>
+            <span>数智赋能高效协同办公</span>
+          </p>
+        </div>
+
+        <div class="showcase-card-slot">
+          <slot name="card" />
+        </div>
       </div>
 
-      <figure v-if="activeScene.caption" class="showcase-caption">
-        <figcaption class="caption-body">
-          <strong class="caption-title">{{ activeScene.caption.title }}</strong>
-          <span class="caption-subtitle">{{ activeScene.caption.subtitle }}</span>
-        </figcaption>
-      </figure>
+      <div class="showcase-bottombar">
+        <figure v-if="activeScene.caption || sceneList.length > 1" class="showcase-caption">
+          <figcaption v-if="activeScene.caption" class="caption-body">
+            <strong class="caption-title">{{ activeScene.caption.title }}</strong>
+            <span class="caption-sep" aria-hidden="true">/</span>
+            <span class="caption-subtitle">{{ activeScene.caption.subtitle }}</span>
+          </figcaption>
+          <div
+            v-if="sceneList.length > 1"
+            class="showcase-dots"
+            role="tablist"
+            aria-label="工程实景轮播切换"
+          >
+            <button
+              v-for="(item, idx) in sceneList"
+              :key="item.id"
+              type="button"
+              role="tab"
+              class="showcase-dot"
+              :class="{ 'is-active': idx === activeIndex }"
+              :aria-selected="idx === activeIndex"
+              :aria-label="`切换到第 ${idx + 1} 帧：${item.caption?.title ?? item.alt}`"
+              :data-scene-id="item.id"
+              @click="selectScene(idx)"
+            />
+          </div>
+        </figure>
+
+        <div class="showcase-footer-slot">
+          <slot name="footer" />
+        </div>
+      </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import BrandMark from '@/components/BrandMark.vue'
+import { computed } from 'vue'
 import BrandBridgeArt from '@/components/brand/BrandBridgeArt.vue'
-import { resolveDailyShowcaseScene, type LoginShowcaseScene } from '../composables/loginShowcase'
+import {
+  LOGIN_CAROUSEL_FADE_MS,
+  LOGIN_CAROUSEL_INTERVAL_MS,
+  LOGIN_SHOWCASE_SCENES,
+  type LoginShowcaseScene
+} from '../composables/loginShowcase'
+import { useLoginCarousel } from '../composables/useLoginCarousel'
 
 const BRAND_SLOGAN = '取精用宏，踔厉奋发'
 
-const props = defineProps<{
-  scene?: LoginShowcaseScene
-}>()
-
-const defaultScene = resolveDailyShowcaseScene()
-const activeScene = computed<LoginShowcaseScene>(() => props.scene ?? defaultScene)
-
-const photoLoaded = ref<boolean>(false)
-const photoFailed = ref<boolean>(false)
-
-watch(
-  () => activeScene.value.src,
-  () => {
-    photoLoaded.value = false
-    photoFailed.value = false
+const props = withDefaults(
+  defineProps<{
+    scenes?: readonly LoginShowcaseScene[]
+    scene?: LoginShowcaseScene
+    intervalMs?: number
+  }>(),
+  {
+    scenes: () => LOGIN_SHOWCASE_SCENES,
+    scene: undefined,
+    intervalMs: LOGIN_CAROUSEL_INTERVAL_MS
   }
 )
 
-const photoStyle = computed<Record<string, string>>(() => ({
-  objectPosition: activeScene.value.objectPosition,
-  transformOrigin: activeScene.value.objectPosition,
-  '--showcase-scale-from': String(activeScene.value.baseScale),
-  '--showcase-scale-to': String(activeScene.value.targetScale)
-}))
+const resolvedScenes = computed<readonly LoginShowcaseScene[]>(() =>
+  props.scene ? [props.scene] : props.scenes
+)
 
-function handlePhotoLoad(): void {
-  photoLoaded.value = true
-}
+const {
+  sceneList,
+  activeIndex,
+  activeScene,
+  visibleSlides,
+  isReducedMotion,
+  activePhotoFailed,
+  isSlideLoaded,
+  handleSlideLoad,
+  handleSlideError,
+  selectScene
+} = useLoginCarousel({
+  scenes: resolvedScenes,
+  intervalMs: () => props.intervalMs,
+  fadeMs: LOGIN_CAROUSEL_FADE_MS
+})
 
-function handlePhotoError(): void {
-  photoFailed.value = true
+function getPhotoStyle(scene: LoginShowcaseScene): Record<string, string> {
+  return {
+    objectPosition: scene.objectPosition,
+    transformOrigin: scene.objectPosition,
+    '--showcase-scale-from': String(scene.baseScale),
+    '--showcase-scale-to': String(scene.targetScale)
+  }
 }
 </script>
 
-<style scoped lang="scss">
-.login-visual {
-  position: relative;
-  overflow: hidden;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(24px, 3vw, 40px);
-  background: var(--login-bg);
-}
-
-.showcase-stage {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.showcase-lqip,
-.showcase-photo {
-  --showcase-scale-from: 1;
-  --showcase-scale-to: 1.04;
-
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.showcase-lqip {
-  transform: scale(calc(var(--showcase-scale-from) * 1.06));
-  filter: blur(14px);
-  opacity: 1;
-  transition: opacity 400ms var(--ease-standard);
-
-  &.is-hidden {
-    opacity: 0;
-  }
-}
-
-.showcase-photo {
-  opacity: 0;
-  transform: scale(var(--showcase-scale-from));
-  transition: opacity 400ms var(--ease-standard);
-
-  &.is-loaded {
-    opacity: 1;
-    animation: showcase-ken-burns 20s var(--ease-out) 1 forwards;
-  }
-}
-
-.showcase-scrim-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-
-  &--bottom {
-    background: var(--login-scrim-bottom);
-  }
-
-  &--left {
-    background: var(--login-scrim-left);
-  }
-
-  &--top {
-    background: var(--login-scrim-top);
-  }
-
-  &--right {
-    background: var(--login-scrim-right);
-  }
-
-  &--veil {
-    background: var(--login-scrim-dark-veil);
-  }
-}
-
-.showcase-brand-header {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  align-self: flex-start;
-}
-
-.brand-mark-plate {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-
-  // 零白框透明矢量红标在实景照片上使用专属高对比投影，避免天空亮区边缘发虚
-  :deep(.brand-default-mark) {
-    filter: var(--login-brand-mark-drop-shadow);
-  }
-}
-
-.brand-name-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.brand-name {
-  font-family: var(--font-family-head);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: 0.03em;
-  color: var(--login-brand-text);
-}
-
-.brand-sub {
-  font-family: var(--font-family-num);
-  font-size: 11px;
-  line-height: 1.35;
-  letter-spacing: 0.06em;
-  color: var(--login-brand-muted);
-}
-
-.showcase-bottom {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-}
-
-.showcase-slogan-block {
-  color: var(--login-brand-text);
-  max-width: 680px;
-}
-
-.brand-slogan {
-  margin: 0 0 10px;
-  font-family: var(--font-family-serif);
-  font-size: clamp(40px, 3.2vw, 52px);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  line-height: 1.2;
-  color: var(--login-brand-text);
-}
-
-.brand-en {
-  margin: 0;
-  font-family: var(--font-family-num);
-  font-size: 11.5px;
-  letter-spacing: 0.28em;
-  color: var(--login-brand-text);
-  opacity: 0.7;
-}
-
-.showcase-caption {
-  margin: 0;
-  max-width: 320px;
-  padding: 9px 14px 9px 12px;
-  border-radius: var(--radius-button);
-  background: var(--dialog-backdrop);
-  border-left: 2px solid var(--nav-brand-red);
-  color: var(--login-brand-text);
-  flex-shrink: 0;
-
-  @supports (backdrop-filter: blur(8px)) {
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-  }
-}
-
-.caption-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.caption-title {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--login-brand-text);
-}
-
-.caption-subtitle {
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--login-brand-muted);
-}
-
-@keyframes showcase-ken-burns {
-  from {
-    transform: scale(var(--showcase-scale-from));
-  }
-  to {
-    transform: scale(var(--showcase-scale-to));
-  }
-}
-
-@media (max-width: 1080px) {
-  .login-visual {
-    padding: calc(20px + var(--oa-safe-area-top)) calc(24px + var(--oa-safe-area-right)) 24px
-      calc(24px + var(--oa-safe-area-left));
-  }
-
-  .brand-slogan {
-    font-size: clamp(28px, 5vw, 40px);
-  }
-
-  .showcase-caption {
-    display: none;
-  }
-}
-
-@media (max-width: 540px) {
-  .login-visual {
-    padding: calc(14px + var(--oa-safe-area-top)) calc(18px + var(--oa-safe-area-right)) 18px
-      calc(18px + var(--oa-safe-area-left));
-  }
-
-  .brand-mark-plate :deep(.brand-mark--lg .brand-default-mark) {
-    height: 34px;
-  }
-
-  .brand-name {
-    font-size: 15px;
-  }
-
-  .brand-sub {
-    font-size: 10px;
-  }
-
-  .brand-slogan {
-    font-size: 24px;
-    margin-bottom: 4px;
-  }
-
-  .brand-en {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .showcase-photo.is-loaded {
-    animation: none;
-    transform: scale(var(--showcase-scale-from));
-  }
-
-  .showcase-lqip,
-  .showcase-photo {
-    transition: none;
-  }
-}
-</style>
+<style scoped lang="scss" src="./login-photo-showcase.scss"></style>

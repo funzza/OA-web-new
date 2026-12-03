@@ -1,19 +1,11 @@
-import { defineComponent, h, type PropType } from 'vue'
-import { mount, flushPromises } from '@vue/test-utils'
+import { defineComponent, h, ref, type PropType } from 'vue'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import type { StaffPartTimeJob } from '@/api'
 import { swStorage } from '@/core/storage'
 import { useAuthStore } from '@/stores/auth'
-import {
-  CHENGKONG_THEME,
-  DARK_THEME,
-  DEFAULT_THEME,
-  OBSIDIAN_BLUE_THEME,
-  OBSIDIAN_COPPER_THEME,
-  THEME_PRESETS,
-  useSettingStore
-} from '@/stores/setting'
+import { THEME_PRESETS, UI_SCALE_PRESETS, useSettingStore } from '@/stores/setting'
 import LoginView from '@/modules/auth/views/LoginView.vue'
 import {
   createMockLoginTokenData,
@@ -22,6 +14,7 @@ import {
   mockElMessage,
   resetPlatformAdaptersForTest,
   setupPlatformTestSpies,
+  type ElMessageSpies,
   type PlatformTestSpies
 } from '../../../helpers'
 
@@ -73,22 +66,36 @@ const ElDropdownStub = defineComponent({
   name: 'ElDropdown',
   emits: ['command'],
   setup(_props, { slots, emit }) {
+    const expanded = ref<boolean>(false)
     return () =>
       h('div', { class: 'el-dropdown-stub' }, [
-        slots.default?.(),
         h(
           'div',
           {
-            class: 'el-dropdown-slot',
-            onClick: (event: MouseEvent) => {
-              const target =
-                event.target instanceof HTMLElement ? event.target.closest('[data-command]') : null
-              const cmd = target?.getAttribute('data-command')
-              if (cmd) emit('command', cmd)
+            class: 'el-dropdown-trigger',
+            onClick: () => {
+              expanded.value = !expanded.value
             }
           },
-          slots.dropdown?.()
-        )
+          slots.default?.()
+        ),
+        expanded.value
+          ? h(
+              'div',
+              {
+                class: 'el-dropdown-slot',
+                onClick: (event: MouseEvent) => {
+                  const target =
+                    event.target instanceof HTMLElement
+                      ? event.target.closest('[data-command]')
+                      : null
+                  const cmd = target?.getAttribute('data-command')
+                  if (cmd) emit('command', cmd)
+                }
+              },
+              slots.dropdown?.()
+            )
+          : null
       ])
   }
 })
@@ -121,23 +128,17 @@ const stubs = {
 }
 
 describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
+  const mountedWrappers: VueWrapper[] = []
   let platformSpies: PlatformTestSpies
+  let messageSpies: ElMessageSpies
 
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    swStorage.clearOwnPrefix()
-    pushMock.mockClear()
-    mockElMessage()
-    platformSpies = setupPlatformTestSpies()
-    for (const key of Object.keys(routeQuery)) delete routeQuery[key]
-  })
+  function mountLoginView(): VueWrapper {
+    const wrapper = mount(LoginView, { global: { stubs } })
+    mountedWrappers.push(wrapper)
+    return wrapper
+  }
 
-  afterEach(() => {
-    resetPlatformAdaptersForTest()
-  })
-
-  it('记住账号：勾选后提交时写入 rememberStatus=accepted 与 loginCode，并经平台适配器同步标题', async () => {
-    const authStore = useAuthStore()
+  function mockDirectLoginApis(authStore: ReturnType<typeof useAuthStore>): void {
     vi.spyOn(authStore, 'login').mockResolvedValue({
       isPartTimeJob: false,
       tokenData: createMockLoginTokenData()
@@ -146,13 +147,55 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
       createMockUserInfo({ entShortName: '宏发' })
     )
     vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+  }
 
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('input[type="checkbox"]').setValue(true)
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
+  function mockPartTimeLoginApis(authStore: ReturnType<typeof useAuthStore>) {
+    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
+    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
+    const selectSpy = vi
+      .spyOn(authStore, 'selectJobLogin')
+      .mockResolvedValue(createMockLoginTokenData())
+    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
+      createMockUserInfo({ entShortName: '宏发' })
+    )
+    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+    return { jobs, selectSpy }
+  }
+
+  async function submitCredentials(
+    wrapper: VueWrapper,
+    code = 'zhangsan',
+    pwd = 'pwd'
+  ): Promise<void> {
+    await wrapper.find('input[autocomplete="username"]').setValue(code)
+    await wrapper.find('input[autocomplete="current-password"]').setValue(pwd)
     await wrapper.find('.submit-btn').trigger('click')
     await flushPromises()
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    swStorage.clearOwnPrefix()
+    pushMock.mockClear()
+    messageSpies = mockElMessage()
+    platformSpies = setupPlatformTestSpies()
+    for (const key of Object.keys(routeQuery)) delete routeQuery[key]
+  })
+
+  afterEach(() => {
+    while (mountedWrappers.length > 0) {
+      mountedWrappers.pop()?.unmount()
+    }
+    resetPlatformAdaptersForTest()
+    vi.restoreAllMocks()
+  })
+
+  it('记住账号：勾选后提交时写入 rememberStatus=accepted 与 loginCode，并经平台适配器同步标题', async () => {
+    mockDirectLoginApis(useAuthStore())
+
+    const wrapper = mountLoginView()
+    await wrapper.find('input[type="checkbox"]').setValue(true)
+    await submitCredentials(wrapper)
 
     expect(swStorage.get('rememberStatus')).toBe('accepted')
     expect(swStorage.get('loginCode')).toBe('zhangsan')
@@ -161,22 +204,11 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
 
   it('取消记住账号：写入 not_accepted 并删除已保存的 loginCode', async () => {
     swStorage.set('loginCode', 'old-user')
-    const authStore = useAuthStore()
-    vi.spyOn(authStore, 'login').mockResolvedValue({
-      isPartTimeJob: false,
-      tokenData: createMockLoginTokenData()
-    })
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
-      createMockUserInfo({ entShortName: '宏发' })
-    )
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+    mockDirectLoginApis(useAuthStore())
 
-    const wrapper = mount(LoginView, { global: { stubs } })
+    const wrapper = mountLoginView()
     await wrapper.find('input[type="checkbox"]').setValue(false)
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
-    await wrapper.find('.submit-btn').trigger('click')
-    await flushPromises()
+    await submitCredentials(wrapper)
 
     expect(swStorage.get('rememberStatus')).toBe('not_accepted')
     expect(swStorage.get('loginCode')).toBeNull()
@@ -186,9 +218,8 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     swStorage.set('rememberStatus', 'accepted')
     swStorage.set('loginCode', 'saved-user')
 
-    const wrapper = mount(LoginView, { global: { stubs } })
+    const wrapper = mountLoginView()
     await flushPromises()
-    // 同时断言表单 model 状态与输入框绑定值，区分“状态未回填”与“DOM 未刷新”
     expect(wrapper.findComponent(ElFormStub).props('model')?.loginCode).toBe('saved-user')
     expect(wrapper.find<HTMLInputElement>('input[autocomplete="username"]').element.value).toBe(
       'saved-user'
@@ -201,11 +232,8 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
     const fetchUserSpy = vi.spyOn(authStore, 'fetchCurrentUser')
 
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
-    await wrapper.find('.submit-btn').trigger('click')
-    await flushPromises()
+    const wrapper = mountLoginView()
+    await submitCredentials(wrapper)
 
     const dialog = wrapper.findComponent(PartTimeJobDialogStub)
     expect(dialog.props('visible')).toBe(true)
@@ -215,7 +243,7 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
   })
 
   it('表单必填规则：loginCode 与 loginPwd 声明为 required', () => {
-    const wrapper = mount(LoginView, { global: { stubs } })
+    const wrapper = mountLoginView()
     const rules = wrapper.findComponent(ElFormStub).props('rules')
 
     expect(rules?.loginCode[0]).toMatchObject({ required: true, message: '账号不能为空' })
@@ -223,22 +251,10 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
   })
 
   it('选岗确认未选择岗位时兜底 partTimeJobId 为 0', async () => {
-    const authStore = useAuthStore()
-    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
-    const selectSpy = vi
-      .spyOn(authStore, 'selectJobLogin')
-      .mockResolvedValue(createMockLoginTokenData())
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
-      createMockUserInfo({ entShortName: '宏发' })
-    )
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+    const { selectSpy } = mockPartTimeLoginApis(useAuthStore())
 
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
-    await wrapper.find('.submit-btn').trigger('click')
-    await flushPromises()
+    const wrapper = mountLoginView()
+    await submitCredentials(wrapper)
 
     wrapper.findComponent(PartTimeJobDialogStub).vm.$emit('confirm', 0)
     await flushPromises()
@@ -247,22 +263,10 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
   })
 
   it('选岗确认后调用 selectJobLogin 并携带所选岗位 seqId', async () => {
-    const authStore = useAuthStore()
-    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
-    const selectSpy = vi
-      .spyOn(authStore, 'selectJobLogin')
-      .mockResolvedValue(createMockLoginTokenData())
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
-      createMockUserInfo({ entShortName: '宏发' })
-    )
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+    const { selectSpy } = mockPartTimeLoginApis(useAuthStore())
 
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
-    await wrapper.find('.submit-btn').trigger('click')
-    await flushPromises()
+    const wrapper = mountLoginView()
+    await submitCredentials(wrapper)
 
     wrapper.findComponent(PartTimeJobDialogStub).vm.$emit('confirm', 101)
     await flushPromises()
@@ -273,71 +277,81 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     expect(pushMock).toHaveBeenCalledWith('/index/mfindex')
   })
 
-  it('视觉门面重设计：展示每日一景实景组件、红白 BrandMark、全角标语并移除 /next/ 胶囊，支持主题切换', async () => {
-    const wrapper = mount(LoginView, {
-      global: {
-        stubs
-      }
-    })
+  it('方案 B 视觉门面：品牌入框、移除免登录按钮与分割线、展示全屏 5 帧画廊及页脚版权', () => {
+    const wrapper = mountLoginView()
 
-    expect(wrapper.find('.showcase-photo').exists()).toBe(true)
-    expect(wrapper.find('.brand-mark-plate .brand-mark--lg').exists()).toBe(true)
-    expect(wrapper.find('.brand-default-plate .brand-default-mark').exists()).toBe(true)
-    expect(wrapper.find('.brand-letter').exists()).toBe(false)
-    expect(wrapper.text()).toContain('宏发路桥')
-    expect(wrapper.text()).toContain('协同办公平台')
-    expect(wrapper.find('.login-footer').text()).toContain(
-      '© 江西省宏发路桥建筑工程有限公司 版权所有'
+    // 1. 方案 B 品牌入框（BrandMark size="md" + 公司全称 + OA 协同办公平台）
+    const card = wrapper.find('.login-card')
+    const brandHeader = card.find('.card-brand-header')
+    expect(brandHeader.exists()).toBe(true)
+    expect(brandHeader.find('.card-brand-mark .brand-mark--md').exists()).toBe(true)
+    expect(brandHeader.find('.brand-default-mark').attributes('src')).toMatch(
+      /(hongfa-mark\.svg|^data:image\/svg\+xml)/
     )
-    expect(wrapper.text()).not.toContain('宏发路桥建设有限公司')
-    expect(wrapper.text()).not.toContain('/next/')
-    expect(wrapper.find('.brand-slogan').attributes('aria-label')).toBe('取精用宏，踔厉奋发')
-    expect(wrapper.text()).not.toContain('笃行实干')
+    expect(wrapper.find('.brand-letter').exists()).toBe(false)
+    expect(brandHeader.find('.card-brand-name').text()).toBe('江西省宏发路桥建筑工程有限公司')
+    expect(brandHeader.find('.card-brand-sub').text()).toBe('OA 协同办公平台')
+    expect(wrapper.text()).not.toContain('建设')
 
-    // 右上角主题胶囊支持展开点选全部 7 套主题并即时回显当前主题名
+    // 2. 卡片标题、禁用冗余英文/路径文本、移除免登录预览入口与分割线、保留多岗位提示
+    expect(card.find('.card-title').text()).toBe('账号登录')
+    const cardText = card.text()
+    expect(cardText).not.toContain('HONGFA OA')
+    expect(cardText).not.toContain('Welcome back')
+    expect(cardText).not.toContain('/next/')
+    expect(wrapper.find('.preview-entry-btn').exists()).toBe(false)
+    expect(wrapper.find('.login-divider').exists()).toBe(false)
+    expect(card.find('.card-parttime-tip').text()).toBe('兼职多岗位人员登录后可选择岗位')
+
+    // 3. 全屏实景舞台与底部版权
+    expect(wrapper.find('.showcase-photo').exists()).toBe(true)
+    expect(wrapper.find('.brand-slogan').attributes('aria-label')).toBe('取精用宏，踔厉奋发')
+    expect(wrapper.findAll('.showcase-dot')).toHaveLength(5)
+    expect(wrapper.find('.login-footer').text()).toContain(
+      '© 江西省宏发路桥建筑工程有限公司 版权所有 · 推荐使用 Chrome / Edge / 360 极速模式'
+    )
+  })
+
+  it('右上角外观胶囊展开支持点选全部 7 套主题并联动四档字号比例', async () => {
+    const wrapper = mountLoginView()
     const settingStore = useSettingStore()
+
     const themeBtn = wrapper.find('.login-theme-toggle')
     expect(themeBtn.exists()).toBe(true)
     expect(themeBtn.text()).toContain('象牙清朗')
+    expect(wrapper.find('.login-scale-badge').text()).toBe('110%')
 
-    const themeItems = wrapper.findAll('.login-theme-item-stub')
-    expect(themeItems).toHaveLength(THEME_PRESETS.length)
+    // 点击展开下拉菜单
+    await themeBtn.trigger('click')
+    expect(wrapper.findAll('.login-theme-item-stub')).toHaveLength(THEME_PRESETS.length)
+    expect(wrapper.findAll('.login-scale-btn')).toHaveLength(UI_SCALE_PRESETS.length)
 
-    await wrapper
-      .find(`.login-theme-item-stub[data-command="${OBSIDIAN_BLUE_THEME}"]`)
-      .trigger('click')
-    expect(settingStore.theme).toBe(OBSIDIAN_BLUE_THEME)
-    expect(settingStore.isDark).toBe(true)
-    expect(themeBtn.text()).toContain('曜墨深色')
+    // 逐一点选全部 7 套主题（先切至其余 6 套，最后切回默认象牙清朗）
+    const orderedThemes = [...THEME_PRESETS.slice(1), THEME_PRESETS[0]]
+    for (const preset of orderedThemes) {
+      await wrapper.find(`.login-theme-item-stub[data-command="${preset.id}"]`).trigger('click')
+      expect(settingStore.theme).toBe(preset.id)
+      expect(settingStore.isDark).toBe(preset.isDark)
+      expect(themeBtn.text()).toContain(preset.label)
+    }
 
-    await wrapper
-      .find(`.login-theme-item-stub[data-command="${OBSIDIAN_COPPER_THEME}"]`)
-      .trigger('click')
-    expect(settingStore.theme).toBe(OBSIDIAN_COPPER_THEME)
-    expect(themeBtn.text()).toContain('曜墨鎏金')
-
-    await wrapper.find(`.login-theme-item-stub[data-command="${CHENGKONG_THEME}"]`).trigger('click')
-    expect(settingStore.theme).toBe(CHENGKONG_THEME)
-    expect(settingStore.isDark).toBe(false)
-    expect(themeBtn.text()).toContain('澄空浅色')
-
-    await wrapper.find(`.login-theme-item-stub[data-command="${DARK_THEME}"]`).trigger('click')
-    expect(settingStore.theme).toBe(DARK_THEME)
-    expect(themeBtn.text()).toContain('星夜深色')
-
-    await wrapper.find(`.login-theme-item-stub[data-command="${DEFAULT_THEME}"]`).trigger('click')
-    expect(settingStore.theme).toBe(DEFAULT_THEME)
-    expect(themeBtn.text()).toContain('象牙清朗')
-  })
-
-  it('免登录文件预览入口（LI-043）点击跳转到预览路由', async () => {
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('.preview-entry-btn').trigger('click')
-    expect(pushMock).toHaveBeenCalledWith('/notLoginOnlineFilePreview/Index')
+    // 逐一点选四档字号比例并验证徽标与激活态联动
+    const orderedScales = [
+      ...UI_SCALE_PRESETS.filter((preset) => preset.id !== settingStore.uiScale),
+      ...UI_SCALE_PRESETS.filter((preset) => preset.id === settingStore.uiScale)
+    ]
+    for (const preset of orderedScales) {
+      const btn = wrapper.find(`.login-scale-btn[data-scale-id="${preset.id}"]`)
+      await btn.trigger('click')
+      expect(settingStore.uiScale).toBe(preset.id)
+      expect(wrapper.find('.login-scale-badge').text()).toBe(preset.ratioLabel)
+      expect(btn.classes()).toContain('is-active')
+      expect(btn.attributes('aria-checked')).toBe('true')
+    }
   })
 
   it('密码框开启 CapsLock 时显示大写锁定提示，关闭后隐藏', async () => {
-    const wrapper = mount(LoginView, { global: { stubs } })
+    const wrapper = mountLoginView()
     const pwdInput = wrapper.find('input[autocomplete="current-password"]')
     const onEvent = new KeyboardEvent('keydown', { key: 'A' })
     Object.defineProperty(onEvent, 'getModifierState', { value: (k: string) => k === 'CapsLock' })
@@ -353,6 +367,22 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     expect(wrapper.find('.caps-tip').exists()).toBe(false)
   })
 
+  it('临时密码空串防御：isTemporary=true 且 lastChgPwdTime="" 提示初始密码而非已过去0天并跳转改密', async () => {
+    swStorage.set('isTemporary', true)
+    swStorage.set('lastChgPwdTime', '')
+    mockDirectLoginApis(useAuthStore())
+
+    const wrapper = mountLoginView()
+    await submitCredentials(wrapper)
+
+    expect(messageSpies.warning).toHaveBeenCalledWith(
+      '您的密码为初始密码，为保障系统数据安全，请您更改密码后再使用本系统。'
+    )
+    expect(String(messageSpies.warning.mock.calls[0]?.[0] ?? '')).not.toContain('已过去0天')
+    expect(messageSpies.success).not.toHaveBeenCalled()
+    expect(pushMock).toHaveBeenCalledWith('/system/change')
+  })
+
   it.each([
     ['协议相对开放重定向 //evil.example/phish', '//evil.example/phish', '/index/mfindex'],
     ['反斜杠开放重定向 /\\evil.example', '/\\evil.example', '/index/mfindex'],
@@ -362,41 +392,20 @@ describe('登录页 LoginView 挂载单测 (login-view.spec.ts)', () => {
     ['重复 query 数组参数（首个恶意）', ['//evil.example', '/dashboard'], '/index/mfindex']
   ])('SEC-020 直接登录重定向防护：%s', async (_label, rawRedirect, expectedTarget) => {
     routeQuery.redirect = rawRedirect
-    const authStore = useAuthStore()
-    vi.spyOn(authStore, 'login').mockResolvedValue({
-      isPartTimeJob: false,
-      tokenData: createMockLoginTokenData()
-    })
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
-      createMockUserInfo({ entShortName: '宏发' })
-    )
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+    mockDirectLoginApis(useAuthStore())
 
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
-    await wrapper.find('.submit-btn').trigger('click')
-    await flushPromises()
+    const wrapper = mountLoginView()
+    await submitCredentials(wrapper)
 
     expect(pushMock).toHaveBeenCalledWith(expectedTarget)
   })
 
   it('SEC-020 多岗选岗登录分支同样净化 redirect 且导航失败时自动兜底首页', async () => {
     routeQuery.redirect = '//evil.example/phish'
-    const authStore = useAuthStore()
-    const jobs: StaffPartTimeJob[] = [{ seqId: 101, orgName: '工程部', stationName: '项目经理' }]
-    vi.spyOn(authStore, 'login').mockResolvedValue({ isPartTimeJob: true, jobs })
-    vi.spyOn(authStore, 'selectJobLogin').mockResolvedValue(createMockLoginTokenData())
-    vi.spyOn(authStore, 'fetchCurrentUser').mockResolvedValue(
-      createMockUserInfo({ entShortName: '宏发' })
-    )
-    vi.spyOn(authStore, 'fetchNavMenus').mockResolvedValue(createMockNavData())
+    mockPartTimeLoginApis(useAuthStore())
 
-    const wrapper = mount(LoginView, { global: { stubs } })
-    await wrapper.find('input[autocomplete="username"]').setValue('zhangsan')
-    await wrapper.find('input[autocomplete="current-password"]').setValue('pwd')
-    await wrapper.find('.submit-btn').trigger('click')
-    await flushPromises()
+    const wrapper = mountLoginView()
+    await submitCredentials(wrapper)
 
     wrapper.findComponent(PartTimeJobDialogStub).vm.$emit('confirm', 101)
     await flushPromises()

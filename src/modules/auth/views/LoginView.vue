@@ -1,31 +1,37 @@
 <template>
   <div class="login-page">
-    <!-- 左侧品牌视觉区：每日一景工程实景展示（含 LQIP、避瑕裁切与加载失败矢量兜底） -->
-    <LoginPhotoShowcase />
+    <LoginPhotoShowcase>
+      <template #topbar-right>
+        <LoginAppearanceMenu />
+      </template>
 
-    <!-- 右侧登录表单面板 -->
-    <div class="login-panel">
-      <LoginAppearanceMenu />
-
-      <div class="login-container">
+      <template #card>
         <div class="login-card" :class="{ 'is-shaking': formShake }">
-          <div class="card-eyebrow">Welcome back</div>
+          <header class="card-brand-header">
+            <span class="card-brand-mark">
+              <BrandMark size="md" />
+            </span>
+            <div class="card-brand-meta">
+              <span class="card-brand-name">江西省宏发路桥建筑工程有限公司</span>
+              <span class="card-brand-sub">OA 协同办公平台</span>
+            </div>
+          </header>
+
           <h2 class="card-title">账号登录</h2>
-          <p class="card-sub">使用 OA 账号登录；兼职多岗位人员登录后选择岗位</p>
 
           <el-form
             ref="formRef"
             :model="form"
             :rules="rules"
-            label-position="top"
             size="large"
             class="login-form"
             @keyup.enter="handleLogin"
           >
-            <el-form-item label="账号" prop="loginCode">
+            <el-form-item prop="loginCode">
               <el-input
                 v-model.trim="form.loginCode"
-                placeholder="请输入用户名 / 账号"
+                aria-label="账号"
+                placeholder="请输入账号"
                 clearable
                 autocomplete="username"
               >
@@ -38,10 +44,11 @@
               </el-input>
             </el-form-item>
 
-            <el-form-item label="密码" prop="loginPwd">
+            <el-form-item prop="loginPwd">
               <el-input
                 v-model="form.loginPwd"
                 type="password"
+                aria-label="密码"
                 placeholder="请输入密码"
                 show-password
                 autocomplete="current-password"
@@ -79,29 +86,19 @@
               </svg>
             </el-button>
 
-            <div class="login-divider">
-              <span>或</span>
-            </div>
-
-            <button type="button" class="preview-entry-btn" @click="handlePreviewRedirect">
-              <svg class="preview-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z" />
-                <path d="M14 3.5v5h5" />
-                <path d="M8.5 12.5h7M8.5 16h5" />
-              </svg>
-              <span>免登录文件预览入口</span>
-            </button>
+            <p class="card-parttime-tip">兼职多岗位人员登录后可选择岗位</p>
           </el-form>
         </div>
+      </template>
 
+      <template #footer>
         <footer class="login-footer">
-          <p>© 江西省宏发路桥建筑工程有限公司 版权所有</p>
-          <p>推荐使用 Chrome / Edge 新版或 360 浏览器极速模式</p>
+          <p>© 江西省宏发路桥建筑工程有限公司 版权所有 · 推荐使用 Chrome / Edge / 360 极速模式</p>
         </footer>
-      </div>
-    </div>
+      </template>
+    </LoginPhotoShowcase>
 
-    <!-- 兼职多岗位选岗弹窗 (LI-049) -->
+    <!-- 兼职多岗位选岗弹窗 (LI-049，保留于根层级满足 DEF-P3-004) -->
     <PartTimeJobDialog
       v-model:visible="partTimeDialogVisible"
       :jobs="partTimeJobs"
@@ -116,6 +113,7 @@ import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { StaffPartTimeJob } from '@/api'
+import BrandMark from '@/components/BrandMark.vue'
 import { setPageTitle } from '@/core/platform'
 import { swStorage } from '@/core/storage'
 import { sanitizeRedirect } from '@/core/utils/safeRedirect'
@@ -206,11 +204,11 @@ async function postLoginSuccess(): Promise<void> {
   const entName = currentUser?.entShortName || ''
   setPageTitle(`${entName}OA协同平台`)
 
-  // 临时密码判断
+  // 临时密码判断（空串守卫：防止后端 Jackson2Object null->"" 被 Number("") 误转为 0）
   if (authStore.isTemporary === true) {
     const days = authStore.lastChgPwdTime
     const tip =
-      days !== null && days !== undefined && Number(days) > 0
+      days !== null && days !== undefined && String(days).trim() !== '' && Number(days) > 0
         ? `自您上次更改密码时间已过去${days}天，为保障系统数据安全，请您更改密码后再使用本系统。`
         : '您的密码为初始密码，为保障系统数据安全，请您更改密码后再使用本系统。'
     ElMessage.warning(tip)
@@ -282,11 +280,6 @@ async function handleSelectJobConfirm(jobId: number | string): Promise<void> {
 function handleForget(): void {
   // LI-050: 放弃无效英文模板，给标准轻提示
   ElMessage.info('忘记密码请联系系统管理员重置')
-}
-
-function handlePreviewRedirect(): void {
-  // LI-043: 免登录文件预览入口
-  void router.push('/notLoginOnlineFilePreview/Index')
 }
 </script>
 

@@ -1,22 +1,19 @@
 /**
- * 登录页「澄空 / 星夜」基础布局与表单卡片样式（断点与关键帧见 ./login-view-responsive.scss）
- * 依据：D28 体验跃迁裁决（T-0105）
- * 约束：零硬编码色值、零 color-mix()、支持 360 极速模式实色回退
+ * 登录页「方案 B 悬浮卡片 + 全屏实景舞台装配」基础样式（断点与关键帧见 ./login-view-responsive.scss）
+ * 依据：T-0122 全屏实景画廊与方案 B 卡片定板
+ * 约束：零硬编码色值、零未定义 CSS 变量、零 color-mix() / @container、支持 360 极速模式实色回退
  */
 
 .login-page {
+  position: relative;
   min-height: 100vh;
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(420px, 0.7fr);
-  background: var(--login-page-bg);
+  background: var(--login-bg);
 }
 
-.theme-icon,
 .field-prefix-icon,
 .caps-icon,
-.submit-arrow,
-.preview-icon {
+.submit-arrow {
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -24,92 +21,98 @@
   flex-shrink: 0;
 }
 
-/* ================= 右侧：登录表单面板与主题切换 ================= */
-.login-panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-  padding: 56px 32px 36px;
-  background: var(--login-panel-bg);
-  overflow-y: auto;
-}
-
-.login-theme-dropdown {
-  position: absolute;
-  top: 20px;
-  right: 24px;
-}
-
-.login-container {
-  width: 100%;
-  max-width: 412px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
+/* ================= 方案 B 悬浮玻璃卡片 ================= */
 .login-card {
-  width: 100%;
-  padding: 34px 32px 28px;
-  border-radius: calc(var(--radius-dialog) + 4px);
+  width: 432px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 30px 32px 26px;
+  border-radius: 20px;
   background: var(--login-card-bg);
   border: 1px solid var(--login-card-border);
   box-shadow: var(--login-shadow);
   animation: login-card-slide var(--motion-enter) var(--ease-out) both;
   animation-delay: 80ms;
 
+  @supports (backdrop-filter: blur(18px)) {
+    background: var(--login-card-glass-bg);
+    border-color: var(--login-card-glass-border);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+  }
+
   &.is-shaking {
     animation: oa-shake 460ms var(--ease-standard);
   }
 }
 
-.card-eyebrow {
-  font-family: var(--font-family-num);
-  font-size: 11.5px;
-  letter-spacing: 0.16em;
-  font-weight: 600;
-  text-transform: uppercase;
+.card-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--login-card-divider);
+}
+
+.card-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+
+  :deep(.brand-mark--md .brand-default-mark),
+  :deep(.brand-default-mark) {
+    height: 36px;
+  }
+}
+
+.card-brand-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.card-brand-name {
+  font-family: var(--font-family-head);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+.card-brand-sub {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
   color: var(--muted);
 }
 
 .card-title {
-  margin: 6px 0;
+  margin: 0 0 18px;
   font-family: var(--font-family-head);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
   color: var(--text);
-}
-
-.card-sub {
-  margin: 0 0 22px;
-  font-size: var(--font-size-caption);
-  color: var(--muted);
-  line-height: 1.5;
 }
 
 .login-form {
   :deep(.el-form-item) {
-    margin-bottom: 18px;
-  }
-
-  :deep(.el-form-item__label) {
-    font-size: var(--font-size-caption);
-    font-weight: 600;
-    color: var(--text-2);
-    line-height: 1.4;
-    padding-bottom: 6px;
+    margin-bottom: 16px;
   }
 
   :deep(.el-input__wrapper) {
-    min-height: 46px;
+    min-height: 48px;
     padding: 0 14px;
-    border-radius: calc(var(--radius-input) + 2px);
-    box-shadow: 0 0 0 1px var(--input-border) inset;
-    background-color: var(--card);
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px var(--login-input-border) inset;
+    background-color: var(--login-input-bg);
     transition:
       box-shadow var(--motion-fast) var(--ease-standard),
       background-color var(--motion-fast) var(--ease-standard);
@@ -119,6 +122,7 @@
     }
 
     &.is-focus {
+      background-color: var(--login-input-focus-bg);
       box-shadow:
         0 0 0 1px var(--input-focus-border) inset,
         0 0 0 4px var(--focus-ring);
@@ -135,9 +139,13 @@
   }
 
   :deep(.el-input__inner) {
-    height: 44px;
+    height: 46px;
     font-size: 14.5px;
     color: var(--text);
+
+    &::placeholder {
+      color: var(--input-placeholder);
+    }
   }
 }
 
@@ -169,7 +177,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 2px 0 20px;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 18px;
 }
 
 .forget-btn {
@@ -179,8 +189,8 @@
 
 .submit-btn {
   width: 100%;
-  height: 46px;
-  border-radius: calc(var(--radius-button) + 2px);
+  height: 48px;
+  border-radius: 10px;
   font-size: var(--font-size-base);
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -216,60 +226,20 @@
   transition: transform var(--motion-base) var(--ease-out);
 }
 
-.login-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 14px;
-  font-size: var(--font-size-mini);
+.card-parttime-tip {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--muted);
-
-  &::before,
-  &::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--line);
-  }
-}
-
-.preview-entry-btn {
-  width: 100%;
-  height: 40px;
-  border-radius: var(--radius-button);
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--text-2);
-  font-size: var(--font-size-caption);
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard),
-    background-color var(--motion-fast) var(--ease-standard);
-
-  &:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-    background: var(--blue-pale);
-  }
-}
-
-.preview-icon {
-  width: 16px;
-  height: 16px;
-  stroke-width: 1.7;
 }
 
 .login-footer {
-  text-align: center;
-  color: var(--muted);
-  font-size: var(--font-size-mini);
-  line-height: 1.7;
+  text-align: right;
+  color: var(--login-footer-text);
+  font-size: 12px;
+  line-height: 1.5;
+  text-shadow: var(--login-text-shadow);
 
   p {
     margin: 0;

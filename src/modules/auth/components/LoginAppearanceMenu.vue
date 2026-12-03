@@ -153,12 +153,12 @@ function handleSelectTheme(command: string | number | object): void {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 32px;
-  padding: 3px 11px 3px 9px;
+  min-height: 34px;
+  padding: 4px 12px 4px 10px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  color: var(--text-2);
+  border: 1px solid var(--login-capsule-border);
+  background: var(--login-capsule-bg-fallback);
+  color: var(--login-capsule-text);
   font-size: var(--font-size-mini);
   font-weight: 500;
   cursor: pointer;
@@ -168,10 +168,16 @@ function handleSelectTheme(command: string | number | object): void {
     background-color var(--motion-fast) var(--ease-standard),
     transform var(--motion-press) var(--ease-out);
 
+  @supports (backdrop-filter: blur(12px)) {
+    background: var(--login-capsule-bg);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+  }
+
   &:hover {
-    border-color: var(--blue);
-    color: var(--blue);
-    background: var(--blue-pale);
+    background: var(--login-capsule-hover-bg);
+    border-color: var(--login-capsule-text);
+    color: var(--login-capsule-text);
   }
 
   &:active {
@@ -184,7 +190,7 @@ function handleSelectTheme(command: string | number | object): void {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--login-capsule-border);
   overflow: hidden;
   flex-shrink: 0;
   display: inline-flex;
@@ -202,16 +208,16 @@ function handleSelectTheme(command: string | number | object): void {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    border: 1px solid var(--card);
+    border: 1px solid var(--login-capsule-text);
   }
 }
 
 .login-scale-badge {
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  color: var(--muted);
+  background: var(--login-capsule-badge-bg);
+  border: 1px solid transparent;
+  color: var(--login-capsule-badge-text);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.3;
@@ -220,7 +226,7 @@ function handleSelectTheme(command: string | number | object): void {
 .theme-caret {
   width: 14px;
   height: 14px;
-  color: var(--muted);
+  color: var(--login-capsule-caret);
   flex-shrink: 0;
 }
 </style>
