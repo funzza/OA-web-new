@@ -258,6 +258,22 @@
   --nav-item-pad-x: 12px;
   --nav-brand-height: 64px;
 
+  /* 六域单栏增强版：快筛、星标、分组与常用区语义令牌（T-0123） */
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
+
   /* ================= 玻璃顶栏、浮层与分段控件（象牙暖玻璃令牌） ================= */
   --glass-shell-bg: rgba(252, 251, 246, 0.86);
   --glass-shell-border: rgba(218, 216, 207, 0.86);
@@ -720,6 +736,21 @@ html[data-theme='xuanzhi-blue'] {
   --nav-hover-bg: #efece0;
   --nav-sub-border: #e6e4d9;
 
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
+
   --glass-shell-bg: rgba(255, 252, 240, 0.85);
   --glass-shell-border: rgba(218, 216, 206, 0.85);
   --glass-float-bg: rgba(255, 252, 240, 0.9);
@@ -822,6 +853,21 @@ html[data-theme='xuanzhi-copper'] {
   --nav-brand-border: #ebe8dc;
   --nav-hover-bg: #efece0;
   --nav-sub-border: #e6e4d9;
+
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
 
   --glass-shell-bg: rgba(255, 252, 240, 0.85);
   --glass-shell-border: rgba(218, 216, 206, 0.85);
@@ -1123,6 +1169,21 @@ html[data-theme='chengkong'] {
   --nav-brand-red: #e0483d;
   --nav-drawer-backdrop: rgba(15, 28, 50, 0.38);
   --nav-logo-shadow: 0 6px 16px -6px rgba(22, 104, 227, 0.55);
+
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
 
   --glass-shell-bg: rgba(255, 255, 255, 0.78);
   --glass-shell-border: rgba(220, 228, 240, 0.85);
@@ -1469,6 +1530,21 @@ html[data-theme='obsidian-copper'] {
   --nav-brand-red: #d14d41;
   --nav-drawer-backdrop: rgba(8, 8, 8, 0.68);
 
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
+
   --glass-shell-bg: rgba(22, 21, 20, 0.85);
   --glass-shell-border: rgba(52, 51, 49, 0.8);
   --glass-float-bg: rgba(40, 39, 38, 0.9);
@@ -1684,6 +1760,21 @@ html[data-theme='obsidian-blue'] {
   --nav-sub-text-hover: #92bfdb;
   --nav-logo-shadow: 0 6px 18px -6px rgba(49, 113, 178, 0.5);
 
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
+
   --hero-bg: linear-gradient(118deg, #141923 0%, #16283e 52%, #1c3552 100%);
   --hero-cta-bg: #3171b2;
   --hero-cta-text: #ffffff;
@@ -1743,6 +1834,21 @@ html[data-theme='obsidian-copper'] {
   --nav-sub-border-active: #da702c;
   --nav-sub-text-hover: #f9ae77;
   --nav-logo-shadow: 0 6px 18px -6px rgba(188, 82, 21, 0.52);
+
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
 
   --hero-bg: linear-gradient(118deg, #161514 0%, #221e1b 55%, #2c241d 100%);
   --hero-cta-bg: #cb6120;
@@ -1967,6 +2073,21 @@ html[data-theme='dark'] {
   --nav-brand-red: #f0655b;
   --nav-drawer-backdrop: rgba(4, 9, 18, 0.65);
   --nav-logo-shadow: 0 6px 18px -6px rgba(37, 99, 235, 0.52);
+
+  --nav-filter-bg: var(--nav-solid);
+  --nav-filter-focus-bg: var(--fill-blank);
+  --nav-filter-border: var(--nav-line);
+  --nav-filter-placeholder: var(--nav-brand-sub);
+  --nav-star: var(--star);
+  --nav-star-hover-bg: var(--nav-hover-bg);
+  --nav-mark-bg: var(--mark-highlight-bg);
+  --nav-mark-text: var(--nav-strong);
+  --nav-group-text: var(--nav-text);
+  --nav-group-hover-text: var(--nav-active-text);
+  --nav-group-count-text: var(--nav-brand-sub);
+  --nav-domain-divider: var(--nav-line);
+  --nav-favorite-bg: var(--nav-active-bg);
+  --nav-favorite-border: var(--nav-sub-border);
 
   /* ================= 玻璃顶栏（第 2 级面 #111a2e）、浮层与分段控件（D29 成对深色玻璃令牌） ================= */
   --glass-shell-bg: rgba(17, 26, 46, 0.82);

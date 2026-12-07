@@ -4,7 +4,9 @@ import {
   Calendar,
   Checked,
   Connection,
+  Document,
   House,
+  Message,
   Money,
   OfficeBuilding,
   Operation,
@@ -42,6 +44,22 @@ describe('侧栏一级菜单图标映射 (menu-icon.spec.ts)', () => {
     expect(resolveMenuIcon('工作流')).toBe(Operation)
     expect(resolveMenuIcon('流程')).toBe(Connection)
     expect(resolveMenuIcon('工作流')).not.toBe(resolveMenuIcon('流程'))
+  })
+
+  it('“流程配置”复用工作流的 Operation 图标，与“流程”应用入口区分', () => {
+    expect(resolveMenuIcon('流程配置')).toBe(Operation)
+    expect(resolveMenuIcon('流程配置')).not.toBe(resolveMenuIcon('流程'))
+    // 原有「流程」「工作流」映射不受影响
+    expect(resolveMenuIcon('流程')).toBe(Connection)
+    expect(resolveMenuIcon('工作流')).toBe(Operation)
+  })
+
+  it('“信息交流”与“信息管理”使用独立图标，避免消息与文档撞图标', () => {
+    expect(resolveMenuIcon('信息交流')).toBe(Message)
+    expect(resolveMenuIcon('消息中心')).toBe(Message)
+    expect(resolveMenuIcon('信息管理')).toBe(Document)
+    expect(resolveMenuIcon('通知公告')).toBe(Document)
+    expect(resolveMenuIcon('信息交流')).not.toBe(resolveMenuIcon('信息管理'))
   })
 
   it('未命中关键字、空值、纯空白均返回统一默认图标', () => {

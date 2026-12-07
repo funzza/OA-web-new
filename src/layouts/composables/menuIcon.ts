@@ -38,12 +38,14 @@ export const DEFAULT_MENU_ICON: Component = Menu
 
 /**
  * 关键字 → 图标；按顺序匹配，先命中先用，因此更具体的关键字放前面
- * 例如“工作流”应落在“流程”之前，“人事”应落在“事”这类过短关键字之前
+ * 例如“工作流”“流程配置”应落在“流程”之前，“人事”应落在“事”这类过短关键字之前
  */
 const MENU_ICON_RULES: ReadonlyArray<readonly [readonly string[], Component]> = [
   [['首页', '主页', '工作台'], House],
   [['签章', '印章', '用印'], Stamp],
   [['工作流'], Operation],
+  // 合成「系统 › 流程配置」目录与日常办公的「流程」应用入口区分图标（Owner 2026-12-07 裁定）
+  [['流程配置'], Operation],
   [['流程'], Connection],
   [['考勤', '请假', '日程'], Calendar],
   [['绩效', '考核'], TrendCharts],
@@ -59,8 +61,8 @@ const MENU_ICON_RULES: ReadonlyArray<readonly [readonly string[], Component]> = 
   [['检测', '检验', '试验', '质检'], Checked],
   [['技术', '研发', '科技'], Tools],
   [['档案', '资料', '文档', '文件'], Folder],
+  [['信息交流', '消息', '寻呼'], Message],
   [['信息', '公告', '通知', '新闻'], Document],
-  [['消息', '寻呼'], Message],
   [['报表', '统计', '分析'], DataAnalysis],
   [['资产', '物资', '采购'], Tickets],
   [['知识', '制度'], Collection],
